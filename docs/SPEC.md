@@ -121,6 +121,8 @@ life/
 │  ├─ model/             # Item, DavObject, Collection, types & schemas
 │  ├─ store/             # SQLite access, migrations (client + server)
 │  ├─ doc/               # frontmatter render/parse, validation
+│  ├─ items/             # item service used by CLI and app (decision 0011)
+│  ├─ editflow/          # edit buffers, editor launch, recover (decision 0011)
 │  ├─ ical/              # iCalendar/vCard helpers, index extraction, recurrence expansion
 │  ├─ merge/             # field merge, diff3, iCal property merge
 │  ├─ sync/              # client sync engine: outbox, pull/push
@@ -159,7 +161,7 @@ Every item has these fields, rendered first in frontmatter, in this order.
 | `id` | ULID | no | Generated on the client |
 | `type` | enum | no (use `life <type> convert`) | memo, note, project, idea, article |
 | `title` | string | yes | Optional for memos (derived from first line) |
-| `collection` | string | yes | Notebook name; default `inbox` |
+| `collection` | string | yes | Notebook slug; default `inbox` (created on first use). An unknown notebook is a validation error (decision 0012) |
 | `tags` | string\[\] | yes | Lowercase, `/` for hierarchy (`dev/go`) |
 | `links` | ID\[\] | yes | Explicit links; `[[id]]` in the body are links too |
 | `pinned` | bool | yes |  |
@@ -279,6 +281,8 @@ CREATE TABLE links (                       -- derived, rebuilt on write
   src_id TEXT NOT NULL, dst_ref TEXT NOT NULL, kind TEXT NOT NULL, -- 'explicit' | 'wikilink' | 'project'
   PRIMARY KEY (src_id, dst_ref, kind)
 );
+CREATE INDEX links_dst ON links(dst_ref);            -- backlinks (migration 0002)
+CREATE INDEX items_collection ON items(collection_id); -- migration 0002
 
 CREATE VIRTUAL TABLE search_fts USING fts5(
   ref UNINDEXED, kind UNINDEXED, title, body, tags, tokenize = 'unicode61 remove_diacritics 2'
@@ -572,9 +576,10 @@ Body in **Markdown**, linking to [[01JD7P3A0B1C2D3E4F5G6H7J8K]].
 ### Rendering rules
 
 - Key order: common fields, then type fields (schema order), then `extra` keys sorted alphabetically, then `created`, `updated`, `rev`.
-- Times rendered in the local time zone with offset; stored in UTC.
+- Times rendered in the local time zone with offset and milliseconds (`2026-11-23T19:20:00.000+01:00`); stored in UTC. The export archive renders them in UTC (decision 0007).
 - Empty optional type fields are rendered as `null` so the user sees they exist.
-- Lists use flow style (`[a, b]`) when short, block style otherwise.
+- Lists use flow style (`[a, b]`) when the line fits in 80 characters, block style otherwise (decision 0012).
+- The body is stored without a trailing newline; the renderer ends the document with exactly one. Line endings are normalised to LF on parse.
 
 ### DAV objects in the editor
 
@@ -597,7 +602,7 @@ Recurring event overrides and alarms are not editable in the buffer in v1; `life
 4. Unchanged hash: delete the file and exit with "no changes".
 5. Parse and validate. On error, put the error at the top as a `# life: …` comment block and reopen the editor. If the user saves an empty file, abort.
 6. Read-only fields that were changed (`id`, `type`, `created`, `updated`, `rev`) are restored, with a warning.
-7. If the object's local `rev` moved during the edit (a sync ran), do a 3-way merge with the rendered version as base.
+7. If the object's local `rev` moved during the edit (a sync ran), do a 3-way merge with the rendered version as base. Until the merge exists (M2), a change to `rev` or `updated` during the edit keeps the buffer for `life recover` and saves nothing (decision 0008).
 8. Write to the local database in one transaction, add to the outbox, delete the edit file, trigger sync.
 
 `life recover` lists leftover edit files and offers to resume, apply or discard each one.
@@ -610,6 +615,7 @@ Recurring event overrides and alarms are not editable in the buffer in v1; `life
 life-export-2026-11-23/
 ├─ manifest.json                    # format version, export time, server epoch, cursor, counts
 ├─ items/<type>/<yyyy>/<id>--<slug>.md
+├─ notebooks/<slug>/collection.json  # display name, description, color (decision 0009)
 ├─ calendars/<slug>/collection.json  # display name, color, components, props
 ├─ calendars/<slug>/<href>.ics       # raw, byte for byte
 ├─ addressbooks/<slug>/collection.json
@@ -620,9 +626,9 @@ life-export-2026-11-23/
 
 - `life export <dir>` writes a full export. `--git` commits the result in that directory, giving a readable history.
 - Export is **one-way**. The folder is not watched or synced.
-- `life import <dir>` is explicit. Objects are matched by `id`; a newer `rev` on either side is reported, never silently overwritten. `--dry-run` prints the plan. Import into an empty database restores everything.
+- `life import <dir>` is explicit. Objects are matched by `id`; an object that exists with different content is reported and skipped, never silently overwritten (exit code 1). `--dry-run` prints the plan. Import into an empty database restores everything (decision 0009).
 - `manifest.json` has `"format": 1`. Importers support all earlier formats.
-- Round-trip guarantee (tested in CI): database → export → import into an empty database → export again gives identical files.
+- Round-trip guarantee (tested in CI): database → export → import into an empty database → export again gives identical files, apart from `exported_at` in `manifest.json`.
 
 ## 11. CLI specification (`life`)
 
@@ -635,13 +641,13 @@ The same verbs apply to `memo`, `note`, `project`, `idea` and `article`.
 | Command | Behaviour |
 | --- | --- |
 | `life <type> new [title] [--tag t] [--collection c] [--no-edit]` | Create; opens the editor unless `--no-edit` or text is piped on stdin |
-| `life <type> list [--tag] [--status] [--archived] [--sort updated\|created\|title] [--limit n]` | Table output |
-| `life <type> show <ref> [--raw\|--render]` | Life Markdown to stdout; `--render` = formatted for the terminal |
+| `life <type> list [--tag] [--status] [--archived\|--all] [--sort updated\|created\|title] [--limit n] [--collection c]` | Table output. `--archived` lists only archived items, `--all` both (decision 0012) |
+| `life <type> show <ref> [--raw\|--render]` | Life Markdown to stdout; `--raw` = body only; `--render` = formatted for the terminal |
 | `life <type> edit <ref>` | Editor flow (section 10) |
 | `life <type> set <ref> key=value…` | Change fields without opening the editor (`status=active`, `tags+=go`) |
 | `life <type> rm <ref> [--yes]` | Soft delete |
 | `life <type> archive <ref>` / `unarchive` |  |
-| `life <type> convert <ref> <new-type>` | Change type; fields not valid for the new type move to `extra` |
+| `life <type> convert <ref> <new-type>` | Change type; fields not valid for the new type move to `extra` (as `<oldtype>_<field>` when the new type has a field of that name), so converting back restores them (decision 0012) |
 | `life memo "text"` | Shortcut: capture a memo in one line |
 | `life idea promote <ref>` | Create a project from an idea and link both |
 | `life project tasks <ref>` | Tasks with category `project:<id>` |
@@ -673,10 +679,10 @@ The same verbs apply to `memo`, `note`, `project`, `idea` and `article`.
 | `life sync [--full]` | Run a sync now; `--full` = snapshot resync |
 | `life sync status` | Cursor, last sync, outbox size, rejected ops |
 | `life conflicts [list\|show\|resolve <ref>]` |  |
-| `life recover` | Leftover edit buffers |
+| `life recover [list\|apply\|resume\|discard <id>]` | Leftover edit buffers; without a subcommand, asks per buffer on a terminal |
 | `life export <dir> [--git]` / `life import <dir> [--dry-run]` | Section 10 |
 | `life login <server-url>` | Pairing flow; stores the device token in the OS keyring |
-| `life config get\|set\|edit` |  |
+| `life config get\|path\|edit` | `set` is *later* (decision 0012) |
 | `life doctor` | Checks database, server reach, clock skew, editor |
 
 ### Global flags and output
@@ -787,7 +793,7 @@ Search runs locally on every client with SQLite FTS5, so it works offline. The s
 
 - Indexed: item titles, bodies and tags; journal summary and body; event and task summary, description, location; contact name, organisation, emails, phones.
 - Tokeniser `unicode61` with diacritics removed (so `ete` finds `été`). Prefix queries (`proj*`) and phrases supported.
-- Query syntax in CLI and GUI: free text plus filters `type:idea tag:go status:active is:archived before:2026-01-01 in:<collection>`; filters become SQL conditions, text goes to FTS.
+- Query syntax in CLI and GUI: free text plus filters `type:idea tag:go status:active is:archived is:pinned before:2026-01-01 after:2025-06-01 in:<collection>`; filters become SQL conditions, text goes to FTS. `before:`/`after:` compare the creation date; `tag:` also matches child tags; archived items are left out unless `is:archived` (decision 0012).
 - Results ranked by `bm25`, with a small boost for title matches and recent updates.
 - Index updated in the same transaction as each write; `life doctor --reindex` rebuilds it.
 
