@@ -9,7 +9,7 @@ The decisions D1–D11 in section 2 are fixed: ask before deviating from them.
 
 ## Current milestone
 
-M0 — Foundations (sections 4, 5, 6).
+M1 — CLI with local items (sections 5, 10, 11, 13).
 
 ## Rules
 

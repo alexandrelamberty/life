@@ -902,14 +902,14 @@ The riskiest code (merging, recurrence, sync, DAV compatibility) gets the heavie
 | GUI | Critical paths | Wails end-to-end tests on desktop; manual checklist on mobile |
 | Migration | Radicale import | Fixture folder copied from a real Radicale instance (anonymised) |
 
-**CI:** Forgejo Actions (`.forgejo/workflows/ci.yml`). `go test ./...` with `-race` on linux/amd64; for linux/amd64, linux/arm64, darwin/arm64 and windows/amd64 with `CGO_ENABLED=0`: `go vet`, link every test binary (`go test -exec true`) and build the CLI and server, on every commit. Fuzzing on a schedule (from M2). Running tests on the other targets needs runners for them (decision 0006).
+**CI:** Forgejo Actions (`.forgejo/workflows/ci.yml`). `go test ./...` with `-race` on linux/amd64; for linux/amd64, linux/arm64, darwin/arm64 and windows/amd64 with `CGO_ENABLED=0`: `go vet`, link every test binary (`go test -exec true`) and build the CLI and server, on every commit. Fuzzing on a schedule (from M2). A GitHub Actions workflow (`.github/workflows/ci.yml`, used when the repository is mirrored to GitHub) runs `go test -race ./...` natively on all four targets (decision 0006).
 
 ## 17. Roadmap
 
 Seven milestones, each ending in something used every day. No dates yet: each milestone is done when its acceptance criteria pass, not when a deadline arrives.
 
 1. **M0 — Foundations.** Monorepo, CI, `core/model`, `core/store` with migrations, ID generation, config loading.
-   - Done when: `go test ./...` runs in CI on all targets; a client and a server database can be created and migrated.
+   - Done when: `go test -race ./...` runs in Forgejo CI on linux/amd64, and every target builds and links its tests there; the GitHub workflow can run the tests on all four targets; a client and a server database can be created and migrated (decision 0006).
 2. **M1 — CLI with local items.** All item commands, editor flow, templates, search, links, tags, `export`/`import`.
    - Done when: you use `life` daily for memos/notes/ideas for two weeks; the export round-trip test passes; `life recover` restores a killed edit.
 3. **M2 — Server and item sync.** `lifed` with pairing, `/api/v1/sync`, outbox, merges, conflict copies. **Mobile spike:** minimal Wails app with SQLite and one sync call on iOS and Android.

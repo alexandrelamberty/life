@@ -1,6 +1,6 @@
-# Forgejo Actions. `runs-on: docker` is the default label of forgejo-runner
-# (image node:20-bookworm, which has gcc for -race). Change the label if your
-# runner registers another one.
+# Forgejo Actions (main CI, self-hosted). Runner labels: `ci` runs the tests
+# and needs gcc for -race; `build` cross-compiles. Tests on arm64, macOS and
+# Windows run in .github/workflows/ci.yml. See docs/decisions/0006-ci.md.
 name: ci
 
 on:
@@ -25,8 +25,8 @@ jobs:
         run: go test -race -count=1 ./...
 
   # Builds both binaries and links every test binary for each release target
-  # without cgo (D10). Tests only *run* on the linux/amd64 job above until
-  # runners for other platforms exist; see docs/decisions/0006-ci.md.
+  # without cgo (D10). Here tests only *run* on linux/amd64; the GitHub
+  # workflow runs them on the other targets.
   cross:
     runs-on: build
     strategy:

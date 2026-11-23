@@ -1,0 +1,3 @@
+# Keep LF everywhere, including Windows checkouts (gofmt and the embedded SQL
+# migrations must be byte-identical on every platform).
+* text=auto eol=lf

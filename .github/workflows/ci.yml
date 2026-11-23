@@ -1,0 +1,43 @@
+# GitHub Actions: runs the test suite natively on every release target.
+# The main CI is Forgejo (.forgejo/workflows/ci.yml), which only has
+# linux/amd64 runners; this workflow covers the other platforms when the
+# repository is mirrored to GitHub. See docs/decisions/0006-ci.md.
+name: ci
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: linux/amd64
+            os: ubuntu-latest
+          - target: linux/arm64
+            os: ubuntu-24.04-arm
+          - target: darwin/arm64
+            os: macos-latest
+          - target: windows/amd64
+            os: windows-latest
+    name: test ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: vet
+        run: go vet ./...
+      # -race needs cgo (a C compiler), which all GitHub-hosted runners have;
+      # the code itself stays cgo-free (checked by core/arch_test.go).
+      - name: test (race)
+        run: go test -race -count=1 ./...
+      - name: build without cgo
+        shell: bash
+        env:
+          CGO_ENABLED: "0"
+        run: go build -trimpath -o bin/ ./cmd/life ./cmd/lifed
