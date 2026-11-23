@@ -1,0 +1,400 @@
+package store
+
+import (
+	"context"
+	"errors"
+	"io/fs"
+	"reflect"
+	"strings"
+	"testing"
+	"testing/fstest"
+	"time"
+
+	"life/core/model"
+	"life/migrations"
+)
+
+var ctx = context.Background()
+
+func ts(min int) model.Timestamp {
+	return model.Timestamp{Time: time.Date(2026, 11, 23, 10, min, 0, 0, time.UTC)}
+}
+
+func newNotebook(t *testing.T, db *DB, slug string) *model.Collection {
+	t.Helper()
+	c := &model.Collection{ID: model.NewID(), Kind: model.KindNotebook, Slug: slug, DisplayName: slug, Created: ts(0), Updated: ts(0)}
+	if err := db.Update(ctx, func(tx *Tx) error { return tx.PutCollection(c) }); err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+func newItem(coll string, typ model.ItemType, title string) *model.Item {
+	m, _ := model.NewMeta(typ)
+	return &model.Item{ID: model.NewID(), Type: typ, Title: title, CollectionID: coll, Tags: []string{}, Links: []model.Ref{},
+		Meta: m, Extra: map[string]any{}, SchemaVer: model.SchemaVersion, Created: ts(1), Updated: ts(1)}
+}
+
+func put(t *testing.T, db *DB, items ...*model.Item) {
+	t.Helper()
+	err := db.Update(ctx, func(tx *Tx) error {
+		for _, it := range items {
+			if err := tx.PutItem(it); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func count(t *testing.T, db *DB, query string, args ...any) int {
+	t.Helper()
+	var n int
+	if err := db.QueryRow(query, args...).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+func TestPutItemWritesEverythingInOneTx(t *testing.T) {
+	db := mustOpen(t, tempPath(t), RoleClient)
+	nb := newNotebook(t, db, "inbox")
+	target := model.NewID()
+	it := newItem(nb.ID, model.TypeNote, "Hello")
+	it.Links = []model.Ref{{ItemID: target}}
+	it.Body = "see [[" + target + "]]"
+	put(t, db, it)
+
+	got, err := db.Item(ctx, it.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Title != "Hello" || got.Body != it.Body || !reflect.DeepEqual(got.Links, it.Links) {
+		t.Errorf("got %+v", got)
+	}
+	if n := count(t, db, `SELECT count(*) FROM outbox WHERE entity = 'item' AND entity_id = ? AND op = 'put'`, it.ID); n != 1 {
+		t.Errorf("outbox rows = %d", n)
+	}
+	if n := count(t, db, `SELECT count(*) FROM links WHERE src_id = ?`, it.ID); n != 2 {
+		t.Errorf("links = %d, want explicit + wikilink", n)
+	}
+	if n := count(t, db, `SELECT count(*) FROM search_fts WHERE ref = ?`, it.ID); n != 1 {
+		t.Errorf("fts rows = %d", n)
+	}
+
+	// A failing transaction leaves nothing behind.
+	it2 := newItem(nb.ID, model.TypeNote, "Rolled back")
+	it2.Body = "[[" + target + "]]"
+	boom := errors.New("boom")
+	err = db.Update(ctx, func(tx *Tx) error {
+		if err := tx.PutItem(it2); err != nil {
+			return err
+		}
+		return boom
+	})
+	if !errors.Is(err, boom) {
+		t.Fatalf("err = %v", err)
+	}
+	for _, q := range []string{
+		`SELECT count(*) FROM items WHERE id = ?`, `SELECT count(*) FROM outbox WHERE entity_id = ?`,
+		`SELECT count(*) FROM links WHERE src_id = ?`, `SELECT count(*) FROM search_fts WHERE ref = ?`,
+	} {
+		if n := count(t, db, q, it2.ID); n != 0 {
+			t.Errorf("%s: %d rows after rollback", q, n)
+		}
+	}
+}
+
+func TestPutItemRejects(t *testing.T) {
+	db := mustOpen(t, tempPath(t), RoleClient)
+	nb := newNotebook(t, db, "inbox")
+	cal := &model.Collection{ID: model.NewID(), Kind: model.KindCalendar, Slug: "work", DisplayName: "Work",
+		Components: []model.Component{model.CompEvent}, Created: ts(0), Updated: ts(0)}
+	if err := db.Update(ctx, func(tx *Tx) error { return tx.PutCollection(cal) }); err != nil {
+		t.Fatal(err)
+	}
+	cases := map[string]*model.Item{
+		"no title":         newItem(nb.ID, model.TypeNote, ""),
+		"unknown notebook": newItem(model.NewID(), model.TypeNote, "x"),
+		"calendar":         newItem(cal.ID, model.TypeNote, "x"),
+	}
+	for name, it := range cases {
+		err := db.Update(ctx, func(tx *Tx) error { return tx.PutItem(it) })
+		var ve *model.ValidationError
+		if !errors.As(err, &ve) {
+			t.Errorf("%s: err = %v, want ValidationError", name, err)
+		}
+	}
+	srv := mustOpen(t, tempPath(t), RoleServer)
+	if err := srv.Update(ctx, func(*Tx) error { return nil }); err == nil {
+		t.Error("Update on a server database: no error")
+	}
+}
+
+func TestOutboxCollapse(t *testing.T) {
+	db := mustOpen(t, tempPath(t), RoleClient)
+	nb := newNotebook(t, db, "inbox")
+	it := newItem(nb.ID, model.TypeMemo, "")
+	it.Body = "one"
+	put(t, db, it)
+	it.Body = "two"
+	put(t, db, it)
+	ob, err := db.Outbox(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var items []OutboxEntry
+	for _, e := range ob {
+		if e.Entity == model.EntityItem {
+			items = append(items, e)
+		}
+	}
+	if len(items) != 1 || !strings.Contains(items[0].Payload, `"body":"two"`) {
+		t.Fatalf("outbox = %+v", items)
+	}
+	// A row that was already attempted is kept; a new row is added.
+	if _, err := db.Exec(`UPDATE outbox SET attempts = 1 WHERE entity_id = ?`, it.ID); err != nil {
+		t.Fatal(err)
+	}
+	it.Body = "three"
+	put(t, db, it)
+	if n := count(t, db, `SELECT count(*) FROM outbox WHERE entity_id = ?`, it.ID); n != 2 {
+		t.Errorf("rows = %d, want attempted + new", n)
+	}
+}
+
+func TestDeleteItem(t *testing.T) {
+	db := mustOpen(t, tempPath(t), RoleClient)
+	nb := newNotebook(t, db, "inbox")
+	a := newItem(nb.ID, model.TypeNote, "A")
+	b := newItem(nb.ID, model.TypeNote, "B")
+	b.Links = []model.Ref{{ItemID: a.ID}}
+	put(t, db, a, b)
+	if bl, _ := db.Backlinks(ctx, a.ID); len(bl) != 1 || bl[0].Src != b.ID {
+		t.Fatalf("backlinks = %v", bl)
+	}
+	if err := db.Update(ctx, func(tx *Tx) error { return tx.DeleteItem(b.ID, ts(5)) }); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Item(ctx, b.ID); !errors.Is(err, ErrNotFound) {
+		t.Errorf("Item after delete: %v", err)
+	}
+	if n := count(t, db, `SELECT count(*) FROM items WHERE id = ? AND deleted = 1 AND updated = ?`, b.ID, ts(5)); n != 1 {
+		t.Error("tombstone row missing")
+	}
+	if n := count(t, db, `SELECT count(*) FROM outbox WHERE entity_id = ? AND op = 'delete'`, b.ID); n != 1 {
+		t.Error("delete not queued")
+	}
+	if n := count(t, db, `SELECT count(*) FROM outbox WHERE entity_id = ?`, b.ID); n != 1 {
+		t.Error("put not collapsed into the delete")
+	}
+	if bl, _ := db.Backlinks(ctx, a.ID); len(bl) != 0 {
+		t.Errorf("backlinks after delete = %v", bl)
+	}
+	if n := count(t, db, `SELECT count(*) FROM search_fts WHERE ref = ?`, b.ID); n != 0 {
+		t.Error("search entry kept")
+	}
+	if err := db.Update(ctx, func(tx *Tx) error { return tx.DeleteItem(b.ID, ts(6)) }); !errors.Is(err, ErrNotFound) {
+		t.Errorf("second delete: %v", err)
+	}
+}
+
+func TestLinksRebuiltOnUpdate(t *testing.T) {
+	db := mustOpen(t, tempPath(t), RoleClient)
+	nb := newNotebook(t, db, "inbox")
+	x, y := model.NewID(), model.NewID()
+	it := newItem(nb.ID, model.TypeNote, "N")
+	it.Body = "[[" + x + "]]"
+	put(t, db, it)
+	it.Body = "[[" + y + "]]"
+	it.Links = []model.Ref{{Kind: model.KindCalendar, Slug: "work", UID: "u1"}}
+	put(t, db, it)
+	got, err := db.Outgoing(ctx, it.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []Link{{it.ID, "dav:calendars/work/u1", LinkExplicit}, {it.ID, y, LinkWiki}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("outgoing = %v\nwant %v", got, want)
+	}
+}
+
+func TestItemsFilter(t *testing.T) {
+	db := mustOpen(t, tempPath(t), RoleClient)
+	nb := newNotebook(t, db, "inbox")
+	other := newNotebook(t, db, "work")
+	mk := func(typ model.ItemType, title string, min int, tags ...string) *model.Item {
+		it := newItem(nb.ID, typ, title)
+		it.Tags = tags
+		it.Created, it.Updated = ts(min), ts(60-min)
+		return it
+	}
+	goNote := mk(model.TypeNote, "Go tips", 1, "dev/go")
+	devNote := mk(model.TypeNote, "Zebra", 2, "dev")
+	archived := mk(model.TypeNote, "Old", 3, "dev")
+	archived.Archived = true
+	idea := mk(model.TypeIdea, "Idea", 4)
+	idea.Meta = &model.IdeaMeta{Status: model.IdeaGrowing}
+	art := mk(model.TypeArticle, "Read me", 5)
+	art.Meta = &model.ArticleMeta{ReadStatus: model.ReadReading}
+	memo := mk(model.TypeMemo, "", 6)
+	memo.Body = "Buy MILK"
+	memo.CollectionID = other.ID
+	put(t, db, goNote, devNote, archived, idea, art, memo)
+
+	ids := func(items []*model.Item) []string {
+		var out []string
+		for _, it := range items {
+			out = append(out, it.ID)
+		}
+		return out
+	}
+	cases := []struct {
+		name string
+		f    ItemFilter
+		want []*model.Item
+	}{
+		{"type, newest updated first", ItemFilter{Type: model.TypeNote}, []*model.Item{goNote, devNote}},
+		{"hierarchical tag", ItemFilter{Tags: []string{"dev"}}, []*model.Item{goNote, devNote}},
+		{"child tag", ItemFilter{Tags: []string{"dev/go"}}, []*model.Item{goNote}},
+		{"tag prefix is not a parent", ItemFilter{Tags: []string{"de"}}, nil},
+		{"archived only", ItemFilter{Archived: ArchivedOnly}, []*model.Item{archived}},
+		{"archived included", ItemFilter{Type: model.TypeNote, Archived: ArchivedInclude, Sort: "created"}, []*model.Item{archived, devNote, goNote}},
+		{"idea status", ItemFilter{Status: "growing"}, []*model.Item{idea}},
+		{"article read status", ItemFilter{Status: "reading"}, []*model.Item{art}},
+		{"collection", ItemFilter{CollectionID: other.ID}, []*model.Item{memo}},
+		{"title from memo body", ItemFilter{TitleLike: "milk"}, []*model.Item{memo}},
+		{"id prefix lower case", ItemFilter{IDPrefix: strings.ToLower(uniquePrefix(goNote.ID,
+			[]string{goNote.ID, devNote.ID, archived.ID, idea.ID, art.ID, memo.ID}))}, []*model.Item{goNote}},
+		{"sort title, limit", ItemFilter{Sort: "title", Limit: 2}, []*model.Item{memo, goNote}},
+	}
+	for _, c := range cases {
+		got, err := db.Items(ctx, c.f)
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		if !reflect.DeepEqual(ids(got), ids(c.want)) {
+			t.Errorf("%s: got %v, want %v", c.name, ids(got), ids(c.want))
+		}
+	}
+	if _, err := db.Items(ctx, ItemFilter{Sort: "size"}); err == nil {
+		t.Error("bad sort accepted")
+	}
+	tags, err := db.Tags(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []TagCount{{"dev", 2}, {"dev/go", 1}}; !reflect.DeepEqual(tags, want) {
+		t.Errorf("tags = %v, want %v", tags, want)
+	}
+}
+
+func TestNotebookDeleteAndSlugReuse(t *testing.T) {
+	db := mustOpen(t, tempPath(t), RoleClient)
+	nb := newNotebook(t, db, "work")
+	it := newItem(nb.ID, model.TypeNote, "x")
+	put(t, db, it)
+	del := func() error { return db.Update(ctx, func(tx *Tx) error { return tx.DeleteCollection(nb.ID, ts(9)) }) }
+	if err := del(); !errors.Is(err, ErrNotEmpty) {
+		t.Fatalf("delete non-empty: %v", err)
+	}
+	if err := db.Update(ctx, func(tx *Tx) error { return tx.DeleteItem(it.ID, ts(8)) }); err != nil {
+		t.Fatal(err)
+	}
+	if err := del(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.CollectionBySlug(ctx, model.KindNotebook, "work"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("deleted notebook still found: %v", err)
+	}
+	// A new notebook with the same slug revives the tombstone row.
+	again := &model.Collection{ID: model.NewID(), Kind: model.KindNotebook, Slug: "work", DisplayName: "Work 2", Created: ts(10), Updated: ts(10)}
+	if err := db.Update(ctx, func(tx *Tx) error { return tx.PutCollection(again) }); err != nil {
+		t.Fatal(err)
+	}
+	if again.ID != nb.ID {
+		t.Errorf("ID = %s, want the tombstone's %s", again.ID, nb.ID)
+	}
+	got, err := db.CollectionBySlug(ctx, model.KindNotebook, "work")
+	if err != nil || got.DisplayName != "Work 2" {
+		t.Errorf("got %+v, %v", got, err)
+	}
+	// A live slug of the same kind is taken; another kind may reuse it.
+	dup := &model.Collection{ID: model.NewID(), Kind: model.KindNotebook, Slug: "work", DisplayName: "x", Created: ts(0), Updated: ts(0)}
+	if err := db.Update(ctx, func(tx *Tx) error { return tx.PutCollection(dup) }); !errors.Is(err, ErrSlugTaken) {
+		t.Errorf("duplicate slug: %v", err)
+	}
+	book := &model.Collection{ID: model.NewID(), Kind: model.KindAddressbook, Slug: "work", DisplayName: "x", Created: ts(0), Updated: ts(0)}
+	if err := db.Update(ctx, func(tx *Tx) error { return tx.PutCollection(book) }); err != nil {
+		t.Errorf("same slug, other kind: %v", err)
+	}
+}
+
+func TestReindex(t *testing.T) {
+	db := mustOpen(t, tempPath(t), RoleClient)
+	nb := newNotebook(t, db, "inbox")
+	it := newItem(nb.ID, model.TypeNote, "x")
+	it.Body = "[[" + model.NewID() + "]]"
+	put(t, db, it)
+	db.Exec(`DELETE FROM search_fts`)
+	db.Exec(`DELETE FROM links`)
+	db.Exec(`INSERT INTO links VALUES ('gone', 'x', 'explicit')`)
+	s, _ := db.CheckIndex(ctx)
+	if s.MissingSearch != 1 || s.StaleLinks != 1 {
+		t.Errorf("before: %+v", s)
+	}
+	before := count(t, db, `SELECT count(*) FROM outbox`)
+	if err := db.Reindex(ctx); err != nil {
+		t.Fatal(err)
+	}
+	s, _ = db.CheckIndex(ctx)
+	if s != (IndexStats{Items: 1, SearchRows: 1, Links: 1}) {
+		t.Errorf("after: %+v", s)
+	}
+	if count(t, db, `SELECT count(*) FROM outbox`) != before {
+		t.Error("reindex wrote outbox rows")
+	}
+}
+
+func TestMigration0002OnM0Database(t *testing.T) {
+	path := tempPath(t)
+	m0 := fstest.MapFS{}
+	b, err := fs.ReadFile(migrations.Client(), "0001_init.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m0["0001_init.sql"] = &fstest.MapFile{Data: b}
+	db, err := open(ctx, path, RoleClient, m0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	db = mustOpen(t, path, RoleClient)
+	if v, _ := db.SchemaVersion(ctx); v != 2 {
+		t.Errorf("version %d", v)
+	}
+	if n := count(t, db, `SELECT count(*) FROM sqlite_schema WHERE name IN ('links_dst', 'items_collection')`); n != 2 {
+		t.Errorf("indexes = %d", n)
+	}
+}
+
+// uniquePrefix returns the shortest prefix (4+ characters) of id that no
+// other ID starts with. IDs made in the same millisecond share most of their
+// characters, so a fixed length is not enough.
+func uniquePrefix(id string, all []string) string {
+	for n := 4; n < len(id); n++ {
+		shared := false
+		for _, o := range all {
+			if o != id && strings.HasPrefix(o, id[:n]) {
+				shared = true
+			}
+		}
+		if !shared {
+			return id[:n]
+		}
+	}
+	return id
+}

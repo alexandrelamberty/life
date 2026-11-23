@@ -94,10 +94,6 @@ func migrate(ctx context.Context, db *sql.DB, role Role, fsys fs.FS) (err error)
 	return nil
 }
 
-type querier interface {
-	QueryRowContext(context.Context, string, ...any) *sql.Row
-}
-
 // checkHeader validates application_id and user_version and returns the
 // current version.
 func checkHeader(ctx context.Context, q querier, role Role, known int) (int, error) {

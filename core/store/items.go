@@ -1,0 +1,258 @@
+package store
+
+import (
+	"bytes"
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+
+	"life/core/model"
+)
+
+const itemCols = `id, collection_id, type, title, tags, links, pinned, archived, meta, extra, body,
+	schema_ver, created, updated, rev, deleted`
+
+func scanItem(row interface{ Scan(...any) error }) (*model.Item, error) {
+	var it model.Item
+	var tags, links, meta, extra string
+	if err := row.Scan(&it.ID, &it.CollectionID, &it.Type, &it.Title, &tags, &links, &it.Pinned, &it.Archived,
+		&meta, &extra, &it.Body, &it.SchemaVer, &it.Created, &it.Updated, &it.Rev, &it.Deleted); err != nil {
+		return nil, err
+	}
+	if err := json.Unmarshal([]byte(tags), &it.Tags); err != nil {
+		return nil, fmt.Errorf("store: item %s tags: %w", it.ID, err)
+	}
+	if err := json.Unmarshal([]byte(links), &it.Links); err != nil {
+		return nil, fmt.Errorf("store: item %s links: %w", it.ID, err)
+	}
+	m, err := model.DecodeMeta(it.Type, []byte(meta))
+	if err != nil {
+		return nil, fmt.Errorf("store: item %s: %w", it.ID, err)
+	}
+	it.Meta = m
+	dec := json.NewDecoder(bytes.NewReader([]byte(extra)))
+	dec.UseNumber() // exact numbers (see model.Item.UnmarshalJSON)
+	if err := dec.Decode(&it.Extra); err != nil {
+		return nil, fmt.Errorf("store: item %s extra: %w", it.ID, err)
+	}
+	if it.Extra == nil {
+		it.Extra = map[string]any{}
+	}
+	if it.Tags == nil {
+		it.Tags = []string{}
+	}
+	if it.Links == nil {
+		it.Links = []model.Ref{}
+	}
+	return &it, nil
+}
+
+func getItem(ctx context.Context, q querier, id string) (*model.Item, error) {
+	it, err := scanItem(q.QueryRowContext(ctx, `SELECT `+itemCols+` FROM items WHERE id = ? AND deleted = 0`, id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	return it, err
+}
+
+// Item returns a live item.
+func (db *DB) Item(ctx context.Context, id string) (*model.Item, error) { return getItem(ctx, db, id) }
+
+// Item returns a live item inside the transaction.
+func (t *Tx) Item(id string) (*model.Item, error) { return getItem(t.ctx, t.q(), id) }
+
+// Archived selects archived items in a list.
+type Archived int
+
+const (
+	ArchivedExclude Archived = iota // default lists hide archived items
+	ArchivedOnly
+	ArchivedInclude
+)
+
+// ItemFilter selects items. Zero values mean "any".
+type ItemFilter struct {
+	Type         model.ItemType
+	Tags         []string // every tag must match; a tag also matches its children (dev matches dev/go)
+	Status       string   // idea/project status, article read_status
+	CollectionID string
+	Archived     Archived
+	IDPrefix     string // upper-cased before matching
+	TitleLike    string // case-insensitive substring of the title (or memo first line)
+	Sort         string // "updated" (default, newest first), "created" (newest first), "title"
+	Limit        int
+}
+
+// Items lists live items.
+func (db *DB) Items(ctx context.Context, f ItemFilter) ([]*model.Item, error) {
+	return listItems(ctx, db, f)
+}
+
+func listItems(ctx context.Context, q querier, f ItemFilter) ([]*model.Item, error) {
+	where := []string{"deleted = 0"}
+	var args []any
+	if f.Type != "" {
+		where = append(where, "type = ?")
+		args = append(args, f.Type)
+	}
+	for _, t := range f.Tags {
+		where = append(where, `EXISTS (SELECT 1 FROM json_each(items.tags) WHERE value = ? OR substr(value, 1, ?) = ?)`)
+		args = append(args, t, len(t)+1, t+"/")
+	}
+	if f.Status != "" {
+		where = append(where, `coalesce(json_extract(meta, '$.status'), json_extract(meta, '$.read_status')) = ?`)
+		args = append(args, f.Status)
+	}
+	if f.CollectionID != "" {
+		where = append(where, "collection_id = ?")
+		args = append(args, f.CollectionID)
+	}
+	switch f.Archived {
+	case ArchivedExclude:
+		where = append(where, "archived = 0")
+	case ArchivedOnly:
+		where = append(where, "archived = 1")
+	}
+	if f.IDPrefix != "" {
+		where = append(where, "substr(id, 1, ?) = ?")
+		args = append(args, len(f.IDPrefix), strings.ToUpper(f.IDPrefix))
+	}
+	if f.TitleLike != "" {
+		// instr on lower() is a plain substring test: no LIKE wildcards to escape.
+		where = append(where, `instr(lower(CASE WHEN title != '' THEN title ELSE body END), lower(?)) > 0`)
+		args = append(args, f.TitleLike)
+	}
+	order := "updated DESC, id"
+	switch f.Sort {
+	case "", "updated":
+	case "created":
+		order = "created DESC, id"
+	case "title":
+		order = "lower(CASE WHEN title != '' THEN title ELSE body END), id"
+	default:
+		return nil, &model.ValidationError{Field: "sort", Msg: fmt.Sprintf("%q: want updated, created or title", f.Sort)}
+	}
+	query := `SELECT ` + itemCols + ` FROM items WHERE ` + strings.Join(where, " AND ") + ` ORDER BY ` + order
+	if f.Limit > 0 {
+		query += fmt.Sprintf(" LIMIT %d", f.Limit)
+	}
+	rows, err := q.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []*model.Item
+	for rows.Next() {
+		it, err := scanItem(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, it)
+	}
+	return out, rows.Err()
+}
+
+// PutItem validates and inserts or replaces an item, then queues it for sync
+// and rebuilds its links and search entry, all in this transaction. The
+// caller sets Updated; the store writes the item as given.
+func (t *Tx) PutItem(it *model.Item) error {
+	if err := it.Validate(); err != nil {
+		return err
+	}
+	c, err := t.Collection(it.CollectionID)
+	if errors.Is(err, ErrNotFound) || (err == nil && c.Kind != model.KindNotebook) {
+		return &model.ValidationError{Field: "collection", Msg: fmt.Sprintf("%s is not a notebook", it.CollectionID)}
+	}
+	if err != nil {
+		return err
+	}
+	if it.Extra == nil {
+		it.Extra = map[string]any{}
+	}
+	tags, err := jsonText(it.Tags)
+	if err != nil {
+		return err
+	}
+	if it.Tags == nil {
+		tags = "[]"
+	}
+	links, err := jsonText(it.Links)
+	if err != nil {
+		return err
+	}
+	if it.Links == nil {
+		links = "[]"
+	}
+	meta, err := jsonText(it.Meta)
+	if err != nil {
+		return err
+	}
+	extra, err := jsonText(it.Extra)
+	if err != nil {
+		return err
+	}
+	_, err = t.tx.ExecContext(t.ctx, `INSERT INTO items(id, collection_id, type, title, tags, links, pinned, archived,
+			meta, extra, body, schema_ver, created, updated, rev, deleted)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
+		ON CONFLICT(id) DO UPDATE SET collection_id = excluded.collection_id, type = excluded.type,
+			title = excluded.title, tags = excluded.tags, links = excluded.links, pinned = excluded.pinned,
+			archived = excluded.archived, meta = excluded.meta, extra = excluded.extra, body = excluded.body,
+			schema_ver = excluded.schema_ver, created = excluded.created, updated = excluded.updated,
+			rev = excluded.rev, deleted = 0`,
+		it.ID, it.CollectionID, it.Type, it.Title, tags, links, it.Pinned, it.Archived,
+		meta, extra, it.Body, it.SchemaVer, it.Created, it.Updated, it.Rev)
+	if err != nil {
+		return err
+	}
+	if err := t.indexItem(it); err != nil {
+		return err
+	}
+	return t.enqueue(model.EntityItem, it.ID, model.OpPut, it.Rev, it)
+}
+
+// DeleteItem soft-deletes an item (a tombstone, section 6): the row stays with
+// deleted = 1, its links and search entry are removed, and the delete is
+// queued for sync.
+func (t *Tx) DeleteItem(id string, at model.Timestamp) error {
+	it, err := t.Item(id)
+	if err != nil {
+		return err
+	}
+	if _, err := t.tx.ExecContext(t.ctx, `UPDATE items SET deleted = 1, updated = ? WHERE id = ?`, at, id); err != nil {
+		return err
+	}
+	if err := t.unindex(id); err != nil {
+		return err
+	}
+	it.Deleted, it.Updated = true, at
+	return t.enqueue(model.EntityItem, id, model.OpDelete, it.Rev, it)
+}
+
+// TagCount is a tag and the number of live items that carry it.
+type TagCount struct {
+	Tag   string `json:"tag"`
+	Count int    `json:"count"`
+}
+
+// Tags returns every tag on live items (archived included) with its count,
+// sorted by tag.
+func (db *DB) Tags(ctx context.Context) ([]TagCount, error) {
+	rows, err := db.QueryContext(ctx, `SELECT j.value, count(*) FROM items, json_each(items.tags) AS j
+		WHERE items.deleted = 0 GROUP BY j.value ORDER BY j.value`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []TagCount{}
+	for rows.Next() {
+		var tc TagCount
+		if err := rows.Scan(&tc.Tag, &tc.Count); err != nil {
+			return nil, err
+		}
+		out = append(out, tc)
+	}
+	return out, rows.Err()
+}
