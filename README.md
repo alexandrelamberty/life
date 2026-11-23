@@ -19,7 +19,7 @@ Early development. Work proceeds one milestone at a time (spec section 17).
 | Milestone | Content | State |
 | --- | --- | --- |
 | M0 Foundations | Data model, SQLite store and migrations, config loading, CI | **done** |
-| M1 CLI with local items | Item commands, editor flow, search, links, export/import | next |
+| M1 CLI with local items | Item commands, editor flow, search, links, export/import | **built**; in daily use until the two-week check |
 | M2 Server and item sync | `lifed` sync API, pairing, merging | planned |
 | M3 DAV in the server | CalDAV/CardDAV, Radicale importer | planned |
 | M4 CLI for calendar, tasks, journal, contacts; cut-over | | planned |
@@ -28,10 +28,18 @@ Early development. Work proceeds one milestone at a time (spec section 17).
 
 What works today:
 
+- `life` manages memos, notes, ideas, projects and articles in a local SQLite
+  database: create, list, show, edit in `$EDITOR`, change fields with `set`,
+  archive, delete, convert between types, promote an idea to a project.
+- Editing is crash-safe: `life recover` finishes edits left behind.
+- Full-text search with filters, tags, links and backlinks.
+- `life export` writes everything as Markdown files (optionally committed to git);
+  `life import` reads them back without overwriting anything.
+- `life doctor`, `life config`, shell completion, `--json` output.
 - `lifed migrate` creates or upgrades the server database.
-- `life version` and `lifed version` print the version.
 
-Nothing is usable day to day yet. Radicale stays in service until M4.
+Not yet: sync between devices and the server (M2), calendars, tasks, journal and
+contacts (M3–M4). Radicale stays in service until M4.
 
 ## Quick start
 
@@ -41,10 +49,17 @@ You need Go 1.26 or newer.
 git clone <repo-url> life && cd life
 go build -o bin/ ./cmd/life ./cmd/lifed
 
+# Capture something
+./bin/life memo "Try Life Suite"
+./bin/life note new "First note" --tag test --no-edit
+./bin/life memo list
+
 # Create a server database in a scratch directory
 LIFED_DATA_DIR="$PWD/tmp/lifed" ./bin/lifed migrate
-# database …/tmp/lifed/lifed.db: schema version 1, epoch 01…
+# database …/tmp/lifed/lifed.db: schema version 2, epoch 01…
 ```
+
+See [docs/setup.md](docs/setup.md) for every command.
 
 ## Documentation
 

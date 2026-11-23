@@ -60,6 +60,55 @@ characters, and is not `.` or `..`.
 written for a newer one. Secrets such as the device token never go in this file:
 they live in the OS keyring.
 
+### Files `life` uses
+
+| Path (Linux) | Content |
+| --- | --- |
+| `~/.config/life/config.toml` | Settings (this page). Optional |
+| `~/.config/life/templates/<type>.md` | Your template for `life <type> new` (`memo`, `note`, `project`, `idea`, `article`). Optional |
+| `~/.local/share/life/life.db` | The local database (plus `-wal` and `-shm` files while in use) |
+| `~/.local/share/life/blobs/` | Attachment files (*later*) |
+| `~/.local/state/life/edits/` | Edit buffers in progress: `<id>.md` and `<id>.json`. Kept after a crash until `life recover` handles them |
+
+On macOS and Windows the same files sit in the directories of the table above.
+`life config path` prints the paths in use.
+
+A template is a Life Markdown file. The keys it sets replace the defaults of a new
+item, and its body becomes the starting body; `id`, `type`, `created`, `updated`
+and `rev` in a template are ignored. A broken template makes `new` fail with the
+template's path in the message.
+
+### The editor setting
+
+On Linux and macOS the editor value (from `editor`, `$VISUAL` or `$EDITOR`) is run
+by `/bin/sh` with the file appended, as git does, so arguments and quotes work:
+
+```toml
+editor = "code --wait"
+# or, with a path containing spaces:
+# editor = "'/Applications/My Editor.app/Contents/MacOS/editor' -w"
+```
+
+On Windows the value is split on spaces, so a path with spaces is not supported
+there yet. The editor must not return before the file is closed: GUI editors need
+their "wait" flag (`code --wait`, `subl -w`).
+
+### Editing the file
+
+`life config edit` opens `config.toml` in the editor (creating a commented one if
+it is missing) and checks it when you save. If it is invalid, the error is put at
+the top as `# life:` lines and the editor opens again. `life config get [key]`
+prints the effective values. `life config set` is *later*.
+
+### Other environment variables
+
+| Variable | Effect |
+| --- | --- |
+| `LIFE_DB` | Database path (see *Overrides*) |
+| `VISUAL`, `EDITOR` | Editor (see *Overrides*) |
+| `NO_COLOR` | Any value turns off colours in `show --render` |
+| `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_STATE_HOME` | Base directories (see *File locations*) |
+
 ## Server: `lifed`
 
 ### Which file

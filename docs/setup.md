@@ -1,7 +1,7 @@
 # Setup
 
-How to build, install and run `life` and `lifed` in their current state (after
-milestone M0). Sections marked *later* describe what the spec plans and are not
+How to build, install and run `life` and `lifed` in their current state (milestone
+M1). Sections marked *later* describe what the spec plans and are not
 built yet.
 
 ## Requirements
@@ -78,7 +78,7 @@ environment variable.
 
 ```sh
 sudo -u lifed lifed migrate
-# database /var/lib/lifed/lifed.db: schema version 1, epoch 01…
+# database /var/lib/lifed/lifed.db: schema version 2, epoch 01…
 ```
 
 `migrate` is safe to run again. It applies only pending migrations, and it leaves
@@ -120,9 +120,285 @@ See [configuration.md](configuration.md) for every key, file location and overri
 
 ### Use
 
-Only `life version` exists today. The item commands (`life memo new`,
-`life note edit`, search, export) arrive in M1, and the calendar, task, journal and
-contact commands arrive in M4. The full command list is in spec section 11.
+`life` works entirely on the local database (`~/.local/share/life/life.db` on
+Linux). There is no server sync yet (*later*, M2), so nothing leaves your machine.
+
+The grammar is `life <noun> <verb> [args] [flags]`. Run `life --help`, or
+`life <noun> --help`, for the full list.
+
+#### Items
+
+There are five item types: `memo`, `note`, `project`, `idea` and `article`. Every
+type has the same verbs.
+
+| Command | Does |
+| --- | --- |
+| `life <type> new [title] [--tag t]… [--collection c] [--no-edit]` | Create an item. Opens the editor, unless `--no-edit` is given or text is piped on stdin (it becomes the body) |
+| `life <type> list [--tag t]… [--status s] [--archived\|--all] [--sort updated\|created\|title] [--limit n] [--collection c]` | List items, newest change first. Pinned items are marked `*`. Archived items are hidden unless `--archived` (only archived) or `--all` |
+| `life <type> show <ref> [--raw\|--render]` | Print the item as Life Markdown. `--raw` prints only the body; `--render` formats it for the terminal |
+| `life <type> edit <ref>` | Edit the item in your editor (see below) |
+| `life <type> set <ref> key=value…` | Change fields without the editor |
+| `life <type> archive <ref>` / `unarchive <ref>` | Hide from or bring back to default lists |
+| `life <type> rm <ref> [--yes]` | Delete. Asks first; without a terminal, `--yes` is required |
+| `life <type> convert <ref> <new-type>` | Change the type. Fields the new type lacks move to extra fields, so converting back restores them |
+| `life memo "text"` | Capture a memo in one line |
+| `life idea promote <ref>` | Create a project from an idea; both are linked and the idea's `promoted_to` is set |
+| `life article add <url> [--title t] [--tag t]…` | Save an article by URL (fetching its content is *later*) |
+
+`life project tasks` arrives with tasks in M4 (*later*).
+
+A `<ref>` is a full ID, a unique ID prefix of 4 or more characters, or part of the
+title as written, spaces included (case does not matter; for a memo without a
+title, its first line). An exact
+title match wins over partial ones. When several items match, `life` lets you pick
+one: with `fzf` if it is installed, otherwise from a numbered list. Without a
+terminal it exits with code 4 and lists the matches.
+
+```sh
+life memo "Buy milk"
+life note new "Go tips" --tag dev/go --no-edit
+echo "Save articles, read them offline." | life idea new "Read-later app"
+life idea set read-later status=growing tags+=selfhost
+life idea list
+life idea show read-later
+life idea promote read-later
+```
+
+Commands that create or change an item print its ID on stdout, and a short message
+on stderr, so scripts can capture the ID:
+
+```sh
+id=$(life memo "Call the bank")
+```
+
+#### Life Markdown
+
+`show` and the editor use the same text format: YAML frontmatter between `---`
+lines, then the Markdown body.
+
+```markdown
+---
+id: 01KA8K2Q7XG4M9T3V5W8Y0ZB1C
+type: idea
+title: Read-later app
+collection: inbox
+tags: [selfhost]
+links: []
+pinned: false
+archived: false
+status: growing
+promoted_to: null
+created: 2026-11-23T19:20:00.000+01:00
+updated: 2026-11-23T19:41:12.345+01:00
+rev: 0
+---
+Save articles, read them offline. See [[01KA7P3A0B1C2D3E4F5G6H7J8K]].
+```
+
+- The common fields come first, then the fields of the type (an empty one shows
+  as `null`), then any other keys you add, sorted, then `created`, `updated` and
+  `rev`. Times are shown in your time zone.
+- Keys `life` does not know are kept as they are. Add `mood: curious` and it stays.
+- `id`, `type`, `created`, `updated` and `rev` are read-only. If you change them in
+  the editor, the change is undone with a warning. Use `convert` to change the type.
+- `[[<id>]]` or `[[<id>|label]]` in the body links to another item.
+
+Fields per type:
+
+| Type | Fields |
+| --- | --- |
+| memo | `due` (date) |
+| note | `source` (URL) |
+| idea | `status`: seed, growing, ready, done, dropped; `promoted_to` (project ID) |
+| project | `status`: planned, active, paused, done, cancelled; `start`, `due` (dates); `area`; `task_list` (calendar slug) |
+| article | `url`, `author`, `site`, `published` (date), `read_status`: unread, reading, read; `rating` (1–5) |
+
+Dates are written `YYYY-MM-DD`.
+
+#### Editing
+
+`life <type> edit <ref>` writes the item to a buffer file in the state directory
+(`~/.local/state/life/edits/<id>.md` on Linux) and opens your editor (`editor` in
+`config.toml`, else `$VISUAL`, else `$EDITOR`, else `vi`).
+
+- Saving without changes deletes the buffer and prints `no changes`.
+- If the text does not parse or a field is invalid, the error is put at the top
+  of the buffer as `# life:` lines and the editor opens again. Save an empty file
+  to cancel.
+- If the item was changed by another command while you were editing, nothing is
+  saved and your text stays in the buffer (decision 0008).
+- `life <type> new` uses the same flow, starting from a template. Leaving the
+  template unchanged creates nothing.
+
+The buffer stays until the edit finishes, so a crash or a closed terminal loses
+nothing. `life recover` finds leftover buffers:
+
+| Command | Does |
+| --- | --- |
+| `life recover` | On a terminal, asks for each buffer: resume in the editor, apply as is, discard, or skip. Otherwise lists them |
+| `life recover list` | List leftover buffers (`changed` means you typed something) |
+| `life recover apply <id>` | Save a buffer as it is |
+| `life recover resume <id>` | Reopen a buffer in the editor |
+| `life recover discard <id>` | Delete a buffer |
+
+#### Changing fields with `set`
+
+```sh
+life project set "Read-later app" status=active due=2027-03-31
+life note set "Go tips" tags+=golang,cli    # add tags
+life note set "Go tips" tags-=cli           # remove a tag
+life note set "Go tips" source=             # clear a field
+life note set "Go tips" collection=work     # move to another notebook
+life note set "Go tips" reviewed=true       # an extra field (value read as YAML)
+```
+
+`+=` and `-=` work on `tags` and `links`. `type` and the read-only fields cannot be
+set.
+
+#### Templates
+
+To start new items from your own template, put a Life Markdown file in the
+templates directory (`~/.config/life/templates/<type>.md` on Linux). Every key is
+optional; the ones present replace the defaults, and the body becomes the
+starting body. For example `templates/project.md`:
+
+```markdown
+---
+tags: [weekly]
+status: active
+---
+## Goals
+
+## Notes
+```
+
+#### Search, tags and links
+
+```sh
+life search ete                   # finds "Été à Paris": accents are ignored
+life search "read later" proj*    # a phrase and a prefix
+life search type:idea tag:selfhost status:growing
+life search budget in:work before:2026-01-01
+life tags                         # every tag with its number of items
+life links "Go tips"              # outgoing links and backlinks
+```
+
+Filters: `type:`, `tag:` (also matches child tags: `tag:dev` finds `dev/go`),
+`status:`, `is:archived`, `is:pinned`, `before:` and `after:` (creation date,
+`YYYY-MM-DD`), `in:<notebook>`. Archived items are left out unless `is:archived`
+is given. `--type`, `--tag` and `--limit` (default 50) work as flags too.
+
+A link to an item that does not exist (deleted, or not synced yet) is shown as
+missing, never as an error.
+
+#### Notebooks
+
+Items live in notebooks. The default notebook (`inbox`, or `defaults.notebook` in
+`config.toml`) is created on first use.
+
+```sh
+life collections list
+life collections new work --name "Work"
+life note new "Q1 plan" --collection work --no-edit
+life collections rename work job      # items move with it
+life collections rm job               # only when empty
+```
+
+Using an unknown notebook is an error (exit code 5); create it first. Calendars
+and address books arrive in M4 (*later*).
+
+#### Export and import
+
+```sh
+life export ~/life-export             # Markdown, iCalendar, vCard + manifest.json
+life export ~/life-export --git       # also commit the result (git init on first use)
+life import ~/life-export --dry-run   # show what would happen
+life import ~/life-export
+```
+
+- The folder must be missing, empty, or an earlier export, whose content is
+  replaced (a `.git` folder is kept). With `--git`, an export without changes
+  makes no commit.
+- Items are written to `items/<type>/<year>/<id>--<title>.md`, notebooks to
+  `notebooks/<slug>/collection.json`. Times are in UTC so the files do not depend
+  on your time zone.
+- Export is one-way: editing the files changes nothing until you run `import`.
+- Import adds what is missing and never overwrites. An item that differs from
+  your local copy is reported as a conflict and left alone, and `import` then
+  exits with code 1. Importing into an empty database restores everything.
+
+#### Checks and settings
+
+```sh
+life doctor              # config, database, search index, editor, leftover edits
+life doctor --reindex    # rebuild the search index and links first
+life config get          # every setting
+life config get defaults.notebook
+life config path         # where the config, database and edit buffers are
+life config edit         # edit config.toml; checked on save
+```
+
+`life config set` is *later*.
+
+#### Output for scripts
+
+Every read command accepts `--json` (same as `--format json`) for stable JSON,
+and `--format plain` for tab-separated lines without a header. Tables show a
+10-character ID prefix; `plain` and `json` show full IDs.
+
+Items in JSON:
+
+```json
+{
+  "id": "01KA8K2Q7XG4M9T3V5W8Y0ZB1C",
+  "type": "idea",
+  "title": "Read-later app",
+  "collection": "inbox",
+  "tags": ["selfhost"],
+  "links": [],
+  "pinned": false,
+  "archived": false,
+  "meta": {"status": "growing", "promoted_to": null},
+  "extra": {},
+  "body": "Save articles, read them offline.",
+  "created": "2026-11-23T18:20:00.000Z",
+  "updated": "2026-11-23T18:41:12.345Z",
+  "rev": 0
+}
+```
+
+`meta` always holds every field of the type, `null` when unset. Times are UTC.
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | Success |
+| 1 | General error (also: `import` left objects out, `doctor` found a failure) |
+| 2 | Usage error (unknown command or flag, missing argument, `rm` without `--yes` and no terminal) |
+| 3 | Not found |
+| 4 | Ambiguous reference and no terminal to choose |
+| 5 | Validation error (bad field value, unknown notebook, invalid config) |
+| 6 | Sync or network error (*later*) |
+
+Global flags: `--db <path>` (or `LIFE_DB`) uses another database, which is handy
+for tests. `--no-sync` and `--offline` are accepted and do nothing until sync
+arrives. Colours follow `NO_COLOR` and are only used on a terminal.
+
+#### Shell completion
+
+```sh
+life completion bash > ~/.local/share/bash-completion/completions/life
+life completion zsh  > "${fpath[1]}/_life"
+life completion fish > ~/.config/fish/completions/life.fish
+```
+
+Completion suggests item IDs (with titles), tags and notebooks from the local
+database.
+
+#### Later
+
+Calendar, tasks, journal and contacts (`life cal`, `life task`, `life journal`,
+`life contact`) arrive in M4, and `life sync`, `life login` and `life conflicts`
+in M2. The full plan is in spec section 11.
 
 ### Pair with a server (*later*)
 

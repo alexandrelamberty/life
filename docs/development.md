@@ -24,21 +24,37 @@ the day-to-day mechanics.
 
 ```
 core/            shared library for every client and the server (no HTTP, no UI)
-  model/         types, validation, IDs, timestamps
-  store/         SQLite open + migration runner (client and server roles)
+  model/         types, validation, IDs, timestamps, meta fields by name
+  store/         SQLite open + migration runner; client reads and writes (store.Tx)
+  doc/           Life Markdown: render, parse, wikilinks, slugs, templates
+  items/         item service used by the CLI and later the apps (decision 0011)
+  editflow/      edit buffers, running the editor, recover (decision 0011)
+  search/        query syntax and FTS5 search
+  exportfmt/     export archive, import, git commit of an export
   config/        client paths and config.toml
+  internal/itemgen/  random valid items for property tests (rapid)
   arch_test.go   enforces the import rules below
 server/          lifed only
   config/        lifed.toml and LIFED_* variables
-cmd/life/        CLI entry point
+cmd/life/        CLI: one file per command group, output.go, picker.go, render.go
 cmd/lifed/       server entry point
 internal/buildinfo/  version string for both binaries
 migrations/      SQL migrations per role + embed.go
 docs/            spec, decisions, these docs
 ```
 
-Packages planned for later milestones (`core/doc`, `core/sync`, `server/dav`, `app/`,
-`web/`, …) are listed in spec section 4.
+Packages planned for later milestones (`core/sync`, `core/merge`, `core/ical`,
+`server/api`, `server/dav`, `app/`, `web/`, …) are listed in spec section 4.
+
+### Where things go
+
+- A client write goes through `store.DB.Update` and the `store.Tx` methods
+  (`PutItem`, `DeleteItem`, `PutCollection`, …). They write the outbox row and
+  rebuild links and the search entry in the same transaction; never write the
+  `items` table directly.
+- Business rules (default notebook, ref resolution, `set`, convert, promote) live
+  in `core/items`, not in `cmd/life`, so the apps can reuse them.
+- `cmd/life` only parses arguments, calls `core` and formats output.
 
 ## Rules
 
@@ -76,6 +92,9 @@ To change the schema:
    identical SQL. `TestSharedSchemaIdentical` fails otherwise.
 3. Never edit a migration that has been committed. Add a new one instead.
 4. Update the SQL in spec section 6 in the same commit.
+5. Tests that check the schema version use `store.LatestVersion(role)`, so they
+   need no change. Add a test that migrates a database of the previous version
+   (see `TestMigration0002OnM0Database`).
 
 To inspect a database, use any SQLite shell, for example
 `sqlite3 ~/.local/share/life/life.db .schema`.
@@ -88,8 +107,24 @@ To inspect a database, use any SQLite shell, for example
 - Code that depends on the platform takes `GOOS` and an environment function as
   parameters, so every platform can be tested on any host (see
   `core/config/paths.go`).
-- Commands are tested in-process through `run(args, stdout, stderr)` in each
-  `cmd/*/main.go`.
+- Commands are tested in-process. `cmd/life` tests build an `env` with their own
+  stdin, stdout, stderr and environment (a temporary `HOME` and XDG directories),
+  see `newCLI` in `cmd/life/main_test.go`. `cmd/lifed` uses `run(...)`.
+- No test needs a real editor. The test binary itself acts as the editor when
+  `LIFE_FAKE_EDITOR=1` is set (see `TestMain` in `cmd/life` and `core/editflow`),
+  so editor tests run on every platform. With `LIFE_RUN_MAIN=1` it acts as `life`,
+  which the killed-edit test (`TestRecoverKilledEdit`) uses to kill a real process.
+- Golden files: `core/doc/testdata/*.md` hold the expected Life Markdown. After an
+  intended rendering change, rewrite them with `go test ./core/doc -update` and
+  review the diff.
+- Property tests use [rapid](https://pkg.go.dev/pgregory.net/rapid) with the
+  generators in `core/internal/itemgen`: render → parse → render
+  (`core/doc`), convert and back (`core/items`), and export → import → export
+  (`core/exportfmt`, the M1 round-trip guarantee). Run more cases with
+  `-rapid.checks=10000`. Under `-race` the export test runs 20 cases (pure-Go
+  SQLite is about ten times slower there); every run uses a new seed. A failing
+  case is saved in `testdata/rapid/` (ignored by git) and printed with the flag
+  that replays it.
 
 ## CI
 
