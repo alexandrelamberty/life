@@ -88,8 +88,8 @@ func TestOpenCreatesSchema(t *testing.T) {
 				t.Errorf("tables = %v\nwant     %v", got, c.want)
 			}
 			v, err := db.SchemaVersion(context.Background())
-			if err != nil || v != 1 {
-				t.Errorf("user_version = %d, %v; want 1", v, err)
+			if want := LatestVersion(c.role); err != nil || v != want {
+				t.Errorf("user_version = %d, %v; want %d", v, err, want)
 			}
 			var appID int32
 			db.QueryRow(`PRAGMA application_id`).Scan(&appID)

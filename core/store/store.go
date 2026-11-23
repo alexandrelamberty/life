@@ -210,3 +210,13 @@ func (db *DB) WithTx(ctx context.Context, fn func(*sql.Tx) error) (err error) {
 	}
 	return tx.Commit()
 }
+
+// LatestVersion returns the schema version a database of role r has after
+// Open: the number of embedded migrations.
+func LatestVersion(r Role) int {
+	migs, err := loadMigrations(r.migrations())
+	if err != nil {
+		panic(err) // embedded files are checked by the tests
+	}
+	return len(migs)
+}

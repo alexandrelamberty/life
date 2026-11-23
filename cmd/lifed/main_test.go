@@ -3,11 +3,14 @@ package main
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
+
+	"life/core/store"
 )
 
 func lifed(t *testing.T, vars map[string]string, args ...string) (string, string, int) {
@@ -36,7 +39,7 @@ func TestMigrateCreatesAndKeepsEpoch(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("migrate: code=%d err=%s", code, errOut)
 	}
-	if !strings.Contains(out1, "schema version 1") {
+	if !strings.Contains(out1, fmt.Sprintf("schema version %d", store.LatestVersion(store.RoleServer))) {
 		t.Fatalf("output: %q", out1)
 	}
 	if _, err := os.Stat(filepath.Join(dataDir, "lifed.db")); err != nil {
