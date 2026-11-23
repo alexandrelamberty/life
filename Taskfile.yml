@@ -1,0 +1,27 @@
+version: '3'
+
+tasks:
+  test:
+    desc: Run all tests with the race detector
+    cmds:
+      - go vet ./...
+      - go test -race ./...
+
+  fmt:
+    desc: Check formatting
+    cmds:
+      - test -z "$(gofmt -l .)"
+
+  tidy:
+    cmds:
+      - go mod tidy
+
+  cross:
+    desc: Vet, link tests and build for every release target (as CI does)
+    env:
+      CGO_ENABLED: "0"
+    cmds:
+      - for: [linux/amd64, linux/arm64, darwin/arm64, windows/amd64]
+        cmd: |
+          export GOOS={{splitList "/" .ITEM | first}} GOARCH={{splitList "/" .ITEM | last}}
+          go vet ./... && go test -count=1 -exec true ./... && go build -trimpath -o bin/$GOOS-$GOARCH/ ./cmd/life ./cmd/lifed

@@ -1,0 +1,231 @@
+// Package config loads lifed.toml (section 14). Environment variables named
+// LIFED_<SECTION>_<KEY> override the file.
+package config
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"io/fs"
+	"net"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strconv"
+	"strings"
+
+	"github.com/pelletier/go-toml/v2"
+
+	"life/core/model"
+)
+
+// DefaultFile is where lifed looks when --config is not given.
+func DefaultFile() string {
+	if runtime.GOOS == "windows" {
+		return filepath.Join(programData(), "lifed", "lifed.toml")
+	}
+	return "/etc/lifed/lifed.toml"
+}
+
+func defaultDataDir() string {
+	if runtime.GOOS == "windows" {
+		return filepath.Join(programData(), "lifed", "data")
+	}
+	return "/var/lib/lifed"
+}
+
+func programData() string {
+	if v := os.Getenv("ProgramData"); v != "" {
+		return v
+	}
+	return `C:\ProgramData`
+}
+
+type Config struct {
+	Listen        string    `toml:"listen"`
+	DataDir       string    `toml:"data_dir"`
+	TLS           TLS       `toml:"tls"`
+	Retention     Retention `toml:"retention"`
+	Limits        Limits    `toml:"limits"`
+	MetricsListen string    `toml:"metrics_listen"` // "" = no /metrics
+	LogLevel      string    `toml:"log_level"`      // debug, info, warn, error
+}
+
+// TLS is always on (section 14). Mode "off" means a reverse proxy on the same
+// host terminates TLS, so it is only allowed on a loopback listen address.
+type TLS struct {
+	Mode     string `toml:"mode"` // off | files
+	CertFile string `toml:"cert_file"`
+	KeyFile  string `toml:"key_file"`
+}
+
+type Retention struct {
+	TombstoneDays int `toml:"tombstone_days"`
+}
+
+type Limits struct {
+	DavObjectBytes int64 `toml:"dav_object_bytes"`
+	ItemBodyBytes  int64 `toml:"item_body_bytes"`
+	BlobBytes      int64 `toml:"blob_bytes"`
+}
+
+// Default returns the built-in configuration.
+func Default() Config {
+	return Config{
+		Listen:    "127.0.0.1:5232",
+		DataDir:   defaultDataDir(),
+		TLS:       TLS{Mode: "off"},
+		Retention: Retention{TombstoneDays: 180},
+		Limits:    Limits{DavObjectBytes: model.MaxDavObjectSize, ItemBodyBytes: model.MaxBodySize, BlobBytes: 50 << 20},
+		LogLevel:  "info",
+	}
+}
+
+func (c *Config) DBPath() string  { return filepath.Join(c.DataDir, "lifed.db") }
+func (c *Config) BlobDir() string { return filepath.Join(c.DataDir, "blobs") }
+
+// Options locate the file and the environment.
+type Options struct {
+	File     string              // "" = no file
+	Required bool                // a missing File is an error (set when --config was given)
+	Getenv   func(string) string // nil = os.Getenv
+}
+
+// Load reads defaults, then the file, then environment overrides, and
+// validates the result. Unknown keys are an error: a typo in a TLS or limit
+// setting must not be silently ignored on the server.
+func Load(opts Options) (*Config, error) {
+	getenv := opts.Getenv
+	if getenv == nil {
+		getenv = os.Getenv
+	}
+	c := Default()
+	if opts.File != "" {
+		data, err := os.ReadFile(opts.File)
+		switch {
+		case errors.Is(err, fs.ErrNotExist) && !opts.Required:
+		case err != nil:
+			return nil, fmt.Errorf("config: %w", err)
+		default:
+			dec := toml.NewDecoder(bytes.NewReader(data)).DisallowUnknownFields()
+			if err := dec.Decode(&c); err != nil {
+				var missing *toml.StrictMissingError
+				if errors.As(err, &missing) {
+					return nil, fmt.Errorf("config: %s: unknown keys:\n%s", opts.File, missing.String())
+				}
+				return nil, fmt.Errorf("config: %s: %w", opts.File, err)
+			}
+		}
+	}
+	if err := applyEnv(&c, getenv); err != nil {
+		return nil, err
+	}
+	if err := c.Validate(); err != nil {
+		return nil, fmt.Errorf("config: %w", err)
+	}
+	return &c, nil
+}
+
+// envBindings maps each LIFED_* variable to its field.
+func envBindings(c *Config) map[string]any {
+	return map[string]any{
+		"LIFED_LISTEN":                   &c.Listen,
+		"LIFED_DATA_DIR":                 &c.DataDir,
+		"LIFED_TLS_MODE":                 &c.TLS.Mode,
+		"LIFED_TLS_CERT_FILE":            &c.TLS.CertFile,
+		"LIFED_TLS_KEY_FILE":             &c.TLS.KeyFile,
+		"LIFED_RETENTION_TOMBSTONE_DAYS": &c.Retention.TombstoneDays,
+		"LIFED_LIMITS_DAV_OBJECT_BYTES":  &c.Limits.DavObjectBytes,
+		"LIFED_LIMITS_ITEM_BODY_BYTES":   &c.Limits.ItemBodyBytes,
+		"LIFED_LIMITS_BLOB_BYTES":        &c.Limits.BlobBytes,
+		"LIFED_METRICS_LISTEN":           &c.MetricsListen,
+		"LIFED_LOG_LEVEL":                &c.LogLevel,
+	}
+}
+
+func applyEnv(c *Config, getenv func(string) string) error {
+	for name, field := range envBindings(c) {
+		v := getenv(name)
+		if v == "" {
+			continue
+		}
+		switch f := field.(type) {
+		case *string:
+			*f = v
+		case *int:
+			n, err := strconv.Atoi(v)
+			if err != nil {
+				return fmt.Errorf("config: %s=%q: not an integer", name, v)
+			}
+			*f = n
+		case *int64:
+			n, err := strconv.ParseInt(v, 10, 64)
+			if err != nil {
+				return fmt.Errorf("config: %s=%q: not an integer", name, v)
+			}
+			*f = n
+		}
+	}
+	return nil
+}
+
+func invalid(field, format string, args ...any) error {
+	return &model.ValidationError{Field: field, Msg: fmt.Sprintf(format, args...)}
+}
+
+// Validate checks every field.
+func (c *Config) Validate() error {
+	host, _, err := net.SplitHostPort(c.Listen)
+	if err != nil {
+		return invalid("listen", "%q: want host:port", c.Listen)
+	}
+	if !filepath.IsAbs(c.DataDir) {
+		return invalid("data_dir", "%q: want an absolute path", c.DataDir)
+	}
+	switch c.TLS.Mode {
+	case "off":
+		if !isLoopback(host) {
+			return invalid("tls.mode", `"off" needs a loopback listen address (TLS terminated by a local proxy); listen is %q`, c.Listen)
+		}
+	case "files":
+		if c.TLS.CertFile == "" || c.TLS.KeyFile == "" {
+			return invalid("tls", `mode "files" needs cert_file and key_file`)
+		}
+	default:
+		return invalid("tls.mode", "%q: want off or files", c.TLS.Mode)
+	}
+	if c.Retention.TombstoneDays < 1 {
+		return invalid("retention.tombstone_days", "%d: want at least 1", c.Retention.TombstoneDays)
+	}
+	for field, v := range map[string]int64{
+		"limits.dav_object_bytes": c.Limits.DavObjectBytes,
+		"limits.item_body_bytes":  c.Limits.ItemBodyBytes,
+		"limits.blob_bytes":       c.Limits.BlobBytes,
+	} {
+		if v < 1 {
+			return invalid(field, "%d: want a positive byte count", v)
+		}
+	}
+	if c.MetricsListen != "" {
+		if _, _, err := net.SplitHostPort(c.MetricsListen); err != nil {
+			return invalid("metrics_listen", "%q: want host:port", c.MetricsListen)
+		}
+		if c.MetricsListen == c.Listen {
+			return invalid("metrics_listen", "must differ from listen")
+		}
+	}
+	switch strings.ToLower(c.LogLevel) {
+	case "debug", "info", "warn", "error":
+	default:
+		return invalid("log_level", "%q: want debug, info, warn or error", c.LogLevel)
+	}
+	return nil
+}
+
+func isLoopback(host string) bool {
+	if host == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
+}

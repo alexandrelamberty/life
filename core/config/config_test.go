@@ -1,0 +1,252 @@
+package config
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+
+	"life/core/model"
+)
+
+func env(kv map[string]string) func(string) string {
+	return func(k string) string { return kv[k] }
+}
+
+func TestResolvePaths(t *testing.T) {
+	cases := []struct {
+		name string
+		goos string
+		env  map[string]string
+		want Paths
+		ok   bool
+	}{
+		{"linux", "linux", map[string]string{"HOME": "/home/u"},
+			Paths{"/home/u/.config/life", "/home/u/.local/share/life", "/home/u/.local/state/life"}, true},
+		{"linux xdg", "linux", map[string]string{"HOME": "/home/u", "XDG_CONFIG_HOME": "/c", "XDG_DATA_HOME": "/d", "XDG_STATE_HOME": "/s"},
+			Paths{"/c/life", "/d/life", "/s/life"}, true},
+		{"linux relative xdg ignored", "linux", map[string]string{"HOME": "/home/u", "XDG_DATA_HOME": "rel"},
+			Paths{"/home/u/.config/life", "/home/u/.local/share/life", "/home/u/.local/state/life"}, true},
+		{"freebsd", "freebsd", map[string]string{"HOME": "/usr/home/u"},
+			Paths{"/usr/home/u/.config/life", "/usr/home/u/.local/share/life", "/usr/home/u/.local/state/life"}, true},
+		{"linux no home", "linux", map[string]string{}, Paths{}, false},
+		{"darwin", "darwin", map[string]string{"HOME": "/Users/u"},
+			Paths{"/Users/u/Library/Application Support/life", "/Users/u/Library/Application Support/life", "/Users/u/Library/Application Support/life/state"}, true},
+		{"darwin xdg", "darwin", map[string]string{"HOME": "/Users/u", "XDG_CONFIG_HOME": "/Users/u/.config"},
+			Paths{"/Users/u/.config/life", "/Users/u/Library/Application Support/life", "/Users/u/Library/Application Support/life/state"}, true},
+		{"windows", "windows", map[string]string{"APPDATA": `C:\Users\u\AppData\Roaming`, "LOCALAPPDATA": `C:\Users\u\AppData\Local`},
+			Paths{`C:\Users\u\AppData\Roaming\life`, `C:\Users\u\AppData\Local\life`, `C:\Users\u\AppData\Local\life\state`}, true},
+		{"windows xdg", "windows", map[string]string{"APPDATA": `C:\R`, "LOCALAPPDATA": `C:\L`, "XDG_CONFIG_HOME": `D:\cfg`, "XDG_DATA_HOME": "/unix"},
+			Paths{`D:\cfg\life`, `C:\L\life`, `C:\L\life\state`}, true},
+		{"windows no appdata", "windows", map[string]string{"LOCALAPPDATA": `C:\L`}, Paths{}, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got, err := resolvePaths(c.goos, env(c.env))
+			if (err == nil) != c.ok {
+				t.Fatalf("err = %v, want ok=%v", err, c.ok)
+			}
+			if got != c.want {
+				t.Fatalf("got  %+v\nwant %+v", got, c.want)
+			}
+		})
+	}
+}
+
+func TestPathHelpers(t *testing.T) {
+	p, _ := resolvePaths("linux", env(map[string]string{"HOME": "/h"}))
+	got := []string{p.ConfigFile(), p.Templates(), p.DB(), p.Blobs(), p.Edits()}
+	want := []string{"/h/.config/life/config.toml", "/h/.config/life/templates", "/h/.local/share/life/life.db",
+		"/h/.local/share/life/blobs", "/h/.local/state/life/edits"}
+	for i := range got {
+		if filepath.ToSlash(got[i]) != want[i] {
+			t.Errorf("got %q, want %q", got[i], want[i])
+		}
+	}
+}
+
+// load writes body (if non-nil) to a temp config.toml and loads it.
+func load(t *testing.T, body *string, opts Options, vars map[string]string) (*Loaded, error) {
+	t.Helper()
+	dir := t.TempDir()
+	if vars == nil {
+		vars = map[string]string{}
+	}
+	if _, ok := vars["HOME"]; !ok {
+		vars["HOME"] = dir
+	}
+	opts.Getenv, opts.GOOS = env(vars), "linux"
+	opts.ConfigFile = filepath.Join(dir, "config.toml")
+	if body != nil {
+		if err := os.WriteFile(opts.ConfigFile, []byte(*body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return Load(opts)
+}
+
+func ptr(s string) *string { return &s }
+
+func TestLoadMissingFileGivesDefaults(t *testing.T) {
+	l, err := load(t, nil, Options{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(l.Config, Default()) || len(l.Warnings) != 0 {
+		t.Fatalf("config = %+v, warnings = %v", l.Config, l.Warnings)
+	}
+}
+
+func TestLoadFullFile(t *testing.T) {
+	body := `
+server_url = "https://lifed.example.ts.net"
+editor = "nvim"
+date_format = "02.01.2006"
+week_start = "sunday"
+
+[sync]
+auto = false
+
+[defaults]
+notebook = "notes"
+calendar = "personal"
+task_list = "tasks"
+journal = "journal"
+addressbook = "contacts"
+`
+	l, err := load(t, &body, Options{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := Config{
+		ServerURL: "https://lifed.example.ts.net", Editor: "nvim", DateFormat: "02.01.2006", WeekStart: "sunday",
+		Sync:     Sync{Auto: false},
+		Defaults: Defaults{Notebook: "notes", Calendar: "personal", TaskList: "tasks", Journal: "journal", Addressbook: "contacts"},
+	}
+	if !reflect.DeepEqual(l.Config, want) {
+		t.Fatalf("got  %+v\nwant %+v", l.Config, want)
+	}
+	if l.Editor != "nvim" {
+		t.Fatalf("Editor = %q", l.Editor)
+	}
+}
+
+func TestLoadPartialFileKeepsDefaults(t *testing.T) {
+	l, err := load(t, ptr(`editor = "hx"`), Options{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !l.Config.Sync.Auto || l.Config.Defaults.Notebook != "inbox" || l.Config.WeekStart != "monday" {
+		t.Fatalf("defaults lost: %+v", l.Config)
+	}
+}
+
+func TestLoadUnknownKeysWarn(t *testing.T) {
+	body := `
+editor = "nvim"
+token = "secret"
+[sync]
+auto = false
+interval = 5
+`
+	l, err := load(t, &body, Options{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if l.Config.Editor != "nvim" || l.Config.Sync.Auto {
+		t.Fatalf("known keys not applied: %+v", l.Config)
+	}
+	got := strings.Join(l.Warnings, "|")
+	if !strings.Contains(got, `"token"`) || !strings.Contains(got, `"sync.interval"`) || len(l.Warnings) != 2 {
+		t.Fatalf("warnings = %v", l.Warnings)
+	}
+}
+
+func TestLoadInvalid(t *testing.T) {
+	cases := []struct {
+		name, body, field string
+	}{
+		{"http url", `server_url = "http://lifed.lan"`, "server_url"},
+		{"relative url", `server_url = "lifed.lan"`, "server_url"},
+		{"date format without day", `date_format = "2006-01"`, "date_format"},
+		{"date format garbage", `date_format = "YYYY-MM-DD"`, "date_format"},
+		{"week start", `week_start = "Mon"`, "week_start"},
+		{"empty notebook", "[defaults]\nnotebook = \"\"", "defaults.notebook"},
+		{"bad slug", "[defaults]\ncalendar = \"a/b\"", "defaults.calendar"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			_, err := load(t, &c.body, Options{}, nil)
+			var ve *model.ValidationError
+			if !errors.As(err, &ve) || ve.Field != c.field {
+				t.Fatalf("err = %v, want ValidationError on %s", err, c.field)
+			}
+		})
+	}
+}
+
+func TestLoadSyntaxError(t *testing.T) {
+	if _, err := load(t, ptr(`editor = `), Options{}, nil); err == nil {
+		t.Fatal("want error")
+	}
+	if _, err := load(t, ptr(`week_start = 3`), Options{}, nil); err == nil {
+		t.Fatal("type mismatch: want error")
+	}
+}
+
+func TestDBPathPrecedence(t *testing.T) {
+	cases := []struct {
+		name, flag, envDB, want string
+	}{
+		{"default", "", "", "/h/.local/share/life/life.db"},
+		{"env", "", "/env.db", "/env.db"},
+		{"flag over env", "/flag.db", "/env.db", "/flag.db"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			l, err := load(t, nil, Options{DBFlag: c.flag}, map[string]string{"HOME": "/h", "LIFE_DB": c.envDB})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if filepath.ToSlash(l.DBPath) != c.want {
+				t.Fatalf("DBPath = %q, want %q", l.DBPath, c.want)
+			}
+		})
+	}
+}
+
+func TestEditorPrecedence(t *testing.T) {
+	cases := []struct {
+		name, file, visual, editor, want string
+	}{
+		{"default", "", "", "", "vi"},
+		{"editor", "", "", "nano", "nano"},
+		{"visual over editor", "", "code -w", "nano", "code -w"},
+		{"config over env", `editor = "hx"`, "code -w", "nano", "hx"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			l, err := load(t, &c.file, Options{}, map[string]string{"VISUAL": c.visual, "EDITOR": c.editor})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if l.Editor != c.want {
+				t.Fatalf("Editor = %q, want %q", l.Editor, c.want)
+			}
+		})
+	}
+	l, err := Load(Options{GOOS: "windows", Getenv: env(map[string]string{"APPDATA": `C:\R`, "LOCALAPPDATA": `C:\L`}), ConfigFile: filepath.Join(t.TempDir(), "none.toml")})
+	if err != nil || l.Editor != "notepad" {
+		t.Fatalf("windows editor = %v, %v", l, err)
+	}
+}
+
+func TestLoadUnreadableFile(t *testing.T) {
+	dir := t.TempDir() // a directory is not a readable config file
+	_, err := Load(Options{GOOS: "linux", Getenv: env(map[string]string{"HOME": dir}), ConfigFile: dir})
+	if err == nil {
+		t.Fatal("want error")
+	}
+}

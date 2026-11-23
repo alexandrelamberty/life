@@ -1,0 +1,55 @@
+# Forgejo Actions. `runs-on: docker` is the default label of forgejo-runner
+# (image node:20-bookworm, which has gcc for -race). Change the label if your
+# runner registers another one.
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: docker
+    steps:
+      - uses: https://data.forgejo.org/actions/checkout@v4
+      - uses: https://data.forgejo.org/actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: gofmt
+        run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+      - name: go mod tidy is clean
+        run: go mod tidy && git diff --exit-code go.mod go.sum
+      - name: vet
+        run: go vet ./...
+      - name: test (race)
+        run: go test -race -count=1 ./...
+
+  # Builds both binaries and links every test binary for each release target
+  # without cgo (D10). Tests only *run* on the linux/amd64 job above until
+  # runners for other platforms exist; see docs/decisions/0006-ci.md.
+  cross:
+    runs-on: docker
+    strategy:
+      matrix:
+        target: [linux/amd64, linux/arm64, darwin/arm64, windows/amd64]
+    env:
+      CGO_ENABLED: "0"
+    steps:
+      - uses: https://data.forgejo.org/actions/checkout@v4
+      - uses: https://data.forgejo.org/actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: set GOOS/GOARCH
+        run: |
+          echo "GOOS=${MATRIX_TARGET%/*}" >> "$GITHUB_ENV"
+          echo "GOARCH=${MATRIX_TARGET#*/}" >> "$GITHUB_ENV"
+        env:
+          MATRIX_TARGET: ${{ matrix.target }}
+      - name: vet
+        run: go vet ./...
+      - name: link tests
+        run: go test -count=1 -exec true ./...
+      - name: build
+        run: |
+          go build -trimpath -o bin/ ./cmd/life ./cmd/lifed
+          ls -l bin/

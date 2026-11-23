@@ -1,0 +1,952 @@
+# Life Suite — Project Specification
+
+2026-11-23 · Status: Draft v0.1
+
+## How to use this spec
+
+You don't need to read this spec front to back. Sections 1–2 give the purpose and the fixed decisions, sections 3–16 describe each part of the system, section 17 gives the build order, and section 18 lists what is still undecided. Section 17 also has a table of the sections each milestone needs.
+
+**Building with Claude Code:**
+
+1. Export this doc as Markdown and save it in the repository as `docs/SPEC.md`.
+2. Add a `CLAUDE.md` at the repository root. It should point to `docs/SPEC.md`, say that the decisions in section 2 are fixed, and name the current milestone.
+3. Work on one milestone per session. Start by asking for a plan based on that milestone's sections only (for example: "Read sections 4, 5 and 6 of docs/SPEC.md and plan milestone M0"). Review the plan, then let it write code.
+4. A milestone is finished when its "Done when" criteria pass. Then update the current milestone in `CLAUDE.md` and start a fresh session.
+5. When an implementation choice changes the spec, update `docs/SPEC.md` in the same change. From then on, the repository copy is the master.
+
+## 1. Overview
+
+Life Suite (working name) is a self-hosted, single-user system for personal data: calendar, tasks, journal, contacts, memos, notes, projects, ideas and articles. A Go server replaces Radicale and is the hub; a CLI, a desktop app and a mobile app all work fully offline and sync through it.
+
+### Goals
+
+- **G1. Replace Radicale.** Standard CalDAV/CardDAV so DAVx⁵, iOS, macOS and Thunderbird keep working.
+- **G2. Offline-first everywhere.** CLI, desktop and mobile read and write with no network; changes sync later without loss.
+- **G3. CLI first.** Every operation (CRUD, list, search) exists in the CLI before any GUI.
+- **G4. Edit in Vim.** Document items open in `$EDITOR` as Markdown + YAML frontmatter and are parsed back on save.
+- **G5. One Go core.** Model, storage, sync and DAV logic are written once and shared by every client.
+- **G6. Never lose data.** Conflicts are merged or kept as copies, never silently overwritten; lossless export always available.
+
+### Non-goals (v1)
+
+- Multi-user sharing, permissions or ACLs (one user, several devices).
+- Meeting invitations by email (iTIP/iMIP scheduling), free/busy.
+- Real-time collaborative editing.
+- A public internet-facing service (access via VPN/Tailscale is assumed).
+- End-to-end encryption (server is trusted; revisit later).
+
+### Glossary
+
+| Term | Meaning |
+| --- | --- |
+| Item | A Markdown document object: memo, note, project, idea, article |
+| DAV object | A raw iCalendar (VEVENT, VTODO, VJOURNAL) or vCard resource in a collection |
+| Collection | A DAV calendar or address book, or an item notebook |
+| Revision (`rev`) | Server-wide, monotonically increasing integer assigned to every change |
+| Cursor | The last `rev` a client has pulled |
+| Outbox | Client-side queue of local changes not yet acknowledged by the server |
+| Base version | The last server version a client saw for an object; used for 3-way merges |
+| Projection | A file rendered from the database (edit buffer or export); never a source of truth |
+
+## 2. Key decisions
+
+These decisions are fixed for v1; changing one means revisiting most of this spec.
+
+| # | Decision | Rationale |
+| --- | --- | --- |
+| D1 | **The database is the single source of truth.** Files are projections (edit buffers, exports). | Structured queries, clean sync, schema migrations instead of mass file rewrites. |
+| D2 | **DAV objects are stored as raw iCalendar/vCard text**, plus extracted index columns. | Third-party clients add properties (alarms, `X-` props); they must survive every round trip. |
+| D3 | **Items are stored as structured columns + `meta`/`extra` JSON + Markdown `body`.** Frontmatter is generated on output and parsed on input. | Fields are queryable and mergeable one by one; unknown keys are never lost. |
+| D4 | **One server-wide change log** (`rev`) for all data. The DAV `sync-token` and the app sync cursor are the same number. | One ordering mechanism, no clock-based ordering. |
+| D5 | **Own clients sync everything through `/api/sync`**, including calendar and contacts. `/dav/` exists only for third-party clients. | One offline protocol with batching, outbox and merging instead of a CalDAV client per device. |
+| D6 | **Every client is offline-first** with a local SQLite database and an outbox. | Requirement G2. |
+| D7 | **IDs are generated on the client** (ULID for items, UUID for DAV `UID`s). Every mutation carries an idempotency key. | Offline creation, safe retries. |
+| D8 | **Conflicts never overwrite silently.** Field-level merge, 3-way text merge, otherwise a conflict copy. | Goal G6. |
+| D9 | **Journal stays in CalDAV as VJOURNAL**, with a Markdown body in `DESCRIPTION`. The CLI edits it like an item. | Matches the requirement and stays interoperable (jtx Board); the Markdown makes it pleasant to edit. |
+| D10 | **Pure-Go SQLite** (`modernc.org/sqlite`) on server and clients. | No CGO for the core; one database engine everywhere; simple cross-compiling. |
+| D11 | **One shared web frontend** for Wails desktop and Wails mobile. | Write the UI once; platform differences behind build tags and CSS. |
+
+## 3. Architecture
+
+```text
++---------------- Your devices (offline-first) -----------------+   +-- Third-party DAV apps --+
+|  CLI `life`        Desktop (Wails)      Mobile (Wails)        |   | DAVx5, iOS, Thunderbird, |
+|  SQLite + outbox   SQLite + outbox      SQLite + outbox       |   | jtx Board                |
+|  shared core/ (Go): model, merge, sync, iCal, search          |   +------------+-------------+
++------------------------------+-------------------------------+                |
+                               | HTTPS, device token                            | HTTPS, app passwords
+                               v                                                v
++--------------------------- lifed (Go server, the only hub) -------------------------------+
+|   /api/v1/sync  (pull, push, compare-and-swap on rev)       /dav/  CalDAV + CardDAV       |
+|                               |                                     |                     |
+|                               v                                     v                     |
+|   SQLite = single source of truth: collections, items, dav_objects (raw iCal/vCard),      |
+|   changes (global rev), blobs                                                             |
++---------------------------------------------+---------------------------------------------+
+                                              | replicate, export
+                                              v
+                 Backups: Litestream (continuous), nightly snapshot, git export
+```
+
+Your own clients never speak CalDAV: they sync everything through `/api/v1/sync`, and `/dav/` serves only third-party apps. Both paths write to the same database and the same change log, so one revision number orders every change.
+
+## 4. Tech stack and repository layout
+
+One Go module in a monorepo, three binaries (`life`, `lifed`, desktop app) plus the mobile builds. Library choices below are starting points to validate in the first spike, not commitments.
+
+### Stack
+
+| Concern | Choice | Notes |
+| --- | --- | --- |
+| Language | Go (latest stable) | One language for server, CLI and app back ends |
+| Database | SQLite via `modernc.org/sqlite` | Server and clients; WAL mode; FTS5 for search |
+| Migrations | Embedded SQL files + own small runner in `core/store` | Same runner on server and clients; version in `PRAGMA user_version`, role in `PRAGMA application_id` (decision 0001) |
+| DAV server | `github.com/emersion/go-webdav` (`caldav`, `carddav`) | Check `sync-collection` and recurrence filtering coverage early; extend where missing |
+| iCalendar / vCard | `emersion/go-ical`, `emersion/go-vcard` | Recurrence: `teambition/rrule-go` |
+| HTTP | `net/http` + `chi` (or stdlib mux) | JSON API, DAV mounted under `/dav/` |
+| CLI | `spf13/cobra` | Optional TUI later with `charmbracelet/bubbletea` |
+| Markdown | `yuin/goldmark` (Go) and a JS renderer in the frontend | Frontmatter with `gopkg.in/yaml.v3` |
+| Config files | `pelletier/go-toml/v2` | `config.toml` (client) and `lifed.toml` (server), decision 0005 |
+| Text merge | diff3 implementation (e.g. port of `diff3` / `sergi/go-diff` based) | Used for item bodies |
+| IDs | `oklog/ulid/v2`, `google/uuid` |  |
+| Desktop / mobile | Wails v3 | Shared `web/` frontend |
+| Frontend | TypeScript + a light framework (Svelte or Vue) | Decide in M5 |
+| Build | `Taskfile` (as Wails uses), `goreleaser` for CLI/server |  |
+
+### Repository layout
+
+```
+life/
+├─ core/                 # shared library, no UI, no HTTP server
+│  ├─ model/             # Item, DavObject, Collection, types & schemas
+│  ├─ store/             # SQLite access, migrations (client + server)
+│  ├─ doc/               # frontmatter render/parse, validation
+│  ├─ ical/              # iCalendar/vCard helpers, index extraction, recurrence expansion
+│  ├─ merge/             # field merge, diff3, iCal property merge
+│  ├─ sync/              # client sync engine: outbox, pull/push
+│  ├─ search/            # FTS queries
+│  ├─ exportfmt/         # export/import of the archive format
+│  └─ config/            # client paths and config.toml
+├─ server/               # lifed: API, DAV, auth, change log
+│  ├─ api/               # /api/v1/*
+│  ├─ dav/               # go-webdav backends over store
+│  ├─ config/            # lifed.toml + LIFED_* environment
+│  └─ importers/radicale/
+├─ cmd/
+│  ├─ life/              # CLI
+│  └─ lifed/             # server binary
+├─ internal/buildinfo/   # version string for both binaries
+├─ app/                  # Wails v3 app (desktop + mobile), services wrap core
+├─ web/                  # shared frontend
+├─ migrations/{server,client}/ # + embed.go (package migrations), imported by core/store
+├─ testdata/             # .ics/.vcf corpora, export fixtures
+├─ .forgejo/workflows/   # CI (Forgejo Actions)
+└─ docs/
+```
+
+Rule: `core/` never imports `server/`, `cmd/` or `app/`. Everything a client does offline lives in `core/`.
+
+## 5. Domain model
+
+There are two families of objects: **items** (Markdown documents owned by Life Suite) and **DAV objects** (raw iCalendar/vCard owned by the DAV standards). Both live in **collections** and share the same change log.
+
+### Common item fields
+
+Every item has these fields, rendered first in frontmatter, in this order.
+
+| Field | Type | Editable | Notes |
+| --- | --- | --- | --- |
+| `id` | ULID | no | Generated on the client |
+| `type` | enum | no (use `life <type> convert`) | memo, note, project, idea, article |
+| `title` | string | yes | Optional for memos (derived from first line) |
+| `collection` | string | yes | Notebook name; default `inbox` |
+| `tags` | string\[\] | yes | Lowercase, `/` for hierarchy (`dev/go`) |
+| `links` | ID\[\] | yes | Explicit links; `[[id]]` in the body are links too |
+| `pinned` | bool | yes |  |
+| `archived` | bool | yes | Hidden from default lists |
+| `created` | timestamp | no | UTC, `2006-01-02T15:04:05.000Z` (decision 0002) |
+| `updated` | timestamp | no | Set on every local change |
+| `rev` | int | no | Server revision of the base version; `0` = never synced |
+
+Any other frontmatter key is kept in `extra` and written back unchanged.
+
+### Type-specific fields (`meta`)
+
+| Type | Fields | Purpose |
+| --- | --- | --- |
+| memo | `due` (date, optional) | Quick capture; short; usually no title |
+| note | `source` (URL, optional) | Long-lived reference material |
+| idea | `status`: seed · growing · ready · done · dropped; `promoted_to` (project ID) | Ideas with a lifecycle; `life idea promote` creates a project |
+| project | `status`: planned · active · paused · done · cancelled; `start`, `due` (dates); `area` (string); `task_list` (calendar collection, optional) | Groups notes, ideas and CalDAV tasks |
+| article | `url`, `author`, `site`, `published` (date), `read_status`: unread · reading · read; `rating` (1–5) | Saved or written articles; body holds the content or your notes |
+
+Schemas live in code (`core/model`) with a version number so a client can validate and migrate frontmatter.
+
+### DAV objects
+
+| Kind | Component | Collection type | Notes |
+| --- | --- | --- | --- |
+| Event | VEVENT | calendar | Recurrence, overrides (`RECURRENCE-ID`), alarms |
+| Task | VTODO | calendar (task list) | `STATUS`, `DUE`, `PRIORITY`, `PERCENT-COMPLETE`, `RELATED-TO` for subtasks |
+| Journal | VJOURNAL | calendar (journal) | `DTSTART` = entry date; `DESCRIPTION` = Markdown body |
+| Contact | VCARD (3.0/4.0) | address book | Store as received; write 4.0 for new contacts unless the collection is 3.0 |
+
+A calendar collection declares its supported components (`VEVENT`, `VTODO`, `VJOURNAL`), as Radicale does today.
+
+### Relations between the two families
+
+- **Project ↔ tasks:** a task belongs to a project when its `CATEGORIES` contains `project:<project-id>`. Categories survive every DAV client; custom properties may not.
+- **Item ↔ event, task, contact:** an item's `links` may hold DAV references written `dav:calendars/<slug>/<uid>` or `dav:addressbooks/<slug>/<uid>` (the kind is needed because slugs are unique per kind, decision 0004).
+- **Journal ↔ items:** `[[id]]` links in a journal's Markdown are indexed like item links.
+
+## 6. Database schema
+
+Server and clients use the same core tables. Only the server owns the `changes` log, and only clients have an outbox and base snapshots. All timestamps are stored as UTC RFC 3339 strings in one fixed-width format, `2006-01-02T15:04:05.000Z`, so text order equals time order (decision 0002); JSON columns hold arrays or objects.
+
+Migrations live in `migrations/server/` and `migrations/client/`. Each set is self-contained, so the shared tables appear in both; a test checks the copies are identical (decision 0001).
+
+### Shared tables (server and client)
+
+```sql
+CREATE TABLE collections (
+  id            TEXT PRIMARY KEY,          -- ULID
+  kind          TEXT NOT NULL CHECK (kind IN ('calendar','addressbook','notebook')),
+  slug          TEXT NOT NULL,             -- URL segment under /dav/<kind>s/me/
+  display_name  TEXT NOT NULL,
+  description   TEXT,
+  color         TEXT,                      -- #RRGGBB
+  components    TEXT,                      -- JSON: ["VEVENT","VTODO","VJOURNAL"] for calendars
+  props         TEXT NOT NULL DEFAULT '{}',-- other DAV properties, kept verbatim
+  created       TEXT NOT NULL,
+  updated       TEXT NOT NULL,
+  rev           INTEGER NOT NULL DEFAULT 0,
+  deleted       INTEGER NOT NULL DEFAULT 0,
+  UNIQUE (kind, slug)                      -- unique per kind (decision 0004)
+);
+
+CREATE TABLE items (
+  id            TEXT PRIMARY KEY,          -- ULID
+  collection_id TEXT NOT NULL REFERENCES collections(id),
+  type          TEXT NOT NULL CHECK (type IN ('memo','note','project','idea','article')),
+  title         TEXT NOT NULL DEFAULT '',
+  tags          TEXT NOT NULL DEFAULT '[]',
+  links         TEXT NOT NULL DEFAULT '[]',
+  pinned        INTEGER NOT NULL DEFAULT 0,
+  archived      INTEGER NOT NULL DEFAULT 0,
+  meta          TEXT NOT NULL DEFAULT '{}', -- type-specific fields
+  extra         TEXT NOT NULL DEFAULT '{}', -- unknown frontmatter keys
+  body          TEXT NOT NULL DEFAULT '',   -- Markdown, no frontmatter
+  schema_ver    INTEGER NOT NULL DEFAULT 1,
+  created       TEXT NOT NULL,
+  updated       TEXT NOT NULL,
+  rev           INTEGER NOT NULL DEFAULT 0,
+  deleted       INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX items_type ON items(type, archived, updated);
+
+CREATE TABLE dav_objects (
+  id            TEXT PRIMARY KEY,          -- internal ULID
+  collection_id TEXT NOT NULL REFERENCES collections(id),
+  href          TEXT NOT NULL,             -- resource name, e.g. <uid>.ics
+  uid           TEXT NOT NULL,
+  component     TEXT NOT NULL,             -- VEVENT | VTODO | VJOURNAL | VCARD
+  raw           TEXT NOT NULL,             -- source of truth (D2)
+  etag          TEXT NOT NULL,             -- sha256 of raw, quoted
+  -- index columns, re-extracted from raw on every write
+  summary       TEXT,                      -- SUMMARY or FN
+  dtstart_utc   TEXT, dtend_utc TEXT, all_day INTEGER,
+  has_rrule     INTEGER NOT NULL DEFAULT 0,
+  rrule_until_utc TEXT,                    -- NULL = infinite
+  due_utc       TEXT, status TEXT, priority INTEGER, completed_utc TEXT,
+  categories    TEXT NOT NULL DEFAULT '[]',
+  emails        TEXT, phones TEXT,         -- contacts, JSON arrays
+  created       TEXT NOT NULL,
+  updated       TEXT NOT NULL,
+  rev           INTEGER NOT NULL DEFAULT 0,
+  deleted       INTEGER NOT NULL DEFAULT 0,
+  UNIQUE (collection_id, href),
+  UNIQUE (collection_id, uid)
+);
+CREATE INDEX dav_time ON dav_objects(collection_id, dtstart_utc, dtend_utc);
+
+CREATE TABLE attachments (
+  id TEXT PRIMARY KEY, owner_id TEXT NOT NULL, filename TEXT NOT NULL,
+  mime TEXT NOT NULL, size INTEGER NOT NULL, sha256 TEXT NOT NULL,
+  created TEXT NOT NULL, rev INTEGER NOT NULL DEFAULT 0, deleted INTEGER NOT NULL DEFAULT 0
+);  -- bytes live on disk, content-addressed: blobs/ab/cd/<sha256>
+
+CREATE TABLE links (                       -- derived, rebuilt on write
+  src_id TEXT NOT NULL, dst_ref TEXT NOT NULL, kind TEXT NOT NULL, -- 'explicit' | 'wikilink' | 'project'
+  PRIMARY KEY (src_id, dst_ref, kind)
+);
+
+CREATE VIRTUAL TABLE search_fts USING fts5(
+  ref UNINDEXED, kind UNINDEXED, title, body, tags, tokenize = 'unicode61 remove_diacritics 2'
+);
+```
+
+### Server-only tables
+
+```sql
+CREATE TABLE changes (
+  rev        INTEGER PRIMARY KEY AUTOINCREMENT, -- the global revision (D4)
+  entity     TEXT NOT NULL,                     -- 'collection' | 'item' | 'dav' | 'attachment'
+  entity_id  TEXT NOT NULL,
+  collection_id TEXT,
+  op         TEXT NOT NULL CHECK (op IN ('put','delete')),
+  device_id  TEXT,                              -- NULL = third-party DAV client
+  op_id      TEXT,                              -- idempotency key from the client
+  at         TEXT NOT NULL
+);
+CREATE INDEX changes_coll ON changes(collection_id, rev);
+
+CREATE TABLE applied_ops (op_id TEXT PRIMARY KEY, device_id TEXT NOT NULL, result TEXT NOT NULL, at TEXT NOT NULL);
+
+CREATE TABLE devices (
+  id TEXT PRIMARY KEY, name TEXT NOT NULL, token_hash TEXT NOT NULL,
+  scope TEXT NOT NULL,                 -- 'app' | 'dav'
+  created TEXT NOT NULL, last_seen TEXT, last_cursor INTEGER, revoked INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE conflicts (
+  id TEXT PRIMARY KEY, entity TEXT NOT NULL, entity_id TEXT NOT NULL,
+  losing_version TEXT NOT NULL,        -- full JSON or raw text of the version that lost
+  device_id TEXT, created TEXT NOT NULL, resolved INTEGER NOT NULL DEFAULT 0, rev INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE server_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+-- keys: epoch (ULID, set on creation and regenerated after a restore; decision 0003)
+```
+
+**Writing rule (server):** every data mutation runs in one transaction: insert into `changes`, take the new `rev`, write the object with that `rev`, update FTS and links. SQLite's single writer makes `rev` strictly ordered.
+
+On clients the same rule applies with the `outbox` in place of `changes`: every local data mutation writes its outbox row in the same transaction, and `rev` stays at the base revision until the server confirms it.
+
+**Tombstones:** deletes set `deleted = 1` and keep the row. Purge after 180 days (configurable). A client whose cursor is older than the oldest retained tombstone must do a full resync.
+
+### Client-only tables
+
+```sql
+CREATE TABLE outbox (
+  seq        INTEGER PRIMARY KEY AUTOINCREMENT,
+  op_id      TEXT NOT NULL UNIQUE,     -- ULID, idempotency key
+  entity     TEXT NOT NULL, entity_id TEXT NOT NULL,
+  op         TEXT NOT NULL,            -- 'put' | 'delete'
+  base_rev   INTEGER NOT NULL,         -- rev this change was made on top of
+  payload    TEXT NOT NULL,            -- full object JSON (items) or raw (DAV)
+  created    TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, last_error TEXT
+);
+
+CREATE TABLE bases (                   -- last server version seen, for 3-way merge
+  entity TEXT NOT NULL, entity_id TEXT NOT NULL, rev INTEGER NOT NULL,
+  snapshot TEXT NOT NULL, PRIMARY KEY (entity, entity_id)
+);
+
+CREATE TABLE sync_state (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+-- keys: server_url, device_id, cursor, server_epoch, schema_version, last_sync_at
+-- schema_version is the item schema (model.SchemaVersion), not the DB schema (PRAGMA user_version)
+```
+
+The outbox holds the **whole object** after each change (several changes to one object collapse into the latest), not a list of operations. That keeps push simple and merging deterministic.
+
+## 7. CalDAV/CardDAV server
+
+`lifed` must be a drop-in replacement for Radicale for DAVx⁵, iOS/macOS, Thunderbird and jtx Board. It implements RFC 4791 (CalDAV), RFC 6352 (CardDAV) and RFC 6578 (sync-collection) on top of the database, using `go-webdav` backends where they fit.
+
+### URL layout
+
+| Path | Purpose |
+| --- | --- |
+| `/.well-known/caldav`, `/.well-known/carddav` | 301 redirect to `/dav/` |
+| `/dav/principals/me/` | The single principal |
+| `/dav/calendars/me/` | Calendar home set |
+| `/dav/calendars/me/<slug>/<href>.ics` | Calendar object resource |
+| `/dav/addressbooks/me/` | Address book home set |
+| `/dav/addressbooks/me/<slug>/<href>.vcf` | Contact resource |
+
+### Methods and reports
+
+| Method / report | Required behaviour |
+| --- | --- |
+| `OPTIONS` | `DAV: 1, 3, calendar-access, addressbook` |
+| `PROPFIND` (Depth 0/1) | Principal, home sets, collections, resources |
+| `PROPPATCH` | `displayname`, calendar color (Apple namespace), description; unknown props stored in `collections.props` |
+| `MKCALENDAR`, extended `MKCOL` | Create calendars and address books |
+| `GET` / `PUT` / `DELETE` | Honour `If-Match` and `If-None-Match: *`; return `ETag` |
+| `REPORT calendar-query` | Component, property and `time-range` filters, with recurrence expansion |
+| `REPORT calendar-multiget`, `addressbook-multiget` | Batch fetch by href |
+| `REPORT addressbook-query` | Text match on FN, EMAIL, TEL |
+| `REPORT sync-collection` | Changes since a `sync-token`, including deletions (404 entries) |
+
+### Properties
+
+At minimum: `resourcetype`, `displayname`, `current-user-principal`, `current-user-privilege-set` (all privileges), `calendar-home-set`, `addressbook-home-set`, `supported-calendar-component-set`, `supported-report-set`, `getetag`, `getcontenttype`, `sync-token`, and `CS:getctag` (CalendarServer namespace, still used by some clients).
+
+- `sync-token` = `https://life.local/sync/<epoch>/<rev>`, where `rev` is the collection's latest change. An unknown or purged token returns `403` with `DAV:valid-sync-token`, forcing a full resync.
+- `getctag` = the same `rev` as a string.
+
+### Write rules
+
+1. Parse the body; reject invalid iCalendar/vCard with `400` (or `403` + CalDAV precondition `valid-calendar-data`).
+2. A calendar resource must hold exactly one `UID` (with its overrides). A `UID` already used by another href in the collection returns `403` `no-uid-conflict`.
+3. The component must be allowed by the collection's `components`.
+4. Store the body **byte for byte** in `raw`. Never re-serialise it. Extract the index columns separately.
+5. `etag` = quoted SHA-256 of `raw`. Write the `changes` row in the same transaction (`device_id` NULL).
+
+### Time-range queries and recurrence
+
+This is the riskiest server component. Approach for v1:
+
+1. Coarse SQL filter on index columns: `dtstart_utc < :end AND (dtend_utc > :start OR has_rrule = 1 AND (rrule_until_utc IS NULL OR rrule_until_utc > :start))`.
+2. Exact check in Go: expand `RRULE`/`RDATE`/`EXDATE`, apply `RECURRENCE-ID` overrides, resolve `VTIMEZONE` or IANA `TZID`, then test overlap following RFC 4791 §9.9 (including the VTODO rules).
+3. If profiling shows a need, add a materialized `occurrences` table for a rolling window (for example two years back, five forward).
+
+The same expansion code in `core/ical` powers offline agenda views on every client.
+
+### Authentication
+
+HTTP Basic over TLS with **per-device app passwords** (`devices.scope = 'dav'`). Each phone or client gets its own password, which can be revoked on its own.
+
+### Compatibility matrix (must pass before Radicale is switched off)
+
+| Client | Events | Tasks | Journal | Contacts |
+| --- | --- | --- | --- | --- |
+| DAVx⁵ + Android calendar / jtx Board | required | required (jtx / Tasks.org) | required (jtx) | required |
+| iOS / macOS | required | required (Reminders) | n/a | required |
+| Thunderbird | required | required | n/a | required |
+| `life` CLI (via `/api/sync`) | required | required | required | required |
+
+## 8. Sync protocol
+
+The server is a simple compare-and-swap store; **all merging happens on the client** in `core/merge`. A push succeeds only when its `base_rev` equals the object's current `rev`. Otherwise the client pulls, merges and pushes again.
+
+### General rules
+
+- JSON over HTTPS, gzip allowed. Base path `/api/v1`. Header `Life-Protocol: 1`; the server answers `426 Upgrade Required` to a version it no longer supports.
+- Auth: `Authorization: Bearer <device token>` (`devices.scope = 'app'`).
+- `epoch`: a random ID generated when the server database is created or restored from backup. If the epoch a client knows differs from the server's, the client does a full resync (and keeps its outbox).
+- Every push operation carries an `op_id` (ULID). Replaying a known `op_id` returns the stored result without applying it again.
+
+### Endpoints
+
+| Method & path | Purpose |
+| --- | --- |
+| `POST /api/v1/devices/pair` | Exchange a one-time pairing code (shown by `lifed`) for a device token |
+| `GET /api/v1/sync/pull?since=<rev>&limit=500` | Changes after a cursor |
+| `POST /api/v1/sync/push` | Up to 200 operations per request |
+| `GET /api/v1/sync/snapshot` | Full state as NDJSON stream, for first sync and resync |
+| `PUT /api/v1/blobs/<sha256>` / `GET` | Attachment bytes, content-addressed, idempotent |
+| `GET /api/v1/health` | Version, epoch, protocol range |
+
+### Pull
+
+```json
+GET /api/v1/sync/pull?since=1840&limit=500
+
+{
+  "epoch": "01JD7Q…",
+  "changes": [
+    { "rev": 1841, "entity": "item", "id": "01JD8K…", "op": "put",
+      "object": { "type": "idea", "title": "…", "meta": {}, "body": "…", "rev": 1841, "...": "..." } },
+    { "rev": 1842, "entity": "dav", "id": "01JD8M…", "op": "put",
+      "object": { "collection_id": "…", "href": "….ics", "uid": "…", "raw": "BEGIN:VCALENDAR…", "etag": "…" } },
+    { "rev": 1843, "entity": "item", "id": "01JD5A…", "op": "delete" }
+  ],
+  "cursor": 1843,
+  "has_more": false
+}
+```
+
+Only the latest state of each object is returned (if an object changed five times since the cursor, it appears once, at its latest `rev`). A cursor older than the tombstone retention returns `410 Gone`, meaning a snapshot resync is needed.
+
+### Push
+
+```json
+POST /api/v1/sync/push
+{ "ops": [
+  { "op_id": "01JD9A…", "entity": "item", "id": "01JD8K…", "op": "put",
+    "base_rev": 1841, "object": { "...": "full item" } }
+]}
+
+{ "results": [
+  { "op_id": "01JD9A…", "status": "applied", "rev": 1850 }
+]}
+```
+
+| Status | Meaning | Client action |
+| --- | --- | --- |
+| `applied` | Written; new `rev` returned | Drop outbox entry; update base snapshot |
+| `stale` | `base_rev` ≠ current `rev`; current object returned | Merge (section 9), rewrite outbox entry with the new `base_rev`, push again |
+| `gone` | Object was deleted on the server | Apply the delete-vs-edit rule (section 9) |
+| `rejected` | Validation failed (bad schema, unknown collection) | Keep entry, mark error, surface to the user (`life sync status`) |
+
+New objects are pushed with `base_rev: 0`. A `base_rev: 0` put on an ID that already exists is `stale`.
+
+### Sync cycle (client)
+
+1. `pull` until `has_more = false`. For each incoming change: if the outbox has no entry for that object, apply it and store it as the new base. If it does, merge now and rewrite the outbox entry.
+2. `push` the outbox in `seq` order, in batches.
+3. For `stale` results, merge and push again. Stop after 3 rounds and report the remaining items as needing attention.
+4. Save the cursor only after the changes it covers are committed locally (same transaction).
+
+### When clients sync
+
+| Client | Trigger |
+| --- | --- |
+| CLI | After every write command, in the background with a 2-second timeout (config `sync.auto`), and on `life sync` |
+| Desktop | On start, after local changes (debounced 3 s), every 5 minutes |
+| Mobile | On launch and resume, after local changes, and in OS background tasks when allowed |
+| Server push hint (later) | Optional SSE `GET /api/v1/sync/events` that sends "new rev available" |
+
+Sync failures never block local work: the outbox simply grows until the next success.
+
+## 9. Conflict resolution
+
+A merge takes three versions: **base** (last server version the client saw), **local** (outbox) and **remote** (current server version). Each data type merges at the finest level it can; when two sides changed the same thing differently, the remote wins and the local version is saved as a conflict, never dropped.
+
+| Data | Merge unit | Same unit changed on both sides |
+| --- | --- | --- |
+| Item scalar fields (`title`, `collection`, `pinned`, `archived`, `meta.*`, `extra.*`) | Each field | Remote wins; local value recorded in a conflict |
+| Item set fields (`tags`, `links`) | Set merge: base + additions − removals from both sides | Never conflicts |
+| Item `body` | diff3 line merge | Overlapping hunks: keep a **conflict copy** (see below) |
+| DAV object (events, tasks, journal) | Each property of each component, matched by `UID` + `RECURRENCE-ID`; `VALARM`s by `UID` or content | Remote wins for that property; whole local `raw` saved in `conflicts` |
+| Contact (vCard) | Each property; multi-value properties (`EMAIL`, `TEL`, `ADR`) merged as sets | Remote wins for that property; local `raw` saved |
+| Collection properties | Each property | Remote wins |
+
+### Body conflict copy
+
+When diff3 cannot merge an item body:
+
+1. The item keeps the **remote** body, so all devices converge.
+2. A new item is created: same type and fields, title `<title> (conflict <device> <date>)`, tag `conflict`, a link to the original, and the local body.
+3. `life conflicts` lists open conflicts; the GUI shows a banner. Resolving means editing one version and deleting the copy.
+
+Conflict markers (`<<<<<<<`) are never written into a body: they would sync to every device and break rendering.
+
+### Delete versus edit
+
+| Situation | Result |
+| --- | --- |
+| Local edit, remote delete | Edit wins: the object is recreated with the local content (new `rev`), and the user is notified. |
+| Local delete, remote edit | Edit wins: the delete is dropped and the remote version kept; user notified. |
+| Both deleted | No-op. |
+
+Rationale: losing an edit is worse than seeing an item come back.
+
+### Third-party DAV clients
+
+They use `If-Match`. A stale ETag gets `412 Precondition Failed` and the client resolves it itself, as with any CalDAV server. The server never merges on their behalf.
+
+### Rules that keep merging correct
+
+- Merge functions are pure, deterministic and symmetric where possible; they live in `core/merge` and have table-driven and fuzz tests.
+- Never compare wall clocks across devices to choose a winner. Only the server's `rev` orders changes.
+- iCalendar merge works on the parsed tree but re-serialises **only changed properties**; untouched lines are copied from the remote `raw` verbatim.
+
+## 10. Document format, editing and export
+
+One text format, **Life Markdown**, is used for the Vim buffer, `show` output and the export archive: YAML frontmatter between `---` lines, then the Markdown body. Rendering and parsing are deterministic, so the same object always produces the same bytes.
+
+### Item example
+
+```markdown
+---
+id: 01JD8K2Q7XG4M9T3V5W8Y0ZB1C
+type: idea
+title: Self-hosted read-later
+collection: inbox
+tags: [reading, selfhost]
+links: [01JD7P3A0B1C2D3E4F5G6H7J8K]
+pinned: false
+archived: false
+status: growing            # type-specific fields follow the common ones
+promoted_to: null
+mood: curious              # unknown key -> kept in `extra`
+created: 2026-11-23T19:20:00+01:00
+updated: 2026-11-23T19:41:12+01:00
+rev: 1841
+---
+Body in **Markdown**, linking to [[01JD7P3A0B1C2D3E4F5G6H7J8K]].
+```
+
+### Rendering rules
+
+- Key order: common fields, then type fields (schema order), then `extra` keys sorted alphabetically, then `created`, `updated`, `rev`.
+- Times rendered in the local time zone with offset; stored in UTC.
+- Empty optional type fields are rendered as `null` so the user sees they exist.
+- Lists use flow style (`[a, b]`) when short, block style otherwise.
+
+### DAV objects in the editor
+
+Events, tasks, journal entries and contacts can also be edited as Life Markdown. Frontmatter maps to a fixed set of properties; the body maps to `DESCRIPTION` (or `NOTE` for contacts). On save, **only the mapped properties are changed** in the raw object; everything else is kept as is.
+
+| Kind | Frontmatter fields |
+| --- | --- |
+| Event | `summary`, `start`, `end`, `all_day`, `location`, `rrule` (text), `categories`, `status` |
+| Task | `summary`, `due`, `start`, `status`, `priority`, `percent`, `categories`, `parent` (UID), `project` |
+| Journal | `summary`, `date`, `categories` |
+| Contact | `name` (FN), `given`, `family`, `org`, `title`, `emails`, `phones`, `addresses`, `birthday`, `categories` |
+
+Recurring event overrides and alarms are not editable in the buffer in v1; `life event edit` warns when they exist.
+
+### Edit flow (`life <type> edit <ref>`)
+
+1. Resolve `<ref>` (ID, ID prefix or fuzzy title) to one object.
+2. Render to `$XDG_STATE_HOME/life/edits/<id>.md` (kept until the edit finishes, so crashes are recoverable). Record the rendered hash and `rev`.
+3. Run `$VISUAL`, else `$EDITOR`, else `vi`, and wait.
+4. Unchanged hash: delete the file and exit with "no changes".
+5. Parse and validate. On error, put the error at the top as a `# life: …` comment block and reopen the editor. If the user saves an empty file, abort.
+6. Read-only fields that were changed (`id`, `type`, `created`, `updated`, `rev`) are restored, with a warning.
+7. If the object's local `rev` moved during the edit (a sync ran), do a 3-way merge with the rendered version as base.
+8. Write to the local database in one transaction, add to the outbox, delete the edit file, trigger sync.
+
+`life recover` lists leftover edit files and offers to resume, apply or discard each one.
+
+`life <type> new` follows the same flow, starting from a template with every field present. Templates can be overridden in `~/.config/life/templates/<type>.md`.
+
+### Export archive
+
+```
+life-export-2026-11-23/
+├─ manifest.json                    # format version, export time, server epoch, cursor, counts
+├─ items/<type>/<yyyy>/<id>--<slug>.md
+├─ calendars/<slug>/collection.json  # display name, color, components, props
+├─ calendars/<slug>/<href>.ics       # raw, byte for byte
+├─ addressbooks/<slug>/collection.json
+├─ addressbooks/<slug>/<href>.vcf
+├─ attachments/<sha256>              # plus attachments.json (owner, filename, mime)
+└─ conflicts/                        # open conflicts, if any
+```
+
+- `life export <dir>` writes a full export. `--git` commits the result in that directory, giving a readable history.
+- Export is **one-way**. The folder is not watched or synced.
+- `life import <dir>` is explicit. Objects are matched by `id`; a newer `rev` on either side is reported, never silently overwritten. `--dry-run` prints the plan. Import into an empty database restores everything.
+- `manifest.json` has `"format": 1`. Importers support all earlier formats.
+- Round-trip guarantee (tested in CI): database → export → import into an empty database → export again gives identical files.
+
+## 11. CLI specification (`life`)
+
+The CLI uses one grammar, `life <noun> <verb> [args] [flags]`, and works entirely against the local database. Sync happens around commands, never inside them.
+
+### Item commands
+
+The same verbs apply to `memo`, `note`, `project`, `idea` and `article`.
+
+| Command | Behaviour |
+| --- | --- |
+| `life <type> new [title] [--tag t] [--collection c] [--no-edit]` | Create; opens the editor unless `--no-edit` or text is piped on stdin |
+| `life <type> list [--tag] [--status] [--archived] [--sort updated\|created\|title] [--limit n]` | Table output |
+| `life <type> show <ref> [--raw\|--render]` | Life Markdown to stdout; `--render` = formatted for the terminal |
+| `life <type> edit <ref>` | Editor flow (section 10) |
+| `life <type> set <ref> key=value…` | Change fields without opening the editor (`status=active`, `tags+=go`) |
+| `life <type> rm <ref> [--yes]` | Soft delete |
+| `life <type> archive <ref>` / `unarchive` |  |
+| `life <type> convert <ref> <new-type>` | Change type; fields not valid for the new type move to `extra` |
+| `life memo "text"` | Shortcut: capture a memo in one line |
+| `life idea promote <ref>` | Create a project from an idea and link both |
+| `life project tasks <ref>` | Tasks with category `project:<id>` |
+| `life article add <url>` | Create an article with `url`; fetching content is a later feature |
+
+`<ref>` accepts a full ID, a unique ID prefix (4+ characters) or a title query. Several matches open a fuzzy picker (built-in, or `fzf` when installed); without a terminal, the command fails with exit code 4.
+
+### Calendar, tasks, journal, contacts
+
+| Command | Behaviour |
+| --- | --- |
+| `life cal agenda [--from] [--to] [--days 7] [--calendar c]` | Expanded occurrences, offline |
+| `life cal add "Dentist" --start "2026-12-01 14:00" [--end\|--duration 1h] [--rrule "FREQ=WEEKLY"]` | Natural forms like `tomorrow 9:00` accepted |
+| `life cal show\|edit\|rm <ref>` |  |
+| `life task add "Call bank" [--due fri] [--priority 1-9] [--project ref] [--list l]` |  |
+| `life task list [--today\|--overdue\|--all] [--project ref]` / `done <ref>` / `edit` / `rm` |  |
+| `life journal today` | Open (or create) today's entry in the editor |
+| `life journal new [--date] \| list \| show \| edit \| rm` |  |
+| `life contact list\|find <query>\|show\|new\|edit\|rm` | `find` searches name, email, phone |
+| `life collections list\|new\|rename\|rm` | Calendars, address books, notebooks |
+
+### Cross-cutting commands
+
+| Command | Behaviour |
+| --- | --- |
+| `life search <query> [--type] [--tag] [--limit]` | FTS across items, journal, events, tasks, contacts |
+| `life links <ref>` | Outgoing links and backlinks |
+| `life tags` | Tag list with counts |
+| `life sync [--full]` | Run a sync now; `--full` = snapshot resync |
+| `life sync status` | Cursor, last sync, outbox size, rejected ops |
+| `life conflicts [list\|show\|resolve <ref>]` |  |
+| `life recover` | Leftover edit buffers |
+| `life export <dir> [--git]` / `life import <dir> [--dry-run]` | Section 10 |
+| `life login <server-url>` | Pairing flow; stores the device token in the OS keyring |
+| `life config get\|set\|edit` |  |
+| `life doctor` | Checks database, server reach, clock skew, editor |
+
+### Global flags and output
+
+- `--json` on every read command: stable, documented JSON for scripts. `--format table|plain|json`.
+- `--no-sync` skips automatic sync for this command; `--offline` is an alias.
+- `--db <path>` and `LIFE_DB` override the database location (useful for tests).
+- Colour follows `NO_COLOR` and TTY detection.
+
+### Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| 0 | Success |
+| 1 | General error |
+| 2 | Usage error |
+| 3 | Not found |
+| 4 | Ambiguous reference, no TTY to choose |
+| 5 | Validation error |
+| 6 | Sync or network error (local change still saved) |
+
+### Files and configuration
+
+| Path | Content |
+| --- | --- |
+| `~/.config/life/config.toml` | Server URL, default collections, editor, sync mode, date format, week start |
+| `~/.config/life/templates/` | Item templates |
+| `~/.local/share/life/life.db` | Local database |
+| `~/.local/share/life/blobs/` | Attachment cache |
+| `~/.local/state/life/edits/` | Edit buffers in progress |
+| OS keyring | Device token |
+
+Paths follow XDG on Linux and the platform conventions on macOS and Windows (decision 0005):
+
+| Platform | Config | Data (`life.db`, `blobs/`) | State (`edits/`) |
+| --- | --- | --- | --- |
+| Linux, BSD | `$XDG_CONFIG_HOME/life` (`~/.config/life`) | `$XDG_DATA_HOME/life` (`~/.local/share/life`) | `$XDG_STATE_HOME/life` (`~/.local/state/life`) |
+| macOS | `~/Library/Application Support/life` | same | `…/life/state` |
+| Windows | `%APPDATA%\life` | `%LOCALAPPDATA%\life` | `%LOCALAPPDATA%\life\state` |
+
+`XDG_*_HOME`, when set to an absolute path, wins on every platform. The database path is `--db`, else `LIFE_DB`, else the default. The editor is `editor` in `config.toml`, else `$VISUAL`, else `$EDITOR`, else `vi` (`notepad` on Windows).
+
+`config.toml` keys: `server_url` (https only), `editor`, `date_format` (Go layout, default `2006-01-02`), `week_start` (`monday`…`sunday`), `[sync] auto` (default true), `[defaults] notebook` (default `inbox`), `calendar`, `task_list`, `journal`, `addressbook`. Unknown keys produce a warning, not an error, so an older `life` can read a newer file.
+
+### Shell integration
+
+Completions for bash, zsh and fish (`life completion <shell>`), including dynamic completion of refs and tags from the local database.
+
+## 12. Desktop and mobile apps (Wails v3)
+
+One Wails v3 project (`app/`) builds the desktop app (macOS, Windows, Linux) and the mobile apps (iOS, Android) from the same Go services and the same `web/` frontend. The Go side only wraps `core`; it adds no business logic.
+
+### Go services exposed to the frontend
+
+| Service | Main methods |
+| --- | --- |
+| `ItemService` | `List(filter)`, `Get(id)`, `Create(input)`, `Update(id, patch)`, `Delete(id)`, `Render(id)` (HTML from Markdown), `Backlinks(id)` |
+| `CalendarService` | `Agenda(from, to, calendars)`, `GetEvent`, `SaveEvent`, `DeleteEvent` |
+| `TaskService` | `List(filter)`, `Save`, `Complete`, `Delete` |
+| `JournalService` | `ForDate(date)`, `List(range)`, `Save`, `Delete` |
+| `ContactService` | `List`, `Search`, `Get`, `Save`, `Delete` |
+| `SearchService` | `Query(text, filters)` |
+| `SyncService` | `Status()`, `SyncNow()`, events `sync:started`, `sync:finished`, `sync:conflict` |
+| `SettingsService` | Server, pairing, theme, editor preferences |
+
+Bindings are generated by Wails into TypeScript. Every method works offline.
+
+### Screens
+
+| Screen | Desktop | Mobile |
+| --- | --- | --- |
+| Home / Today | Agenda, due tasks, today's journal, pinned items | Same, single column |
+| Item list per type | List + preview split view, filters by tag/status | List; tap to open |
+| Item view | Rendered Markdown, properties panel from frontmatter, backlinks | Rendered view; properties in a sheet |
+| Item editor | Markdown editor (CodeMirror 6) with live preview; optional "open in external editor" | Plain Markdown editor with toolbar |
+| Calendar | Day / week / month | Day / agenda; month overview |
+| Tasks | Lists, by project, by due date | Same; swipe to complete |
+| Journal | Calendar strip + entry | Same |
+| Contacts | List + detail | List + detail; tap to call/email |
+| Search | Global, `Ctrl/Cmd+K` | Search tab |
+| Sync & conflicts | Status bar indicator, conflicts view | Status in settings, conflict banner |
+
+### Desktop specifics
+
+- System tray with quick capture (new memo) and global shortcut.
+- "Edit in $EDITOR" uses the same edit-buffer code as the CLI.
+- The CLI and desktop app share the **same local database** on one machine. SQLite WAL mode plus short write transactions make that safe; both run sync with a lock file so only one syncs at a time.
+
+### Mobile specifics
+
+- Database and blobs in the app's private storage; device token in Keychain (iOS) or Keystore (Android).
+- Sync on launch, on resume, after changes, and in OS background tasks when the OS allows.
+- Quick capture from the share sheet (URL → article, text → memo) is a later milestone.
+- Platform code behind `//go:build ios` / `//go:build android`.
+- **Risk:** Wails v3 mobile is younger than desktop. M2 includes a spike that builds a minimal app with SQLite and one sync call on both platforms. If it fails, the fallback is the same `core` compiled with `gomobile bind` inside a thin native shell.
+
+### Rendering Markdown
+
+- Go renders Markdown to sanitised HTML (goldmark + an HTML sanitiser) so all clients render the same.
+- Extensions: GFM tables, task lists, footnotes, `[[id]]` wikilinks (resolved to titles), syntax highlighting.
+- Frontmatter is never shown as text; it becomes the properties panel.
+
+## 13. Search, links and attachments
+
+Search runs locally on every client with SQLite FTS5, so it works offline. The server keeps the same index only for its own API needs.
+
+### Search
+
+- Indexed: item titles, bodies and tags; journal summary and body; event and task summary, description, location; contact name, organisation, emails, phones.
+- Tokeniser `unicode61` with diacritics removed (so `ete` finds `été`). Prefix queries (`proj*`) and phrases supported.
+- Query syntax in CLI and GUI: free text plus filters `type:idea tag:go status:active is:archived before:2026-01-01 in:<collection>`; filters become SQL conditions, text goes to FTS.
+- Results ranked by `bm25`, with a small boost for title matches and recent updates.
+- Index updated in the same transaction as each write; `life doctor --reindex` rebuilds it.
+
+### Links
+
+- Sources: the `links` field, `[[<id>]]` or `[[<id>|label]]` in Markdown bodies (items and journal), and `project:<id>` task categories.
+- The `links` table is derived and rebuilt on each write; backlinks are a query on `dst_ref`.
+- When a link target is missing (deleted, or not synced yet), it renders as a broken link, never an error.
+- Editors offer `[[` completion by title, inserting the ID.
+
+### Attachments
+
+- Files attached to items (images, PDFs). Referenced in Markdown as `![](attachment:<id>)`.
+- Bytes stored content-addressed by SHA-256, on disk next to the database; the `attachments` row syncs like any object, the bytes go through `/api/v1/blobs`.
+- Clients download bytes lazily (on open) by default; desktop can be set to download all.
+- Limit per file: 50 MB (configurable on the server).
+- DAV `ATTACH` properties stay inside the raw iCalendar as they are; v1 does not extract them.
+
+## 14. Security, deployment and backup
+
+`lifed` is one static binary with one SQLite file and one blob folder, run behind a private network. That keeps operations as simple as Radicale's.
+
+### Security
+
+| Topic | Rule |
+| --- | --- |
+| Network | Reachable only over Tailscale/WireGuard or the LAN in v1. No public exposure is assumed. |
+| TLS | Always on (iOS requires it). Tailscale HTTPS certificates, a reverse proxy (Caddy), or a built-in ACME option. |
+| Device tokens | 256-bit random, stored as SHA-256 hashes; one per device; revocable (`lifed devices revoke`). |
+| DAV passwords | Per-device app passwords (Argon2id hashes), separate from app tokens. |
+| Pairing | `lifed pair` prints a one-time code valid for 10 minutes; `life login` exchanges it for a token. |
+| Rate limiting | On auth failures (per IP and per device). |
+| Client secrets | OS keyring / Keychain / Keystore, never in the config file. |
+| Data at rest | Relies on disk encryption on server and devices in v1. |
+| Input | Strict parsing; size limits (1 MB per DAV object, 5 MB per item body, 50 MB per blob). HTML from Markdown is sanitised. |
+
+### Deployment
+
+- Binary `lifed` plus `lifed.toml` (listen address, data dir, TLS, retention, limits). Environment variables override the file (decision 0005):
+  - File: `--config`, else `LIFED_CONFIG` (both must exist), else `/etc/lifed/lifed.toml` (optional).
+  - Keys: `listen` (default `127.0.0.1:5232`), `data_dir` (default `/var/lib/lifed`; database `lifed.db`, blobs `blobs/`), `[tls] mode` (`off` | `files`), `cert_file`, `key_file`, `[retention] tombstone_days` (180), `[limits] dav_object_bytes`, `item_body_bytes`, `blob_bytes`, `metrics_listen`, `log_level`.
+  - Environment: `LIFED_<SECTION>_<KEY>`, e.g. `LIFED_DATA_DIR`, `LIFED_TLS_MODE`, `LIFED_LIMITS_BLOB_BYTES`.
+  - `tls.mode = "off"` is only accepted on a loopback listen address, i.e. behind a local reverse proxy that terminates TLS. Tailscale certificates use `files`. Built-in ACME is not implemented yet.
+  - Unknown keys are an error.
+- Docker image and a systemd unit provided.
+- `lifed migrate` runs automatically at start; migrations are forward-only and tested on a copy of real data first.
+- Logs: structured JSON (`log/slog`). Metrics: optional `/metrics` (Prometheus) on a separate port.
+- `lifed admin` subcommands: `devices list|revoke`, `pair`, `collections`, `export`, `check` (integrity check: etags, FTS, change log).
+
+### Backup
+
+| Layer | How | Restores |
+| --- | --- | --- |
+| Continuous | Litestream replicating the SQLite file to a second disk or S3-compatible storage | Point in time |
+| Nightly | SQLite online backup + blob folder snapshot (restic/borg) | Whole server |
+| Readable | Nightly `lifed admin export --git` to a separate repo | Any single object, by hand |
+| Devices | Each client's full local copy | Last resort |
+
+After a restore, `lifed` generates a **new epoch**. Clients notice it, run a snapshot resync and re-push their outbox, so changes made after the backup are not lost.
+
+A restore drill (restore to a scratch machine, run `check`, sync a test client) is part of the M4 acceptance criteria.
+
+## 15. Migration from Radicale
+
+Migration reads Radicale's file storage directly, runs both servers side by side, and switches off Radicale only after the compatibility matrix passes and a few weeks of daily use.
+
+### Importer: `lifed admin import radicale <collection-root>/<user>`
+
+Radicale stores one folder per collection, one `.ics` or `.vcf` file per object, and a `.Radicale.props` JSON file per collection. Verify these details against your own instance before writing the importer.
+
+| Radicale | Life Suite |
+| --- | --- |
+| Folder with `"tag": "VCALENDAR"` | `collections.kind = 'calendar'` |
+| Folder with `"tag": "VADDRESSBOOK"` | `collections.kind = 'addressbook'` |
+| `D:displayname`, `ICAL:calendar-color`, `C:calendar-description` | `display_name`, `color`, `description` |
+| `C:supported-calendar-component-set` | `components` |
+| Other props | `collections.props` (kept verbatim) |
+| Folder name | `slug` |
+| Object file name | `href` (kept, so client caches stay valid as far as possible) |
+| File content | `raw`, byte for byte |
+| `.Radicale.cache/`, lock files | Ignored |
+
+Rules:
+
+- Each object is validated. Invalid files are reported and copied to `import-rejects/`, never silently dropped.
+- One `changes` row per object, so every client receives it on first sync.
+- The importer is idempotent: running it again skips objects whose `raw` is identical and reports differences.
+- `--dry-run` prints counts per collection and any rejects.
+
+### Cut-over plan
+
+1. Import a copy of Radicale's data into a test `lifed`. Compare counts and run `lifed admin check`.
+2. Add `lifed` as a **second account** on one phone and in Thunderbird, read-only use for a week. Compare agenda views with Radicale's.
+3. Run the compatibility matrix (section 7) on test collections, including writes.
+4. Freeze Radicale (read-only), run a final import, then move all devices to `lifed`. Accounts must be re-added because URLs change.
+5. Keep Radicale's data folder archived for at least three months.
+
+## 16. Testing strategy
+
+The riskiest code (merging, recurrence, sync, DAV compatibility) gets the heaviest testing, and every bug found becomes a fixture.
+
+| Layer | What | How |
+| --- | --- | --- |
+| Unit | Frontmatter render/parse, schema validation, index extraction | Table-driven tests; golden files in `testdata/` |
+| Round trip | Render → parse → render is identical; DB → export → import → export is identical | Property-based tests (`testing/quick` or `rapid`) |
+| Merge | Field merge, set merge, diff3, iCalendar property merge | Table-driven cases + Go fuzzing; invariants: no data lost, deterministic result |
+| Recurrence | RRULE expansion, EXDATE, overrides, time zones, DST changes, all-day events | Corpus of real `.ics` files (including your Radicale export) with expected occurrences |
+| Sync | Outbox, stale pushes, idempotent replay, epoch change, tombstone expiry | Simulation: 1 server + N in-memory clients doing random offline edits, random network failures; at the end, all clients must converge with no lost edits |
+| DAV protocol | Methods, reports, preconditions | HTTP-level tests with recorded requests from DAVx⁵, iOS and Thunderbird; optionally the CalDAVTester suite |
+| DAV clients | Real clients against a test server | Manual checklist per release (compatibility matrix, section 7) |
+| CLI | Commands, exit codes, `--json` output, editor flow | Integration tests with `LIFE_DB` temp dirs and a fake `$EDITOR` script |
+| GUI | Critical paths | Wails end-to-end tests on desktop; manual checklist on mobile |
+| Migration | Radicale import | Fixture folder copied from a real Radicale instance (anonymised) |
+
+**CI:** Forgejo Actions (`.forgejo/workflows/ci.yml`). `go test ./...` with `-race` on linux/amd64; for linux/amd64, linux/arm64, darwin/arm64 and windows/amd64 with `CGO_ENABLED=0`: `go vet`, link every test binary (`go test -exec true`) and build the CLI and server, on every commit. Fuzzing on a schedule (from M2). Running tests on the other targets needs runners for them (decision 0006).
+
+## 17. Roadmap
+
+Seven milestones, each ending in something used every day. No dates yet: each milestone is done when its acceptance criteria pass, not when a deadline arrives.
+
+1. **M0 — Foundations.** Monorepo, CI, `core/model`, `core/store` with migrations, ID generation, config loading.
+   - Done when: `go test ./...` runs in CI on all targets; a client and a server database can be created and migrated.
+2. **M1 — CLI with local items.** All item commands, editor flow, templates, search, links, tags, `export`/`import`.
+   - Done when: you use `life` daily for memos/notes/ideas for two weeks; the export round-trip test passes; `life recover` restores a killed edit.
+3. **M2 — Server and item sync.** `lifed` with pairing, `/api/v1/sync`, outbox, merges, conflict copies. **Mobile spike:** minimal Wails app with SQLite and one sync call on iOS and Android.
+   - Done when: two machines edit the same items offline and converge; the sync simulation test passes with 5 clients × 10,000 random operations; the mobile spike result is written down (go / fallback).
+4. **M3 — DAV in the server.** DAV objects in `core`, index extraction, recurrence expansion, CalDAV/CardDAV endpoints, Radicale importer.
+   - Done when: a full copy of your Radicale data imports with zero rejects (or explained ones); DAVx⁵, iOS and Thunderbird pass the compatibility matrix against a test server.
+5. **M4 — CLI for calendar, tasks, journal, contacts and the cut-over.** Agenda, tasks, journal, contacts commands offline; DAV objects through `/api/sync`; production deployment and backups.
+   - Done when: restore drill passes; Radicale is frozen and all devices use `lifed`; four weeks without data loss.
+6. **M5 — Desktop app.** Wails desktop with all screens in section 12, quick capture, external-editor integration.
+   - Done when: daily use on your main computer; CLI and desktop share one database without problems.
+7. **M6 — Mobile app.** Same frontend on iOS and Android, offline, background sync.
+   - Done when: a week offline on the phone (flight mode) syncs back cleanly; conflicts appear and resolve in the UI.
+
+### Sections each milestone needs
+
+Section 2 (Key decisions) applies to every milestone. The table lists what else to read before planning each one.
+
+| Milestone | Sections | Why |
+| --- | --- | --- |
+| M0 Foundations | 4, 5, 6 | Repository layout and libraries; Go types for the model; SQL tables and migrations |
+| M1 CLI with local items | 5, 10, 11, 13 | Item fields; Life Markdown and the edit flow; CLI commands; search and links |
+| M2 Server and item sync | 6, 8, 9, 14 (+ 12 for the mobile spike) | Change log and outbox tables; sync API; merge rules; auth, pairing and deployment |
+| M3 DAV in the server | 5, 6, 7, 15 | DAV object kinds; `dav_objects` table; CalDAV/CardDAV behaviour; Radicale importer |
+| M4 CLI for calendar, tasks, journal and contacts; cut-over | 7, 8, 10, 11, 14, 15 | Recurrence and DAV data; syncing it; editing DAV objects; commands; backups; cut-over plan |
+| M5 Desktop app | 12, 13 | Services and screens; search, links and attachments in the UI |
+| M6 Mobile app | 8, 12 | Background sync triggers; mobile specifics |
+
+**Later (not in v1):** server push (SSE), article fetching and readability extraction, share-sheet capture, a TUI, end-to-end encryption, sharing with another person.
+
+## 18. Open questions
+
+- [ ] Final name for the suite, the CLI (`life`?) and the server (`lifed`?).
+- [ ] Frontend framework: Svelte or Vue (decide at the start of M5).
+- [ ] Does `go-webdav`'s server cover `sync-collection` and time-range filtering with recurrence, or do we write those parts ourselves? (Spike at the start of M3.)
+- [ ] Should journal entries also be creatable as Markdown items for clients that ignore VJOURNAL, or stay CalDAV-only as decided in D9?
+- [ ] Do memos need a `due` date at all, or should anything with a date be a task?
+- [ ] Article content: store fetched page text in the body, or only notes plus the URL?
+- [ ] Tombstone retention: is 180 days long enough for a phone left in a drawer?
+- [ ] Is end-to-end encryption a v2 requirement? It affects server-side search and the API shape, so decide before M2 if yes.
+- [ ] Postgres support on the server: needed at all, or is SQLite + Litestream enough for one user?

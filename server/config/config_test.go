@@ -1,0 +1,161 @@
+package config
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+
+	"life/core/model"
+)
+
+func env(kv map[string]string) func(string) string {
+	return func(k string) string { return kv[k] }
+}
+
+func writeFile(t *testing.T, body string) string {
+	t.Helper()
+	p := filepath.Join(t.TempDir(), "lifed.toml")
+	if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+func TestDefaultsValid(t *testing.T) {
+	c, err := Load(Options{Getenv: env(nil)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(*c, Default()) {
+		t.Fatalf("got %+v", *c)
+	}
+	if c.Limits.DavObjectBytes != 1<<20 || c.Limits.ItemBodyBytes != 5<<20 || c.Limits.BlobBytes != 50<<20 {
+		t.Fatalf("limits differ from section 14: %+v", c.Limits)
+	}
+	if c.DBPath() != filepath.Join(c.DataDir, "lifed.db") || c.BlobDir() != filepath.Join(c.DataDir, "blobs") {
+		t.Fatalf("paths: %s %s", c.DBPath(), c.BlobDir())
+	}
+}
+
+func TestMissingFile(t *testing.T) {
+	missing := filepath.Join(t.TempDir(), "none.toml")
+	if _, err := Load(Options{File: missing, Getenv: env(nil)}); err != nil {
+		t.Fatalf("optional missing file: %v", err)
+	}
+	if _, err := Load(Options{File: missing, Required: true, Getenv: env(nil)}); err == nil {
+		t.Fatal("required missing file: want error")
+	}
+}
+
+func TestFileAndEnvPrecedence(t *testing.T) {
+	fileDir, envDir := t.TempDir(), t.TempDir()
+	file := writeFile(t, `
+listen = "100.64.0.1:8443"
+data_dir = '`+fileDir+`'
+log_level = "debug"
+
+[tls]
+mode = "files"
+cert_file = "cert.pem"
+key_file = "key.pem"
+
+[retention]
+tombstone_days = 365
+
+[limits]
+blob_bytes = 104857600
+`)
+	c, err := Load(Options{File: file, Getenv: env(map[string]string{
+		"LIFED_DATA_DIR":                envDir,
+		"LIFED_LIMITS_DAV_OBJECT_BYTES": "2097152",
+	})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := Config{
+		Listen:    "100.64.0.1:8443",
+		DataDir:   envDir, // env over file
+		TLS:       TLS{Mode: "files", CertFile: "cert.pem", KeyFile: "key.pem"},
+		Retention: Retention{TombstoneDays: 365},
+		Limits:    Limits{DavObjectBytes: 2 << 20, ItemBodyBytes: 5 << 20, BlobBytes: 100 << 20},
+		LogLevel:  "debug",
+	}
+	if !reflect.DeepEqual(*c, want) {
+		t.Fatalf("got  %+v\nwant %+v", *c, want)
+	}
+}
+
+func TestEveryEnvBindingApplies(t *testing.T) {
+	var c Config
+	for name, field := range envBindings(&c) {
+		v := "7"
+		if _, ok := field.(*string); ok {
+			v = "x"
+		}
+		if err := applyEnv(&c, env(map[string]string{name: v})); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+	}
+	if c.Listen != "x" || c.TLS.KeyFile != "x" || c.LogLevel != "x" || c.Retention.TombstoneDays != 7 || c.Limits.BlobBytes != 7 {
+		t.Fatalf("not all bindings applied: %+v", c)
+	}
+	if err := applyEnv(&c, env(map[string]string{"LIFED_RETENTION_TOMBSTONE_DAYS": "lots"})); err == nil {
+		t.Fatal("non-integer: want error")
+	}
+}
+
+func TestUnknownKeysAreErrors(t *testing.T) {
+	file := writeFile(t, "listen = \"127.0.0.1:5232\"\n[tls]\nmod = \"files\"\n")
+	_, err := Load(Options{File: file, Getenv: env(nil)})
+	if err == nil || !strings.Contains(err.Error(), "mod") {
+		t.Fatalf("err = %v, want unknown key tls.mod", err)
+	}
+}
+
+func TestValidate(t *testing.T) {
+	cases := []struct {
+		name   string
+		mutate func(*Config)
+		field  string // "" = valid
+	}{
+		{"default", func(*Config) {}, ""},
+		{"localhost off", func(c *Config) { c.Listen = "localhost:5232" }, ""},
+		{"ipv6 loopback off", func(c *Config) { c.Listen = "[::1]:5232" }, ""},
+		{"public listen without tls", func(c *Config) { c.Listen = "0.0.0.0:5232" }, "tls.mode"},
+		{"empty host without tls", func(c *Config) { c.Listen = ":5232" }, "tls.mode"},
+		{"tailnet with files", func(c *Config) {
+			c.Listen = "100.64.0.1:443"
+			c.TLS = TLS{Mode: "files", CertFile: "/c", KeyFile: "/k"}
+		}, ""},
+		{"files without key", func(c *Config) { c.TLS = TLS{Mode: "files", CertFile: "/c"} }, "tls"},
+		{"unknown tls mode", func(c *Config) { c.TLS.Mode = "acme" }, "tls.mode"},
+		{"bad listen", func(c *Config) { c.Listen = "5232" }, "listen"},
+		{"relative data dir", func(c *Config) { c.DataDir = "data" }, "data_dir"},
+		{"zero retention", func(c *Config) { c.Retention.TombstoneDays = 0 }, "retention.tombstone_days"},
+		{"zero limit", func(c *Config) { c.Limits.BlobBytes = 0 }, "limits.blob_bytes"},
+		{"metrics same as listen", func(c *Config) { c.MetricsListen = c.Listen }, "metrics_listen"},
+		{"metrics bad", func(c *Config) { c.MetricsListen = "9090" }, "metrics_listen"},
+		{"metrics ok", func(c *Config) { c.MetricsListen = "127.0.0.1:9090" }, ""},
+		{"log level", func(c *Config) { c.LogLevel = "verbose" }, "log_level"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			c := Default()
+			tc.mutate(&c)
+			err := c.Validate()
+			if tc.field == "" {
+				if err != nil {
+					t.Fatal(err)
+				}
+				return
+			}
+			var ve *model.ValidationError
+			if !errors.As(err, &ve) || ve.Field != tc.field {
+				t.Fatalf("err = %v, want ValidationError on %s", err, tc.field)
+			}
+		})
+	}
+}
