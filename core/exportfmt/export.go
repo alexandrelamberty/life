@@ -1,0 +1,190 @@
+// Package exportfmt writes and reads the export archive (section 10,
+// decision 0009): one readable folder with every item as Life Markdown, every
+// DAV object byte for byte, and a manifest. Export is one-way; import is
+// explicit and never overwrites.
+package exportfmt
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"life/core/doc"
+	"life/core/model"
+	"life/core/store"
+)
+
+// Format is the archive format version written by this build. Importers
+// support every earlier format.
+const Format = 1
+
+// Manifest is manifest.json.
+type Manifest struct {
+	Format      int            `json:"format"`
+	ExportedAt  string         `json:"exported_at"`  // the only field that differs between two exports of the same data
+	ServerEpoch string         `json:"server_epoch"` // "" before the first sync
+	Cursor      int64          `json:"cursor"`
+	Counts      map[string]int `json:"counts"`
+}
+
+const manifestName = "manifest.json"
+
+// ErrNotExportDir means the target directory holds other files.
+var ErrNotExportDir = errors.New("directory is not empty and holds no previous export (no manifest.json)")
+
+// Export writes a full export of db to dir (`life export`). dir must be
+// missing, empty, or a previous export, whose content (except .git) is
+// replaced.
+func Export(ctx context.Context, db *store.DB, dir string, now time.Time) (*Manifest, error) {
+	if err := prepareDir(dir); err != nil {
+		return nil, err
+	}
+	m := &Manifest{Format: Format, ExportedAt: model.FormatTime(now), Counts: map[string]int{}}
+	m.ServerEpoch, m.Cursor = syncState(ctx, db)
+
+	cols, err := db.Collections(ctx, "")
+	if err != nil {
+		return nil, err
+	}
+	slugs := map[string]string{}
+	for _, c := range cols {
+		slugs[c.ID] = c.Slug
+		if err := writeJSON(filepath.Join(dir, kindDir(c.Kind), c.Slug, "collection.json"), c); err != nil {
+			return nil, err
+		}
+		m.Counts[kindDir(c.Kind)]++
+	}
+
+	items, err := db.Items(ctx, store.ItemFilter{Archived: store.ArchivedInclude, Sort: "created"})
+	if err != nil {
+		return nil, err
+	}
+	for _, it := range items {
+		b, err := doc.Render(it, slugs[it.CollectionID], doc.Options{Location: time.UTC})
+		if err != nil {
+			return nil, err
+		}
+		if err := writeFile(filepath.Join(dir, filepath.FromSlash(ItemPath(it))), b); err != nil {
+			return nil, err
+		}
+		m.Counts["items"]++
+	}
+
+	n, err := exportDav(ctx, db, dir, cols)
+	if err != nil {
+		return nil, err
+	}
+	m.Counts["dav_objects"] = n
+	return m, writeJSON(filepath.Join(dir, manifestName), m)
+}
+
+// ItemPath is the archive path of an item: items/<type>/<yyyy>/<id>--<slug>.md.
+func ItemPath(it *model.Item) string {
+	return path.Join("items", string(it.Type), it.Created.UTC().Format("2006"), it.ID+"--"+doc.Slug(it.DisplayTitle())+".md")
+}
+
+func kindDir(k model.CollectionKind) string { return string(k) + "s" }
+
+// exportDav writes DAV objects byte for byte (D2) as <kind>s/<slug>/<href>.
+// M1 databases hold none; the code is here so an export never drops them.
+func exportDav(ctx context.Context, db *store.DB, dir string, cols []*model.Collection) (int, error) {
+	byID := map[string]*model.Collection{}
+	for _, c := range cols {
+		byID[c.ID] = c
+	}
+	rows, err := db.QueryContext(ctx, `SELECT collection_id, href, raw FROM dav_objects WHERE deleted = 0 ORDER BY collection_id, href`)
+	if err != nil {
+		return 0, err
+	}
+	defer rows.Close()
+	n := 0
+	for rows.Next() {
+		var cid, href, raw string
+		if err := rows.Scan(&cid, &href, &raw); err != nil {
+			return 0, err
+		}
+		c, ok := byID[cid]
+		if !ok {
+			continue // object in a deleted collection
+		}
+		if href == "" || href != filepath.Base(href) || href == "." || href == ".." || href == manifestName || href == "collection.json" {
+			return 0, fmt.Errorf("export: unsafe DAV href %q in %s", href, c.Slug)
+		}
+		if err := writeFile(filepath.Join(dir, kindDir(c.Kind), c.Slug, href), []byte(raw)); err != nil {
+			return 0, err
+		}
+		n++
+	}
+	return n, rows.Err()
+}
+
+func syncState(ctx context.Context, db *store.DB) (epoch string, cursor int64) {
+	var v string
+	if err := db.QueryRowContext(ctx, `SELECT value FROM sync_state WHERE key = 'server_epoch'`).Scan(&v); err == nil {
+		epoch = v
+	}
+	if err := db.QueryRowContext(ctx, `SELECT value FROM sync_state WHERE key = 'cursor'`).Scan(&v); err == nil {
+		fmt.Sscan(v, &cursor)
+	}
+	return epoch, cursor
+}
+
+// prepareDir makes dir ready for a fresh export.
+func prepareDir(dir string) error {
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return os.MkdirAll(dir, 0o700)
+	}
+	if err != nil {
+		return err
+	}
+	if len(entries) == 0 {
+		return nil
+	}
+	if _, err := os.Stat(filepath.Join(dir, manifestName)); err != nil {
+		hasOnlyGit := len(entries) == 1 && entries[0].Name() == ".git"
+		if !hasOnlyGit {
+			return fmt.Errorf("%s: %w", dir, ErrNotExportDir)
+		}
+	}
+	for _, e := range entries {
+		if e.Name() == ".git" {
+			continue
+		}
+		if err := os.RemoveAll(filepath.Join(dir, e.Name())); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func writeJSON(p string, v any) error {
+	b, err := json.MarshalIndent(v, "", "  ")
+	if err != nil {
+		return err
+	}
+	return writeFile(p, append(b, '\n'))
+}
+
+func writeFile(p string, b []byte) error {
+	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
+		return err
+	}
+	return os.WriteFile(p, b, 0o600)
+}
+
+// relPath returns p relative to dir with forward slashes, for reports.
+func relPath(dir, p string) string {
+	r, err := filepath.Rel(dir, p)
+	if err != nil {
+		return p
+	}
+	return strings.ReplaceAll(r, string(filepath.Separator), "/")
+}
