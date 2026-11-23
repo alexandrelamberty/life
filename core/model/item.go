@@ -1,6 +1,7 @@
 package model
 
 import (
+	"bytes"
 	"encoding/json"
 	"strings"
 	"unicode"
@@ -70,7 +71,11 @@ func (it *Item) UnmarshalJSON(b []byte) error {
 		plain
 		Meta json.RawMessage `json:"meta"`
 	}
-	if err := json.Unmarshal(b, &aux); err != nil {
+	// UseNumber keeps numbers in Extra exact (no float64 rounding of large
+	// integers, 3.0 stays 3.0).
+	dec := json.NewDecoder(bytes.NewReader(b))
+	dec.UseNumber()
+	if err := dec.Decode(&aux); err != nil {
 		return err
 	}
 	*it = Item(aux.plain)
@@ -172,4 +177,23 @@ func (it *Item) Validate() error {
 		return invalid("body", "larger than %d bytes", MaxBodySize)
 	}
 	return nil
+}
+
+// DisplayTitle returns the title, or for an untitled item the first non-empty
+// line of the body (without leading '#' marks), cut to 80 characters.
+func (it *Item) DisplayTitle() string {
+	if t := strings.TrimSpace(it.Title); t != "" {
+		return t
+	}
+	for _, line := range strings.Split(it.Body, "\n") {
+		line = strings.TrimSpace(strings.TrimLeft(strings.TrimSpace(line), "#"))
+		if line == "" {
+			continue
+		}
+		if r := []rune(line); len(r) > 80 {
+			line = string(r[:79]) + "…"
+		}
+		return line
+	}
+	return ""
 }

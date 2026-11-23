@@ -7,3 +7,5 @@
 *.out
 .DS_Store
 /tmp/
+# rapid failure files (property tests)
+testdata/rapid/
