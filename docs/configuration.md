@@ -1,0 +1,115 @@
+# Configuration
+
+Reference for the client (`life`) and server (`lifed`) settings. The rules behind
+these choices are in [decision 0005](decisions/0005-config-loading.md).
+
+## Client: `life`
+
+### File locations
+
+| Platform | Config (`config.toml`, `templates/`) | Data (`life.db`, `blobs/`) | State (`edits/`) |
+| --- | --- | --- | --- |
+| Linux, BSD | `~/.config/life` | `~/.local/share/life` | `~/.local/state/life` |
+| macOS | `~/Library/Application Support/life` | same as config | `…/life/state` |
+| Windows | `%APPDATA%\life` | `%LOCALAPPDATA%\life` | `%LOCALAPPDATA%\life\state` |
+
+`XDG_CONFIG_HOME`, `XDG_DATA_HOME` and `XDG_STATE_HOME` replace the matching base
+directory on every platform, but only when set to an absolute path.
+
+### Overrides
+
+| Setting | Precedence (first wins) |
+| --- | --- |
+| Database path | `--db <path>`, then `LIFE_DB`, then `<data>/life.db` |
+| Editor | `editor` in `config.toml`, then `$VISUAL`, then `$EDITOR`, then `vi` (`notepad` on Windows) |
+| Everything else | `config.toml`, then the defaults below |
+
+### `config.toml`
+
+```toml
+server_url  = "https://lifed.example.ts.net"  # https only; empty = no server yet
+editor      = "nvim"                          # command line; may include arguments
+date_format = "2006-01-02"                    # Go time layout
+week_start  = "monday"                        # monday … sunday
+
+[sync]
+auto = true            # sync in the background after each write command
+
+[defaults]             # collection slugs used when a command names none
+notebook    = "inbox"
+calendar    = ""
+task_list   = ""
+journal     = ""
+addressbook = ""
+```
+
+| Key | Default | Rules |
+| --- | --- | --- |
+| `server_url` | empty | Must start with `https://` |
+| `editor` | empty | See *Overrides* |
+| `date_format` | `2006-01-02` | A [Go layout](https://pkg.go.dev/time#pkg-constants) that includes year, month and day, e.g. `02.01.2006` or `Jan 2, 2006` |
+| `week_start` | `monday` | A full lower-case weekday name |
+| `sync.auto` | `true` | |
+| `defaults.notebook` | `inbox` | Required; a valid slug |
+| `defaults.calendar`, `task_list`, `journal`, `addressbook` | empty | A valid slug if set |
+
+A valid slug is non-empty, at most 255 bytes, contains no `/` or control
+characters, and is not `.` or `..`.
+
+`life` ignores unknown keys with a warning, so an older version can read a config
+written for a newer one. Secrets such as the device token never go in this file:
+they live in the OS keyring.
+
+## Server: `lifed`
+
+### Which file
+
+1. `--config <path>`, which must exist.
+2. Otherwise `LIFED_CONFIG`, which must exist.
+3. Otherwise `/etc/lifed/lifed.toml` (`%ProgramData%\lifed\lifed.toml` on Windows),
+   which may be missing.
+
+Environment variables override the file. The file overrides the built-in defaults.
+
+### `lifed.toml`
+
+```toml
+listen         = "127.0.0.1:5232"
+data_dir       = "/var/lib/lifed"
+metrics_listen = ""            # e.g. "127.0.0.1:9090"; empty = off
+log_level      = "info"        # debug | info | warn | error
+
+[tls]
+mode      = "off"              # off | files
+cert_file = ""
+key_file  = ""
+
+[retention]
+tombstone_days = 180
+
+[limits]
+dav_object_bytes = 1048576     # 1 MB per iCalendar/vCard object
+item_body_bytes  = 5242880     # 5 MB per Markdown body
+blob_bytes       = 52428800    # 50 MB per attachment
+```
+
+| Key | Environment variable | Default | Rules |
+| --- | --- | --- | --- |
+| `listen` | `LIFED_LISTEN` | `127.0.0.1:5232` | `host:port` |
+| `data_dir` | `LIFED_DATA_DIR` | `/var/lib/lifed` (Windows: `%ProgramData%\lifed\data`) | Absolute path. The database is `lifed.db` in this directory |
+| `tls.mode` | `LIFED_TLS_MODE` | `off` | `off` only with a loopback `listen` (`127.0.0.1`, `::1`, `localhost`); `files` needs both files |
+| `tls.cert_file` | `LIFED_TLS_CERT_FILE` | | PEM certificate (chain) |
+| `tls.key_file` | `LIFED_TLS_KEY_FILE` | | PEM private key |
+| `retention.tombstone_days` | `LIFED_RETENTION_TOMBSTONE_DAYS` | `180` | ≥ 1 |
+| `limits.dav_object_bytes` | `LIFED_LIMITS_DAV_OBJECT_BYTES` | `1048576` | ≥ 1 |
+| `limits.item_body_bytes` | `LIFED_LIMITS_ITEM_BODY_BYTES` | `5242880` | ≥ 1 |
+| `limits.blob_bytes` | `LIFED_LIMITS_BLOB_BYTES` | `52428800` | ≥ 1 |
+| `metrics_listen` | `LIFED_METRICS_LISTEN` | empty | `host:port`, different from `listen` |
+| `log_level` | `LIFED_LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
+
+Unlike the client, `lifed` rejects unknown keys, so a misspelt TLS or limit setting
+stops the server instead of being silently ignored.
+
+Not every key is used yet. In M0 only `data_dir` takes effect, through
+`lifed migrate`. The others are validated now and take effect when the server
+arrives in M2.
