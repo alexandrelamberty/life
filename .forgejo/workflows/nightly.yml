@@ -1,0 +1,41 @@
+# Nightly: the long tests that do not fit in every push (section 16).
+# Fuzzing of the merge code and the full sync simulation (M2 acceptance:
+# 5 clients × 10,000 operations each). A failing simulation prints its seed;
+# replay it with LIFE_SIM_SEED=<seed> go test ./internal/synctest -run TestSimulation.
+name: nightly
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+jobs:
+  fuzz:
+    runs-on: ci
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [FuzzLCSMatch, FuzzText]
+    steps:
+      - uses: https://data.forgejo.org/actions/checkout@v4
+      - uses: https://data.forgejo.org/actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: fuzz ${{ matrix.target }}
+        run: go test ./core/merge -run '^$' -fuzz "^${{ matrix.target }}$" -fuzztime 10m
+      - name: keep the failing input
+        if: failure()
+        uses: https://data.forgejo.org/actions/upload-artifact@v4
+        with:
+          name: fuzz-${{ matrix.target }}
+          path: core/merge/testdata/fuzz
+
+  simulation:
+    runs-on: ci
+    steps:
+      - uses: https://data.forgejo.org/actions/checkout@v4
+      - uses: https://data.forgejo.org/actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: sync simulation, 5 clients × 10,000 operations
+        run: LIFE_SIM_FULL=1 go test ./internal/synctest -run TestSimulation -count=1 -v -timeout 3h

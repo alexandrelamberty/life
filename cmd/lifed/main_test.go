@@ -3,14 +3,20 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
+	"life/core/model"
 	"life/core/store"
+	"life/core/syncapi"
 )
 
 func lifed(t *testing.T, vars map[string]string, args ...string) (string, string, int) {
@@ -70,5 +76,106 @@ func TestVersionAndUsage(t *testing.T) {
 	}
 	if _, _, code := lifed(t, nil, "nope"); code != 1 {
 		t.Fatalf("unknown command: code=%d", code)
+	}
+}
+
+// syncBuffer is a bytes.Buffer safe for the server goroutine and the test.
+type syncBuffer struct {
+	mu sync.Mutex
+	b  bytes.Buffer
+}
+
+func (s *syncBuffer) Write(p []byte) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.Write(p)
+}
+
+func (s *syncBuffer) String() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.String()
+}
+
+func TestServeHealthAndShutdown(t *testing.T) {
+	vars := map[string]string{"LIFED_DATA_DIR": t.TempDir(), "LIFED_LISTEN": "127.0.0.1:0"}
+	ctx, cancel := context.WithCancel(context.Background())
+	var out, errb syncBuffer
+	done := make(chan int)
+	go func() { done <- run(ctx, []string{"serve"}, &out, &errb, func(k string) string { return vars[k] }) }()
+
+	addrRe := regexp.MustCompile(`"addr":"([^"]+)"`)
+	var addr string
+	deadline := time.Now().Add(5 * time.Second)
+	for addr == "" && time.Now().Before(deadline) {
+		if m := addrRe.FindStringSubmatch(errb.String()); m != nil {
+			addr = m[1]
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if addr == "" {
+		cancel()
+		t.Fatalf("server did not start: %s", errb.String())
+	}
+	resp, err := http.Get("http://" + addr + syncapi.PathHealth)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var h syncapi.Health
+	json.NewDecoder(resp.Body).Decode(&h)
+	resp.Body.Close()
+	if resp.StatusCode != 200 || !model.IsID(h.Epoch) {
+		t.Errorf("health: %d %+v", resp.StatusCode, h)
+	}
+	cancel()
+	select {
+	case code := <-done:
+		if code != 0 {
+			t.Errorf("serve exited %d: %s", code, errb.String())
+		}
+	case <-time.After(15 * time.Second):
+		t.Fatal("serve did not shut down")
+	}
+	if !strings.Contains(errb.String(), `"msg":"request"`) {
+		t.Errorf("no request log: %s", errb.String())
+	}
+}
+
+func TestPairAndDevices(t *testing.T) {
+	vars := map[string]string{"LIFED_DATA_DIR": t.TempDir()}
+	out, errOut, code := lifed(t, vars, "pair")
+	if code != 0 || !regexp.MustCompile(`Pairing code: [0-9A-Z]{5}-[0-9A-Z]{5}`).MatchString(out) {
+		t.Fatalf("pair: code=%d out=%q err=%q", code, out, errOut)
+	}
+	out, _, _ = lifed(t, vars, "devices", "list")
+	if !strings.Contains(out, "No devices") {
+		t.Errorf("empty list: %q", out)
+	}
+
+	db, err := store.Open(context.Background(), filepath.Join(vars["LIFED_DATA_DIR"], "lifed.db"), store.RoleServer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var dev *store.Device
+	db.ServerUpdate(context.Background(), func(tx *store.Tx) error {
+		dev, err = tx.CreateDevice("phone", "h", "app")
+		return err
+	})
+	db.Close()
+
+	out, _, _ = lifed(t, vars, "devices", "list")
+	if !strings.Contains(out, dev.ID) || !strings.Contains(out, "phone") || !strings.Contains(out, "active") {
+		t.Errorf("list: %q", out)
+	}
+	if out, _, code := lifed(t, vars, "devices", "revoke", dev.ID[:8]); code != 0 || !strings.Contains(out, "Revoked "+dev.ID) {
+		t.Errorf("revoke: %d %q", code, out)
+	}
+	out, _, _ = lifed(t, vars, "devices", "list", "--json")
+	var ds []store.Device
+	if err := json.Unmarshal([]byte(out), &ds); err != nil || len(ds) != 1 || !ds[0].Revoked {
+		t.Errorf("json: %v %q", err, out)
+	}
+	if _, errOut, code := lifed(t, vars, "devices", "revoke", "ZZZZ"); code != 1 || !strings.Contains(errOut, "not found") {
+		t.Errorf("revoke unknown: %d %q", code, errOut)
 	}
 }

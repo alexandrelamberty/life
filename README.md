@@ -7,7 +7,7 @@ as Markdown, plus calendars, tasks, journal and contacts over CalDAV/CardDAV.
   CalDAV/CardDAV for phones and other clients, and a sync API for Life Suite's own apps.
 - **`life`**: an offline-first CLI. Edit everything in `$EDITOR` as Markdown and sync
   when a network is available.
-- **Desktop and mobile apps**: Wails v3, with one shared web frontend.
+- **Desktop and Android apps**: Wails v3, with one shared web frontend. Linux first for the CLI and desktop; iOS is not a target.
 
 Every client keeps a full local copy, works offline and syncs through the server.
 Conflicts never overwrite data silently. See [docs/SPEC.md](docs/SPEC.md) for the full design.
@@ -20,11 +20,11 @@ Early development. Work proceeds one milestone at a time (spec section 17).
 | --- | --- | --- |
 | M0 Foundations | Data model, SQLite store and migrations, config loading, CI | **done** |
 | M1 CLI with local items | Item commands, editor flow, search, links, export/import | **built**; in daily use until the two-week check |
-| M2 Server and item sync | `lifed` sync API, pairing, merging | planned |
+| M2 Server and item sync | `lifed` sync API, pairing, merging | **built**; open: the mobile spike on devices ([decision 0019](docs/decisions/0019-mobile-spike.md)) |
 | M3 DAV in the server | CalDAV/CardDAV, Radicale importer | planned |
 | M4 CLI for calendar, tasks, journal, contacts; cut-over | | planned |
 | M5 Desktop app | | planned |
-| M6 Mobile app | | planned |
+| M6 Android app | | planned |
 
 What works today:
 
@@ -36,10 +36,18 @@ What works today:
 - `life export` writes everything as Markdown files (optionally committed to git);
   `life import` reads them back without overwriting anything.
 - `life doctor`, `life config`, shell completion, `--json` output.
-- `lifed migrate` creates or upgrades the server database.
+- `lifed serve` runs the sync server over HTTPS; `lifed pair` and
+  `lifed devices list|revoke` manage devices; `lifed migrate` creates or
+  upgrades the database.
+- `life login` pairs a device (token in the OS keyring); every change syncs right
+  after, offline changes wait in the outbox, and `life sync` syncs on demand.
+- Merging never loses data: different fields and different lines merge; the
+  same field changed twice keeps the first and records the other
+  (`life conflicts`); clashing lines go to a conflict copy; an edit beats a
+  delete. Editing an item that a sync changed meanwhile merges too.
 
-Not yet: sync between devices and the server (M2), calendars, tasks, journal and
-contacts (M3–M4). Radicale stays in service until M4.
+Not yet: calendars, tasks, journal and contacts (M3–M4), the desktop and mobile
+apps (M5–M6). Radicale stays in service until M4.
 
 ## Quick start
 
@@ -56,8 +64,11 @@ go build -o bin/ ./cmd/life ./cmd/lifed
 
 # Create a server database in a scratch directory
 LIFED_DATA_DIR="$PWD/tmp/lifed" ./bin/lifed migrate
-# database …/tmp/lifed/lifed.db: schema version 2, epoch 01…
+# database …/tmp/lifed/lifed.db: schema version 3, epoch 01…
 ```
+
+To sync, run `lifed serve` behind HTTPS, get a code with `lifed pair`, and run
+`life login https://<server>` on each device. See [docs/setup.md](docs/setup.md).
 
 See [docs/setup.md](docs/setup.md) for every command.
 

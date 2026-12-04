@@ -234,38 +234,99 @@ func TestEditRestoresReadOnly(t *testing.T) {
 	}
 }
 
-func TestEditConflictKeepsBuffer(t *testing.T) {
+// Step 7: the item changes while the editor is open (another command or a
+// sync). The edit is merged with the rendered version as base.
+func TestEditMergesConcurrentChange(t *testing.T) {
+	e := newEnv(t)
+	it := e.note(t, "T")
+	it.Body = "one\ntwo\nthree"
+	if err := e.s.Save(ctx, it, ""); err != nil {
+		t.Fatal(err)
+	}
+	e.edits = []func(string) error{func(p string) error {
+		other, _ := e.s.Get(ctx, it.ID)
+		other.Body = "one\ntwo\nTHREE"
+		other.Tags = []string{"elsewhere"}
+		if err := e.s.Save(ctx, other, ""); err != nil {
+			return err
+		}
+		if err := replace("title: T", "title: Mine")(p); err != nil {
+			return err
+		}
+		return replace("one\n", "ONE\n")(p)
+	}}
+	res, err := e.f.Edit(ctx, it)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res.Merged || len(res.Conflicts) != 0 || res.ConflictCopy != nil {
+		t.Errorf("result %+v", res)
+	}
+	got, _ := e.s.Get(ctx, it.ID)
+	if got.Title != "Mine" || got.Body != "ONE\ntwo\nTHREE" || len(got.Tags) != 1 || got.Tags[0] != "elsewhere" {
+		t.Errorf("merged %q %q %v", got.Title, got.Body, got.Tags)
+	}
+	if len(e.pending(t)) != 0 {
+		t.Error("buffer kept after a merge")
+	}
+}
+
+func TestEditMergeConflicts(t *testing.T) {
+	e := newEnv(t)
+	e.f.Device = "laptop"
+	it := e.note(t, "T")
+	it.Body = "line"
+	e.s.Save(ctx, it, "")
+	e.edits = []func(string) error{func(p string) error {
+		other, _ := e.s.Get(ctx, it.ID)
+		other.Title, other.Body = "Theirs", "their line"
+		if err := e.s.Save(ctx, other, ""); err != nil {
+			return err
+		}
+		if err := replace("title: T", "title: Mine")(p); err != nil {
+			return err
+		}
+		return replace("\nline", "\nmy line")(p)
+	}}
+	res, err := e.f.Edit(ctx, it)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Conflicts) != 1 || res.Conflicts[0].Field != "title" || res.ConflictCopy == nil {
+		t.Fatalf("result %+v", res)
+	}
+	got, _ := e.s.Get(ctx, it.ID)
+	if got.Title != "Theirs" || got.Body != "their line" {
+		t.Errorf("original %q %q: the other change wins", got.Title, got.Body)
+	}
+	cp, _ := e.s.Get(ctx, res.ConflictCopy.ID)
+	if cp == nil || cp.Body != "my line" || !strings.Contains(cp.Title, "(conflict laptop ") {
+		t.Errorf("copy %+v", cp)
+	}
+	cs, _ := e.s.DB.Conflicts(ctx, false)
+	if len(cs) != 1 || !strings.Contains(string(cs[0].LosingVersion), "Mine") {
+		t.Errorf("conflicts %+v", cs)
+	}
+}
+
+// Deleted while being edited: the edit wins and the item comes back.
+func TestEditRestoresDeletedItem(t *testing.T) {
 	e := newEnv(t)
 	it := e.note(t, "T")
 	e.edits = []func(string) error{func(p string) error {
-		// Another command changes the item while the editor is open.
-		other, _ := e.s.Get(ctx, it.ID)
-		other.Body = "changed elsewhere"
-		if err := e.s.Save(ctx, other, ""); err != nil {
+		if err := e.s.Delete(ctx, it.ID); err != nil {
 			return err
 		}
 		return replace("title: T", "title: Mine")(p)
 	}}
-	_, err := e.f.Edit(ctx, it)
-	if !errors.Is(err, ErrChanged) {
-		t.Fatalf("err = %v, want ErrChanged", err)
-	}
-	if got, _ := e.s.Get(ctx, it.ID); got.Body != "changed elsewhere" || got.Title != "T" {
-		t.Errorf("other change overwritten: %+v", got)
-	}
-	p := e.pending(t)
-	if len(p) != 1 || p[0].Title != "Mine" {
-		t.Fatalf("pending = %+v", p)
-	}
-	// Applying still conflicts; discarding removes the buffer.
-	if _, err := e.f.Apply(ctx, it.ID); !errors.Is(err, ErrChanged) {
-		t.Errorf("apply: %v", err)
-	}
-	if err := e.f.Discard(it.ID); err != nil {
+	if _, err := e.f.Edit(ctx, it); err != nil {
 		t.Fatal(err)
 	}
-	if len(e.pending(t)) != 0 {
-		t.Error("discard left the buffer")
+	if got, err := e.s.Get(ctx, it.ID); err != nil || got.Title != "Mine" {
+		t.Errorf("item %+v %v", got, err)
+	}
+	if !strings.Contains(strings.Join(e.warnings, "\n"), "restored") {
+		t.Errorf("warnings %v", e.warnings)
 	}
 }
 

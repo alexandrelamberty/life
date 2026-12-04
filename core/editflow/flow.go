@@ -14,7 +14,9 @@ import (
 
 	"life/core/doc"
 	"life/core/items"
+	"life/core/merge"
 	"life/core/model"
+	"life/core/store"
 )
 
 // Outcome is how an edit ended.
@@ -38,10 +40,6 @@ func (o Outcome) String() string {
 	return "unknown"
 }
 
-// ErrChanged means the item changed in the database while it was being
-// edited. The buffer is kept for `life recover` (decision 0008).
-var ErrChanged = errors.New("the item changed while you were editing it; your text is kept, see: life recover")
-
 // ErrEditor wraps a failure to run the editor or a non-zero exit. The buffer
 // is kept.
 type ErrEditor struct{ Err error }
@@ -61,6 +59,8 @@ type Flow struct {
 	Stdout   io.Writer      // nil = os.Stdout
 	Stderr   io.Writer      // nil = os.Stderr
 	Warn     func(string)   // warnings for the user; nil = ignored
+	Device   string         // device name in conflict copy titles; "" = "local edit"
+	DeviceID string         // recorded with conflicts
 	// RunEditor opens path in the editor and waits. nil runs Editor.
 	RunEditor func(ctx context.Context, path string) error
 }
@@ -69,6 +69,15 @@ type Flow struct {
 type Result struct {
 	Outcome Outcome
 	Item    *model.Item // the saved item (Outcome Saved)
+	// Merged is set when the item changed while it was being edited (a sync,
+	// or another command) and the edit was merged into it (section 10, step 7).
+	Merged bool
+	// Conflicts lists fields changed on both sides: the other change was
+	// kept, the edit's value recorded for `life conflicts`.
+	Conflicts []merge.FieldConflict
+	// ConflictCopy is the item that holds the edited body when it could not
+	// be merged line by line.
+	ConflictCopy *model.Item
 }
 
 // Edit renders it to a buffer, opens the editor and saves the result
@@ -181,17 +190,25 @@ func (f *Flow) save(ctx context.Context, sc *Sidecar, content []byte) (Result, e
 	f.restoreReadOnly(sc, p)
 
 	if !sc.New {
-		cur, err := f.Items.Get(ctx, sc.ID)
-		if errors.Is(err, items.ErrNotFound) {
-			return Result{}, fmt.Errorf("%s was deleted while you were editing it; your text is kept, see: life recover", sc.ID)
+		cur, err := f.Items.DB.ItemAny(ctx, sc.ID)
+		if errors.Is(err, store.ErrNotFound) {
+			return Result{}, fmt.Errorf("%s is no longer in the database; your text is kept, see: life recover", sc.ID)
 		}
 		if err != nil {
 			return Result{}, err
 		}
-		if cur.Rev != sc.Rev || !cur.Updated.Equal(sc.Updated.Time) {
-			return Result{}, ErrChanged
+		if cur.Deleted {
+			// Deleted during the edit: the edit wins (section 9), the item
+			// comes back with the edited content.
+			if f.Warn != nil {
+				f.Warn(fmt.Sprintf("%s was deleted while you were editing it; it is restored with your changes", sc.ID))
+			}
+			it.CollectionID, it.Rev = cur.CollectionID, cur.Rev
+		} else if cur.Rev != sc.Rev || !cur.Updated.Equal(sc.Updated.Time) {
+			return f.mergeSave(ctx, sc, p, cur)
+		} else {
+			it.CollectionID = cur.CollectionID
 		}
-		it.CollectionID = cur.CollectionID
 	}
 	slug := p.Collection
 	if slug == "" {
@@ -201,6 +218,66 @@ func (f *Flow) save(ctx context.Context, sc *Sidecar, content []byte) (Result, e
 		return Result{}, err
 	}
 	return Result{Outcome: Saved, Item: it}, f.Buffers.remove(sc.ID)
+}
+
+// mergeSave handles an item that changed while it was being edited (step
+// 7): a 3-way merge with the rendered version as base, the edit as local and
+// the current item as remote. Conflicting fields keep the current value and
+// are recorded; an unmergeable body goes to a conflict copy. Nothing written
+// in the editor is lost, and the buffer is deleted only once all is saved.
+func (f *Flow) mergeSave(ctx context.Context, sc *Sidecar, p *doc.Parsed, cur *model.Item) (Result, error) {
+	var base *model.Item
+	if bp, err := doc.Parse([]byte(sc.Base), sc.Type); err == nil {
+		base = &bp.Item
+		base.ID, base.Created, base.Rev = sc.ID, sc.Created, sc.Rev
+		base.CollectionID = cur.CollectionID
+	}
+	local := &p.Item
+	local.CollectionID = cur.CollectionID // a notebook change in the buffer is applied after the merge
+	res := merge.Item(base, local, cur)
+	merged := res.Item
+	merged.Rev = cur.Rev
+	slug := ""
+	if p.Collection != "" && p.Collection != sc.Collection {
+		slug = p.Collection
+	}
+	var cp *model.Item
+	now := model.Now()
+	if res.BodyConflict {
+		device := f.Device
+		if device == "" {
+			device = "local edit"
+		}
+		cp = merge.ConflictCopy(merged, res.LocalBody, model.NewID(), device, now)
+	}
+	err := f.Items.DB.Update(ctx, func(tx *store.Tx) error {
+		if len(res.Conflicts) > 0 {
+			losing := map[string]any{"fields": res.Conflicts, "local": local, "remote_rev": cur.Rev}
+			if _, err := tx.AddConflict(model.EntityItem, sc.ID, losing, f.DeviceID); err != nil {
+				return err
+			}
+		}
+		if err := f.Items.SaveTx(tx, merged, slug); err != nil {
+			return err
+		}
+		if cp != nil {
+			return f.Items.SaveTx(tx, cp, "")
+		}
+		return nil
+	})
+	if err != nil {
+		return Result{}, err
+	}
+	if f.Warn != nil {
+		f.Warn(fmt.Sprintf("%s changed while you were editing it; your edit was merged", sc.ID))
+		for _, c := range res.Conflicts {
+			f.Warn(fmt.Sprintf("%s was also changed elsewhere: kept that value, yours is in `life conflicts`", c.Field))
+		}
+		if cp != nil {
+			f.Warn(fmt.Sprintf("the body was changed on the same lines elsewhere: your text is in the conflict copy %s", cp.ID))
+		}
+	}
+	return Result{Outcome: Saved, Item: merged, Merged: true, Conflicts: res.Conflicts, ConflictCopy: cp}, f.Buffers.remove(sc.ID)
 }
 
 // restoreReadOnly puts back id, type, created, updated and rev (step 6).

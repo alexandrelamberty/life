@@ -1,4 +1,5 @@
-// Command lifed is the Life Suite server. In M0 it only migrates its database.
+// Command lifed is the Life Suite server: the sync API (section 8), pairing
+// and device management (section 14), and database migration.
 package main
 
 import (
@@ -51,6 +52,8 @@ func newRoot(getenv func(string) string) *cobra.Command {
 		return config.Load(opts)
 	}
 
+	root.AddCommand(serveCmd(loadConfig), pairCmd(loadConfig), devicesCmd(loadConfig))
+
 	root.AddCommand(&cobra.Command{
 		Use:   "migrate",
 		Short: "Create or migrate the server database",
@@ -60,10 +63,7 @@ func newRoot(getenv func(string) string) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if err := os.MkdirAll(cfg.DataDir, 0o700); err != nil {
-				return err
-			}
-			db, err := store.Open(cmd.Context(), cfg.DBPath(), store.RoleServer)
+			db, err := openDB(cmd.Context(), cfg)
 			if err != nil {
 				return err
 			}
@@ -90,4 +90,13 @@ func newRoot(getenv func(string) string) *cobra.Command {
 		},
 	})
 	return root
+}
+
+// openDB creates the data directory if needed, then opens and migrates the
+// server database.
+func openDB(ctx context.Context, cfg *config.Config) (*store.DB, error) {
+	if err := os.MkdirAll(cfg.DataDir, 0o700); err != nil {
+		return nil, err
+	}
+	return store.Open(ctx, cfg.DBPath(), store.RoleServer)
 }

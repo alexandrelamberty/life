@@ -1,5 +1,5 @@
-// Command life is the Life Suite CLI (section 11). It works entirely against
-// the local database; sync arrives in M2.
+// Command life is the Life Suite CLI (section 11). It works against the local
+// database and syncs with lifed when the device is logged in (section 8).
 package main
 
 import (
@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -21,6 +22,7 @@ import (
 	"life/core/items"
 	"life/core/model"
 	"life/core/store"
+	lsync "life/core/sync"
 	"life/internal/buildinfo"
 )
 
@@ -32,7 +34,7 @@ const (
 	exitNotFound  = 3
 	exitAmbiguous = 4
 	exitInvalid   = 5
-	exitSync      = 6 // M2
+	exitSync      = 6 // sync or network error; the local change is saved
 )
 
 func main() {
@@ -70,16 +72,22 @@ type env struct {
 	dbFlag string
 	format string // table | plain | json
 	json   bool
+	noSync bool // --no-sync / --offline
+
+	httpClient *http.Client // nil = default; tests trust their TLS server here
+	tokens     lsync.Tokens // nil = OS keyring
+	synced     bool         // a sync ran in this command; skip the automatic one
 
 	app *app // opened on first use
 }
 
 // app is the opened configuration and database.
 type app struct {
-	cfg   *config.Loaded
-	db    *store.DB
-	items *items.Service
-	flow  *editflow.Flow
+	cfg       *config.Loaded
+	db        *store.DB
+	items     *items.Service
+	flow      *editflow.Flow
+	outboxSeq int64 // newest outbox row when the database was opened
 }
 
 func (e *env) run(args []string) int {
@@ -89,6 +97,9 @@ func (e *env) run(args []string) int {
 	root.SetOut(e.stdout)
 	root.SetErr(e.stderr)
 	err := root.Execute()
+	if err == nil && !e.synced {
+		e.autoSync()
+	}
 	if e.app != nil {
 		e.app.db.Close()
 	}
@@ -106,6 +117,8 @@ func (e *env) run(args []string) int {
 	fmt.Fprintln(e.stderr, "life:", err)
 	var ve *model.ValidationError
 	switch {
+	case errors.As(err, new(syncError)):
+		return exitSync
 	case errors.As(err, new(usageError)):
 		return exitUsage
 	case errors.As(err, &ve):
@@ -146,8 +159,8 @@ func (e *env) newRoot() *cobra.Command {
 	pf.StringVar(&e.dbFlag, "db", "", "database path (default $LIFE_DB or the platform data dir)")
 	pf.StringVar(&e.format, "format", "", "output format: table, plain or json (default table)")
 	pf.BoolVar(&e.json, "json", false, "JSON output (same as --format json)")
-	pf.Bool("no-sync", false, "do not sync around this command (sync arrives in M2)")
-	pf.Bool("offline", false, "alias of --no-sync")
+	pf.BoolVar(&e.noSync, "no-sync", false, "do not sync after this command")
+	pf.BoolVar(&e.noSync, "offline", false, "alias of --no-sync")
 
 	root.AddCommand(&cobra.Command{
 		Use:   "version",
@@ -161,7 +174,8 @@ func (e *env) newRoot() *cobra.Command {
 		root.AddCommand(e.itemCommand(t))
 	}
 	root.AddCommand(e.searchCommand(), e.linksCommand(), e.tagsCommand(), e.collectionsCommand(),
-		e.recoverCommand(), e.exportCommand(), e.importCommand(), e.doctorCommand(), e.configCommand())
+		e.recoverCommand(), e.exportCommand(), e.importCommand(), e.doctorCommand(), e.configCommand(),
+		e.loginCommand(), e.logoutCommand(), e.syncCommand(), e.conflictsCommand())
 	return root
 }
 
@@ -224,10 +238,19 @@ func (e *env) open(ctx context.Context) (*app, error) {
 	svc := items.New(db, cfg.Config.Defaults.Notebook)
 	svc.Now = e.now
 	a := &app{cfg: cfg, db: db, items: svc}
+	if a.outboxSeq, err = maxOutboxSeq(ctx, db); err != nil {
+		db.Close()
+		return nil, err
+	}
 	a.flow = &editflow.Flow{
 		Items: svc, Buffers: editflow.Buffers{Dir: cfg.Paths.Edits()}, Editor: cfg.Editor,
 		Stdin: e.stdin, Stdout: e.stdout, Stderr: e.stderr,
 		Warn: func(w string) { fmt.Fprintln(e.stderr, "life: warning:", w) },
+	}
+	a.flow.Device, _ = db.SyncState(ctx, store.StateDeviceName)
+	a.flow.DeviceID, _ = db.SyncState(ctx, store.StateDeviceID)
+	if a.flow.Device == "" {
+		a.flow.Device, _ = os.Hostname()
 	}
 	e.app = a
 	return a, nil

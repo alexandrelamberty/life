@@ -1,0 +1,3 @@
+- [ ] buy milk
+- [x] call bank
+- [ ] fix bike

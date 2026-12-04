@@ -1,7 +1,7 @@
 # Life Suite
 
 Self-hosted personal data suite: a Go server (`lifed`) that replaces Radicale,
-an offline-first CLI (`life`), and Wails v3 desktop and mobile apps.
+an offline-first CLI (`life`), and Wails v3 desktop and Android apps (no iOS, decision 0020).
 
 The full specification is in `docs/SPEC.md`. Read only the sections the current
 milestone needs (table "Sections each milestone needs" in section 17) before planning.
@@ -9,7 +9,8 @@ The decisions D1–D11 in section 2 are fixed: ask before deviating from them.
 
 ## Current milestone
 
-M1 — CLI with local items (sections 5, 10, 11, 13).
+M2 — Server and item sync (sections 6, 8, 9, 14; 12 for the mobile spike).
+M1 is built and in its two-week daily-use check.
 
 ## Rules
 

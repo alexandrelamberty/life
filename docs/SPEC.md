@@ -16,11 +16,11 @@ You don't need to read this spec front to back. Sections 1–2 give the purpose 
 
 ## 1. Overview
 
-Life Suite (working name) is a self-hosted, single-user system for personal data: calendar, tasks, journal, contacts, memos, notes, projects, ideas and articles. A Go server replaces Radicale and is the hub; a CLI, a desktop app and a mobile app all work fully offline and sync through it.
+Life Suite (working name) is a self-hosted, single-user system for personal data: calendar, tasks, journal, contacts, memos, notes, projects, ideas and articles. A Go server replaces Radicale and is the hub; a CLI, a desktop app and an Android app all work fully offline and sync through it.
 
 ### Goals
 
-- **G1. Replace Radicale.** Standard CalDAV/CardDAV so DAVx⁵, iOS, macOS and Thunderbird keep working.
+- **G1. Replace Radicale.** Standard CalDAV/CardDAV so DAVx⁵, macOS and Thunderbird keep working.
 - **G2. Offline-first everywhere.** CLI, desktop and mobile read and write with no network; changes sync later without loss.
 - **G3. CLI first.** Every operation (CRUD, list, search) exists in the CLI before any GUI.
 - **G4. Edit in Vim.** Document items open in `$EDITOR` as Markdown + YAML frontmatter and are parsed back on save.
@@ -64,13 +64,13 @@ These decisions are fixed for v1; changing one means revisiting most of this spe
 | D8 | **Conflicts never overwrite silently.** Field-level merge, 3-way text merge, otherwise a conflict copy. | Goal G6. |
 | D9 | **Journal stays in CalDAV as VJOURNAL**, with a Markdown body in `DESCRIPTION`. The CLI edits it like an item. | Matches the requirement and stays interoperable (jtx Board); the Markdown makes it pleasant to edit. |
 | D10 | **Pure-Go SQLite** (`modernc.org/sqlite`) on server and clients. | No CGO for the core; one database engine everywhere; simple cross-compiling. |
-| D11 | **One shared web frontend** for Wails desktop and Wails mobile. | Write the UI once; platform differences behind build tags and CSS. |
+| D11 | **One shared web frontend** for Wails desktop and Wails Android (iOS dropped, decision 0020). | Write the UI once; platform differences behind build tags and CSS. |
 
 ## 3. Architecture
 
 ```text
 +---------------- Your devices (offline-first) -----------------+   +-- Third-party DAV apps --+
-|  CLI `life`        Desktop (Wails)      Mobile (Wails)        |   | DAVx5, iOS, Thunderbird, |
+|  CLI `life`        Desktop (Wails)      Android (Wails)       |   | DAVx5, macOS, Thunderbird,|
 |  SQLite + outbox   SQLite + outbox      SQLite + outbox       |   | jtx Board                |
 |  shared core/ (Go): model, merge, sync, iCal, search          |   +------------+-------------+
 +------------------------------+-------------------------------+                |
@@ -125,12 +125,14 @@ life/
 │  ├─ editflow/          # edit buffers, editor launch, recover (decision 0011)
 │  ├─ ical/              # iCalendar/vCard helpers, index extraction, recurrence expansion
 │  ├─ merge/             # field merge, diff3, iCal property merge
-│  ├─ sync/              # client sync engine: outbox, pull/push
+│  ├─ sync/              # client sync engine: outbox, pull/push, resync, lock, keyring
+│  ├─ syncapi/           # wire types of /api/v1, shared by server and client (decision 0013)
 │  ├─ search/            # FTS queries
 │  ├─ exportfmt/         # export/import of the archive format
 │  └─ config/            # client paths and config.toml
 ├─ server/               # lifed: API, DAV, auth, change log
 │  ├─ api/               # /api/v1/*
+│  ├─ auth/              # device tokens, pairing codes, auth rate limiter
 │  ├─ dav/               # go-webdav backends over store
 │  ├─ config/            # lifed.toml + LIFED_* environment
 │  └─ importers/radicale/
@@ -138,6 +140,8 @@ life/
 │  ├─ life/              # CLI
 │  └─ lifed/             # server binary
 ├─ internal/buildinfo/   # version string for both binaries
+├─ internal/synctest/    # server + clients in one process: sync scenario and simulation tests
+├─ spikes/mobile/        # M2 mobile spike, Go half (decision 0019)
 ├─ app/                  # Wails v3 app (desktop + mobile), services wrap core
 ├─ web/                  # shared frontend
 ├─ migrations/{server,client}/ # + embed.go (package migrations), imported by core/store
@@ -319,8 +323,15 @@ CREATE TABLE conflicts (
 );
 
 CREATE TABLE server_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
--- keys: epoch (ULID, set on creation and regenerated after a restore; decision 0003)
+-- keys: epoch (ULID, set on creation and regenerated after a restore; decision 0003),
+--       purge_horizon (newest purged tombstone rev; decision 0013)
+
+CREATE TABLE pairing_codes (            -- one-time codes from `lifed pair` (decision 0017)
+  code_hash TEXT PRIMARY KEY, created TEXT NOT NULL, expires TEXT NOT NULL
+);
 ```
+
+The `conflicts` table is also created on clients (migration 0003), with the same definition, so it is a shared table: the client that merges records the losing values there (decision 0014).
 
 **Writing rule (server):** every data mutation runs in one transaction: insert into `changes`, take the new `rev`, write the object with that `rev`, update FTS and links. SQLite's single writer makes `rev` strictly ordered.
 
@@ -338,7 +349,8 @@ CREATE TABLE outbox (
   op         TEXT NOT NULL,            -- 'put' | 'delete'
   base_rev   INTEGER NOT NULL,         -- rev this change was made on top of
   payload    TEXT NOT NULL,            -- full object JSON (items) or raw (DAV)
-  created    TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, last_error TEXT
+  created    TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, last_error TEXT,
+  rejected   INTEGER NOT NULL DEFAULT 0 -- rejected as invalid; not resent until the object changes (migration 0003)
 );
 
 CREATE TABLE bases (                   -- last server version seen, for 3-way merge
@@ -347,7 +359,8 @@ CREATE TABLE bases (                   -- last server version seen, for 3-way me
 );
 
 CREATE TABLE sync_state (key TEXT PRIMARY KEY, value TEXT NOT NULL);
--- keys: server_url, device_id, cursor, server_epoch, schema_version, last_sync_at
+-- keys: server_url, device_id, device_name, cursor, server_epoch, schema_version, last_sync_at,
+--       last_error, last_error_at
 -- schema_version is the item schema (model.SchemaVersion), not the DB schema (PRAGMA user_version)
 ```
 
@@ -355,7 +368,7 @@ The outbox holds the **whole object** after each change (several changes to one 
 
 ## 7. CalDAV/CardDAV server
 
-`lifed` must be a drop-in replacement for Radicale for DAVx⁵, iOS/macOS, Thunderbird and jtx Board. It implements RFC 4791 (CalDAV), RFC 6352 (CardDAV) and RFC 6578 (sync-collection) on top of the database, using `go-webdav` backends where they fit.
+`lifed` must be a drop-in replacement for Radicale for DAVx⁵, macOS, Thunderbird and jtx Board (iOS is not a target, decision 0020). It implements RFC 4791 (CalDAV), RFC 6352 (CardDAV) and RFC 6578 (sync-collection) on top of the database, using `go-webdav` backends where they fit.
 
 ### URL layout
 
@@ -416,7 +429,7 @@ HTTP Basic over TLS with **per-device app passwords** (`devices.scope = 'dav'`).
 | Client | Events | Tasks | Journal | Contacts |
 | --- | --- | --- | --- | --- |
 | DAVx⁵ + Android calendar / jtx Board | required | required (jtx / Tasks.org) | required (jtx) | required |
-| iOS / macOS | required | required (Reminders) | n/a | required |
+| macOS Calendar / Reminders / Contacts | required | required (Reminders) | n/a | required |
 | Thunderbird | required | required | n/a | required |
 | `life` CLI (via `/api/sync`) | required | required | required | required |
 
@@ -429,7 +442,8 @@ The server is a simple compare-and-swap store; **all merging happens on the clie
 - JSON over HTTPS, gzip allowed. Base path `/api/v1`. Header `Life-Protocol: 1`; the server answers `426 Upgrade Required` to a version it no longer supports.
 - Auth: `Authorization: Bearer <device token>` (`devices.scope = 'app'`).
 - `epoch`: a random ID generated when the server database is created or restored from backup. If the epoch a client knows differs from the server's, the client does a full resync (and keeps its outbox).
-- Every push operation carries an `op_id` (ULID). Replaying a known `op_id` returns the stored result without applying it again.
+- Every push operation carries an `op_id` (ULID). Replaying a known `op_id` returns the stored result without applying it again. Only `applied` results are stored; the others wrote nothing and are evaluated again (decision 0013).
+- Errors: `401` unknown or revoked token, `429` after repeated authentication failures, `426` unsupported protocol, `410` cursor older than the tombstone retention, `413` more than 200 ops. Bodies are `{"error": "…"}`.
 
 ### Endpoints
 
@@ -438,8 +452,8 @@ The server is a simple compare-and-swap store; **all merging happens on the clie
 | `POST /api/v1/devices/pair` | Exchange a one-time pairing code (shown by `lifed`) for a device token |
 | `GET /api/v1/sync/pull?since=<rev>&limit=500` | Changes after a cursor |
 | `POST /api/v1/sync/push` | Up to 200 operations per request |
-| `GET /api/v1/sync/snapshot` | Full state as NDJSON stream, for first sync and resync |
-| `PUT /api/v1/blobs/<sha256>` / `GET` | Attachment bytes, content-addressed, idempotent |
+| `GET /api/v1/sync/snapshot` | Full state as NDJSON stream, for first sync and resync: one change per line (collections first, tombstones included), then a trailer `{"epoch", "cursor"}` (decision 0013) |
+| `PUT /api/v1/blobs/<sha256>` / `GET` | Attachment bytes, content-addressed, idempotent (*later*: with attachments) |
 | `GET /api/v1/health` | Version, epoch, protocol range |
 
 ### Pull
@@ -461,7 +475,7 @@ GET /api/v1/sync/pull?since=1840&limit=500
 }
 ```
 
-Only the latest state of each object is returned (if an object changed five times since the cursor, it appears once, at its latest `rev`). A cursor older than the tombstone retention returns `410 Gone`, meaning a snapshot resync is needed.
+Only the latest state of each object is returned (if an object changed five times since the cursor, it appears once, at its latest `rev`). A cursor older than the tombstone retention returns `410 Gone`, meaning a snapshot resync is needed. Each change also carries the `op_id` of the push that produced it, so a client recognises its own push whose answer was lost (decision 0013).
 
 ### Push
 
@@ -482,22 +496,27 @@ POST /api/v1/sync/push
 | `applied` | Written; new `rev` returned | Drop outbox entry; update base snapshot |
 | `stale` | `base_rev` ≠ current `rev`; current object returned | Merge (section 9), rewrite outbox entry with the new `base_rev`, push again |
 | `gone` | Object was deleted on the server | Apply the delete-vs-edit rule (section 9) |
-| `rejected` | Validation failed (bad schema, unknown collection) | Keep entry, mark error, surface to the user (`life sync status`) |
+| `rejected` | Validation failed (bad schema, unknown collection); `code` says why | Keep entry, mark error, surface to the user (`life sync status`); some codes are repaired by pulling first (decision 0015) |
 
-New objects are pushed with `base_rev: 0`. A `base_rev: 0` put on an ID that already exists is `stale`.
+New objects are pushed with `base_rev: 0`. A `base_rev: 0` put on an ID that already exists is `stale`. A put whose `base_rev` is a tombstone's rev revives the object; any other op on a deleted or purged object is `gone` (decision 0013).
+
+Reject codes: `invalid`, `collection` (notebook missing or deleted), `not_empty` (deleting a notebook that has items on the server), `slug_taken`, `entity` (not stored by this server version).
 
 ### Sync cycle (client)
 
-1. `pull` until `has_more = false`. For each incoming change: if the outbox has no entry for that object, apply it and store it as the new base. If it does, merge now and rewrite the outbox entry.
-2. `push` the outbox in `seq` order, in batches.
-3. For `stale` results, merge and push again. Stop after 3 rounds and report the remaining items as needing attention.
+0. If outbox entries were sent before without an answer, push them first (after checking the epoch): their replay settles them (decision 0013).
+1. `pull` until `has_more = false`, then apply all pages in one transaction. For each incoming change: if the outbox has no entry for that object, apply it and store it as the new base. If it does, merge now and rewrite the outbox entry. On the first sync, after `410`, with `--full` or when the epoch changed, a snapshot replaces the pull (decision 0016).
+2. `push` the outbox in `seq` order (notebooks before items, one op per object per request), in batches.
+3. For `stale` results, merge and push again. Stop after a few rounds and report the remaining items as needing attention.
 4. Save the cursor only after the changes it covers are committed locally (same transaction).
+
+Only one process syncs a database at a time: an OS file lock on `<database>.lock` (decision 0018).
 
 ### When clients sync
 
 | Client | Trigger |
 | --- | --- |
-| CLI | After every write command, in the background with a 2-second timeout (config `sync.auto`), and on `life sync` |
+| CLI | After every command that wrote something, with a 2-second deadline and silent on failure (config `sync.auto`, decision 0018), and on `life sync` |
 | Desktop | On start, after local changes (debounced 3 s), every 5 minutes |
 | Mobile | On launch and resume, after local changes, and in OS background tasks when allowed |
 | Server push hint (later) | Optional SSE `GET /api/v1/sync/events` that sends "new rev available" |
@@ -515,7 +534,7 @@ A merge takes three versions: **base** (last server version the client saw), **l
 | Item `body` | diff3 line merge | Overlapping hunks: keep a **conflict copy** (see below) |
 | DAV object (events, tasks, journal) | Each property of each component, matched by `UID` + `RECURRENCE-ID`; `VALARM`s by `UID` or content | Remote wins for that property; whole local `raw` saved in `conflicts` |
 | Contact (vCard) | Each property; multi-value properties (`EMAIL`, `TEL`, `ADR`) merged as sets | Remote wins for that property; local `raw` saved |
-| Collection properties | Each property | Remote wins |
+| Collection properties | Each property | Remote wins; local value recorded in a conflict |
 
 ### Body conflict copy
 
@@ -536,6 +555,8 @@ Conflict markers (`<<<<<<<`) are never written into a body: they would sync to e
 | Both deleted | No-op. |
 
 Rationale: losing an edit is worse than seeing an item come back.
+
+Notebooks: new or edited items in a notebook count as an edit of it, so a notebook deleted on one device while another adds items to it is kept. A notebook created offline on two devices with the same slug (the default `inbox`) merges into the one the server has first (decision 0015).
 
 ### Third-party DAV clients
 
@@ -602,7 +623,7 @@ Recurring event overrides and alarms are not editable in the buffer in v1; `life
 4. Unchanged hash: delete the file and exit with "no changes".
 5. Parse and validate. On error, put the error at the top as a `# life: …` comment block and reopen the editor. If the user saves an empty file, abort.
 6. Read-only fields that were changed (`id`, `type`, `created`, `updated`, `rev`) are restored, with a warning.
-7. If the object's local `rev` moved during the edit (a sync ran), do a 3-way merge with the rendered version as base. Until the merge exists (M2), a change to `rev` or `updated` during the edit keeps the buffer for `life recover` and saves nothing (decision 0008).
+7. If the object changed during the edit (a sync ran, or another command saved it), do a 3-way merge with the rendered version as base. Fields changed on both sides keep the current value and are recorded as conflicts; an unmergeable body becomes a conflict copy. An object deleted during the edit is restored with the edit (decision 0018).
 8. Write to the local database in one transaction, add to the outbox, delete the edit file, trigger sync.
 
 `life recover` lists leftover edit files and offers to resume, apply or discard each one.
@@ -677,11 +698,12 @@ The same verbs apply to `memo`, `note`, `project`, `idea` and `article`.
 | `life links <ref>` | Outgoing links and backlinks |
 | `life tags` | Tag list with counts |
 | `life sync [--full]` | Run a sync now; `--full` = snapshot resync |
-| `life sync status` | Cursor, last sync, outbox size, rejected ops |
-| `life conflicts [list\|show\|resolve <ref>]` |  |
+| `life sync status` | Cursor, last sync, last error, outbox size, rejected ops, open conflicts |
+| `life conflicts [list\|show\|resolve <ref>]` | Field conflicts recorded by merges, and conflict copies |
 | `life recover [list\|apply\|resume\|discard <id>]` | Leftover edit buffers; without a subcommand, asks per buffer on a terminal |
 | `life export <dir> [--git]` / `life import <dir> [--dry-run]` | Section 10 |
-| `life login <server-url>` | Pairing flow; stores the device token in the OS keyring |
+| `life login [<server-url>] [--code] [--name] [--print-token]` | Pairing flow; stores the device token in the OS keyring (or prints it for `LIFE_TOKEN`; decision 0017), then syncs |
+| `life logout` | Forget the server and token; local data and outbox stay |
 | `life config get\|path\|edit` | `set` is *later* (decision 0012) |
 | `life doctor` | Checks database, server reach, clock skew, editor |
 
@@ -689,6 +711,7 @@ The same verbs apply to `memo`, `note`, `project`, `idea` and `article`.
 
 - `--json` on every read command: stable, documented JSON for scripts. `--format table|plain|json`.
 - `--no-sync` skips automatic sync for this command; `--offline` is an alias.
+- `LIFE_TOKEN` supplies the device token instead of the OS keyring (headless machines).
 - `--db <path>` and `LIFE_DB` override the database location (useful for tests).
 - Colour follows `NO_COLOR` and TTY detection.
 
@@ -702,7 +725,7 @@ The same verbs apply to `memo`, `note`, `project`, `idea` and `article`.
 | 3 | Not found |
 | 4 | Ambiguous reference, no TTY to choose |
 | 5 | Validation error |
-| 6 | Sync or network error (local change still saved) |
+| 6 | Sync or network error (local change still saved); from `life sync` and `life login`, never from an automatic sync |
 
 ### Files and configuration
 
@@ -733,7 +756,7 @@ Completions for bash, zsh and fish (`life completion <shell>`), including dynami
 
 ## 12. Desktop and mobile apps (Wails v3)
 
-One Wails v3 project (`app/`) builds the desktop app (macOS, Windows, Linux) and the mobile apps (iOS, Android) from the same Go services and the same `web/` frontend. The Go side only wraps `core`; it adds no business logic.
+One Wails v3 project (`app/`) builds the desktop app (Linux first; macOS and Windows) and the Android app from the same Go services and the same `web/` frontend. The Go side only wraps `core`; it adds no business logic.
 
 ### Go services exposed to the frontend
 
@@ -773,11 +796,11 @@ Bindings are generated by Wails into TypeScript. Every method works offline.
 
 ### Mobile specifics
 
-- Database and blobs in the app's private storage; device token in Keychain (iOS) or Keystore (Android).
+- Database and blobs in the app's private storage; device token in the Android Keystore.
 - Sync on launch, on resume, after changes, and in OS background tasks when the OS allows.
 - Quick capture from the share sheet (URL → article, text → memo) is a later milestone.
-- Platform code behind `//go:build ios` / `//go:build android`.
-- **Risk:** Wails v3 mobile is younger than desktop. M2 includes a spike that builds a minimal app with SQLite and one sync call on both platforms. If it fails, the fallback is the same `core` compiled with `gomobile bind` inside a thin native shell.
+- Platform code behind `//go:build android`. iOS is not a target (decision 0020).
+- **Risk:** Wails v3 mobile is younger than desktop. M2 includes a spike that builds a minimal app with SQLite and one sync call on Android. If it fails, the fallback is the same `core` compiled with `gomobile bind` inside a thin native shell.
 
 ### Rendering Markdown
 
@@ -821,12 +844,12 @@ Search runs locally on every client with SQLite FTS5, so it works offline. The s
 | Topic | Rule |
 | --- | --- |
 | Network | Reachable only over Tailscale/WireGuard or the LAN in v1. No public exposure is assumed. |
-| TLS | Always on (iOS requires it). Tailscale HTTPS certificates, a reverse proxy (Caddy), or a built-in ACME option. |
+| TLS | Always on. Tailscale HTTPS certificates, a reverse proxy (Caddy), or a built-in ACME option. |
 | Device tokens | 256-bit random, stored as SHA-256 hashes; one per device; revocable (`lifed devices revoke`). |
 | DAV passwords | Per-device app passwords (Argon2id hashes), separate from app tokens. |
-| Pairing | `lifed pair` prints a one-time code valid for 10 minutes; `life login` exchanges it for a token. |
-| Rate limiting | On auth failures (per IP and per device). |
-| Client secrets | OS keyring / Keychain / Keystore, never in the config file. |
+| Pairing | `lifed pair` prints a one-time code (`XXXXX-XXXXX`, 50 bits, stored hashed) valid for 10 minutes; `life login` exchanges it for a token. |
+| Rate limiting | On auth failures: 10 per IP per minute, then `429`. |
+| Client secrets | OS keyring (Secret Service, macOS Keychain, Windows Credential Manager) / Android Keystore, never in the config file. |
 | Data at rest | Relies on disk encryption on server and devices in v1. |
 | Input | Strict parsing; size limits (1 MB per DAV object, 5 MB per item body, 50 MB per blob). HTML from Markdown is sanitised. |
 
@@ -839,9 +862,10 @@ Search runs locally on every client with SQLite FTS5, so it works offline. The s
   - `tls.mode = "off"` is only accepted on a loopback listen address, i.e. behind a local reverse proxy that terminates TLS. Tailscale certificates use `files`. Built-in ACME is not implemented yet.
   - Unknown keys are an error.
 - Docker image and a systemd unit provided.
-- `lifed migrate` runs automatically at start; migrations are forward-only and tested on a copy of real data first.
+- `lifed serve` runs the server; it migrates at start (`lifed migrate` does only that). Migrations are forward-only and tested on a copy of real data first. Expired tombstones are purged at start and daily.
 - Logs: structured JSON (`log/slog`). Metrics: optional `/metrics` (Prometheus) on a separate port.
-- `lifed admin` subcommands: `devices list|revoke`, `pair`, `collections`, `export`, `check` (integrity check: etags, FTS, change log).
+- Admin commands: `lifed pair`, `lifed devices list|revoke` (M2, decision 0017); `collections`, `export`, `check` (integrity check: etags, FTS, change log) come with M4.
+- `/metrics` is not implemented yet; `metrics_listen` is accepted and ignored with a warning.
 
 ### Backup
 
@@ -901,14 +925,14 @@ The riskiest code (merging, recurrence, sync, DAV compatibility) gets the heavie
 | Round trip | Render → parse → render is identical; DB → export → import → export is identical | Property-based tests (`testing/quick` or `rapid`) |
 | Merge | Field merge, set merge, diff3, iCalendar property merge | Table-driven cases + Go fuzzing; invariants: no data lost, deterministic result |
 | Recurrence | RRULE expansion, EXDATE, overrides, time zones, DST changes, all-day events | Corpus of real `.ics` files (including your Radicale export) with expected occurrences |
-| Sync | Outbox, stale pushes, idempotent replay, epoch change, tombstone expiry | Simulation: 1 server + N in-memory clients doing random offline edits, random network failures; at the end, all clients must converge with no lost edits |
-| DAV protocol | Methods, reports, preconditions | HTTP-level tests with recorded requests from DAVx⁵, iOS and Thunderbird; optionally the CalDAVTester suite |
+| Sync | Outbox, stale pushes, idempotent replay, epoch change, tombstone expiry | Scenario tests and a simulation in `internal/synctest`: 1 real server + N clients in one process doing random offline edits, with lost requests and lost answers; after every sync no pending edit may be lost, and at the end all clients must converge. Seeded; a failure prints its seed |
+| DAV protocol | Methods, reports, preconditions | HTTP-level tests with recorded requests from DAVx⁵, macOS and Thunderbird; optionally the CalDAVTester suite |
 | DAV clients | Real clients against a test server | Manual checklist per release (compatibility matrix, section 7) |
 | CLI | Commands, exit codes, `--json` output, editor flow | Integration tests with `LIFE_DB` temp dirs and a fake `$EDITOR` script |
 | GUI | Critical paths | Wails end-to-end tests on desktop; manual checklist on mobile |
 | Migration | Radicale import | Fixture folder copied from a real Radicale instance (anonymised) |
 
-**CI:** Forgejo Actions (`.forgejo/workflows/ci.yml`). `go test ./...` with `-race` on linux/amd64; for linux/amd64, linux/arm64, darwin/arm64 and windows/amd64 with `CGO_ENABLED=0`: `go vet`, link every test binary (`go test -exec true`) and build the CLI and server, on every commit. Fuzzing on a schedule (from M2). A GitHub Actions workflow (`.github/workflows/ci.yml`, used when the repository is mirrored to GitHub) runs `go test -race ./...` natively on all four targets (decision 0006).
+**CI:** Forgejo Actions (`.forgejo/workflows/ci.yml`). `go test ./...` with `-race` on linux/amd64; for linux/amd64, linux/arm64, darwin/arm64 and windows/amd64 with `CGO_ENABLED=0`: `go vet`, link every test binary (`go test -exec true`) and build the CLI and server, on every commit. Fuzzing on a schedule (from M2): `.forgejo/workflows/nightly.yml` fuzzes `core/merge` and runs the sync simulation at full size (5 clients × 10,000 operations). A GitHub Actions workflow (`.github/workflows/ci.yml`, used when the repository is mirrored to GitHub) runs `go test -race ./...` natively on all four targets (decision 0006).
 
 ## 17. Roadmap
 
@@ -918,15 +942,15 @@ Seven milestones, each ending in something used every day. No dates yet: each mi
    - Done when: `go test -race ./...` runs in Forgejo CI on linux/amd64, and every target builds and links its tests there; the GitHub workflow can run the tests on all four targets; a client and a server database can be created and migrated (decision 0006).
 2. **M1 — CLI with local items.** All item commands, editor flow, templates, search, links, tags, `export`/`import`.
    - Done when: you use `life` daily for memos/notes/ideas for two weeks; the export round-trip test passes; `life recover` restores a killed edit.
-3. **M2 — Server and item sync.** `lifed` with pairing, `/api/v1/sync`, outbox, merges, conflict copies. **Mobile spike:** minimal Wails app with SQLite and one sync call on iOS and Android.
+3. **M2 — Server and item sync.** `lifed` with pairing, `/api/v1/sync`, outbox, merges, conflict copies. **Mobile spike:** minimal Wails app with SQLite and one sync call on Android.
    - Done when: two machines edit the same items offline and converge; the sync simulation test passes with 5 clients × 10,000 random operations; the mobile spike result is written down (go / fallback).
 4. **M3 — DAV in the server.** DAV objects in `core`, index extraction, recurrence expansion, CalDAV/CardDAV endpoints, Radicale importer.
-   - Done when: a full copy of your Radicale data imports with zero rejects (or explained ones); DAVx⁵, iOS and Thunderbird pass the compatibility matrix against a test server.
+   - Done when: a full copy of your Radicale data imports with zero rejects (or explained ones); DAVx⁵, macOS and Thunderbird pass the compatibility matrix against a test server.
 5. **M4 — CLI for calendar, tasks, journal, contacts and the cut-over.** Agenda, tasks, journal, contacts commands offline; DAV objects through `/api/sync`; production deployment and backups.
    - Done when: restore drill passes; Radicale is frozen and all devices use `lifed`; four weeks without data loss.
 6. **M5 — Desktop app.** Wails desktop with all screens in section 12, quick capture, external-editor integration.
    - Done when: daily use on your main computer; CLI and desktop share one database without problems.
-7. **M6 — Mobile app.** Same frontend on iOS and Android, offline, background sync.
+7. **M6 — Android app.** Same frontend on Android, offline, background sync.
    - Done when: a week offline on the phone (flight mode) syncs back cleanly; conflicts appear and resolve in the UI.
 
 ### Sections each milestone needs
@@ -941,7 +965,7 @@ Section 2 (Key decisions) applies to every milestone. The table lists what else 
 | M3 DAV in the server | 5, 6, 7, 15 | DAV object kinds; `dav_objects` table; CalDAV/CardDAV behaviour; Radicale importer |
 | M4 CLI for calendar, tasks, journal and contacts; cut-over | 7, 8, 10, 11, 14, 15 | Recurrence and DAV data; syncing it; editing DAV objects; commands; backups; cut-over plan |
 | M5 Desktop app | 12, 13 | Services and screens; search, links and attachments in the UI |
-| M6 Mobile app | 8, 12 | Background sync triggers; mobile specifics |
+| M6 Android app | 8, 12 | Background sync triggers; mobile specifics |
 
 **Later (not in v1):** server push (SSE), article fetching and readability extraction, share-sheet capture, a TUI, end-to-end encryption, sharing with another person.
 
@@ -954,5 +978,5 @@ Section 2 (Key decisions) applies to every milestone. The table lists what else 
 - [ ] Do memos need a `due` date at all, or should anything with a date be a task?
 - [ ] Article content: store fetched page text in the body, or only notes plus the URL?
 - [ ] Tombstone retention: is 180 days long enough for a phone left in a drawer?
-- [ ] Is end-to-end encryption a v2 requirement? It affects server-side search and the API shape, so decide before M2 if yes.
+- [x] Is end-to-end encryption a v2 requirement? **No** (decided before M2): the server reads items, for its search index and DAV. Data at rest relies on disk encryption (section 14).
 - [ ] Postgres support on the server: needed at all, or is SQLite + Litestream enough for one user?

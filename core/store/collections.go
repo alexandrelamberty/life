@@ -89,26 +89,70 @@ func (t *Tx) CollectionBySlug(kind model.CollectionKind, slug string) (*model.Co
 	return getCollection(t.ctx, t.q(), `kind = ? AND slug = ? AND deleted = 0`, kind, slug)
 }
 
-// PutCollection inserts or replaces a collection and queues it for sync. A
-// live collection of the same kind with the same slug and another ID is
-// ErrSlugTaken. A deleted one is replaced: its tombstone row is reused by
-// giving c that row's ID, so a slug can be used again after `rm`.
+// PutCollection inserts or replaces a collection and logs it. A live
+// collection of the same kind with the same slug and another ID is
+// ErrSlugTaken.
+//
+// A deleted one holding the slug: when c is a new notebook on a client, the
+// tombstone row is reused by giving c that row's ID, so a slug can be used
+// again after `rm` (decision 0012). Otherwise (on the server, where the ID
+// comes from the client, or for an existing collection) the ID must not
+// change, so the tombstone gives up its slug instead (decision 0015).
 func (t *Tx) PutCollection(c *model.Collection) error {
 	if err := c.Validate(); err != nil {
 		return err
 	}
-	var otherID string
-	var otherDeleted bool
-	err := t.tx.QueryRowContext(t.ctx, `SELECT id, deleted FROM collections WHERE kind = ? AND slug = ? AND id != ?`,
-		c.Kind, c.Slug, c.ID).Scan(&otherID, &otherDeleted)
-	switch {
-	case err == nil && !otherDeleted:
-		return fmt.Errorf("%w: %s %q", ErrSlugTaken, c.Kind, c.Slug)
-	case err == nil:
-		c.ID = otherID
-	case !errors.Is(err, sql.ErrNoRows):
+	other, err := t.slugHolder(c)
+	if err != nil {
 		return err
 	}
+	if other != nil {
+		switch {
+		case !other.Deleted:
+			return fmt.Errorf("%w: %s %q", ErrSlugTaken, c.Kind, c.Slug)
+		case t.role == RoleClient && !t.collectionExists(c.ID):
+			c.ID, c.Rev = other.ID, other.Rev // the revival is a change on top of the tombstone
+		default:
+			if err := t.releaseSlug(other); err != nil {
+				return err
+			}
+		}
+	}
+	c.Deleted = false
+	if t.role == RoleServer {
+		if c.Rev, err = t.logChange(model.EntityCollection, c.ID, c.ID, model.OpPut); err != nil {
+			return err
+		}
+	}
+	if err := t.writeCollection(c); err != nil {
+		return err
+	}
+	if t.role == RoleServer {
+		return nil
+	}
+	return t.enqueue(model.EntityCollection, c.ID, model.OpPut, c.Rev, c)
+}
+
+// slugHolder returns the other collection (live or deleted) that holds c's
+// kind and slug, or nil.
+func (t *Tx) slugHolder(c *model.Collection) (*model.Collection, error) {
+	o, err := getCollection(t.ctx, t.q(), `kind = ? AND slug = ? AND id != ?`, c.Kind, c.Slug, c.ID)
+	if errors.Is(err, ErrNotFound) {
+		return nil, nil
+	}
+	return o, err
+}
+
+// releaseSlug moves a collection to the placeholder slug "<slug>~<id>", which
+// no client creates, so another collection can take its slug. It writes no
+// log row: it is used for tombstones, and on clients for rows whose own
+// remote change follows in the same pull.
+func (t *Tx) releaseSlug(c *model.Collection) error {
+	return t.exec(`UPDATE collections SET slug = ? WHERE id = ?`, c.Slug+"~"+c.ID, c.ID)
+}
+
+// writeCollection upserts the row as given, tombstones included.
+func (t *Tx) writeCollection(c *model.Collection) error {
 	var comps any
 	if c.Kind == model.KindCalendar {
 		s, err := jsonText(c.Components)
@@ -119,21 +163,19 @@ func (t *Tx) PutCollection(c *model.Collection) error {
 	}
 	props := "{}"
 	if len(c.Props) > 0 {
+		var err error
 		if props, err = jsonText(c.Props); err != nil {
 			return err
 		}
 	}
-	_, err = t.tx.ExecContext(t.ctx, `INSERT INTO collections(id, kind, slug, display_name, description, color,
+	return t.exec(`INSERT INTO collections(id, kind, slug, display_name, description, color,
 			components, props, created, updated, rev, deleted)
-		VALUES (?, ?, ?, ?, nullif(?, ''), nullif(?, ''), ?, ?, ?, ?, ?, 0)
+		VALUES (?, ?, ?, ?, nullif(?, ''), nullif(?, ''), ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(id) DO UPDATE SET kind = excluded.kind, slug = excluded.slug, display_name = excluded.display_name,
 			description = excluded.description, color = excluded.color, components = excluded.components,
-			props = excluded.props, updated = excluded.updated, rev = excluded.rev, deleted = 0`,
-		c.ID, c.Kind, c.Slug, c.DisplayName, c.Description, c.Color, comps, props, c.Created, c.Updated, c.Rev)
-	if err != nil {
-		return err
-	}
-	return t.enqueue(model.EntityCollection, c.ID, model.OpPut, c.Rev, c)
+			props = excluded.props, created = excluded.created, updated = excluded.updated, rev = excluded.rev,
+			deleted = excluded.deleted`,
+		c.ID, c.Kind, c.Slug, c.DisplayName, c.Description, c.Color, comps, props, c.Created, c.Updated, c.Rev, c.Deleted)
 }
 
 // DeleteCollection soft-deletes a collection. A notebook that still holds
@@ -150,9 +192,27 @@ func (t *Tx) DeleteCollection(id string, at model.Timestamp) error {
 	if n > 0 {
 		return fmt.Errorf("%w: %s %q holds %d items", ErrNotEmpty, c.Kind, c.Slug, n)
 	}
-	if _, err := t.tx.ExecContext(t.ctx, `UPDATE collections SET deleted = 1, updated = ? WHERE id = ?`, at, id); err != nil {
+	c.Deleted, c.Updated = true, at
+	if t.role == RoleServer {
+		if c.Rev, err = t.logChange(model.EntityCollection, id, id, model.OpDelete); err != nil {
+			return err
+		}
+	}
+	if err := t.exec(`UPDATE collections SET deleted = 1, updated = ?, rev = ? WHERE id = ?`, at, c.Rev, id); err != nil {
 		return err
 	}
-	c.Deleted, c.Updated = true, at
+	if t.role == RoleServer {
+		return nil
+	}
 	return t.enqueue(model.EntityCollection, id, model.OpDelete, c.Rev, c)
+}
+
+// CollectionAny returns a collection by ID, tombstones included.
+func (t *Tx) CollectionAny(id string) (*model.Collection, error) {
+	return getCollection(t.ctx, t.q(), `id = ?`, id)
+}
+
+func (t *Tx) collectionExists(id string) bool {
+	_, err := t.CollectionAny(id)
+	return err == nil
 }

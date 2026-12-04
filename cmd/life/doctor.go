@@ -1,15 +1,18 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os/exec"
 	"runtime"
 	"strings"
+	"time"
 
 	"github.com/spf13/cobra"
 
 	"life/core/store"
+	lsync "life/core/sync"
 )
 
 var errNotFound = store.ErrNotFound
@@ -94,16 +97,62 @@ func (e *env) doctorCommand() *cobra.Command {
 				add("edit buffers", "ok", "none left over")
 			}
 
-			ob, err := a.db.Outbox(ctx)
-			if err == nil {
-				add("outbox", "ok", fmt.Sprintf("%d changes waiting for sync (sync arrives in M2)", len(ob)))
+			if st, err := a.db.OutboxStats(ctx); err != nil {
+				add("outbox", "fail", err.Error())
+			} else if st.Rejected > 0 {
+				add("outbox", "warn", fmt.Sprintf("%d changes waiting, %d rejected by the server; see: life sync status", st.Pending, st.Rejected))
+			} else {
+				add("outbox", "ok", fmt.Sprintf("%d changes waiting for sync", st.Pending))
 			}
-			add("server", "skip", "sync arrives in M2")
+			e.checkServer(ctx, a, add)
 			return e.reportChecks(checks)
 		},
 	}
 	cmd.Flags().BoolVar(&reindex, "reindex", false, "rebuild the search index and links first")
 	return cmd
+}
+
+// checkServer reports whether the paired server is reachable, accepts this
+// device's token, and has a clock close to this machine's.
+func (e *env) checkServer(ctx context.Context, a *app, add func(name, status, detail string)) {
+	s, err := e.session(ctx, a)
+	switch {
+	case err != nil:
+		add("server", "fail", err.Error())
+		return
+	case s == nil:
+		add("server", "skip", "not logged in (life login <server-url>)")
+		return
+	}
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	h, at, err := s.transport.HealthAt(ctx)
+	if err != nil {
+		add("server", "fail", fmt.Sprintf("%s: %v", s.url, err))
+		return
+	}
+	add("server", "ok", fmt.Sprintf("%s (lifed %s, protocol %d–%d)", s.url, h.Version, h.ProtocolMin, h.ProtocolMax))
+	if !at.IsZero() {
+		skew := time.Since(at).Round(time.Second)
+		if skew < 0 {
+			skew = -skew
+		}
+		if skew > time.Minute {
+			add("clock", "warn", fmt.Sprintf("this clock differs from the server's by %s; timestamps will look odd (sync order does not use clocks)", skew))
+		} else {
+			add("clock", "ok", fmt.Sprintf("within %s of the server", max(skew, time.Second)))
+		}
+	}
+	cursor, _ := a.db.SyncState(ctx, store.StateCursor)
+	var since int64
+	fmt.Sscan(cursor, &since)
+	if _, err := s.transport.Pull(ctx, since, 1); errors.Is(err, lsync.ErrUnauthorized) {
+		add("device token", "fail", err.Error())
+	} else if err != nil && !errors.Is(err, lsync.ErrGone) {
+		add("device token", "warn", err.Error())
+	} else {
+		add("device token", "ok", "accepted")
+	}
 }
 
 var errChecksFailed = errors.New("some checks failed")

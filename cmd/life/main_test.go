@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -13,6 +14,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	lsync "life/core/sync"
 )
 
 // The test binary has two other roles, chosen by environment variables:
@@ -60,6 +63,9 @@ type cli struct {
 	t    *testing.T
 	home string
 	vars map[string]string
+
+	httpClient *http.Client // set by login tests: trusts the test server
+	tokens     lsync.Tokens
 }
 
 func newCLI(t *testing.T) *cli {
@@ -84,7 +90,7 @@ func (c *cli) runIn(stdin string, args ...string) (string, string, int) {
 	c.t.Helper()
 	var out, errb bytes.Buffer
 	e := &env{stdin: strings.NewReader(stdin), stdinPiped: stdin != "", stdout: &out, stderr: &errb,
-		getenv: func(k string) string { return c.vars[k] }}
+		getenv: func(k string) string { return c.vars[k] }, httpClient: c.httpClient, tokens: c.tokens}
 	code := e.run(args)
 	return out.String(), errb.String(), code
 }

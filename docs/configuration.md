@@ -27,13 +27,13 @@ directory on every platform, but only when set to an absolute path.
 ### `config.toml`
 
 ```toml
-server_url  = "https://lifed.example.ts.net"  # https only; empty = no server yet
+server_url  = "https://lifed.example.ts.net"  # https only; the default URL for `life login`
 editor      = "nvim"                          # command line; may include arguments
 date_format = "2006-01-02"                    # Go time layout
 week_start  = "monday"                        # monday … sunday
 
 [sync]
-auto = true            # sync in the background after each write command
+auto = true            # sync right after each command that changes something
 
 [defaults]             # collection slugs used when a command names none
 notebook    = "inbox"
@@ -45,11 +45,11 @@ addressbook = ""
 
 | Key | Default | Rules |
 | --- | --- | --- |
-| `server_url` | empty | Must start with `https://` |
+| `server_url` | empty | Must start with `https://`. Only the default for `life login`: the server a device is paired with is stored in its database, and `life logout` forgets it |
 | `editor` | empty | See *Overrides* |
 | `date_format` | `2006-01-02` | A [Go layout](https://pkg.go.dev/time#pkg-constants) that includes year, month and day, e.g. `02.01.2006` or `Jan 2, 2006` |
 | `week_start` | `monday` | A full lower-case weekday name |
-| `sync.auto` | `true` | |
+| `sync.auto` | `true` | When logged in, sync after every command that changed local data, for at most 2 seconds; a failure is silent (see `life sync status`). `--no-sync` skips it for one command |
 | `defaults.notebook` | `inbox` | Required; a valid slug |
 | `defaults.calendar`, `task_list`, `journal`, `addressbook` | empty | A valid slug if set |
 
@@ -58,7 +58,8 @@ characters, and is not `.` or `..`.
 
 `life` ignores unknown keys with a warning, so an older version can read a config
 written for a newer one. Secrets such as the device token never go in this file:
-they live in the OS keyring.
+they live in the OS keyring (service `life-suite`, account = the server URL), or in
+`LIFE_TOKEN` on a machine without one.
 
 ### Files `life` uses
 
@@ -66,7 +67,8 @@ they live in the OS keyring.
 | --- | --- |
 | `~/.config/life/config.toml` | Settings (this page). Optional |
 | `~/.config/life/templates/<type>.md` | Your template for `life <type> new` (`memo`, `note`, `project`, `idea`, `article`). Optional |
-| `~/.local/share/life/life.db` | The local database (plus `-wal` and `-shm` files while in use) |
+| `~/.local/share/life/life.db` | The local database (plus `-wal` and `-shm` files while in use). It also holds the sync state: server, device, cursor, outbox, merge bases and recorded conflicts |
+| `~/.local/share/life/life.db.lock` | Lock file next to the database: only one process syncs it at a time. Safe to delete when no `life` runs |
 | `~/.local/share/life/blobs/` | Attachment files (*later*) |
 | `~/.local/state/life/edits/` | Edit buffers in progress: `<id>.md` and `<id>.json`. Kept after a crash until `life recover` handles them |
 
@@ -105,6 +107,8 @@ prints the effective values. `life config set` is *later*.
 | Variable | Effect |
 | --- | --- |
 | `LIFE_DB` | Database path (see *Overrides*) |
+| `LIFE_TOKEN` | Device token for the paired server, instead of the OS keyring (headless machines; get one with `life login --print-token`) |
+| `SSL_CERT_FILE`, `SSL_CERT_DIR` | Extra trusted CA certificates on Linux, for a server certificate your system does not trust (Go standard behaviour) |
 | `VISUAL`, `EDITOR` | Editor (see *Overrides*) |
 | `NO_COLOR` | Any value turns off colours in `show --render` |
 | `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_STATE_HOME` | Base directories (see *File locations*) |
@@ -159,6 +163,16 @@ blob_bytes       = 52428800    # 50 MB per attachment
 Unlike the client, `lifed` rejects unknown keys, so a misspelt TLS or limit setting
 stops the server instead of being silently ignored.
 
-Not every key is used yet. In M0 only `data_dir` takes effect, through
-`lifed migrate`. The others are validated now and take effect when the server
-arrives in M2.
+Every key is validated, and these take effect in `lifed serve`: `listen`,
+`data_dir`, `tls.*`, `retention.tombstone_days` (expired tombstones are purged at
+start and daily), `limits.item_body_bytes` (a larger item body is rejected) and
+`log_level`. Not used yet: `limits.dav_object_bytes` (DAV, M3),
+`limits.blob_bytes` (attachments, *later*) and `metrics_listen` (`/metrics` is
+*later*; setting it logs a warning).
+
+### Files `lifed` uses
+
+| Path | Content |
+| --- | --- |
+| `<data_dir>/lifed.db` | The server database (plus `-wal` and `-shm`): items, notebooks, the change log, devices (token hashes only), pairing codes (hashes, 10 minutes) |
+| `<data_dir>/blobs/` | Attachment files (*later*) |

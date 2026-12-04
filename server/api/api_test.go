@@ -1,0 +1,427 @@
+package api
+
+import (
+	"bufio"
+	"bytes"
+	"compress/gzip"
+	"context"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"life/core/model"
+	"life/core/store"
+	"life/core/syncapi"
+	"life/server/auth"
+)
+
+var ctx = context.Background()
+
+type env struct {
+	t     *testing.T
+	db    *store.DB
+	api   *Server
+	srv   *httptest.Server
+	token string
+	dev   *store.Device
+}
+
+func newEnv(t *testing.T) *env {
+	t.Helper()
+	db, err := store.Open(ctx, filepath.Join(t.TempDir(), "lifed.db"), store.RoleServer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	e := &env{t: t, db: db, api: New(db, Options{Version: "test", ItemBodyBytes: 1000})}
+	e.srv = httptest.NewServer(e.api)
+	t.Cleanup(e.srv.Close)
+	e.token, e.dev = e.addDevice("laptop")
+	return e
+}
+
+func (e *env) addDevice(name string) (string, *store.Device) {
+	tok, hash := auth.NewToken()
+	var d *store.Device
+	if err := e.db.ServerUpdate(ctx, func(tx *store.Tx) error {
+		var err error
+		d, err = tx.CreateDevice(name, hash, "app")
+		return err
+	}); err != nil {
+		e.t.Fatal(err)
+	}
+	return tok, d
+}
+
+// do sends a request with the protocol header and the env's token, and
+// decodes a JSON answer into out (if non-nil).
+func (e *env) do(method, path string, in, out any, hdr ...string) int {
+	e.t.Helper()
+	var body io.Reader
+	if in != nil {
+		b, _ := json.Marshal(in)
+		body = bytes.NewReader(b)
+	}
+	req, _ := http.NewRequest(method, e.srv.URL+path, body)
+	req.Header.Set(syncapi.ProtocolHeader, "1")
+	req.Header.Set("Authorization", "Bearer "+e.token)
+	for i := 0; i+1 < len(hdr); i += 2 {
+		if hdr[i+1] == "" {
+			req.Header.Del(hdr[i])
+		} else {
+			req.Header.Set(hdr[i], hdr[i+1])
+		}
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if out != nil {
+		if err := json.NewDecoder(resp.Body).Decode(out); err != nil {
+			e.t.Fatalf("%s %s: decode: %v", method, path, err)
+		}
+	}
+	return resp.StatusCode
+}
+
+func (e *env) push(ops ...syncapi.PushOp) []syncapi.PushResult {
+	e.t.Helper()
+	var resp syncapi.PushResponse
+	if code := e.do("POST", syncapi.PathPush, syncapi.PushRequest{Ops: ops}, &resp); code != 200 {
+		e.t.Fatalf("push: HTTP %d", code)
+	}
+	if len(resp.Results) != len(ops) {
+		e.t.Fatalf("results %d, ops %d", len(resp.Results), len(ops))
+	}
+	return resp.Results
+}
+
+func ts(min int) model.Timestamp {
+	return model.Timestamp{Time: time.Date(2026, 11, 23, 10, min, 0, 0, time.UTC)}
+}
+
+func notebook(slug string) *model.Collection {
+	return &model.Collection{ID: model.NewID(), Kind: model.KindNotebook, Slug: slug, DisplayName: slug, Created: ts(0), Updated: ts(0)}
+}
+
+func note(coll, title string) *model.Item {
+	return &model.Item{ID: model.NewID(), Type: model.TypeNote, Title: title, CollectionID: coll, Tags: []string{}, Links: []model.Ref{},
+		Meta: &model.NoteMeta{}, Extra: map[string]any{}, SchemaVer: 1, Created: ts(1), Updated: ts(1)}
+}
+
+func putOp(entity model.Entity, id string, base int64, obj any) syncapi.PushOp {
+	b, _ := json.Marshal(obj)
+	return syncapi.PushOp{OpID: model.NewID(), Entity: entity, ID: id, Op: model.OpPut, BaseRev: base, Object: b}
+}
+
+func delOp(entity model.Entity, id string, base int64, obj any) syncapi.PushOp {
+	op := putOp(entity, id, base, obj)
+	op.Op = model.OpDelete
+	return op
+}
+
+func TestHealthNeedsNoAuth(t *testing.T) {
+	e := newEnv(t)
+	var h syncapi.Health
+	if code := e.do("GET", syncapi.PathHealth, nil, &h, "Authorization", "", syncapi.ProtocolHeader, ""); code != 200 {
+		t.Fatalf("HTTP %d", code)
+	}
+	epoch, _ := e.db.Epoch(ctx)
+	if h.Epoch != epoch || h.Version != "test" || h.ProtocolMax != syncapi.Protocol {
+		t.Errorf("health %+v", h)
+	}
+}
+
+func TestProtocolAndAuth(t *testing.T) {
+	e := newEnv(t)
+	path := syncapi.PathPull + "?since=0"
+	cases := []struct {
+		name string
+		hdr  []string
+		want int
+	}{
+		{"ok", nil, 200},
+		{"no protocol header", []string{syncapi.ProtocolHeader, ""}, 426},
+		{"future protocol", []string{syncapi.ProtocolHeader, strconv.Itoa(syncapi.Protocol + 1)}, 426},
+		{"no token", []string{"Authorization", ""}, 401},
+		{"bad token", []string{"Authorization", "Bearer nope"}, 401},
+	}
+	for _, c := range cases {
+		var out syncapi.Error
+		if code := e.do("GET", path, nil, &out, c.hdr...); code != c.want {
+			t.Errorf("%s: HTTP %d, want %d (%s)", c.name, code, c.want, out.Error)
+		}
+	}
+	if _, err := e.db.RevokeDevice(ctx, e.dev.ID); err != nil {
+		t.Fatal(err)
+	}
+	if code := e.do("GET", path, nil, nil); code != 401 {
+		t.Errorf("revoked device: HTTP %d", code)
+	}
+}
+
+func TestAuthFailuresRateLimited(t *testing.T) {
+	e := newEnv(t)
+	for range 10 {
+		e.do("GET", syncapi.PathPull+"?since=0", nil, nil, "Authorization", "Bearer bad")
+	}
+	if code := e.do("GET", syncapi.PathPull+"?since=0", nil, nil); code != 429 {
+		t.Errorf("after 10 failures, a good token gets HTTP %d, want 429", code)
+	}
+}
+
+func TestPair(t *testing.T) {
+	e := newEnv(t)
+	code, hash := auth.NewPairingCode()
+	if err := e.db.AddPairingCode(ctx, hash, auth.PairingTTL); err != nil {
+		t.Fatal(err)
+	}
+	var bad syncapi.Error
+	if c := e.do("POST", syncapi.PathPair, syncapi.PairRequest{Code: code, Name: ""}, &bad); c != 400 {
+		t.Errorf("empty name: HTTP %d", c)
+	}
+	var resp syncapi.PairResponse
+	if c := e.do("POST", syncapi.PathPair, syncapi.PairRequest{Code: strings.ToLower(code), Name: "phone"}, &resp, "Authorization", ""); c != 200 {
+		t.Fatalf("pair: HTTP %d", c)
+	}
+	epoch, _ := e.db.Epoch(ctx)
+	if resp.Token == "" || resp.Epoch != epoch || !model.IsID(resp.DeviceID) {
+		t.Errorf("pair response %+v", resp)
+	}
+	e.token = resp.Token
+	if c := e.do("GET", syncapi.PathPull+"?since=0", nil, nil); c != 200 {
+		t.Errorf("new token: HTTP %d", c)
+	}
+	if c := e.do("POST", syncapi.PathPair, syncapi.PairRequest{Code: code, Name: "again"}, nil); c != 401 {
+		t.Errorf("reused code: HTTP %d", c)
+	}
+	_, expired := auth.NewPairingCode()
+	e.db.AddPairingCode(ctx, expired, -time.Second)
+	if c := e.do("POST", syncapi.PathPair, syncapi.PairRequest{Code: "whatever", Name: "x"}, nil); c != 401 {
+		t.Errorf("unknown code: HTTP %d", c)
+	}
+}
+
+func TestPushStatuses(t *testing.T) {
+	e := newEnv(t)
+	nb := notebook("inbox")
+	it := note(nb.ID, "Hello")
+	createNB := putOp(model.EntityCollection, nb.ID, 0, nb)
+	r := e.push(createNB, putOp(model.EntityItem, it.ID, 0, it))
+	if r[0].Status != syncapi.Applied || r[0].Rev != 1 || r[1].Status != syncapi.Applied || r[1].Rev != 2 {
+		t.Fatalf("create: %+v", r)
+	}
+
+	// Replaying an op ID returns the stored result and writes nothing.
+	if r := e.push(createNB); r[0].Status != syncapi.Applied || r[0].Rev != 1 {
+		t.Errorf("replay: %+v", r[0])
+	}
+	if n, _ := e.db.MaxRev(ctx); n != 2 {
+		t.Errorf("replay wrote a change: max rev %d", n)
+	}
+
+	// base_rev 0 on an existing ID is stale, with the current object.
+	r = e.push(putOp(model.EntityItem, it.ID, 0, it))
+	var cur model.Item
+	json.Unmarshal(r[0].Object, &cur)
+	if r[0].Status != syncapi.Stale || r[0].Rev != 2 || cur.Title != "Hello" {
+		t.Errorf("new on existing: %+v", r[0])
+	}
+	// A wrong base is stale too.
+	it.Title = "Edited"
+	if r := e.push(putOp(model.EntityItem, it.ID, 1, it)); r[0].Status != syncapi.Stale {
+		t.Errorf("wrong base: %+v", r[0])
+	}
+	if r := e.push(putOp(model.EntityItem, it.ID, 2, it)); r[0].Status != syncapi.Applied || r[0].Rev != 3 {
+		t.Errorf("edit: %+v", r[0])
+	}
+
+	// Delete, then an edit on the old base is gone; a revival on the tombstone's rev applies.
+	if r := e.push(delOp(model.EntityItem, it.ID, 3, it)); r[0].Status != syncapi.Applied || r[0].Rev != 4 {
+		t.Errorf("delete: %+v", r[0])
+	}
+	if r := e.push(putOp(model.EntityItem, it.ID, 3, it)); r[0].Status != syncapi.Gone || r[0].Rev != 4 {
+		t.Errorf("edit after delete: %+v", r[0])
+	}
+	if r := e.push(delOp(model.EntityItem, it.ID, 4, it)); r[0].Status != syncapi.Applied || r[0].Rev != 4 {
+		t.Errorf("delete of a deleted object: %+v", r[0])
+	}
+	if r := e.push(putOp(model.EntityItem, it.ID, 4, it)); r[0].Status != syncapi.Applied || r[0].Rev != 5 {
+		t.Errorf("revival: %+v", r[0])
+	}
+	if got, _ := e.db.Item(ctx, it.ID); got == nil || got.Title != "Edited" {
+		t.Error("revived item not live")
+	}
+	// An edit on a base the server never had is gone (purged).
+	ghost := note(nb.ID, "x")
+	if r := e.push(putOp(model.EntityItem, ghost.ID, 7, ghost)); r[0].Status != syncapi.Gone || r[0].Rev != 0 {
+		t.Errorf("unknown with base: %+v", r[0])
+	}
+}
+
+func TestPushRejects(t *testing.T) {
+	e := newEnv(t)
+	nb := notebook("inbox")
+	it := note(nb.ID, "x")
+	e.push(putOp(model.EntityCollection, nb.ID, 0, nb), putOp(model.EntityItem, it.ID, 0, it))
+
+	orphan := note(model.NewID(), "orphan")
+	invalid := note(nb.ID, "") // notes need a title
+	big := note(nb.ID, "big")
+	big.Body = strings.Repeat("x", 1001)
+	dup := notebook("inbox")
+	cal := notebook("cal")
+	cal.Kind, cal.Components = model.KindCalendar, []model.Component{"VEVENT"}
+	mismatch := putOp(model.EntityItem, model.NewID(), 0, note(nb.ID, "y"))
+	badOp := putOp(model.EntityItem, it.ID, 0, it)
+	badOp.OpID = "nope"
+	cases := []struct {
+		name string
+		op   syncapi.PushOp
+		code string
+	}{
+		{"unknown notebook", putOp(model.EntityItem, orphan.ID, 0, orphan), syncapi.CodeCollection},
+		{"invalid item", putOp(model.EntityItem, invalid.ID, 0, invalid), syncapi.CodeInvalid},
+		{"body over limit", putOp(model.EntityItem, big.ID, 0, big), syncapi.CodeInvalid},
+		{"id mismatch", mismatch, syncapi.CodeInvalid},
+		{"bad op id", badOp, syncapi.CodeInvalid},
+		{"slug taken", putOp(model.EntityCollection, dup.ID, 0, dup), syncapi.CodeSlugTaken},
+		{"notebook not empty", delOp(model.EntityCollection, nb.ID, 1, nb), syncapi.CodeNotEmpty},
+		{"calendar", putOp(model.EntityCollection, cal.ID, 0, cal), syncapi.CodeEntity},
+		{"dav object", putOp(model.EntityDav, model.NewID(), 0, map[string]string{}), syncapi.CodeEntity},
+	}
+	for _, c := range cases {
+		r := e.push(c.op)[0]
+		if r.Status != syncapi.Rejected || r.Code != c.code {
+			t.Errorf("%s: %+v, want rejected %s", c.name, r, c.code)
+		}
+	}
+	if n, _ := e.db.MaxRev(ctx); n != 2 {
+		t.Errorf("rejected ops wrote changes: max rev %d", n)
+	}
+	// A rejected op is not stored: once the notebook exists, the same op applies.
+	op := putOp(model.EntityItem, orphan.ID, 0, orphan)
+	if r := e.push(op)[0]; r.Status != syncapi.Rejected {
+		t.Fatal(r)
+	}
+	nb2 := &model.Collection{ID: orphan.CollectionID, Kind: model.KindNotebook, Slug: "later", DisplayName: "later", Created: ts(0), Updated: ts(0)}
+	e.push(putOp(model.EntityCollection, nb2.ID, 0, nb2))
+	if r := e.push(op)[0]; r.Status != syncapi.Applied {
+		t.Errorf("retry: %+v", r)
+	}
+}
+
+func TestPushLimitsAndGzip(t *testing.T) {
+	e := newEnv(t)
+	ops := make([]syncapi.PushOp, syncapi.MaxPushOps+1)
+	if code := e.do("POST", syncapi.PathPush, syncapi.PushRequest{Ops: ops}, nil); code != 413 {
+		t.Errorf("too many ops: HTTP %d", code)
+	}
+	nb := notebook("inbox")
+	var buf bytes.Buffer
+	gz := gzip.NewWriter(&buf)
+	json.NewEncoder(gz).Encode(syncapi.PushRequest{Ops: []syncapi.PushOp{putOp(model.EntityCollection, nb.ID, 0, nb)}})
+	gz.Close()
+	req, _ := http.NewRequest("POST", e.srv.URL+syncapi.PathPush, &buf)
+	req.Header.Set(syncapi.ProtocolHeader, "1")
+	req.Header.Set("Authorization", "Bearer "+e.token)
+	req.Header.Set("Content-Encoding", "gzip")
+	resp, err := http.DefaultClient.Do(req) // the transport asks for and undoes gzip responses
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	var out syncapi.PushResponse
+	json.NewDecoder(resp.Body).Decode(&out)
+	if resp.StatusCode != 200 || len(out.Results) != 1 || out.Results[0].Status != syncapi.Applied {
+		t.Errorf("gzip push: %d %+v", resp.StatusCode, out)
+	}
+}
+
+func TestPull(t *testing.T) {
+	e := newEnv(t)
+	nb := notebook("inbox")
+	a, b := note(nb.ID, "A"), note(nb.ID, "B")
+	opA := putOp(model.EntityItem, a.ID, 0, a)
+	e.push(putOp(model.EntityCollection, nb.ID, 0, nb), opA, putOp(model.EntityItem, b.ID, 0, b))
+	e.push(delOp(model.EntityItem, b.ID, 3, b))
+
+	var p syncapi.PullResponse
+	if code := e.do("GET", syncapi.PathPull+"?since=0&limit=2", nil, &p); code != 200 {
+		t.Fatalf("HTTP %d", code)
+	}
+	epoch, _ := e.db.Epoch(ctx)
+	if p.Epoch != epoch || len(p.Changes) != 2 || !p.HasMore || p.Cursor != 2 {
+		t.Fatalf("page 1: %+v", p)
+	}
+	if p.Changes[1].OpID != opA.OpID || p.Changes[1].Op != model.OpPut || len(p.Changes[1].Object) == 0 {
+		t.Errorf("change %+v", p.Changes[1])
+	}
+	p = syncapi.PullResponse{}
+	e.do("GET", syncapi.PathPull+"?since=2", nil, &p)
+	if len(p.Changes) != 1 || p.HasMore || p.Cursor != 4 || p.Changes[0].Op != model.OpDelete || p.Changes[0].Object != nil {
+		t.Fatalf("page 2: %+v", p)
+	}
+	p = syncapi.PullResponse{}
+	e.do("GET", syncapi.PathPull+"?since=4", nil, &p)
+	if len(p.Changes) != 0 || p.Cursor != 4 {
+		t.Errorf("empty page: %+v", p)
+	}
+	ds, _ := e.db.Devices(ctx)
+	if ds[0].LastCursor != 4 {
+		t.Errorf("device cursor %d", ds[0].LastCursor)
+	}
+	if code := e.do("GET", syncapi.PathPull+"?since=-1", nil, nil); code != 400 {
+		t.Errorf("bad since: HTTP %d", code)
+	}
+	if _, err := e.db.Purge(ctx, time.Now().Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if code := e.do("GET", syncapi.PathPull+"?since=2", nil, nil); code != 410 {
+		t.Errorf("cursor below horizon: HTTP %d", code)
+	}
+}
+
+func TestSnapshot(t *testing.T) {
+	e := newEnv(t)
+	nb := notebook("inbox")
+	a, b := note(nb.ID, "A"), note(nb.ID, "B")
+	e.push(putOp(model.EntityItem, a.ID, 0, a)) // rejected: the notebook comes later
+	e.push(putOp(model.EntityCollection, nb.ID, 0, nb), putOp(model.EntityItem, a.ID, 0, a), putOp(model.EntityItem, b.ID, 0, b))
+	e.push(delOp(model.EntityItem, b.ID, 3, b))
+
+	req, _ := http.NewRequest("GET", e.srv.URL+syncapi.PathSnapshot, nil)
+	req.Header.Set(syncapi.ProtocolHeader, "1")
+	req.Header.Set("Authorization", "Bearer "+e.token)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	var lines []string
+	sc := bufio.NewScanner(resp.Body)
+	for sc.Scan() {
+		lines = append(lines, sc.Text())
+	}
+	if len(lines) != 4 {
+		t.Fatalf("lines: %q", lines)
+	}
+	var first syncapi.Change
+	json.Unmarshal([]byte(lines[0]), &first)
+	if first.Entity != model.EntityCollection {
+		t.Errorf("first line %q", lines[0])
+	}
+	var end syncapi.SnapshotEnd
+	json.Unmarshal([]byte(lines[3]), &end)
+	epoch, _ := e.db.Epoch(ctx)
+	if end.Epoch != epoch || end.Cursor != 4 {
+		t.Errorf("trailer %q", lines[3])
+	}
+}

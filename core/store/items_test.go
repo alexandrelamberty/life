@@ -373,7 +373,7 @@ func TestMigration0002OnM0Database(t *testing.T) {
 	}
 	db.Close()
 	db = mustOpen(t, path, RoleClient)
-	if v, _ := db.SchemaVersion(ctx); v != 2 {
+	if v, _ := db.SchemaVersion(ctx); v != LatestVersion(RoleClient) {
 		t.Errorf("version %d", v)
 	}
 	if n := count(t, db, `SELECT count(*) FROM sqlite_schema WHERE name IN ('links_dst', 'items_collection')`); n != 2 {

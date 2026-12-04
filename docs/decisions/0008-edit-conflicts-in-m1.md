@@ -2,6 +2,8 @@
 
 2026-11-23 · M1 · Spec section 10 (edit flow, step 7)
 
+**Replaced in M2 by [decision 0018](0018-cli-sync-and-edit-merge.md):** the edit is now merged.
+
 ## Decision
 
 Until the 3-way merge exists (`core/merge`, M2), `life <type> edit` compares the

@@ -7,6 +7,17 @@ tasks:
       - go vet ./...
       - go test -race ./...
 
+  sim:
+    desc: "Sync simulation at M2 acceptance size (5 clients × 10,000 operations; set LIFE_SIM_SEED to replay)"
+    cmds:
+      - LIFE_SIM_FULL=1 go test ./internal/synctest -run TestSimulation -count=1 -v -timeout 3h
+
+  fuzz:
+    desc: Fuzz the merge code (FUZZTIME=1m per target by default)
+    cmds:
+      - go test ./core/merge -run '^$' -fuzz '^FuzzLCSMatch$' -fuzztime {{.FUZZTIME | default "1m"}}
+      - go test ./core/merge -run '^$' -fuzz '^FuzzText$' -fuzztime {{.FUZZTIME | default "1m"}}
+
   fmt:
     desc: Check formatting
     cmds:

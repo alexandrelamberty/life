@@ -82,6 +82,11 @@ func (s *Service) Save(ctx context.Context, it *model.Item, slug string) error {
 	return s.DB.Update(ctx, func(tx *store.Tx) error { return s.save(tx, it, slug) })
 }
 
+// SaveTx is Save inside a caller's transaction.
+func (s *Service) SaveTx(tx *store.Tx, it *model.Item, slug string) error {
+	return s.save(tx, it, slug)
+}
+
 func (s *Service) save(tx *store.Tx, it *model.Item, slug string) error {
 	if slug != "" || it.CollectionID == "" {
 		id, err := s.notebook(tx, slug)

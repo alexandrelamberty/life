@@ -1,0 +1,142 @@
+// Package syncapi defines the wire format of the /api/v1 sync protocol
+// (section 8). The server (server/api) and the client engine (core/sync)
+// both use these types, so the two sides cannot drift apart.
+package syncapi
+
+import (
+	"encoding/json"
+
+	"life/core/model"
+)
+
+// Protocol versioning: every request carries ProtocolHeader; the server
+// answers 426 Upgrade Required to a version outside [MinProtocol, Protocol].
+const (
+	ProtocolHeader = "Life-Protocol"
+	Protocol       = 1
+	MinProtocol    = 1
+)
+
+// Request limits.
+const (
+	MaxPushOps       = 200 // operations per push request
+	DefaultPullLimit = 500
+	MaxPullLimit     = 1000
+)
+
+// Paths, relative to the server URL.
+const (
+	PathHealth   = "/api/v1/health"
+	PathPair     = "/api/v1/devices/pair"
+	PathPull     = "/api/v1/sync/pull"
+	PathPush     = "/api/v1/sync/push"
+	PathSnapshot = "/api/v1/sync/snapshot"
+)
+
+// Health is the answer to GET /api/v1/health. It needs no token.
+type Health struct {
+	Version     string `json:"version"`
+	Epoch       string `json:"epoch"`
+	ProtocolMin int    `json:"protocol_min"`
+	ProtocolMax int    `json:"protocol_max"`
+}
+
+// PairRequest exchanges a one-time code from `lifed pair` for a device token.
+type PairRequest struct {
+	Code string `json:"code"`
+	Name string `json:"name"` // device name, shown by `lifed devices list`
+}
+
+// PairResponse carries the new device's token. The server keeps only its hash.
+type PairResponse struct {
+	DeviceID string `json:"device_id"`
+	Token    string `json:"token"`
+	Epoch    string `json:"epoch"`
+}
+
+// Change is one object in a pull page or a snapshot: its latest state. A
+// delete carries no object. OpID is the idempotency key of the push that
+// produced this state (empty when another device's change was not pushed
+// with one); a client uses it to recognise its own in-flight pushes.
+type Change struct {
+	Rev    int64           `json:"rev"`
+	Entity model.Entity    `json:"entity"`
+	ID     string          `json:"id"`
+	Op     model.Op        `json:"op"`
+	OpID   string          `json:"op_id,omitempty"`
+	Object json.RawMessage `json:"object,omitempty"`
+}
+
+// PullResponse is one page of GET /api/v1/sync/pull?since=<rev>&limit=<n>.
+type PullResponse struct {
+	Epoch   string   `json:"epoch"`
+	Changes []Change `json:"changes"`
+	Cursor  int64    `json:"cursor"`
+	HasMore bool     `json:"has_more"`
+}
+
+// SnapshotEnd is the last line of GET /api/v1/sync/snapshot (NDJSON). Every
+// line before it is a Change: collections first, then items, tombstones
+// included. The client tells the trailer from a change by its epoch field;
+// a stream without it was cut off and must not be applied.
+type SnapshotEnd struct {
+	Epoch  string `json:"epoch"`
+	Cursor int64  `json:"cursor"`
+}
+
+// PushOp is one write. Object is the whole object after the change, also for
+// a delete. BaseRev is the rev the change was made on top of (0 = new).
+type PushOp struct {
+	OpID    string          `json:"op_id"`
+	Entity  model.Entity    `json:"entity"`
+	ID      string          `json:"id"`
+	Op      model.Op        `json:"op"`
+	BaseRev int64           `json:"base_rev"`
+	Object  json.RawMessage `json:"object,omitempty"`
+}
+
+// PushRequest is the body of POST /api/v1/sync/push.
+type PushRequest struct {
+	Ops []PushOp `json:"ops"`
+}
+
+// Status is the outcome of one push operation (section 8).
+type Status string
+
+const (
+	Applied  Status = "applied"  // written; Rev is the new rev
+	Stale    Status = "stale"    // base_rev is not the current rev; Object is the current object
+	Gone     Status = "gone"     // the object is deleted (or purged) on the server; Rev is the tombstone's rev (0 if purged)
+	Rejected Status = "rejected" // not written; Code and Error say why
+)
+
+// Reject codes. CodeInvalid is permanent until the object changes; the
+// others describe a state the client can repair (decision 0015).
+const (
+	CodeInvalid    = "invalid"    // validation failed
+	CodeCollection = "collection" // the item's notebook does not exist or is deleted
+	CodeNotEmpty   = "not_empty"  // a notebook delete while the server still has items in it
+	CodeSlugTaken  = "slug_taken" // another live collection of that kind has the slug
+	CodeEntity     = "entity"     // an entity this server version cannot store yet
+)
+
+// PushResult answers one PushOp, in request order.
+type PushResult struct {
+	OpID   string          `json:"op_id"`
+	Status Status          `json:"status"`
+	Rev    int64           `json:"rev,omitempty"`
+	Object json.RawMessage `json:"object,omitempty"`
+	Code   string          `json:"code,omitempty"`
+	Error  string          `json:"error,omitempty"`
+}
+
+// PushResponse is the answer to a push.
+type PushResponse struct {
+	Epoch   string       `json:"epoch"`
+	Results []PushResult `json:"results"`
+}
+
+// Error is the body of every non-2xx answer.
+type Error struct {
+	Error string `json:"error"`
+}

@@ -19,32 +19,41 @@ the day-to-day mechanics.
 | `go mod tidy` | Keeps `go.mod`/`go.sum` clean (CI fails if it changes them) |
 | `task test` | `go vet` and `go test -race` |
 | `task cross` | What the CI cross job does: vet, link tests and build for every release target |
+| `task sim` | The sync simulation at M2 acceptance size (5 clients × 10,000 operations, about an hour) |
+| `task fuzz` | Fuzz the merge code (`FUZZTIME=10m task fuzz` for longer) |
 
 ## Repository layout
 
 ```
 core/            shared library for every client and the server (no HTTP, no UI)
   model/         types, validation, IDs, timestamps, meta fields by name
-  store/         SQLite open + migration runner; client reads and writes (store.Tx)
+  store/         SQLite open + migration runner; reads and writes for both roles (store.Tx)
   doc/           Life Markdown: render, parse, wikilinks, slugs, templates
   items/         item service used by the CLI and later the apps (decision 0011)
   editflow/      edit buffers, running the editor, recover (decision 0011)
   search/        query syntax and FTS5 search
   exportfmt/     export archive, import, git commit of an export
+  merge/         pure 3-way merge: fields, sets, diff3, delete versus edit, conflict copies
+  sync/          client sync engine, HTTP transport, sync lock, keyring tokens
+  syncapi/       wire types of /api/v1, shared by server and client
   config/        client paths and config.toml
   internal/itemgen/  random valid items for property tests (rapid)
   arch_test.go   enforces the import rules below
 server/          lifed only
+  api/           /api/v1: health, pairing, pull, push, snapshot
+  auth/          device tokens, pairing codes, auth-failure rate limiter
   config/        lifed.toml and LIFED_* variables
 cmd/life/        CLI: one file per command group, output.go, picker.go, render.go
-cmd/lifed/       server entry point
+cmd/lifed/       server: serve, pair, devices, migrate
 internal/buildinfo/  version string for both binaries
+internal/synctest/   real server + clients in one process: sync scenarios and the simulation
+spikes/mobile/   Go half of the M2 mobile spike (decision 0019)
 migrations/      SQL migrations per role + embed.go
 docs/            spec, decisions, these docs
 ```
 
-Packages planned for later milestones (`core/sync`, `core/merge`, `core/ical`,
-`server/api`, `server/dav`, `app/`, `web/`, …) are listed in spec section 4.
+Packages planned for later milestones (`core/ical`, `server/dav`, `app/`, `web/`,
+…) are listed in spec section 4.
 
 ### Where things go
 
@@ -52,6 +61,14 @@ Packages planned for later milestones (`core/sync`, `core/merge`, `core/ical`,
   (`PutItem`, `DeleteItem`, `PutCollection`, …). They write the outbox row and
   rebuild links and the search entry in the same transaction; never write the
   `items` table directly.
+- A server write goes through `store.DB.ServerUpdate` and the same `Tx` methods:
+  there they insert the `changes` row first and give the object its new `rev`.
+  `Tx.SetOrigin` records the device and op ID.
+- State received from the server is written with `Tx.ApplyItem`,
+  `ApplyCollection` and `ApplyDelete`: no outbox row, and the object becomes the
+  base for later merges. Only `core/sync` calls them.
+- Merge rules live in `core/merge` as pure functions; `core/sync` and
+  `core/editflow` decide what to write.
 - Business rules (default notebook, ref resolution, `set`, convert, promote) live
   in `core/items`, not in `cmd/life`, so the apps can reuse them.
 - `cmd/life` only parses arguments, calls `core` and formats output.
@@ -88,8 +105,8 @@ To change the schema:
 1. Add the next numbered file, `NNNN_short_name.sql` (lower case, no gaps), to
    `migrations/server/`, `migrations/client/`, or both.
 2. A change to a **shared** table (`collections`, `items`, `dav_objects`,
-   `attachments`, `links`, `search_fts`) must go into **both** directories with
-   identical SQL. `TestSharedSchemaIdentical` fails otherwise.
+   `attachments`, `links`, `search_fts`, `conflicts`) must go into **both**
+   directories with identical SQL. `TestSharedSchemaIdentical` fails otherwise.
 3. Never edit a migration that has been committed. Add a new one instead.
 4. Update the SQL in spec section 6 in the same commit.
 5. Tests that check the schema version use `store.LatestVersion(role)`, so they
@@ -117,6 +134,24 @@ To inspect a database, use any SQLite shell, for example
 - Golden files: `core/doc/testdata/*.md` hold the expected Life Markdown. After an
   intended rendering change, rewrite them with `go test ./core/doc -update` and
   review the diff.
+- Sync is tested against the **real** server: `internal/synctest` runs
+  `server/api` and several clients in one process, through an in-memory HTTP
+  transport that can lose requests or answers. `core/` may not import `server/`,
+  so these tests live outside `core/`. Scenario tests (`scenario_test.go`) cover
+  each rule of spec sections 8 and 9; `cmd/life/sync_test.go` covers the CLI
+  against a TLS test server.
+- The sync simulation (`TestSimulation`) has clients make random edits and
+  sync at random moments. After every sync it checks that no pending local edit
+  was lost (stored on the server, merged, recorded as a conflict, or in a
+  conflict copy), and at the end that all clients match the server. Each run
+  uses a new seed and logs it; replay a failure with `LIFE_SIM_SEED=<seed>`.
+  Sizes: 5 × 300 operations by default, 5 × 60 under `-race`,
+  5 × 10,000 with `LIFE_SIM_FULL=1` (`task sim`, nightly CI).
+- The merge code has fuzz tests (`FuzzLCSMatch`, `FuzzText`) and a rapid
+  property test that checks no local change is lost. Run fuzzing with
+  `task fuzz`; a failing input is saved in `core/merge/testdata/fuzz/`, and
+  committing it makes it a regular test case.
+- The OS keyring is replaced by `sync.MockKeyring()` in tests.
 - Property tests use [rapid](https://pkg.go.dev/pgregory.net/rapid) with the
   generators in `core/internal/itemgen`: render → parse → render
   (`core/doc`), convert and back (`core/items`), and export → import → export
@@ -132,6 +167,7 @@ To inspect a database, use any SQLite shell, for example
 | --- | --- |
 | `.forgejo/workflows/ci.yml` (main) | `test` on the `ci` runner: gofmt, tidy check, vet, `go test -race` on linux/amd64. `cross` on the `build` runner: vet, link all tests and build for linux/amd64, linux/arm64, darwin/arm64, windows/amd64 without cgo |
 | `.github/workflows/ci.yml` | `go test -race` natively on all four targets, on GitHub-hosted runners, when the repository is pushed or mirrored to GitHub |
+| `.forgejo/workflows/nightly.yml` | Every night (and on demand): 10 minutes of fuzzing per merge fuzz target, and the sync simulation at 5 × 10,000 operations |
 
 See [decision 0006](decisions/0006-ci.md).
 

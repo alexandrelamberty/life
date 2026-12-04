@@ -1,8 +1,8 @@
 # Setup
 
 How to build, install and run `life` and `lifed` in their current state (milestone
-M1). Sections marked *later* describe what the spec plans and are not
-built yet.
+M2: items sync between devices through `lifed`). Sections marked *later* describe
+what the spec plans and are not built yet.
 
 ## Requirements
 
@@ -78,11 +78,12 @@ environment variable.
 
 ```sh
 sudo -u lifed lifed migrate
-# database /var/lib/lifed/lifed.db: schema version 2, epoch 01…
+# database /var/lib/lifed/lifed.db: schema version 3, epoch 01…
 ```
 
 `migrate` is safe to run again. It applies only pending migrations, and it leaves
-the epoch unchanged.
+the epoch unchanged. `lifed serve` also migrates at start, so this step is
+optional.
 
 The data directory then holds:
 
@@ -91,10 +92,45 @@ The data directory then holds:
 | `lifed.db` (+ `-wal`, `-shm`) | The SQLite database, in WAL mode |
 | `blobs/` | Attachment files (*later*) |
 
-### Run as a service (*later*)
+### Run
 
-`lifed serve`, a systemd unit and a Docker image arrive with the server in M2.
-Backups with Litestream and the restore procedure arrive in M4 (spec section 14).
+```sh
+sudo -u lifed lifed serve
+# {"time":"…","level":"INFO","msg":"listening","addr":"127.0.0.1:5232","tls":"off","epoch":"01…",…}
+```
+
+`serve` logs JSON lines to stderr (one per request, at `log_level`), stops cleanly
+on Ctrl-C or SIGTERM, and removes deleted items older than
+`retention.tombstone_days` at start and then daily. Clients reach it over HTTPS
+only (see *Configure*).
+
+A systemd unit, a Docker image, and backups with Litestream and the restore
+procedure are *later* (M4, spec section 14).
+
+### Pair a device
+
+Each device gets its own token. On the server:
+
+```sh
+sudo -u lifed lifed pair
+# Pairing code: 7KQ2M-X9D4F
+# Valid once, until 14:32. On the device, run:
+#   life login <server-url>
+```
+
+Then run `life login` on the device (see *Sync* below) and type the code. The
+server may keep running while you pair.
+
+| Command | Does |
+| --- | --- |
+| `lifed pair` | Print a one-time pairing code, valid for 10 minutes |
+| `lifed devices list [--json]` | Paired devices: ID, name, when paired, last seen, last cursor, active or revoked |
+| `lifed devices revoke <id>` | Revoke a device (ID or a unique prefix); its token stops working at once |
+| `lifed migrate` | Create or upgrade the database, then exit |
+| `lifed serve` | Run the server |
+| `lifed version` | Print the version |
+
+All commands take `--config <file>` (see [configuration.md](configuration.md)).
 
 ## CLI (`life`)
 
@@ -120,8 +156,9 @@ See [configuration.md](configuration.md) for every key, file location and overri
 
 ### Use
 
-`life` works entirely on the local database (`~/.local/share/life/life.db` on
-Linux). There is no server sync yet (*later*, M2), so nothing leaves your machine.
+`life` works on the local database (`~/.local/share/life/life.db` on Linux), so
+every command works offline. Once the device is logged in to a `lifed` server
+(see *Sync*), changes are synced after each command and with `life sync`.
 
 The grammar is `life <noun> <verb> [args] [flags]`. Run `life --help`, or
 `life <noun> --help`, for the full list.
@@ -225,8 +262,11 @@ Dates are written `YYYY-MM-DD`.
 - If the text does not parse or a field is invalid, the error is put at the top
   of the buffer as `# life:` lines and the editor opens again. Save an empty file
   to cancel.
-- If the item was changed by another command while you were editing, nothing is
-  saved and your text stays in the buffer (decision 0008).
+- If the item changed while you were editing (a sync ran, or another command
+  saved it), your edit is merged into it. Fields changed on both sides keep the
+  other value, and yours is recorded for `life conflicts`; body lines changed on
+  both sides keep the other text, and yours goes to a conflict copy. If the item
+  was deleted meanwhile, it is restored with your edit.
 - `life <type> new` uses the same flow, starting from a template. Leaving the
   template unchanged creates nothing.
 
@@ -330,7 +370,7 @@ life import ~/life-export
 #### Checks and settings
 
 ```sh
-life doctor              # config, database, search index, editor, leftover edits
+life doctor              # config, database, search index, editor, leftover edits, outbox, server
 life doctor --reindex    # rebuild the search index and links first
 life config get          # every setting
 life config get defaults.notebook
@@ -377,11 +417,11 @@ Items in JSON:
 | 3 | Not found |
 | 4 | Ambiguous reference and no terminal to choose |
 | 5 | Validation error (bad field value, unknown notebook, invalid config) |
-| 6 | Sync or network error (*later*) |
+| 6 | Sync or network error, from `life sync` and `life login` (the local change is saved) |
 
 Global flags: `--db <path>` (or `LIFE_DB`) uses another database, which is handy
-for tests. `--no-sync` and `--offline` are accepted and do nothing until sync
-arrives. Colours follow `NO_COLOR` and are only used on a terminal.
+for tests. `--no-sync` (or `--offline`) skips the automatic sync after the
+command. Colours follow `NO_COLOR` and are only used on a terminal.
 
 #### Shell completion
 
@@ -397,10 +437,60 @@ database.
 #### Later
 
 Calendar, tasks, journal and contacts (`life cal`, `life task`, `life journal`,
-`life contact`) arrive in M4, and `life sync`, `life login` and `life conflicts`
-in M2. The full plan is in spec section 11.
+`life contact`) arrive in M4. The full plan is in spec section 11.
 
-### Pair with a server (*later*)
+### Sync
 
-`lifed pair` and `life login` arrive in M2. The device token is stored in the OS
-keyring, never in `config.toml`.
+Pair the device once, with a code from `lifed pair` on the server:
+
+```sh
+life login https://lifed.example.ts.net
+# Pairing code (run `lifed pair` on the server): 7KQ2M-X9D4F
+# Paired with https://lifed.example.ts.net as "laptop" (device 01…).
+# Synced: 12 received, 3 sent. (full resync: first)
+```
+
+The URL must use https; without an argument it is `server_url` from
+`config.toml`. The device token goes to the OS keyring (Secret Service, macOS
+Keychain, Windows Credential Manager), never to a file. On a machine without a
+keyring, use `life login --print-token --code <code> > token`, keep the token
+somewhere safe, and set `LIFE_TOKEN` to it.
+
+From then on, every command that changes something syncs right after, for at
+most 2 seconds. If the server cannot be reached the command still succeeds: the
+change waits in the outbox and goes with the next sync. Items you created before
+logging in are sent on the first sync; if two devices both created the default
+notebook, the one the server got first is kept and the other device's items move
+into it.
+
+| Command | Does |
+| --- | --- |
+| `life login [<url>] [--code c] [--name n] [--print-token]` | Pair this device and sync. `--name` defaults to the host name |
+| `life sync [--full] [--json]` | Sync now. `--full` reloads the whole server state (local changes are kept) |
+| `life sync status [--json]` | Server, device, last sync, last error, waiting and rejected changes, open conflicts |
+| `life conflicts [--all] [--json]` | Field conflicts and conflict copies (also `life conflicts list`) |
+| `life conflicts show <id>` | The value that was kept and the one that was replaced, per field |
+| `life conflicts resolve <id>` | Mark a field conflict handled |
+| `life logout` | Forget the server and token. Local data and waiting changes stay |
+
+Conflicts never overwrite your data silently:
+
+- When two devices change different fields, or different lines of a body, both
+  changes are kept.
+- When both change the same field, the version the server got first wins on
+  every device, and the other value is recorded: `life conflicts show <id>` shows
+  both. Edit the item if you want the other value back, then
+  `life conflicts resolve <id>`.
+- When both change the same lines of a body, the item keeps the first version,
+  and the other text goes into a new item titled
+  `<title> (conflict <device> <date>)`, tagged `conflict` and linked to the
+  original. Keep what you want in one of them and delete the other.
+- An edit always beats a delete: an item deleted on one device and edited on
+  another comes back.
+
+`life sync status` lists changes the server rejected (for example a body over
+the server's size limit). They stay on the device and are sent again once you
+edit the item.
+
+`life doctor` checks that the server answers, that it accepts this device's
+token, and that the two clocks agree.

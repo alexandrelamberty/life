@@ -84,6 +84,8 @@ type ItemFilter struct {
 	TitleLike    string // case-insensitive substring of the title (or memo first line)
 	Sort         string // "updated" (default, newest first), "created" (newest first), "title"
 	Limit        int
+
+	withDeleted bool // include tombstones (internal: moving a notebook's items)
 }
 
 // Items lists live items.
@@ -93,6 +95,9 @@ func (db *DB) Items(ctx context.Context, f ItemFilter) ([]*model.Item, error) {
 
 func listItems(ctx context.Context, q querier, f ItemFilter) ([]*model.Item, error) {
 	where := []string{"deleted = 0"}
+	if f.withDeleted {
+		where = where[:0]
+	}
 	var args []any
 	if f.Type != "" {
 		where = append(where, "type = ?")
@@ -135,6 +140,9 @@ func listItems(ctx context.Context, q querier, f ItemFilter) ([]*model.Item, err
 	default:
 		return nil, &model.ValidationError{Field: "sort", Msg: fmt.Sprintf("%q: want updated, created or title", f.Sort)}
 	}
+	if len(where) == 0 {
+		where = append(where, "1")
+	}
 	query := `SELECT ` + itemCols + ` FROM items WHERE ` + strings.Join(where, " AND ") + ` ORDER BY ` + order
 	if f.Limit > 0 {
 		query += fmt.Sprintf(" LIMIT %d", f.Limit)
@@ -155,9 +163,10 @@ func listItems(ctx context.Context, q querier, f ItemFilter) ([]*model.Item, err
 	return out, rows.Err()
 }
 
-// PutItem validates and inserts or replaces an item, then queues it for sync
-// and rebuilds its links and search entry, all in this transaction. The
-// caller sets Updated; the store writes the item as given.
+// PutItem validates and inserts or replaces an item, then logs it (outbox
+// row on a client; changes row and new rev on the server) and rebuilds its
+// links and search entry, all in this transaction. The caller sets Updated;
+// on a client the item keeps its Rev, the base the change was made on.
 func (t *Tx) PutItem(it *model.Item) error {
 	if err := it.Validate(); err != nil {
 		return err
@@ -172,6 +181,24 @@ func (t *Tx) PutItem(it *model.Item) error {
 	if it.Extra == nil {
 		it.Extra = map[string]any{}
 	}
+	it.Deleted = false
+	if t.role == RoleServer {
+		if it.Rev, err = t.logChange(model.EntityItem, it.ID, it.CollectionID, model.OpPut); err != nil {
+			return err
+		}
+	}
+	if err := t.writeItem(it); err != nil {
+		return err
+	}
+	if t.role == RoleServer {
+		return nil
+	}
+	return t.enqueue(model.EntityItem, it.ID, model.OpPut, it.Rev, it)
+}
+
+// writeItem upserts the row as given (tombstones included) and keeps the
+// derived tables current. It writes no log row.
+func (t *Tx) writeItem(it *model.Item) error {
 	tags, err := jsonText(it.Tags)
 	if err != nil {
 		return err
@@ -190,45 +217,71 @@ func (t *Tx) PutItem(it *model.Item) error {
 	if err != nil {
 		return err
 	}
-	extra, err := jsonText(it.Extra)
-	if err != nil {
-		return err
+	extra := "{}"
+	if len(it.Extra) > 0 {
+		if extra, err = jsonText(it.Extra); err != nil {
+			return err
+		}
 	}
-	_, err = t.tx.ExecContext(t.ctx, `INSERT INTO items(id, collection_id, type, title, tags, links, pinned, archived,
+	err = t.exec(`INSERT INTO items(id, collection_id, type, title, tags, links, pinned, archived,
 			meta, extra, body, schema_ver, created, updated, rev, deleted)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(id) DO UPDATE SET collection_id = excluded.collection_id, type = excluded.type,
 			title = excluded.title, tags = excluded.tags, links = excluded.links, pinned = excluded.pinned,
 			archived = excluded.archived, meta = excluded.meta, extra = excluded.extra, body = excluded.body,
 			schema_ver = excluded.schema_ver, created = excluded.created, updated = excluded.updated,
-			rev = excluded.rev, deleted = 0`,
+			rev = excluded.rev, deleted = excluded.deleted`,
 		it.ID, it.CollectionID, it.Type, it.Title, tags, links, it.Pinned, it.Archived,
-		meta, extra, it.Body, it.SchemaVer, it.Created, it.Updated, it.Rev)
+		meta, extra, it.Body, it.SchemaVer, it.Created, it.Updated, it.Rev, it.Deleted)
 	if err != nil {
 		return err
 	}
-	if err := t.indexItem(it); err != nil {
-		return err
+	if it.Deleted {
+		return t.unindex(it.ID)
 	}
-	return t.enqueue(model.EntityItem, it.ID, model.OpPut, it.Rev, it)
+	return t.indexItem(it)
 }
 
 // DeleteItem soft-deletes an item (a tombstone, section 6): the row stays with
 // deleted = 1, its links and search entry are removed, and the delete is
-// queued for sync.
+// logged. On the server the tombstone gets a new rev.
 func (t *Tx) DeleteItem(id string, at model.Timestamp) error {
 	it, err := t.Item(id)
 	if err != nil {
 		return err
 	}
-	if _, err := t.tx.ExecContext(t.ctx, `UPDATE items SET deleted = 1, updated = ? WHERE id = ?`, at, id); err != nil {
+	it.Deleted, it.Updated = true, at
+	if t.role == RoleServer {
+		if it.Rev, err = t.logChange(model.EntityItem, id, it.CollectionID, model.OpDelete); err != nil {
+			return err
+		}
+	}
+	if err := t.exec(`UPDATE items SET deleted = 1, updated = ?, rev = ? WHERE id = ?`, at, it.Rev, id); err != nil {
 		return err
 	}
 	if err := t.unindex(id); err != nil {
 		return err
 	}
-	it.Deleted, it.Updated = true, at
+	if t.role == RoleServer {
+		return nil
+	}
 	return t.enqueue(model.EntityItem, id, model.OpDelete, it.Rev, it)
+}
+
+// ItemAny returns an item by ID, tombstones included.
+func (t *Tx) ItemAny(id string) (*model.Item, error) { return getItemAny(t.ctx, t.q(), id) }
+
+// ItemAny returns an item by ID, tombstones included.
+func (db *DB) ItemAny(ctx context.Context, id string) (*model.Item, error) {
+	return getItemAny(ctx, db, id)
+}
+
+func getItemAny(ctx context.Context, q querier, id string) (*model.Item, error) {
+	it, err := scanItem(q.QueryRowContext(ctx, `SELECT `+itemCols+` FROM items WHERE id = ?`, id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	return it, err
 }
 
 // TagCount is a tag and the number of live items that carry it.
