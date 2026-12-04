@@ -9,8 +9,8 @@ The decisions D1–D11 in section 2 are fixed: ask before deviating from them.
 
 ## Current milestone
 
-M2 — Server and item sync (sections 6, 8, 9, 14; 12 for the mobile spike).
-M1 is built and in its two-week daily-use check.
+M3 — DAV in the server (sections 5, 6, 7, 15).
+M2 is done. M1 is built and in its two-week daily-use check.
 
 ## Rules
 

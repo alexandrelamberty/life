@@ -47,7 +47,8 @@ cmd/life/        CLI: one file per command group, output.go, picker.go, render.g
 cmd/lifed/       server: serve, pair, devices, migrate
 internal/buildinfo/  version string for both binaries
 internal/synctest/   real server + clients in one process: sync scenarios and the simulation
-spikes/mobile/   Go half of the M2 mobile spike (decision 0019)
+spikes/mobile/   M2 mobile spike (decision 0019): Go half, and in app/ the Wails app
+                 (a separate Go module, outside `./...`; see its README)
 migrations/      SQL migrations per role + embed.go
 docs/            spec, decisions, these docs
 ```

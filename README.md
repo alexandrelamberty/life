@@ -20,7 +20,7 @@ Early development. Work proceeds one milestone at a time (spec section 17).
 | --- | --- | --- |
 | M0 Foundations | Data model, SQLite store and migrations, config loading, CI | **done** |
 | M1 CLI with local items | Item commands, editor flow, search, links, export/import | **built**; in daily use until the two-week check |
-| M2 Server and item sync | `lifed` sync API, pairing, merging | **built**; open: the mobile spike on devices ([decision 0019](docs/decisions/0019-mobile-spike.md)) |
+| M2 Server and item sync | `lifed` sync API, pairing, merging; mobile spike | **done** (mobile spike: go for Wails on Android, [decision 0019](docs/decisions/0019-mobile-spike.md)) |
 | M3 DAV in the server | CalDAV/CardDAV, Radicale importer | planned |
 | M4 CLI for calendar, tasks, journal, contacts; cut-over | | planned |
 | M5 Desktop app | | planned |

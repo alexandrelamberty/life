@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=life-spike
+Exec=life-spike
+Icon=life-spike
+Categories=Development;
+Terminal=false
+Keywords=wails
+Version=1.0
+StartupNotify=false
