@@ -76,6 +76,7 @@ made in one client reaches the other. After each change, sync the client
 | 6 | Create a task, then complete it | Tasks.org | Appears, then completed, in Thunderbird |
 | 7 | Create and edit a contact | Phone | Appears in Thunderbird |
 | 8 | Rename a collection or change its colour | DAVx⁵ | Name or colour changes in Thunderbird |
+| 9 | `life cal add` an event, edit its title on the phone and its location with `life cal edit --no-sync`, then `life sync` | `life`, phone | Both changes in `life cal show --raw`, on the phone and in Thunderbird; the phone's other lines (alarms, attendees) kept byte for byte |
 
 When a check fails, look at the `dav` lines in the server log (method, path,
 status) and at the client's requests in the trace folder.

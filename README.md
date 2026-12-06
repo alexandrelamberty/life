@@ -22,7 +22,7 @@ Early development. Work proceeds one milestone at a time (spec section 17).
 | M1 CLI with local items | Item commands, editor flow, search, links, export/import | **built**; in daily use until the two-week check |
 | M2 Server and item sync | `lifed` sync API, pairing, merging; mobile spike | **done** (mobile spike: go for Wails on Android, [decision 0019](docs/decisions/0019-mobile-spike.md)) |
 | M3 DAV in the server | CalDAV/CardDAV, Radicale importer | **done** (real data imported with no rejects; DAVx⁵ and Thunderbird pass, [decision 0024](docs/decisions/0024-dav-client-matrix.md)) |
-| M4 CLI for calendar, tasks, journal, contacts; cut-over | | planned |
+| M4 CLI for calendar, tasks, journal, contacts; cut-over | DAV in `/api/sync`, `life cal/task/journal/contact`, `lifed check/backup/restore/export`, `deploy/` | **built**; cut-over and four-week check pending ([docs/cutover.md](docs/cutover.md)) |
 | M5 Desktop app | | planned |
 | M6 Android app | | planned |
 
@@ -64,8 +64,8 @@ What works today:
   `lifed export --git`; a systemd unit, Dockerfile, Litestream config and a
   nightly backup timer in `deploy/`.
 
-Not yet: the cut-over from Radicale (M4 in progress), the desktop and mobile
-apps (M5–M6). Radicale stays in service until the M4 cut-over.
+Not yet: the desktop and mobile apps (M5–M6). Radicale stays in service until
+the cut-over in [docs/cutover.md](docs/cutover.md) is done.
 
 ## Quick start
 
@@ -98,5 +98,6 @@ See [docs/setup.md](docs/setup.md) for every command.
 | [docs/configuration.md](docs/configuration.md) | Every setting in `config.toml` and `lifed.toml`, file locations, environment variables |
 | [docs/development.md](docs/development.md) | Working on the code: layout, rules, tests, migrations, CI |
 | [docs/dav-compat.md](docs/dav-compat.md) | Checking DAV clients against `lifed`; recording client sessions |
+| [docs/cutover.md](docs/cutover.md) | Moving every device from Radicale to `lifed`, and the M4 acceptance checks |
 | [docs/SPEC.md](docs/SPEC.md) | The specification: what will be built and why |
 | [docs/decisions/](docs/decisions/) | Choices made during implementation that refine the spec |

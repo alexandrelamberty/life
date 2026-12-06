@@ -10,6 +10,7 @@ The decisions D1–D11 in section 2 are fixed: ask before deviating from them.
 ## Current milestone
 
 M4 — CLI for calendar, tasks, journal and contacts; cut-over (sections 7, 8, 10, 11, 14, 15).
+The code is built; the cut-over (`docs/cutover.md`), restore drill and four-week check are pending.
 M3 and M2 are done. M1 is built and in its two-week daily-use check.
 
 ## Rules
