@@ -17,6 +17,7 @@ import (
 	"life/core/model"
 	"life/core/store"
 	"life/core/syncapi"
+	"life/server/auth"
 )
 
 func lifed(t *testing.T, vars map[string]string, args ...string) (string, string, int) {
@@ -127,6 +128,20 @@ func TestServeHealthAndShutdown(t *testing.T) {
 	if resp.StatusCode != 200 || !model.IsID(h.Epoch) {
 		t.Errorf("health: %d %+v", resp.StatusCode, h)
 	}
+	// /dav is mounted next to /api: it asks for credentials, and the
+	// well-known URLs redirect to it.
+	req, _ := http.NewRequest("PROPFIND", "http://"+addr+"/dav/", nil)
+	if resp, err := http.DefaultClient.Do(req); err != nil || resp.StatusCode != http.StatusUnauthorized {
+		t.Errorf("PROPFIND /dav/: %v %v", err, resp)
+	} else {
+		resp.Body.Close()
+	}
+	noRedirect := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	if resp, err := noRedirect.Get("http://" + addr + "/.well-known/caldav"); err != nil || resp.StatusCode != http.StatusMovedPermanently {
+		t.Errorf("well-known: %v %v", err, resp)
+	} else {
+		resp.Body.Close()
+	}
 	cancel()
 	select {
 	case code := <-done:
@@ -177,5 +192,53 @@ func TestPairAndDevices(t *testing.T) {
 	}
 	if _, errOut, code := lifed(t, vars, "devices", "revoke", "ZZZZ"); code != 1 || !strings.Contains(errOut, "not found") {
 		t.Errorf("revoke unknown: %d %q", code, errOut)
+	}
+}
+
+func TestAddDav(t *testing.T) {
+	vars := map[string]string{"LIFED_DATA_DIR": t.TempDir()}
+	out, errOut, code := lifed(t, vars, "devices", "add-dav", "Pixel DAVx5")
+	m := regexp.MustCompile(`\n  ([0-9a-z]{6}-[0-9a-z]{6}-[0-9a-z]{6}-[0-9a-z]{6})\n`).FindStringSubmatch(out)
+	if code != 0 || m == nil {
+		t.Fatalf("add-dav: code=%d out=%q err=%q", code, out, errOut)
+	}
+	db, err := store.Open(context.Background(), filepath.Join(vars["LIFED_DATA_DIR"], "lifed.db"), store.RoleServer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, err := db.DeviceByToken(context.Background(), auth.HashAppPassword(m[1]), "dav")
+	db.Close()
+	if err != nil || d.Name != "Pixel DAVx5" {
+		t.Fatalf("device: %v %+v", err, d)
+	}
+	out, _, _ = lifed(t, vars, "devices", "list")
+	if !regexp.MustCompile(`Pixel DAVx5\s+dav\s+\S+\s+never\s+-\s+active`).MatchString(out) {
+		t.Errorf("list: %q", out)
+	}
+	if _, _, code := lifed(t, vars, "devices", "add-dav"); code != 1 {
+		t.Errorf("add-dav without a name: %d", code)
+	}
+}
+
+func TestImportRadicale(t *testing.T) {
+	vars := map[string]string{"LIFED_DATA_DIR": t.TempDir()}
+	src := filepath.Join("..", "..", "testdata", "radicale", "collection-root", "me")
+	out, errOut, code := lifed(t, vars, "import", "radicale", src, "--dry-run")
+	if code != 0 || !strings.Contains(out, "Dry run") || !strings.Contains(out, "Total: 6 added, 0 updated, 0 unchanged, 3 rejected.") {
+		t.Fatalf("dry run: %d %q %q", code, out, errOut)
+	}
+	out, _, code = lifed(t, vars, "import", "radicale", src)
+	if code != 0 || !strings.Contains(out, "REJECTED broken.ics") || !strings.Contains(out, "import-rejects") {
+		t.Fatalf("import: %d %q", code, out)
+	}
+	out, _, code = lifed(t, vars, "import", "radicale", src, "--json")
+	var rep struct {
+		Collections []struct{ Slug, Action string }
+	}
+	if code != 0 || json.Unmarshal([]byte(out), &rep) != nil || len(rep.Collections) != 4 {
+		t.Fatalf("json: %d %q", code, out)
+	}
+	if _, errOut, code := lifed(t, vars, "import", "radicale", filepath.Join(t.TempDir(), "absent")); code != 1 || errOut == "" {
+		t.Errorf("missing folder: %d %q", code, errOut)
 	}
 }

@@ -17,7 +17,9 @@ import (
 	"life/core/store"
 	"life/internal/buildinfo"
 	"life/server/api"
+	"life/server/auth"
 	"life/server/config"
+	"life/server/dav"
 )
 
 // purgeEvery is how often serve removes expired tombstones.
@@ -61,7 +63,7 @@ func serve(ctx context.Context, cfg *config.Config, db *store.DB, log *slog.Logg
 		return err
 	}
 	srv := &http.Server{
-		Handler:           api.New(db, api.Options{Version: buildinfo.Version, ItemBodyBytes: int(cfg.Limits.ItemBodyBytes), Log: log}),
+		Handler:           handler(cfg, db, log),
 		ReadHeaderTimeout: 10 * time.Second,
 		ErrorLog:          slog.NewLogLogger(log.Handler(), slog.LevelWarn),
 	}
@@ -98,6 +100,23 @@ func serve(ctx context.Context, cfg *config.Config, db *store.DB, log *slog.Logg
 	return nil
 }
 
+// handler serves /api/v1 and, for third-party clients, /dav/ (section 7).
+// The two share the limiter of failed authentications.
+func handler(cfg *config.Config, db *store.DB, log *slog.Logger) http.Handler {
+	lim := auth.NewLimiter(10, time.Minute)
+	apiH := api.New(db, api.Options{Version: buildinfo.Version, ItemBodyBytes: int(cfg.Limits.ItemBodyBytes),
+		Log: log, Limiter: lim})
+	davH := dav.New(db, dav.Options{MaxObjectBytes: cfg.Limits.DavObjectBytes, Limiter: lim, Log: log,
+		TraceDir: cfg.DavTraceDir})
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if dav.Handles(r) {
+			davH.ServeHTTP(w, r)
+			return
+		}
+		apiH.ServeHTTP(w, r)
+	})
+}
+
 // purgeLoop removes tombstones older than the retention at start and then
 // daily (section 6).
 func purgeLoop(ctx context.Context, db *store.DB, days int, log *slog.Logger) {
@@ -110,8 +129,9 @@ func purgeLoop(ctx context.Context, db *store.DB, days int, log *slog.Logger) {
 			return
 		case err != nil:
 			log.Error("purge tombstones", "err", err)
-		case s.Items+s.Collections+s.Ops > 0:
-			log.Info("purged tombstones", "items", s.Items, "collections", s.Collections, "ops", s.Ops, "horizon", s.Horizon)
+		case s.Items+s.DavObjects+s.Collections+s.Ops > 0:
+			log.Info("purged tombstones", "items", s.Items, "dav_objects", s.DavObjects, "collections", s.Collections,
+				"ops", s.Ops, "horizon", s.Horizon)
 		}
 		select {
 		case <-ctx.Done():

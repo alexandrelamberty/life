@@ -1,0 +1,220 @@
+Hand-written session modelled on macOS 14 Calendar, Reminders and Contacts
+(CalendarAgent / remindd / AddressBookSourceSync): CalendarServer properties,
+PROPPATCH of colour and order, a Reminders list made with MKCALENDAR, and a
+reminder moved between lists. Not a recording: replace it with one made with
+dav_trace_dir (see docs/dav-compat.md).
+
+### well-known
+PROPFIND /.well-known/caldav
+Depth: 0
+
+--- response 301 ---
+
+### principal URL
+PROPFIND /dav/
+Depth: 0
+Content-Type: text/xml
+
+<?xml version="1.0" encoding="UTF-8"?>
+<A:propfind xmlns:A="DAV:"><A:prop><A:current-user-principal/><A:principal-URL/><A:resourcetype/></A:prop></A:propfind>
+
+--- response 207 ---
+X-Expect: <d:current-user-principal><d:href>/dav/principals/me/</d:href>
+
+### principal properties, some unknown here
+PROPFIND /dav/principals/me/
+Depth: 0
+Content-Type: text/xml
+
+<?xml version="1.0" encoding="UTF-8"?>
+<A:propfind xmlns:A="DAV:" xmlns:B="urn:ietf:params:xml:ns:caldav" xmlns:C="http://calendarserver.org/ns/"><A:prop><B:calendar-home-set/><B:calendar-user-address-set/><A:current-user-principal/><A:displayname/><C:dropbox-home-URL/><C:email-address-set/><C:notification-URL/><A:principal-collection-set/><A:principal-URL/><A:resource-id/><B:schedule-inbox-URL/><B:schedule-outbox-URL/><A:supported-report-set/></A:prop></A:propfind>
+
+--- response 207 ---
+X-Expect: <c:calendar-home-set><d:href>/dav/calendars/me/</d:href></c:calendar-home-set>
+X-Expect: <d:principal-collection-set><d:href>/dav/principals/</d:href></d:principal-collection-set>
+X-Expect: <cs:email-address-set/>
+X-Expect: HTTP/1.1 404 Not Found
+
+### make a calendar
+MKCALENDAR /dav/calendars/me/home/
+Content-Type: text/xml
+
+<?xml version="1.0" encoding="UTF-8"?>
+<B:mkcalendar xmlns:B="urn:ietf:params:xml:ns:caldav"><A:set xmlns:A="DAV:"><A:prop><D:calendar-order xmlns:D="http://apple.com/ns/ical/">1</D:calendar-order><B:supported-calendar-component-set><B:comp name="VEVENT"/></B:supported-calendar-component-set><D:calendar-color xmlns:D="http://apple.com/ns/ical/" symbolic-color="purple">#CC73E1FF</D:calendar-color><A:displayname>Home</A:displayname><B:calendar-timezone>BEGIN:VCALENDAR&#13;
+VERSION:2.0&#13;
+BEGIN:VTIMEZONE&#13;
+TZID:Europe/Brussels&#13;
+END:VTIMEZONE&#13;
+END:VCALENDAR&#13;
+</B:calendar-timezone></A:prop></A:set></B:mkcalendar>
+
+--- response 201 ---
+
+### make a Reminders list
+MKCALENDAR /dav/calendars/me/reminders/
+Content-Type: text/xml
+
+<?xml version="1.0" encoding="UTF-8"?>
+<B:mkcalendar xmlns:B="urn:ietf:params:xml:ns:caldav"><A:set xmlns:A="DAV:"><A:prop><B:supported-calendar-component-set><B:comp name="VTODO"/></B:supported-calendar-component-set><A:displayname>Reminders</A:displayname></A:prop></A:set></B:mkcalendar>
+
+--- response 201 ---
+
+### a second list
+MKCALENDAR /dav/calendars/me/groceries/
+Content-Type: text/xml
+
+<?xml version="1.0" encoding="UTF-8"?>
+<B:mkcalendar xmlns:B="urn:ietf:params:xml:ns:caldav"><A:set xmlns:A="DAV:"><A:prop><B:supported-calendar-component-set><B:comp name="VTODO"/></B:supported-calendar-component-set><A:displayname>Groceries</A:displayname></A:prop></A:set></B:mkcalendar>
+
+--- response 201 ---
+
+### home listing with CalendarServer and Apple properties
+PROPFIND /dav/calendars/me/
+Depth: 1
+Content-Type: text/xml
+
+<?xml version="1.0" encoding="UTF-8"?>
+<A:propfind xmlns:A="DAV:" xmlns:B="http://calendarserver.org/ns/" xmlns:C="urn:ietf:params:xml:ns:caldav" xmlns:D="http://apple.com/ns/ical/"><A:prop><A:add-member/><C:allowed-sharing-modes xmlns:C="http://calendarserver.org/ns/"/><D:calendar-color/><C:calendar-description/><D:calendar-order/><C:calendar-timezone/><A:current-user-privilege-set/><B:getctag/><A:displayname/><C:max-resource-size/><A:owner/><A:quota-available-bytes/><A:resourcetype/><C:supported-calendar-component-set/><A:supported-report-set/><A:sync-token/></A:prop></A:propfind>
+
+--- response 207 ---
+X-Expect: <d:href>/dav/calendars/me/home/</d:href>
+X-Expect: <d:href>/dav/calendars/me/reminders/</d:href>
+X-Expect: <ical:calendar-color>#CC73E1FF</ical:calendar-color>
+X-Expect: <ical:calendar-order>1</ical:calendar-order>
+X-Expect: <c:calendar-timezone>BEGIN:VCALENDAR
+X-Expect: <c:max-resource-size>1048576</c:max-resource-size>
+
+### reorder and recolour
+PROPPATCH /dav/calendars/me/home/
+Content-Type: text/xml
+
+<?xml version="1.0" encoding="UTF-8"?>
+<A:propertyupdate xmlns:A="DAV:"><A:set><A:prop><B:calendar-order xmlns:B="http://apple.com/ns/ical/">2</B:calendar-order><B:calendar-color xmlns:B="http://apple.com/ns/ical/" symbolic-color="custom">#1BADF8FF</B:calendar-color></A:prop></A:set></A:propertyupdate>
+
+--- response 207 ---
+X-Expect: HTTP/1.1 200 OK
+
+### an event with an alarm and attendee
+PUT /dav/calendars/me/home/3A9E5D4B-7C2F-4E1A-9B8D-6F0E1C2D3B4A.ics
+If-None-Match: *
+Content-Type: text/calendar
+
+BEGIN:VCALENDAR
+CALSCALE:GREGORIAN
+PRODID:-//Apple Inc.//macOS 14.4//EN
+VERSION:2.0
+BEGIN:VTIMEZONE
+TZID:Europe/Brussels
+BEGIN:DAYLIGHT
+DTSTART:19810329T020000
+RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU
+TZNAME:CEST
+TZOFFSETFROM:+0100
+TZOFFSETTO:+0200
+END:DAYLIGHT
+BEGIN:STANDARD
+DTSTART:19961027T030000
+RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU
+TZNAME:CET
+TZOFFSETFROM:+0200
+TZOFFSETTO:+0100
+END:STANDARD
+END:VTIMEZONE
+BEGIN:VEVENT
+CREATED:20240301T101010Z
+DTEND;TZID=Europe/Brussels:20240320T200000
+DTSTAMP:20240301T101012Z
+DTSTART;TZID=Europe/Brussels:20240320T190000
+LAST-MODIFIED:20240301T101010Z
+SEQUENCE:0
+SUMMARY:Dinner
+UID:3A9E5D4B-7C2F-4E1A-9B8D-6F0E1C2D3B4A
+X-APPLE-TRAVEL-ADVISORY-BEHAVIOR:AUTOMATIC
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Reminder
+TRIGGER:-PT30M
+UID:5B7C9D1E-alarm
+X-WR-ALARMUID:5B7C9D1E-alarm
+END:VALARM
+END:VEVENT
+END:VCALENDAR
+
+--- response 201 ---
+
+### a reminder
+PUT /dav/calendars/me/reminders/8E2F-reminder.ics
+If-None-Match: *
+Content-Type: text/calendar
+
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Apple Inc.//iOS 17.4//EN
+BEGIN:VTODO
+CREATED:20240301T101500Z
+DTSTAMP:20240301T101500Z
+LAST-MODIFIED:20240301T101500Z
+SUMMARY:Buy milk
+UID:8E2F-reminder
+X-APPLE-SORT-ORDER:731000000
+END:VTODO
+END:VCALENDAR
+
+--- response 201 ---
+
+### an event cannot go into a Reminders list
+PUT /dav/calendars/me/reminders/oops.ics
+If-None-Match: *
+Content-Type: text/calendar
+
+BEGIN:VCALENDAR
+VERSION:2.0
+BEGIN:VEVENT
+UID:oops
+DTSTART:20240301T101500Z
+END:VEVENT
+END:VCALENDAR
+
+--- response 403 ---
+X-Expect: <c:supported-calendar-component/>
+
+### move the reminder to another list
+MOVE /dav/calendars/me/reminders/8E2F-reminder.ics
+Destination: /dav/calendars/me/groceries/8E2F-reminder.ics
+Overwrite: F
+
+--- response 201 ---
+
+### sync the old list: the move shows as a deletion
+REPORT /dav/calendars/me/reminders/
+Depth: 0
+Content-Type: text/xml
+
+<?xml version="1.0" encoding="UTF-8"?>
+<A:sync-collection xmlns:A="DAV:"><A:sync-token>https://life.local/sync/EPOCH/2</A:sync-token><A:sync-level>1</A:sync-level><A:prop><A:getetag/></A:prop></A:sync-collection>
+
+--- response 207 ---
+X-Expect: <d:href>/dav/calendars/me/reminders/8E2F-reminder.ics</d:href><d:status>HTTP/1.1 404 Not Found</d:status>
+
+### sync the new list from scratch
+REPORT /dav/calendars/me/groceries/
+Depth: 0
+Content-Type: text/xml
+
+<?xml version="1.0" encoding="UTF-8"?>
+<A:sync-collection xmlns:A="DAV:"><A:sync-token/><A:sync-level>1</A:sync-level><A:prop><A:getetag/><A:getcontenttype/></A:prop></A:sync-collection>
+
+--- response 207 ---
+X-Expect: /dav/calendars/me/groceries/8E2F-reminder.ics
+X-Expect: component=vtodo
+
+### a token from before a restore is refused
+REPORT /dav/calendars/me/groceries/
+Depth: 0
+Content-Type: text/xml
+
+<?xml version="1.0" encoding="UTF-8"?>
+<A:sync-collection xmlns:A="DAV:"><A:sync-token>http://other.example/token/1</A:sync-token><A:sync-level>1</A:sync-level><A:prop><A:getetag/></A:prop></A:sync-collection>
+
+--- response 403 ---
+X-Expect: <d:valid-sync-token/>

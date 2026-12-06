@@ -388,8 +388,8 @@ func (db *DB) readTx(ctx context.Context, fn func(*sql.Tx) error) error {
 
 // PurgeStats reports what Purge removed.
 type PurgeStats struct {
-	Items, Collections, Ops int
-	Horizon                 int64
+	Items, DavObjects, Collections, Ops int
+	Horizon                             int64
 }
 
 // Purge deletes tombstones whose delete reached the server before cutoff,
@@ -406,9 +406,11 @@ func (db *DB) Purge(ctx context.Context, cutoff time.Time) (PurgeStats, error) {
 		var h sql.NullInt64
 		if err := tx.QueryRowContext(ctx, `SELECT max(rev) FROM (
 			SELECT rev FROM items WHERE deleted = 1 AND rev IN (`+old+`)
+			UNION ALL SELECT rev FROM dav_objects WHERE deleted = 1 AND rev IN (`+old+`)
 			UNION ALL SELECT rev FROM collections WHERE deleted = 1 AND rev IN (`+old+`)
-				AND id NOT IN (SELECT collection_id FROM items WHERE deleted = 0 OR rev NOT IN (`+old+`)))`,
-			at, at, at).Scan(&h); err != nil {
+				AND id NOT IN (SELECT collection_id FROM items WHERE deleted = 0 OR rev NOT IN (`+old+`))
+				AND id NOT IN (SELECT collection_id FROM dav_objects WHERE deleted = 0 OR rev NOT IN (`+old+`)))`,
+			at, at, at, at, at, at).Scan(&h); err != nil {
 			return err
 		}
 		res, err := tx.ExecContext(ctx, `DELETE FROM items WHERE deleted = 1 AND rev IN (`+old+`)`, at)
@@ -417,8 +419,14 @@ func (db *DB) Purge(ctx context.Context, cutoff time.Time) (PurgeStats, error) {
 		}
 		n, _ := res.RowsAffected()
 		s.Items = int(n)
+		res, err = tx.ExecContext(ctx, `DELETE FROM dav_objects WHERE deleted = 1 AND rev IN (`+old+`)`, at)
+		if err != nil {
+			return err
+		}
+		n, _ = res.RowsAffected()
+		s.DavObjects = int(n)
 		res, err = tx.ExecContext(ctx, `DELETE FROM collections WHERE deleted = 1 AND rev IN (`+old+`)
-			AND id NOT IN (SELECT collection_id FROM items)`, at)
+			AND id NOT IN (SELECT collection_id FROM items) AND id NOT IN (SELECT collection_id FROM dav_objects)`, at)
 		if err != nil {
 			return err
 		}

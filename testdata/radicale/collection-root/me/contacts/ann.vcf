@@ -1,0 +1,6 @@
+BEGIN:VCARD
+VERSION:3.0
+FN:Ann Lee
+N:Lee;Ann;;;
+EMAIL;TYPE=INTERNET:ann@example.com
+END:VCARD

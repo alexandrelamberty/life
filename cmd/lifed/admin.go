@@ -3,11 +3,14 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"strconv"
+	"strings"
 	"text/tabwriter"
 	"time"
 
 	"github.com/spf13/cobra"
 
+	"life/core/store"
 	"life/server/auth"
 	"life/server/config"
 )
@@ -43,7 +46,7 @@ func pairCmd(loadConfig func() (*config.Config, error)) *cobra.Command {
 func devicesCmd(loadConfig func() (*config.Config, error)) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "devices",
-		Short: "List or revoke paired devices",
+		Short: "List devices, add a DAV app password, or revoke either",
 	}
 	var asJSON bool
 	list := &cobra.Command{
@@ -70,11 +73,12 @@ func devicesCmd(loadConfig func() (*config.Config, error)) *cobra.Command {
 				return enc.Encode(ds)
 			}
 			if len(ds) == 0 {
-				fmt.Fprintln(cmd.OutOrStdout(), "No devices. Pair one with `lifed pair` and `life login`.")
+				fmt.Fprintln(cmd.OutOrStdout(), "No devices. Pair one with `lifed pair` and `life login`,\n"+
+					"or give a DAV client an app password with `lifed devices add-dav <name>`.")
 				return nil
 			}
 			w := tabwriter.NewWriter(cmd.OutOrStdout(), 0, 4, 2, ' ', 0)
-			fmt.Fprintln(w, "ID\tNAME\tPAIRED\tLAST SEEN\tCURSOR\tSTATUS")
+			fmt.Fprintln(w, "ID\tNAME\tSCOPE\tCREATED\tLAST SEEN\tCURSOR\tSTATUS")
 			for _, d := range ds {
 				seen, status := "never", "active"
 				if d.LastSeen != nil {
@@ -83,7 +87,12 @@ func devicesCmd(loadConfig func() (*config.Config, error)) *cobra.Command {
 				if d.Revoked {
 					status = "revoked"
 				}
-				fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%d\t%s\n", d.ID, d.Name, d.Created.Local().Format("2006-01-02"), seen, d.LastCursor, status)
+				cursor := strconv.FormatInt(d.LastCursor, 10)
+				if d.Scope == "dav" {
+					cursor = "-"
+				}
+				fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", d.ID, d.Name, d.Scope, d.Created.Local().Format("2006-01-02"),
+					seen, cursor, status)
 			}
 			return w.Flush()
 		},
@@ -111,6 +120,40 @@ func devicesCmd(loadConfig func() (*config.Config, error)) *cobra.Command {
 			return nil
 		},
 	}
-	cmd.AddCommand(list, revoke)
+	addDav := &cobra.Command{
+		Use:   "add-dav <name>",
+		Short: "Create an app password for a third-party CalDAV/CardDAV client",
+		Long: "Create an app password for one CalDAV/CardDAV client (DAVx5, Thunderbird, macOS).\n" +
+			"The password is shown once; revoke it with `lifed devices revoke`.",
+		Args: cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			name := strings.TrimSpace(args[0])
+			if name == "" {
+				return fmt.Errorf("name: empty")
+			}
+			cfg, err := loadConfig()
+			if err != nil {
+				return err
+			}
+			db, err := openDB(cmd.Context(), cfg)
+			if err != nil {
+				return err
+			}
+			defer db.Close()
+			pw, hash := auth.NewAppPassword()
+			var d *store.Device
+			if err := db.ServerUpdate(cmd.Context(), func(tx *store.Tx) error {
+				d, err = tx.CreateDevice(name, hash, "dav")
+				return err
+			}); err != nil {
+				return err
+			}
+			fmt.Fprintf(cmd.OutOrStdout(), "App password for %s (device %s):\n  %s\n"+
+				"It is shown only now. In the client, use the server URL https://<host>/ (or .../dav/),\n"+
+				"any user name, and this password.\n", d.Name, d.ID, pw)
+			return nil
+		},
+	}
+	cmd.AddCommand(list, addDav, revoke)
 	return cmd
 }

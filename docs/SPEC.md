@@ -20,7 +20,7 @@ Life Suite (working name) is a self-hosted, single-user system for personal data
 
 ### Goals
 
-- **G1. Replace Radicale.** Standard CalDAV/CardDAV so DAVx⁵, macOS and Thunderbird keep working.
+- **G1. Replace Radicale.** Standard CalDAV/CardDAV so DAVx⁵ and Thunderbird keep working (decision 0024).
 - **G2. Offline-first everywhere.** CLI, desktop and mobile read and write with no network; changes sync later without loss.
 - **G3. CLI first.** Every operation (CRUD, list, search) exists in the CLI before any GUI.
 - **G4. Edit in Vim.** Document items open in `$EDITOR` as Markdown + YAML frontmatter and are parsed back on save.
@@ -70,8 +70,8 @@ These decisions are fixed for v1; changing one means revisiting most of this spe
 
 ```text
 +---------------- Your devices (offline-first) -----------------+   +-- Third-party DAV apps --+
-|  CLI `life`        Desktop (Wails)      Android (Wails)       |   | DAVx5, macOS, Thunderbird,|
-|  SQLite + outbox   SQLite + outbox      SQLite + outbox       |   | jtx Board                |
+|  CLI `life`        Desktop (Wails)      Android (Wails)       |   | DAVx5 (Android),         |
+|  SQLite + outbox   SQLite + outbox      SQLite + outbox       |   | Thunderbird              |
 |  shared core/ (Go): model, merge, sync, iCal, search          |   +------------+-------------+
 +------------------------------+-------------------------------+                |
                                | HTTPS, device token                            | HTTPS, app passwords
@@ -101,8 +101,8 @@ One Go module in a monorepo, three binaries (`life`, `lifed`, desktop app) plus 
 | Language | Go (latest stable) | One language for server, CLI and app back ends |
 | Database | SQLite via `modernc.org/sqlite` | Server and clients; WAL mode; FTS5 for search |
 | Migrations | Embedded SQL files + own small runner in `core/store` | Same runner on server and clients; version in `PRAGMA user_version`, role in `PRAGMA application_id` (decision 0001) |
-| DAV server | `github.com/emersion/go-webdav` (`caldav`, `carddav`) | Check `sync-collection` and recurrence filtering coverage early; extend where missing |
-| iCalendar / vCard | `emersion/go-ical`, `emersion/go-vcard` | Recurrence: `teambition/rrule-go` |
+| DAV server | Own handler in `server/dav` | go-webdav was checked and rejected: it re-encodes objects and lacks sync-collection and PROPPATCH (decision 0021) |
+| iCalendar / vCard | `emersion/go-ical`, `emersion/go-vcard` | Parsing only, never to re-serialise (D2). Recurrence: `teambition/rrule-go`, wrapped in `core/ical` |
 | HTTP | `net/http` + `chi` (or stdlib mux) | JSON API, DAV mounted under `/dav/` |
 | CLI | `spf13/cobra` | Optional TUI later with `charmbracelet/bubbletea` |
 | Markdown | `yuin/goldmark` (Go) and a JS renderer in the frontend | Frontmatter with `gopkg.in/yaml.v3` |
@@ -123,7 +123,7 @@ life/
 │  ├─ doc/               # frontmatter render/parse, validation
 │  ├─ items/             # item service used by CLI and app (decision 0011)
 │  ├─ editflow/          # edit buffers, editor launch, recover (decision 0011)
-│  ├─ ical/              # iCalendar/vCard helpers, index extraction, recurrence expansion
+│  ├─ ical/              # iCalendar/vCard parsing, zones, recurrence expansion, query filters, index extraction
 │  ├─ merge/             # field merge, diff3, iCal property merge
 │  ├─ sync/              # client sync engine: outbox, pull/push, resync, lock, keyring
 │  ├─ syncapi/           # wire types of /api/v1, shared by server and client (decision 0013)
@@ -133,9 +133,9 @@ life/
 ├─ server/               # lifed: API, DAV, auth, change log
 │  ├─ api/               # /api/v1/*
 │  ├─ auth/              # device tokens, pairing codes, auth rate limiter
-│  ├─ dav/               # go-webdav backends over store
+│  ├─ dav/               # CalDAV/CardDAV handler over store (decision 0021)
 │  ├─ config/            # lifed.toml + LIFED_* environment
-│  └─ importers/radicale/
+│  └─ importers/radicale/ # `lifed import radicale` (decision 0023)
 ├─ cmd/
 │  ├─ life/              # CLI
 │  └─ lifed/             # server binary
@@ -220,7 +220,7 @@ CREATE TABLE collections (
   slug          TEXT NOT NULL,             -- URL segment under /dav/<kind>s/me/
   display_name  TEXT NOT NULL,
   description   TEXT,
-  color         TEXT,                      -- #RRGGBB
+  color         TEXT,                      -- #RRGGBB or #RRGGBBAA (decision 0022)
   components    TEXT,                      -- JSON: ["VEVENT","VTODO","VJOURNAL"] for calendars
   props         TEXT NOT NULL DEFAULT '{}',-- other DAV properties, kept verbatim
   created       TEXT NOT NULL,
@@ -262,7 +262,7 @@ CREATE TABLE dav_objects (
   summary       TEXT,                      -- SUMMARY or FN
   dtstart_utc   TEXT, dtend_utc TEXT, all_day INTEGER,
   has_rrule     INTEGER NOT NULL DEFAULT 0,
-  rrule_until_utc TEXT,                    -- NULL = infinite
+  rrule_until_utc TEXT,                    -- end of last instance; NULL = infinite or > 50,000 (decision 0022)
   due_utc       TEXT, status TEXT, priority INTEGER, completed_utc TEXT,
   categories    TEXT NOT NULL DEFAULT '[]',
   emails        TEXT, phones TEXT,         -- contacts, JSON arrays
@@ -368,7 +368,7 @@ The outbox holds the **whole object** after each change (several changes to one 
 
 ## 7. CalDAV/CardDAV server
 
-`lifed` must be a drop-in replacement for Radicale for DAVx⁵, macOS, Thunderbird and jtx Board (iOS is not a target, decision 0020). It implements RFC 4791 (CalDAV), RFC 6352 (CardDAV) and RFC 6578 (sync-collection) on top of the database, using `go-webdav` backends where they fit.
+`lifed` must be a drop-in replacement for Radicale for DAVx⁵ and Thunderbird (decision 0024; iOS is not a target, decision 0020). Other standard clients (macOS, jtx Board) are expected to work but are not tested. It implements RFC 4791 (CalDAV), RFC 6352 (CardDAV) and RFC 6578 (sync-collection) on top of the database, with its own handler in `server/dav` (decision 0021). What it leaves out (`expand`, partial `calendar-data`, `THISANDFUTURE`, VALARM time ranges) is listed in decision 0022.
 
 ### URL layout
 
@@ -385,11 +385,11 @@ The outbox holds the **whole object** after each change (several changes to one 
 
 | Method / report | Required behaviour |
 | --- | --- |
-| `OPTIONS` | `DAV: 1, 3, calendar-access, addressbook` |
-| `PROPFIND` (Depth 0/1) | Principal, home sets, collections, resources |
+| `OPTIONS` | `DAV: 1, 3, extended-mkcol, calendar-access, addressbook` |
+| `PROPFIND` (Depth 0/1; infinity is answered as 1) | Principal, home sets, collections, resources |
 | `PROPPATCH` | `displayname`, calendar color (Apple namespace), description; unknown props stored in `collections.props` |
 | `MKCALENDAR`, extended `MKCOL` | Create calendars and address books |
-| `GET` / `PUT` / `DELETE` | Honour `If-Match` and `If-None-Match: *`; return `ETag` |
+| `GET` / `PUT` / `DELETE` / `MOVE` | Honour `If-Match` and `If-None-Match`; return `ETag`; `MOVE` within one collection or between collections of the same kind |
 | `REPORT calendar-query` | Component, property and `time-range` filters, with recurrence expansion |
 | `REPORT calendar-multiget`, `addressbook-multiget` | Batch fetch by href |
 | `REPORT addressbook-query` | Text match on FN, EMAIL, TEL |
@@ -401,6 +401,7 @@ At minimum: `resourcetype`, `displayname`, `current-user-principal`, `current-us
 
 - `sync-token` = `https://life.local/sync/<epoch>/<rev>`, where `rev` is the collection's latest change. An unknown or purged token returns `403` with `DAV:valid-sync-token`, forcing a full resync.
 - `getctag` = the same `rev` as a string.
+- Dead properties set with `PROPPATCH` are kept in `collections.props` as `{namespace}name` → XML fragment (decision 0022).
 
 ### Write rules
 
@@ -414,7 +415,7 @@ At minimum: `resourcetype`, `displayname`, `current-user-principal`, `current-us
 
 This is the riskiest server component. Approach for v1:
 
-1. Coarse SQL filter on index columns: `dtstart_utc < :end AND (dtend_utc > :start OR has_rrule = 1 AND (rrule_until_utc IS NULL OR rrule_until_utc > :start))`.
+1. Coarse SQL filter on index columns, which are conservative bounds (floating times widened by 14 hours; decision 0022): `(dtstart_utc IS NULL OR dtstart_utc <= :end) AND (dtend_utc IS NULL OR dtend_utc >= :start OR (has_rrule = 1 AND (rrule_until_utc IS NULL OR rrule_until_utc >= :start)))`.
 2. Exact check in Go: expand `RRULE`/`RDATE`/`EXDATE`, apply `RECURRENCE-ID` overrides, resolve `VTIMEZONE` or IANA `TZID`, then test overlap following RFC 4791 §9.9 (including the VTODO rules).
 3. If profiling shows a need, add a materialized `occurrences` table for a rolling window (for example two years back, five forward).
 
@@ -422,14 +423,13 @@ The same expansion code in `core/ical` powers offline agenda views on every clie
 
 ### Authentication
 
-HTTP Basic over TLS with **per-device app passwords** (`devices.scope = 'dav'`). Each phone or client gets its own password, which can be revoked on its own.
+HTTP Basic over TLS with **per-device app passwords** (`devices.scope = 'dav'`). Each phone or client gets its own password, which can be revoked on its own. `lifed devices add-dav <name>` creates one and prints it once; the Basic user name is ignored (decision 0022).
 
 ### Compatibility matrix (must pass before Radicale is switched off)
 
 | Client | Events | Tasks | Journal | Contacts |
 | --- | --- | --- | --- | --- |
-| DAVx⁵ + Android calendar / jtx Board | required | required (jtx / Tasks.org) | required (jtx) | required |
-| macOS Calendar / Reminders / Contacts | required | required (Reminders) | n/a | required |
+| DAVx⁵ + Android calendar, contacts, Tasks.org | required | required (Tasks.org) | server-side only (curl, automated tests) | required |
 | Thunderbird | required | required | n/a | required |
 | `life` CLI (via `/api/sync`) | required | required | required | required |
 
@@ -884,7 +884,7 @@ A restore drill (restore to a scratch machine, run `check`, sync a test client) 
 
 Migration reads Radicale's file storage directly, runs both servers side by side, and switches off Radicale only after the compatibility matrix passes and a few weeks of daily use.
 
-### Importer: `lifed admin import radicale <collection-root>/<user>`
+### Importer: `lifed import radicale <collection-root>/<user>`
 
 Radicale stores one folder per collection, one `.ics` or `.vcf` file per object, and a `.Radicale.props` JSON file per collection. Verify these details against your own instance before writing the importer.
 
@@ -902,10 +902,10 @@ Radicale stores one folder per collection, one `.ics` or `.vcf` file per object,
 
 Rules:
 
-- Each object is validated. Invalid files are reported and copied to `import-rejects/`, never silently dropped.
+- Each object is validated. Invalid files are reported and copied with their reason to `<data_dir>/import-rejects/<time>/`, never silently dropped.
 - One `changes` row per object, so every client receives it on first sync.
-- The importer is idempotent: running it again skips objects whose `raw` is identical and reports differences.
-- `--dry-run` prints counts per collection and any rejects.
+- The importer is idempotent: running it again skips objects whose `raw` is identical, replaces and lists those whose `raw` differs, and lists (never deletes) objects missing from Radicale. One transaction for the whole import (decision 0023).
+- `--dry-run` prints counts per collection and any rejects, and writes nothing.
 
 ### Cut-over plan
 
@@ -926,13 +926,13 @@ The riskiest code (merging, recurrence, sync, DAV compatibility) gets the heavie
 | Merge | Field merge, set merge, diff3, iCalendar property merge | Table-driven cases + Go fuzzing; invariants: no data lost, deterministic result |
 | Recurrence | RRULE expansion, EXDATE, overrides, time zones, DST changes, all-day events | Corpus of real `.ics` files (including your Radicale export) with expected occurrences |
 | Sync | Outbox, stale pushes, idempotent replay, epoch change, tombstone expiry | Scenario tests and a simulation in `internal/synctest`: 1 real server + N clients in one process doing random offline edits, with lost requests and lost answers; after every sync no pending edit may be lost, and at the end all clients must converge. Seeded; a failure prints its seed |
-| DAV protocol | Methods, reports, preconditions | HTTP-level tests with recorded requests from DAVx⁵, macOS and Thunderbird; optionally the CalDAVTester suite |
+| DAV protocol | Methods, reports, preconditions | HTTP-level tests with recorded requests from DAVx⁵ and Thunderbird; `scripts/dav-smoke.sh` against a running server; optionally the CalDAVTester suite |
 | DAV clients | Real clients against a test server | Manual checklist per release (compatibility matrix, section 7) |
 | CLI | Commands, exit codes, `--json` output, editor flow | Integration tests with `LIFE_DB` temp dirs and a fake `$EDITOR` script |
 | GUI | Critical paths | Wails end-to-end tests on desktop; manual checklist on mobile |
 | Migration | Radicale import | Fixture folder copied from a real Radicale instance (anonymised) |
 
-**CI:** Forgejo Actions (`.forgejo/workflows/ci.yml`). `go test ./...` with `-race` on linux/amd64; for linux/amd64, linux/arm64, darwin/arm64 and windows/amd64 with `CGO_ENABLED=0`: `go vet`, link every test binary (`go test -exec true`) and build the CLI and server, on every commit. Fuzzing on a schedule (from M2): `.forgejo/workflows/nightly.yml` fuzzes `core/merge` and runs the sync simulation at full size (5 clients × 10,000 operations). A GitHub Actions workflow (`.github/workflows/ci.yml`, used when the repository is mirrored to GitHub) runs `go test -race ./...` natively on all four targets (decision 0006).
+**CI:** Forgejo Actions (`.forgejo/workflows/ci.yml`). `go test ./...` with `-race` on linux/amd64; for linux/amd64, linux/arm64, darwin/arm64 and windows/amd64 with `CGO_ENABLED=0`: `go vet`, link every test binary (`go test -exec true`) and build the CLI and server, on every commit. Fuzzing on a schedule (from M2): `.forgejo/workflows/nightly.yml` fuzzes `core/merge` and the `core/ical` parser and runs the sync simulation at full size (5 clients × 10,000 operations). A GitHub Actions workflow (`.github/workflows/ci.yml`, used when the repository is mirrored to GitHub) runs `go test -race ./...` natively on all four targets (decision 0006).
 
 ## 17. Roadmap
 
@@ -945,7 +945,7 @@ Seven milestones, each ending in something used every day. No dates yet: each mi
 3. **M2 — Server and item sync.** `lifed` with pairing, `/api/v1/sync`, outbox, merges, conflict copies. **Mobile spike:** minimal Wails app with SQLite and one sync call on Android.
    - Done when: two machines edit the same items offline and converge; the sync simulation test passes with 5 clients × 10,000 random operations; the mobile spike result is written down (go / fallback).
 4. **M3 — DAV in the server.** DAV objects in `core`, index extraction, recurrence expansion, CalDAV/CardDAV endpoints, Radicale importer.
-   - Done when: a full copy of your Radicale data imports with zero rejects (or explained ones); DAVx⁵, macOS and Thunderbird pass the compatibility matrix against a test server.
+   - Done when: a full copy of your Radicale data imports with zero rejects (or explained ones); DAVx⁵ and Thunderbird pass the compatibility matrix against a test server (decision 0024).
 5. **M4 — CLI for calendar, tasks, journal, contacts and the cut-over.** Agenda, tasks, journal, contacts commands offline; DAV objects through `/api/sync`; production deployment and backups.
    - Done when: restore drill passes; Radicale is frozen and all devices use `lifed`; four weeks without data loss.
 6. **M5 — Desktop app.** Wails desktop with all screens in section 12, quick capture, external-editor integration.
@@ -973,7 +973,7 @@ Section 2 (Key decisions) applies to every milestone. The table lists what else 
 
 - [ ] Final name for the suite, the CLI (`life`?) and the server (`lifed`?).
 - [ ] Frontend framework: Svelte or Vue (decide at the start of M5).
-- [ ] Does `go-webdav`'s server cover `sync-collection` and time-range filtering with recurrence, or do we write those parts ourselves? (Spike at the start of M3.)
+- [x] Does `go-webdav`'s server cover `sync-collection` and time-range filtering with recurrence? **No**: lifed has its own DAV handler (decision 0021).
 - [ ] Should journal entries also be creatable as Markdown items for clients that ignore VJOURNAL, or stay CalDAV-only as decided in D9?
 - [ ] Do memos need a `due` date at all, or should anything with a date be a task?
 - [ ] Article content: store fetched page text in the body, or only notes plus the URL?

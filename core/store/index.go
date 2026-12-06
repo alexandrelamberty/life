@@ -86,7 +86,8 @@ func (db *DB) CheckIndex(ctx context.Context) (IndexStats, error) {
 		(SELECT count(*) FROM search_fts),
 		(SELECT count(*) FROM items WHERE deleted = 0 AND id NOT IN (SELECT ref FROM search_fts)),
 		(SELECT count(*) FROM links),
-		(SELECT count(*) FROM links WHERE src_id NOT IN (SELECT id FROM items WHERE deleted = 0))`).
+		(SELECT count(*) FROM links WHERE src_id NOT IN (SELECT id FROM items WHERE deleted = 0)
+			AND src_id NOT IN (SELECT id FROM dav_objects WHERE deleted = 0))`).
 		Scan(&s.Items, &s.SearchRows, &s.MissingSearch, &s.Links, &s.StaleLinks)
 	return s, err
 }

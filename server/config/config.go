@@ -49,6 +49,10 @@ type Config struct {
 	Limits        Limits    `toml:"limits"`
 	MetricsListen string    `toml:"metrics_listen"` // "" = no /metrics
 	LogLevel      string    `toml:"log_level"`      // debug, info, warn, error
+	// DavTraceDir, when set, receives one file per /dav request and its
+	// response, without credentials: for debugging a DAV client and
+	// recording test fixtures. Off by default; it stores calendar data.
+	DavTraceDir string `toml:"dav_trace_dir"`
 }
 
 // TLS is always on (section 14). Mode "off" means a reverse proxy on the same
@@ -140,6 +144,7 @@ func envBindings(c *Config) map[string]any {
 		"LIFED_LIMITS_BLOB_BYTES":        &c.Limits.BlobBytes,
 		"LIFED_METRICS_LISTEN":           &c.MetricsListen,
 		"LIFED_LOG_LEVEL":                &c.LogLevel,
+		"LIFED_DAV_TRACE_DIR":            &c.DavTraceDir,
 	}
 }
 
@@ -193,6 +198,12 @@ func (c *Config) Validate() error {
 		}
 	default:
 		return invalid("tls.mode", "%q: want off or files", c.TLS.Mode)
+	}
+	if c.DavTraceDir != "" && !filepath.IsAbs(c.DavTraceDir) {
+		return invalid("dav_trace_dir", "%q: want an absolute path", c.DavTraceDir)
+	}
+	if c.Limits.DavObjectBytes > model.MaxDavObjectSize {
+		return invalid("limits.dav_object_bytes", "%d: at most %d", c.Limits.DavObjectBytes, model.MaxDavObjectSize)
 	}
 	if c.Retention.TombstoneDays < 1 {
 		return invalid("retention.tombstone_days", "%d: want at least 1", c.Retention.TombstoneDays)

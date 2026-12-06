@@ -112,3 +112,22 @@ func jsonText(v any) (string, error) {
 	b, err := json.Marshal(v)
 	return string(b), err
 }
+
+// Savepoint runs fn inside a SQL savepoint: when fn fails, only its writes
+// are undone and the transaction goes on. The Radicale importer uses it to
+// reject one object without losing the others.
+func (t *Tx) Savepoint(fn func() error) error {
+	if err := t.exec(`SAVEPOINT sp`); err != nil {
+		return err
+	}
+	if err := fn(); err != nil {
+		if rerr := t.exec(`ROLLBACK TO sp`); rerr != nil {
+			return rerr
+		}
+		if rerr := t.exec(`RELEASE sp`); rerr != nil {
+			return rerr
+		}
+		return err
+	}
+	return t.exec(`RELEASE sp`)
+}

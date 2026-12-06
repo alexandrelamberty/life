@@ -39,7 +39,9 @@ type Collection struct {
 	Deleted     bool              `json:"deleted,omitempty"`
 }
 
-var colorRe = regexp.MustCompile(`^#[0-9A-Fa-f]{6}$`)
+// colorRe accepts #RRGGBB and #RRGGBBAA: DAV clients (DAVx5, Apple) send
+// the alpha form, and get back what they set (decision 0022).
+var colorRe = regexp.MustCompile(`^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$`)
 
 // ValidateSlug checks that s can be used as a single URL path segment.
 func ValidateSlug(s string) error {
@@ -73,7 +75,7 @@ func (c *Collection) Validate() error {
 		return invalid("display_name", "empty")
 	}
 	if c.Color != "" && !colorRe.MatchString(c.Color) {
-		return invalid("color", "%q: want #RRGGBB", c.Color)
+		return invalid("color", "%q: want #RRGGBB or #RRGGBBAA", c.Color)
 	}
 	if c.Kind != KindCalendar {
 		if len(c.Components) > 0 {

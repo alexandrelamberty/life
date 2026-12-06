@@ -13,10 +13,11 @@ tasks:
       - LIFE_SIM_FULL=1 go test ./internal/synctest -run TestSimulation -count=1 -v -timeout 3h
 
   fuzz:
-    desc: Fuzz the merge code (FUZZTIME=1m per target by default)
+    desc: Fuzz the merge code and the iCalendar parser (FUZZTIME=1m per target by default)
     cmds:
       - go test ./core/merge -run '^$' -fuzz '^FuzzLCSMatch$' -fuzztime {{.FUZZTIME | default "1m"}}
       - go test ./core/merge -run '^$' -fuzz '^FuzzText$' -fuzztime {{.FUZZTIME | default "1m"}}
+      - go test ./core/ical -run '^$' -fuzz '^FuzzParse$' -fuzztime {{.FUZZTIME | default "1m"}}
 
   fmt:
     desc: Check formatting

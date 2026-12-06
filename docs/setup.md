@@ -74,6 +74,54 @@ key_file  = "/etc/lifed/host.key"
 is always required. See [configuration.md](configuration.md) for every key and
 environment variable.
 
+**Behind a proxy on another machine** (for example Traefik in front of a
+container): the proxy cannot reach a loopback address, so `lifed` serves TLS
+itself and the proxy forwards to it over HTTPS. A self-signed certificate is
+enough for that hop:
+
+```sh
+openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes \
+  -keyout /etc/lifed/lifed.key -out /etc/lifed/lifed.crt -days 365 \
+  -subj /CN=lifed -addext "subjectAltName=IP:<lifed-ip>"
+```
+
+```toml
+listen = "0.0.0.0:8443"
+
+[tls]
+mode      = "files"
+cert_file = "/etc/lifed/lifed.crt"
+key_file  = "/etc/lifed/lifed.key"
+```
+
+A Traefik route for it (file provider):
+
+```yaml
+http:
+  routers:
+    lifed:
+      rule: "Host(`lifed.example.org`)"
+      entryPoints: [websecure]
+      service: lifed
+      tls:
+        certResolver: <your-resolver>
+  services:
+    lifed:
+      loadBalancer:
+        serversTransport: lifed-tls
+        servers:
+          - url: "https://<lifed-ip>:8443"
+  serversTransports:
+    lifed-tls:
+      rootCAs: [/etc/traefik/lifed.crt]   # or insecureSkipVerify: true
+```
+
+Give the route no login middleware (forward-auth and the like): DAV clients
+cannot log in through a web page. Behind a proxy, `lifed` sees every request
+coming from the proxy's address, so the limit of 10 failed logins a minute
+applies to all clients together (*later*: reading the client address from the
+proxy).
+
 ### Create the database
 
 ```sh
@@ -91,6 +139,7 @@ The data directory then holds:
 | --- | --- |
 | `lifed.db` (+ `-wal`, `-shm`) | The SQLite database, in WAL mode |
 | `blobs/` | Attachment files (*later*) |
+| `import-rejects/` | Files `lifed import radicale` could not import, with their reasons |
 
 ### Run
 
@@ -99,7 +148,8 @@ sudo -u lifed lifed serve
 # {"time":"…","level":"INFO","msg":"listening","addr":"127.0.0.1:5232","tls":"off","epoch":"01…",…}
 ```
 
-`serve` logs JSON lines to stderr (one per request, at `log_level`), stops cleanly
+`serve` answers the sync API under `/api/` and CalDAV/CardDAV under `/dav/` (see
+*Calendars and contacts over DAV* below). It logs JSON lines to stderr (one per request, at `log_level`), stops cleanly
 on Ctrl-C or SIGTERM, and removes deleted items older than
 `retention.tombstone_days` at start and then daily. Clients reach it over HTTPS
 only (see *Configure*).
@@ -124,13 +174,100 @@ server may keep running while you pair.
 | Command | Does |
 | --- | --- |
 | `lifed pair` | Print a one-time pairing code, valid for 10 minutes |
-| `lifed devices list [--json]` | Paired devices: ID, name, when paired, last seen, last cursor, active or revoked |
-| `lifed devices revoke <id>` | Revoke a device (ID or a unique prefix); its token stops working at once |
+| `lifed devices list [--json]` | Paired devices and DAV app passwords: ID, name, scope (`app` or `dav`), when added, last seen, last cursor (`-` for DAV), active or revoked |
+| `lifed devices add-dav <name>` | Create an app password for a CalDAV/CardDAV client and print it once |
+| `lifed devices revoke <id>` | Revoke a device or app password (ID or a unique prefix); it stops working at once |
+| `lifed import radicale <dir> [--dry-run] [--json]` | Import a Radicale user's calendars and address books |
 | `lifed migrate` | Create or upgrade the database, then exit |
 | `lifed serve` | Run the server |
 | `lifed version` | Print the version |
 
 All commands take `--config <file>` (see [configuration.md](configuration.md)).
+
+### Calendars and contacts over DAV
+
+`lifed serve` is a CalDAV and CardDAV server for third-party clients (DAVx⁵,
+Thunderbird). Each client
+gets its own app password:
+
+```sh
+sudo -u lifed lifed devices add-dav phone
+# App password for phone (device 01…):
+#   kqnbp3-f5gbgn-t284c3-sjrdza
+# It is shown only now. In the client, use the server URL https://<host>/ (or .../dav/),
+# any user name, and this password.
+```
+
+`lifed devices list` shows it with scope `dav`, and `lifed devices revoke <id>`
+revokes it. The user name is ignored; any value works.
+
+| Client | Account settings |
+| --- | --- |
+| DAVx⁵ (Android; Tasks.org for tasks) | *Login with URL and user name*: `https://<host>/`; contact groups: the same method as your existing account; *per-contact categories* if your contacts carry `CATEGORIES` |
+| Thunderbird | Calendars: *New calendar → On the network*, location `https://<host>/`. Contacts are added separately: *Address Book → New Address Book → Add CardDAV Address Book*, same URL. The user name may not be empty |
+
+These are the clients that are tested ([decision 0024](decisions/0024-dav-client-matrix.md)).
+Other standard CalDAV/CardDAV clients (macOS Calendar and Contacts, jtx Board)
+should work but are not tested.
+
+The URLs under `/dav/`:
+
+| Path | What |
+| --- | --- |
+| `/.well-known/caldav`, `/.well-known/carddav` | Redirect to `/dav/` |
+| `/dav/principals/me/` | The one user |
+| `/dav/calendars/me/<slug>/` | A calendar, task list or journal |
+| `/dav/addressbooks/me/<slug>/` | An address book |
+
+Clients can create, rename and colour calendars and address books, and create,
+change, move and delete events, tasks, journal entries and contacts. Objects
+are stored exactly as the client sent them. Time-range queries handle
+recurrence, exceptions and time zones; `sync-collection` gives clients
+incremental sync. Not supported: server-side expansion of recurrences
+(`expand`; clients get the full object), and time ranges on alarms
+([decision 0022](decisions/0022-dav-in-m3.md)).
+
+Calendars and contacts do not reach `life` yet: `/api/sync` carries them from
+M4 on.
+
+### Import from Radicale
+
+`lifed import radicale` reads Radicale's file storage for one user (the folder
+`collection-root/<user>`) and imports every calendar and address book. Stop
+Radicale or use a copy of its folder, so files do not change during the import.
+`lifed serve` may keep running.
+
+```sh
+sudo -u lifed lifed import radicale /var/lib/radicale/collections/collection-root/me --dry-run
+# (output for the test fixture testdata/radicale/collection-root/me)
+# Dry run: nothing was written.
+# skipped README: a file outside any collection
+# addressbook contacts: created; 2 added, 0 updated, 0 unchanged, 0 rejected
+# calendar jtx: created; 1 added, 0 updated, 0 unchanged, 0 rejected
+# notes/: skipped: no calendar or address book tag in .Radicale.props (1 files)
+# calendar personal: created; 3 added, 0 updated, 0 unchanged, 3 rejected
+#   REJECTED broken.ics: invalid object: VEVENT DTSTART: invalid DATE-TIME "2024-03-12"
+#   REJECTED event2.ics: its UID is already used by event.ics in this collection
+#   REJECTED journal.ics: component not allowed: the calendar takes VEVENT, VTODO (C:supported-calendar-component-set)
+# Total: 6 added, 0 updated, 0 unchanged, 3 rejected.
+```
+
+Without `--dry-run` it writes the same, in one transaction, and copies every
+rejected file with a `.reason.txt` next to it to
+`<data_dir>/import-rejects/<time>/<collection>/`. Folder and file names become
+the URL segments, so clients keep their paths.
+
+Running it again is safe:
+
+- an object whose text is unchanged is left alone;
+- one whose text changed in Radicale is replaced and listed as
+  `updated <file> (differed from lifed)`;
+- one that is in lifed but no longer in Radicale is listed as `only in lifed`
+  and kept.
+
+Folders without a calendar or address book tag, nested folders and hidden
+files are listed as skipped. The command exits with 0 even when objects are
+rejected; read the report. `--json` prints the report as JSON.
 
 ## CLI (`life`)
 

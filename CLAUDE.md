@@ -9,8 +9,8 @@ The decisions D1–D11 in section 2 are fixed: ask before deviating from them.
 
 ## Current milestone
 
-M3 — DAV in the server (sections 5, 6, 7, 15).
-M2 is done. M1 is built and in its two-week daily-use check.
+M4 — CLI for calendar, tasks, journal and contacts; cut-over (sections 7, 8, 10, 11, 14, 15).
+M3 and M2 are done. M1 is built and in its two-week daily-use check.
 
 ## Rules
 

@@ -26,6 +26,9 @@ type Options struct {
 	Version       string       // reported by /health
 	ItemBodyBytes int          // limit per item body (lifed.toml limits.item_body_bytes)
 	Log           *slog.Logger // nil = discard
+	// Limiter counts failed authentications per IP; share it with /dav so
+	// both count together. nil = a new one (10 per minute).
+	Limiter *auth.Limiter
 }
 
 // Server is the /api/v1 handler.
@@ -49,7 +52,11 @@ func New(db *store.DB, opts Options) *Server {
 	if log == nil {
 		log = slog.New(slog.NewTextHandler(io.Discard, nil))
 	}
-	s := &Server{db: db, opts: opts, log: log, limiter: auth.NewLimiter(10, time.Minute), mux: http.NewServeMux()}
+	lim := opts.Limiter
+	if lim == nil {
+		lim = auth.NewLimiter(10, time.Minute)
+	}
+	s := &Server{db: db, opts: opts, log: log, limiter: lim, mux: http.NewServeMux()}
 	s.mux.HandleFunc("GET "+syncapi.PathHealth, s.health)
 	s.mux.Handle("POST "+syncapi.PathPair, s.protocol(http.HandlerFunc(s.pair)))
 	s.mux.Handle("GET "+syncapi.PathPull, s.protocol(s.authed(s.pull)))

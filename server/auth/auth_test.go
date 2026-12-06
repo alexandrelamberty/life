@@ -2,6 +2,7 @@ package auth
 
 import (
 	"regexp"
+	"strings"
 	"testing"
 	"time"
 )
@@ -61,5 +62,19 @@ func TestLimiter(t *testing.T) {
 	now = now.Add(time.Minute)
 	if l.Blocked("ip") {
 		t.Error("still blocked after the window")
+	}
+}
+
+func TestAppPassword(t *testing.T) {
+	pw, hash := NewAppPassword()
+	if len(pw) != 27 || strings.Count(pw, "-") != 3 || pw != strings.ToLower(pw) {
+		t.Fatalf("password %q", pw)
+	}
+	typed := strings.ToUpper(strings.ReplaceAll(pw, "-", " "))
+	if HashAppPassword(typed) != hash || HashAppPassword(pw) != hash {
+		t.Error("typed forms do not hash alike")
+	}
+	if other, _ := NewAppPassword(); other == pw {
+		t.Error("two equal passwords")
 	}
 }

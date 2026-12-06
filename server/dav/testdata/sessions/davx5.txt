@@ -1,0 +1,257 @@
+Hand-written session modelled on DAVx5 4.x (with jtx Board and Tasks.org):
+service discovery, collection listing, sync-collection, writes with
+preconditions. Not a recording: replace it with one made with dav_trace_dir
+(see docs/dav-compat.md) during the compatibility check.
+
+### discovery via well-known
+PROPFIND /.well-known/caldav
+Depth: 0
+
+--- response 301 ---
+
+### current-user-principal at the context path
+PROPFIND /dav/
+Depth: 0
+Content-Type: application/xml; charset=utf-8
+
+<?xml version='1.0' encoding='UTF-8' ?><propfind xmlns="DAV:"><prop><current-user-principal /></prop></propfind>
+
+--- response 207 ---
+X-Expect: <d:current-user-principal><d:href>/dav/principals/me/</d:href></d:current-user-principal>
+
+### home sets
+PROPFIND /dav/principals/me/
+Depth: 0
+Content-Type: application/xml; charset=utf-8
+
+<?xml version='1.0' encoding='UTF-8' ?><propfind xmlns="DAV:" xmlns:CAL="urn:ietf:params:xml:ns:caldav" xmlns:CARD="urn:ietf:params:xml:ns:carddav"><prop><CAL:calendar-home-set /><CARD:addressbook-home-set /><CAL:calendar-user-address-set /><displayname /></prop></propfind>
+
+--- response 207 ---
+X-Expect: <c:calendar-home-set><d:href>/dav/calendars/me/</d:href></c:calendar-home-set>
+X-Expect: <card:addressbook-home-set><d:href>/dav/addressbooks/me/</d:href></card:addressbook-home-set>
+
+### create a calendar for events, tasks and journals
+MKCALENDAR /dav/calendars/me/personal/
+Content-Type: application/xml; charset=utf-8
+
+<?xml version='1.0' encoding='UTF-8' ?><CAL:mkcalendar xmlns="DAV:" xmlns:CAL="urn:ietf:params:xml:ns:caldav" xmlns:ICAL="http://apple.com/ns/ical/"><set><prop><displayname>Personal</displayname><ICAL:calendar-color>#4CAF50FF</ICAL:calendar-color><CAL:supported-calendar-component-set><CAL:comp name="VEVENT"/><CAL:comp name="VTODO"/><CAL:comp name="VJOURNAL"/></CAL:supported-calendar-component-set></prop></set></CAL:mkcalendar>
+
+--- response 201 ---
+
+### list calendars
+PROPFIND /dav/calendars/me/
+Depth: 1
+Content-Type: application/xml; charset=utf-8
+
+<?xml version='1.0' encoding='UTF-8' ?><propfind xmlns="DAV:" xmlns:CAL="urn:ietf:params:xml:ns:caldav" xmlns:CS="http://calendarserver.org/ns/" xmlns:ICAL="http://apple.com/ns/ical/"><prop><resourcetype /><displayname /><owner /><current-user-privilege-set /><ICAL:calendar-color /><CAL:calendar-description /><CAL:calendar-timezone /><CAL:supported-calendar-component-set /><CS:source /></prop></propfind>
+
+--- response 207 ---
+X-Expect: <d:href>/dav/calendars/me/personal/</d:href>
+X-Expect: <ical:calendar-color>#4CAF50FF</ical:calendar-color>
+X-Expect: <c:comp name="VJOURNAL"/>
+X-Expect: <d:privilege><d:write/></d:privilege>
+
+### collection state before sync
+PROPFIND /dav/calendars/me/personal/
+Depth: 0
+Content-Type: application/xml; charset=utf-8
+
+<?xml version='1.0' encoding='UTF-8' ?><propfind xmlns="DAV:" xmlns:CS="http://calendarserver.org/ns/"><prop><CS:getctag /><sync-token /><supported-report-set /></prop></propfind>
+
+--- response 207 ---
+X-Expect: <cs:getctag>1</cs:getctag>
+X-Expect: <d:sync-token>https://life.local/sync/
+X-Expect: <d:report><d:sync-collection/></d:report>
+
+### initial sync
+REPORT /dav/calendars/me/personal/
+Depth: 0
+Content-Type: application/xml; charset=utf-8
+
+<?xml version='1.0' encoding='UTF-8' ?><sync-collection xmlns="DAV:"><sync-token /><sync-level>1</sync-level><prop><getetag /></prop></sync-collection>
+
+--- response 207 ---
+X-Expect: <d:sync-token>https://life.local/sync/
+
+### upload an event
+PUT /dav/calendars/me/personal/7b1e1d9e-6a1a-4a55-9a3e-1f3c2a9b7c10.ics
+If-None-Match: *
+Content-Type: text/calendar; charset=utf-8
+
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:DAVx5/4.4-ose ical4j/3.2.19 (at.techbee.jtx)
+BEGIN:VEVENT
+DTSTAMP:20240301T080000Z
+UID:7b1e1d9e-6a1a-4a55-9a3e-1f3c2a9b7c10
+SUMMARY:Dentist
+DTSTART;TZID=Europe/Brussels:20240312T100000
+DTEND;TZID=Europe/Brussels:20240312T103000
+BEGIN:VALARM
+TRIGGER:-PT15M
+ACTION:DISPLAY
+DESCRIPTION:Dentist
+END:VALARM
+END:VEVENT
+BEGIN:VTIMEZONE
+TZID:Europe/Brussels
+BEGIN:STANDARD
+DTSTART:19961027T030000
+RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU
+TZOFFSETFROM:+0200
+TZOFFSETTO:+0100
+END:STANDARD
+BEGIN:DAYLIGHT
+DTSTART:19810329T020000
+RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU
+TZOFFSETFROM:+0100
+TZOFFSETTO:+0200
+END:DAYLIGHT
+END:VTIMEZONE
+END:VCALENDAR
+
+--- response 201 ---
+
+### a jtx Board journal
+PUT /dav/calendars/me/personal/0f1d2c3b-journal.ics
+If-None-Match: *
+Content-Type: text/calendar; charset=utf-8
+
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//jtx Board//EN
+BEGIN:VJOURNAL
+UID:0f1d2c3b-journal
+DTSTAMP:20240301T080000Z
+DTSTART;VALUE=DATE:20240301
+SUMMARY:Notes
+DESCRIPTION:Talked to **Ann**\, see [[01HQ0000000000000000000000]]
+X-JTX-THING:kept
+END:VJOURNAL
+END:VCALENDAR
+
+--- response 201 ---
+
+### a Tasks.org task
+PUT /dav/calendars/me/personal/task-1.ics
+If-None-Match: *
+Content-Type: text/calendar; charset=utf-8
+
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:+//IDN tasks.org//android-130804//EN
+BEGIN:VTODO
+DTSTAMP:20240301T080000Z
+UID:task-1
+CREATED:20240301T080000Z
+SUMMARY:Pay rent
+DUE;VALUE=DATE:20240305
+PRIORITY:1
+STATUS:NEEDS-ACTION
+END:VTODO
+END:VCALENDAR
+
+--- response 201 ---
+
+### delta after the uploads
+REPORT /dav/calendars/me/personal/
+Depth: 0
+Content-Type: application/xml; charset=utf-8
+
+<?xml version='1.0' encoding='UTF-8' ?><sync-collection xmlns="DAV:"><sync-token>https://life.local/sync/EPOCH/1</sync-token><sync-level>1</sync-level><prop><getetag /></prop></sync-collection>
+
+--- response 207 ---
+X-Expect: /dav/calendars/me/personal/7b1e1d9e-6a1a-4a55-9a3e-1f3c2a9b7c10.ics
+X-Expect: /dav/calendars/me/personal/0f1d2c3b-journal.ics
+X-Expect: /dav/calendars/me/personal/task-1.ics
+X-Expect: <d:sync-token>https://life.local/sync/
+
+### fetch them
+REPORT /dav/calendars/me/personal/
+Depth: 0
+Content-Type: application/xml; charset=utf-8
+
+<?xml version='1.0' encoding='UTF-8' ?><CAL:calendar-multiget xmlns="DAV:" xmlns:CAL="urn:ietf:params:xml:ns:caldav"><prop><getcontenttype /><getetag /><CAL:calendar-data /></prop><href>/dav/calendars/me/personal/0f1d2c3b-journal.ics</href><href>/dav/calendars/me/personal/task-1.ics</href></CAL:calendar-multiget>
+
+--- response 207 ---
+X-Expect: X-JTX-THING:kept
+X-Expect: DESCRIPTION:Talked to **Ann**\, see [[01HQ0000000000000000000000]]
+X-Expect: text/calendar; charset=utf-8; component=vtodo
+
+### edit the task with the current ETag
+PUT /dav/calendars/me/personal/task-1.ics
+If-Match: {{etag:/dav/calendars/me/personal/task-1.ics}}
+Content-Type: text/calendar; charset=utf-8
+
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:+//IDN tasks.org//android-130804//EN
+BEGIN:VTODO
+DTSTAMP:20240302T080000Z
+UID:task-1
+CREATED:20240301T080000Z
+SUMMARY:Pay rent
+DUE;VALUE=DATE:20240305
+STATUS:COMPLETED
+COMPLETED:20240302T080000Z
+PERCENT-COMPLETE:100
+END:VTODO
+END:VCALENDAR
+
+--- response 204 ---
+
+### a stale edit fails
+PUT /dav/calendars/me/personal/task-1.ics
+If-Match: "0000000000000000000000000000000000000000000000000000000000000000"
+Content-Type: text/calendar; charset=utf-8
+
+BEGIN:VCALENDAR
+VERSION:2.0
+BEGIN:VTODO
+UID:task-1
+END:VTODO
+END:VCALENDAR
+
+--- response 412 ---
+
+### delete the event
+DELETE /dav/calendars/me/personal/7b1e1d9e-6a1a-4a55-9a3e-1f3c2a9b7c10.ics
+If-Match: {{etag:/dav/calendars/me/personal/7b1e1d9e-6a1a-4a55-9a3e-1f3c2a9b7c10.ics}}
+
+--- response 204 ---
+
+### contacts: create an address book and a vCard 3.0
+MKCOL /dav/addressbooks/me/contacts/
+Content-Type: application/xml; charset=utf-8
+
+<?xml version='1.0' encoding='UTF-8' ?><mkcol xmlns="DAV:" xmlns:CARD="urn:ietf:params:xml:ns:carddav"><set><prop><resourcetype><collection /><CARD:addressbook /></resourcetype><displayname>Contacts</displayname></prop></set></mkcol>
+
+--- response 201 ---
+
+### upload a contact
+PUT /dav/addressbooks/me/contacts/ann.vcf
+If-None-Match: *
+Content-Type: text/vcard; charset=utf-8
+
+BEGIN:VCARD
+VERSION:3.0
+PRODID:-//bitfire web engineering//DAVx5 4.4-ose//EN
+UID:ann
+FN:Ann Lee
+N:Lee;Ann;;;
+EMAIL;TYPE=HOME:ann@example.com
+TEL;TYPE=CELL:+32 470 00 00 00
+X-ANDROID-CUSTOM:vnd.android.cursor.item/nickname;Annie
+END:VCARD
+
+--- response 201 ---
+
+### list address books and sync them
+REPORT /dav/addressbooks/me/contacts/
+Depth: 0
+Content-Type: application/xml; charset=utf-8
+
+<?xml version='1.0' encoding='UTF-8' ?><sync-collection xmlns="DAV:" xmlns:CARD="urn:ietf:params:xml:ns:carddav"><sync-token /><sync-level>1</sync-level><prop><getetag /></prop></sync-collection>
+
+--- response 207 ---
+X-Expect: /dav/addressbooks/me/contacts/ann.vcf

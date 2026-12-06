@@ -21,7 +21,7 @@ Early development. Work proceeds one milestone at a time (spec section 17).
 | M0 Foundations | Data model, SQLite store and migrations, config loading, CI | **done** |
 | M1 CLI with local items | Item commands, editor flow, search, links, export/import | **built**; in daily use until the two-week check |
 | M2 Server and item sync | `lifed` sync API, pairing, merging; mobile spike | **done** (mobile spike: go for Wails on Android, [decision 0019](docs/decisions/0019-mobile-spike.md)) |
-| M3 DAV in the server | CalDAV/CardDAV, Radicale importer | planned |
+| M3 DAV in the server | CalDAV/CardDAV, Radicale importer | **done** (real data imported with no rejects; DAVx⁵ and Thunderbird pass, [decision 0024](docs/decisions/0024-dav-client-matrix.md)) |
 | M4 CLI for calendar, tasks, journal, contacts; cut-over | | planned |
 | M5 Desktop app | | planned |
 | M6 Android app | | planned |
@@ -45,9 +45,15 @@ What works today:
   same field changed twice keeps the first and records the other
   (`life conflicts`); clashing lines go to a conflict copy; an edit beats a
   delete. Editing an item that a sync changed meanwhile merges too.
+- `lifed serve` also serves CalDAV and CardDAV under `/dav/` (calendars, task
+  lists, journals, address books; time-range queries with recurrence;
+  sync-collection). Objects are stored byte for byte.
+  `lifed devices add-dav <name>` creates an app password for a DAV client.
+- `lifed import radicale` imports a Radicale user's calendars and address
+  books; it can be run again, and reports every reject with its reason.
 
-Not yet: calendars, tasks, journal and contacts (M3–M4), the desktop and mobile
-apps (M5–M6). Radicale stays in service until M4.
+Not yet: calendars, tasks, journal and contacts in `life` and in `/api/sync`
+(M4), the desktop and mobile apps (M5–M6). Radicale stays in service until M4.
 
 ## Quick start
 
@@ -79,5 +85,6 @@ See [docs/setup.md](docs/setup.md) for every command.
 | [docs/setup.md](docs/setup.md) | Building, installing and running `life` and `lifed` |
 | [docs/configuration.md](docs/configuration.md) | Every setting in `config.toml` and `lifed.toml`, file locations, environment variables |
 | [docs/development.md](docs/development.md) | Working on the code: layout, rules, tests, migrations, CI |
+| [docs/dav-compat.md](docs/dav-compat.md) | Checking DAV clients against `lifed`; recording client sessions |
 | [docs/SPEC.md](docs/SPEC.md) | The specification: what will be built and why |
 | [docs/decisions/](docs/decisions/) | Choices made during implementation that refine the spec |

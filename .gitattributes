@@ -1,3 +1,7 @@
 # Keep LF everywhere, including Windows checkouts (gofmt and the embedded SQL
 # migrations must be byte-identical on every platform).
 * text=auto eol=lf
+# iCalendar and vCard fixtures are compared byte for byte (D2): never convert
+# their line endings (most are CRLF, some LF on purpose).
+*.ics -text
+*.vcf -text

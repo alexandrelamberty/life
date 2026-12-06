@@ -52,7 +52,7 @@ func newRoot(getenv func(string) string) *cobra.Command {
 		return config.Load(opts)
 	}
 
-	root.AddCommand(serveCmd(loadConfig), pairCmd(loadConfig), devicesCmd(loadConfig))
+	root.AddCommand(serveCmd(loadConfig), pairCmd(loadConfig), devicesCmd(loadConfig), importCmd(loadConfig))
 
 	root.AddCommand(&cobra.Command{
 		Use:   "migrate",

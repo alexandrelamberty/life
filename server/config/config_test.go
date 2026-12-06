@@ -70,7 +70,7 @@ blob_bytes = 104857600
 `)
 	c, err := Load(Options{File: file, Getenv: env(map[string]string{
 		"LIFED_DATA_DIR":                envDir,
-		"LIFED_LIMITS_DAV_OBJECT_BYTES": "2097152",
+		"LIFED_LIMITS_DAV_OBJECT_BYTES": "524288",
 	})})
 	if err != nil {
 		t.Fatal(err)
@@ -80,7 +80,7 @@ blob_bytes = 104857600
 		DataDir:   envDir, // env over file
 		TLS:       TLS{Mode: "files", CertFile: "cert.pem", KeyFile: "key.pem"},
 		Retention: Retention{TombstoneDays: 365},
-		Limits:    Limits{DavObjectBytes: 2 << 20, ItemBodyBytes: 5 << 20, BlobBytes: 100 << 20},
+		Limits:    Limits{DavObjectBytes: 512 << 10, ItemBodyBytes: 5 << 20, BlobBytes: 100 << 20},
 		LogLevel:  "debug",
 	}
 	if !reflect.DeepEqual(*c, want) {
@@ -136,6 +136,7 @@ func TestValidate(t *testing.T) {
 		{"relative data dir", func(c *Config) { c.DataDir = "data" }, "data_dir"},
 		{"zero retention", func(c *Config) { c.Retention.TombstoneDays = 0 }, "retention.tombstone_days"},
 		{"zero limit", func(c *Config) { c.Limits.BlobBytes = 0 }, "limits.blob_bytes"},
+		{"dav object over 1 MiB", func(c *Config) { c.Limits.DavObjectBytes = 1<<20 + 1 }, "limits.dav_object_bytes"},
 		{"metrics same as listen", func(c *Config) { c.MetricsListen = c.Listen }, "metrics_listen"},
 		{"metrics bad", func(c *Config) { c.MetricsListen = "9090" }, "metrics_listen"},
 		{"metrics ok", func(c *Config) { c.MetricsListen = "127.0.0.1:9090" }, ""},

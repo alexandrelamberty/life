@@ -131,6 +131,7 @@ listen         = "127.0.0.1:5232"
 data_dir       = "/var/lib/lifed"
 metrics_listen = ""            # e.g. "127.0.0.1:9090"; empty = off
 log_level      = "info"        # debug | info | warn | error
+dav_trace_dir  = ""            # write every DAV request and response here; empty = off
 
 [tls]
 mode      = "off"              # off | files
@@ -141,7 +142,7 @@ key_file  = ""
 tombstone_days = 180
 
 [limits]
-dav_object_bytes = 1048576     # 1 MB per iCalendar/vCard object
+dav_object_bytes = 1048576     # 1 MiB per iCalendar/vCard object (also the maximum)
 item_body_bytes  = 5242880     # 5 MB per Markdown body
 blob_bytes       = 52428800    # 50 MB per attachment
 ```
@@ -154,19 +155,21 @@ blob_bytes       = 52428800    # 50 MB per attachment
 | `tls.cert_file` | `LIFED_TLS_CERT_FILE` | | PEM certificate (chain) |
 | `tls.key_file` | `LIFED_TLS_KEY_FILE` | | PEM private key |
 | `retention.tombstone_days` | `LIFED_RETENTION_TOMBSTONE_DAYS` | `180` | ≥ 1 |
-| `limits.dav_object_bytes` | `LIFED_LIMITS_DAV_OBJECT_BYTES` | `1048576` | ≥ 1 |
+| `limits.dav_object_bytes` | `LIFED_LIMITS_DAV_OBJECT_BYTES` | `1048576` | 1 to 1048576 |
 | `limits.item_body_bytes` | `LIFED_LIMITS_ITEM_BODY_BYTES` | `5242880` | ≥ 1 |
 | `limits.blob_bytes` | `LIFED_LIMITS_BLOB_BYTES` | `52428800` | ≥ 1 |
 | `metrics_listen` | `LIFED_METRICS_LISTEN` | empty | `host:port`, different from `listen` |
 | `log_level` | `LIFED_LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
+| `dav_trace_dir` | `LIFED_DAV_TRACE_DIR` | empty | Absolute path. Debugging only: the files hold calendar and contact data (passwords and cookies are left out) |
 
 Unlike the client, `lifed` rejects unknown keys, so a misspelt TLS or limit setting
 stops the server instead of being silently ignored.
 
 Every key is validated, and these take effect in `lifed serve`: `listen`,
 `data_dir`, `tls.*`, `retention.tombstone_days` (expired tombstones are purged at
-start and daily), `limits.item_body_bytes` (a larger item body is rejected) and
-`log_level`. Not used yet: `limits.dav_object_bytes` (DAV, M3),
+start and daily), `limits.item_body_bytes` (a larger item body is rejected),
+`limits.dav_object_bytes` (a larger DAV `PUT` gets `413`, and `lifed import
+radicale` rejects a larger file), `dav_trace_dir` and `log_level`. Not used yet:
 `limits.blob_bytes` (attachments, *later*) and `metrics_listen` (`/metrics` is
 *later*; setting it logs a warning).
 
@@ -174,5 +177,7 @@ start and daily), `limits.item_body_bytes` (a larger item body is rejected) and
 
 | Path | Content |
 | --- | --- |
-| `<data_dir>/lifed.db` | The server database (plus `-wal` and `-shm`): items, notebooks, the change log, devices (token hashes only), pairing codes (hashes, 10 minutes) |
+| `<data_dir>/lifed.db` | The server database (plus `-wal` and `-shm`): items, notebooks, calendars, address books and their objects, the change log, devices and DAV app passwords (hashes only), pairing codes (hashes, 10 minutes) |
+| `<data_dir>/import-rejects/<YYYYMMDDTHHMMSS>/<collection>/` | Files `lifed import radicale` rejected, each with a `<file>.reason.txt` |
+| `<dav_trace_dir>/` | One file per DAV request when `dav_trace_dir` is set |
 | `<data_dir>/blobs/` | Attachment files (*later*) |

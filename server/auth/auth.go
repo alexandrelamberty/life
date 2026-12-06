@@ -1,5 +1,6 @@
-// Package auth holds the server's credentials logic (section 14): device
-// tokens, one-time pairing codes and the rate limiter for failed attempts.
+// Package auth holds the server's credentials logic (sections 7, 14): device
+// tokens, DAV app passwords, one-time pairing codes and the rate limiter for
+// failed attempts.
 package auth
 
 import (
@@ -49,6 +50,20 @@ func HashPairingCode(code string) string {
 	sum := sha256.Sum256([]byte(r.Replace(strings.ToUpper(strings.TrimSpace(code)))))
 	return hex.EncodeToString(sum[:])
 }
+
+// NewAppPassword returns a DAV app password (section 7) and its stored hash:
+// 120 random bits as 24 Crockford base32 characters, shown in lower case in
+// groups of six so it can be typed on a phone or a Mac.
+func NewAppPassword() (password, hash string) {
+	b := make([]byte, 15)
+	rand.Read(b)
+	c := strings.ToLower(crockford.EncodeToString(b))
+	return c[:6] + "-" + c[6:12] + "-" + c[12:18] + "-" + c[18:], HashAppPassword(c)
+}
+
+// HashAppPassword normalises a password as typed, like a pairing code, and
+// hashes it.
+func HashAppPassword(password string) string { return HashPairingCode(password) }
 
 // Limiter counts failed authentication attempts per key (an IP address or a
 // device) in a sliding window and blocks a key that has too many.

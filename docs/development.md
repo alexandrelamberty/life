@@ -34,6 +34,8 @@ core/            shared library for every client and the server (no HTTP, no UI)
   search/        query syntax and FTS5 search
   exportfmt/     export archive, import, git commit of an export
   merge/         pure 3-way merge: fields, sets, diff3, delete versus edit, conflict copies
+  ical/          iCalendar/vCard parsing and checks, time zones, recurrence expansion,
+                 calendar-query and addressbook-query filters, index extraction
   sync/          client sync engine, HTTP transport, sync lock, keyring tokens
   syncapi/       wire types of /api/v1, shared by server and client
   config/        client paths and config.toml
@@ -41,20 +43,25 @@ core/            shared library for every client and the server (no HTTP, no UI)
   arch_test.go   enforces the import rules below
 server/          lifed only
   api/           /api/v1: health, pairing, pull, push, snapshot
-  auth/          device tokens, pairing codes, auth-failure rate limiter
+  auth/          device tokens, DAV app passwords, pairing codes, auth-failure rate limiter
   config/        lifed.toml and LIFED_* variables
+  dav/           CalDAV/CardDAV handler: one file per method group, xml.go, props.go,
+                 trace.go (decision 0021)
+  importers/radicale/  `lifed import radicale` (decision 0023)
 cmd/life/        CLI: one file per command group, output.go, picker.go, render.go
-cmd/lifed/       server: serve, pair, devices, migrate
+cmd/lifed/       server: serve, pair, devices, migrate, import
 internal/buildinfo/  version string for both binaries
 internal/synctest/   real server + clients in one process: sync scenarios and the simulation
 spikes/mobile/   M2 mobile spike (decision 0019): Go half, and in app/ the Wails app
                  (a separate Go module, outside `./...`; see its README)
 migrations/      SQL migrations per role + embed.go
+testdata/radicale/  a small Radicale storage folder for the importer tests
+scripts/         dav-smoke.sh: DAV checks against a running server (docs/dav-compat.md)
 docs/            spec, decisions, these docs
 ```
 
-Packages planned for later milestones (`core/ical`, `server/dav`, `app/`, `web/`,
-…) are listed in spec section 4.
+Packages planned for later milestones (`app/`, `web/`, …) are listed in spec
+section 4.
 
 ### Where things go
 
@@ -68,6 +75,11 @@ Packages planned for later milestones (`core/ical`, `server/dav`, `app/`, `web/`
 - State received from the server is written with `Tx.ApplyItem`,
   `ApplyCollection` and `ApplyDelete`: no outbox row, and the object becomes the
   base for later merges. Only `core/sync` calls them.
+- DAV objects are written only on the server, with `Tx.PutDavObject` and
+  `Tx.DeleteDavObject` inside `ServerUpdate`. They parse the raw text with
+  `core/ical`, store it unchanged, and rebuild the index columns, search
+  entry and links. `Tx.Savepoint` lets a caller undo one write and keep the
+  transaction (the importer does this per object).
 - Merge rules live in `core/merge` as pure functions; `core/sync` and
   `core/editflow` decide what to write.
 - Business rules (default notebook, ref resolution, `set`, convert, promote) live
@@ -150,8 +162,23 @@ To inspect a database, use any SQLite shell, for example
   5 × 10,000 with `LIFE_SIM_FULL=1` (`task sim`, nightly CI).
 - The merge code has fuzz tests (`FuzzLCSMatch`, `FuzzText`) and a rapid
   property test that checks no local change is lost. Run fuzzing with
-  `task fuzz`; a failing input is saved in `core/merge/testdata/fuzz/`, and
+  `task fuzz` (also runs `FuzzParse`); a failing input is saved in the
+  package's `testdata/fuzz/`, and
   committing it makes it a regular test case.
+- `core/ical` has the recurrence table (`recur_test.go`), whose expected
+  instances are worked out by hand (DST changes, VTIMEZONE, Windows and vendor
+  TZIDs, overrides, RDATE periods, floating and all-day times), the RFC 4791
+  §9.9 time-range table (`match_test.go`), and `TestIndexBoundsAreConservative`,
+  which checks that the SQL pre-filter never drops an object the exact check
+  matches. `FuzzParse` fuzzes the parser and expansion; its saved crashers are
+  in `core/ical/testdata/fuzz/`.
+- `server/dav` is tested over HTTP with `httptest` (`dav_test.go`), and with
+  client sessions replayed from `server/dav/testdata/sessions/*.txt`
+  (`TestClientSessions`). The format is described in `replay_test.go`;
+  [dav-compat.md](dav-compat.md) explains how to record a session from a real
+  client.
+- `.ics` and `.vcf` files are marked `-text` in `.gitattributes`, so git never
+  changes their line endings: tests compare them byte for byte.
 - The OS keyring is replaced by `sync.MockKeyring()` in tests.
 - Property tests use [rapid](https://pkg.go.dev/pgregory.net/rapid) with the
   generators in `core/internal/itemgen`: render → parse → render
@@ -168,7 +195,7 @@ To inspect a database, use any SQLite shell, for example
 | --- | --- |
 | `.forgejo/workflows/ci.yml` (main) | `test` on the `ci` runner: gofmt, tidy check, vet, `go test -race` on linux/amd64. `cross` on the `build` runner: vet, link all tests and build for linux/amd64, linux/arm64, darwin/arm64, windows/amd64 without cgo |
 | `.github/workflows/ci.yml` | `go test -race` natively on all four targets, on GitHub-hosted runners, when the repository is pushed or mirrored to GitHub |
-| `.forgejo/workflows/nightly.yml` | Every night (and on demand): 10 minutes of fuzzing per merge fuzz target, and the sync simulation at 5 × 10,000 operations |
+| `.forgejo/workflows/nightly.yml` | Every night (and on demand): 10 minutes of fuzzing per fuzz target (`core/merge`, `core/ical`), and the sync simulation at 5 × 10,000 operations |
 
 See [decision 0006](decisions/0006-ci.md).
 

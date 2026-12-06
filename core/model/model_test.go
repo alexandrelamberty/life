@@ -428,7 +428,8 @@ func TestCollectionValidate(t *testing.T) {
 	}{
 		{"color", func(c *Collection) { c.Color = "#A1b2C3" }, true},
 		{"color short", func(c *Collection) { c.Color = "#abc" }, false},
-		{"color alpha", func(c *Collection) { c.Color = "#A1B2C3FF" }, false},
+		{"color alpha", func(c *Collection) { c.Color = "#A1B2C3FF" }, true},
+		{"color 7 digits", func(c *Collection) { c.Color = "#A1B2C3F" }, false},
 		{"slug uuid", func(c *Collection) { c.Slug = "0F1E2D3C-aaaa" }, true},
 		{"slug slash", func(c *Collection) { c.Slug = "a/b" }, false},
 		{"slug dotdot", func(c *Collection) { c.Slug = ".." }, false},
