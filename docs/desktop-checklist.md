@@ -36,8 +36,9 @@ Note the date, the commit (`life-desktop --version`) and anything that fails.
 - [ ] Create a note from the Items screen. Edit: the text shows as Life
       Markdown, the preview follows as you type, `[[` offers titles and
       inserts an ID.
-- [ ] Ctrl+S saves and returns to the item; the rendered text and the
-      properties panel show the change.
+- [ ] Ctrl+S saves and returns to the item in its list (list, text and
+      properties panel side by side, filters kept); the rendered text and the
+      properties panel show the change. Discard returns there too.
 - [ ] Kill the app (`pkill -9 life-desktop`) during an edit. On restart,
       Today lists the edit in progress and Continue editing restores the text.
       `life recover list` shows the buffer as in use while the app has it open.
@@ -110,3 +111,21 @@ database), and a second device (`life --db /tmp/other.db login …`).
       filters.
 - [ ] Journal: today's entry opens or is created; Contacts: search by e-mail.
 - [ ] A change from a phone over CalDAV shows after a sync.
+
+## Collections and defaults
+
+- [ ] Collections page: create a notebook, a calendar that holds only tasks,
+      and an address book; edit a name and a colour; the slug shows but
+      cannot be changed. `life collections list` shows the same.
+- [ ] Untick "Events" on a calendar that holds events: refused with how many
+      it holds. On an empty kind it works.
+- [ ] Delete is offered only for an empty collection.
+- [ ] With two calendars that take tasks and no default (clear it on the
+      page), quick-add a task: the "choose" dialog lists both. Cancel saves
+      nothing and keeps the text; pick one with "Use it from now on" ticked:
+      the task is saved there, the next one goes there without asking, and
+      `life collections default` shows it as "this device".
+- [ ] The same for a journal entry (Journal or Today), an event and a
+      contact; the forms' pickers mark the default.
+- [ ] Set `task_list` in `config.toml`: the page shows that default as coming
+      from config.toml and does not let you change it.

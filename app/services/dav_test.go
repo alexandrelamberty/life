@@ -173,7 +173,7 @@ func TestJournal(t *testing.T) {
 	if all := must[[]JournalSummary](t)(s.List("", "")); len(all) != 2 || all[0].Date != "2026-12-07" {
 		t.Errorf("all %+v", all)
 	}
-	nd := must[*editflow.Draft](t)(s.New("2026-12-08"))
+	nd := must[*editflow.Draft](t)(s.New("2026-12-08", ""))
 	if !strings.Contains(nd.Content, "2026-12-08") {
 		t.Errorf("new draft %s", nd.Content)
 	}

@@ -154,7 +154,8 @@ const configTemplate = `# Life Suite client configuration. Every key is optional
 # auto        = true
 # attachments = "lazy"                           # download attachment files when opened; "all": after every sync
 
-[defaults]
+[defaults]             # usually set with life collections default (or in the app) instead;
+                       # a key set here wins over that
 # notebook    = "inbox"
 # calendar    = "personal"
 # task_list   = "personal"

@@ -10,10 +10,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
 	"time"
 
+	"life/core/collections"
 	"life/core/davdoc"
 	"life/core/ical"
 	"life/core/model"
@@ -33,15 +33,12 @@ func (e *AmbiguousError) Error() string {
 	return fmt.Sprintf("%q matches %d entries", e.Ref, len(e.Matches))
 }
 
-// Defaults are the default collection slugs of config.toml.
-type Defaults struct {
-	Calendar, TaskList, Journal, Addressbook string
-}
-
 // Service works on the DAV objects of one client database.
 type Service struct {
-	DB       *store.DB
-	Defaults Defaults
+	DB *store.DB
+	// Collections chooses the collection of new objects (defaults); nil =
+	// no defaults: the only collection that fits.
+	Collections *collections.Service
 	// Zone is the IANA name of the local time zone, for times typed without
 	// one ("" = UTC). Loc is that zone, for agenda days (nil = time.Local).
 	Zone string
@@ -68,121 +65,17 @@ func (s *Service) Options() davdoc.Options {
 	return davdoc.Options{Now: s.now(), Zone: s.Zone}
 }
 
-func (s *Service) defaultSlug(kind davdoc.Kind) string {
-	switch kind {
-	case davdoc.Task:
-		return s.Defaults.TaskList
-	case davdoc.Journal:
-		return s.Defaults.Journal
-	case davdoc.Contact:
-		return s.Defaults.Addressbook
-	}
-	return s.Defaults.Calendar
-}
-
-// takes reports whether a collection can hold objects of kind.
-func takes(c *model.Collection, kind davdoc.Kind) bool {
-	if kind == davdoc.Contact {
-		return c.Kind == model.KindAddressbook
-	}
-	return c.Kind == model.KindCalendar && slices.Contains(c.Components, kind.Component())
-}
-
-// collectionKind is the collection kind that holds objects of kind.
-func collectionKind(kind davdoc.Kind) model.CollectionKind {
-	if kind == davdoc.Contact {
-		return model.KindAddressbook
-	}
-	return model.KindCalendar
-}
-
 // Collection returns the collection to put a new object of kind in: the
-// one named by slug, else the configured default, else the only one that
-// takes the kind. Without any, it creates "personal" (a calendar for events,
-// tasks and journal entries) or "contacts" (decision 0026).
+// one named by slug, else the default, else the only one that takes the
+// kind. Without any, it creates "personal" (a calendar for events, tasks and
+// journal entries) or "contacts" (decision 0026). With several and no
+// default it returns a *collections.ChooseError (decision 0033).
 func (s *Service) Collection(ctx context.Context, kind davdoc.Kind, slug string) (*model.Collection, error) {
-	if slug == "" {
-		slug = s.defaultSlug(kind)
+	cs := s.Collections
+	if cs == nil {
+		cs = &collections.Service{DB: s.DB}
 	}
-	ck := collectionKind(kind)
-	if slug != "" {
-		c, err := s.DB.CollectionBySlug(ctx, ck, slug)
-		if errors.Is(err, store.ErrNotFound) {
-			return nil, fmt.Errorf("no %s %q (see: life collections list): %w", ck, slug, ErrNotFound)
-		}
-		if err != nil {
-			return nil, err
-		}
-		if !takes(c, kind) {
-			return nil, &model.ValidationError{Field: string(ck), Msg: fmt.Sprintf("%q does not take %ss (it takes %s)", slug, kind, components(c))}
-		}
-		return c, nil
-	}
-	all, err := s.DB.Collections(ctx, ck)
-	if err != nil {
-		return nil, err
-	}
-	var fit []*model.Collection
-	for _, c := range all {
-		if takes(c, kind) {
-			fit = append(fit, c)
-		}
-	}
-	switch len(fit) {
-	case 1:
-		return fit[0], nil
-	case 0:
-		return s.createDefault(ctx, kind)
-	}
-	names := make([]string, len(fit))
-	for i, c := range fit {
-		names[i] = c.Slug
-	}
-	key := map[davdoc.Kind]string{davdoc.Event: "calendar", davdoc.Task: "task_list", davdoc.Journal: "journal",
-		davdoc.Contact: "addressbook"}[kind]
-	return nil, &model.ValidationError{Field: string(ck), Msg: fmt.Sprintf(
-		"%d %ss take %ss (%s): choose one with --%s, or set defaults.%s in config.toml",
-		len(fit), ck, kind, strings.Join(names, ", "), flagName(kind), key)}
-}
-
-func flagName(kind davdoc.Kind) string {
-	switch kind {
-	case davdoc.Task:
-		return "list"
-	case davdoc.Contact:
-		return "addressbook"
-	}
-	return "calendar"
-}
-
-func components(c *model.Collection) string {
-	if c.Kind == model.KindAddressbook {
-		return "contacts"
-	}
-	var out []string
-	for _, comp := range c.Components {
-		out = append(out, string(davdoc.KindOf(comp))+"s")
-	}
-	return strings.Join(out, ", ")
-}
-
-func (s *Service) createDefault(ctx context.Context, kind davdoc.Kind) (*model.Collection, error) {
-	now := model.Timestamp{Time: s.now()}
-	c := &model.Collection{ID: model.NewID(), Kind: collectionKind(kind), Created: now, Updated: now}
-	if kind == davdoc.Contact {
-		c.Slug, c.DisplayName = "contacts", "Contacts"
-	} else {
-		c.Slug, c.DisplayName = "personal", "Personal"
-		c.Components = []model.Component{model.CompEvent, model.CompTodo, model.CompJournal}
-	}
-	// A deleted one may hold the slug: PutCollection revives it.
-	if err := s.DB.Update(ctx, func(tx *store.Tx) error { return tx.PutCollection(c) }); err != nil {
-		return nil, err
-	}
-	if !takes(c, kind) {
-		return nil, fmt.Errorf("%s %q does not take %ss", c.Kind, c.Slug, kind)
-	}
-	return c, nil
+	return cs.For(ctx, collections.Of(kind), slug)
 }
 
 // Resolve finds one live object of kind from a ref: a full ID, a unique ID

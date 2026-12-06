@@ -17,6 +17,7 @@ import (
 	"golang.org/x/term"
 
 	"life/core/client"
+	"life/core/collections"
 	"life/core/config"
 	"life/core/dav"
 	"life/core/davdoc"
@@ -136,6 +137,17 @@ func (e *env) run(args []string) int {
 		}
 		return exitAmbiguous
 	}
+	var choose *collections.ChooseError
+	if errors.As(err, &choose) {
+		p := choose.Purpose
+		fmt.Fprintf(e.stderr, "life: %d %ss take %s and none is the default; choose one with %s:\n",
+			len(choose.Candidates), p.Kind(), p.Plural(), collectionFlag[p])
+		for _, c := range choose.Candidates {
+			fmt.Fprintf(e.stderr, "  %-20s  %s\n", c.Slug, c.DisplayName)
+		}
+		fmt.Fprintf(e.stderr, "or make one the default: life collections default <slug> --for %s\n", p)
+		return exitInvalid
+	}
 	fmt.Fprintln(e.stderr, "life:", err)
 	var ve *model.ValidationError
 	switch {
@@ -150,6 +162,10 @@ func (e *env) run(args []string) int {
 	}
 	return exitError
 }
+
+// collectionFlag is the flag that names the collection of a new object.
+var collectionFlag = map[collections.Purpose]string{collections.Notebook: "--collection", collections.Event: "--calendar",
+	collections.Task: "--list", collections.Journal: "--journal", collections.Contact: "--addressbook"}
 
 // usageError marks errors from argument and flag parsing (exit code 2).
 type usageError struct{ error }
@@ -215,6 +231,15 @@ func noArgs(cmd *cobra.Command, args []string) error {
 func exactArgs(n int, names string) cobra.PositionalArgs {
 	return func(cmd *cobra.Command, args []string) error {
 		if len(args) != n {
+			return usagef("usage: %s %s", cmd.CommandPath(), names)
+		}
+		return nil
+	}
+}
+
+func maxArgs(n int, names string) cobra.PositionalArgs {
+	return func(cmd *cobra.Command, args []string) error {
+		if len(args) > n {
 			return usagef("usage: %s %s", cmd.CommandPath(), names)
 		}
 		return nil

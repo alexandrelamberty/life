@@ -136,6 +136,9 @@ editor = "foot -e nvim"
 	if l.Editor != "nvim" || l.AppEditor != "foot -e nvim" {
 		t.Fatalf("Editor = %q, AppEditor = %q", l.Editor, l.AppEditor)
 	}
+	if l.FileDefaults != want.Defaults {
+		t.Fatalf("FileDefaults = %+v", l.FileDefaults)
+	}
 }
 
 func TestLoadPartialFileKeepsDefaults(t *testing.T) {
@@ -146,6 +149,14 @@ func TestLoadPartialFileKeepsDefaults(t *testing.T) {
 	if !l.Config.Sync.Auto || l.Config.Sync.Attachments != AttachmentsLazy || l.Config.Defaults.Notebook != "inbox" ||
 		l.Config.WeekStart != "monday" {
 		t.Fatalf("defaults lost: %+v", l.Config)
+	}
+	// The built-in notebook is not a default the file sets (decision 0033).
+	if l.FileDefaults != (Defaults{}) {
+		t.Fatalf("FileDefaults = %+v", l.FileDefaults)
+	}
+	l, err = load(t, ptr("[defaults]\ntask_list = \"todo\""), Options{}, nil)
+	if err != nil || l.FileDefaults != (Defaults{TaskList: "todo"}) {
+		t.Fatalf("FileDefaults = %+v, %v", l.FileDefaults, err)
 	}
 }
 

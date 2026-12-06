@@ -1,13 +1,16 @@
 <script lang="ts">
   import Markdown from '../components/Markdown.svelte'
-  import { ItemService, TaskService, message, type ItemSummary, type Task, type TaskDetail } from '../lib/api'
+  import { ItemService, TaskService, message, type Collection, type ItemSummary, type Task, type TaskDetail } from '../lib/api'
   import { href } from '../lib/route'
-  import { app, attempt, go, openDraft } from '../lib/state.svelte'
+  import { app, attempt, go, openDraft, withCollection } from '../lib/state.svelte'
 
   let { selected = '' }: { selected?: string } = $props()
 
   let tasks: Task[] = $state([])
   let projects: ItemSummary[] = $state([])
+  let lists: Collection[] = $state([])
+  /** The list quick add puts tasks in; "" = the default (asks when there is none). */
+  let quickList = $state('')
   let detail: TaskDetail | null = $state(null)
   let error = $state('')
   let quick = $state('')
@@ -16,7 +19,7 @@
   let project = $derived(app.route.query.project ?? '')
 
   // The form, filled from the selected task.
-  let form = $state({ summary: '', date: '', time: '', priority: 0, project: '', body: '' })
+  let form = $state({ summary: '', date: '', time: '', priority: 0, project: '', body: '', list: '' })
 
   $effect(() => {
     void app.version
@@ -26,6 +29,7 @@
     ItemService.List({ type: 'project', tags: [], status: '', notebook: '', archived: '', pinned: false, sort: 'title', limit: 500 }).then(
       (v) => (projects = v ?? []),
     )
+    TaskService.Lists().then((v) => (lists = v ?? []))
   })
 
   $effect(() => {
@@ -36,7 +40,15 @@
       .then((d) => {
         if (id !== selected || !d) return
         detail = d
-        form = { summary: d.summary, date: d.due.date, time: d.due.time, priority: d.priority, project: d.project ?? '', body: d.body }
+        form = {
+          summary: d.summary,
+          date: d.due.date,
+          time: d.due.time,
+          priority: d.priority,
+          project: d.project ?? '',
+          body: d.body,
+          list: d.list,
+        }
       })
       .catch((e) => app.notify(message(e), true))
   })
@@ -54,7 +66,10 @@
     const summary = quick.trim()
     if (!summary) return
     const t = await attempt(
-      TaskService.Save({ id: '', list: '', summary, due: { date: '', time: '' }, priority: 0, project, body: '' }),
+      withCollection(
+        (list) => TaskService.Save({ id: '', list, summary, due: { date: '', time: '' }, priority: 0, project, body: '' }),
+        quickList,
+      ),
     )
     if (t) quick = ''
   }
@@ -65,7 +80,7 @@
     const d = await attempt(
       TaskService.Save({
         id: detail.id,
-        list: detail.list,
+        list: form.list,
         summary: form.summary,
         due: { date: form.date, time: form.date ? form.time : '', zone: detail.due.zone },
         priority: Number(form.priority) || 0,
@@ -110,7 +125,15 @@
         <a href={query('show', v === 'open' ? '' : v)} class:active={show === v}>{label}</a>
       {/each}
     </div>
-    <form onsubmit={add}><input bind:value={quick} placeholder="Add a task — Enter to save" aria-label="New task" /></form>
+    <form class="quick" onsubmit={add}>
+      <input bind:value={quick} placeholder="Add a task — Enter to save" aria-label="New task" />
+      {#if lists.length > 1}
+        <select bind:value={quickList} aria-label="List for new tasks">
+          <option value="">{lists.find((l) => l.default)?.name ?? 'Ask'} (default)</option>
+          {#each lists as l (l.id)}<option value={l.slug}>{l.name}</option>{/each}
+        </select>
+      {/if}
+    </form>
     {#if error}<p class="error">{error}</p>{/if}
     <ul class="list">
       {#each tasks as t (t.id)}
@@ -144,6 +167,15 @@
               {#each [1, 2, 3, 4, 5, 6, 7, 8, 9] as p (p)}<option value={p}>{p}{p === 1 ? ' (highest)' : ''}</option>{/each}
             </select>
           </label>
+          {#if lists.length > 1 || !lists.some((l) => l.slug === form.list)}
+            <label>
+              List
+              <select bind:value={form.list}>
+                {#if !lists.some((l) => l.slug === form.list)}<option value={form.list}>{form.list}</option>{/if}
+                {#each lists as l (l.id)}<option value={l.slug}>{l.name}</option>{/each}
+              </select>
+            </label>
+          {/if}
           <label>
             Project
             <select bind:value={form.project}>
@@ -171,6 +203,13 @@
 </div>
 
 <style>
+  form.quick {
+    display: flex;
+    gap: 0.5rem;
+  }
+  form.quick input {
+    flex: 1;
+  }
   .split {
     display: grid;
     grid-template-columns: 1fr;

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"life/core/collections"
 	"life/core/dav"
 	"life/core/davdoc"
 	"life/core/editflow"
@@ -105,7 +106,7 @@ func (a *App) saveDav(ctx context.Context, kind davdoc.Kind, id, slug string, se
 		}
 		o, err := a.c.Dav.Create(ctx, kind, slug, f)
 		if err != nil {
-			return nil, err
+			return nil, chooseErr(err)
 		}
 		a.changed()
 		return o, nil
@@ -173,7 +174,7 @@ type Occurrence struct {
 
 // Calendars lists calendars that take events.
 func (s *CalendarService) Calendars() ([]Collection, error) {
-	return s.a.collections(model.KindCalendar, model.CompEvent)
+	return s.a.collectionsFor(collections.Event)
 }
 
 // Agenda returns the occurrences from the day from up to, not including,
@@ -314,7 +315,7 @@ type TaskFilter struct {
 
 // Lists lists calendars that take tasks.
 func (s *TaskService) Lists() ([]Collection, error) {
-	return s.a.collections(model.KindCalendar, model.CompTodo)
+	return s.a.collectionsFor(collections.Task)
 }
 
 // List lists tasks by deadline, then priority, then summary.
@@ -587,15 +588,16 @@ func (s *JournalService) Edit(id string) (*editflow.Draft, error) {
 	return s.a.editDav(davdoc.Journal, id)
 }
 
-// New opens a new entry for a day in the app's editor.
-func (s *JournalService) New(date string) (*editflow.Draft, error) {
+// New opens a new entry for a day in the app's editor, in the calendar
+// journal ("" = the default; a *ChooseCollectionError when several fit).
+func (s *JournalService) New(date, journal string) (*editflow.Draft, error) {
 	w, err := davWhen("date", When{Date: date}, "")
 	if err != nil {
 		return nil, err
 	}
-	d, err := s.a.c.Flow.BeginNewDav(context.Background(), davdoc.Journal, "", davdoc.Fields{Date: w})
+	d, err := s.a.c.Flow.BeginNewDav(context.Background(), davdoc.Journal, journal, davdoc.Fields{Date: w})
 	if err != nil {
-		return nil, err
+		return nil, chooseErr(err)
 	}
 	return &d, nil
 }
@@ -633,7 +635,7 @@ type Contact struct {
 
 // Books lists the address books.
 func (s *ContactService) Books() ([]Collection, error) {
-	return s.a.collections(model.KindAddressbook, "")
+	return s.a.collectionsFor(collections.Contact)
 }
 
 // List lists every contact by name.

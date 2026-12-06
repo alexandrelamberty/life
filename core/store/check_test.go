@@ -55,7 +55,7 @@ func TestCheck(t *testing.T) {
 		{"raw", `UPDATE dav_objects SET raw = 'garbage' WHERE href = 'b.ics'`, "dav objects", "b.ics"},
 		{"rev", `UPDATE dav_objects SET rev = rev + 100 WHERE href = 'b.ics'`, "change log", "dav "},
 		{"lost change", `DELETE FROM changes WHERE entity = 'collection'`, "change log", "(rev 1, log none)"},
-		{"collection", `UPDATE collections SET components = '["VTODO"]'`, "collections", "b.ics"},
+		{"collection", `UPDATE collections SET kind = 'addressbook', components = NULL`, "collections", "b.ics"},
 		{"search", `DELETE FROM search_fts`, "search index", "missing"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { SettingsService, SyncService, message } from '../lib/api'
+  import { href } from '../lib/route'
   import { app, attempt } from '../lib/state.svelte'
   import { applyTheme } from '../lib/theme'
 
@@ -97,6 +98,14 @@
           <label class="radio"><input type="radio" name="theme" checked={s.prefs.theme === t} onchange={() => theme(t)} /> {t}</label>
         {/each}
       </div>
+    </section>
+
+    <section>
+      <h2>Collections</h2>
+      <p class="muted">
+        Notebooks, calendars and address books, and the ones new items, events, tasks, journal entries and contacts
+        go to: see <a href={href('collections')}>Collections</a>.
+      </p>
     </section>
 
     <section>

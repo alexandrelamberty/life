@@ -37,6 +37,7 @@
     Conflicts
     {#if app.status?.open_conflicts}<span class="badge">{app.status.open_conflicts}</span>{/if}
   </a>
+  <a href={href('collections')} class:active={active('collections')}>Collections</a>
   <a href={href('settings')} class:active={active('settings')}>Settings</a>
 </nav>
 

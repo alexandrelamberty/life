@@ -66,6 +66,8 @@ core/            shared library for every client and the server (no HTTP, no UI)
   sync/          client sync engine, HTTP transport, sync lock, keyring tokens
   syncapi/       wire types of /api/v1, shared by server and client
   config/        client paths and config.toml
+  collections/   default collections (precedence, the device's settings, ChooseError),
+                 create/update/delete rules shared by the CLI and the app (decision 0033)
   client/        opens a client: config, database, services, sync session, login/logout,
                  sync status, conflicts, database change watcher (decision 0029)
   internal/itemgen/  random valid items for property tests (rapid)

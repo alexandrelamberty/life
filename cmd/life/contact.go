@@ -146,7 +146,7 @@ func (e *env) contactNewCmd() *cobra.Command {
 	cmd.Flags().StringArrayVar(&emails, "email", nil, "e-mail address (repeatable)")
 	cmd.Flags().StringArrayVar(&phones, "phone", nil, "phone number (repeatable)")
 	cmd.Flags().StringVar(&org, "org", "", "organisation")
-	cmd.Flags().StringVar(&book, "addressbook", "", "address book slug (default from config, or the only one)")
+	cmd.Flags().StringVar(&book, "addressbook", "", "address book slug (default: life collections default, or the only one)")
 	cmd.Flags().BoolVar(&noEdit, "no-edit", false, "save without opening the editor")
 	e.completeCollections(cmd, "addressbook", model.KindAddressbook)
 	return cmd

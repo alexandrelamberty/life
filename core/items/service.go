@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"life/core/blobs"
+	"life/core/collections"
 	"life/core/model"
 	"life/core/store"
 )
@@ -32,7 +33,8 @@ func (e *AmbiguousError) Error() string {
 // Service works on the items of one client database.
 type Service struct {
 	DB              *store.DB
-	DefaultNotebook string                 // slug, created on first use (decision 0012)
+	DefaultNotebook string                 // slug, created on first use (decision 0012); used without Collections
+	Collections     *collections.Service   // the default notebook (decision 0033); nil = DefaultNotebook
 	Now             func() model.Timestamp // nil = model.Now
 	Blobs           *blobs.Store           // attachment files; nil = no attachments
 }
@@ -116,8 +118,15 @@ func (s *Service) save(tx *store.Tx, it *model.Item, slug string) error {
 // notebook is created on first use; any other unknown slug is a validation
 // error.
 func (s *Service) notebook(tx *store.Tx, slug string) (string, error) {
+	def := s.DefaultNotebook
+	if s.Collections != nil {
+		var err error
+		if def, err = s.Collections.NotebookSlugTx(tx); err != nil {
+			return "", err
+		}
+	}
 	if slug == "" {
-		slug = s.DefaultNotebook
+		slug = def
 	}
 	c, err := tx.CollectionBySlug(model.KindNotebook, slug)
 	if err == nil {
@@ -126,7 +135,7 @@ func (s *Service) notebook(tx *store.Tx, slug string) (string, error) {
 	if !errors.Is(err, store.ErrNotFound) {
 		return "", err
 	}
-	if slug != s.DefaultNotebook {
+	if slug != def {
 		return "", &model.ValidationError{Field: "collection",
 			Msg: fmt.Sprintf("no notebook %q; create it with: life collections new %s", slug, slug)}
 	}
@@ -136,6 +145,15 @@ func (s *Service) notebook(tx *store.Tx, slug string) (string, error) {
 		return "", err
 	}
 	return c.ID, nil
+}
+
+// DefaultNotebookSlug is the notebook a new item goes to when none is
+// named.
+func (s *Service) DefaultNotebookSlug(ctx context.Context) (string, error) {
+	if s.Collections != nil {
+		return s.Collections.NotebookSlug(ctx)
+	}
+	return s.DefaultNotebook, nil
 }
 
 // Delete soft-deletes a live item.

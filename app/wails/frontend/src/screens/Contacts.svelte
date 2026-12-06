@@ -4,7 +4,7 @@
   import { ContactService, UI, message, type Collection, type Contact, type ContactSummary } from '../lib/api'
   import { debounce } from '../lib/debounce'
   import { href } from '../lib/route'
-  import { app, attempt, go, openDraft } from '../lib/state.svelte'
+  import { app, attempt, go, openDraft, withCollection } from '../lib/state.svelte'
 
   let { id = '' }: { id?: string } = $props()
 
@@ -69,11 +69,10 @@
   async function save(e: SubmitEvent) {
     e.preventDefault()
     const saved = await attempt(
-      ContactService.Save({
-        id: contact?.id ?? '',
-        ...form,
-        addresses: contact?.addresses ?? [],
-      }),
+      withCollection(
+        (book) => ContactService.Save({ id: contact?.id ?? '', ...form, book, addresses: contact?.addresses ?? [] }),
+        form.book,
+      ),
       'Saved',
     )
     if (saved) {
@@ -141,7 +140,7 @@
             <label>
               Address book
               <select bind:value={form.book}>
-                <option value="">default</option>
+                <option value="">{books.find((b) => b.default)?.name ?? 'ask'} (default)</option>
                 {#each books as b (b.slug)}<option value={b.slug}>{b.name || b.slug}</option>{/each}
               </select>
             </label>

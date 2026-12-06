@@ -1,27 +1,40 @@
 <script lang="ts">
   import { onMount } from 'svelte'
+  import ChooseCollection from './components/ChooseCollection.svelte'
   import SearchPalette from './components/SearchPalette.svelte'
   import Sidebar from './components/Sidebar.svelte'
   import StatusBar from './components/StatusBar.svelte'
   import Calendar from './screens/Calendar.svelte'
   import Capture from './screens/Capture.svelte'
+  import Collections from './screens/Collections.svelte'
   import Conflicts from './screens/Conflicts.svelte'
   import Contacts from './screens/Contacts.svelte'
   import Edit from './screens/Edit.svelte'
   import Entry from './screens/Entry.svelte'
   import Event from './screens/Event.svelte'
   import Items from './screens/Items.svelte'
-  import ItemView from './screens/ItemView.svelte'
   import Journal from './screens/Journal.svelte'
   import Settings from './screens/Settings.svelte'
   import Tasks from './screens/Tasks.svelte'
   import Today from './screens/Today.svelte'
-  import { SettingsService, SyncService, events, on } from './lib/api'
+  import { ItemService, SettingsService, SyncService, events, message, on } from './lib/api'
   import { debounce } from './lib/debounce'
   import { app, go } from './lib/state.svelte'
+  import { itemHref } from './lib/route'
   import { applyTheme } from './lib/theme'
 
   let r = $derived(app.route)
+
+  // #/item/<id> (--open, older links): open the item in its type's list instead.
+  let itemError = $state('')
+  $effect(() => {
+    if (r.name !== 'item') return
+    const id = r.params[0] ?? ''
+    itemError = ''
+    ItemService.Get(id)
+      .then((it) => it && location.replace(itemHref(it.type, id)))
+      .catch((e) => (itemError = message(e)))
+  })
   let capture = $derived(r.name === 'capture')
 
   const refreshStatus = debounce(async () => {
@@ -85,7 +98,7 @@
         {:else if r.name === 'items'}
           <Items type={r.params[0] ?? ''} />
         {:else if r.name === 'item'}
-          <ItemView id={r.params[0]} />
+          {#if itemError}<div class="screen"><p class="error">{itemError}</p></div>{/if}
         {:else if r.name === 'edit'}
           <Edit id={r.params[0]} />
         {:else if r.name === 'tasks' || r.name === 'task'}
@@ -102,6 +115,8 @@
           <Contacts id={r.params[0]} />
         {:else if r.name === 'conflicts'}
           <Conflicts />
+        {:else if r.name === 'collections'}
+          <Collections />
         {:else if r.name === 'settings'}
           <Settings />
         {:else}
@@ -113,6 +128,7 @@
   </div>
   {#if app.searchOpen}<SearchPalette />{/if}
 {/if}
+{#if app.chooser}<ChooseCollection chooser={app.chooser} />{/if}
 
 <style>
   .shell {

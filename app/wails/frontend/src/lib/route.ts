@@ -2,7 +2,7 @@
 // the capture window and wikilinks can open any of them.
 
 export interface Route {
-  name: string // today, items, item, edit, tasks, task, calendar, event, journal, entry, contacts, conflicts, settings, capture
+  name: string // today, items, item (old links: redirects to items), edit, tasks, task, calendar, event, journal, entry, contacts, conflicts, collections, settings, capture
   params: string[]
   query: Record<string, string>
 }
@@ -27,12 +27,27 @@ export function href(name: string, ...params: (string | undefined)[]): string {
 }
 
 /**
+ * itemHref is where an item opens: the list of its type with the item
+ * selected (list, text and properties side by side). Given the hash of an
+ * items list it came from that shows this type, it keeps that list's filters.
+ */
+export function itemHref(type: string, id: string, from = ''): string {
+  const r = from ? parseRoute(from) : null
+  if (r?.name === 'items' && (!r.params[0] || r.params[0] === type)) {
+    const p = new URLSearchParams(r.query)
+    p.set('id', id)
+    return href('items', r.params[0]) + '?' + p.toString()
+  }
+  return href('items', type) + '?id=' + encodeURIComponent(id)
+}
+
+/**
  * routeFor is where an object opens, by its kind as the services give it:
  * an item type, or event, task, journal, contact. "" (a missing target) has none.
  */
 export function routeFor(kind: string, id: string): string | null {
   if (!kind || !id) return null
-  if ((itemTypes as readonly string[]).includes(kind)) return href('item', id)
+  if ((itemTypes as readonly string[]).includes(kind)) return itemHref(kind, id)
   switch (kind) {
     case 'event':
       return href('event', id)

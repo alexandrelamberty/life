@@ -107,7 +107,7 @@
   </section>
   <section class="detail">
     {#if selected}
-      {#key selected}<ItemView id={selected} compact />{/key}
+      {#key selected}<ItemView id={selected} />{/key}
     {:else}
       <p class="empty">Select an item.</p>
     {/if}

@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"life/core/blobs"
+	"life/core/collections"
 	"life/core/config"
 	"life/core/dav"
 	"life/core/doc"
@@ -42,7 +43,10 @@ type Client struct {
 	Blobs *blobs.Store // attachment files, in blobs/ next to the database
 	Items *items.Service
 	Dav   *dav.Service
-	Flow  *editflow.Flow
+	// Collections manages notebooks, calendars and address books and the
+	// default ones (decision 0033).
+	Collections *collections.Service
+	Flow        *editflow.Flow
 }
 
 // Open opens the database named by cfg, creating or migrating it, and the
@@ -56,7 +60,12 @@ func Open(ctx context.Context, cfg *config.Loaded, o Options) (*Client, error) {
 		return nil, fmt.Errorf("%s: %w", cfg.DBPath, err)
 	}
 	c := &Client{Cfg: cfg, DB: db, Blobs: blobs.New(BlobDir(cfg.DBPath), 0)}
+	fd := cfg.FileDefaults
+	c.Collections = &collections.Service{DB: db, Now: o.Now, Config: map[collections.Purpose]string{
+		collections.Notebook: fd.Notebook, collections.Event: fd.Calendar, collections.Task: fd.TaskList,
+		collections.Journal: fd.Journal, collections.Contact: fd.Addressbook}}
 	c.Items = items.New(db, cfg.Config.Defaults.Notebook)
+	c.Items.Collections = c.Collections
 	c.Items.Now = o.Now
 	c.Items.Blobs = c.Blobs
 	zone := dav.LocalZone(cfg.Config.Timezone)
@@ -66,9 +75,7 @@ func Open(ctx context.Context, cfg *config.Loaded, o Options) (*Client, error) {
 			loc = l
 		}
 	}
-	d := cfg.Config.Defaults
-	c.Dav = &dav.Service{DB: db, Zone: zone, Loc: loc,
-		Defaults: dav.Defaults{Calendar: d.Calendar, TaskList: d.TaskList, Journal: d.Journal, Addressbook: d.Addressbook},
+	c.Dav = &dav.Service{DB: db, Zone: zone, Loc: loc, Collections: c.Collections,
 		Now: func() time.Time {
 			if o.Now != nil {
 				return o.Now().Time

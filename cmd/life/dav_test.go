@@ -264,3 +264,71 @@ func TestDavRecover(t *testing.T) {
 		t.Errorf("raw:\n%s", raw)
 	}
 }
+
+// Defaults kept in the database (decision 0033): life collections default.
+func TestCollectionsDefault(t *testing.T) {
+	c := davCLI(t)
+	c.ok("collections", "new", "work", "--kind", "calendar", "--name", "Work")
+	c.ok("collections", "new", "home", "--kind", "calendar", "--name", "Home")
+	errOut := c.fails(exitInvalid, "task", "add", "Call bank")
+	for _, w := range []string{"2 calendars take tasks and none is the default; choose one with --list:", "home ", "Home",
+		"life collections default <slug> --for task"} {
+		if !strings.Contains(errOut, w) {
+			t.Errorf("stderr lacks %q:\n%s", w, errOut)
+		}
+	}
+	c.fails(exitUsage, "collections", "default", "work") // a calendar needs --for
+	c.ok("collections", "default", "work", "--for", "task,journal")
+	task := id(c.ok("task", "add", "Call bank"))
+	if !strings.Contains(c.ok("task", "show", task), "calendar: work") {
+		t.Error("task not in the default list")
+	}
+	got := c.ok("collections", "default", "--format", "plain")
+	for _, w := range []string{"tasks\twork\tWork\tthis device", "journal entries\twork\tWork\tthis device",
+		"items\tinbox\t\tbuilt in", "events\t\t\tnone: asks when there are several"} {
+		if !strings.Contains(got, w) {
+			t.Errorf("defaults lack %q:\n%s", w, got)
+		}
+	}
+	if got := c.ok("collections", "list", "--format", "plain"); !strings.Contains(got, "calendar\twork\tWork\t1\tevent, task, journal entry\ttask, journal entry") {
+		t.Errorf("list:\n%s", got)
+	}
+	// A rename keeps it (it names the ID).
+	c.ok("collections", "rename", "work", "job", "--kind", "calendar")
+	if !strings.Contains(c.ok("collections", "default", "--format", "plain"), "tasks\tjob\t") {
+		t.Error("default lost on rename")
+	}
+	// A notebook and an address book need no --for.
+	c.ok("collections", "new", "notes")
+	c.ok("collections", "default", "notes")
+	note := id(c.ok("note", "new", "Plan", "--no-edit"))
+	if !strings.Contains(c.ok("note", "show", note), "collection: notes") {
+		t.Error("note not in the default notebook")
+	}
+	c.ok("collections", "default", "--clear", "--for", "task")
+	c.fails(exitInvalid, "task", "add", "Again")
+	c.fails(exitUsage, "collections", "default", "--clear")
+	c.fails(exitUsage, "collections", "default", "--for", "task")
+	c.fails(exitUsage, "collections", "default", "job", "--for", "calendar")
+	c.fails(exitNotFound, "collections", "default", "nope", "--for", "task")
+}
+
+// config.toml's [defaults] wins over the database.
+func TestCollectionsDefaultConfigWins(t *testing.T) {
+	c := davCLI(t)
+	cfg := filepath.Join(c.vars["XDG_CONFIG_HOME"], "life", "config.toml")
+	os.WriteFile(cfg, []byte("timezone = \"Europe/Brussels\"\n[defaults]\ntask_list = \"home\"\n"), 0o600)
+	c.ok("collections", "new", "work", "--kind", "calendar")
+	c.ok("collections", "new", "home", "--kind", "calendar")
+	_, errOut, code := c.runIn("", "collections", "default", "work", "--for", "task")
+	if !strings.Contains(errOut, `defaults.task_list = "home"`) || code != exitOK {
+		t.Errorf("note: %d %s", code, errOut)
+	}
+	task := id(c.ok("task", "add", "Call bank"))
+	if !strings.Contains(c.ok("task", "show", task), "calendar: home") {
+		t.Error("config.toml's default did not win")
+	}
+	if !strings.Contains(c.ok("collections", "default", "--format", "plain"), "tasks\thome\thome\tconfig.toml") {
+		t.Error("source not shown")
+	}
+}

@@ -240,7 +240,7 @@ sudo -u lifed lifed check
 # foreign keys      ok  none dangling
 # change log        ok  1 changes, every object at its latest (rev 1)
 # dav objects       ok  0 live objects parse, etags match
-# collections       ok  every live object is in a live collection that takes it
+# collections       ok  every live object is in a live collection of its kind
 # search index      ok  0 search rows, 0 links
 # attachment files  ok  0 files present
 sudo -u lifed lifed backup /var/backups/lifed/manual.db
@@ -641,12 +641,22 @@ time zone (`timezone` in `config.toml`, else the system's); write
 `30m`, `1h30m`, `2d`, `1w`.
 
 **Which calendar.** A new event, task or journal entry goes to `--calendar`
-(`--list` for tasks, `--journal` for entries), else `defaults.calendar`
-(`task_list`, `journal`) in `config.toml`, else the only calendar that takes
-that kind. When there is none, `life` creates `personal` (it takes events,
-tasks and journal entries); when there are several, it asks you to choose.
-Contacts work the same way with `--addressbook`, `defaults.addressbook` and
-`contacts`.
+(`--list` for tasks, `--journal` for entries), else the default (`[defaults]`
+in `config.toml`, else the one set with `life collections default`), else the
+only calendar that takes that kind. When there is none, `life` creates
+`personal` (it takes events, tasks and journal entries). When there are several
+and none is the default, `life` lists them and exits with code 5:
+
+```
+$ life task add "buy milk"
+life: 2 calendars take tasks and none is the default; choose one with --list:
+  home                  Home
+  work                  Work
+or make one the default: life collections default <slug> --for task
+```
+
+Contacts work the same way with `--addressbook` and `contacts`. The full order
+is in [configuration.md](configuration.md#default-collections).
 
 **In the editor**, an event looks like this:
 
@@ -775,6 +785,30 @@ life collections rm job               # only when empty
 life collections new family --kind calendar --components event,task
 life collections new friends --kind addressbook
 ```
+
+Default collections are kept per device in the database (the desktop app
+shares them); a `[defaults]` key in `config.toml` wins over them:
+
+```sh
+life collections default                     # each default and where it comes from
+life collections default work --for task     # a calendar needs --for (event, task, journal)
+life collections default friends             # a notebook or address book needs none
+life collections default --clear --for task
+```
+
+```
+$ life collections default
+FOR              SLUG   NAME  FROM
+items            inbox        built in
+events                        none: asks when there are several
+tasks            work   Work  this device
+journal entries  home   Home  the only one
+contacts                      none: asks when there are several
+```
+
+`life collections list` shows what each collection holds and what it is the
+default for (DEFAULT FOR). `rename` changes the slug, which is part of the
+collection's DAV URL: DAV clients that have it must add it again.
 
 A calendar takes events, tasks and journal entries unless `--components` says
 otherwise. When a notebook and a calendar share a slug, `rename` and `rm` need
@@ -1033,9 +1067,12 @@ What the app offers:
 
 - **Today**: a quick memo field, today's agenda, tasks due today or overdue,
   today's journal entry, pinned items, and edits in progress.
-- **Items** per type: a list with filters (notebook, tag, archived) beside the
-  selected item; the item view with rendered Markdown, a properties panel
-  (type, notebook, fields, tags, pinned, archived), attachments and backlinks.
+- **Items** per type, in three panes: the list with filters (notebook, tag,
+  archived) on the left, the selected item's rendered Markdown in the middle,
+  and its properties panel (type, notebook, fields, tags, pinned, archived),
+  attachments and backlinks on the right. Every way of opening an item (links,
+  search, Today, `--open /item/<id>`, saving or discarding an edit) lands here,
+  in the list of its type; after an edit the list keeps its filters.
 - **Editing**: Edit opens the whole item as Life Markdown, the same text as
   `life note edit`, with a live preview and `[[` completion by title. The text
   is kept as you type, so a crash loses nothing (`life recover` sees it too);
@@ -1059,6 +1096,15 @@ What the app offers:
 - **Search** with Ctrl+K, using the query syntax of `life search`.
 - **Conflicts**: field conflicts with both values, conflict copies, and changes
   the server rejected. The status bar shows the sync state and "Sync now".
+- **Collections** (sidebar, or Settings → Collections): create, edit and delete
+  notebooks, calendars and address books, and choose this device's defaults.
+  Editing changes the name, description, colour and, for a calendar, what it
+  holds; a kind it still holds cannot be removed, and the slug cannot be
+  changed here (it is part of the DAV URL; use `life collections rename`). A
+  collection is deleted only when empty. When you create a task, event,
+  journal entry or contact, several collections fit and none is the default,
+  the app asks which one; "Use it from now on" makes it the default. The task,
+  event, journal and contact forms let you pick the collection.
 - **Settings**: pair or unpair, a full sync, the theme (system, light, dark),
   and the values that come from `config.toml`.
 

@@ -75,6 +75,8 @@ type App struct {
 	Sync      *SyncService
 	Conflicts *ConflictService
 	Settings  *SettingsService
+	// Collections manages notebooks, calendars, address books and defaults.
+	Collections *CollectionService
 
 	mu      gosync.Mutex
 	cancel  context.CancelFunc
@@ -122,6 +124,7 @@ func New(ctx context.Context, o Options) (*App, error) {
 	a.Sync = newSyncService(a)
 	a.Conflicts = &ConflictService{a: a}
 	a.Settings = &SettingsService{a: a}
+	a.Collections = &CollectionService{a: a}
 	return a, nil
 }
 

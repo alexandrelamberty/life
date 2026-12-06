@@ -9,9 +9,10 @@ The decisions D1–D11 in section 2 are fixed: ask before deviating from them.
 
 ## Current milestone
 
-M6 — Android app (sections 8, 12), next: plan it in a new session.
-M5 (desktop app) is built (phases A–G, 2026-12-06) and in its daily-use check: daily use on the main computer,
-CLI and desktop on one database, `docs/desktop-checklist.md` gone through.
+M6 — Android app (sections 8, 12), planned in a new session.
+M5 (desktop app) phases A–H are built (2026-12-06; H = collections in the app, decision 0033); M5 is in its
+daily-use check: daily use on the main computer, CLI and desktop on one database, `docs/desktop-checklist.md`
+gone through.
 M4 is built; its cut-over (`docs/cutover.md`), restore drill and four-week check run alongside M5.
 M3 and M2 are done. M1 is built and in its two-week daily-use check.
 

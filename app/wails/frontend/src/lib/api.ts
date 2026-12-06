@@ -2,6 +2,7 @@
 
 export {
   CalendarService,
+  CollectionService,
   ConflictService,
   ContactService,
   ItemService,

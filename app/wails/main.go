@@ -119,6 +119,7 @@ func run(l launch) error {
 			application.NewService(svc.Sync),
 			application.NewService(svc.Conflicts),
 			application.NewService(svc.Settings),
+			application.NewService(svc.Collections),
 			application.NewService(ui),
 		},
 		Assets: application.AssetOptions{Handler: assetHandler(svc)},

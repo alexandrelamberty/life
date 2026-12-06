@@ -44,9 +44,65 @@ export interface Attachment {
  * Collection is a notebook, calendar or address book.
  */
 export interface Collection {
+    "id": string;
     "slug": string;
     "name": string;
     "color"?: string;
+
+    /**
+     * the default for what the list is about (decision 0033)
+     */
+    "default"?: boolean;
+}
+
+/**
+ * CollectionInfo is a collection for the Collections page.
+ */
+export interface CollectionInfo {
+    "id": string;
+
+    /**
+     * notebook, calendar, addressbook
+     */
+    "kind": string;
+    "slug": string;
+    "name": string;
+    "description": string;
+    "color": string;
+
+    /**
+     * items, or events, tasks, journal entries and contacts
+     */
+    "count": number;
+
+    /**
+     * calendars: per kind it takes or still holds
+     */
+    "holding": Holding[] | null;
+
+    /**
+     * purposes: notebook, event, task, journal, contact
+     */
+    "default_for": string[] | null;
+}
+
+/**
+ * CollectionInput creates or changes a collection. Holds is what a
+ * calendar takes: event, task, journal.
+ */
+export interface CollectionInput {
+    /**
+     * creating only
+     */
+    "kind": string;
+    "name": string;
+    "description": string;
+
+    /**
+     * "" = none
+     */
+    "color": string;
+    "holds": string[] | null;
 }
 
 /**
@@ -116,6 +172,28 @@ export interface ContactSummary {
 }
 
 /**
+ * DefaultInfo is the default collection for one purpose.
+ */
+export interface DefaultInfo {
+    /**
+     * notebook, event, task, journal, contact
+     */
+    "purpose": string;
+    "collection": Collection | null;
+
+    /**
+     * Source: config (config.toml, which the app does not change), stored
+     * (set on this device), only (the only one that fits), "" (none).
+     */
+    "source": string;
+
+    /**
+     * config.toml's slug, also when missing
+     */
+    "config_slug": string;
+}
+
+/**
  * Event is an event for the event form.
  */
 export interface Event {
@@ -180,6 +258,22 @@ export interface Field {
      */
     "kind": string;
     "value": string;
+}
+
+/**
+ * Holding is one kind of object in a calendar.
+ */
+export interface Holding {
+    /**
+     * event, task, journal
+     */
+    "purpose": string;
+
+    /**
+     * new ones may be added
+     */
+    "takes": boolean;
+    "count": number;
 }
 
 /**

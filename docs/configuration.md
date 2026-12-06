@@ -38,7 +38,8 @@ timezone    = "Europe/Brussels"               # default: the system's zone
 auto        = true     # sync right after each command that changes something
 attachments = "lazy"   # "all": download every attachment file after each sync
 
-[defaults]             # collection slugs used when a command names none
+[defaults]             # collection slugs used when a command names none; usually
+                       # set with `life collections default` or the app instead
 notebook    = "inbox"
 calendar    = ""
 task_list   = ""
@@ -58,12 +59,32 @@ editor = "foot -e nvim"  # "Edit in $EDITOR"; a terminal editor needs a terminal
 | `timezone` | the system's | An IANA name (`Europe/Brussels`) or `UTC`. Times typed for events and tasks without a zone get this one. When empty, `life` uses `$TZ`, then the target of `/etc/localtime`, then `/etc/timezone`; when none gives a name, such times are stored floating (the same clock time in every zone) and `life doctor` says so |
 | `sync.auto` | `true` | When logged in, sync after every command that changed local data, for at most 2 seconds; a failure is silent (see `life sync status`). `--no-sync` skips it for one command |
 | `sync.attachments` | `lazy` | `lazy`: an attachment's file is downloaded when it is first needed (`life attachment get` or `open`, opening or showing it in the app). `all`: every missing file is downloaded after each sync, for a device that must have them offline. Applies to the CLI and the desktop app |
-| `defaults.notebook` | `inbox` | Required; a valid slug |
+| `defaults.notebook` | `inbox` | A valid slug. Set in the file, it wins over this device's default notebook (see *Default collections*) |
 | `app.editor` | empty | The command the desktop app runs for "Edit in $EDITOR", with the file appended as for `editor`. The app has no terminal, so a terminal editor needs one around it (`foot -e nvim`, `kitty nvim`, `gnome-terminal --wait -- nvim`); a GUI editor needs its wait flag. Empty: the editor of *Overrides* |
-| `defaults.calendar`, `task_list`, `journal`, `addressbook` | empty | A valid slug if set. The collection for new events, tasks, journal entries and contacts when the command names none. When empty, `life` uses the only calendar (or address book) that takes that kind; with none it creates `personal` (or `contacts`); with several it asks you to choose with `--calendar`, `--list` or `--addressbook` |
+| `defaults.calendar`, `task_list`, `journal`, `addressbook` | empty | A valid slug if set. The collection for new events, tasks, journal entries and contacts when the command names none; it wins over this device's defaults (see *Default collections*) |
 
 A valid slug is non-empty, at most 255 bytes, contains no `/` or control
 characters, and is not `.` or `..`.
+
+### Default collections
+
+A new item, event, task, journal entry or contact goes to, in this order:
+
+1. the collection the command names (`--collection`, `--calendar`, `--list`,
+   `--journal`, `--addressbook`) or the form picks;
+2. the `[defaults]` key, when `config.toml` sets it;
+3. this device's default, set with `life collections default <slug> --for …`
+   or in the desktop app (Collections page, or "Use it from now on" when it
+   asks). It is kept in the database (`settings` table), so the CLI and the app
+   on one database share it; it does not sync to other devices;
+4. the only collection that takes it;
+5. for items, `inbox` (created on first use); for the others, when there is no
+   calendar or address book at all, `personal` (events, tasks and journal
+   entries) or `contacts` is created.
+
+With several that fit and no default, `life` lists them and exits with code 5;
+the app asks with a dialog. `life collections default` shows each default and
+where it comes from.
 
 `life` ignores unknown keys with a warning, so an older version can read a config
 written for a newer one. Secrets such as the device token never go in this file:
@@ -76,7 +97,7 @@ they live in the OS keyring (service `life-suite`, account = the server URL), or
 | --- | --- |
 | `~/.config/life/config.toml` | Settings (this page). Optional |
 | `~/.config/life/templates/<type>.md` | Your template for `life <type> new` (`memo`, `note`, `project`, `idea`, `article`). Optional |
-| `~/.local/share/life/life.db` | The local database (plus `-wal` and `-shm` files while in use). It also holds the sync state: server, device, cursor, outbox, merge bases and recorded conflicts |
+| `~/.local/share/life/life.db` | The local database (plus `-wal` and `-shm` files while in use). It also holds the sync state (server, device, cursor, outbox, merge bases, recorded conflicts) and this device's default collections |
 | `~/.local/share/life/life.db.lock` | Lock file next to the database: only one process syncs it at a time. Safe to delete when no `life` runs |
 | `~/.local/share/life/blobs/` | Attachment files, named by SHA-256 (`blobs/ab/cd/<sha256>`). Always in the folder of the database, so `--db` and `LIFE_DB` move it too. Files are never removed from it automatically |
 | `~/.local/state/life/desktop.json` | The desktop app's own preferences (theme). Written by the app |

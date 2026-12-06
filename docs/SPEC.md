@@ -132,6 +132,7 @@ life/
 │  ├─ blobs/             # content-addressed attachment files, client and server (decision 0032)
 │  ├─ exportfmt/         # export/import of the archive format
 │  ├─ config/            # client paths and config.toml
+│  ├─ collections/       # default collections, create/update/delete rules (decision 0033)
 │  └─ client/            # opens a client: config, database, services, sync session (decision 0029)
 ├─ server/               # lifed: API, DAV, auth, change log
 │  ├─ api/               # /api/v1/*
@@ -366,6 +367,10 @@ CREATE TABLE sync_state (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 -- keys: server_url, device_id, device_name, cursor, server_epoch, schema_version, last_sync_at,
 --       last_error, last_error_at, dav_synced ("1" once a snapshot brought DAV objects; decision 0025)
 -- schema_version is the item schema (model.SchemaVersion), not the DB schema (PRAGMA user_version)
+
+CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);  -- migration 0005, decision 0033
+-- keys: default.notebook, default.event, default.task, default.journal, default.contact
+--       (a collection ID: this device's default collections; local, never synced, no outbox row)
 ```
 
 The outbox holds the **whole object** after each change (several changes to one object collapse into the latest), not a list of operations. That keeps push simple and merging deterministic.
@@ -411,7 +416,7 @@ At minimum: `resourcetype`, `displayname`, `current-user-principal`, `current-us
 
 1. Parse the body; reject invalid iCalendar/vCard with `400` (or `403` + CalDAV precondition `valid-calendar-data`).
 2. A calendar resource must hold exactly one `UID` (with its overrides). A `UID` already used by another href in the collection returns `403` `no-uid-conflict`.
-3. The component must be allowed by the collection's `components`.
+3. The component must be allowed by the collection's `components`, except for an object the collection already holds with the same component: a calendar that stopped taking a component keeps its objects of that kind editable (decision 0033).
 4. Store the body **byte for byte** in `raw`. Never re-serialise it. Extract the index columns separately.
 5. `etag` = quoted SHA-256 of `raw`. Write the `changes` row in the same transaction (`device_id` NULL).
 
@@ -721,7 +726,8 @@ The same verbs apply to `memo`, `note`, `project`, `idea` and `article`.
 | `life journal today` | Open (or create) today's entry in the editor |
 | `life journal new [--date] \| list \| show \| edit \| rm` |  |
 | `life contact list\|find <query>\|show\|new\|edit\|rm` | `find` searches name, email, phone |
-| `life collections list\|new\|rename\|rm` | Calendars, address books, notebooks |
+| `life collections list\|new\|rename\|rm` | Calendars, address books, notebooks; `list` shows what each holds and what it is the default for. `rename` changes the slug, which is part of the DAV URL |
+| `life collections default [<slug>] [--for event\|task\|journal\|contact\|notebook] [--clear]` | Show or set this device's default collections (stored in the database, decision 0033). A calendar needs `--for` |
 | `life attachment get <id> [-o path\|-] [--force]` | Save an attached file (downloading it first when it is not on this device) |
 | `life attachment open <id>` / `rm <id> [--yes]` | Open in the default program; delete (references in bodies then show it as missing) |
 
@@ -759,7 +765,7 @@ The same verbs apply to `memo`, `note`, `project`, `idea` and `article`.
 | 2 | Usage error |
 | 3 | Not found |
 | 4 | Ambiguous reference, no TTY to choose |
-| 5 | Validation error |
+| 5 | Validation error; also several collections fit a new object and none is the default (the message lists them, decision 0033) |
 | 6 | Sync or network error (local change still saved); from `life sync` and `life login`, never from an automatic sync |
 
 ### Files and configuration
@@ -784,7 +790,7 @@ Paths follow XDG on Linux and the platform conventions on macOS and Windows (dec
 
 `XDG_*_HOME`, when set to an absolute path, wins on every platform. The database path is `--db`, else `LIFE_DB`, else the default. The editor is `editor` in `config.toml`, else `$VISUAL`, else `$EDITOR`, else `vi` (`notepad` on Windows).
 
-`config.toml` keys: `server_url` (https only), `editor`, `date_format` (Go layout, default `2006-01-02`), `week_start` (`monday`…`sunday`), `timezone` (IANA name; default: detected, decision 0026), `[sync] auto` (default true), `attachments` (`lazy`, the default: download a file when it is needed; `all`: after each sync), `[defaults] notebook` (default `inbox`), `calendar`, `task_list`, `journal`, `addressbook`. Unknown keys produce a warning, not an error, so an older `life` can read a newer file.
+`config.toml` keys: `server_url` (https only), `editor`, `date_format` (Go layout, default `2006-01-02`), `week_start` (`monday`…`sunday`), `timezone` (IANA name; default: detected, decision 0026), `[sync] auto` (default true), `attachments` (`lazy`, the default: download a file when it is needed; `all`: after each sync), `[defaults] notebook` (default `inbox`), `calendar`, `task_list`, `journal`, `addressbook`: a key set here wins over the device's defaults (`life collections default`, decision 0033). Without either, the only collection that fits is used, and with several the command asks for one. Unknown keys produce a warning, not an error, so an older `life` can read a newer file.
 
 ### Shell integration
 
@@ -801,8 +807,9 @@ One Wails v3 project (`app/wails`) builds the desktop app (Linux first; macOS an
 | `ItemService` | `List(filter)`, `Get(id)`, `Create(input)` (quick capture), `Set(id, exprs)` (the rules of `life <type> set`), `Convert`, `Delete(id)`, `Render(id)` and `Preview(text)` (HTML from Markdown), `Backlinks(ref)` (an item ID, a `dav:` ref or a DAV object's ID), `Outgoing(id)`, `Locate(ref)` (the object a wikilink names, to open it), `Complete(text)` (`[[` completion), `Notebooks`, `Tags`; the editor: `Edit(id)`, `New(type)`, `Draft`, `Keep`, `Submit`, `Discard`, `Drafts`, `OpenExternal(id)` (decision 0031); attachments: `Attachments(id)`, `Attach(id, path, insert)`, `AttachData(id, name, base64)` (paste and drop), `OpenAttachment`, `SaveAttachment`, `RemoveAttachment` (decision 0032) |
 | `CalendarService` | `Calendars`, `Agenda(from, to, calendars)`, `GetEvent`, `SaveEvent`, `DeleteEvent`, `EditEvent` |
 | `TaskService` | `Lists`, `List(filter)`, `Get`, `Save`, `Complete`, `Reopen`, `Delete`, `Edit` |
-| `JournalService` | `ForDate(date)`, `Get`, `List(from, to)`, `Save`, `Delete`, `Edit`, `New(date)` |
+| `JournalService` | `ForDate(date)`, `Get`, `List(from, to)`, `Save`, `Delete`, `Edit`, `New(date, journal)` |
 | `ContactService` | `Books`, `List`, `Search`, `Get`, `Save`, `Delete`, `Edit` |
+| `CollectionService` | `List`, `Defaults`, `SetDefault(purpose, id)`, `Create`, `Update(id, input)` (name, description, colour, what a calendar holds; no slug rename), `Delete(id)` (decision 0033). Creating an object with several fitting collections and no default fails with `ChooseCollectionError` (code `choose_collection`, candidates); the frontend asks with a dialog and retries |
 | `SearchService` | `Query(text)` (the query syntax of section 13) |
 | `SyncService` | `Status()`, `SyncNow(full)`, events `sync:started`, `sync:finished`, `sync:conflict`, `data:changed` |
 | `ConflictService` | `List(all)`, `Resolve(id)` |
@@ -817,7 +824,7 @@ Bindings are generated by Wails into TypeScript. Every method works offline.
 | Screen | Desktop | Mobile |
 | --- | --- | --- |
 | Home / Today | Agenda, due tasks, today's journal, pinned items | Same, single column |
-| Item list per type | List + preview split view, filters by tag/status | List; tap to open |
+| Item list per type | Three panes: list (filters by notebook/tag/archived), the selected item's view, its properties; every item link opens here | List; tap to open |
 | Item view | Rendered Markdown, properties panel from frontmatter, backlinks | Rendered view; properties in a sheet |
 | Item editor | Markdown editor (CodeMirror 6) with live preview; optional "open in external editor" | Plain Markdown editor with toolbar |
 | Calendar | Day / week / month | Day / agenda; month overview |
@@ -826,6 +833,7 @@ Bindings are generated by Wails into TypeScript. Every method works offline.
 | Contacts | List + detail | List + detail; tap to call/email |
 | Search | Global, `Ctrl/Cmd+K` | Search tab |
 | Sync & conflicts | Status bar indicator, conflicts view | Status in settings, conflict banner |
+| Collections | Create, edit, delete notebooks, calendars, address books; defaults of this device; "choose a collection" dialog when a new object has no default | Same |
 
 ### Desktop specifics
 

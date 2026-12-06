@@ -46,7 +46,10 @@ func (f *Flow) Begin(ctx context.Context, it *model.Item) (Draft, error) {
 // created when the buffer is submitted with changes. slug is its notebook.
 func (f *Flow) BeginNew(it *model.Item, slug string) (Draft, error) {
 	if slug == "" {
-		slug = f.Items.DefaultNotebook
+		var err error
+		if slug, err = f.Items.DefaultNotebookSlug(context.Background()); err != nil {
+			return Draft{}, err
+		}
 	}
 	return f.begin(f.prepareItem(it, slug, true))
 }

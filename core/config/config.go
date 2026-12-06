@@ -84,7 +84,11 @@ type Loaded struct {
 	Editor string // config editor, else $VISUAL, else $EDITOR, else platform default
 	// AppEditor is the desktop app's external editor: app.editor, else Editor.
 	AppEditor string
-	Warnings  []string // unknown keys; not fatal so older builds can read newer files
+	// FileDefaults are the [defaults] keys config.toml itself sets, without
+	// the built-in notebook: they win over the defaults kept in the database
+	// (decision 0033).
+	FileDefaults Defaults
+	Warnings     []string // unknown keys; not fatal so older builds can read newer files
 }
 
 // Load resolves paths, reads the config file if present and applies
@@ -115,6 +119,13 @@ func Load(opts Options) (*Loaded, error) {
 		if l.Warnings, err = decode(data, &l.Config); err != nil {
 			return nil, fmt.Errorf("config: %s: %w", l.File, err)
 		}
+		var file struct {
+			Defaults Defaults `toml:"defaults"`
+		}
+		if err := toml.Unmarshal(data, &file); err != nil {
+			return nil, fmt.Errorf("config: %s: %w", l.File, err)
+		}
+		l.FileDefaults = file.Defaults
 	}
 	if err := l.Config.Validate(); err != nil {
 		return nil, fmt.Errorf("config: %s: %w", l.File, err)

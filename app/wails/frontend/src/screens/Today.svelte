@@ -11,8 +11,8 @@
     type Task,
   } from '../lib/api'
   import { addDays, isoDate, timeOf } from '../lib/dates'
-  import { href } from '../lib/route'
-  import { app, attempt, go, openDraft } from '../lib/state.svelte'
+  import { href, itemHref } from '../lib/route'
+  import { app, attempt, go, openDraft, withCollection } from '../lib/state.svelte'
 
   let agenda: Occurrence[] = $state([])
   let tasks: Task[] = $state([])
@@ -120,7 +120,7 @@
       {#if journal}
         <a href={href('journal', day)}>{journal.summary || 'Today’s entry'}</a>
       {:else}
-        <button onclick={() => openDraft(JournalService.New(day))}>Write today’s entry</button>
+        <button onclick={() => openDraft(withCollection((j) => JournalService.New(day, j)))}>Write today’s entry</button>
       {/if}
     </section>
 
@@ -128,7 +128,7 @@
       <h2>Pinned</h2>
       <ul class="list">
         {#each pinned as it (it.id)}
-          <li><a href={href('item', it.id)}><span class="chip">{it.type}</span> {it.title}</a></li>
+          <li><a href={itemHref(it.type, it.id)}><span class="chip">{it.type}</span> {it.title}</a></li>
         {:else}
           <li class="muted pad">Pin items to keep them here.</li>
         {/each}

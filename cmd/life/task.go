@@ -91,7 +91,7 @@ func (e *env) taskAddCmd() *cobra.Command {
 	fl.IntVar(&priority, "priority", 0, "1 (highest) to 9 (lowest)")
 	fl.StringVar(&project, "project", "", "project ref: the task gets the category project:<id>")
 	fl.StringArrayVar(&categories, "category", nil, "category (repeatable)")
-	fl.StringVar(&list, "list", "", "task list (calendar) slug (default from config, or the only one)")
+	fl.StringVar(&list, "list", "", "task list (calendar) slug (default: life collections default, or the only one)")
 	fl.BoolVar(&edit, "edit", false, "open the new task in the editor before saving")
 	e.completeCollections(cmd, "list", model.KindCalendar)
 	cmd.RegisterFlagCompletionFunc("project", e.completeRefs(model.TypeProject))

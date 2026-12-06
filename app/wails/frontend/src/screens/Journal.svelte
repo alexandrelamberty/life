@@ -4,7 +4,7 @@
   import { JournalService, message, type Journal, type JournalSummary } from '../lib/api'
   import { addDays, dayLabel, isoDate, parseDate } from '../lib/dates'
   import { href } from '../lib/route'
-  import { app, attempt, openDraft } from '../lib/state.svelte'
+  import { app, attempt, openDraft, withCollection } from '../lib/state.svelte'
 
   let { date = '' }: { date?: string } = $props()
 
@@ -70,7 +70,7 @@
     {:else}
       <p class="empty">
         No entry for this day.<br /><br />
-        <button class="primary" onclick={() => openDraft(JournalService.New(day))}>Write one</button>
+        <button class="primary" onclick={() => openDraft(withCollection((j) => JournalService.New(day, j)))}>Write one</button>
       </p>
     {/if}
   </article>

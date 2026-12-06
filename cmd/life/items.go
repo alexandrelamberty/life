@@ -71,7 +71,7 @@ func (e *env) newCmd(t model.ItemType) *cobra.Command {
 		},
 	}
 	cmd.Flags().StringArrayVar(&o.tags, "tag", nil, "add a tag (repeatable)")
-	cmd.Flags().StringVar(&o.collection, "collection", "", "notebook slug (default from config)")
+	cmd.Flags().StringVar(&o.collection, "collection", "", "notebook slug (default: life collections default, else inbox)")
 	cmd.Flags().BoolVar(&o.noEdit, "no-edit", false, "save without opening the editor")
 	e.completeTags(cmd)
 	e.completeNotebooks(cmd, "collection")

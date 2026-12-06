@@ -85,7 +85,7 @@ func (e *env) journalNewCmd() *cobra.Command {
 		},
 	}
 	cmd.Flags().StringVar(&date, "date", "", "the day of the entry (default today)")
-	cmd.Flags().StringVar(&journal, "journal", "", "calendar slug (default from config, or the only one)")
+	cmd.Flags().StringVar(&journal, "journal", "", "calendar slug (default: life collections default, or the only one)")
 	cmd.Flags().BoolVar(&noEdit, "no-edit", false, "save without opening the editor")
 	e.completeCollections(cmd, "journal", model.KindCalendar)
 	return cmd

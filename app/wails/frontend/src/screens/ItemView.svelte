@@ -7,7 +7,7 @@
   import { href } from '../lib/route'
   import { app, attempt, go, openDraft } from '../lib/state.svelte'
 
-  let { id, compact = false }: { id: string; compact?: boolean } = $props()
+  let { id }: { id: string } = $props()
 
   let item: Item | null = $state(null)
   let html = $state('')
@@ -52,14 +52,13 @@
 {#if error}
   <div class="screen"><p class="error">{error}</p></div>
 {:else if item}
-  <div class="view" class:compact>
+  <div class="view">
     <article class="screen">
       <div class="toolbar">
         <span class="chip">{item.type}</span>
         {#if item.pinned}<span class="chip">pinned</span>{/if}
         {#if item.archived}<span class="chip">archived</span>{/if}
         <span class="spacer"></span>
-        {#if compact}<a href={href('item', item.id)}>Open</a>{/if}
         <button onclick={editExternal} disabled={external} title="Edit in the external editor (app.editor)">
           {external ? 'Editing outside…' : 'External editor'}
         </button>
@@ -74,15 +73,13 @@
       <h1>{item.title}</h1>
       {#if html.trim()}<Markdown {html} />{:else}<p class="muted">No text.</p>{/if}
     </article>
-    {#if !compact}
-      <aside>
-        <Properties {item} onchange={(it) => (item = it)} />
-        <hr />
-        <Attachments itemId={item.id} />
-        <hr />
-        <Links refId={item.id} item />
-      </aside>
-    {/if}
+    <aside>
+      <Properties {item} onchange={(it) => (item = it)} />
+      <hr />
+      <Attachments itemId={item.id} />
+      <hr />
+      <Links refId={item.id} item />
+    </aside>
   </div>
 {/if}
 
@@ -91,9 +88,6 @@
     display: grid;
     grid-template-columns: 1fr 17rem;
     height: 100%;
-  }
-  .view.compact {
-    grid-template-columns: 1fr;
   }
   aside {
     border-left: 1px solid var(--border);

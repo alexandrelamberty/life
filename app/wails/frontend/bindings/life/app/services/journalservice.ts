@@ -55,10 +55,11 @@ export function List($from: string, to: string): $CancellablePromise<$models.Jou
 }
 
 /**
- * New opens a new entry for a day in the app's editor.
+ * New opens a new entry for a day in the app's editor, in the calendar
+ * journal ("" = the default; a *ChooseCollectionError when several fit).
  */
-export function New(date: string): $CancellablePromise<editflow$0.Draft | null> {
-    return $Call.ByID(444024748, date);
+export function New(date: string, journal: string): $CancellablePromise<editflow$0.Draft | null> {
+    return $Call.ByID(444024748, date, journal);
 }
 
 /**

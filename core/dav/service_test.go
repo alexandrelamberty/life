@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"life/core/collections"
 	"life/core/davdoc"
 	"life/core/model"
 	"life/core/store"
@@ -79,16 +80,17 @@ func TestCollectionChoice(t *testing.T) {
 	// Two calendars take events: a choice is needed.
 	calendar(t, s, "work", model.CompEvent)
 	_, err := s.Collection(ctx, davdoc.Event, "")
-	var ve *model.ValidationError
-	if !errors.As(err, &ve) || !strings.Contains(ve.Msg, "--calendar") {
+	var choose *collections.ChooseError
+	if !errors.As(err, &choose) || len(choose.Candidates) != 2 || choose.Purpose != collections.Event {
 		t.Errorf("two calendars: %v", err)
 	}
+	var ve *model.ValidationError
 	// Tasks still have a single list.
 	if c, err := s.Collection(ctx, davdoc.Task, ""); err != nil || c.Slug != "personal" {
 		t.Errorf("task list %v %v", c, err)
 	}
 	// A default picks one; a slug overrides it.
-	s.Defaults.Calendar = "work"
+	s.Collections = &collections.Service{DB: s.DB, Config: map[collections.Purpose]string{collections.Event: "work"}}
 	if c, err := s.Collection(ctx, davdoc.Event, ""); err != nil || c.Slug != "work" {
 		t.Errorf("default %v %v", c, err)
 	}

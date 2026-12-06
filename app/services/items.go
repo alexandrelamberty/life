@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 
+	"life/core/collections"
 	"life/core/doc"
 	"life/core/editflow"
 	"life/core/items"
@@ -385,9 +386,11 @@ func (s *ItemService) Complete(text string, limit int) ([]ItemSummary, error) {
 
 // Collection is a notebook, calendar or address book.
 type Collection struct {
-	Slug  string `json:"slug"`
-	Name  string `json:"name"`
-	Color string `json:"color,omitempty"`
+	ID      string `json:"id"`
+	Slug    string `json:"slug"`
+	Name    string `json:"name"`
+	Color   string `json:"color,omitempty"`
+	Default bool   `json:"default,omitempty"` // the default for what the list is about (decision 0033)
 }
 
 func collectionOf(c *model.Collection) Collection {
@@ -395,12 +398,12 @@ func collectionOf(c *model.Collection) Collection {
 	if name == "" {
 		name = c.Slug
 	}
-	return Collection{Slug: c.Slug, Name: name, Color: c.Color}
+	return Collection{ID: c.ID, Slug: c.Slug, Name: name, Color: c.Color}
 }
 
 // Notebooks lists the notebooks.
 func (s *ItemService) Notebooks() ([]Collection, error) {
-	return s.a.collections(model.KindNotebook, "")
+	return s.a.collectionsFor(collections.Notebook)
 }
 
 // Tag is a tag with the number of live items carrying it.
@@ -634,32 +637,6 @@ func summaryOf(o *model.DavObject) string {
 		return *o.Summary
 	}
 	return "(untitled)"
-}
-
-// collections lists collections of a kind; comp limits calendars to those
-// that take that component ("" = all).
-func (a *App) collections(kind model.CollectionKind, comp model.Component) ([]Collection, error) {
-	cs, err := a.c.DB.Collections(context.Background(), kind)
-	if err != nil {
-		return nil, err
-	}
-	out := []Collection{}
-	for _, c := range cs {
-		if comp != "" && len(c.Components) > 0 && !containsComp(c.Components, comp) {
-			continue
-		}
-		out = append(out, collectionOf(c))
-	}
-	return out, nil
-}
-
-func containsComp(cs []model.Component, c model.Component) bool {
-	for _, x := range cs {
-		if x == c {
-			return true
-		}
-	}
-	return false
 }
 
 func nonNil(s []string) []string {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { href, parseRoute, routeFor } from './route'
+import { href, itemHref, parseRoute, routeFor } from './route'
 
 describe('parseRoute', () => {
   it.each([
@@ -25,8 +25,8 @@ describe('href', () => {
 
 describe('routeFor', () => {
   it.each([
-    ['note', 'X', '#/item/X'],
-    ['memo', 'X', '#/item/X'],
+    ['note', 'X', '#/items/note?id=X'],
+    ['memo', 'X', '#/items/memo?id=X'],
     ['event', 'E', '#/event/E'],
     ['task', 'T', '#/task/T'],
     ['journal', 'J', '#/entry/J'],
@@ -36,5 +36,17 @@ describe('routeFor', () => {
     ['nonsense', 'X', null],
   ])('%s %s', (kind, id, want) => {
     expect(routeFor(kind, id)).toBe(want)
+  })
+})
+
+describe('itemHref', () => {
+  it.each([
+    ['no list', '', '#/items/note?id=X'],
+    ['same type keeps filters', '#/items/note?tag=go&id=Y', '#/items/note?tag=go&id=X'],
+    ['all items keeps filters', '#/items?notebook=work', '#/items?notebook=work&id=X'],
+    ['other type', '#/items/memo?tag=go', '#/items/note?id=X'],
+    ['other screen', '#/today', '#/items/note?id=X'],
+  ])('%s', (_, from, want) => {
+    expect(itemHref('note', 'X', from)).toBe(want)
   })
 })

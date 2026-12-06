@@ -57,6 +57,8 @@ What works today:
   `life task add|list|done|…`, `life project tasks`, `life journal today|new|list|…`
   and `life contact list|find|new|…`. Dates like `fri 2pm` or `+3d`; edits in
   `$EDITOR` change only the properties you touched.
+- `life collections default` keeps this device's default collections in the
+  database; with several that fit and none the default, `life` lists them.
 - Search, links, `life collections`, export and import cover events, tasks,
   journal entries and contacts.
 - `lifed collections`, `lifed check` (integrity), `lifed backup` and
@@ -74,7 +76,9 @@ What works today:
   day/week/month calendar, journal, contacts, Ctrl+K search, conflicts, pairing
   and background sync, a tray icon and a quick-capture window
   (`life-desktop --capture`). Paste or drop files into the editor to attach
-  them; images and PDFs show in the text.
+  them; images and PDFs show in the text. A Collections page manages notebooks,
+  calendars and address books and the defaults; with no default the app asks
+  which collection to use.
 
 Not yet: the Android app (M6). Radicale stays in service until
 the cut-over in [docs/cutover.md](docs/cutover.md) is done.

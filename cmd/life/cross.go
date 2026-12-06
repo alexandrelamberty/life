@@ -4,12 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/spf13/cobra"
 
+	"life/core/collections"
 	"life/core/davdoc"
 	"life/core/model"
 	"life/core/search"
@@ -287,16 +287,6 @@ func (e *env) findCollection(cmd *cobra.Command, a *app, slug string, kind model
 	return nil, usagef("a notebook, calendar or address book is called %q; choose one with --kind", slug)
 }
 
-// countIn counts the items (notebook) or objects of a collection.
-func countIn(cmd *cobra.Command, a *app, c *model.Collection) (int, error) {
-	if c.Kind == model.KindNotebook {
-		list, err := a.db.Items(cmd.Context(), store.ItemFilter{CollectionID: c.ID, Archived: store.ArchivedInclude})
-		return len(list), err
-	}
-	list, err := a.db.FindDav(cmd.Context(), store.DavFilter{CollectionID: c.ID})
-	return len(list), err
-}
-
 var componentNames = map[string]model.Component{"event": model.CompEvent, "events": model.CompEvent,
 	"task": model.CompTodo, "tasks": model.CompTodo, "journal": model.CompJournal}
 
@@ -304,7 +294,7 @@ func (e *env) collectionsCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:     "collections",
 		Aliases: []string{"collection"},
-		Short:   "Notebooks, calendars and address books",
+		Short:   "Notebooks, calendars and address books, and the default ones",
 		Args:    noArgs,
 		RunE:    func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
 	}
@@ -323,26 +313,24 @@ func (e *env) collectionsCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			cs, err := a.db.Collections(ctx, kind)
+			list, err := a.c.Collections.List(ctx, kind)
 			if err != nil {
 				return err
 			}
 			type row struct {
 				*model.Collection
-				Items int `json:"items"` // items of a notebook, objects of a calendar or address book
+				Items      int                   `json:"items"` // items of a notebook, objects of a calendar or address book
+				DefaultFor []collections.Purpose `json:"default_for,omitempty"`
+				Holding    []collections.Holding `json:"holding,omitempty"`
 			}
 			rows := []row{}
-			for _, c := range cs {
-				n, err := countIn(cmd, a, c)
-				if err != nil {
-					return err
-				}
-				rows = append(rows, row{c, n})
+			for _, in := range list {
+				rows = append(rows, row{in.Collection, in.Count, in.DefaultFor, in.Holding})
 			}
 			if e.format == "json" {
 				return writeJSON(e.stdout, rows)
 			}
-			tb := e.newTable("KIND", "SLUG", "NAME", "ITEMS", "HOLDS")
+			tb := e.newTable("KIND", "SLUG", "NAME", "ITEMS", "HOLDS", "DEFAULT FOR")
 			for _, r := range rows {
 				holds := ""
 				if r.Kind == model.KindCalendar {
@@ -352,7 +340,14 @@ func (e *env) collectionsCommand() *cobra.Command {
 					}
 					holds = strings.Join(names, ", ")
 				}
-				tb.row(string(r.Kind), r.Slug, r.DisplayName, strconv.Itoa(r.Items), holds)
+				def := make([]string, len(r.DefaultFor))
+				for i, p := range r.DefaultFor {
+					def[i] = "item"
+					if p != collections.Notebook {
+						def[i] = noun[davdoc.Kind(p)]
+					}
+				}
+				tb.row(string(r.Kind), r.Slug, r.DisplayName, strconv.Itoa(r.Items), holds, strings.Join(def, ", "))
 			}
 			tb.flush()
 			return nil
@@ -376,41 +371,25 @@ func (e *env) collectionsCommand() *cobra.Command {
 			if kind == "" {
 				kind = model.KindNotebook
 			}
-			var components []model.Component
 			if len(comps) > 0 && kind != model.KindCalendar {
 				return usagef("--components is for calendars")
 			}
-			for _, part := range comps {
-				for _, n := range strings.Split(part, ",") {
-					c, ok := componentNames[strings.ToLower(strings.TrimSpace(n))]
-					if !ok {
-						return usagef("--components %q: want event, task or journal", n)
-					}
-					if !slices.Contains(components, c) {
-						components = append(components, c)
-					}
-				}
+			components, err := componentsArg(comps)
+			if err != nil {
+				return err
 			}
-			if kind == model.KindCalendar && len(components) == 0 {
-				components = []model.Component{model.CompEvent, model.CompTodo, model.CompJournal}
+			if err := model.ValidateSlug(args[0]); err != nil {
+				return &model.ValidationError{Field: "slug", Msg: err.Error()}
 			}
 			a, err := e.open(ctx)
 			if err != nil {
 				return err
 			}
-			now := model.Now()
 			if e.now != nil {
-				now = e.now()
+				a.c.Collections.Now = e.now
 			}
-			c := &model.Collection{ID: model.NewID(), Kind: kind, Slug: args[0], DisplayName: name,
-				Description: desc, Color: color, Components: components, Created: now, Updated: now}
-			if c.DisplayName == "" {
-				c.DisplayName = args[0]
-			}
-			err = a.db.Update(ctx, func(tx *store.Tx) error { return tx.PutCollection(c) })
-			if errors.Is(err, store.ErrSlugTaken) {
-				return &model.ValidationError{Field: "slug", Msg: err.Error()}
-			}
+			c, err := a.c.Collections.Create(ctx, collections.New{Kind: kind, Slug: args[0], Name: name,
+				Description: desc, Color: color, Components: components})
 			if err != nil {
 				return err
 			}
@@ -433,8 +412,11 @@ func (e *env) collectionsCommand() *cobra.Command {
 	}
 	var newName, renameKind string
 	renameCmd := &cobra.Command{
-		Use:               "rename <slug> <new-slug>",
-		Short:             "Rename a collection (its contents move with it)",
+		Use:   "rename <slug> <new-slug>",
+		Short: "Rename a collection (its contents move with it)",
+		Long: `Rename a collection: give it a new slug and, with --name, a new display name.
+Its contents move with it. The slug of a calendar or address book is part of its
+DAV address: phones and other DAV clients see it as removed and a new one added.`,
 		Args:              exactArgs(2, "<slug> <new-slug>"),
 		ValidArgsFunction: slugArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -451,34 +433,13 @@ func (e *env) collectionsCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if c.DisplayName == c.Slug {
-				c.DisplayName = args[1]
-			}
-			if newName != "" {
-				c.DisplayName = newName
-			}
-			c.Slug = args[1]
-			c.Updated = model.Now()
-			err = a.db.Update(ctx, func(tx *store.Tx) error { return tx.PutCollection(c) })
-			if errors.Is(err, store.ErrSlugTaken) {
-				return &model.ValidationError{Field: "slug", Msg: err.Error()}
-			}
-			if err != nil {
+			if _, err := a.c.Collections.Rename(ctx, c.ID, args[1], newName); err != nil {
 				return err
 			}
-			d := a.cfg.Config.Defaults
-			for key, v := range map[string]string{"notebook": d.Notebook, "calendar": d.Calendar,
-				"task_list": d.TaskList, "journal": d.Journal, "addressbook": d.Addressbook} {
-				k := model.KindCalendar
-				switch key {
-				case "notebook":
-					k = model.KindNotebook
-				case "addressbook":
-					k = model.KindAddressbook
-				}
-				if v == args[0] && k == c.Kind {
+			for _, p := range collections.Purposes {
+				if p.Kind() == c.Kind && a.c.Collections.Config[p] == args[0] {
 					fmt.Fprintf(e.stderr, "life: note: %q is still defaults.%s in %s; change it to %q\n",
-						args[0], key, a.cfg.File, args[1])
+						args[0], p.ConfigKey(), a.cfg.File, args[1])
 				}
 			}
 			fmt.Fprintf(e.stderr, "renamed %s %q to %q\n", c.Kind, args[0], args[1])
@@ -509,7 +470,7 @@ func (e *env) collectionsCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			err = a.db.Update(ctx, func(tx *store.Tx) error { return tx.DeleteCollection(c.ID, model.Now()) })
+			err = a.c.Collections.Delete(ctx, c.ID)
 			if errors.Is(err, store.ErrNotEmpty) {
 				if c.Kind == model.KindNotebook {
 					return fmt.Errorf("%w; move or delete its items first (life <type> set <ref> collection=<other>)", err)
@@ -529,5 +490,6 @@ func (e *env) collectionsCommand() *cobra.Command {
 	}
 	rmCmd.Flags().StringVar(&rmKind, "kind", "", "notebook, calendar or addressbook, when several have the slug")
 	cmd.AddCommand(rmCmd)
+	cmd.AddCommand(e.defaultCommand(slugArgs))
 	return cmd
 }

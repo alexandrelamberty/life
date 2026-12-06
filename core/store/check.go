@@ -101,7 +101,8 @@ func (db *DB) Check(ctx context.Context) ([]CheckResult, error) {
 	}
 	add("dav objects", davProblems, fmt.Sprintf("%d live objects parse, etags match", n))
 
-	// Live objects in live collections of the right kind.
+	// Live objects in live collections of the right kind. A calendar may hold
+	// objects of a kind it no longer takes: they stay editable (decision 0033).
 	homeless, err := strings1(ctx, db, `
 		SELECT 'item ' || i.id FROM items i LEFT JOIN collections c ON c.id = i.collection_id
 			WHERE i.deleted = 0 AND (c.id IS NULL OR c.deleted = 1 OR c.kind != 'notebook')
@@ -109,12 +110,11 @@ func (db *DB) Check(ctx context.Context) ([]CheckResult, error) {
 		SELECT 'dav ' || d.id || ' ' || d.href FROM dav_objects d LEFT JOIN collections c ON c.id = d.collection_id
 			WHERE d.deleted = 0 AND (c.id IS NULL OR c.deleted = 1
 				OR (c.kind = 'addressbook') != (d.component = 'VCARD')
-				OR (c.kind = 'calendar' AND NOT EXISTS (SELECT 1 FROM json_each(c.components) WHERE value = d.component))
 				OR c.kind = 'notebook')`)
 	if err != nil {
 		return nil, err
 	}
-	add("collections", homeless, "every live object is in a live collection that takes it")
+	add("collections", homeless, "every live object is in a live collection of its kind")
 
 	// The derived tables.
 	s, err := db.CheckIndex(ctx)

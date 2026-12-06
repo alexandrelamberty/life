@@ -2,7 +2,14 @@
 // and a counter that moves when the data changes (the screens reload on it).
 
 import { href, parseRoute, type Route } from './route'
-import { message, type Settings, type SyncStatus } from './api'
+import { CollectionService, message, type Collection, type Settings, type SyncStatus } from './api'
+import { chooseOf, type ChooseCollection } from './collections'
+
+/** A pending "which calendar?" question (see withCollection). */
+export interface Chooser {
+  request: ChooseCollection
+  answer: (pick: { collection: Collection; makeDefault: boolean } | null) => void
+}
 
 class AppState {
   route: Route = $state(parseRoute(location.hash))
@@ -14,6 +21,9 @@ class AppState {
   notice = $state('')
   noticeError = $state(false)
   searchOpen = $state(false)
+  chooser: Chooser | null = $state(null)
+  /** The hash an edit was opened from: the editor goes back to it (see itemHref). */
+  editFrom = ''
 
   private timer: ReturnType<typeof setTimeout> | undefined
 
@@ -47,9 +57,12 @@ export function go(hash: string) {
 export async function openDraft(p: Promise<{ id: string } | null>) {
   try {
     const d = await p
-    if (d) go(href('edit', d.id))
+    if (d) {
+      if (!location.hash.startsWith('#/edit/')) app.editFrom = location.hash
+      go(href('edit', d.id))
+    }
   } catch (e) {
-    app.notify(message(e), true)
+    if (!(e instanceof Cancelled)) app.notify(message(e), true)
   }
 }
 
@@ -61,7 +74,37 @@ export async function attempt<T>(p: Promise<T>, done?: string): Promise<T | unde
     if (done) app.notify(done)
     return v
   } catch (e) {
-    app.notify(message(e), true)
+    if (!(e instanceof Cancelled)) app.notify(message(e), true)
     return undefined
+  }
+}
+
+/** Thrown by withCollection when the user closes the chooser. */
+export class Cancelled extends Error {
+  constructor() {
+    super('cancelled')
+  }
+}
+
+/**
+ * withCollection runs a call that creates an event, task, journal entry or
+ * contact, first with the slug given ("" = the default). When several
+ * collections fit and none is the default, it asks which one (the
+ * ChooseCollection dialog), optionally makes it the default, and calls again
+ * with its slug. Closing the dialog throws Cancelled.
+ */
+export async function withCollection<T>(call: (slug: string) => Promise<T>, slug = ''): Promise<T> {
+  try {
+    return await call(slug)
+  } catch (e) {
+    const request = chooseOf(e)
+    if (!request) throw e
+    const pick = await new Promise<{ collection: Collection; makeDefault: boolean } | null>((answer) => {
+      app.chooser = { request, answer }
+    })
+    app.chooser = null
+    if (!pick) throw new Cancelled()
+    if (pick.makeDefault) await CollectionService.SetDefault(request.purpose, pick.collection.id)
+    return call(pick.collection.slug)
   }
 }

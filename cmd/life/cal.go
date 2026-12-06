@@ -220,7 +220,7 @@ event is its last day.`,
 	fl.StringVar(&o.rrule, "rrule", "", `recurrence rule, e.g. "FREQ=WEEKLY;BYDAY=MO"`)
 	fl.StringVar(&o.location, "location", "", "location")
 	fl.StringArrayVar(&o.categories, "category", nil, "category (repeatable)")
-	fl.StringVar(&o.calendar, "calendar", "", "calendar slug (default from config, or the only one)")
+	fl.StringVar(&o.calendar, "calendar", "", "calendar slug (default: life collections default, or the only one)")
 	fl.BoolVar(&o.edit, "edit", false, "open the new event in the editor before saving")
 	e.completeCollections(cmd, "calendar", model.KindCalendar)
 	return cmd

@@ -6,6 +6,7 @@
   import { ItemService, TaskService, UI, message } from '../lib/api'
   import { href, routeFor } from '../lib/route'
   import { tagList } from '../lib/fields'
+  import { Cancelled, app, withCollection } from '../lib/state.svelte'
 
   const kinds = ['memo', 'task', 'idea', 'note'] as const
   let kind: (typeof kinds)[number] = $state('memo')
@@ -30,7 +31,9 @@
     busy = true
     try {
       if (kind === 'task') {
-        const task = await TaskService.Save({ id: '', list: '', summary: t, due: { date: '', time: '' }, priority: 0, project: '', body: '' })
+        const task = await withCollection((list) =>
+          TaskService.Save({ id: '', list, summary: t, due: { date: '', time: '' }, priority: 0, project: '', body: '' }),
+        )
         return task ? { kind: 'task', id: task.id } : null
       }
       // A memo's first line is its text; other types take it as the title.
@@ -44,7 +47,7 @@
       })
       return it ? { kind: it.type, id: it.id } : null
     } catch (e) {
-      error = message(e)
+      if (!(e instanceof Cancelled)) error = message(e)
       return null
     } finally {
       busy = false
@@ -80,7 +83,7 @@
   }
 </script>
 
-<svelte:window onkeydown={(e) => e.key === 'Escape' && key(e)} />
+<svelte:window onkeydown={(e) => e.key === 'Escape' && !app.chooser && key(e)} />
 
 <div class="capture">
   <div class="row kinds" role="radiogroup" aria-label="Kind">

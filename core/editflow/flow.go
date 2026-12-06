@@ -102,7 +102,10 @@ func (f *Flow) Edit(ctx context.Context, it *model.Item) (Result, error) {
 // creates it when the buffer is saved with changes. slug is its notebook.
 func (f *Flow) New(ctx context.Context, it *model.Item, slug string) (Result, error) {
 	if slug == "" {
-		slug = f.Items.DefaultNotebook
+		var err error
+		if slug, err = f.Items.DefaultNotebookSlug(ctx); err != nil {
+			return Result{}, err
+		}
 	}
 	return f.start(ctx, it, slug, true)
 }

@@ -8,7 +8,7 @@
   import { ItemService, UI, message, type Draft, type SubmitResult } from '../lib/api'
   import { humanSize, MAX_ATTACHMENT, toBase64, tooLarge } from '../lib/attach'
   import { debounce } from '../lib/debounce'
-  import { routeFor } from '../lib/route'
+  import { itemHref, itemTypes, routeFor } from '../lib/route'
   import { app, go } from '../lib/state.svelte'
 
   let { id }: { id: string } = $props()
@@ -66,7 +66,10 @@
 
   /** Where the object opens: the view it was edited from. */
   function target(objId: string): string | null {
-    return draft ? routeFor((draft.kind as string) || (draft.type as string), objId) : null
+    if (!draft) return null
+    const kind = (draft.kind as string) || (draft.type as string)
+    if ((itemTypes as readonly string[]).includes(kind)) return itemHref(kind, objId, app.editFrom)
+    return routeFor(kind, objId)
   }
 
   function leave(objId: string) {

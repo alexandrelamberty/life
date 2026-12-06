@@ -5,7 +5,7 @@
   import { endAfter, repeats } from '../lib/calendar'
   import { isoDate } from '../lib/dates'
   import { href } from '../lib/route'
-  import { app, attempt, go, openDraft } from '../lib/state.svelte'
+  import { app, attempt, go, openDraft, withCollection } from '../lib/state.svelte'
 
   let { id }: { id: string } = $props()
 
@@ -71,17 +71,21 @@
     e.preventDefault()
     const f = form
     const saved = await attempt(
-      CalendarService.SaveEvent({
-        id: ev?.id ?? '',
-        calendar: f.calendar,
-        summary: f.summary,
-        location: f.location,
-        all_day: f.allDay,
-        start: { date: f.startDate, time: f.allDay ? '' : f.startTime, zone: f.allDay ? '' : ev?.start.zone },
-        end: { date: f.endDate || f.startDate, time: f.allDay ? '' : f.endTime, zone: f.allDay ? '' : ev?.end.zone },
-        rrule: f.rrule,
-        body: f.body,
-      }),
+      withCollection(
+        (calendar) =>
+          CalendarService.SaveEvent({
+            id: ev?.id ?? '',
+            calendar,
+            summary: f.summary,
+            location: f.location,
+            all_day: f.allDay,
+            start: { date: f.startDate, time: f.allDay ? '' : f.startTime, zone: f.allDay ? '' : ev?.start.zone },
+            end: { date: f.endDate || f.startDate, time: f.allDay ? '' : f.endTime, zone: f.allDay ? '' : ev?.end.zone },
+            rrule: f.rrule,
+            body: f.body,
+          }),
+        f.calendar,
+      ),
       'Saved',
     )
     if (saved) go(href('calendar', 'week', saved.start.date))
@@ -133,7 +137,7 @@
         <label>
           Calendar
           <select bind:value={form.calendar}>
-            {#if isNew}<option value="">default</option>{/if}
+            {#if isNew}<option value="">{calendars.find((c) => c.default)?.name ?? 'ask'} (default)</option>{/if}
             {#each calendars as c (c.slug)}<option value={c.slug}>{c.name || c.slug}</option>{/each}
           </select>
         </label>

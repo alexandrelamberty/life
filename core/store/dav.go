@@ -238,7 +238,12 @@ func (t *Tx) PutDavObject(o *model.DavObject) error {
 		return err
 	}
 	if err := allowed(c, parsed.Component); err != nil {
-		return err
+		// What a calendar holds limits what is added to it; an object it
+		// already holds stays editable after that kind was taken away
+		// (decision 0033).
+		if held, herr := t.holds(c.ID, o, parsed.Component); herr != nil || !held {
+			return err
+		}
 	}
 	parsed.Index(o)
 	o.ETag = ical.ETag([]byte(o.Raw))
@@ -385,6 +390,19 @@ func (t *Tx) ApplyDav(o *model.DavObject) error {
 // without the extension.
 func hrefUID(href string) string {
 	return strings.TrimSuffix(strings.TrimSuffix(href, ".vcf"), ".ics")
+}
+
+// holds reports whether the live object o names (by ID, else by href) is
+// already in collection id with component comp.
+func (t *Tx) holds(id string, o *model.DavObject, comp model.Component) (bool, error) {
+	where, arg := `href = ?`, o.Href
+	if o.ID != "" {
+		where, arg = `id = ?`, o.ID
+	}
+	var n int
+	err := t.tx.QueryRowContext(t.ctx, `SELECT count(*) FROM dav_objects WHERE `+where+
+		` AND collection_id = ? AND component = ? AND deleted = 0`, arg, id, comp).Scan(&n)
+	return n > 0, err
 }
 
 func allowed(c *model.Collection, comp model.Component) error {
