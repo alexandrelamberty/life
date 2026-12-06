@@ -156,28 +156,28 @@ func TestExportImportRoundTrip(t *testing.T) {
 		}
 
 		exp1, exp2 := filepath.Join(dir, "exp1"), filepath.Join(dir, "exp2")
-		m1, err := Export(ctx, db1, exp1, time.Now())
+		m1, err := Export(ctx, db1, exp1, time.Now(), Files{})
 		if err != nil {
 			rt.Fatal(err)
 		}
 		if m1.Counts["items"] != len(items) || m1.Counts["notebooks"] != len(nbs) {
 			rt.Fatalf("counts %v, want %d items %d notebooks", m1.Counts, len(items), len(nbs))
 		}
-		rep, err := Import(ctx, db2, exp1, false)
+		rep, err := Import(ctx, db2, exp1, false, nil)
 		if err != nil {
 			rt.Fatal(err)
 		}
 		if rep.Counts[ActAdd] != len(items)+len(nbs) || rep.Conflicts() {
 			rt.Fatalf("import report %v", rep.Counts)
 		}
-		if _, err := Export(ctx, db2, exp2, time.Now().Add(time.Hour)); err != nil {
+		if _, err := Export(ctx, db2, exp2, time.Now().Add(time.Hour), Files{}); err != nil {
 			rt.Fatal(err)
 		}
 		if d := diffTrees(readTree(t, exp1), readTree(t, exp2)); len(d) > 0 {
 			rt.Fatalf("exports differ:\n%s", strings.Join(d, "\n"))
 		}
 		// Importing the same archive again changes nothing.
-		rep, err = Import(ctx, db2, exp1, false)
+		rep, err = Import(ctx, db2, exp1, false, nil)
 		if err != nil || rep.Counts[ActSame] != len(items)+len(nbs) || rep.Conflicts() {
 			rt.Fatalf("second import: %v %v", rep.Counts, err)
 		}
@@ -217,7 +217,7 @@ func TestExportLayout(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := filepath.Join(dir, "export")
-	if _, err := Export(ctx, db, out, time.Now()); err != nil {
+	if _, err := Export(ctx, db, out, time.Now(), Files{}); err != nil {
 		t.Fatal(err)
 	}
 	tree := readTree(t, out)
@@ -234,7 +234,7 @@ func TestExportLayout(t *testing.T) {
 		t.Errorf("item not in UTC:\n%s", tree[itemPath])
 	}
 	// This DAV object has no component: it is reported, not imported.
-	rep, err := Import(ctx, openDB(t, t.TempDir()), out, true)
+	rep, err := Import(ctx, openDB(t, t.TempDir()), out, true, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -256,12 +256,12 @@ func TestImportDryRunAndConflicts(t *testing.T) {
 	src := openDB(t, filepath.Join(dir, "a"))
 	_, it := seed(t, src)
 	out := filepath.Join(dir, "export")
-	if _, err := Export(ctx, src, out, time.Now()); err != nil {
+	if _, err := Export(ctx, src, out, time.Now(), Files{}); err != nil {
 		t.Fatal(err)
 	}
 
 	dst := openDB(t, filepath.Join(dir, "b"))
-	rep, err := Import(ctx, dst, out, true)
+	rep, err := Import(ctx, dst, out, true, nil)
 	if err != nil || rep.Counts[ActAdd] != 2 {
 		t.Fatalf("dry run: %v %v", rep.Counts, err)
 	}
@@ -272,7 +272,7 @@ func TestImportDryRunAndConflicts(t *testing.T) {
 		t.Error("dry run wrote the outbox")
 	}
 
-	if _, err := Import(ctx, dst, out, false); err != nil {
+	if _, err := Import(ctx, dst, out, false, nil); err != nil {
 		t.Fatal(err)
 	}
 	if ob, _ := dst.Outbox(ctx); len(ob) != 2 {
@@ -285,7 +285,7 @@ func TestImportDryRunAndConflicts(t *testing.T) {
 	if err := dst.Update(ctx, func(tx *store.Tx) error { return tx.PutItem(local) }); err != nil {
 		t.Fatal(err)
 	}
-	rep, err = Import(ctx, dst, out, false)
+	rep, err = Import(ctx, dst, out, false, nil)
 	if err != nil || rep.Counts[ActConflict] != 1 || !rep.Conflicts() {
 		t.Fatalf("conflict import: %v %v", rep.Counts, err)
 	}
@@ -296,7 +296,7 @@ func TestImportDryRunAndConflicts(t *testing.T) {
 	if err := dst.Update(ctx, func(tx *store.Tx) error { return tx.DeleteItem(it.ID, model.Now()) }); err != nil {
 		t.Fatal(err)
 	}
-	rep, _ = Import(ctx, dst, out, false)
+	rep, _ = Import(ctx, dst, out, false, nil)
 	if rep.Counts[ActConflict] != 1 {
 		t.Errorf("deleted: %v", rep.Actions)
 	}
@@ -309,11 +309,11 @@ func TestExportDirRules(t *testing.T) {
 	other := filepath.Join(dir, "other")
 	os.MkdirAll(other, 0o700)
 	os.WriteFile(filepath.Join(other, "keep.txt"), []byte("x"), 0o600)
-	if _, err := Export(ctx, db, other, time.Now()); !errors.Is(err, ErrNotExportDir) {
+	if _, err := Export(ctx, db, other, time.Now(), Files{}); !errors.Is(err, ErrNotExportDir) {
 		t.Errorf("non-export dir: %v", err)
 	}
 	out := filepath.Join(dir, "export")
-	if _, err := Export(ctx, db, out, time.Now()); err != nil {
+	if _, err := Export(ctx, db, out, time.Now(), Files{}); err != nil {
 		t.Fatal(err)
 	}
 	stale := filepath.Join(out, "items", "note", "1999", "stale.md")
@@ -321,7 +321,7 @@ func TestExportDirRules(t *testing.T) {
 	os.WriteFile(stale, []byte("old"), 0o600)
 	os.MkdirAll(filepath.Join(out, ".git"), 0o700)
 	os.WriteFile(filepath.Join(out, ".git", "HEAD"), []byte("ref"), 0o600)
-	if _, err := Export(ctx, db, out, time.Now()); err != nil {
+	if _, err := Export(ctx, db, out, time.Now(), Files{}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(stale); err == nil {
@@ -330,11 +330,11 @@ func TestExportDirRules(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(out, ".git", "HEAD")); err != nil {
 		t.Error(".git removed")
 	}
-	if _, err := Import(ctx, db, other, true); err == nil {
+	if _, err := Import(ctx, db, other, true, nil); err == nil {
 		t.Error("import of a non-export accepted")
 	}
-	os.WriteFile(filepath.Join(other, manifestName), []byte(`{"format": 2}`), 0o600)
-	if _, err := Import(ctx, db, other, true); err == nil || !strings.Contains(err.Error(), "format 2") {
+	os.WriteFile(filepath.Join(other, manifestName), []byte(`{"format": 3}`), 0o600)
+	if _, err := Import(ctx, db, other, true, nil); err == nil || !strings.Contains(err.Error(), "format 3") {
 		t.Errorf("newer format: %v", err)
 	}
 }
@@ -355,7 +355,7 @@ func TestGitCommit(t *testing.T) {
 	out := filepath.Join(dir, "export")
 	export := func() bool {
 		t.Helper()
-		m, err := Export(ctx, db, out, time.Now())
+		m, err := Export(ctx, db, out, time.Now(), Files{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -403,17 +403,17 @@ func TestImportDav(t *testing.T) {
 		t.Fatal(err)
 	}
 	out1 := filepath.Join(dir, "export1")
-	if _, err := Export(ctx, src, out1, time.Now()); err != nil {
+	if _, err := Export(ctx, src, out1, time.Now(), Files{}); err != nil {
 		t.Fatal(err)
 	}
 
 	dst := openDB(t, filepath.Join(dir, "b"))
-	rep, err := Import(ctx, dst, out1, false)
+	rep, err := Import(ctx, dst, out1, false, nil)
 	if err != nil || rep.Conflicts() || rep.Counts[ActAdd] != 6 { // 3 collections, 1 item, 2 objects
 		t.Fatalf("import: %v %+v", err, rep)
 	}
 	out2 := filepath.Join(dir, "export2")
-	if _, err := Export(ctx, dst, out2, time.Now()); err != nil {
+	if _, err := Export(ctx, dst, out2, time.Now(), Files{}); err != nil {
 		t.Fatal(err)
 	}
 	if d := diffTrees(readTree(t, out1), readTree(t, out2)); len(d) > 0 {
@@ -423,7 +423,7 @@ func TestImportDav(t *testing.T) {
 		t.Errorf("outbox rows = %d, want 6", len(ob))
 	}
 
-	rep, _ = Import(ctx, dst, out1, false)
+	rep, _ = Import(ctx, dst, out1, false, nil)
 	if rep.Counts[ActSame] != 6 || rep.Conflicts() {
 		t.Errorf("second import: %v", rep.Counts)
 	}
@@ -436,7 +436,7 @@ func TestImportDav(t *testing.T) {
 	if err := dst.Update(ctx, func(tx *store.Tx) error { return tx.PutDavObject(local) }); err != nil {
 		t.Fatal(err)
 	}
-	rep, _ = Import(ctx, dst, out1, false)
+	rep, _ = Import(ctx, dst, out1, false, nil)
 	if rep.Counts[ActConflict] != 1 {
 		t.Errorf("edited: %+v", rep.Actions)
 	}
@@ -444,7 +444,7 @@ func TestImportDav(t *testing.T) {
 	// Same UID at another href: a conflict, not a second copy.
 	ics, _ := os.ReadFile(filepath.Join(out1, "calendars", "personal", ev.Href))
 	os.WriteFile(filepath.Join(out1, "calendars", "personal", "copy.ics"), ics, 0o600)
-	rep, _ = Import(ctx, dst, out1, true)
+	rep, _ = Import(ctx, dst, out1, true, nil)
 	var copyAct Action
 	for _, a := range rep.Actions {
 		if strings.HasSuffix(a.Path, "copy.ics") {

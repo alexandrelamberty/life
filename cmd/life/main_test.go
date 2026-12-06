@@ -67,6 +67,7 @@ type cli struct {
 
 	httpClient *http.Client // set by login tests: trusts the test server
 	tokens     lsync.Tokens
+	opened     []string // files `life attachment open` asked to open
 }
 
 func newCLI(t *testing.T) *cli {
@@ -91,7 +92,8 @@ func (c *cli) runIn(stdin string, args ...string) (string, string, int) {
 	c.t.Helper()
 	var out, errb bytes.Buffer
 	e := &env{stdin: strings.NewReader(stdin), stdinPiped: stdin != "", stdout: &out, stderr: &errb,
-		getenv: func(k string) string { return c.vars[k] }, httpClient: c.httpClient, tokens: c.tokens}
+		getenv: func(k string) string { return c.vars[k] }, httpClient: c.httpClient, tokens: c.tokens,
+		opener: func(p string) error { c.opened = append(c.opened, p); return nil }}
 	code := e.run(args)
 	return out.String(), errb.String(), code
 }

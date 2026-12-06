@@ -1,6 +1,7 @@
 <script lang="ts">
   // A CodeMirror editor for Life Markdown, with `[[` completion by title
-  // that inserts the item's ID (section 13).
+  // that inserts the item's ID (section 13). Files pasted or dropped in are
+  // handed to attach, and the references it returns are inserted.
   import { onMount } from 'svelte'
   import { EditorState } from '@codemirror/state'
   import { EditorView, keymap, placeholder as ph, drawSelection, highlightActiveLine } from '@codemirror/view'
@@ -18,6 +19,7 @@
   } from '@codemirror/autocomplete'
   import { ItemService } from '../lib/api'
   import { wikiLink, wikiTrigger } from '../lib/wikilink'
+  import { placeRefs } from '../lib/attach'
 
   let {
     value,
@@ -25,12 +27,15 @@
     onsave,
     placeholder = '',
     autofocus = true,
+    attach,
   }: {
     value: string
     onchange?: (text: string) => void
     onsave?: () => void
     placeholder?: string
     autofocus?: boolean
+    /** attach stores files and returns a reference for each; without it files are not taken. */
+    attach?: (files: File[]) => Promise<string[]>
   } = $props()
 
   let host: HTMLDivElement
@@ -52,6 +57,28 @@
         apply: wikiLink(s.id),
       })),
     }
+  }
+
+  /** files takes the files of a paste or drop, if attachments are on. */
+  function files(list: FileList | null | undefined, pos: () => number): boolean {
+    const fs = Array.from(list ?? [])
+    if (!attach || fs.length === 0) return false
+    const at = pos()
+    attach(fs).then((refs) => refs.length && insertAt(at, refs))
+    return true
+  }
+
+  function insertAt(pos: number, refs: string[]) {
+    if (!view) return
+    pos = Math.min(pos, view.state.doc.length)
+    const ins = placeRefs(view.state.doc.toString(), pos, refs)
+    view.dispatch({ changes: { from: ins.from, insert: ins.insert }, selection: { anchor: ins.cursor } })
+    view.focus()
+  }
+
+  /** insert adds references where the cursor is. */
+  export function insert(refs: string[]) {
+    if (view && refs.length) insertAt(view.state.selection.main.head, refs)
   }
 
   onMount(() => {
@@ -84,6 +111,19 @@
             ...completionKeymap,
             indentWithTab,
           ]),
+          EditorView.domEventHandlers({
+            paste: (e, v) => {
+              if (!files(e.clipboardData?.files, () => v.state.selection.main.head)) return false
+              e.preventDefault()
+              return true
+            },
+            drop: (e, v) => {
+              const pos = () => v.posAtCoords({ x: e.clientX, y: e.clientY }) ?? v.state.selection.main.head
+              if (!files(e.dataTransfer?.files, pos)) return false
+              e.preventDefault()
+              return true
+            },
+          }),
           EditorView.updateListener.of((u) => {
             if (u.docChanged) onchange?.(u.state.doc.toString())
           }),

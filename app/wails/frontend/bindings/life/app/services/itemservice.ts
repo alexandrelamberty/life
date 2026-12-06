@@ -19,6 +19,29 @@ import * as editflow$0 from "../../core/editflow/models.js";
 import * as $models from "./models.js";
 
 /**
+ * Attach attaches the file at path (from a file dialog). With insert, a
+ * reference is added at the end of the body.
+ */
+export function Attach(id: string, path: string, insert: boolean): $CancellablePromise<$models.Attachment | null> {
+    return $Call.ByID(1559531231, id, path, insert);
+}
+
+/**
+ * AttachData attaches bytes pasted or dropped into the editor, given in
+ * base64. The editor inserts the returned reference where the cursor is.
+ */
+export function AttachData(id: string, name: string, data: string): $CancellablePromise<$models.Attachment | null> {
+    return $Call.ByID(2132227943, id, name, data);
+}
+
+/**
+ * Attachments lists an item's attachments, oldest first.
+ */
+export function Attachments(id: string): $CancellablePromise<$models.Attachment[] | null> {
+    return $Call.ByID(215281136, id);
+}
+
+/**
  * Backlinks lists the items and journal entries that link to ref: an item
  * ID, a dav: ref, or a DAV object's ID (its links name it by dav: ref).
  */
@@ -134,6 +157,14 @@ export function Notebooks(): $CancellablePromise<$models.Collection[] | null> {
 }
 
 /**
+ * OpenAttachment opens the file in its default program, downloading it
+ * first when needed.
+ */
+export function OpenAttachment(attID: string): $CancellablePromise<void> {
+    return $Call.ByID(1302067779, attID);
+}
+
+/**
  * OpenExternal edits an item in the external editor (app.editor) and waits
  * for it to close.
  */
@@ -157,10 +188,25 @@ export function Preview(content: string): $CancellablePromise<$models.Rendered |
 }
 
 /**
+ * RemoveAttachment deletes an attachment. References in bodies stay and
+ * show it as missing.
+ */
+export function RemoveAttachment(attID: string): $CancellablePromise<void> {
+    return $Call.ByID(4261484095, attID);
+}
+
+/**
  * Render returns the item's body as sanitised HTML, wikilinks resolved.
  */
 export function Render(id: string): $CancellablePromise<$models.Rendered | null> {
     return $Call.ByID(1664918986, id);
+}
+
+/**
+ * SaveAttachment copies the file to dest (from a save dialog).
+ */
+export function SaveAttachment(attID: string, dest: string): $CancellablePromise<void> {
+    return $Call.ByID(1895766030, attID, dest);
 }
 
 /**

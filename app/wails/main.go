@@ -98,12 +98,15 @@ func run(l launch) error {
 	capture, dbPath := l.capture, l.db
 	ctx := context.Background()
 	em := &emitter{}
-	svc, err := services.New(ctx, services.Options{Emitter: em, Config: config.Options{DBFlag: dbPath, Getenv: os.Getenv}})
+	var app *application.App
+	openFile := func(path string) error { return app.Browser.OpenFile(path) }
+	svc, err := services.New(ctx, services.Options{Emitter: em, Config: config.Options{DBFlag: dbPath, Getenv: os.Getenv},
+		OpenFile: openFile})
 	if err != nil {
 		return err
 	}
 	ui := &shell{svc: svc}
-	app := application.New(application.Options{
+	app = application.New(application.Options{
 		Name:        "life-desktop",
 		Description: "Life Suite",
 		Services: []application.Service{

@@ -3,9 +3,12 @@ package exportfmt
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -14,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	"life/core/blobs"
 	"life/core/doc"
 	"life/core/ical"
 	"life/core/model"
@@ -31,7 +35,7 @@ const (
 // Action is one line of an import plan.
 type Action struct {
 	Kind   string `json:"action"`
-	Entity string `json:"entity"` // notebook | calendar | addressbook | item | dav
+	Entity string `json:"entity"` // notebook | calendar | addressbook | item | dav | attachment
 	ID     string `json:"id,omitempty"`
 	Path   string `json:"path"`
 	Detail string `json:"detail,omitempty"`
@@ -53,8 +57,9 @@ func (r *Report) Conflicts() bool { return r.Counts[ActConflict] > 0 || r.Counts
 // matched by ID: new ones are added with their archived timestamps and rev,
 // identical ones are skipped, and different ones are reported as conflicts
 // and left alone (decision 0009). Each added object gets an outbox row.
-// With dryRun nothing is written.
-func Import(ctx context.Context, db *store.DB, dir string, dryRun bool) (*Report, error) {
+// With dryRun nothing is written. Attachment files go into bs; with a nil bs
+// attachments are skipped.
+func Import(ctx context.Context, db *store.DB, dir string, dryRun bool, bs *blobs.Store) (*Report, error) {
 	m, err := readManifest(dir)
 	if err != nil {
 		return nil, err
@@ -175,8 +180,20 @@ func Import(ctx context.Context, db *store.DB, dir string, dryRun bool) (*Report
 		return nil, err
 	}
 
-	if dryRun || (len(newCols) == 0 && len(newItems) == 0 && len(newDav) == 0) {
+	newAtts, err := planAttachments(ctx, db, dir, bs, add)
+	if err != nil {
+		return nil, err
+	}
+
+	if dryRun || (len(newCols) == 0 && len(newItems) == 0 && len(newDav) == 0 && len(newAtts) == 0) {
 		return r, nil
+	}
+	// Files before the rows that name them; a file stored for nothing is
+	// harmless (content-addressed).
+	for _, a := range newAtts {
+		if err := importFile(dir, bs, a.SHA256); err != nil {
+			return nil, fmt.Errorf("attachment %s (%s): %w", a.ID, a.Filename, err)
+		}
 	}
 	err = db.Update(ctx, func(tx *store.Tx) error {
 		for _, c := range newCols {
@@ -194,9 +211,104 @@ func Import(ctx context.Context, db *store.DB, dir string, dryRun bool) (*Report
 				return fmt.Errorf("%s: %w", o.Href, err)
 			}
 		}
+		for _, a := range newAtts {
+			if err := tx.PutAttachment(a); err != nil {
+				return fmt.Errorf("attachment %s: %w", a.ID, err)
+			}
+		}
 		return nil
 	})
 	return r, err
+}
+
+// planAttachments plans attachments/attachments.json: matched by ID, like
+// items. A new attachment needs its file in the archive, with the right
+// digest; without it the row is skipped (it could never sync).
+func planAttachments(ctx context.Context, db *store.DB, dir string, bs *blobs.Store, add func(Action)) ([]*model.Attachment, error) {
+	p := filepath.Join(dir, attachmentsDir, attachmentsJSON)
+	rel := relPath(dir, p)
+	var as []*model.Attachment
+	if err := readJSON(p, &as); errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	} else if err != nil {
+		return nil, fmt.Errorf("%s: %w", rel, err)
+	}
+	var out []*model.Attachment
+	checked := map[string]error{}
+	for _, a := range as {
+		if err := a.Validate(); err != nil {
+			return nil, fmt.Errorf("%s: attachment %s: %w", rel, a.ID, err)
+		}
+		act := Action{Entity: "attachment", ID: a.ID, Path: rel}
+		cur, err := db.AttachmentAny(ctx, a.ID)
+		switch {
+		case err == nil && cur.Deleted:
+			act.Kind, act.Detail = ActConflict, "deleted locally"
+		case err == nil:
+			act.Kind = ActSame
+			if cur.OwnerID != a.OwnerID || cur.Filename != a.Filename || cur.MIME != a.MIME || cur.SHA256 != a.SHA256 || cur.Size != a.Size {
+				act.Kind, act.Detail = ActConflict, "differs from the local attachment with this ID"
+			}
+		case !errors.Is(err, store.ErrNotFound):
+			return nil, err
+		case bs == nil:
+			act.Kind, act.Detail = ActSkip, "this program does not store attachment files"
+		default:
+			ferr, ok := checked[a.SHA256]
+			if !ok {
+				ferr = checkFile(dir, a.SHA256, a.Size)
+				checked[a.SHA256] = ferr
+			}
+			if ferr != nil {
+				act.Kind, act.Detail = ActSkip, ferr.Error()
+				break
+			}
+			act.Kind = ActAdd
+			out = append(out, a)
+		}
+		// Every row comes from attachments.json: name the file.
+		if act.Detail == "" {
+			act.Detail = a.Filename
+		} else {
+			act.Detail = a.Filename + ": " + act.Detail
+		}
+		add(act)
+	}
+	return out, nil
+}
+
+// checkFile verifies an archived attachment file: present, of the stated
+// size, and with the digest it is named by.
+func checkFile(dir, sum string, size int64) error {
+	p := filepath.Join(dir, attachmentsDir, sum)
+	f, err := os.Open(p)
+	if errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("file %s/%s is not in the archive", attachmentsDir, sum)
+	}
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	h := sha256.New()
+	n, err := io.Copy(h, f)
+	if err != nil {
+		return err
+	}
+	if got := hex.EncodeToString(h.Sum(nil)); got != sum || n != size {
+		return fmt.Errorf("file %s/%s is damaged (%d bytes, SHA-256 %s)", attachmentsDir, sum, n, got)
+	}
+	return nil
+}
+
+// importFile stores an archived file in bs.
+func importFile(dir string, bs *blobs.Store, sum string) error {
+	f, err := os.Open(filepath.Join(dir, attachmentsDir, sum))
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	_, _, err = bs.Put(f, sum)
+	return err
 }
 
 // planDav plans the import of the DAV objects in calendars/ and

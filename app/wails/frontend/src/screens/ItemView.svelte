@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Attachments from '../components/Attachments.svelte'
   import Links from '../components/Links.svelte'
   import Markdown from '../components/Markdown.svelte'
   import Properties from '../components/Properties.svelte'
@@ -76,6 +77,8 @@
     {#if !compact}
       <aside>
         <Properties {item} onchange={(it) => (item = it)} />
+        <hr />
+        <Attachments itemId={item.id} />
         <hr />
         <Links refId={item.id} item />
       </aside>

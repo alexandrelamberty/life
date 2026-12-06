@@ -476,3 +476,43 @@ func TestDavObjectValidate(t *testing.T) {
 		})
 	}
 }
+
+func TestAttachmentValidate(t *testing.T) {
+	base := func() *Attachment {
+		return &Attachment{ID: NewID(), OwnerID: NewID(), Filename: "photo.jpg", MIME: "image/jpeg", Size: 10,
+			SHA256: strings.Repeat("ab", 32), Created: Now()}
+	}
+	cases := []struct {
+		name   string
+		mutate func(*Attachment)
+		ok     bool
+	}{
+		{"valid", func(*Attachment) {}, true},
+		{"mime with params", func(a *Attachment) { a.MIME = "text/plain; charset=utf-8" }, true},
+		{"unicode name", func(a *Attachment) { a.Filename = "été 2026.pdf" }, true},
+		{"empty file", func(a *Attachment) { a.Size = 0 }, true},
+		{"bad id", func(a *Attachment) { a.ID = "x" }, false},
+		{"bad owner", func(a *Attachment) { a.OwnerID = "" }, false},
+		{"empty name", func(a *Attachment) { a.Filename = "" }, false},
+		{"slash", func(a *Attachment) { a.Filename = "a/b.jpg" }, false},
+		{"backslash", func(a *Attachment) { a.Filename = `a\b.jpg` }, false},
+		{"dot dot", func(a *Attachment) { a.Filename = ".." }, false},
+		{"control", func(a *Attachment) { a.Filename = "a\nb" }, false},
+		{"padded", func(a *Attachment) { a.Filename = " a.jpg" }, false},
+		{"long name", func(a *Attachment) { a.Filename = strings.Repeat("a", 256) }, false},
+		{"bad utf-8", func(a *Attachment) { a.Filename = "a\xff" }, false},
+		{"bad mime", func(a *Attachment) { a.MIME = "jpeg" }, false},
+		{"negative size", func(a *Attachment) { a.Size = -1 }, false},
+		{"upper-case hash", func(a *Attachment) { a.SHA256 = strings.Repeat("AB", 32) }, false},
+		{"short hash", func(a *Attachment) { a.SHA256 = "abcd" }, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			a := base()
+			c.mutate(a)
+			if err := a.Validate(); (err == nil) != c.ok {
+				t.Fatalf("Validate() = %v, want ok=%v", err, c.ok)
+			}
+		})
+	}
+}

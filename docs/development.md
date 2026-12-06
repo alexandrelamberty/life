@@ -31,7 +31,7 @@ The desktop app is its own Go module in `app/wails` (outside `./...`):
 | Command, in `app/wails` | Does |
 | --- | --- |
 | `wails3 build` | Bindings, frontend and `bin/life-desktop` (about a minute and a half) |
-| `wails3 task generate:bindings` | Regenerates `frontend/bindings` after a service method or type changes |
+| `wails3 task common:generate:bindings` | Regenerates `frontend/bindings` after a service method or type changes; commit the result (CI fails when they are stale) |
 | `go test ./...` | The program's own tests (argument parsing) |
 | `npm test` (in `frontend/`) | Vitest: the TypeScript in `src/lib` |
 | `npm run check` (in `frontend/`) | `svelte-check`: types of every component against the bindings; warnings fail |
@@ -55,6 +55,8 @@ core/            shared library for every client and the server (no HTTP, no UI)
   search/        query syntax and FTS5 search
   render/        Markdown → sanitised HTML for the apps: wikilinks, attachment URLs,
                  highlighting, the sanitiser policy
+  blobs/         content-addressed file store for attachments (blobs/ab/cd/<sha256>), used
+                 by clients and the server (decision 0032)
   exportfmt/     export archive, import, git commit of an export
   merge/         pure 3-way merge: fields, sets, diff3, delete versus edit, conflict copies,
                  iCalendar/vCard property merge (dav.go)
@@ -69,7 +71,7 @@ core/            shared library for every client and the server (no HTTP, no UI)
   internal/itemgen/  random valid items for property tests (rapid)
   arch_test.go   enforces the import rules below
 server/          lifed only
-  api/           /api/v1: health, pairing, pull, push, snapshot
+  api/           /api/v1: health, pairing, pull, push, snapshot, blobs (attachment files)
   auth/          device tokens, DAV app passwords, pairing codes, auth-failure rate limiter
   config/        lifed.toml and LIFED_* variables
   dav/           CalDAV/CardDAV handler: one file per method group, xml.go, props.go,
@@ -200,7 +202,9 @@ To inspect a database, use any SQLite shell, for example
 - Frontend tests (Vitest) run with `TZ=Europe/Brussels` (set in `vite.config.ts`) so
   calendar layout is tested across DST changes. Components have no unit tests:
   `svelte-check` types them against the bindings, and behaviour lives in
-  `app/services` (Go tests) and `src/lib` (Vitest).
+  `app/services` (Go tests) and `src/lib` (Vitest). What only a person can check
+  in the running app (windows, tray, dialogs, paste and drop) is in
+  [desktop-checklist.md](desktop-checklist.md).
 - Golden files: `core/doc/testdata/*.md` hold the expected Life Markdown. After an
   intended rendering change, rewrite them with `go test ./core/doc -update` and
   review the diff.
@@ -208,10 +212,11 @@ To inspect a database, use any SQLite shell, for example
   `server/api` and several clients in one process, through an in-memory HTTP
   transport that can lose requests or answers. `core/` may not import `server/`,
   so these tests live outside `core/`. Scenario tests (`scenario_test.go`) cover
-  each rule of spec sections 8 and 9; `cmd/life/sync_test.go` covers the CLI
+  each rule of spec sections 8 and 9, `attach_test.go` the attachment rules
+  (upload before push, the `blob` reject, download, re-upload after a restore); `cmd/life/sync_test.go` covers the CLI
   against a TLS test server.
 - The sync simulation (`TestSimulation`) has clients make random edits and
-  sync at random moments; a fifth of the operations are on events (by the
+  sync at random moments, and sometimes attach files; a fifth of the operations are on events (by the
   clients, and by a phone writing over `/dav/`). After every sync it checks that no pending local edit
   was lost (stored on the server, merged, recorded as a conflict, or in a
   conflict copy), and at the end that all clients match the server. Each run
@@ -251,7 +256,7 @@ To inspect a database, use any SQLite shell, for example
 
 | Workflow | Runs |
 | --- | --- |
-| `.forgejo/workflows/ci.yml` (main) | `test` on the `ci` runner: gofmt, tidy check, vet, `go test -race` on linux/amd64. `cross` on the `build` runner: vet, link all tests and build for linux/amd64, linux/arm64, darwin/arm64, windows/amd64 without cgo |
+| `.forgejo/workflows/ci.yml` (main) | `test` on the `ci` runner: gofmt, tidy check, vet, `go test -race` on linux/amd64. `cross` on the `build` runner: vet, link all tests and build for linux/amd64, linux/arm64, darwin/arm64, windows/amd64 without cgo. `frontend` on the `ci` runner: `npm ci`, `svelte-check`, Vitest, `vite build` in `app/wails/frontend`. `app` on the `ci` runner: installs gcc, pkg-config and the GTK 4 and WebKitGTK 6 dev packages with `apt-get` (the runner must allow it, as root or with sudo), checks that `frontend/bindings` match what `wails3 generate bindings` makes, builds the frontend, then `go vet`, `go test` and a production build of `app/wails` |
 | `.github/workflows/ci.yml` | `go test -race` natively on all four targets, on GitHub-hosted runners, when the repository is pushed or mirrored to GitHub |
 | `.forgejo/workflows/nightly.yml` | Every night (and on demand): 10 minutes of fuzzing per fuzz target (`core/merge`, `core/ical`), and the sync simulation at 5 × 10,000 operations |
 

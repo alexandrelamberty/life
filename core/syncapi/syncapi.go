@@ -31,6 +31,7 @@ const (
 	PathPull     = "/api/v1/sync/pull"
 	PathPush     = "/api/v1/sync/push"
 	PathSnapshot = "/api/v1/sync/snapshot"
+	PathBlobs    = "/api/v1/blobs/" // + lower-case hex SHA-256: PUT, GET, HEAD
 )
 
 // Health is the answer to GET /api/v1/health. It needs no token.
@@ -76,9 +77,10 @@ type PullResponse struct {
 }
 
 // SnapshotEnd is the last line of GET /api/v1/sync/snapshot (NDJSON). Every
-// line before it is a Change: collections first, then items, then DAV
-// objects, tombstones included. The client tells the trailer from a change by its epoch field;
-// a stream without it was cut off and must not be applied.
+// line before it is a Change: collections first, then items, then
+// attachments, then DAV objects, tombstones included. The client tells the
+// trailer from a change by its epoch field; a stream without it was cut off
+// and must not be applied.
 type SnapshotEnd struct {
 	Epoch  string `json:"epoch"`
 	Cursor int64  `json:"cursor"`
@@ -120,6 +122,7 @@ const (
 	CodeEntity     = "entity"     // an entity this server version cannot store yet
 	CodeUIDTaken   = "uid_taken"  // another live object of the calendar or address book has the UID or href
 	CodeComponent  = "component"  // the calendar does not take this component (or an event in an address book)
+	CodeBlob       = "blob"       // an attachment whose bytes the server does not have: upload them, then push again
 )
 
 // PushResult answers one PushOp, in request order.

@@ -37,7 +37,16 @@ type App struct {
 
 type Sync struct {
 	Auto bool `toml:"auto"` // sync in the background after every write command
+	// Attachments says when attachment files are downloaded: "lazy" (when
+	// opened) or "all" (after every sync). Decision 0032.
+	Attachments string `toml:"attachments"`
 }
+
+// Values of sync.attachments.
+const (
+	AttachmentsLazy = "lazy"
+	AttachmentsAll  = "all"
+)
 
 // Defaults are the collection slugs used when a command names none.
 type Defaults struct {
@@ -53,7 +62,7 @@ func Default() Config {
 	return Config{
 		DateFormat: model.DateLayout,
 		WeekStart:  "monday",
-		Sync:       Sync{Auto: true},
+		Sync:       Sync{Auto: true, Attachments: AttachmentsLazy},
 		Defaults:   Defaults{Notebook: "inbox"},
 	}
 }
@@ -160,6 +169,9 @@ func (c *Config) Validate() error {
 	}
 	if !found {
 		return &model.ValidationError{Field: "week_start", Msg: fmt.Sprintf("%q: want monday … sunday", c.WeekStart)}
+	}
+	if c.Sync.Attachments != AttachmentsLazy && c.Sync.Attachments != AttachmentsAll {
+		return &model.ValidationError{Field: "sync.attachments", Msg: fmt.Sprintf("%q: want lazy or all", c.Sync.Attachments)}
 	}
 	if c.Timezone != "" {
 		if _, err := time.LoadLocation(c.Timezone); err != nil || c.Timezone == "Local" {

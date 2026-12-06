@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"life/core/blobs"
 	"life/core/model"
 	"life/core/store"
 	"life/core/syncapi"
@@ -23,10 +24,14 @@ import (
 
 // Options configure a Server.
 type Options struct {
-	Version        string       // reported by /health
-	ItemBodyBytes  int          // limit per item body (lifed.toml limits.item_body_bytes)
-	DavObjectBytes int          // limit per DAV object (limits.dav_object_bytes); 0 = model.MaxDavObjectSize
-	Log            *slog.Logger // nil = discard
+	Version        string // reported by /health
+	ItemBodyBytes  int    // limit per item body (lifed.toml limits.item_body_bytes)
+	DavObjectBytes int    // limit per DAV object (limits.dav_object_bytes); 0 = model.MaxDavObjectSize
+	// Blobs stores attachment bytes (data_dir/blobs); its limit is
+	// limits.blob_bytes. nil = no attachments: blob requests answer 404 and
+	// attachment pushes are rejected with code "entity".
+	Blobs *blobs.Store
+	Log   *slog.Logger // nil = discard
 	// Limiter counts failed authentications per IP; share it with /dav so
 	// both count together. nil = a new one (10 per minute).
 	Limiter *auth.Limiter
@@ -66,6 +71,8 @@ func New(db *store.DB, opts Options) *Server {
 	s.mux.Handle("GET "+syncapi.PathPull, s.protocol(s.authed(s.pull)))
 	s.mux.Handle("POST "+syncapi.PathPush, s.protocol(s.authed(s.push)))
 	s.mux.Handle("GET "+syncapi.PathSnapshot, s.protocol(s.authed(s.snapshot)))
+	s.mux.Handle("PUT "+syncapi.PathBlobs+"{sum}", s.protocol(s.authed(s.putBlob)))
+	s.mux.Handle("GET "+syncapi.PathBlobs+"{sum}", s.protocol(s.authed(s.getBlob)))
 	return s
 }
 

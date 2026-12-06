@@ -11,6 +11,19 @@
 // @ts-ignore: Unused imports
 import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wailsio/runtime";
 
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as services$0 from "../life/app/services/models.js";
+
+/**
+ * AttachFiles asks for files and attaches them to an item. With insert, a
+ * reference to each is added at the end of the body. Cancelling attaches
+ * nothing.
+ */
+export function AttachFiles(itemID: string, insert: boolean): $CancellablePromise<services$0.Attachment[] | null> {
+    return $Call.ByID(1476539390, itemID, insert);
+}
+
 /**
  * CloseCapture closes the quick-capture window (after saving or Escape).
  */
@@ -31,4 +44,12 @@ export function OpenMain(route: string): $CancellablePromise<void> {
  */
 export function OpenURL(url: string): $CancellablePromise<void> {
     return $Call.ByID(2629489455, url);
+}
+
+/**
+ * SaveAttachment asks where to save an attached file and copies it there.
+ * It reports false when the dialog was cancelled.
+ */
+export function SaveAttachment(attID: string, filename: string): $CancellablePromise<boolean> {
+    return $Call.ByID(3181304662, attID, filename);
 }

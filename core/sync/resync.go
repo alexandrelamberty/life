@@ -35,11 +35,12 @@ func (e *Engine) resync(ctx context.Context, r *Report, reason string) error {
 	if err != nil {
 		return err
 	}
-	return e.DB.Update(ctx, func(tx *store.Tx) error {
+	err = e.DB.Update(ctx, func(tx *store.Tx) error {
 		if err := tx.DeferForeignKeys(); err != nil {
 			return err
 		}
-		seen := map[model.Entity]map[string]bool{model.EntityCollection: {}, model.EntityItem: {}, model.EntityDav: {}}
+		seen := map[model.Entity]map[string]bool{model.EntityCollection: {}, model.EntityItem: {}, model.EntityDav: {},
+			model.EntityAttachment: {}}
 		for _, ch := range changes {
 			if seen[ch.Entity] == nil {
 				continue
@@ -55,7 +56,7 @@ func (e *Engine) resync(ctx context.Context, r *Report, reason string) error {
 			}
 		}
 		// Contents before collections: a collection is only deleted once empty.
-		for _, entity := range []model.Entity{model.EntityItem, model.EntityDav, model.EntityCollection} {
+		for _, entity := range []model.Entity{model.EntityItem, model.EntityAttachment, model.EntityDav, model.EntityCollection} {
 			if err := e.missingFromSnapshot(tx, r, entity, seen[entity], reason); err != nil {
 				return err
 			}
@@ -68,6 +69,12 @@ func (e *Engine) resync(ctx context.Context, r *Report, reason string) error {
 		}
 		return tx.SetSyncState(store.StateEpoch, end.Epoch)
 	})
+	if err != nil || reason != "epoch" {
+		return err
+	}
+	// The server's attachment files are backed up apart from its database,
+	// so a restored server can name files it no longer has (decision 0032).
+	return e.reupload(ctx, r)
 }
 
 func (e *Engine) missingFromSnapshot(tx *store.Tx, r *Report, entity model.Entity, seen map[string]bool, reason string) error {
@@ -219,6 +226,23 @@ func (e *Engine) requeue(tx *store.Tx, entity model.Entity, id string, base int6
 		}
 		o.Rev = base
 		return tx.PutDavObject(o)
+	case model.EntityAttachment:
+		a, err := tx.AttachmentAny(id)
+		if err != nil {
+			return err
+		}
+		if a.Deleted {
+			if base == 0 {
+				return nil
+			}
+			a.Deleted, a.Rev = false, base
+			if err := tx.ApplyAttachment(a); err != nil {
+				return err
+			}
+			return tx.DeleteAttachment(id)
+		}
+		a.Rev = base
+		return tx.PutAttachment(a)
 	}
 	return nil
 }

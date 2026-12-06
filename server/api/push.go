@@ -48,6 +48,11 @@ func (s *Server) apply(tx *store.Tx, dev *store.Device, op syncapi.PushOp) (sync
 		res, err = s.applyCollection(tx, op)
 	case model.EntityDav:
 		res, err = s.applyDav(tx, op)
+	case model.EntityAttachment:
+		if s.opts.Blobs == nil {
+			return reject(syncapi.CodeEntity, "this server does not store attachments")
+		}
+		res, err = s.applyAttachment(tx, op)
 	default:
 		return reject(syncapi.CodeEntity, "this server does not store %q objects yet", op.Entity)
 	}

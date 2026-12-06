@@ -9,8 +9,9 @@ The decisions D1–D11 in section 2 are fixed: ask before deviating from them.
 
 ## Current milestone
 
-M5 — Desktop app (sections 12, 13). Plan approved 2026-12-06: phases A (`core/client`, in-app edits)
-→ B (`core/render`) → C (`app/services`) → D (`app/wails`) → E (`app/wails/frontend`, Svelte 5) → F (attachments) → G (docs, CI).
+M6 — Android app (sections 8, 12), next: plan it in a new session.
+M5 (desktop app) is built (phases A–G, 2026-12-06) and in its daily-use check: daily use on the main computer,
+CLI and desktop on one database, `docs/desktop-checklist.md` gone through.
 M4 is built; its cut-over (`docs/cutover.md`), restore drill and four-week check run alongside M5.
 M3 and M2 are done. M1 is built and in its two-week daily-use check.
 

@@ -59,6 +59,16 @@ func requireConverged(t *testing.T, s *Server, clients ...*Client) {
 				t.Errorf("%s: extra DAV object %s (%s, rev %d)", c.Name, id, g.Href, g.Rev)
 			}
 		}
+		for id, w := range want.Attachments {
+			if g, ok := got.Attachments[id]; !ok || g != w {
+				t.Errorf("%s: attachment %s: got %+v, want %+v", c.Name, id, g, w)
+			}
+		}
+		for id := range got.Attachments {
+			if _, ok := want.Attachments[id]; !ok {
+				t.Errorf("%s: extra attachment %s", c.Name, id)
+			}
+		}
 		if len(got.Collections) != len(want.Collections) {
 			t.Errorf("%s: %d collections, server has %d", c.Name, len(got.Collections), len(want.Collections))
 		}

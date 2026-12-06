@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"life/core/blobs"
 	"life/core/model"
 	"life/core/store"
 	"life/core/syncapi"
@@ -28,6 +29,7 @@ type env struct {
 	db    *store.DB
 	api   *Server
 	srv   *httptest.Server
+	blobs *blobs.Store
 	token string
 	dev   *store.Device
 }
@@ -39,7 +41,8 @@ func newEnv(t *testing.T) *env {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	e := &env{t: t, db: db, api: New(db, Options{Version: "test", ItemBodyBytes: 1000})}
+	e := &env{t: t, db: db, blobs: blobs.New(filepath.Join(t.TempDir(), "blobs"), 100)}
+	e.api = New(db, Options{Version: "test", ItemBodyBytes: 1000, Blobs: e.blobs})
 	e.srv = httptest.NewServer(e.api)
 	t.Cleanup(e.srv.Close)
 	e.token, e.dev = e.addDevice("laptop")
@@ -292,7 +295,7 @@ func TestPushRejects(t *testing.T) {
 		{"bad op id", badOp, syncapi.CodeInvalid},
 		{"slug taken", putOp(model.EntityCollection, dup.ID, 0, dup), syncapi.CodeSlugTaken},
 		{"notebook not empty", delOp(model.EntityCollection, nb.ID, 1, nb), syncapi.CodeNotEmpty},
-		{"unknown entity", putOp("attachment", model.NewID(), 0, map[string]string{}), syncapi.CodeEntity},
+		{"unknown entity", putOp("photo-album", model.NewID(), 0, map[string]string{}), syncapi.CodeEntity},
 	}
 	for _, c := range cases {
 		r := e.push(c.op)[0]

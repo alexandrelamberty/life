@@ -13,6 +13,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"life/core/client"
 	"life/core/config"
 	"life/core/editflow"
 )
@@ -26,6 +27,7 @@ func configKeys(c config.Config) map[string]string {
 		"week_start":           c.WeekStart,
 		"timezone":             c.Timezone,
 		"sync.auto":            strconv.FormatBool(c.Sync.Auto),
+		"sync.attachments":     c.Sync.Attachments,
 		"defaults.notebook":    c.Defaults.Notebook,
 		"defaults.calendar":    c.Defaults.Calendar,
 		"defaults.task_list":   c.Defaults.TaskList,
@@ -93,7 +95,7 @@ func (e *env) configCommand() *cobra.Command {
 			}
 			paths := [][2]string{
 				{"config", cfg.File}, {"templates", cfg.Paths.Templates()}, {"database", cfg.DBPath},
-				{"blobs", cfg.Paths.Blobs()}, {"edits", cfg.Paths.Edits()},
+				{"blobs", client.BlobDir(cfg.DBPath)}, {"edits", cfg.Paths.Edits()},
 			}
 			if e.format == "json" {
 				m := map[string]string{}
@@ -149,7 +151,8 @@ const configTemplate = `# Life Suite client configuration. Every key is optional
 # timezone    = "Europe/Brussels"                # default: the system's zone
 
 [sync]
-# auto = true
+# auto        = true
+# attachments = "lazy"                           # download attachment files when opened; "all": after every sync
 
 [defaults]
 # notebook    = "inbox"

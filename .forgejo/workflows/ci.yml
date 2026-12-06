@@ -1,5 +1,6 @@
 # Forgejo Actions (main CI, self-hosted). Runner labels: `ci` runs the tests
-# and needs gcc for -race; `build` cross-compiles. Tests on arm64, macOS and
+# and needs gcc for -race; `build` cross-compiles. `frontend` and `app` check
+# the desktop app (app/wails); `app` installs GTK 4 and WebKitGTK 6 itself. Tests on arm64, macOS and
 # Windows run in .github/workflows/ci.yml. See docs/decisions/0006-ci.md.
 name: ci
 
@@ -53,3 +54,62 @@ jobs:
         run: |
           go build -trimpath -o bin/ ./cmd/life ./cmd/lifed
           ls -l bin/
+
+  # The desktop frontend: types against the bindings, Vitest, production build.
+  frontend:
+    runs-on: ci
+    defaults:
+      run:
+        working-directory: app/wails/frontend
+    steps:
+      - uses: https://data.forgejo.org/actions/checkout@v4
+      - uses: https://data.forgejo.org/actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/wails/frontend/package-lock.json
+      - run: npm ci
+      - name: svelte-check
+        run: npm run check
+      - name: vitest
+        run: npm test
+      - name: build
+        run: npm run build
+
+  # life-desktop (its own Go module, needs cgo): bindings up to date, vet, tests
+  # and a production build against the GTK 4 and WebKitGTK 6 dev packages.
+  app:
+    runs-on: ci
+    defaults:
+      run:
+        working-directory: app/wails
+    steps:
+      - uses: https://data.forgejo.org/actions/checkout@v4
+      - uses: https://data.forgejo.org/actions/setup-go@v5
+        with:
+          go-version-file: app/wails/go.mod
+      - uses: https://data.forgejo.org/actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/wails/frontend/package-lock.json
+      - name: GTK 4 and WebKitGTK 6
+        run: |
+          SUDO=$(command -v sudo || true)
+          $SUDO apt-get update
+          $SUDO apt-get install -y --no-install-recommends gcc pkg-config libgtk-4-dev libwebkitgtk-6.0-dev
+      - name: bindings are up to date
+        run: |
+          go install github.com/wailsapp/wails/v3/cmd/wails3@v3.0.0
+          "$(go env GOPATH)/bin/wails3" generate bindings -clean=true -ts -i
+          git diff --exit-code -- frontend/bindings
+          test -z "$(git status --porcelain -- frontend/bindings)"
+      - name: frontend
+        run: npm ci && npm run build
+        working-directory: app/wails/frontend
+      - name: vet
+        run: go vet ./...
+      - name: test
+        run: go test -count=1 ./...
+      - name: build
+        run: go build -tags production -trimpath -o bin/life-desktop . && ls -l bin/

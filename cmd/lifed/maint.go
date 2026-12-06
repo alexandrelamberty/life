@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -19,6 +20,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"life/core/blobs"
 	"life/core/exportfmt"
 	"life/core/model"
 	"life/core/store"
@@ -280,15 +282,23 @@ func exportCmd(loadConfig func() (*config.Config, error)) *cobra.Command {
 			"The directory must be missing, empty or an earlier export. Safe while the server runs.",
 		Args: cobra.ExactArgs(1),
 		RunE: withDB(loadConfig, func(cmd *cobra.Command, args []string, db *store.DB) error {
-			m, err := exportfmt.Export(cmd.Context(), db, args[0], time.Now())
+			cfg, err := loadConfig()
+			if err != nil {
+				return err
+			}
+			files := exportfmt.Files{Blobs: blobs.New(cfg.BlobDir(), cfg.Limits.BlobBytes)}
+			m, err := exportfmt.Export(cmd.Context(), db, args[0], time.Now(), files)
 			if err != nil {
 				return err
 			}
 			var parts []string
-			for _, k := range []string{"notebooks", "calendars", "addressbooks", "items", "dav_objects"} {
+			for _, k := range []string{"notebooks", "calendars", "addressbooks", "items", "dav_objects", "attachments"} {
 				parts = append(parts, fmt.Sprintf("%d %s", m.Counts[k], strings.ReplaceAll(k, "_", " ")))
 			}
 			fmt.Fprintf(cmd.OutOrStdout(), "Exported %s to %s (rev %d).\n", strings.Join(parts, ", "), args[0], m.Cursor)
+			if n := len(m.MissingFiles); n > 0 {
+				fmt.Fprintf(cmd.ErrOrStderr(), "Warning: %d attachment files are missing from %s; manifest.json lists them. Run lifed check --blobs.\n", n, cfg.BlobDir())
+			}
 			if git {
 				committed, err := exportfmt.Commit(cmd.Context(), args[0], m)
 				if err != nil {
@@ -308,16 +318,32 @@ func exportCmd(loadConfig func() (*config.Config, error)) *cobra.Command {
 }
 
 func checkCmd(loadConfig func() (*config.Config, error)) *cobra.Command {
-	var asJSON bool
+	var asJSON, hashes, noFiles bool
 	cmd := &cobra.Command{
 		Use:   "check",
-		Short: "Check the database: SQLite, change log, DAV objects and etags, collections, search index",
-		Long:  "Check the database. Read-only and safe while the server runs. Exits 1 when a check fails.",
-		Args:  cobra.NoArgs,
+		Short: "Check the database: SQLite, change log, DAV objects and etags, collections, search index, attachment files",
+		Long: "Check the database. Read-only and safe while the server runs. Exits 1 when a check fails.\n" +
+			"Every live attachment's file must be in the blob folder; --blobs also reads each file and checks its SHA-256.\n" +
+			"--no-files checks the database alone, e.g. a backup copy away from its blob folder.",
+		Args: cobra.NoArgs,
 		RunE: withDB(loadConfig, func(cmd *cobra.Command, _ []string, db *store.DB) error {
+			cfg, err := loadConfig()
+			if err != nil {
+				return err
+			}
 			rs, err := db.Check(cmd.Context())
 			if err != nil {
 				return err
+			}
+			if hashes && noFiles {
+				return errors.New("--blobs and --no-files exclude each other")
+			}
+			if !noFiles {
+				fr, err := checkFiles(cmd.Context(), db, blobs.New(cfg.BlobDir(), cfg.Limits.BlobBytes), hashes)
+				if err != nil {
+					return err
+				}
+				rs = append(rs, fr)
 			}
 			failed := 0
 			for _, r := range rs {
@@ -347,7 +373,58 @@ func checkCmd(loadConfig func() (*config.Config, error)) *cobra.Command {
 		}),
 	}
 	cmd.Flags().BoolVar(&asJSON, "json", false, "print JSON")
+	cmd.Flags().BoolVar(&hashes, "blobs", false, "also read every attachment file and check its SHA-256 (slow)")
+	cmd.Flags().BoolVar(&noFiles, "no-files", false, "skip the attachment files: check the database alone")
 	return cmd
+}
+
+// checkFiles checks that the file of every live attachment is in the blob
+// folder, with the size the row says (and, with hashes, the right digest).
+func checkFiles(ctx context.Context, db *store.DB, bs *blobs.Store, hashes bool) (store.CheckResult, error) {
+	as, err := db.Attachments(ctx)
+	if err != nil {
+		return store.CheckResult{}, err
+	}
+	var problems []string
+	seen := map[string]bool{}
+	for _, a := range as {
+		if seen[a.SHA256] {
+			continue
+		}
+		seen[a.SHA256] = true
+		fi, err := os.Stat(bs.Path(a.SHA256))
+		switch {
+		case errors.Is(err, fs.ErrNotExist):
+			problems = append(problems, fmt.Sprintf("attachment %s (%s): file %s missing", a.ID, a.Filename, a.SHA256))
+			continue
+		case err != nil:
+			return store.CheckResult{}, err
+		case fi.Size() != a.Size:
+			problems = append(problems, fmt.Sprintf("attachment %s (%s): file has %d bytes, the row says %d", a.ID, a.Filename, fi.Size(), a.Size))
+			continue
+		}
+		if hashes {
+			var mm *blobs.MismatchError
+			if err := bs.Verify(a.SHA256); errors.As(err, &mm) {
+				problems = append(problems, fmt.Sprintf("attachment %s (%s): file is damaged (SHA-256 %s)", a.ID, a.Filename, mm.Got))
+			} else if err != nil {
+				return store.CheckResult{}, err
+			}
+		}
+	}
+	r := store.CheckResult{Name: "attachment files", OK: len(problems) == 0}
+	if r.OK {
+		r.Detail = fmt.Sprintf("%d files present", len(seen))
+		if hashes {
+			r.Detail = fmt.Sprintf("%d files present, SHA-256 checked", len(seen))
+		}
+		return r, nil
+	}
+	if len(problems) > 10 {
+		problems = append(problems[:10], fmt.Sprintf("… and %d more", len(problems)-10))
+	}
+	r.Detail = strings.Join(problems, "; ")
+	return r, nil
 }
 
 func backupCmd(loadConfig func() (*config.Config, error)) *cobra.Command {

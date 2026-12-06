@@ -5,7 +5,8 @@
   import { onDestroy } from 'svelte'
   import Editor from '../components/Editor.svelte'
   import Markdown from '../components/Markdown.svelte'
-  import { ItemService, message, type Draft, type SubmitResult } from '../lib/api'
+  import { ItemService, UI, message, type Draft, type SubmitResult } from '../lib/api'
+  import { humanSize, MAX_ATTACHMENT, toBase64, tooLarge } from '../lib/attach'
   import { debounce } from '../lib/debounce'
   import { routeFor } from '../lib/route'
   import { app, go } from '../lib/state.svelte'
@@ -20,6 +21,8 @@
   let invalid: SubmitResult | null = $state(null)
   let saving = $state(false)
   let dirty = false
+  let editor: Editor | undefined = $state()
+  let attaching = $state(false)
 
   $effect(() => {
     const want = id
@@ -125,6 +128,65 @@
     }
   }
 
+  /** Why the draft cannot take attachments, or '' when it can. */
+  function noAttach(d: Draft): string {
+    if (d.kind) return `Attachments belong to notes, tasks and other items, not to a ${d.kind}`
+    if (d.new) return 'Save the new item first, then attach files to it'
+    return ''
+  }
+
+  /**
+   * attach stores files pasted or dropped into the editor. References are
+   * inserted by the editor, not added to the saved body: the edit stays the
+   * only change to the text.
+   */
+  async function attach(files: File[]): Promise<string[]> {
+    if (!draft) return []
+    const why = noAttach(draft)
+    if (why) {
+      app.notify(why, true)
+      return []
+    }
+    const big = tooLarge(files)
+    if (big.length) {
+      app.notify(`Larger than ${humanSize(MAX_ATTACHMENT)}, not attached: ${big.join(', ')}`, true)
+      return []
+    }
+    attaching = true
+    const refs: string[] = []
+    try {
+      for (const f of files) {
+        const data = toBase64(new Uint8Array(await f.arrayBuffer()))
+        const a = await ItemService.AttachData(draft.id, f.name, data)
+        if (a) refs.push(a.reference)
+      }
+    } catch (e) {
+      app.notify(message(e), true)
+    } finally {
+      attaching = false
+    }
+    if (refs.length) app.changed()
+    return refs
+  }
+
+  async function attachFromDialog() {
+    if (!draft) return
+    const why = noAttach(draft)
+    if (why) return app.notify(why, true)
+    attaching = true
+    try {
+      const list = await UI.AttachFiles(draft.id, false)
+      if (list?.length) {
+        editor?.insert(list.map((a) => a.reference))
+        app.changed()
+      }
+    } catch (e) {
+      app.notify(message(e), true)
+    } finally {
+      attaching = false
+    }
+  }
+
   function togglePreview() {
     showPreview = !showPreview
     if (showPreview) renderPreview(text)
@@ -136,6 +198,15 @@
     <h1>{draft?.new ? 'New' : 'Edit'} {draft?.kind || draft?.type || ''}</h1>
     {#if draft?.changed}<span class="chip" title="Recovered from an earlier session">unsaved text</span>{/if}
     <span class="spacer"></span>
+    {#if draft && !draft.kind}
+      <button
+        onclick={attachFromDialog}
+        disabled={attaching || draft.new}
+        title={draft.new ? noAttach(draft) : 'Or paste or drop files into the text'}
+      >
+        {attaching ? 'Attaching…' : 'Attach file…'}
+      </button>
+    {/if}
     <button onclick={togglePreview}>{showPreview ? 'Hide' : 'Show'} preview</button>
     <button class="danger" onclick={discard} disabled={!draft}>Discard</button>
     <button class="primary" onclick={save} disabled={!draft || saving} title="Ctrl+S">Save</button>
@@ -148,7 +219,7 @@
     {/if}
     <div class="panes" class:single={!showPreview}>
       {#key draft.id}
-        <Editor value={draft.content} onchange={change} onsave={save} />
+        <Editor bind:this={editor} value={draft.content} onchange={change} onsave={save} {attach} />
       {/key}
       {#if showPreview}
         <div class="preview"><Markdown html={preview} /></div>

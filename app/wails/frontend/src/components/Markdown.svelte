@@ -1,7 +1,7 @@
 <script lang="ts">
   // Rendered, sanitised Markdown (core/render). Clicks on links are handled
-  // here: a wikilink opens its object, a footnote scrolls, anything else goes
-  // to the system browser. The webview itself never navigates away.
+  // here: a wikilink opens its object, a footnote scrolls, an attachment opens
+  // in its default program, anything else goes to the system browser. The webview itself never navigates away.
   import { ItemService, UI, message } from '../lib/api'
   import { routeFor } from '../lib/route'
   import { app, go } from '../lib/state.svelte'
@@ -23,6 +23,8 @@
         else app.notify(`Not found: ${ref}`, true)
       } else if (href.startsWith('#')) {
         root.querySelector(`[id="${CSS.escape(href.slice(1))}"]`)?.scrollIntoView({ behavior: 'smooth' })
+      } else if (href.startsWith('/attachment/')) {
+        await ItemService.OpenAttachment(href.slice('/attachment/'.length))
       } else if (/^(https?|mailto|tel):/i.test(href)) {
         await UI.OpenURL(href)
       }

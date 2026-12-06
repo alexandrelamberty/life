@@ -140,7 +140,7 @@ The data directory then holds:
 | --- | --- |
 | `lifed.db` (+ `-wal`, `-shm`) | The SQLite database, in WAL mode |
 | `lifed.lock` | Held by `lifed serve` while it runs, so `lifed restore` cannot replace the database under it |
-| `blobs/` | Attachment files (*later*) |
+| `blobs/` | Attachment files, named by SHA-256; files no attachment names are deleted after 24 hours |
 | `import-rejects/` | Files `lifed import radicale` could not import, with their reasons |
 | `lifed.db.before-restore-<time>` | The database `lifed restore` replaced; delete it once the restore is confirmed |
 
@@ -211,7 +211,8 @@ it again.
 | Layer | How |
 | --- | --- |
 | Continuous | Litestream replicating `lifed.db` (`deploy/litestream.yml`) |
-| Nightly | `deploy/lifed-backup.sh`: a `lifed backup` copy, checked with `lifed check`, plus `lifed export --git` |
+| Nightly | `deploy/lifed-backup.sh`: a `lifed backup` copy, checked with `lifed check --no-files`, plus `lifed export --git` |
+| Files | The attachment folder `/var/lib/lifed/blobs/`, with your file backup (restic, borg): neither Litestream nor `lifed backup` copies it |
 | Readable | The git repository the nightly export commits to: any single object, by hand |
 | Devices | Every `life` client holds a full copy |
 
@@ -228,27 +229,33 @@ sudo systemctl start lifed-backup     # once now, to see it work
 
 It writes `/var/backups/lifed/lifed-<time>.db`, keeps 14 days of them
 (`KEEP_DAYS` in the service), and commits the export to
-`/var/backups/lifed/export`. Copy that folder off the machine too (restic,
-borg).
+`/var/backups/lifed/export` (attachments included). Copy that folder and
+`/var/lib/lifed/blobs/` off the machine too (restic, borg).
 
 By hand, while the server runs:
 
 ```sh
 sudo -u lifed lifed check
-# sqlite        ok  integrity_check ok
-# foreign keys  ok  none dangling
-# change log    ok  1 changes, every object at its latest (rev 1)
-# dav objects   ok  0 live objects parse, etags match
-# collections   ok  every live object is in a live collection that takes it
-# search index  ok  0 search rows, 0 links
+# sqlite            ok  integrity_check ok
+# foreign keys      ok  none dangling
+# change log        ok  1 changes, every object at its latest (rev 1)
+# dav objects       ok  0 live objects parse, etags match
+# collections       ok  every live object is in a live collection that takes it
+# search index      ok  0 search rows, 0 links
+# attachment files  ok  0 files present
 sudo -u lifed lifed backup /var/backups/lifed/manual.db
 # Backed up to /var/backups/lifed/manual.db (155648 bytes).
 sudo -u lifed lifed export --git /var/backups/lifed/export
-# Exported 0 notebooks, 1 calendars, 0 addressbooks, 0 items, 0 dav objects to /var/backups/lifed/export (rev 1).
+# Exported 0 notebooks, 1 calendars, 0 addressbooks, 0 items, 0 dav objects, 0 attachments to /var/backups/lifed/export (rev 1).
 # Committed.
 ```
 
 `lifed check` exits 1 when a check fails; `--json` prints the results as JSON.
+It checks that the file of every attachment is in `blobs/` with the right size;
+`--blobs` also reads each file and checks its SHA-256 (slow), and `--no-files`
+leaves the files out, for a database copy away from its `blobs/` folder. Once a
+day `lifed serve` deletes files in `blobs/` that no attachment names any more and
+that are older than 24 hours.
 
 **Restore** a backup (or a Litestream copy:
 `litestream restore -o /tmp/lifed.db /var/lib/lifed/lifed.db`):
@@ -268,7 +275,9 @@ replaced database next to it, and gives the server a new epoch. On their next
 sync, `life` clients reload everything from the server and send back what the
 backup lacks, so changes made after the backup are not lost. Devices paired
 after the backup was made must pair again (`lifed pair`, `life login`), and DAV
-clients may need to refresh their calendars.
+clients may need to refresh their calendars. `restore` leaves `blobs/` alone:
+restore it from your file backup first if it was lost too. Clients upload any
+attachment file the server lacks after the restore.
 
 **Restore drill**: restore the latest backup on a scratch machine (or into a
 scratch `LIFED_DATA_DIR`), run `lifed check`, point a test `life` at it
@@ -706,6 +715,51 @@ work as flags too.
 contact. A link to something that does not exist (deleted, or not synced yet)
 is shown as missing, never as an error.
 
+#### Attachments
+
+Any file, up to 50 MB, can be attached to an item. Attaching prints the Markdown
+that shows it in the body: an image with `![name](attachment:<id>)`, any other
+file as a link `[name](attachment:<id>)`. Paste those lines where you want them,
+or use `--insert` to add them at the end of the body.
+
+```sh
+life note attach porto map.png tickets.pdf
+# ![map.png](attachment:01M96CZ5KYP66SVYWEQT6RR55J)
+# [tickets.pdf](attachment:01M96CZ5MKDV6FPH3V5C9JA48W)
+# attached 2 files to note "Porto trip"; paste the lines above into the body to show them
+life note attach porto photo.jpg --insert
+life note attachments porto
+# ID          NAME         SIZE      TYPE             HERE
+# 01M96CZ5KY  map.png      179.7 KB  image/png        yes
+# 01M96CZ5MK  tickets.pdf  2.3 MB    application/pdf  no
+life attachment get 01M96CZ5MK        # save as ./tickets.pdf; -o <file or dir>, -o - for stdout
+life attachment open 01M96CZ5KY       # in its default program
+life attachment rm 01M96CZ5KY --yes
+```
+
+| Command | Does |
+| --- | --- |
+| `life <type> attach <ref> <file>… [--insert]` | Attach files. Prints a reference per file, or with `--insert` adds them to the end of the body |
+| `life <type> attachments <ref>` | List the item's attachments. `HERE` says whether the file is on this device |
+| `life attachment get <id> [-o path] [--force]` | Save the file, under its own name unless `-o` says otherwise. Refuses to replace a file without `--force` |
+| `life attachment open <id>` | Open a copy (in `~/.local/state/life/open/`) in the desktop's default program |
+| `life attachment rm <id> [--yes]` | Delete the attachment. References to it in bodies stay and show it as missing |
+
+An attachment `<id>` is a full ID or a unique prefix of 4 or more characters;
+`life <type> attachments` lists them. Several matches exit with code 4. A file
+over 50 MB is refused with exit code 5.
+
+The files live in `blobs/` next to the database and sync through the server.
+Another device receives the list at once and downloads a file the first time
+you need it (`get`, `open`, or showing it in the desktop app); `HERE` is `no`
+until then. Set `sync.attachments = "all"` in `config.toml` to download every
+file after each sync instead. A device uploads a file before it sends the
+attachment, so whatever another device lists, it can download.
+
+An attachment cannot be changed: attach the new file and delete the old one.
+Deleting an item keeps its attachments; `life doctor` lists those, and
+`life attachment rm` deletes them.
+
 #### Notebooks, calendars and address books
 
 Items live in notebooks, events, tasks and journal entries in calendars,
@@ -732,7 +786,7 @@ first.
 #### Export and import
 
 ```sh
-life export ~/life-export             # Markdown, iCalendar, vCard + manifest.json
+life export ~/life-export             # Markdown, iCalendar, vCard, attachments + manifest.json
 life export ~/life-export --git       # also commit the result (git init on first use)
 life import ~/life-export --dry-run   # show what would happen
 life import ~/life-export
@@ -754,15 +808,23 @@ life import ~/life-export
   file name: different text there is a conflict, and so is a new file whose UID
   another entry of the calendar already has. A file that is not valid, or that
   the calendar does not take, is skipped (exit code 1).
+- Attachments go to `attachments/attachments.json`, with each file once as
+  `attachments/<sha256>`. Files not on this device are downloaded for the
+  export; one that cannot be (not paired, or not on the server yet) is listed in
+  `manifest.json` under `missing_files`, with a warning. Import checks each
+  file's size and SHA-256, and skips an attachment whose file is missing or
+  damaged (exit code 1). Exports made before attachments (`"format": 1`) import
+  as before.
 
 #### Checks and settings
 
 ```sh
-life doctor              # config, database, search index, editor, time zone, leftover edits, outbox, server
+life doctor              # config, database, search index, editor, time zone, leftover edits, outbox,
+                         #   attachments of deleted items, server
 life doctor --reindex    # rebuild the search index and links first
 life config get          # every setting
 life config get defaults.notebook
-life config path         # where the config, database and edit buffers are
+life config path         # where the config, database, attachment files and edit buffers are
 life config edit         # edit config.toml; checked on save
 ```
 
@@ -973,13 +1035,22 @@ What the app offers:
   today's journal entry, pinned items, and edits in progress.
 - **Items** per type: a list with filters (notebook, tag, archived) beside the
   selected item; the item view with rendered Markdown, a properties panel
-  (type, notebook, fields, tags, pinned, archived) and backlinks.
+  (type, notebook, fields, tags, pinned, archived), attachments and backlinks.
 - **Editing**: Edit opens the whole item as Life Markdown, the same text as
   `life note edit`, with a live preview and `[[` completion by title. The text
   is kept as you type, so a crash loses nothing (`life recover` sees it too);
   Ctrl+S saves. A change made elsewhere meanwhile is merged, as in the CLI.
   "External editor" uses `app.editor` (else `editor`) from `config.toml`. An edit
   open in the CLI is refused in the app, and the other way round.
+- **Attachments**: paste or drop files (a screenshot, a PDF) into the editor, or
+  use "Attach file…": each file is attached and its reference inserted where the
+  cursor is. A new item takes attachments once it is saved; events, tasks,
+  journal entries and contacts take none. The item view's Attachments panel lists
+  the files: click one to open it in its default program, "Save…" to copy it
+  elsewhere, "Delete" to remove it, and "Attach…" to add files at the end of the
+  body. Images and PDFs show in the rendered text; clicking any attachment link
+  opens the file. A file attached on another device is downloaded the first
+  time it is shown or opened.
 - **Tasks** (open, due today, overdue, all; by project), **Calendar** (day, week,
   month; click a free slot to add an event), **Journal** (a list of days and the
   entry), **Contacts** (search by name, e-mail or phone). Their forms change only
@@ -991,4 +1062,4 @@ What the app offers:
 - **Settings**: pair or unpair, a full sync, the theme (system, light, dark),
   and the values that come from `config.toml`.
 
-Not yet: attachments (*later* in M5), the Android app (M6).
+Not yet: the Android app (M6).

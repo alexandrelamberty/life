@@ -5,6 +5,7 @@
 package synctest
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"github.com/google/uuid"
@@ -15,6 +16,7 @@ import (
 	gosync "sync"
 	"testing"
 
+	"life/core/blobs"
 	"life/core/ical"
 	"life/core/items"
 	"life/core/model"
@@ -24,11 +26,12 @@ import (
 	"life/server/auth"
 )
 
-// Server is a lifed database and API.
+// Server is a lifed database, its attachment files and its API.
 type Server struct {
-	DB  *store.DB
-	API *api.Server
-	dir string
+	DB    *store.DB
+	Blobs *blobs.Store
+	API   *api.Server
+	dir   string
 }
 
 // NewServer creates a server in a temp directory.
@@ -40,7 +43,8 @@ func NewServer(t testing.TB) *Server {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	return &Server{DB: db, API: api.New(db, api.Options{Version: "test"}), dir: dir}
+	bs := blobs.New(filepath.Join(dir, "blobs"), 0)
+	return &Server{DB: db, Blobs: bs, API: api.New(db, api.Options{Version: "test", Blobs: bs}), dir: dir}
 }
 
 // Faults injects network failures. Rates are probabilities in [0, 1].
@@ -86,10 +90,12 @@ func (rt *roundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
 	return rec.Result(), nil
 }
 
-// Client is one device: its database, item service and sync engine.
+// Client is one device: its database, attachment files, item service and
+// sync engine.
 type Client struct {
 	Name   string
 	DB     *store.DB
+	Blobs  *blobs.Store
 	Items  *items.Service
 	Engine *lsync.Engine
 	Faults *Faults
@@ -99,10 +105,12 @@ type Client struct {
 func (s *Server) NewClient(t testing.TB, name string, faults *Faults) *Client {
 	t.Helper()
 	ctx := context.Background()
-	db, err := store.Open(ctx, filepath.Join(t.TempDir(), "life.db"), store.RoleClient)
+	dir := t.TempDir()
+	db, err := store.Open(ctx, filepath.Join(dir, "life.db"), store.RoleClient)
 	if err != nil {
 		t.Fatal(err)
 	}
+	bs := blobs.New(filepath.Join(dir, "blobs"), 0)
 	t.Cleanup(func() { db.Close() })
 	token, hash := auth.NewToken()
 	var dev *store.Device
@@ -117,8 +125,9 @@ func (s *Server) NewClient(t testing.TB, name string, faults *Faults) *Client {
 	return &Client{
 		Name:   name,
 		DB:     db,
+		Blobs:  bs,
 		Items:  items.New(db, "inbox"),
-		Engine: &lsync.Engine{DB: db, T: tr, DeviceID: dev.ID, DeviceName: name, PageSize: 50},
+		Engine: &lsync.Engine{DB: db, T: tr, DeviceID: dev.ID, DeviceName: name, PageSize: 50, Blobs: bs},
 		Faults: faults,
 	}
 }
@@ -165,7 +174,8 @@ func (c *Client) Edit(t testing.TB, id string, fn func(*model.Item)) {
 type State struct {
 	Collections map[string]model.Collection
 	Items       map[string]model.Item
-	Dav         map[string]model.DavObject // live ones
+	Dav         map[string]model.DavObject  // live ones
+	Attachments map[string]model.Attachment // live ones
 }
 
 // Snapshot reads the live and deleted objects of a database. Tombstones are
@@ -174,7 +184,15 @@ type State struct {
 func Snapshot(t testing.TB, db *store.DB) State {
 	t.Helper()
 	ctx := context.Background()
-	st := State{Collections: map[string]model.Collection{}, Items: map[string]model.Item{}, Dav: map[string]model.DavObject{}}
+	st := State{Collections: map[string]model.Collection{}, Items: map[string]model.Item{}, Dav: map[string]model.DavObject{},
+		Attachments: map[string]model.Attachment{}}
+	as, err := db.Attachments(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range as {
+		st.Attachments[a.ID] = *a
+	}
 	cs, err := db.Collections(ctx, "")
 	if err != nil {
 		t.Fatal(err)
@@ -285,6 +303,29 @@ func (s *Server) PhoneEdit(t testing.TB, id string, fn func(n *ical.Node)) {
 		return tx.PutDavObject(&model.DavObject{CollectionID: cur.CollectionID, Href: cur.Href, Raw: EditRaw(t, cur.Raw, fn)})
 	})
 	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Attach stores bytes on the client and attaches them to an item.
+func (c *Client) Attach(t testing.TB, ownerID, name string, data []byte) *model.Attachment {
+	t.Helper()
+	sum, size, err := c.Blobs.Put(bytes.NewReader(data), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := &model.Attachment{ID: model.NewID(), OwnerID: ownerID, Filename: name, MIME: "application/octet-stream",
+		Size: size, SHA256: sum, Created: model.Now()}
+	if err := c.DB.Update(context.Background(), func(tx *store.Tx) error { return tx.PutAttachment(a) }); err != nil {
+		t.Fatal(err)
+	}
+	return a
+}
+
+// DeleteAttachment deletes an attachment on the client.
+func (c *Client) DeleteAttachment(t testing.TB, id string) {
+	t.Helper()
+	if err := c.DB.Update(context.Background(), func(tx *store.Tx) error { return tx.DeleteAttachment(id) }); err != nil {
 		t.Fatal(err)
 	}
 }

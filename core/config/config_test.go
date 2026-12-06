@@ -108,6 +108,7 @@ week_start = "sunday"
 
 [sync]
 auto = false
+attachments = "all"
 
 [defaults]
 notebook = "notes"
@@ -125,7 +126,7 @@ editor = "foot -e nvim"
 	}
 	want := Config{
 		ServerURL: "https://lifed.example.ts.net", Editor: "nvim", DateFormat: "02.01.2006", WeekStart: "sunday",
-		Sync:     Sync{Auto: false},
+		Sync:     Sync{Auto: false, Attachments: AttachmentsAll},
 		Defaults: Defaults{Notebook: "notes", Calendar: "personal", TaskList: "tasks", Journal: "journal", Addressbook: "contacts"},
 		App:      App{Editor: "foot -e nvim"},
 	}
@@ -142,7 +143,8 @@ func TestLoadPartialFileKeepsDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !l.Config.Sync.Auto || l.Config.Defaults.Notebook != "inbox" || l.Config.WeekStart != "monday" {
+	if !l.Config.Sync.Auto || l.Config.Sync.Attachments != AttachmentsLazy || l.Config.Defaults.Notebook != "inbox" ||
+		l.Config.WeekStart != "monday" {
 		t.Fatalf("defaults lost: %+v", l.Config)
 	}
 }
@@ -177,6 +179,7 @@ func TestLoadInvalid(t *testing.T) {
 		{"date format without day", `date_format = "2006-01"`, "date_format"},
 		{"date format garbage", `date_format = "YYYY-MM-DD"`, "date_format"},
 		{"week start", `week_start = "Mon"`, "week_start"},
+		{"attachments", "[sync]\nattachments = \"some\"", "sync.attachments"},
 		{"time zone", `timezone = "Mars/Olympus"`, "timezone"},
 		{"local zone", `timezone = "Local"`, "timezone"},
 		{"empty notebook", "[defaults]\nnotebook = \"\"", "defaults.notebook"},

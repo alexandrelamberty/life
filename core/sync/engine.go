@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"time"
 
+	"life/core/blobs"
 	"life/core/model"
 	"life/core/store"
 	"life/core/syncapi"
@@ -23,6 +24,13 @@ type Engine struct {
 	DeviceName string                 // used in conflict copy titles
 	Now        func() model.Timestamp // nil = model.Now
 	PageSize   int                    // pull page size; 0 = server default
+	// Blobs holds attachment bytes on this device. nil = attachment rows
+	// sync, but their bytes are neither uploaded nor downloaded, and new
+	// attachments made here wait in the outbox.
+	Blobs *blobs.Store
+	// DownloadAll fetches every attachment's bytes after each sync
+	// (sync.attachments = "all"); otherwise they come when opened.
+	DownloadAll bool
 }
 
 // Report says what a sync did.
@@ -33,8 +41,10 @@ type Report struct {
 	Conflicts      int      `json:"conflicts"`
 	ConflictCopies int      `json:"conflict_copies"`
 	Rejected       int      `json:"rejected"`
-	Pending        int      `json:"pending"`          // outbox rows left (rejected or still stale)
-	Resync         string   `json:"resync,omitempty"` // why a snapshot resync ran: first, full, gone, epoch
+	Uploaded       int      `json:"uploaded,omitempty"`   // attachment files sent
+	Downloaded     int      `json:"downloaded,omitempty"` // attachment files fetched (DownloadAll)
+	Pending        int      `json:"pending"`              // outbox rows left (rejected or still stale)
+	Resync         string   `json:"resync,omitempty"`     // why a snapshot resync ran: first, full, gone, epoch
 	Cursor         int64    `json:"cursor"`
 	Notices        []string `json:"notices,omitempty"`
 }
@@ -127,6 +137,9 @@ func (e *Engine) sync(ctx context.Context, r *Report, full bool) error {
 		}
 	}
 	r.Cursor, _ = e.cursor(ctx)
+	if e.DownloadAll {
+		return e.downloadMissing(ctx, r)
+	}
 	return nil
 }
 
@@ -241,6 +254,10 @@ func (e *Engine) known(tx *store.Tx, ch syncapi.Change) bool {
 		if o, err := tx.DavAny(ch.ID); err == nil {
 			rev = o.Rev
 		}
+	case model.EntityAttachment:
+		if a, err := tx.AttachmentAny(ch.ID); err == nil {
+			rev = a.Rev
+		}
 	}
 	return rev == ch.Rev
 }
@@ -248,7 +265,9 @@ func (e *Engine) known(tx *store.Tx, ch syncapi.Change) bool {
 // handle applies one remote state: the object's latest state on the server,
 // from a pull, a snapshot, or a stale/gone push result.
 func (e *Engine) handle(tx *store.Tx, r *Report, entity model.Entity, id string, op model.Op, rev int64, obj json.RawMessage, opID string) error {
-	if entity != model.EntityItem && entity != model.EntityCollection && entity != model.EntityDav {
+	switch entity {
+	case model.EntityItem, model.EntityCollection, model.EntityDav, model.EntityAttachment:
+	default:
 		return nil // not stored by this client version
 	}
 	ob, err := tx.OutboxFor(entity, id)
@@ -296,6 +315,8 @@ func (e *Engine) handle(tx *store.Tx, r *Report, entity model.Entity, id string,
 		return e.reconcileItem(tx, r, id, op == model.OpDelete, rev, obj, localDeleted)
 	case model.EntityDav:
 		return e.reconcileDav(tx, r, id, op == model.OpDelete, rev, obj, localDeleted)
+	case model.EntityAttachment:
+		return e.reconcileAttachment(tx, id, op == model.OpDelete, rev, obj, localDeleted)
 	}
 	return e.reconcileCollection(tx, r, id, op == model.OpDelete, rev, obj, localDeleted)
 }
@@ -322,6 +343,13 @@ func (e *Engine) setBaseFrom(tx *store.Tx, entity model.Entity, id string, op mo
 		}
 		o.Rev, o.Deleted = rev, op == model.OpDelete
 		return tx.SetBase(entity, id, rev, &o)
+	case model.EntityAttachment:
+		var a model.Attachment
+		if err := json.Unmarshal(src, &a); err != nil {
+			return err
+		}
+		a.Rev, a.Deleted = rev, op == model.OpDelete
+		return tx.SetBase(entity, id, rev, &a)
 	default:
 		var c model.Collection
 		if err := json.Unmarshal(src, &c); err != nil {
@@ -375,6 +403,12 @@ func (e *Engine) applyRemote(tx *store.Tx, r *Report, entity model.Entity, id st
 			return err
 		}
 		return tx.ApplyDav(&o)
+	case model.EntityAttachment:
+		var a model.Attachment
+		if err := json.Unmarshal(obj, &a); err != nil {
+			return err
+		}
+		return tx.ApplyAttachment(&a)
 	default:
 		var c model.Collection
 		if err := json.Unmarshal(obj, &c); err != nil {
@@ -498,6 +532,10 @@ func (e *Engine) push(ctx context.Context, r *Report, inflightOnly bool) (again 
 		if len(todo) == 0 {
 			return again, nil
 		}
+		// Attachment bytes go up before the rows that name them.
+		if todo, err = e.uploadFor(ctx, r, todo, skip); err != nil {
+			return again, err
+		}
 		for len(todo) > 0 {
 			batch := todo[:min(len(todo), syncapi.MaxPushOps)]
 			todo = todo[len(batch):]
@@ -602,6 +640,11 @@ func (e *Engine) rejected(tx *store.Tx, r *Report, o store.OutboxEntry, res sync
 		base.Deleted = false
 		r.notice("%s %q has entries on another device, so it was not deleted", kindName(base.Kind), base.Slug)
 		return true, tx.ApplyCollection(base)
+	case syncapi.CodeBlob:
+		// The server lost the bytes after our upload (or never kept them):
+		// upload again in the next round.
+		skip[o.OpID] = true
+		return true, nil
 	case syncapi.CodeSlugTaken:
 		c, err := tx.CollectionAny(o.EntityID)
 		if err != nil {

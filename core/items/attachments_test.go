@@ -1,0 +1,192 @@
+package items
+
+import (
+	"bytes"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"life/core/blobs"
+	"life/core/model"
+	"life/core/store"
+)
+
+func withBlobs(t *testing.T, s *Service, limit int64) *Service {
+	s.Blobs = blobs.New(filepath.Join(t.TempDir(), "blobs"), limit)
+	return s
+}
+
+func TestAttach(t *testing.T) {
+	s := withBlobs(t, newService(t), 0)
+	it := create(t, s, model.TypeNote, "Trip")
+	png := []byte("\x89PNG\r\n\x1a\n rest of the image")
+	a, err := s.Attach(ctx, it.ID, "map.png", bytes.NewReader(png), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a.OwnerID != it.ID || a.MIME != "image/png" || a.Size != int64(len(png)) || a.SHA256 != blobs.Sum(png) {
+		t.Fatalf("attachment %+v", a)
+	}
+	if err := s.Blobs.Verify(a.SHA256); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.Get(ctx, it.ID)
+	if err != nil || got.Body != "" {
+		t.Fatalf("body changed without insert: %q", got.Body)
+	}
+
+	b, err := s.Attach(ctx, it.ID, "/home/me/Notes [2026].pdf", strings.NewReader("%PDF-1.7"), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, _ = s.Get(ctx, it.ID)
+	if want := `[Notes \[2026\].pdf](attachment:` + b.ID + `)`; got.Body != want {
+		t.Fatalf("body %q, want %q", got.Body, want)
+	}
+	if b.Filename != "Notes [2026].pdf" {
+		t.Fatalf("filename %q", b.Filename)
+	}
+	list, err := s.Attachments(ctx, it.ID)
+	if err != nil || len(list) != 2 || list[0].ID != a.ID {
+		t.Fatalf("Attachments = %v, %v", list, err)
+	}
+	if err := s.RemoveAttachment(ctx, a.ID); err != nil {
+		t.Fatal(err)
+	}
+	if list, _ := s.Attachments(ctx, it.ID); len(list) != 1 {
+		t.Fatalf("after remove: %d", len(list))
+	}
+}
+
+func TestAttachRefusals(t *testing.T) {
+	s := withBlobs(t, newService(t), 10)
+	it := create(t, s, model.TypeNote, "Trip")
+	cases := []struct {
+		name   string
+		svc    *Service
+		item   string
+		file   string
+		data   string
+		target any
+	}{
+		{"too large", s, it.ID, "big.bin", "01234567890", new(*TooLargeError)},
+		{"no item", s, model.NewID(), "a.png", "x", &store.ErrNotFound},
+		{"bad name", s, it.ID, "..", "x", new(*model.ValidationError)},
+		{"no blob store", newService(t), it.ID, "a.png", "x", &ErrNoBlobStore},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			_, err := c.svc.Attach(ctx, c.item, c.file, strings.NewReader(c.data), true)
+			ok := false
+			switch tgt := c.target.(type) {
+			case *error:
+				ok = errors.Is(err, *tgt)
+			default:
+				ok = errors.As(err, tgt)
+			}
+			if !ok {
+				t.Fatalf("Attach = %v", err)
+			}
+		})
+	}
+	if n, _ := s.DB.Attachments(ctx); len(n) != 0 {
+		t.Fatalf("%d attachments written", len(n))
+	}
+	got, _ := s.Get(ctx, it.ID)
+	if got.Body != "" {
+		t.Fatalf("body changed: %q", got.Body)
+	}
+}
+
+func TestAttachFile(t *testing.T) {
+	s := withBlobs(t, newService(t), 0)
+	it := create(t, s, model.TypeNote, "Trip")
+	p := filepath.Join(t.TempDir(), "photo.JPG")
+	os.WriteFile(p, []byte("jpeg"), 0o600)
+	a, err := s.AttachFile(ctx, it.ID, p, true)
+	if err != nil || a.Filename != "photo.JPG" || a.MIME != "image/jpeg" {
+		t.Fatalf("AttachFile = %+v, %v", a, err)
+	}
+	got, _ := s.Get(ctx, it.ID)
+	if got.Body != "![photo.JPG](attachment:"+a.ID+")" {
+		t.Fatalf("body %q", got.Body)
+	}
+	if _, err := s.AttachFile(ctx, it.ID, t.TempDir(), false); err == nil {
+		t.Fatal("attached a directory")
+	}
+}
+
+func TestResolveAttachment(t *testing.T) {
+	s := withBlobs(t, newService(t), 0)
+	it := create(t, s, model.TypeNote, "Trip")
+	a, _ := s.Attach(ctx, it.ID, "a.txt", strings.NewReader("a"), false)
+	b, _ := s.Attach(ctx, it.ID, "b.txt", strings.NewReader("b"), false)
+	common := 0
+	for common < len(a.ID) && a.ID[common] == b.ID[common] {
+		common++
+	}
+	cases := []struct {
+		ref  string
+		want string
+		err  any
+	}{
+		{a.ID, a.ID, nil},
+		{strings.ToLower(a.ID), a.ID, nil},
+		{a.ID[:common+1], a.ID, nil},
+		{a.ID[:max(common, 4)], "", new(*AmbiguousAttachmentError)},
+		{"abc", "", &ErrNotFound},
+		{"ZZZZZZ", "", &ErrNotFound},
+	}
+	for _, c := range cases {
+		got, err := s.ResolveAttachment(ctx, c.ref)
+		switch tgt := c.err.(type) {
+		case nil:
+			if err != nil || got.ID != c.want {
+				t.Errorf("%q: %v, %v", c.ref, got, err)
+			}
+		case *error:
+			if !errors.Is(err, *tgt) {
+				t.Errorf("%q: %v", c.ref, err)
+			}
+		default:
+			if !errors.As(err, tgt) {
+				t.Errorf("%q: %v", c.ref, err)
+			}
+		}
+	}
+}
+
+func TestDetectMIME(t *testing.T) {
+	cases := []struct{ name, head, want string }{
+		{"a.PNG", "", "image/png"},
+		{"a.svg", "", "image/svg+xml"},
+		{"noext", "%PDF-1.7", "application/pdf"},
+		{"noext", "\x89PNG\r\n\x1a\n", "image/png"},
+		{"a.unknown", "hello", "text/plain; charset=utf-8"},
+		{"a.unknown", "\x00\x01\x02", "application/octet-stream"},
+	}
+	for _, c := range cases {
+		if got := DetectMIME(c.name, []byte(c.head)); got != c.want {
+			t.Errorf("DetectMIME(%q, %q) = %q, want %q", c.name, c.head, got, c.want)
+		}
+	}
+}
+
+func TestReference(t *testing.T) {
+	a := &model.Attachment{ID: "01ABC", Filename: "a_b*c.png", MIME: "image/png"}
+	if got := Reference(a); got != `![a\_b\*c.png](attachment:01ABC)` {
+		t.Errorf("Reference = %q", got)
+	}
+	cases := []struct{ body, want string }{
+		{"", "[x](attachment:01ABC)"},
+		{"text\n\n\n", "text\n\n[x](attachment:01ABC)"},
+	}
+	for _, c := range cases {
+		got := AppendReference(c.body, &model.Attachment{ID: "01ABC", Filename: "x", MIME: "text/plain"})
+		if got != c.want {
+			t.Errorf("AppendReference(%q) = %q, want %q", c.body, got, c.want)
+		}
+	}
+}

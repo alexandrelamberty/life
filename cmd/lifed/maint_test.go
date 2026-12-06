@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"life/core/blobs"
 	"life/core/model"
 	"life/core/store"
 	lsync "life/core/sync"
@@ -144,4 +145,62 @@ func TestMaintenanceCommands(t *testing.T) {
 	ok("collections", "rm", "contacts")
 	fails("--yes", "collections", "rm", "personal")
 	ok("collections", "rm", "personal", "--yes")
+}
+
+func TestCheckAndExportAttachmentFiles(t *testing.T) {
+	dataDir := t.TempDir()
+	vars := map[string]string{"LIFED_DATA_DIR": dataDir, "LIFED_CONFIG": ""}
+	if _, errOut, code := lifed(t, vars, "migrate"); code != 0 {
+		t.Fatal(errOut)
+	}
+	db, err := store.Open(context.Background(), filepath.Join(dataDir, "lifed.db"), store.RoleServer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bs := blobs.New(filepath.Join(dataDir, "blobs"), 0)
+	sum, size, err := bs.Put(strings.NewReader("PNG bytes"), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := &model.Attachment{ID: model.NewID(), OwnerID: model.NewID(), Filename: "a.png", MIME: "image/png", Size: size, SHA256: sum, Created: model.Now()}
+	if err := db.ServerUpdate(context.Background(), func(tx *store.Tx) error { return tx.PutAttachment(a) }); err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+
+	out, errOut, code := lifed(t, vars, "check", "--blobs")
+	if code != 0 || !strings.Contains(out, "1 files present, SHA-256 checked") {
+		t.Fatalf("check: %d\n%s%s", code, out, errOut)
+	}
+	exp := filepath.Join(t.TempDir(), "export")
+	if out, _, code := lifed(t, vars, "export", exp); code != 0 || !strings.Contains(out, "1 attachments") {
+		t.Fatalf("export: %s", out)
+	}
+	if b, err := os.ReadFile(filepath.Join(exp, "attachments", sum)); err != nil || string(b) != "PNG bytes" {
+		t.Fatalf("exported file: %q %v", b, err)
+	}
+
+	// A damaged file fails only the hash check; a missing one fails both.
+	os.WriteFile(bs.Path(sum), []byte("png bytes"), 0o600)
+	if out, _, code := lifed(t, vars, "check"); code != 0 {
+		t.Fatalf("check without --blobs: %s", out)
+	}
+	if out, _, code := lifed(t, vars, "check", "--blobs"); code == 0 || !strings.Contains(out, "damaged") {
+		t.Fatalf("check --blobs: %d %s", code, out)
+	}
+	os.Remove(bs.Path(sum))
+	if out, _, code := lifed(t, vars, "check"); code == 0 || !strings.Contains(out, "missing") {
+		t.Fatalf("check: %d %s", code, out)
+	}
+	// A backup copy is checked away from its blob folder (deploy/lifed-backup.sh).
+	if out, _, code := lifed(t, vars, "check", "--no-files"); code != 0 || strings.Contains(out, "attachment files") {
+		t.Fatalf("check --no-files: %d %s", code, out)
+	}
+	if _, _, code := lifed(t, vars, "check", "--no-files", "--blobs"); code == 0 {
+		t.Fatal("--no-files with --blobs accepted")
+	}
+	out, errOut, code = lifed(t, vars, "export", filepath.Join(t.TempDir(), "export"))
+	if code != 0 || !strings.Contains(errOut, "1 attachment files are missing") {
+		t.Fatalf("export with a missing file: %d %s %s", code, out, errOut)
+	}
 }

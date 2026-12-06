@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"life/core/blobs"
 	"life/core/client"
 	"life/core/model"
 	"life/core/store"
@@ -30,7 +31,8 @@ func newTestServer(t *testing.T) *testServer {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	srv := httptest.NewTLSServer(api.New(db, api.Options{Version: "test"}))
+	bs := blobs.New(filepath.Join(t.TempDir(), "blobs"), 0)
+	srv := httptest.NewTLSServer(api.New(db, api.Options{Version: "test", Blobs: bs}))
 	t.Cleanup(srv.Close)
 	return &testServer{t: t, db: db, srv: srv}
 }

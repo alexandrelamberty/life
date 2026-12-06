@@ -129,6 +129,7 @@ life/
 │  ├─ syncapi/           # wire types of /api/v1, shared by server and client (decision 0013)
 │  ├─ search/            # FTS queries
 │  ├─ render/            # Markdown → sanitised HTML for the apps (section 12)
+│  ├─ blobs/             # content-addressed attachment files, client and server (decision 0032)
 │  ├─ exportfmt/         # export/import of the archive format
 │  ├─ config/            # client paths and config.toml
 │  └─ client/            # opens a client: config, database, services, sync session (decision 0029)
@@ -455,8 +456,8 @@ The server is a simple compare-and-swap store; **all merging happens on the clie
 | `POST /api/v1/devices/pair` | Exchange a one-time pairing code (shown by `lifed`) for a device token |
 | `GET /api/v1/sync/pull?since=<rev>&limit=500` | Changes after a cursor |
 | `POST /api/v1/sync/push` | Up to 200 operations per request |
-| `GET /api/v1/sync/snapshot` | Full state as NDJSON stream, for first sync and resync: one change per line (collections first, then items, then DAV objects; tombstones included), then a trailer `{"epoch", "cursor"}` (decision 0013) |
-| `PUT /api/v1/blobs/<sha256>` / `GET` | Attachment bytes, content-addressed, idempotent (*later*: with attachments) |
+| `GET /api/v1/sync/snapshot` | Full state as NDJSON stream, for first sync and resync: one change per line (collections first, then items, attachments, then DAV objects; tombstones included), then a trailer `{"epoch", "cursor"}` (decision 0013) |
+| `PUT /api/v1/blobs/<sha256>` / `GET` / `HEAD` | Attachment files, content-addressed and idempotent: `PUT` answers `204` (also when the file exists, which refreshes its age), `400` when the digest differs, `413` over the size limit; `GET` answers `404` for an unknown file (decision 0032) |
 | `GET /api/v1/health` | Version, epoch, protocol range |
 
 ### Pull
@@ -503,13 +504,13 @@ POST /api/v1/sync/push
 
 New objects are pushed with `base_rev: 0`. A `base_rev: 0` put on an ID that already exists is `stale`. A put whose `base_rev` is a tombstone's rev revives the object; any other op on a deleted or purged object is `gone` (decision 0013).
 
-Reject codes: `invalid`, `collection` (notebook, calendar or address book missing or deleted), `not_empty` (deleting a collection that has items or DAV objects on the server), `slug_taken`, `uid_taken` (another live object of the calendar or address book has the UID or href), `component` (the calendar does not take this component), `entity` (not stored by this server version). DAV objects pushed by clients follow the write rules of section 7 (decision 0025).
+Reject codes: `invalid`, `collection` (notebook, calendar or address book missing or deleted), `not_empty` (deleting a collection that has items or DAV objects on the server), `slug_taken`, `uid_taken` (another live object of the calendar or address book has the UID or href), `component` (the calendar does not take this component), `entity` (not stored by this server version), `blob` (an attachment whose file the server does not have, or of another size: upload it, then push again; decision 0032). DAV objects pushed by clients follow the write rules of section 7 (decision 0025).
 
 ### Sync cycle (client)
 
 0. If outbox entries were sent before without an answer, push them first (after checking the epoch): their replay settles them (decision 0013).
 1. `pull` until `has_more = false`, then apply all pages in one transaction. For each incoming change: if the outbox has no entry for that object, apply it and store it as the new base. If it does, merge now and rewrite the outbox entry. On the first sync, after `410`, with `--full` or when the epoch changed, a snapshot replaces the pull (decision 0016).
-2. `push` the outbox in `seq` order (collections before their contents, one op per object per request), in batches.
+2. `push` the outbox in `seq` order (collections before their contents, one op per object per request), in batches. The file of an attachment is uploaded before its row (`HEAD`, then `PUT` when missing); a row whose file is not on this device waits (decision 0032).
 3. For `stale` results, merge and push again. Stop after a few rounds and report the remaining items as needing attention.
 4. Save the cursor only after the changes it covers are committed locally (same transaction).
 
@@ -670,14 +671,15 @@ life-export-2026-11-23/
 ├─ calendars/<slug>/<href>.ics       # raw, byte for byte
 ├─ addressbooks/<slug>/collection.json
 ├─ addressbooks/<slug>/<href>.vcf
-├─ attachments/<sha256>              # plus attachments.json (owner, filename, mime)
+├─ attachments/attachments.json     # live attachment rows (decision 0032)
+├─ attachments/<sha256>              # each file once, named by its digest
 └─ conflicts/                        # open conflicts, if any
 ```
 
 - `life export <dir>` writes a full export. `--git` commits the result in that directory, giving a readable history.
 - Export is **one-way**. The folder is not watched or synced.
 - `life import <dir>` is explicit. Objects are matched by `id`; an object that exists with different content is reported and skipped, never silently overwritten (exit code 1). `--dry-run` prints the plan. Import into an empty database restores everything (decision 0009).
-- `manifest.json` has `"format": 1`. Importers support all earlier formats.
+- `manifest.json` has `"format": 2` (format 2 added attachments) and lists in `missing_files` the files the export could not include. Importers support all earlier formats. Import checks each attachment file's size and digest; a row whose file is missing or wrong is skipped and reported.
 - Round-trip guarantee (tested in CI): database → export → import into an empty database → export again gives identical files, apart from `exported_at` in `manifest.json`.
 
 ## 11. CLI specification (`life`)
@@ -702,6 +704,8 @@ The same verbs apply to `memo`, `note`, `project`, `idea` and `article`.
 | `life idea promote <ref>` | Create a project from an idea and link both |
 | `life project tasks <ref>` | Tasks with category `project:<id>` |
 | `life article add <url>` | Create an article with `url`; fetching content is a later feature |
+| `life <type> attach <ref> <file>… [--insert]` | Attach files (50 MB each); prints a Markdown reference per file, or with `--insert` adds them to the end of the body (decision 0032) |
+| `life <type> attachments <ref>` | The item's attachments: ID, name, size, type, and whether the file is on this device |
 
 `<ref>` accepts a full ID, a unique ID prefix (4+ characters) or a title query. Several matches open a fuzzy picker (built-in, or `fzf` when installed); without a terminal, the command fails with exit code 4.
 
@@ -718,6 +722,8 @@ The same verbs apply to `memo`, `note`, `project`, `idea` and `article`.
 | `life journal new [--date] \| list \| show \| edit \| rm` |  |
 | `life contact list\|find <query>\|show\|new\|edit\|rm` | `find` searches name, email, phone |
 | `life collections list\|new\|rename\|rm` | Calendars, address books, notebooks |
+| `life attachment get <id> [-o path\|-] [--force]` | Save an attached file (downloading it first when it is not on this device) |
+| `life attachment open <id>` / `rm <id> [--yes]` | Open in the default program; delete (references in bodies then show it as missing) |
 
 ### Cross-cutting commands
 
@@ -734,7 +740,7 @@ The same verbs apply to `memo`, `note`, `project`, `idea` and `article`.
 | `life login [<server-url>] [--code] [--name] [--print-token]` | Pairing flow; stores the device token in the OS keyring (or prints it for `LIFE_TOKEN`; decision 0017), then syncs |
 | `life logout` | Forget the server and token; local data and outbox stay |
 | `life config get\|path\|edit` | `set` is *later* (decision 0012) |
-| `life doctor` | Checks database, server reach, clock skew, editor |
+| `life doctor` | Checks database, server reach, clock skew, editor, attachments of deleted items |
 
 ### Global flags and output
 
@@ -763,8 +769,9 @@ The same verbs apply to `memo`, `note`, `project`, `idea` and `article`.
 | `~/.config/life/config.toml` | Server URL, default collections, editor, sync mode, date format, week start |
 | `~/.config/life/templates/` | Item templates |
 | `~/.local/share/life/life.db` | Local database |
-| `~/.local/share/life/blobs/` | Attachment cache |
+| `~/.local/share/life/blobs/` | Attachment files, next to the database (`--db` moves both) |
 | `~/.local/state/life/edits/` | Edit buffers in progress |
+| `~/.local/state/life/open/` | Copies of attachments opened in other programs |
 | OS keyring | Device token |
 
 Paths follow XDG on Linux and the platform conventions on macOS and Windows (decision 0005):
@@ -777,7 +784,7 @@ Paths follow XDG on Linux and the platform conventions on macOS and Windows (dec
 
 `XDG_*_HOME`, when set to an absolute path, wins on every platform. The database path is `--db`, else `LIFE_DB`, else the default. The editor is `editor` in `config.toml`, else `$VISUAL`, else `$EDITOR`, else `vi` (`notepad` on Windows).
 
-`config.toml` keys: `server_url` (https only), `editor`, `date_format` (Go layout, default `2006-01-02`), `week_start` (`monday`…`sunday`), `timezone` (IANA name; default: detected, decision 0026), `[sync] auto` (default true), `[defaults] notebook` (default `inbox`), `calendar`, `task_list`, `journal`, `addressbook`. Unknown keys produce a warning, not an error, so an older `life` can read a newer file.
+`config.toml` keys: `server_url` (https only), `editor`, `date_format` (Go layout, default `2006-01-02`), `week_start` (`monday`…`sunday`), `timezone` (IANA name; default: detected, decision 0026), `[sync] auto` (default true), `attachments` (`lazy`, the default: download a file when it is needed; `all`: after each sync), `[defaults] notebook` (default `inbox`), `calendar`, `task_list`, `journal`, `addressbook`. Unknown keys produce a warning, not an error, so an older `life` can read a newer file.
 
 ### Shell integration
 
@@ -791,7 +798,7 @@ One Wails v3 project (`app/wails`) builds the desktop app (Linux first; macOS an
 
 | Service | Main methods |
 | --- | --- |
-| `ItemService` | `List(filter)`, `Get(id)`, `Create(input)` (quick capture), `Set(id, exprs)` (the rules of `life <type> set`), `Convert`, `Delete(id)`, `Render(id)` and `Preview(text)` (HTML from Markdown), `Backlinks(ref)` (an item ID, a `dav:` ref or a DAV object's ID), `Outgoing(id)`, `Locate(ref)` (the object a wikilink names, to open it), `Complete(text)` (`[[` completion), `Notebooks`, `Tags`; the editor: `Edit(id)`, `New(type)`, `Draft`, `Keep`, `Submit`, `Discard`, `Drafts`, `OpenExternal(id)` (decision 0031) |
+| `ItemService` | `List(filter)`, `Get(id)`, `Create(input)` (quick capture), `Set(id, exprs)` (the rules of `life <type> set`), `Convert`, `Delete(id)`, `Render(id)` and `Preview(text)` (HTML from Markdown), `Backlinks(ref)` (an item ID, a `dav:` ref or a DAV object's ID), `Outgoing(id)`, `Locate(ref)` (the object a wikilink names, to open it), `Complete(text)` (`[[` completion), `Notebooks`, `Tags`; the editor: `Edit(id)`, `New(type)`, `Draft`, `Keep`, `Submit`, `Discard`, `Drafts`, `OpenExternal(id)` (decision 0031); attachments: `Attachments(id)`, `Attach(id, path, insert)`, `AttachData(id, name, base64)` (paste and drop), `OpenAttachment`, `SaveAttachment`, `RemoveAttachment` (decision 0032) |
 | `CalendarService` | `Calendars`, `Agenda(from, to, calendars)`, `GetEvent`, `SaveEvent`, `DeleteEvent`, `EditEvent` |
 | `TaskService` | `Lists`, `List(filter)`, `Get`, `Save`, `Complete`, `Reopen`, `Delete`, `Edit` |
 | `JournalService` | `ForDate(date)`, `Get`, `List(from, to)`, `Save`, `Delete`, `Edit`, `New(date)` |
@@ -863,9 +870,13 @@ Search runs locally on every client with SQLite FTS5, so it works offline. The s
 
 ### Attachments
 
-- Files attached to items (images, PDFs). Referenced in Markdown as `![](attachment:<id>)`.
-- Bytes stored content-addressed by SHA-256, on disk next to the database; the `attachments` row syncs like any object, the bytes go through `/api/v1/blobs`.
-- Clients download bytes lazily (on open) by default; desktop can be set to download all.
+- Files attached to items (images, PDFs, any file). Referenced in Markdown as `![name](attachment:<id>)` for images and `[name](attachment:<id>)` for other files.
+- An attachment never changes: it is attached, then deleted. Deleting an item keeps its attachments (`life doctor` lists them). Deleting an attachment leaves references in bodies, which show it as missing.
+- Bytes stored content-addressed by SHA-256 in `blobs/ab/cd/<sha256>`, on disk next to the database; the `attachments` row syncs like any object, the bytes go through `/api/v1/blobs`, uploaded before the row is pushed.
+- Clients download bytes lazily (on open, or when an image is shown) by default; `sync.attachments = "all"` downloads every file after each sync.
+- The server deletes files no row names after 24 hours (decision 0032).
+- The app shows PNG, JPEG, GIF, WebP and PDF inline; any other file is a download, and no attachment may run script.
+- In the desktop editor, pasting or dropping files attaches them and inserts their references; the item view lists attachments (open, save, delete, attach).
 - Limit per file: 50 MB (configurable on the server).
 - DAV `ATTACH` properties stay inside the raw iCalendar as they are; v1 does not extract them.
 
@@ -896,9 +907,9 @@ Search runs locally on every client with SQLite FTS5, so it works offline. The s
   - `tls.mode = "off"` is only accepted on a loopback listen address, i.e. behind a local reverse proxy that terminates TLS. Tailscale certificates use `files`. Built-in ACME is not implemented yet.
   - Unknown keys are an error.
 - Docker image and a systemd unit provided (`deploy/`, decision 0027).
-- `lifed serve` runs the server; it migrates at start (`lifed migrate` does only that). Migrations are forward-only and tested on a copy of real data first. Expired tombstones are purged at start and daily.
+- `lifed serve` runs the server; it migrates at start (`lifed migrate` does only that). Migrations are forward-only and tested on a copy of real data first. Expired tombstones are purged at start and daily; then attachment files no row names, older than 24 hours, are deleted (decision 0032).
 - Logs: structured JSON (`log/slog`). Metrics: optional `/metrics` (Prometheus) on a separate port.
-- Admin commands: `lifed pair`, `lifed devices list|revoke|add-dav` (M2, decision 0017); `lifed collections list|new|rename|rm`, `lifed export <dir> [--git]`, `lifed check` (integrity check: SQLite, change log, DAV objects and etags, collections, FTS), `lifed backup <file>` and `lifed restore <file>` (M4, decision 0027). They are top-level commands, not under `lifed admin`.
+- Admin commands: `lifed pair`, `lifed devices list|revoke|add-dav` (M2, decision 0017); `lifed collections list|new|rename|rm`, `lifed export <dir> [--git]`, `lifed check [--blobs]` (integrity check: SQLite, change log, DAV objects and etags, collections, FTS, attachment files; `--blobs` also checks each file's SHA-256), `lifed backup <file>` and `lifed restore <file>` (M4, decision 0027). They are top-level commands, not under `lifed admin`.
 - `lifed serve` holds an exclusive lock on `<data_dir>/lifed.lock`; `lifed restore` refuses to run while it is held.
 - `/metrics` is not implemented yet; `metrics_listen` is accepted and ignored with a warning.
 

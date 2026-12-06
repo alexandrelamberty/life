@@ -250,6 +250,8 @@ func (e *env) printReport(w io.Writer, r *lsync.Report) {
 	add(r.Conflicts, "with conflicts")
 	add(r.ConflictCopies, "conflict copies")
 	add(r.Rejected, "rejected")
+	add(r.Uploaded, "attachment files uploaded")
+	add(r.Downloaded, "attachment files downloaded")
 	msg := "Up to date."
 	if len(parts) > 0 {
 		msg = "Synced: " + strings.Join(parts, ", ") + "."

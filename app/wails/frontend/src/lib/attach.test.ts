@@ -1,0 +1,48 @@
+import { describe, expect, it } from 'vitest'
+import { humanSize, MAX_ATTACHMENT, placeRefs, toBase64, tooLarge } from './attach'
+
+describe('placeRefs', () => {
+  const r = '![a.png](attachment:01A)'
+  it.each([
+    ['empty doc', '', 0, [r], { from: 0, insert: r, cursor: r.length }],
+    ['end of a line', 'text', 4, [r], { from: 4, insert: '\n' + r, cursor: 5 + r.length }],
+    ['start of a line', 'text', 0, [r], { from: 0, insert: r + '\n', cursor: r.length }],
+    ['mid line', 'ab', 1, [r], { from: 1, insert: '\n' + r + '\n', cursor: 2 + r.length }],
+    ['empty line', 'a\n\nb', 2, [r], { from: 2, insert: r, cursor: 2 + r.length }],
+    ['two refs', '', 0, [r, 'x'], { from: 0, insert: r + '\nx', cursor: r.length + 2 }],
+  ])('%s', (_, doc, pos, refs, want) => {
+    expect(placeRefs(doc, pos, refs)).toEqual(want)
+  })
+})
+
+describe('toBase64', () => {
+  it('encodes bytes', () => {
+    expect(toBase64(new Uint8Array([0x89, 0x50, 0x4e, 0x47]))).toBe('iVBORw==')
+    expect(toBase64(new Uint8Array())).toBe('')
+  })
+  it('handles more than one chunk', () => {
+    const b = new Uint8Array(0x8000 * 2 + 3).map((_, i) => i % 256)
+    expect(atob(toBase64(b)).length).toBe(b.length)
+  })
+})
+
+describe('humanSize', () => {
+  it.each([
+    [0, '0 B'],
+    [1023, '1023 B'],
+    [1536, '1.5 KB'],
+    [5 << 20, '5.0 MB'],
+  ])('%i', (n, want) => {
+    expect(humanSize(n)).toBe(want)
+  })
+})
+
+describe('tooLarge', () => {
+  it('names files over the limit', () => {
+    const files = [
+      { name: 'ok', size: MAX_ATTACHMENT },
+      { name: 'big', size: MAX_ATTACHMENT + 1 },
+    ]
+    expect(tooLarge(files)).toEqual(['big'])
+  })
+})

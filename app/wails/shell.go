@@ -78,6 +78,43 @@ func (s *shell) OpenMain(route string) {
 // the app's own window never navigates away.
 func (s *shell) OpenURL(url string) error { return s.app.Browser.OpenURL(url) }
 
+// AttachFiles asks for files and attaches them to an item. With insert, a
+// reference to each is added at the end of the body. Cancelling attaches
+// nothing.
+func (s *shell) AttachFiles(itemID string, insert bool) ([]services.Attachment, error) {
+	paths, err := s.app.Dialog.OpenFile().
+		SetTitle("Attach files").
+		CanChooseFiles(true).
+		AttachToWindow(s.main).
+		PromptForMultipleSelection()
+	if err != nil || len(paths) == 0 {
+		return nil, err
+	}
+	var out []services.Attachment
+	for _, p := range paths {
+		a, err := s.svc.Items.Attach(itemID, p, insert)
+		if err != nil {
+			return out, err
+		}
+		out = append(out, *a)
+	}
+	return out, nil
+}
+
+// SaveAttachment asks where to save an attached file and copies it there.
+// It reports false when the dialog was cancelled.
+func (s *shell) SaveAttachment(attID, filename string) (bool, error) {
+	dest, err := s.app.Dialog.SaveFile().
+		SetFilename(filename).
+		CanCreateDirectories(true).
+		AttachToWindow(s.main).
+		PromptForSingleSelection()
+	if err != nil || dest == "" {
+		return false, err
+	}
+	return true, s.svc.Items.SaveAttachment(attID, dest)
+}
+
 //go:embed build/appicon.png
 var trayIcon []byte
 

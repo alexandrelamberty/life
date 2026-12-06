@@ -14,6 +14,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"life/core/blobs"
 	"life/core/store"
 	"life/internal/buildinfo"
 	"life/server/api"
@@ -68,8 +69,9 @@ func serve(ctx context.Context, cfg *config.Config, db *store.DB, log *slog.Logg
 	if err != nil {
 		return err
 	}
+	bs := blobs.New(cfg.BlobDir(), cfg.Limits.BlobBytes)
 	srv := &http.Server{
-		Handler:           handler(cfg, db, log),
+		Handler:           handler(cfg, db, bs, log),
 		ReadHeaderTimeout: 10 * time.Second,
 		ErrorLog:          slog.NewLogLogger(log.Handler(), slog.LevelWarn),
 	}
@@ -79,7 +81,7 @@ func serve(ctx context.Context, cfg *config.Config, db *store.DB, log *slog.Logg
 	}
 	log.Info("listening", "addr", ln.Addr().String(), "tls", cfg.TLS.Mode, "epoch", epoch, "version", buildinfo.String())
 
-	go purgeLoop(ctx, db, cfg.Retention.TombstoneDays, log)
+	go purgeLoop(ctx, db, bs, cfg.Retention.TombstoneDays, log)
 
 	errc := make(chan error, 1)
 	go func() {
@@ -108,11 +110,11 @@ func serve(ctx context.Context, cfg *config.Config, db *store.DB, log *slog.Logg
 
 // handler serves /api/v1 and, for third-party clients, /dav/ (section 7).
 // The two share the limiter of failed authentications.
-func handler(cfg *config.Config, db *store.DB, log *slog.Logger) http.Handler {
+func handler(cfg *config.Config, db *store.DB, bs *blobs.Store, log *slog.Logger) http.Handler {
 	lim := auth.NewLimiter(10, time.Minute)
 	apiH := api.New(db, api.Options{Version: buildinfo.Version, ItemBodyBytes: int(cfg.Limits.ItemBodyBytes),
-		DavObjectBytes: int(cfg.Limits.DavObjectBytes),
-		Log:            log, Limiter: lim})
+		DavObjectBytes: int(cfg.Limits.DavObjectBytes), Blobs: bs,
+		Log: log, Limiter: lim})
 	davH := dav.New(db, dav.Options{MaxObjectBytes: cfg.Limits.DavObjectBytes, Limiter: lim, Log: log,
 		TraceDir: cfg.DavTraceDir})
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -124,9 +126,13 @@ func handler(cfg *config.Config, db *store.DB, log *slog.Logger) http.Handler {
 	})
 }
 
+// blobGrace is how long an attachment file nobody names is kept: long enough
+// for the row of a fresh upload to arrive (decision 0032).
+const blobGrace = 24 * time.Hour
+
 // purgeLoop removes tombstones older than the retention at start and then
-// daily (section 6).
-func purgeLoop(ctx context.Context, db *store.DB, days int, log *slog.Logger) {
+// daily (section 6), then the attachment files no row names any more.
+func purgeLoop(ctx context.Context, db *store.DB, bs *blobs.Store, days int, log *slog.Logger) {
 	t := time.NewTicker(purgeEvery)
 	defer t.Stop()
 	for {
@@ -136,9 +142,16 @@ func purgeLoop(ctx context.Context, db *store.DB, days int, log *slog.Logger) {
 			return
 		case err != nil:
 			log.Error("purge tombstones", "err", err)
-		case s.Items+s.DavObjects+s.Collections+s.Ops > 0:
-			log.Info("purged tombstones", "items", s.Items, "dav_objects", s.DavObjects, "collections", s.Collections,
-				"ops", s.Ops, "horizon", s.Horizon)
+		case s.Items+s.DavObjects+s.Attachments+s.Collections+s.Ops > 0:
+			log.Info("purged tombstones", "items", s.Items, "dav_objects", s.DavObjects, "attachments", s.Attachments,
+				"collections", s.Collections, "ops", s.Ops, "horizon", s.Horizon)
+		}
+		if err == nil {
+			if n, err := removeUnusedBlobs(ctx, db, bs); err != nil {
+				log.Error("remove unused attachment files", "err", err)
+			} else if n > 0 {
+				log.Info("removed unused attachment files", "files", n)
+			}
 		}
 		select {
 		case <-ctx.Done():
@@ -146,4 +159,14 @@ func purgeLoop(ctx context.Context, db *store.DB, days int, log *slog.Logger) {
 		case <-t.C:
 		}
 	}
+}
+
+// removeUnusedBlobs deletes attachment files that no attachment row names
+// and that are older than blobGrace.
+func removeUnusedBlobs(ctx context.Context, db *store.DB, bs *blobs.Store) (int, error) {
+	refs, err := db.BlobRefs(ctx)
+	if err != nil {
+		return 0, err
+	}
+	return bs.RemoveUnused(refs, blobGrace, time.Now())
 }

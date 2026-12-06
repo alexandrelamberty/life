@@ -29,6 +29,11 @@ type Transport interface {
 	// Snapshot calls fn for each change of the full state and returns the
 	// trailer. A stream without a trailer is an error.
 	Snapshot(ctx context.Context, fn func(syncapi.Change) error) (*syncapi.SnapshotEnd, error)
+	// Attachment bytes (decision 0032), addressed by SHA-256.
+	HasBlob(ctx context.Context, sum string) (bool, error)
+	PutBlob(ctx context.Context, sum string, r io.Reader, size int64) error
+	// GetBlob returns the bytes, or ErrNoBlob when the server lacks them.
+	GetBlob(ctx context.Context, sum string) (io.ReadCloser, error)
 }
 
 // Errors the transport maps from HTTP statuses.
@@ -37,6 +42,7 @@ var (
 	ErrGone         = errors.New("cursor too old: the server purged changes this device has not seen")
 	ErrProtocol     = errors.New("the server does not speak this client's protocol version; upgrade life or lifed")
 	ErrRateLimited  = errors.New("too many failed attempts; try again in a minute")
+	ErrNoBlob       = errors.New("the server does not have this attachment's file (yet)")
 )
 
 // HTTPError is any other non-2xx answer.
@@ -209,4 +215,75 @@ func (h *HTTP) Snapshot(ctx context.Context, fn func(syncapi.Change) error) (*sy
 			return nil, err
 		}
 	}
+}
+
+// blobRequest sends a blob request; body may be nil.
+func (h *HTTP) blobRequest(ctx context.Context, method, sum string, body io.Reader, size int64) (*http.Response, error) {
+	req, err := http.NewRequestWithContext(ctx, method, strings.TrimRight(h.BaseURL, "/")+syncapi.PathBlobs+sum, body)
+	if err != nil {
+		return nil, err
+	}
+	if body != nil {
+		req.ContentLength = size
+		req.Header.Set("Content-Type", "application/octet-stream")
+	}
+	req.Header.Set(syncapi.ProtocolHeader, strconv.Itoa(syncapi.Protocol))
+	req.Header.Set("Authorization", "Bearer "+h.Token)
+	resp, err := h.client().Do(req)
+	if err != nil {
+		return nil, err
+	}
+	if resp.StatusCode/100 == 2 {
+		return resp, nil
+	}
+	defer resp.Body.Close()
+	var e syncapi.Error
+	json.NewDecoder(io.LimitReader(resp.Body, 64<<10)).Decode(&e)
+	switch resp.StatusCode {
+	case http.StatusNotFound:
+		return nil, ErrNoBlob
+	case http.StatusUnauthorized:
+		return nil, ErrUnauthorized
+	case http.StatusUpgradeRequired:
+		return nil, ErrProtocol
+	case http.StatusTooManyRequests:
+		return nil, ErrRateLimited
+	}
+	if e.Error == "" {
+		e.Error = resp.Status
+	}
+	return nil, &HTTPError{Status: resp.StatusCode, Msg: e.Error}
+}
+
+// HasBlob asks whether the server holds the bytes (HEAD).
+func (h *HTTP) HasBlob(ctx context.Context, sum string) (bool, error) {
+	resp, err := h.blobRequest(ctx, http.MethodHead, sum, nil, 0)
+	if errors.Is(err, ErrNoBlob) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	resp.Body.Close()
+	return true, nil
+}
+
+// PutBlob uploads bytes; the server checks them against sum.
+func (h *HTTP) PutBlob(ctx context.Context, sum string, r io.Reader, size int64) error {
+	resp, err := h.blobRequest(ctx, http.MethodPut, sum, r, size)
+	if err != nil {
+		return err
+	}
+	resp.Body.Close()
+	return nil
+}
+
+// GetBlob downloads bytes. The caller closes the reader and checks the
+// digest (core/blobs does when storing).
+func (h *HTTP) GetBlob(ctx context.Context, sum string) (io.ReadCloser, error) {
+	resp, err := h.blobRequest(ctx, http.MethodGet, sum, nil, 0)
+	if err != nil {
+		return nil, err
+	}
+	return resp.Body, nil
 }

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"life/core/config"
 	"life/core/model"
 	"life/core/store"
 	lsync "life/core/sync"
@@ -80,8 +81,20 @@ func (c *Client) Sync(ctx context.Context, s *Session, full bool) (*lsync.Report
 		return nil, err
 	}
 	defer l.Unlock()
-	e := &lsync.Engine{DB: c.DB, T: s.Transport, DeviceID: s.DeviceID, DeviceName: s.DeviceName}
-	return e.Sync(ctx, full)
+	return c.Engine(s).Sync(ctx, full)
+}
+
+// Engine is the sync engine of a session.
+func (c *Client) Engine(s *Session) *lsync.Engine {
+	return &lsync.Engine{DB: c.DB, T: s.Transport, DeviceID: s.DeviceID, DeviceName: s.DeviceName,
+		Blobs: c.Blobs, DownloadAll: c.Cfg.Config.Sync.Attachments == config.AttachmentsAll}
+}
+
+// Fetch makes sure an attachment's bytes are on this device, downloading
+// them when missing. It needs no sync lock: files are content-addressed and
+// written atomically. lsync.ErrNoBlob: the server does not have them yet.
+func (c *Client) Fetch(ctx context.Context, s *Session, sum string) error {
+	return c.Engine(s).Fetch(ctx, sum)
 }
 
 // ServerURL checks a server URL typed by the user and normalises it.

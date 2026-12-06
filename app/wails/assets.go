@@ -12,9 +12,9 @@ import (
 
 // assetHandler serves the frontend and two paths of the app's own:
 // /highlight.css, the code highlighting stylesheet for both themes, and
-// /attachment/<id>, reserved for attachments (section 13): not found until
-// attachments exist (M5 phase F).
-func assetHandler(_ *services.App) http.Handler {
+// /attachment/<id>, attached files (section 13, decision 0032).
+func assetHandler(svc *services.App) http.Handler {
+	attachments := svc.AttachmentHandler()
 	files := application.AssetFileServerFS(assets)
 	highlight, err := render.ThemedCSS("github", "github-dark", `:root[data-theme="dark"]`)
 	if err != nil {
@@ -26,7 +26,7 @@ func assetHandler(_ *services.App) http.Handler {
 			w.Header().Set("Content-Type", "text/css; charset=utf-8")
 			w.Write([]byte(highlight))
 		case strings.HasPrefix(r.URL.Path, "/attachment/"):
-			http.NotFound(w, r)
+			attachments.ServeHTTP(w, r)
 		default:
 			files.ServeHTTP(w, r)
 		}

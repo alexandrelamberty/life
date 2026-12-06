@@ -1,12 +1,14 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"time"
 
 	"github.com/spf13/cobra"
 
+	"life/core/client"
 	"life/core/exportfmt"
 )
 
@@ -31,7 +33,7 @@ read back unless you run life import.`,
 			if e.now != nil {
 				now = e.now().Time
 			}
-			m, err := exportfmt.Export(ctx, a.db, args[0], now)
+			m, err := exportfmt.Export(ctx, a.db, args[0], now, e.files(a))
 			if err != nil {
 				return err
 			}
@@ -47,8 +49,11 @@ read back unless you run life import.`,
 					Committed bool `json:"committed"`
 				}{m, committed})
 			}
-			fmt.Fprintf(e.stderr, "exported %d items, %d calendar and contact objects, %d notebooks, %d calendars, %d address books to %s\n",
-				m.Counts["items"], m.Counts["dav_objects"], m.Counts["notebooks"], m.Counts["calendars"], m.Counts["addressbooks"], args[0])
+			fmt.Fprintf(e.stderr, "exported %d items, %d calendar and contact objects, %d attachments, %d notebooks, %d calendars, %d address books to %s\n",
+				m.Counts["items"], m.Counts["dav_objects"], m.Counts["attachments"], m.Counts["notebooks"], m.Counts["calendars"], m.Counts["addressbooks"], args[0])
+			if n := len(m.MissingFiles); n > 0 {
+				fmt.Fprintf(e.stderr, "warning: %d attachment files are not on this device and could not be downloaded; manifest.json lists them\n", n)
+			}
 			if useGit {
 				if committed {
 					fmt.Fprintln(e.stderr, "committed to git")
@@ -80,7 +85,7 @@ and left alone. The exit code is 1 when anything was not imported.`,
 			if err != nil {
 				return err
 			}
-			rep, err := exportfmt.Import(ctx, a.db, args[0], dryRun)
+			rep, err := exportfmt.Import(ctx, a.db, args[0], dryRun, a.c.Blobs)
 			if err != nil {
 				return err
 			}
@@ -120,4 +125,19 @@ and left alone. The exit code is 1 when anything was not imported.`,
 	}
 	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "print the plan without writing")
 	return cmd
+}
+
+// files gives the export this device's attachment files, downloading the
+// missing ones when the device is paired.
+func (e *env) files(a *app) exportfmt.Files {
+	return exportfmt.Files{Blobs: a.c.Blobs, Fetch: func(ctx context.Context, sum string) error {
+		s, err := e.session(ctx, a)
+		if err != nil {
+			return err
+		}
+		if s == nil {
+			return client.ErrNotLoggedIn
+		}
+		return a.c.Fetch(ctx, s, sum)
+	}}
 }

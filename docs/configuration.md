@@ -35,7 +35,8 @@ week_start  = "monday"                        # monday … sunday
 timezone    = "Europe/Brussels"               # default: the system's zone
 
 [sync]
-auto = true            # sync right after each command that changes something
+auto        = true     # sync right after each command that changes something
+attachments = "lazy"   # "all": download every attachment file after each sync
 
 [defaults]             # collection slugs used when a command names none
 notebook    = "inbox"
@@ -56,6 +57,7 @@ editor = "foot -e nvim"  # "Edit in $EDITOR"; a terminal editor needs a terminal
 | `week_start` | `monday` | A full lower-case weekday name. The first day of `this week` and `next week` in dates |
 | `timezone` | the system's | An IANA name (`Europe/Brussels`) or `UTC`. Times typed for events and tasks without a zone get this one. When empty, `life` uses `$TZ`, then the target of `/etc/localtime`, then `/etc/timezone`; when none gives a name, such times are stored floating (the same clock time in every zone) and `life doctor` says so |
 | `sync.auto` | `true` | When logged in, sync after every command that changed local data, for at most 2 seconds; a failure is silent (see `life sync status`). `--no-sync` skips it for one command |
+| `sync.attachments` | `lazy` | `lazy`: an attachment's file is downloaded when it is first needed (`life attachment get` or `open`, opening or showing it in the app). `all`: every missing file is downloaded after each sync, for a device that must have them offline. Applies to the CLI and the desktop app |
 | `defaults.notebook` | `inbox` | Required; a valid slug |
 | `app.editor` | empty | The command the desktop app runs for "Edit in $EDITOR", with the file appended as for `editor`. The app has no terminal, so a terminal editor needs one around it (`foot -e nvim`, `kitty nvim`, `gnome-terminal --wait -- nvim`); a GUI editor needs its wait flag. Empty: the editor of *Overrides* |
 | `defaults.calendar`, `task_list`, `journal`, `addressbook` | empty | A valid slug if set. The collection for new events, tasks, journal entries and contacts when the command names none. When empty, `life` uses the only calendar (or address book) that takes that kind; with none it creates `personal` (or `contacts`); with several it asks you to choose with `--calendar`, `--list` or `--addressbook` |
@@ -76,9 +78,10 @@ they live in the OS keyring (service `life-suite`, account = the server URL), or
 | `~/.config/life/templates/<type>.md` | Your template for `life <type> new` (`memo`, `note`, `project`, `idea`, `article`). Optional |
 | `~/.local/share/life/life.db` | The local database (plus `-wal` and `-shm` files while in use). It also holds the sync state: server, device, cursor, outbox, merge bases and recorded conflicts |
 | `~/.local/share/life/life.db.lock` | Lock file next to the database: only one process syncs it at a time. Safe to delete when no `life` runs |
-| `~/.local/share/life/blobs/` | Attachment files (*later*) |
+| `~/.local/share/life/blobs/` | Attachment files, named by SHA-256 (`blobs/ab/cd/<sha256>`). Always in the folder of the database, so `--db` and `LIFE_DB` move it too. Files are never removed from it automatically |
 | `~/.local/state/life/desktop.json` | The desktop app's own preferences (theme). Written by the app |
 | `~/.local/state/life/edits/` | Edit buffers in progress: `<id>.md` and `<id>.json`. Kept after a crash until `life recover` handles them |
+| `~/.local/state/life/open/<id>/<name>` | Copies of attachments opened in another program (`life attachment open`, the app's open), under their own names. Safe to delete |
 
 On macOS and Windows the same files sit in the directories of the table above.
 `life config path` prints the paths in use.
@@ -177,9 +180,9 @@ Every key is validated, and these take effect in `lifed serve`: `listen`,
 `data_dir`, `tls.*`, `retention.tombstone_days` (expired tombstones are purged at
 start and daily), `limits.item_body_bytes` (a larger item body is rejected),
 `limits.dav_object_bytes` (a larger DAV `PUT` gets `413`, and `lifed import
-radicale` rejects a larger file), `dav_trace_dir` and `log_level`. Not used yet:
-`limits.blob_bytes` (attachments, *later*) and `metrics_listen` (`/metrics` is
-*later*; setting it logs a warning).
+radicale` rejects a larger file), `limits.blob_bytes` (a larger attachment upload
+gets `413`), `dav_trace_dir` and `log_level`. Not used yet: `metrics_listen`
+(`/metrics` is *later*; setting it logs a warning).
 
 ### Files `lifed` uses
 
@@ -191,7 +194,7 @@ radicale` rejects a larger file), `dav_trace_dir` and `log_level`. Not used yet:
 | `<data_dir>/lifed.db.before-restore-<YYYYMMDDTHHMMSSZ>` | The database `lifed restore` replaced (plus `-wal`, `-shm`) |
 | `<data_dir>/import-rejects/<YYYYMMDDTHHMMSS>/<collection>/` | Files `lifed import radicale` rejected, each with a `<file>.reason.txt` |
 | `<dav_trace_dir>/` | One file per DAV request when `dav_trace_dir` is set |
-| `<data_dir>/blobs/` | Attachment files (*later*) |
+| `<data_dir>/blobs/` | Attachment files, named by SHA-256 (`blobs/ab/cd/<sha256>`; uploads in progress in `blobs/tmp/`). Files no attachment row names are deleted after 24 hours, daily. Back it up with the database |
 
 ### Nightly backup (`deploy/lifed-backup.sh`)
 

@@ -1,0 +1,205 @@
+package items
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"life/core/blobs"
+	"life/core/model"
+	"life/core/render"
+	"life/core/store"
+)
+
+// Attachments (section 13, decision 0032): files attached to items. The
+// bytes go into the client's blob store first, then the row is written with
+// its outbox row; a sync uploads the bytes before it pushes the row.
+
+// ErrNoBlobStore: the service was set up without a place for files.
+var ErrNoBlobStore = errors.New("attachments: no file store configured")
+
+// AmbiguousAttachmentError: an ID prefix matches several attachments.
+type AmbiguousAttachmentError struct {
+	Ref     string
+	Matches []*model.Attachment
+}
+
+func (e *AmbiguousAttachmentError) Error() string {
+	return fmt.Sprintf("%q matches %d attachments", e.Ref, len(e.Matches))
+}
+
+// TooLargeError: a file is over the attachment size limit.
+type TooLargeError struct {
+	Name  string
+	Limit int64
+}
+
+func (e *TooLargeError) Error() string {
+	return fmt.Sprintf("%s: larger than %d MB, the attachment limit", e.Name, e.Limit>>20)
+}
+
+// Attach stores the bytes read from r as a new attachment of the live item
+// itemID, named name. With insert, a reference to it (![name](attachment:<id>)
+// for images, [name](attachment:<id>) otherwise) is added at the end of the
+// item's body, in the same transaction.
+func (s *Service) Attach(ctx context.Context, itemID, name string, r io.Reader, insert bool) (*model.Attachment, error) {
+	if s.Blobs == nil {
+		return nil, ErrNoBlobStore
+	}
+	name = filepath.Base(strings.TrimSpace(name))
+	if err := model.ValidateFilename(name); err != nil {
+		return nil, err
+	}
+	if _, err := s.DB.Item(ctx, itemID); err != nil {
+		return nil, err
+	}
+	head := &headBuffer{max: 512}
+	sum, size, err := s.Blobs.Put(io.TeeReader(r, head), "")
+	if errors.Is(err, blobs.ErrTooLarge) {
+		return nil, &TooLargeError{Name: name, Limit: s.Blobs.Limit()}
+	}
+	if err != nil {
+		return nil, err
+	}
+	a := &model.Attachment{ID: model.NewID(), OwnerID: itemID, Filename: name, MIME: DetectMIME(name, head.Bytes()),
+		Size: size, SHA256: sum, Created: s.now()}
+	err = s.DB.Update(ctx, func(tx *store.Tx) error {
+		if err := tx.PutAttachment(a); err != nil {
+			return err
+		}
+		if !insert {
+			return nil
+		}
+		it, err := tx.Item(itemID)
+		if err != nil {
+			return err
+		}
+		it.Body = AppendReference(it.Body, a)
+		return s.save(tx, it, "")
+	})
+	if err != nil {
+		return nil, err
+	}
+	return a, nil
+}
+
+// AttachFile attaches the file at path, under its base name.
+func (s *Service) AttachFile(ctx context.Context, itemID, path string, insert bool) (*model.Attachment, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	fi, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
+	if fi.IsDir() {
+		return nil, fmt.Errorf("%s is a directory", path)
+	}
+	if s.Blobs != nil && fi.Size() > s.Blobs.Limit() {
+		return nil, &TooLargeError{Name: filepath.Base(path), Limit: s.Blobs.Limit()}
+	}
+	return s.Attach(ctx, itemID, filepath.Base(path), f, insert)
+}
+
+// Attachments lists the live attachments of an item, oldest first.
+func (s *Service) Attachments(ctx context.Context, itemID string) ([]*model.Attachment, error) {
+	return s.DB.AttachmentsOf(ctx, itemID)
+}
+
+// ResolveAttachment finds a live attachment by full ID or by a unique ID
+// prefix of 4 or more characters.
+func (s *Service) ResolveAttachment(ctx context.Context, ref string) (*model.Attachment, error) {
+	ref = strings.TrimSpace(ref)
+	if up := strings.ToUpper(ref); model.IsID(up) {
+		return s.DB.Attachment(ctx, up)
+	}
+	if len(ref) < 4 || !isIDPrefix(ref) {
+		return nil, fmt.Errorf("%q: want an attachment ID or a prefix of 4 or more characters: %w", ref, ErrNotFound)
+	}
+	ms, err := s.DB.AttachmentsByPrefix(ctx, ref)
+	if err != nil {
+		return nil, err
+	}
+	switch len(ms) {
+	case 0:
+		return nil, fmt.Errorf("no attachment matches %q: %w", ref, ErrNotFound)
+	case 1:
+		return ms[0], nil
+	}
+	return nil, &AmbiguousAttachmentError{Ref: ref, Matches: ms}
+}
+
+// RemoveAttachment deletes an attachment. References to it in bodies stay
+// and render as missing; the file stays in this device's cache.
+func (s *Service) RemoveAttachment(ctx context.Context, id string) error {
+	return s.DB.Update(ctx, func(tx *store.Tx) error { return tx.DeleteAttachment(id) })
+}
+
+// Reference is the Markdown that shows an attachment in a body.
+func Reference(a *model.Attachment) string {
+	label := escapeLabel(a.Filename)
+	link := "(" + render.AttachmentScheme + a.ID + ")"
+	if strings.HasPrefix(a.MIME, "image/") {
+		return "![" + label + "]" + link
+	}
+	return "[" + label + "]" + link
+}
+
+// AppendReference adds a reference to a at the end of body, as its own
+// paragraph.
+func AppendReference(body string, a *model.Attachment) string {
+	body = strings.TrimRight(body, "\n")
+	if body == "" {
+		return Reference(a)
+	}
+	return body + "\n\n" + Reference(a)
+}
+
+// escapeLabel escapes what would end or break a Markdown link text.
+func escapeLabel(s string) string {
+	r := strings.NewReplacer(`\`, `\\`, `[`, `\[`, `]`, `\]`, "`", "\\`", `*`, `\*`, `_`, `\_`, `<`, `\<`)
+	return r.Replace(s)
+}
+
+// mimeByExt is a fixed table, so the result does not depend on the
+// machine's mime.types.
+var mimeByExt = map[string]string{
+	".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp",
+	".svg": "image/svg+xml", ".heic": "image/heic", ".avif": "image/avif", ".bmp": "image/bmp",
+	".pdf": "application/pdf", ".txt": "text/plain; charset=utf-8", ".md": "text/markdown; charset=utf-8",
+	".csv": "text/csv; charset=utf-8", ".json": "application/json", ".zip": "application/zip",
+	".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".ogg": "audio/ogg", ".mp4": "video/mp4", ".webm": "video/webm",
+	".odt": "application/vnd.oasis.opendocument.text", ".ods": "application/vnd.oasis.opendocument.spreadsheet",
+	".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+	".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+}
+
+// DetectMIME names a file's media type from its extension, else from its
+// first bytes.
+func DetectMIME(name string, head []byte) string {
+	if t, ok := mimeByExt[strings.ToLower(filepath.Ext(name))]; ok {
+		return t
+	}
+	return http.DetectContentType(head)
+}
+
+// headBuffer keeps the first max bytes written to it.
+type headBuffer struct {
+	bytes.Buffer
+	max int
+}
+
+func (h *headBuffer) Write(p []byte) (int, error) {
+	if room := h.max - h.Len(); room > 0 {
+		h.Buffer.Write(p[:min(room, len(p))])
+	}
+	return len(p), nil
+}

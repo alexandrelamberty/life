@@ -23,6 +23,7 @@ export {
 };
 
 export type {
+    Attachment,
     Collection,
     Contact,
     ContactInput,

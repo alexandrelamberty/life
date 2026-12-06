@@ -62,6 +62,7 @@ func (db *DB) Check(ctx context.Context) ([]CheckResult, error) {
 		table  string
 	}{
 		{model.EntityCollection, "collections"}, {model.EntityItem, "items"}, {model.EntityDav, "dav_objects"},
+		{model.EntityAttachment, "attachments"},
 	} {
 		bad, err := strings1(ctx, db, `SELECT o.id || ' (rev ' || o.rev || ', log ' || coalesce(c.rev, 'none') || ')'
 			FROM `+t.table+` o LEFT JOIN (SELECT entity_id, max(rev) AS rev FROM changes WHERE entity = ? GROUP BY entity_id) c

@@ -1,0 +1,112 @@
+# Desktop app checklist
+
+What the tests cannot check in `life-desktop`: windows, the tray, dialogs,
+the clipboard, drag and drop, and the real webview. Go through this list on
+Linux before calling a desktop change done, and once at the start of the M5
+daily-use check. Behaviour behind these screens is tested in `app/services`
+(Go) and `frontend/src/lib` (Vitest); see [development.md](development.md).
+
+Use a scratch database and, for the sync steps, a test server, so nothing
+here touches your real data:
+
+```sh
+cd app/wails && wails3 build
+export LIFE_DB=/tmp/life-check/life.db
+./bin/life-desktop --db "$LIFE_DB"
+```
+
+Note the date, the commit (`life-desktop --version`) and anything that fails.
+
+## Start and windows
+
+- [ ] The main window opens on Today. The theme follows the system; Settings →
+      theme light and dark both switch at once and stay after a restart.
+- [ ] A second `life-desktop` brings the running window to the front and exits.
+      `life-desktop --open calendar` and `--open item/<id>` open those pages
+      in the running app.
+- [ ] Closing the main window hides it; the tray icon stays. Tray → Open Life
+      shows it again; tray → Quit ends the process (`pgrep life-desktop` is
+      empty).
+- [ ] `life-desktop --capture` (and tray → New memo…) opens the small
+      "Quick capture" window. Enter saves and closes, Shift+Enter adds a line,
+      Ctrl+Enter saves and opens the memo, Escape closes without saving.
+
+## Items and editing
+
+- [ ] Create a note from the Items screen. Edit: the text shows as Life
+      Markdown, the preview follows as you type, `[[` offers titles and
+      inserts an ID.
+- [ ] Ctrl+S saves and returns to the item; the rendered text and the
+      properties panel show the change.
+- [ ] Kill the app (`pkill -9 life-desktop`) during an edit. On restart,
+      Today lists the edit in progress and Continue editing restores the text.
+      `life recover list` shows the buffer as in use while the app has it open.
+- [ ] External editor: opens `app.editor` (or `editor`) on the item; saving
+      there updates the app.
+- [ ] Properties panel: change tags, notebook, pinned; each change shows at
+      once and in `life note show`.
+- [ ] Ctrl+K search finds the note by a word of its body; Enter opens it.
+- [ ] A wikilink in the rendered text opens its target; an https link opens
+      the system browser, never inside the app.
+
+## Attachments
+
+- [ ] In the editor of a saved note, paste a screenshot (Ctrl+V after
+      PrtSc to the clipboard): `![pasted.png](attachment:…)` appears on its own
+      line where the cursor was, and the preview shows the image.
+- [ ] Drop a PDF and an image from the file manager onto the text: both are
+      attached, at the drop position.
+- [ ] "Attach file…" opens a file dialog with multiple selection; the
+      references are inserted at the cursor. Save.
+- [ ] In a new, unsaved note, "Attach file…" is disabled and pasting a file
+      shows "Save the new item first…". In "Edit as text" of an event there is
+      no attach button.
+- [ ] Item view → Attachments lists the files with their sizes. Clicking a
+      name opens it in the default program (image viewer, PDF reader). "Save…"
+      opens a save dialog with the file name filled in and writes the file.
+      "Delete" asks, then removes it from the list; the reference in the text
+      now shows a missing image.
+- [ ] "Attach…" in the panel adds the files and their references at the end
+      of the body.
+- [ ] A file over 50 MB is refused with a message, in the editor and in the
+      dialog.
+- [ ] Attach an `.svg` and an `.html` file: the app never shows them itself
+      (the SVG's `![…]` reference shows as a broken image, the HTML file as a
+      link); clicking the link or the name in the panel opens them in the
+      default program.
+- [ ] Clicking a PDF link in the rendered text opens the PDF reader.
+
+## The CLI on the same database
+
+- [ ] With the app open, `life memo "from the CLI"`: the memo shows in the app
+      within a second, without a reload.
+- [ ] Edit a note in the app without saving, then
+      `life note set <ref> tags+=x`; saving in the app merges both changes.
+- [ ] `life note edit <ref>` on a note open in the app's editor is refused,
+      and the other way round.
+- [ ] `life note attach <ref> file.png --insert`: the app shows the image.
+
+## Sync
+
+Pair the app with a test server (Settings → Pair, or `life login` on the same
+database), and a second device (`life --db /tmp/other.db login …`).
+
+- [ ] The status bar shows the sync state; "Sync now" syncs; a change syncs by
+      itself within a few seconds.
+- [ ] An image attached on the other device shows in the app after a sync:
+      first as "not here" in the panel, then downloaded when the item is shown.
+- [ ] Stop the server: the app keeps working, the status bar shows the error,
+      and changes sync once the server is back.
+- [ ] Change the same field of a note on both devices and sync both: Conflicts
+      lists it with both values; Resolve clears it.
+- [ ] Settings → Unpair: local data stays; opening an attachment whose file is
+      not here says the device is not paired.
+
+## Calendar, tasks, journal, contacts
+
+- [ ] Calendar: day, week and month views; clicking a free slot adds an event;
+      a recurring event shows on every day it should.
+- [ ] Tasks: check one off, and it moves to done; due today and overdue
+      filters.
+- [ ] Journal: today's entry opens or is created; Contacts: search by e-mail.
+- [ ] A change from a phone over CalDAV shows after a sync.

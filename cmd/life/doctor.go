@@ -113,6 +113,7 @@ func (e *env) doctorCommand() *cobra.Command {
 			} else {
 				add("outbox", "ok", fmt.Sprintf("%d changes waiting for sync", st.Pending))
 			}
+			e.checkAttachments(ctx, a, add)
 			e.checkServer(ctx, a, add)
 			return e.reportChecks(checks)
 		},
@@ -186,4 +187,35 @@ func (e *env) reportChecks(checks []check) error {
 		return errChecksFailed
 	}
 	return nil
+}
+
+// checkAttachments counts the attachments, the files on this device, and
+// attachments whose item is gone (deleting an item keeps them, decision 0032).
+func (e *env) checkAttachments(ctx context.Context, a *app, add func(name, status, detail string)) {
+	all, err := a.db.Attachments(ctx)
+	if err != nil {
+		add("attachments", "fail", err.Error())
+		return
+	}
+	here := 0
+	for _, att := range all {
+		if ok, _ := a.c.Blobs.Has(att.SHA256); ok {
+			here++
+		}
+	}
+	orphans, err := a.db.OrphanAttachments(ctx)
+	if err != nil {
+		add("attachments", "fail", err.Error())
+		return
+	}
+	detail := fmt.Sprintf("%d attachments, %d of their files on this device (%s)", len(all), here, a.c.Blobs.Dir())
+	if len(orphans) > 0 {
+		ids := make([]string, 0, len(orphans))
+		for _, o := range orphans {
+			ids = append(ids, shortID(o.ID))
+		}
+		add("attachments", "warn", fmt.Sprintf("%s; %d belong to deleted items: %s (life attachment rm <id>)", detail, len(orphans), strings.Join(ids, ", ")))
+		return
+	}
+	add("attachments", "ok", detail)
 }

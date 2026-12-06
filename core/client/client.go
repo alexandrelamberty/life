@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"life/core/blobs"
 	"life/core/config"
 	"life/core/dav"
 	"life/core/doc"
@@ -38,6 +39,7 @@ type Options struct {
 type Client struct {
 	Cfg   *config.Loaded
 	DB    *store.DB
+	Blobs *blobs.Store // attachment files, in blobs/ next to the database
 	Items *items.Service
 	Dav   *dav.Service
 	Flow  *editflow.Flow
@@ -53,9 +55,10 @@ func Open(ctx context.Context, cfg *config.Loaded, o Options) (*Client, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", cfg.DBPath, err)
 	}
-	c := &Client{Cfg: cfg, DB: db}
+	c := &Client{Cfg: cfg, DB: db, Blobs: blobs.New(BlobDir(cfg.DBPath), 0)}
 	c.Items = items.New(db, cfg.Config.Defaults.Notebook)
 	c.Items.Now = o.Now
+	c.Items.Blobs = c.Blobs
 	zone := dav.LocalZone(cfg.Config.Timezone)
 	loc := time.Local
 	if zone != "" {
@@ -83,6 +86,10 @@ func Open(ctx context.Context, cfg *config.Loaded, o Options) (*Client, error) {
 	}
 	return c, nil
 }
+
+// BlobDir is where the attachment files of the database at dbPath live:
+// next to it (section 13), so --db and $LIFE_DB keep them apart too.
+func BlobDir(dbPath string) string { return filepath.Join(filepath.Dir(dbPath), "blobs") }
 
 // NewItem returns a new item of type t filled from the user's template
 // (templates/<type>.md, section 10) when there is one, and the notebook the

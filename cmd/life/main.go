@@ -76,9 +76,10 @@ type env struct {
 	json   bool
 	noSync bool // --no-sync / --offline
 
-	httpClient *http.Client // nil = default; tests trust their TLS server here
-	tokens     lsync.Tokens // nil = OS keyring
-	synced     bool         // a sync ran in this command; skip the automatic one
+	httpClient *http.Client            // nil = default; tests trust their TLS server here
+	tokens     lsync.Tokens            // nil = OS keyring
+	synced     bool                    // a sync ran in this command; skip the automatic one
+	opener     func(path string) error // nil = the desktop's default program (attachment open)
 
 	app *app // opened on first use
 }
@@ -127,6 +128,14 @@ func (e *env) run(args []string) int {
 		}
 		return exitAmbiguous
 	}
+	var aamb *items.AmbiguousAttachmentError
+	if errors.As(err, &aamb) {
+		fmt.Fprintf(e.stderr, "life: %v; use a longer ID prefix or the full ID:\n", err)
+		for _, a := range aamb.Matches {
+			fmt.Fprintf(e.stderr, "  %s  %s\n", a.ID, a.Filename)
+		}
+		return exitAmbiguous
+	}
 	fmt.Fprintln(e.stderr, "life:", err)
 	var ve *model.ValidationError
 	switch {
@@ -134,7 +143,7 @@ func (e *env) run(args []string) int {
 		return exitSync
 	case errors.As(err, new(usageError)):
 		return exitUsage
-	case errors.As(err, &ve):
+	case errors.As(err, &ve), errors.As(err, new(*items.TooLargeError)):
 		return exitInvalid
 	case errors.Is(err, store.ErrNotFound):
 		return exitNotFound
@@ -189,7 +198,7 @@ func (e *env) newRoot() *cobra.Command {
 	root.AddCommand(e.calCommand(), e.taskCommand(), e.journalCommand(), e.contactCommand())
 	root.AddCommand(e.searchCommand(), e.linksCommand(), e.tagsCommand(), e.collectionsCommand(),
 		e.recoverCommand(), e.exportCommand(), e.importCommand(), e.doctorCommand(), e.configCommand(),
-		e.loginCommand(), e.logoutCommand(), e.syncCommand(), e.conflictsCommand())
+		e.loginCommand(), e.logoutCommand(), e.syncCommand(), e.conflictsCommand(), e.attachmentCommand())
 	return root
 }
 

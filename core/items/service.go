@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"strings"
 
+	"life/core/blobs"
 	"life/core/model"
 	"life/core/store"
 )
@@ -33,6 +34,7 @@ type Service struct {
 	DB              *store.DB
 	DefaultNotebook string                 // slug, created on first use (decision 0012)
 	Now             func() model.Timestamp // nil = model.Now
+	Blobs           *blobs.Store           // attachment files; nil = no attachments
 }
 
 // New returns a service. defaultNotebook is the `defaults.notebook` slug.

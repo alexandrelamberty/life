@@ -1,0 +1,45 @@
+// Attachments in the editor and the item view (section 13, decision 0032):
+// helpers that do not touch the editor or the backend.
+
+/** MAX_ATTACHMENT is the size limit of one attached file (model.MaxBlobSize). */
+export const MAX_ATTACHMENT = 50 << 20
+
+export interface Insertion {
+  from: number // where to insert
+  insert: string // the text, references on lines of their own
+  cursor: number // where the cursor goes afterwards
+}
+
+/**
+ * placeRefs inserts references at pos in doc, each on its own line: a
+ * newline is added before when pos is not at the start of a line, and after
+ * when it is not at the end of one. The cursor ends after the last reference.
+ */
+export function placeRefs(doc: string, pos: number, refs: string[]): Insertion {
+  const before = pos > 0 && doc[pos - 1] !== '\n' ? '\n' : ''
+  const after = pos < doc.length && doc[pos] !== '\n' ? '\n' : ''
+  const body = refs.join('\n')
+  return { from: pos, insert: before + body + after, cursor: pos + before.length + body.length }
+}
+
+/** toBase64 encodes bytes for ItemService.AttachData, in chunks so large files fit. */
+export function toBase64(bytes: Uint8Array): string {
+  let s = ''
+  const chunk = 0x8000
+  for (let i = 0; i < bytes.length; i += chunk) {
+    s += String.fromCharCode(...bytes.subarray(i, i + chunk))
+  }
+  return btoa(s)
+}
+
+/** humanSize formats a byte count as the CLI does. */
+export function humanSize(n: number): string {
+  if (n < 1 << 10) return `${n} B`
+  if (n < 1 << 20) return `${(n / (1 << 10)).toFixed(1)} KB`
+  return `${(n / (1 << 20)).toFixed(1)} MB`
+}
+
+/** tooLarge lists the names of files over the limit. */
+export function tooLarge(files: { name: string; size: number }[], limit = MAX_ATTACHMENT): string[] {
+  return files.filter((f) => f.size > limit).map((f) => f.name)
+}

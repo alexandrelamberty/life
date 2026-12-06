@@ -9,6 +9,38 @@ import * as client$0 from "../../core/client/models.js";
 import * as davdoc$0 from "../../core/davdoc/models.js";
 
 /**
+ * Attachment is an attached file for the frontend.
+ */
+export interface Attachment {
+    "id": string;
+    "owner_id": string;
+    "filename": string;
+    "mime": string;
+    "size": number;
+    "created": string;
+
+    /**
+     * the file is on this device
+     */
+    "local": boolean;
+
+    /**
+     * the app shows it itself (images, PDF)
+     */
+    "inline": boolean;
+
+    /**
+     * /attachment/<id>
+     */
+    "url": string;
+
+    /**
+     * Markdown that shows it in a body
+     */
+    "reference": string;
+}
+
+/**
  * Collection is a notebook, calendar or address book.
  */
 export interface Collection {

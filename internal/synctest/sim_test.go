@@ -16,6 +16,7 @@ import (
 	"life/core/merge"
 	"life/core/model"
 	"life/core/store"
+	lsync "life/core/sync"
 )
 
 // TestSimulation is the sync simulation of section 16: one server and
@@ -51,6 +52,7 @@ func TestSimulation(t *testing.T) {
 	}
 	sim.settle()
 	requireConverged(t, sim.srv, sim.clients...)
+	sim.checkFiles()
 	for _, c := range sim.clients {
 		if st, _ := c.DB.OutboxStats(ctx); st.Rejected > 0 {
 			t.Errorf("%s: %d rejected rows", c.Name, st.Rejected)
@@ -99,8 +101,12 @@ func (s *sim) liveItems(c *Client) []*model.Item {
 
 func (s *sim) step() {
 	c := s.clients[s.rng.IntN(len(s.clients))]
-	if s.rng.IntN(100) < 20 {
+	switch r := s.rng.IntN(100); {
+	case r < 20:
 		s.davStep(c)
+		return
+	case r < 24:
+		s.attachStep(c)
 		return
 	}
 	its := s.liveItems(c)
@@ -531,4 +537,50 @@ func addedLinesKept(base, local, got string) bool {
 func (s *sim) maxRev() int64 {
 	r, _ := s.srv.DB.MaxRev(ctx)
 	return r
+}
+
+// attachStep attaches a small file to an item, deletes an attachment, or
+// opens one (downloading its bytes when missing).
+func (s *sim) attachStep(c *Client) {
+	as, err := c.DB.Attachments(ctx)
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	switch r := s.rng.IntN(3); {
+	case r == 0 || len(as) == 0:
+		its := s.liveItems(c)
+		if len(its) == 0 {
+			return
+		}
+		it := its[s.rng.IntN(len(its))]
+		// Few distinct contents, so devices often share a file.
+		c.Attach(s.t, it.ID, s.word()+".bin", []byte(s.word()))
+	case r == 1:
+		c.DeleteAttachment(s.t, as[s.rng.IntN(len(as))].ID)
+	default:
+		a := as[s.rng.IntN(len(as))]
+		if err := c.Engine.Fetch(ctx, a.SHA256); err != nil && !errors.Is(err, ErrNetwork) && !errors.Is(err, lsync.ErrNoBlob) {
+			s.t.Fatalf("%s: fetch %s: %v", c.Name, a.ID, err)
+		}
+	}
+}
+
+// checkFiles opens every attachment on every client at the end: the server
+// has the bytes, and they arrive intact.
+func (s *sim) checkFiles() {
+	for _, c := range s.clients {
+		as, err := c.DB.Attachments(ctx)
+		if err != nil {
+			s.t.Fatal(err)
+		}
+		for _, a := range as {
+			if err := c.Engine.Fetch(ctx, a.SHA256); err != nil {
+				s.t.Errorf("%s: attachment %s: %v", c.Name, a.ID, err)
+				continue
+			}
+			if err := c.Blobs.Verify(a.SHA256); err != nil {
+				s.t.Errorf("%s: attachment %s: %v", c.Name, a.ID, err)
+			}
+		}
+	}
 }

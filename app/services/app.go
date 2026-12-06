@@ -53,6 +53,9 @@ type Options struct {
 	// Poll is how often the database is checked for writes by other
 	// processes; 0 = 1 s.
 	Poll time.Duration
+	// OpenFile opens a file in its default program (attachments); nil =
+	// xdg-open, open or the Windows shell.
+	OpenFile func(path string) error
 }
 
 // App owns the client and every service.

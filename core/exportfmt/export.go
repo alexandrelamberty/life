@@ -9,21 +9,24 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
+	"life/core/blobs"
 	"life/core/doc"
 	"life/core/model"
 	"life/core/store"
 )
 
 // Format is the archive format version written by this build. Importers
-// support every earlier format.
-const Format = 1
+// support every earlier format. Format 2 added attachments/ (decision 0032).
+const Format = 2
 
 // Manifest is manifest.json.
 type Manifest struct {
@@ -32,7 +35,25 @@ type Manifest struct {
 	ServerEpoch string         `json:"server_epoch"` // "" before the first sync
 	Cursor      int64          `json:"cursor"`
 	Counts      map[string]int `json:"counts"`
+	// MissingFiles lists attachment files the export could not include:
+	// not on this device and not downloadable. Their rows are exported.
+	MissingFiles []string `json:"missing_files,omitempty"`
 }
+
+// Files gives the export access to attachment bytes. The zero value
+// exports attachment rows without their files.
+type Files struct {
+	Blobs *blobs.Store
+	// Fetch downloads a missing file into Blobs (a client with a server);
+	// nil = only files already here are exported.
+	Fetch func(ctx context.Context, sum string) error
+}
+
+// attachmentsDir holds attachments.json and the files, named by SHA-256.
+const (
+	attachmentsDir  = "attachments"
+	attachmentsJSON = "attachments.json"
+)
 
 const manifestName = "manifest.json"
 
@@ -42,7 +63,7 @@ var ErrNotExportDir = errors.New("directory is not empty and holds no previous e
 // Export writes a full export of db to dir (`life export`). dir must be
 // missing, empty, or a previous export, whose content (except .git) is
 // replaced.
-func Export(ctx context.Context, db *store.DB, dir string, now time.Time) (*Manifest, error) {
+func Export(ctx context.Context, db *store.DB, dir string, now time.Time, files Files) (*Manifest, error) {
 	if err := prepareDir(dir); err != nil {
 		return nil, err
 	}
@@ -82,7 +103,66 @@ func Export(ctx context.Context, db *store.DB, dir string, now time.Time) (*Mani
 		return nil, err
 	}
 	m.Counts["dav_objects"] = n
+	if err := exportAttachments(ctx, db, dir, files, m); err != nil {
+		return nil, err
+	}
 	return m, writeJSON(filepath.Join(dir, manifestName), m)
+}
+
+// exportAttachments writes attachments/attachments.json (the live rows) and
+// each file once, as attachments/<sha256>.
+func exportAttachments(ctx context.Context, db *store.DB, dir string, files Files, m *Manifest) error {
+	as, err := db.Attachments(ctx)
+	if err != nil || len(as) == 0 {
+		return err
+	}
+	slices.SortFunc(as, func(a, b *model.Attachment) int { return strings.Compare(a.ID, b.ID) })
+	if err := writeJSON(filepath.Join(dir, attachmentsDir, attachmentsJSON), as); err != nil {
+		return err
+	}
+	m.Counts["attachments"] = len(as)
+	done := map[string]bool{}
+	for _, a := range as {
+		if done[a.SHA256] {
+			continue
+		}
+		done[a.SHA256] = true
+		if err := copyFile(ctx, files, a.SHA256, filepath.Join(dir, attachmentsDir, a.SHA256)); err != nil {
+			if !errors.Is(err, blobs.ErrNotFound) {
+				return fmt.Errorf("attachment %s (%s): %w", a.ID, a.Filename, err)
+			}
+			m.MissingFiles = append(m.MissingFiles, a.SHA256)
+		}
+	}
+	return nil
+}
+
+// copyFile copies a stored file to dst, fetching it first when it is
+// missing and files can. blobs.ErrNotFound: not available.
+func copyFile(ctx context.Context, files Files, sum, dst string) error {
+	if files.Blobs == nil {
+		return blobs.ErrNotFound
+	}
+	f, err := files.Blobs.Open(sum)
+	if errors.Is(err, blobs.ErrNotFound) && files.Fetch != nil {
+		if ferr := files.Fetch(ctx, sum); ferr != nil {
+			return fmt.Errorf("%w (download: %v)", blobs.ErrNotFound, ferr)
+		}
+		f, err = files.Blobs.Open(sum)
+	}
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	out, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(out, f); err != nil {
+		out.Close()
+		return err
+	}
+	return out.Close()
 }
 
 // ItemPath is the archive path of an item: items/<type>/<yyyy>/<id>--<slug>.md.
