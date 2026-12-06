@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"life/core/dav"
 	"life/core/doc"
 	"life/core/items"
 	"life/core/merge"
@@ -52,6 +53,7 @@ func (e *ErrEditor) Unwrap() error { return e.Err }
 // Flow runs edits of items.
 type Flow struct {
 	Items    *items.Service
+	Dav      *dav.Service // events, tasks, journal entries and contacts
 	Buffers  Buffers
 	Editor   string         // command line, e.g. "nvim" or "code --wait"
 	Location *time.Location // for created/updated in the buffer; nil = local
@@ -78,6 +80,11 @@ type Result struct {
 	// ConflictCopy is the item that holds the edited body when it could not
 	// be merged line by line.
 	ConflictCopy *model.Item
+
+	// Object is the saved DAV object, and Properties the properties changed
+	// both here and elsewhere during the edit (the other change kept).
+	Object     *model.DavObject
+	Properties []string
 }
 
 // Edit renders it to a buffer, opens the editor and saves the result
@@ -179,6 +186,9 @@ func (f *Flow) Discard(id string) error {
 // save parses, validates and writes a buffer (steps 5–8). On success the
 // buffer is deleted.
 func (f *Flow) save(ctx context.Context, sc *Sidecar, content []byte) (Result, error) {
+	if sc.IsDav() {
+		return f.saveDav(ctx, sc, content)
+	}
 	p, err := doc.Parse(content, sc.Type)
 	if errors.Is(err, doc.ErrEmpty) {
 		return Result{Outcome: Aborted}, f.Buffers.remove(sc.ID)

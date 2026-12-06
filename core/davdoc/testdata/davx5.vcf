@@ -1,0 +1,11 @@
+BEGIN:VCARD
+VERSION:4.0
+PRODID:+//IDN bitfire.at//DAVx5/4.4.3-ose ez-vcard/0.12.1
+UID:urn:uuid:7c9e6679-7425-40de-944b-e07fc1f90ae7
+FN:Bob Martin
+N:Martin;Bob;;;
+EMAIL;TYPE=work:bob@work.example
+TEL;TYPE=cell;VALUE=uri:tel:+32-470-000000
+CATEGORIES:friends,cycling
+REV:20241120T091500Z
+END:VCARD

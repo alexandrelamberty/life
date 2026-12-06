@@ -615,6 +615,30 @@ Events, tasks, journal entries and contacts can also be edited as Life Markdown.
 
 Recurring event overrides and alarms are not editable in the buffer in v1; `life event edit` warns when they exist.
 
+```markdown
+---
+id: 01JD8K2Q7XG4M9T3V5W8Y0ZB1D
+kind: event
+calendar: personal
+uid: 5f1c2a90-3c11-4f7e-9d0a-2b9c1e4b7a10
+summary: Dentist
+start: 2026-12-01 14:00 Europe/Brussels
+end: 2026-12-01 15:00 Europe/Brussels
+all_day: false
+location: null
+rrule: null
+categories: []
+status: confirmed
+updated: 2026-11-23T19:41:12.000+01:00
+rev: 1842
+---
+Bring the referral letter.
+```
+
+- `id`, `kind`, `uid`, `updated` and `rev` are read-only; an unknown key is an error.
+- Times are wall-clock time plus the IANA zone of the `TZID` (`UTC`, nothing for floating, a date alone for all-day). A time typed without a zone keeps the field's zone, else the local one. An all-day `end` is the inclusive last day. Moving `start` alone moves `end` with it.
+- A `VTIMEZONE` the object has is reused; a missing one is generated from Go's tz database. Saving sets `DTSTAMP`/`LAST-MODIFIED` and bumps `SEQUENCE` when times, rule or status change. See decision 0026.
+
 ### Edit flow (`life <type> edit <ref>`)
 
 1. Resolve `<ref>` (ID, ID prefix or fuzzy title) to one object.
@@ -622,8 +646,8 @@ Recurring event overrides and alarms are not editable in the buffer in v1; `life
 3. Run `$VISUAL`, else `$EDITOR`, else `vi`, and wait.
 4. Unchanged hash: delete the file and exit with "no changes".
 5. Parse and validate. On error, put the error at the top as a `# life: …` comment block and reopen the editor. If the user saves an empty file, abort.
-6. Read-only fields that were changed (`id`, `type`, `created`, `updated`, `rev`) are restored, with a warning.
-7. If the object changed during the edit (a sync ran, or another command saved it), do a 3-way merge with the rendered version as base. Fields changed on both sides keep the current value and are recorded as conflicts; an unmergeable body becomes a conflict copy. An object deleted during the edit is restored with the edit (decision 0018).
+6. Read-only fields that were changed (`id`, `type`, `created`, `updated`, `rev`; for DAV objects `id`, `uid`, `updated`, `rev`) are restored, with a warning. A changed DAV `kind` is a validation error.
+7. If the object changed during the edit (a sync ran, or another command saved it), do a 3-way merge with the rendered version as base (for DAV objects: `merge.Dav` on the raw text as rendered, the edit applied to it, and the current text). Fields changed on both sides keep the current value and are recorded as conflicts; an unmergeable body becomes a conflict copy. An object deleted during the edit is restored with the edit (decision 0018).
 8. Write to the local database in one transaction, add to the outbox, delete the edit file, trigger sync.
 
 `life recover` lists leftover edit files and offers to resume, apply or discard each one.

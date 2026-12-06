@@ -345,3 +345,41 @@ func message(err error) string {
 	}
 	return err.Error()
 }
+
+// Frontmatter reads the frontmatter mapping and the body of a Life Markdown
+// document, for other document forms (core/davdoc). line converts a node's
+// line to the line in src. An empty document is ErrEmpty.
+func Frontmatter(src []byte) (m *yaml.Node, body string, line func(*yaml.Node) int, err error) {
+	text := stripErrorBlock(normalize(src))
+	if strings.TrimSpace(text) == "" {
+		return nil, "", nil, ErrEmpty
+	}
+	front, body, frontLine, err := split(text)
+	if err != nil {
+		return nil, "", nil, err
+	}
+	var root yaml.Node
+	if err := yaml.Unmarshal([]byte(front), &root); err != nil {
+		return nil, "", nil, syntaxError(err, frontLine)
+	}
+	m = &yaml.Node{Kind: yaml.MappingNode}
+	if len(root.Content) > 0 {
+		m = root.Content[0]
+	}
+	if m.Kind == yaml.ScalarNode && m.ShortTag() == "!!null" {
+		m = &yaml.Node{Kind: yaml.MappingNode}
+	}
+	if m.Kind != yaml.MappingNode {
+		return nil, "", nil, invalid("frontmatter", frontLine+m.Line-1, "want key: value pairs")
+	}
+	return m, body, func(n *yaml.Node) int { return frontLine + n.Line - 1 }, nil
+}
+
+// StringNode is the YAML node Render uses for a string: plain when it reads
+// back as the same string, a timestamp-looking date kept plain, control
+// characters double-quoted.
+func StringNode(s string) *yaml.Node { return strNode(s) }
+
+// FlowShortLists sets flow style on the top-level lists of scalars that fit
+// on one line (decision 0012).
+func FlowShortLists(m *yaml.Node) error { return chooseListStyles(m) }

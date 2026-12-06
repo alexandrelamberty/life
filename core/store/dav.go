@@ -544,3 +544,54 @@ func (t *Tx) deleteDavIn(collectionID string) error {
 	}
 	return nil
 }
+
+// DavFilter selects live DAV objects for FindDav. Zero fields do not filter.
+type DavFilter struct {
+	Component    model.Component
+	CollectionID string
+	IDPrefix     string // case-insensitive
+	UID          string
+	SummaryLike  string // case-insensitive substring of SUMMARY or FN
+	Category     string // exact category
+	Order        string // "summary" (default), "dtstart", "due", "updated"
+	Limit        int
+}
+
+// FindDav lists live DAV objects matching f.
+func (db *DB) FindDav(ctx context.Context, f DavFilter) ([]*model.DavObject, error) {
+	where := []string{`deleted = 0`}
+	var args []any
+	if f.Component != "" {
+		where, args = append(where, `component = ?`), append(args, f.Component)
+	}
+	if f.CollectionID != "" {
+		where, args = append(where, `collection_id = ?`), append(args, f.CollectionID)
+	}
+	if f.IDPrefix != "" {
+		where, args = append(where, `id LIKE ? ESCAPE '\'`), append(args, likeEscape(strings.ToUpper(f.IDPrefix))+"%")
+	}
+	if f.UID != "" {
+		where, args = append(where, `uid = ?`), append(args, f.UID)
+	}
+	if f.SummaryLike != "" {
+		where, args = append(where, `lower(coalesce(summary, '')) LIKE ? ESCAPE '\'`), append(args, "%"+likeEscape(strings.ToLower(f.SummaryLike))+"%")
+	}
+	if f.Category != "" {
+		where, args = append(where, `EXISTS (SELECT 1 FROM json_each(dav_objects.categories) WHERE value = ?)`), append(args, f.Category)
+	}
+	order := map[string]string{"": `lower(coalesce(summary, '')), id`, "summary": `lower(coalesce(summary, '')), id`,
+		"dtstart": `dtstart_utc IS NULL, dtstart_utc, id`, "due": `due_utc IS NULL, due_utc, priority IS NULL, priority, id`,
+		"updated": `updated DESC, id`}[f.Order]
+	if order == "" {
+		return nil, fmt.Errorf("store: unknown order %q", f.Order)
+	}
+	q := strings.Join(where, " AND ") + " ORDER BY " + order
+	if f.Limit > 0 {
+		q += fmt.Sprintf(" LIMIT %d", f.Limit)
+	}
+	return listDav(ctx, db, q, args...)
+}
+
+func likeEscape(s string) string {
+	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)
+}

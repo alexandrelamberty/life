@@ -30,7 +30,13 @@ core/            shared library for every client and the server (no HTTP, no UI)
   store/         SQLite open + migration runner; reads and writes for both roles (store.Tx)
   doc/           Life Markdown: render, parse, wikilinks, slugs, templates
   items/         item service used by the CLI and later the apps (decision 0011)
-  editflow/      edit buffers, running the editor, recover (decision 0011)
+  dav/           the same for events, tasks, journal entries and contacts: collection
+                 choice, refs, create/save/done/delete, agenda, task lists, local zone
+  davdoc/        Life Markdown for DAV objects: extract fields, apply changed fields to
+                 the raw text, generated VTIMEZONEs (decision 0026)
+  when/          date and duration words for the CLI (today, fri, +3d, 2pm, 1h30m)
+  editflow/      edit buffers, running the editor, recover, for items and DAV objects
+                 (decisions 0011, 0026)
   search/        query syntax and FTS5 search
   exportfmt/     export archive, import, git commit of an export
   merge/         pure 3-way merge: fields, sets, diff3, delete versus edit, conflict copies,
@@ -91,7 +97,9 @@ section 4.
 - Merge rules live in `core/merge` as pure functions; `core/sync` and
   `core/editflow` decide what to write.
 - Business rules (default notebook, ref resolution, `set`, convert, promote) live
-  in `core/items`, not in `cmd/life`, so the apps can reuse them.
+  in `core/items`, not in `cmd/life`, so the apps can reuse them. Their DAV
+  counterparts (default collection, ref resolution, `done`, agenda) live in
+  `core/dav`, and edit raw text only through `core/davdoc`.
 - `cmd/life` only parses arguments, calls `core` and formats output.
 
 ## Rules

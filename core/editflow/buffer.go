@@ -18,6 +18,7 @@ import (
 	"strings"
 	"time"
 
+	"life/core/davdoc"
 	"life/core/model"
 )
 
@@ -34,7 +35,21 @@ type Sidecar struct {
 	Collection string          `json:"collection"` // notebook slug when rendered
 	Base       string          `json:"base"`       // rendered text, the base of a later 3-way merge (M2)
 	Started    model.Timestamp `json:"started"`
+
+	// An event, task, journal entry or contact (M4) has Entity "dav", its
+	// Kind instead of Type, its UID, and Raw: the object's text when
+	// rendered, the base of the merge in step 7 (Base is not needed).
+	Entity string      `json:"entity,omitempty"` // "" = an item
+	Kind   davdoc.Kind `json:"kind,omitempty"`
+	UID    string      `json:"uid,omitempty"`
+	Raw    string      `json:"raw,omitempty"`
 }
+
+// IsDav reports whether the buffer holds a DAV object.
+func (sc *Sidecar) IsDav() bool { return sc.Entity == EntityDav }
+
+// EntityDav is the Sidecar.Entity of DAV objects.
+const EntityDav = "dav"
 
 func hashOf(b []byte) string {
 	h := sha256.Sum256(b)
@@ -107,7 +122,8 @@ func (b Buffers) remove(id string) error {
 // Pending describes a buffer left in edits/.
 type Pending struct {
 	ID       string         `json:"id"`
-	Type     model.ItemType `json:"type"`
+	Type     model.ItemType `json:"type,omitempty"`
+	Kind     davdoc.Kind    `json:"kind,omitempty"` // a DAV object: event, task, journal or contact
 	New      bool           `json:"new"`
 	Changed  bool           `json:"changed"` // the buffer differs from what was rendered
 	Title    string         `json:"title"`
@@ -140,7 +156,7 @@ func (b Buffers) List() ([]Pending, error) {
 		if err != nil {
 			continue
 		}
-		p := Pending{ID: id, Type: sc.Type, New: sc.New, Changed: hashOf(content) != sc.Hash,
+		p := Pending{ID: id, Type: sc.Type, Kind: sc.Kind, New: sc.New, Changed: hashOf(content) != sc.Hash,
 			Started: sc.Started.Time, Modified: info.ModTime(), Path: b.mdPath(id)}
 		p.Title = titleOf(content)
 		out = append(out, p)
@@ -153,10 +169,11 @@ func (b Buffers) List() ([]Pending, error) {
 // buffer may be invalid).
 func titleOf(content []byte) string {
 	for _, line := range strings.Split(string(content), "\n") {
-		if v, ok := strings.CutPrefix(line, "title:"); ok {
-			v = strings.Trim(strings.TrimSpace(v), `"'`)
-			if v != "" {
-				return v
+		for _, key := range []string{"title:", "summary:", "name:"} {
+			if v, ok := strings.CutPrefix(line, key); ok {
+				if v = strings.Trim(strings.TrimSpace(v), `"'`); v != "" {
+					return v
+				}
 			}
 		}
 	}
