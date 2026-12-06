@@ -179,7 +179,8 @@ func (t *Tx) writeCollection(c *model.Collection) error {
 }
 
 // DeleteCollection soft-deletes a collection. A notebook that still holds
-// live items is ErrNotEmpty. On the server, a calendar's or address book's
+// live items is ErrNotEmpty, and so is, on a client, a calendar or address
+// book that still holds resources. On the server, a calendar's or address book's
 // resources become tombstones first.
 func (t *Tx) DeleteCollection(id string, at model.Timestamp) error {
 	c, err := t.Collection(id)
@@ -192,6 +193,17 @@ func (t *Tx) DeleteCollection(id string, at model.Timestamp) error {
 	}
 	if n > 0 {
 		return fmt.Errorf("%w: %s %q holds %d items", ErrNotEmpty, c.Kind, c.Slug, n)
+	}
+	if t.role == RoleClient && c.Kind != model.KindNotebook {
+		// Clients delete a calendar or address book only when it is empty
+		// (decision 0025); a DAV DELETE on the server takes the resources
+		// with it.
+		if n, err = t.LiveDavIn(id); err != nil {
+			return err
+		}
+		if n > 0 {
+			return fmt.Errorf("%w: %s %q holds %d objects", ErrNotEmpty, c.Kind, c.Slug, n)
+		}
 	}
 	c.Deleted, c.Updated = true, at
 	if t.role == RoleServer && c.Kind != model.KindNotebook {

@@ -442,12 +442,16 @@ func (e *env) localTime(s string) string {
 // conflictJSON is the stable JSON of `life conflicts --json`.
 type conflictJSON struct {
 	ID       string                `json:"id"`
-	Kind     string                `json:"kind"` // field | copy
+	Kind     string                `json:"kind"` // field | copy | dav
 	Entity   string                `json:"entity"`
 	ObjectID string                `json:"object_id"`
 	Title    string                `json:"title"`
 	Fields   []merge.FieldConflict `json:"fields,omitempty"`
-	Created  string                `json:"created"`
+	// Properties and Local: a calendar or contact conflict keeps the
+	// properties both sides changed and this device's whole version.
+	Properties []string `json:"properties,omitempty"`
+	Local      string   `json:"local,omitempty"`
+	Created    string   `json:"created"`
 }
 
 func (e *env) conflictsCommand() *cobra.Command {
@@ -475,6 +479,7 @@ func (e *env) conflictsCommand() *cobra.Command {
 			for _, f := range c.Fields {
 				fs = append(fs, f.Field)
 			}
+			fs = append(fs, c.Properties...)
 			id, obj := shortID(c.ID), shortID(c.ObjectID)
 			if tb.plain {
 				id, obj = c.ID, c.ObjectID
@@ -516,7 +521,17 @@ func (e *env) conflictsCommand() *cobra.Command {
 			for _, f := range c.Fields {
 				fmt.Fprintf(e.stdout, "  %s\n    kept:     %s\n    replaced: %s\n", f.Field, jsonValue(f.Remote), jsonValue(f.Local))
 			}
-			if len(c.Fields) == 0 {
+			if c.Kind == "dav" {
+				if len(c.Properties) > 0 {
+					fmt.Fprintf(e.stdout, "  Changed on both devices, the other device's version kept: %s\n", strings.Join(c.Properties, ", "))
+				} else {
+					fmt.Fprintln(e.stdout, "  The merged version was not valid; the other device's version was kept.")
+				}
+				fmt.Fprintln(e.stdout, "  This device's version was:")
+				for _, l := range strings.Split(strings.TrimRight(strings.ReplaceAll(c.Local, "\r\n", "\n"), "\n"), "\n") {
+					fmt.Fprintf(e.stdout, "    %s\n", l)
+				}
+			} else if len(c.Fields) == 0 {
 				fmt.Fprintln(e.stdout, "  The merged version was not valid; the other device's version was kept.")
 			}
 			fmt.Fprintf(e.stdout, "Edit the object if you want a replaced value back, then: life conflicts resolve %s\n", shortID(c.ID))
@@ -569,10 +584,20 @@ func (e *env) listConflicts(ctx context.Context, a *app, all bool) ([]conflictJS
 	for _, c := range cs {
 		cj := conflictJSON{ID: c.ID, Kind: "field", Entity: string(c.Entity), ObjectID: c.EntityID, Created: c.Created.String()}
 		var lv struct {
-			Fields []merge.FieldConflict `json:"fields"`
+			Fields     []merge.FieldConflict `json:"fields"`
+			Properties []string              `json:"properties"`
+			Local      struct {
+				Raw string `json:"raw"`
+			} `json:"local"`
 		}
 		json.Unmarshal(c.LosingVersion, &lv)
 		cj.Fields = lv.Fields
+		if c.Entity == model.EntityDav {
+			cj.Kind, cj.Properties, cj.Local = "dav", lv.Properties, lv.Local.Raw
+			if o, err := a.db.DavAny(ctx, c.EntityID); err == nil && o.Summary != nil {
+				cj.Title = *o.Summary
+			}
+		}
 		if it, err := a.db.ItemAny(ctx, c.EntityID); err == nil {
 			cj.Title = it.DisplayTitle()
 		}
@@ -597,7 +622,7 @@ func (e *env) findConflict(ctx context.Context, a *app, ref string) (*conflictJS
 	}
 	var found []conflictJSON
 	for _, c := range cs {
-		if c.Kind == "field" && strings.HasPrefix(c.ID, strings.ToUpper(ref)) {
+		if c.Kind != "copy" && strings.HasPrefix(c.ID, strings.ToUpper(ref)) {
 			found = append(found, c)
 		}
 	}

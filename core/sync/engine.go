@@ -152,11 +152,18 @@ func (e *Engine) hasInflight(ctx context.Context) (bool, error) {
 }
 
 func (e *Engine) pullOrResync(ctx context.Context, r *Report, epoch string, cursor int64, full bool) error {
+	davSynced, err := e.DB.SyncState(ctx, store.StateDavSynced)
+	if err != nil {
+		return err
+	}
 	switch {
 	case full:
 		return e.resync(ctx, r, "full")
 	case epoch == "":
 		return e.resync(ctx, r, "first")
+	case davSynced != "1":
+		// Calendars and contacts were not synced before M4 (decision 0025).
+		return e.resync(ctx, r, "dav")
 	}
 	changes, srvEpoch, next, err := e.fetch(ctx, cursor)
 	switch {
@@ -230,6 +237,10 @@ func (e *Engine) known(tx *store.Tx, ch syncapi.Change) bool {
 		if c, err := tx.CollectionAny(ch.ID); err == nil {
 			rev = c.Rev
 		}
+	case model.EntityDav:
+		if o, err := tx.DavAny(ch.ID); err == nil {
+			rev = o.Rev
+		}
 	}
 	return rev == ch.Rev
 }
@@ -237,7 +248,7 @@ func (e *Engine) known(tx *store.Tx, ch syncapi.Change) bool {
 // handle applies one remote state: the object's latest state on the server,
 // from a pull, a snapshot, or a stale/gone push result.
 func (e *Engine) handle(tx *store.Tx, r *Report, entity model.Entity, id string, op model.Op, rev int64, obj json.RawMessage, opID string) error {
-	if entity != model.EntityItem && entity != model.EntityCollection {
+	if entity != model.EntityItem && entity != model.EntityCollection && entity != model.EntityDav {
 		return nil // not stored by this client version
 	}
 	ob, err := tx.OutboxFor(entity, id)
@@ -280,8 +291,11 @@ func (e *Engine) handle(tx *store.Tx, r *Report, entity model.Entity, id string,
 	}
 	r.Merged++
 	localDeleted := ob[len(ob)-1].Op == model.OpDelete
-	if entity == model.EntityItem {
+	switch entity {
+	case model.EntityItem:
 		return e.reconcileItem(tx, r, id, op == model.OpDelete, rev, obj, localDeleted)
+	case model.EntityDav:
+		return e.reconcileDav(tx, r, id, op == model.OpDelete, rev, obj, localDeleted)
 	}
 	return e.reconcileCollection(tx, r, id, op == model.OpDelete, rev, obj, localDeleted)
 }
@@ -301,6 +315,13 @@ func (e *Engine) setBaseFrom(tx *store.Tx, entity model.Entity, id string, op mo
 		}
 		it.Rev, it.Deleted = rev, op == model.OpDelete
 		return tx.SetBase(entity, id, rev, &it)
+	case model.EntityDav:
+		var o model.DavObject
+		if err := json.Unmarshal(src, &o); err != nil {
+			return err
+		}
+		o.Rev, o.Deleted = rev, op == model.OpDelete
+		return tx.SetBase(entity, id, rev, &o)
 	default:
 		var c model.Collection
 		if err := json.Unmarshal(src, &c); err != nil {
@@ -321,7 +342,11 @@ func (e *Engine) applyRemote(tx *store.Tx, r *Report, entity model.Entity, id st
 			if err != nil {
 				return err
 			}
-			if n > 0 {
+			nd, err := tx.LiveDavIn(id)
+			if err != nil {
+				return err
+			}
+			if n+nd > 0 {
 				c, err := tx.CollectionAny(id)
 				if err != nil {
 					return fmt.Errorf("keep notebook %s: %w", id, err)
@@ -341,6 +366,15 @@ func (e *Engine) applyRemote(tx *store.Tx, r *Report, entity model.Entity, id st
 			return err
 		}
 		return tx.ApplyItem(&it)
+	case model.EntityDav:
+		var o model.DavObject
+		if err := json.Unmarshal(obj, &o); err != nil {
+			return err
+		}
+		if err := e.undeleteForRemote(tx, r, o.CollectionID); err != nil {
+			return err
+		}
+		return tx.ApplyDav(&o)
 	default:
 		var c model.Collection
 		if err := json.Unmarshal(obj, &c); err != nil {
@@ -362,7 +396,7 @@ func (e *Engine) keepCollection(tx *store.Tx, r *Report, c *model.Collection, re
 		return err
 	}
 	c.Deleted, c.Rev, c.Updated = false, rev, e.now()
-	r.notice("notebook %q was deleted on another device, but this device still has items in it: kept it", c.Slug)
+	r.notice("%s %q was deleted on another device, but this device still has entries in it: kept it", kindName(c.Kind), c.Slug)
 	return tx.PutCollection(c)
 }
 
@@ -389,7 +423,7 @@ func (e *Engine) undeleteForRemote(tx *store.Tx, r *Report, id string) error {
 		c = base
 	}
 	c.Deleted = false
-	r.notice("notebook %q was deleted here but has new items from another device: kept it", c.Slug)
+	r.notice("%s %q was deleted here but has new entries from another device: kept it", kindName(c.Kind), c.Slug)
 	return tx.ApplyCollection(c)
 }
 
@@ -521,8 +555,8 @@ func (e *Engine) result(tx *store.Tx, r *Report, o store.OutboxEntry, res syncap
 		r.Pushed++
 		return false, e.handle(tx, r, o.Entity, o.EntityID, o.Op, res.Rev, nil, o.OpID)
 	case syncapi.Stale:
-		if o.Entity == model.EntityItem {
-			// The server's version may be in a notebook created elsewhere
+		if o.Entity == model.EntityItem || o.Entity == model.EntityDav {
+			// The server's version may be in a collection created elsewhere
 			// since our last pull: then merge after the next pull, which
 			// brings both.
 			var cur struct {
@@ -566,7 +600,7 @@ func (e *Engine) rejected(tx *store.Tx, r *Report, o store.OutboxEntry, res sync
 			return false, err
 		}
 		base.Deleted = false
-		r.notice("notebook %q has items on another device, so it was not deleted", base.Slug)
+		r.notice("%s %q has entries on another device, so it was not deleted", kindName(base.Kind), base.Slug)
 		return true, tx.ApplyCollection(base)
 	case syncapi.CodeSlugTaken:
 		c, err := tx.CollectionAny(o.EntityID)
@@ -590,7 +624,7 @@ func (e *Engine) rejected(tx *store.Tx, r *Report, o store.OutboxEntry, res sync
 				break
 			}
 		}
-		r.notice("notebook slug %q is taken on the server; renamed this one to %q", old, c.Slug)
+		r.notice("%s slug %q is taken on the server; renamed this one to %q", kindName(c.Kind), old, c.Slug)
 		return false, tx.PutCollection(c)
 	}
 	r.Rejected++
@@ -601,3 +635,11 @@ func (e *Engine) rejected(tx *store.Tx, r *Report, o store.OutboxEntry, res sync
 // SyncTimeout is the deadline of the automatic sync after a CLI write
 // command (section 8, "When clients sync").
 const SyncTimeout = 2 * time.Second
+
+// kindName names a collection kind in notices.
+func kindName(k model.CollectionKind) string {
+	if k == model.KindAddressbook {
+		return "address book"
+	}
+	return string(k)
+}

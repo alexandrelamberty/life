@@ -18,6 +18,9 @@ const (
 	StateLastSync    = "last_sync_at"
 	StateLastError   = "last_error"
 	StateLastErrorAt = "last_error_at"
+	// StateDavSynced is "1" once a snapshot brought calendars and contacts:
+	// a client from before M4 resyncs once to receive them (decision 0025).
+	StateDavSynced = "dav_synced"
 )
 
 // SyncState returns a sync_state value ("" when unset).

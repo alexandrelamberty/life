@@ -42,6 +42,23 @@ func requireConverged(t *testing.T, s *Server, clients ...*Client) {
 				t.Errorf("%s: extra item %s (%q, rev %d)", c.Name, id, g.DisplayTitle(), g.Rev)
 			}
 		}
+		for id, w := range want.Dav {
+			g, ok := got.Dav[id]
+			if !ok {
+				t.Errorf("%s: DAV object %s (%s) missing", c.Name, id, w.Href)
+				continue
+			}
+			if !reflect.DeepEqual(g, w) {
+				gj, _ := json.Marshal(g)
+				wj, _ := json.Marshal(w)
+				t.Errorf("%s: DAV object %s differs:\n got  %s\n want %s", c.Name, id, gj, wj)
+			}
+		}
+		for id, g := range got.Dav {
+			if _, ok := want.Dav[id]; !ok {
+				t.Errorf("%s: extra DAV object %s (%s, rev %d)", c.Name, id, g.Href, g.Rev)
+			}
+		}
 		if len(got.Collections) != len(want.Collections) {
 			t.Errorf("%s: %d collections, server has %d", c.Name, len(got.Collections), len(want.Collections))
 		}

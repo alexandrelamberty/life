@@ -203,18 +203,27 @@ func (db *DB) DavChanges(ctx context.Context, collectionID string, since int64) 
 	return objs, rev, err
 }
 
-// PutDavObject stores a resource at o.Href in collection o.CollectionID from
-// o.Raw, applying the write rules of section 7: the object must parse, hold
-// one UID that no other resource of the collection uses, and a component
-// the collection takes. Raw is stored byte for byte; the ETag and the index
-// columns are derived from it. ID and Created are kept when the href already
-// holds a resource (or its tombstone). Server only in M3: client writes and
-// their outbox rows come with M4 (decision 0022).
+// PutDavObject stores a resource from o.Raw in collection o.CollectionID,
+// applying the write rules of section 7: the object must parse, hold one UID
+// that no other live resource of the collection uses, and a component the
+// collection takes. Raw is stored byte for byte; the ETag and the index
+// columns are derived from it. Updated is kept when set (a push, a client
+// write), else it is now.
+//
+// Without an ID (a DAV PUT, the importer) the resource is the one at o.Href:
+// its ID and Created are kept when the href already holds one (or its
+// tombstone). With an ID (a push, or a client's own write) the resource is
+// that object, wherever it was; o.Href must not be held by another live
+// resource.
+//
+// On the server the change is logged and gets a new rev. On a client the
+// object keeps its Rev (the base the change was made on) and an outbox row is
+// written (decision 0025).
 func (t *Tx) PutDavObject(o *model.DavObject) error {
-	if err := t.mustBeServer("PutDavObject"); err != nil {
-		return err
-	}
 	c, err := t.Collection(o.CollectionID)
+	if errors.Is(err, ErrNotFound) {
+		return &model.ValidationError{Field: "collection_id", Msg: fmt.Sprintf("no calendar or address book %s", o.CollectionID)}
+	}
 	if err != nil {
 		return err
 	}
@@ -234,14 +243,36 @@ func (t *Tx) PutDavObject(o *model.DavObject) error {
 	parsed.Index(o)
 	o.ETag = ical.ETag([]byte(o.Raw))
 
-	existing, err := getDav(t.ctx, t.q(), `collection_id = ? AND href = ?`, c.ID, o.Href)
-	switch {
-	case errors.Is(err, ErrNotFound):
-		o.ID, o.Created = model.NewID(), model.Now()
-	case err != nil:
+	atHref, err := getDav(t.ctx, t.q(), `collection_id = ? AND href = ?`, c.ID, o.Href)
+	if err != nil && !errors.Is(err, ErrNotFound) {
 		return err
-	default:
-		o.ID, o.Created = existing.ID, existing.Created
+	}
+	if o.ID == "" {
+		if atHref != nil {
+			o.ID, o.Created = atHref.ID, atHref.Created
+		} else {
+			o.ID, o.Created = model.NewID(), model.Now()
+		}
+	} else {
+		cur, err := getDav(t.ctx, t.q(), `id = ?`, o.ID)
+		switch {
+		case errors.Is(err, ErrNotFound):
+			if o.Created.IsZero() {
+				o.Created = model.Now()
+			}
+		case err != nil:
+			return err
+		default:
+			o.Created = cur.Created
+		}
+		if atHref != nil && atHref.ID != o.ID {
+			if !atHref.Deleted {
+				return &HrefTakenError{Href: o.Href}
+			}
+			if err := t.releaseDav(atHref); err != nil {
+				return err
+			}
+		}
 	}
 	holder, err := getDav(t.ctx, t.q(), `collection_id = ? AND uid = ? AND id != ?`, c.ID, o.UID, o.ID)
 	switch {
@@ -260,14 +291,94 @@ func (t *Tx) PutDavObject(o *model.DavObject) error {
 	if err := o.Validate(); err != nil {
 		return err
 	}
-	o.Updated, o.Deleted = model.Now(), false
-	if o.Rev, err = t.logChange(model.EntityDav, o.ID, c.ID, model.OpPut); err != nil {
-		return err
+	if o.Updated.IsZero() {
+		o.Updated = model.Now() // a DAV PUT; a pushed object keeps its own
+	}
+	o.Deleted = false
+	if t.role == RoleServer {
+		if o.Rev, err = t.logChange(model.EntityDav, o.ID, c.ID, model.OpPut); err != nil {
+			return err
+		}
 	}
 	if err := t.writeDav(o); err != nil {
 		return err
 	}
-	return t.indexDav(o, parsed)
+	if err := t.indexDav(o, parsed); err != nil {
+		return err
+	}
+	if t.role == RoleServer {
+		return nil
+	}
+	return t.enqueue(model.EntityDav, o.ID, model.OpPut, o.Rev, o)
+}
+
+// HrefTakenError: another live resource of the collection has the href.
+type HrefTakenError struct{ Href string }
+
+func (e *HrefTakenError) Error() string { return fmt.Sprintf("%v (href %s)", ErrUIDConflict, e.Href) }
+func (e *HrefTakenError) Unwrap() error { return ErrUIDConflict }
+
+// releaseDav moves a resource out of the way of another one with the same
+// href or UID: its href and UID get the suffix "~<id>". It writes no log
+// row: it is used for tombstones, and on clients for rows whose own remote
+// change follows.
+func (t *Tx) releaseDav(o *model.DavObject) error {
+	return t.exec(`UPDATE dav_objects SET href = ?, uid = ? WHERE id = ?`, o.Href+"~"+o.ID, o.UID+"~"+o.ID, o.ID)
+}
+
+// DavByID returns a live resource by ID.
+func (t *Tx) DavByID(id string) (*model.DavObject, error) {
+	return getDav(t.ctx, t.q(), `id = ? AND deleted = 0`, id)
+}
+
+// DavByID returns a live resource by ID.
+func (db *DB) DavByID(ctx context.Context, id string) (*model.DavObject, error) {
+	return getDav(ctx, db, `id = ? AND deleted = 0`, id)
+}
+
+// DavAny returns a resource by ID, tombstones included.
+func (t *Tx) DavAny(id string) (*model.DavObject, error) { return getDav(t.ctx, t.q(), `id = ?`, id) }
+
+// DavAny returns a resource by ID, tombstones included.
+func (db *DB) DavAny(ctx context.Context, id string) (*model.DavObject, error) {
+	return getDav(ctx, db, `id = ?`, id)
+}
+
+// ApplyDav writes a resource received from the server (live or tombstone)
+// and stores it as the base. It writes no outbox row and trusts the server's
+// index columns; the object is parsed only for its search entry and links.
+// Another local resource holding its href or UID (a tombstone, or a local
+// object whose own change follows) moves out of the way.
+func (t *Tx) ApplyDav(o *model.DavObject) error {
+	if err := t.mustBeClient("ApplyDav"); err != nil {
+		return err
+	}
+	others, err := listDav(t.ctx, t.q(), `collection_id = ? AND (href = ? OR uid = ?) AND id != ?`, o.CollectionID, o.Href, o.UID, o.ID)
+	if err != nil {
+		return err
+	}
+	for _, other := range others {
+		if err := t.releaseDav(other); err != nil {
+			return err
+		}
+	}
+	if err := t.writeDav(o); err != nil {
+		return fmt.Errorf("store: apply dav object %s: %w", o.ID, err)
+	}
+	if o.Deleted {
+		if err := t.unindex(o.ID); err != nil {
+			return err
+		}
+	} else {
+		parsed, perr := ical.Parse([]byte(o.Raw), hrefUID(o.Href))
+		if perr != nil {
+			parsed = nil
+		}
+		if err := t.indexDav(o, parsed); err != nil {
+			return err
+		}
+	}
+	return t.SetBase(model.EntityDav, o.ID, o.Rev, o)
 }
 
 // hrefUID is the UID a vCard 3.0 without one gets: its resource name
@@ -314,7 +425,7 @@ func (t *Tx) writeDav(o *model.DavObject) error {
 	}
 	return t.exec(`INSERT INTO dav_objects(`+davColumns+`)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-		ON CONFLICT(id) DO UPDATE SET href = excluded.href, uid = excluded.uid, component = excluded.component,
+		ON CONFLICT(id) DO UPDATE SET collection_id = excluded.collection_id, href = excluded.href, uid = excluded.uid, component = excluded.component,
 			raw = excluded.raw, etag = excluded.etag, summary = excluded.summary, dtstart_utc = excluded.dtstart_utc,
 			dtend_utc = excluded.dtend_utc, all_day = excluded.all_day, has_rrule = excluded.has_rrule,
 			rrule_until_utc = excluded.rrule_until_utc, due_utc = excluded.due_utc, status = excluded.status,
@@ -335,7 +446,10 @@ func (t *Tx) indexDav(o *model.DavObject, parsed *ical.Object) error {
 	ins := func(dst, kind string) error {
 		return t.exec(`INSERT OR IGNORE INTO links(src_id, dst_ref, kind) VALUES (?, ?, ?)`, o.ID, dst, kind)
 	}
-	body := parsed.Description()
+	body := ""
+	if parsed != nil {
+		body = parsed.Description()
+	}
 	if o.Component == model.CompJournal {
 		for _, l := range doc.WikiLinks(body) {
 			if err := ins(l.String(), LinkWiki); err != nil {
@@ -370,9 +484,6 @@ var davSearchKind = map[model.Component]string{
 
 // DeleteDavObject turns the resource at href into a tombstone.
 func (t *Tx) DeleteDavObject(collectionID, href string) error {
-	if err := t.mustBeServer("DeleteDavObject"); err != nil {
-		return err
-	}
 	o, err := t.DavObject(collectionID, href)
 	if err != nil {
 		return err
@@ -380,15 +491,43 @@ func (t *Tx) DeleteDavObject(collectionID, href string) error {
 	return t.tombstoneDav(o)
 }
 
-func (t *Tx) tombstoneDav(o *model.DavObject) error {
-	rev, err := t.logChange(model.EntityDav, o.ID, o.CollectionID, model.OpDelete)
+// DeleteDav turns the resource with that ID into a tombstone.
+func (t *Tx) DeleteDav(id string) error {
+	o, err := t.DavByID(id)
 	if err != nil {
 		return err
 	}
-	if err := t.exec(`UPDATE dav_objects SET deleted = 1, updated = ?, rev = ? WHERE id = ?`, model.Now(), rev, o.ID); err != nil {
+	return t.tombstoneDav(o)
+}
+
+// tombstoneDav deletes a resource: a changes row and a new rev on the server,
+// an outbox row on a client (where the tombstone keeps its base rev).
+func (t *Tx) tombstoneDav(o *model.DavObject) error {
+	rev := o.Rev
+	if t.role == RoleServer {
+		var err error
+		if rev, err = t.logChange(model.EntityDav, o.ID, o.CollectionID, model.OpDelete); err != nil {
+			return err
+		}
+	}
+	o.Deleted, o.Updated, o.Rev = true, model.Now(), rev
+	if err := t.exec(`UPDATE dav_objects SET deleted = 1, updated = ?, rev = ? WHERE id = ?`, o.Updated, rev, o.ID); err != nil {
 		return err
 	}
-	return t.unindex(o.ID)
+	if err := t.unindex(o.ID); err != nil {
+		return err
+	}
+	if t.role == RoleServer {
+		return nil
+	}
+	return t.enqueue(model.EntityDav, o.ID, model.OpDelete, rev, o)
+}
+
+// LiveDavIn counts the live resources in a collection.
+func (t *Tx) LiveDavIn(collectionID string) (int, error) {
+	var n int
+	err := t.tx.QueryRowContext(t.ctx, `SELECT count(*) FROM dav_objects WHERE collection_id = ? AND deleted = 0`, collectionID).Scan(&n)
+	return n, err
 }
 
 // deleteDavIn tombstones every live resource of a collection, before the

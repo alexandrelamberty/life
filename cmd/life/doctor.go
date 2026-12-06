@@ -69,11 +69,11 @@ func (e *env) doctorCommand() *cobra.Command {
 			switch {
 			case err != nil:
 				add("search index", "fail", err.Error())
-			case s.MissingSearch > 0 || s.SearchRows != s.Items || s.StaleLinks > 0:
-				add("search index", "warn", fmt.Sprintf("%d items, %d indexed, %d missing, %d stale links; run: life doctor --reindex",
-					s.Items, s.SearchRows, s.MissingSearch, s.StaleLinks))
+			case s.MissingSearch > 0 || s.SearchRows != s.Items+s.DavObjects || s.StaleLinks > 0:
+				add("search index", "warn", fmt.Sprintf("%d items, %d calendar and contact objects, %d indexed, %d missing, %d stale links; run: life doctor --reindex",
+					s.Items, s.DavObjects, s.SearchRows, s.MissingSearch, s.StaleLinks))
 			default:
-				add("search index", "ok", fmt.Sprintf("%d items indexed, %d links", s.Items, s.Links))
+				add("search index", "ok", fmt.Sprintf("%d items and %d calendar and contact objects indexed, %d links", s.Items, s.DavObjects, s.Links))
 			}
 
 			editor := strings.Fields(cfg.Editor)

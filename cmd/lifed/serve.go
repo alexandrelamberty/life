@@ -105,7 +105,8 @@ func serve(ctx context.Context, cfg *config.Config, db *store.DB, log *slog.Logg
 func handler(cfg *config.Config, db *store.DB, log *slog.Logger) http.Handler {
 	lim := auth.NewLimiter(10, time.Minute)
 	apiH := api.New(db, api.Options{Version: buildinfo.Version, ItemBodyBytes: int(cfg.Limits.ItemBodyBytes),
-		Log: log, Limiter: lim})
+		DavObjectBytes: int(cfg.Limits.DavObjectBytes),
+		Log:            log, Limiter: lim})
 	davH := dav.New(db, dav.Options{MaxObjectBytes: cfg.Limits.DavObjectBytes, Limiter: lim, Log: log,
 		TraceDir: cfg.DavTraceDir})
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

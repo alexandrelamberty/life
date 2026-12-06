@@ -213,7 +213,7 @@ type Object struct {
 	ID      string
 	Deleted bool
 	OpID    string // op ID of the change that produced this state
-	Value   any    // *model.Item or *model.Collection
+	Value   any    // *model.Item, *model.Collection or *model.DavObject
 }
 
 // MarshalValue returns the object's JSON.
@@ -264,7 +264,8 @@ func (db *DB) Changes(ctx context.Context, since int64, limit int) (objs []Objec
 			return ErrGone
 		}
 		rows, err := tx.QueryContext(ctx, `SELECT 'collection', id, rev FROM collections WHERE rev > ?1
-			UNION ALL SELECT 'item', id, rev FROM items WHERE rev > ?1 ORDER BY 3 LIMIT ?2`, since, limit+1)
+			UNION ALL SELECT 'item', id, rev FROM items WHERE rev > ?1
+			UNION ALL SELECT 'dav', id, rev FROM dav_objects WHERE rev > ?1 ORDER BY 3 LIMIT ?2`, since, limit+1)
 		if err != nil {
 			return err
 		}
@@ -316,6 +317,12 @@ func loadObject(ctx context.Context, tx *sql.Tx, entity model.Entity, id string)
 			return o, err
 		}
 		o.Rev, o.Deleted, o.Value = c.Rev, c.Deleted, c
+	case model.EntityDav:
+		d, err := getDav(ctx, tx, `id = ?`, id)
+		if err != nil {
+			return o, err
+		}
+		o.Rev, o.Deleted, o.Value = d.Rev, d.Deleted, d
 	default:
 		return o, fmt.Errorf("store: unsupported entity %q", entity)
 	}
@@ -329,7 +336,7 @@ func loadObject(ctx context.Context, tx *sql.Tx, entity model.Entity, id string)
 }
 
 // Snapshot calls fn for every object, tombstones included: collections
-// first, then items. It reads one consistent state and returns the cursor
+// first, then items, then DAV objects. It reads one consistent state and returns the cursor
 // that state corresponds to.
 func (db *DB) Snapshot(ctx context.Context, fn func(Object) error) (cursor int64, err error) {
 	if err := db.mustBeServer("Snapshot"); err != nil {
@@ -345,6 +352,7 @@ func (db *DB) Snapshot(ctx context.Context, fn func(Object) error) (cursor int64
 		}{
 			{model.EntityCollection, `SELECT id FROM collections ORDER BY rev`},
 			{model.EntityItem, `SELECT id FROM items ORDER BY rev`},
+			{model.EntityDav, `SELECT id FROM dav_objects ORDER BY rev`},
 		} {
 			rows, err := tx.QueryContext(ctx, q.query)
 			if err != nil {

@@ -7,6 +7,7 @@ package synctest
 import (
 	"context"
 	"errors"
+	"github.com/google/uuid"
 	"math/rand/v2"
 	"net/http"
 	"net/http/httptest"
@@ -14,6 +15,7 @@ import (
 	gosync "sync"
 	"testing"
 
+	"life/core/ical"
 	"life/core/items"
 	"life/core/model"
 	"life/core/store"
@@ -163,6 +165,7 @@ func (c *Client) Edit(t testing.TB, id string, fn func(*model.Item)) {
 type State struct {
 	Collections map[string]model.Collection
 	Items       map[string]model.Item
+	Dav         map[string]model.DavObject // live ones
 }
 
 // Snapshot reads the live and deleted objects of a database. Tombstones are
@@ -171,13 +174,20 @@ type State struct {
 func Snapshot(t testing.TB, db *store.DB) State {
 	t.Helper()
 	ctx := context.Background()
-	st := State{Collections: map[string]model.Collection{}, Items: map[string]model.Item{}}
+	st := State{Collections: map[string]model.Collection{}, Items: map[string]model.Item{}, Dav: map[string]model.DavObject{}}
 	cs, err := db.Collections(ctx, "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, c := range cs {
 		st.Collections[c.ID] = *c
+		objs, err := db.DavObjects(ctx, c.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, o := range objs {
+			st.Dav[o.ID] = *o
+		}
 	}
 	its, err := db.Items(ctx, store.ItemFilter{Archived: store.ArchivedInclude})
 	if err != nil {
@@ -187,4 +197,94 @@ func Snapshot(t testing.TB, db *store.DB) State {
 		st.Items[it.ID] = *it
 	}
 	return st
+}
+
+// Calendar returns the client's live calendar with that slug, creating it
+// (for events and tasks) when missing.
+func (c *Client) Calendar(t testing.TB, slug string) *model.Collection {
+	t.Helper()
+	ctx := context.Background()
+	cal, err := c.DB.CollectionBySlug(ctx, model.KindCalendar, slug)
+	if err == nil {
+		return cal
+	}
+	now := model.Now()
+	cal = &model.Collection{ID: model.NewID(), Kind: model.KindCalendar, Slug: slug, DisplayName: slug,
+		Components: []model.Component{model.CompEvent, model.CompTodo}, Created: now, Updated: now}
+	if err := c.DB.Update(ctx, func(tx *store.Tx) error { return tx.PutCollection(cal) }); err != nil {
+		t.Fatal(err)
+	}
+	return cal
+}
+
+// EventRaw is a minimal event with a summary.
+func EventRaw(uid, summary string) string {
+	return "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//synctest//EN\r\nBEGIN:VEVENT\r\nUID:" + uid +
+		"\r\nDTSTAMP:20240101T000000Z\r\nDTSTART:20240105T100000Z\r\nSUMMARY:" + summary +
+		"\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+}
+
+// NewEvent creates an event in the client's calendar.
+func (c *Client) NewEvent(t testing.TB, cal *model.Collection, summary string) *model.DavObject {
+	t.Helper()
+	uid := uuid.NewString()
+	o := &model.DavObject{ID: model.NewID(), CollectionID: cal.ID, Href: uid + ".ics", Raw: EventRaw(uid, summary), Updated: model.Now()}
+	if err := c.DB.Update(context.Background(), func(tx *store.Tx) error { return tx.PutDavObject(o) }); err != nil {
+		t.Fatal(err)
+	}
+	return o
+}
+
+// EditDav changes the first component of a live DAV object at line level.
+func (c *Client) EditDav(t testing.TB, id string, fn func(n *ical.Node)) {
+	t.Helper()
+	ctx := context.Background()
+	o, err := c.DB.DavByID(ctx, id)
+	if err != nil {
+		t.Fatalf("%s: edit %s: %v", c.Name, id, err)
+	}
+	o.Raw = EditRaw(t, o.Raw, fn)
+	o.Updated = model.Now()
+	if err := c.DB.Update(ctx, func(tx *store.Tx) error { return tx.PutDavObject(o) }); err != nil {
+		t.Fatalf("%s: save %s: %v", c.Name, id, err)
+	}
+}
+
+// EditRaw applies fn to the first component of raw.
+func EditRaw(t testing.TB, raw string, fn func(n *ical.Node)) string {
+	t.Helper()
+	d, err := ical.ParseLines(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := d.Root
+	if cs := n.Children("VEVENT"); len(cs) > 0 {
+		n = cs[0]
+	}
+	fn(n)
+	return d.String()
+}
+
+// DeleteDav deletes a DAV object on the client.
+func (c *Client) DeleteDav(t testing.TB, id string) {
+	t.Helper()
+	if err := c.DB.Update(context.Background(), func(tx *store.Tx) error { return tx.DeleteDav(id) }); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// PhoneEdit is a third-party DAV client changing an object on the server
+// (a PUT on its href).
+func (s *Server) PhoneEdit(t testing.TB, id string, fn func(n *ical.Node)) {
+	t.Helper()
+	err := s.DB.ServerUpdate(context.Background(), func(tx *store.Tx) error {
+		cur, err := tx.DavByID(id)
+		if err != nil {
+			return err
+		}
+		return tx.PutDavObject(&model.DavObject{CollectionID: cur.CollectionID, Href: cur.Href, Raw: EditRaw(t, cur.Raw, fn)})
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 }

@@ -18,7 +18,9 @@ jobs:
         include:
           - { pkg: core/merge, target: FuzzLCSMatch }
           - { pkg: core/merge, target: FuzzText }
+          - { pkg: core/merge, target: FuzzDav }
           - { pkg: core/ical, target: FuzzParse }
+          - { pkg: core/ical, target: FuzzLines }
     steps:
       - uses: https://data.forgejo.org/actions/checkout@v4
       - uses: https://data.forgejo.org/actions/setup-go@v5

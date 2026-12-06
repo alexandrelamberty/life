@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"life/core/ical"
 	"life/core/merge"
 	"life/core/model"
 	"life/core/store"
@@ -98,6 +99,10 @@ func (s *sim) liveItems(c *Client) []*model.Item {
 
 func (s *sim) step() {
 	c := s.clients[s.rng.IntN(len(s.clients))]
+	if s.rng.IntN(100) < 20 {
+		s.davStep(c)
+		return
+	}
 	its := s.liveItems(c)
 	pick := func() *model.Item {
 		if len(its) == 0 {
@@ -234,8 +239,162 @@ func (s *sim) capture(c *Client) map[string]pending {
 	return out
 }
 
+// liveDav returns the live DAV objects of a database in a stable order.
+func liveDav(t *testing.T, db *store.DB) []*model.DavObject {
+	cals, err := db.Collections(ctx, model.KindCalendar)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []*model.DavObject
+	for _, c := range cals {
+		objs, err := db.DavObjects(ctx, c.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out = append(out, objs...)
+	}
+	slices.SortFunc(out, func(a, b *model.DavObject) int { return strings.Compare(a.ID, b.ID) })
+	return out
+}
+
+// davStep is a calendar operation: on the client, or by a phone over /dav/.
+func (s *sim) davStep(c *Client) {
+	objs := liveDav(s.t, c.DB)
+	pick := func() *model.DavObject { return objs[s.rng.IntN(len(objs))] }
+	switch r := s.rng.IntN(100); {
+	case r < 20 || len(objs) == 0:
+		slug := []string{"personal", "work"}[s.rng.IntN(2)]
+		c.NewEvent(s.t, c.Calendar(s.t, slug), s.word())
+	case r < 40:
+		c.EditDav(s.t, pick().ID, setProp("SUMMARY", s.word()+" "+s.word()))
+	case r < 55:
+		c.EditDav(s.t, pick().ID, setProp("LOCATION", s.word()))
+	case r < 65:
+		w := s.word()
+		c.EditDav(s.t, pick().ID, func(n *ical.Node) {
+			lines := []ical.Line{}
+			for _, l := range n.Props("CATEGORIES") {
+				if l.Value != w {
+					lines = append(lines, *l)
+				}
+			}
+			if len(lines) == len(n.Props("CATEGORIES")) {
+				lines = append(lines, ical.NewLine("CATEGORIES", "", w))
+			}
+			n.SetProps("CATEGORIES", lines)
+		})
+	case r < 75:
+		c.DeleteDav(s.t, pick().ID)
+	case r < 95:
+		srv := liveDav(s.t, s.srv.DB)
+		if len(srv) == 0 {
+			return
+		}
+		key := []string{"SUMMARY", "DESCRIPTION"}[s.rng.IntN(2)]
+		s.srv.PhoneEdit(s.t, srv[s.rng.IntN(len(srv))].ID, setProp(key, "phone "+s.word()))
+	default:
+		cals, _ := c.DB.Collections(ctx, model.KindCalendar)
+		if len(cals) == 0 {
+			return
+		}
+		cal := cals[s.rng.IntN(len(cals))]
+		err := c.DB.Update(ctx, func(tx *store.Tx) error { return tx.DeleteCollection(cal.ID, model.Now()) })
+		if err != nil && !errors.Is(err, store.ErrNotEmpty) {
+			s.t.Fatal(err)
+		}
+	}
+}
+
+// davPending is a local DAV change waiting in the outbox, with its base.
+type davPending struct {
+	local, base string // raw
+	opID        string
+}
+
+func (s *sim) captureDav(c *Client) map[string]davPending {
+	ob, err := c.DB.Outbox(ctx)
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	out := map[string]davPending{}
+	for _, o := range ob {
+		if o.Entity != model.EntityDav {
+			continue
+		}
+		if o.Op == model.OpDelete {
+			delete(out, o.EntityID)
+			continue
+		}
+		var d model.DavObject
+		if err := json.Unmarshal([]byte(o.Payload), &d); err != nil {
+			s.t.Fatal(err)
+		}
+		p := davPending{local: d.Raw, opID: o.OpID}
+		if prev, ok := out[o.EntityID]; ok {
+			p.base = prev.local
+		} else {
+			var snap string
+			if err := c.DB.QueryRow(`SELECT snapshot FROM bases WHERE entity = 'dav' AND entity_id = ?`, o.EntityID).Scan(&snap); err == nil {
+				var b model.DavObject
+				if json.Unmarshal([]byte(snap), &b) == nil && !b.Deleted {
+					p.base = b.Raw
+				}
+			}
+		}
+		out[o.EntityID] = p
+	}
+	return out
+}
+
+// checkDav verifies that no pending DAV edit was lost: unless the server
+// stored it, the object is live and every property this device changed has
+// its local value, or a conflict is recorded for the object.
+func (s *sim) checkDav(c *Client, before map[string]davPending, srvRev int64) {
+	conflicts, err := c.DB.Conflicts(ctx, true)
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	for id, p := range before {
+		s.checked++
+		var stored int
+		if err := s.srv.DB.QueryRow(`SELECT count(*) FROM changes WHERE entity_id = ? AND (op_id = ? OR (device_id = ? AND rev > ?))`,
+			id, p.opID, c.Engine.DeviceID, srvRev).Scan(&stored); err != nil {
+			s.t.Fatal(err)
+		}
+		if stored > 0 {
+			continue
+		}
+		got, err := c.DB.DavByID(ctx, id)
+		if err != nil {
+			s.t.Fatalf("%s: DAV object %s with a pending edit is gone after sync: %v", c.Name, id, err)
+		}
+		recorded := slices.ContainsFunc(conflicts, func(cf store.Conflict) bool { return cf.EntityID == id })
+		for _, key := range []string{"SUMMARY", "LOCATION"} {
+			lv, bv, gv := rawProp(p.local, key), rawProp(p.base, key), rawProp(got.Raw, key)
+			if p.base != "" && lv != bv && gv != lv && !recorded {
+				s.t.Fatalf("%s: DAV object %s: local %s %q lost (now %q, base %q)", c.Name, id, key, lv, gv, bv)
+			}
+		}
+	}
+}
+
+func rawProp(raw, key string) string {
+	d, err := ical.ParseLines(raw)
+	if err != nil {
+		return ""
+	}
+	for _, n := range d.Root.Children("VEVENT") {
+		if p := n.Prop(key); p != nil {
+			return p.Value
+		}
+	}
+	return ""
+}
+
 func (s *sim) sync(c *Client) {
 	before := s.capture(c)
+	beforeDav := s.captureDav(c)
+	defer func(srvRev int64) { s.checkDav(c, beforeDav, srvRev) }(s.maxRev())
 	srvRev, _ := s.srv.DB.MaxRev(ctx)
 	r, err := c.Engine.Sync(ctx, false)
 	s.lastReport, s.lastErr = r, err
@@ -333,10 +492,11 @@ func (s *sim) settle() {
 	for round := 0; round < 10; round++ {
 		moved := false
 		for _, c := range s.clients {
-			before := s.capture(c)
+			before, beforeDav := s.capture(c), s.captureDav(c)
 			srvRev, _ := s.srv.DB.MaxRev(ctx)
 			r := c.Sync(s.t)
 			s.checkEdits(c, before, srvRev)
+			s.checkDav(c, beforeDav, srvRev)
 			if r.Pulled > 0 || r.Pushed > 0 || r.Merged > 0 {
 				moved = true
 			}
@@ -366,4 +526,9 @@ func addedLinesKept(base, local, got string) bool {
 		}
 	}
 	return true
+}
+
+func (s *sim) maxRev() int64 {
+	r, _ := s.srv.DB.MaxRev(ctx)
+	return r
 }

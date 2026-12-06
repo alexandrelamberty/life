@@ -23,9 +23,10 @@ import (
 
 // Options configure a Server.
 type Options struct {
-	Version       string       // reported by /health
-	ItemBodyBytes int          // limit per item body (lifed.toml limits.item_body_bytes)
-	Log           *slog.Logger // nil = discard
+	Version        string       // reported by /health
+	ItemBodyBytes  int          // limit per item body (lifed.toml limits.item_body_bytes)
+	DavObjectBytes int          // limit per DAV object (limits.dav_object_bytes); 0 = model.MaxDavObjectSize
+	Log            *slog.Logger // nil = discard
 	// Limiter counts failed authentications per IP; share it with /dav so
 	// both count together. nil = a new one (10 per minute).
 	Limiter *auth.Limiter
@@ -47,6 +48,9 @@ const maxPushBytes = 64 << 20
 func New(db *store.DB, opts Options) *Server {
 	if opts.ItemBodyBytes <= 0 {
 		opts.ItemBodyBytes = model.MaxBodySize
+	}
+	if opts.DavObjectBytes <= 0 || opts.DavObjectBytes > model.MaxDavObjectSize {
+		opts.DavObjectBytes = model.MaxDavObjectSize
 	}
 	log := opts.Log
 	if log == nil {

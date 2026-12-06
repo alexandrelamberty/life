@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"life/core/doc"
+	"life/core/ical"
 	"life/core/model"
 )
 
@@ -49,8 +50,8 @@ func (t *Tx) unindex(id string) error {
 	return err
 }
 
-// Reindex rebuilds the links table and the search index from the items
-// (`life doctor --reindex`). It is derived data, so it writes no outbox rows.
+// Reindex rebuilds the links table and the search index from the items and
+// DAV objects (`life doctor --reindex`). It is derived data, so it writes no outbox rows.
 func (db *DB) Reindex(ctx context.Context) error {
 	return db.Update(ctx, func(t *Tx) error {
 		if _, err := t.tx.ExecContext(ctx, `DELETE FROM links`); err != nil {
@@ -68,14 +69,27 @@ func (db *DB) Reindex(ctx context.Context) error {
 				return err
 			}
 		}
+		objs, err := listDav(ctx, t.tx, `deleted = 0`)
+		if err != nil {
+			return err
+		}
+		for _, o := range objs {
+			parsed, perr := ical.Parse([]byte(o.Raw), hrefUID(o.Href))
+			if perr != nil {
+				parsed = nil
+			}
+			if err := t.indexDav(o, parsed); err != nil {
+				return err
+			}
+		}
 		return nil
 	})
 }
 
-// IndexStats counts live items, search entries and link rows, so `life
+// IndexStats counts live items and DAV objects, search entries and link rows, so `life
 // doctor` can spot a stale index.
 type IndexStats struct {
-	Items, SearchRows, MissingSearch, Links, StaleLinks int
+	Items, DavObjects, SearchRows, MissingSearch, Links, StaleLinks int
 }
 
 // CheckIndex compares the derived tables with the items.
@@ -83,12 +97,14 @@ func (db *DB) CheckIndex(ctx context.Context) (IndexStats, error) {
 	var s IndexStats
 	err := db.QueryRowContext(ctx, `SELECT
 		(SELECT count(*) FROM items WHERE deleted = 0),
+		(SELECT count(*) FROM dav_objects WHERE deleted = 0),
 		(SELECT count(*) FROM search_fts),
-		(SELECT count(*) FROM items WHERE deleted = 0 AND id NOT IN (SELECT ref FROM search_fts)),
+		(SELECT count(*) FROM items WHERE deleted = 0 AND id NOT IN (SELECT ref FROM search_fts)) +
+		(SELECT count(*) FROM dav_objects WHERE deleted = 0 AND id NOT IN (SELECT ref FROM search_fts)),
 		(SELECT count(*) FROM links),
 		(SELECT count(*) FROM links WHERE src_id NOT IN (SELECT id FROM items WHERE deleted = 0)
 			AND src_id NOT IN (SELECT id FROM dav_objects WHERE deleted = 0))`).
-		Scan(&s.Items, &s.SearchRows, &s.MissingSearch, &s.Links, &s.StaleLinks)
+		Scan(&s.Items, &s.DavObjects, &s.SearchRows, &s.MissingSearch, &s.Links, &s.StaleLinks)
 	return s, err
 }
 

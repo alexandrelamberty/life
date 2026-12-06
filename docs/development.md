@@ -33,9 +33,11 @@ core/            shared library for every client and the server (no HTTP, no UI)
   editflow/      edit buffers, running the editor, recover (decision 0011)
   search/        query syntax and FTS5 search
   exportfmt/     export archive, import, git commit of an export
-  merge/         pure 3-way merge: fields, sets, diff3, delete versus edit, conflict copies
+  merge/         pure 3-way merge: fields, sets, diff3, delete versus edit, conflict copies,
+                 iCalendar/vCard property merge (dav.go)
   ical/          iCalendar/vCard parsing and checks, time zones, recurrence expansion,
-                 calendar-query and addressbook-query filters, index extraction
+                 calendar-query and addressbook-query filters, index extraction;
+                 lines.go is the only code that writes iCalendar/vCard text
   sync/          client sync engine, HTTP transport, sync lock, keyring tokens
   syncapi/       wire types of /api/v1, shared by server and client
   config/        client paths and config.toml
@@ -73,13 +75,19 @@ section 4.
   there they insert the `changes` row first and give the object its new `rev`.
   `Tx.SetOrigin` records the device and op ID.
 - State received from the server is written with `Tx.ApplyItem`,
-  `ApplyCollection` and `ApplyDelete`: no outbox row, and the object becomes the
-  base for later merges. Only `core/sync` calls them.
-- DAV objects are written only on the server, with `Tx.PutDavObject` and
-  `Tx.DeleteDavObject` inside `ServerUpdate`. They parse the raw text with
-  `core/ical`, store it unchanged, and rebuild the index columns, search
-  entry and links. `Tx.Savepoint` lets a caller undo one write and keep the
-  transaction (the importer does this per object).
+  `ApplyCollection`, `ApplyDav` and `ApplyDelete`: no outbox row, and the
+  object becomes the base for later merges. Only `core/sync` calls them.
+- DAV objects are written with `Tx.PutDavObject` and `Tx.DeleteDav` (or
+  `DeleteDavObject` by href), on both roles: on the server with a `changes`
+  row, on a client with an outbox row (decision 0025). Without an ID,
+  `PutDavObject` writes the resource at the href (DAV `PUT`, the importer);
+  with one, that object. They parse the raw text with `core/ical`, store it
+  unchanged, and rebuild the index columns, search entry and links.
+  `Tx.Savepoint` lets a caller undo one write and keep the transaction (the
+  importer does this per object).
+- To change an iCalendar or vCard object, edit its content lines with
+  `ical.ParseLines` and `Node.Set`/`SetProps`: untouched lines keep their
+  bytes. Never re-encode an object with `go-ical` or `go-vcard` (D2).
 - Merge rules live in `core/merge` as pure functions; `core/sync` and
   `core/editflow` decide what to write.
 - Business rules (default notebook, ref resolution, `set`, convert, promote) live
@@ -154,15 +162,16 @@ To inspect a database, use any SQLite shell, for example
   each rule of spec sections 8 and 9; `cmd/life/sync_test.go` covers the CLI
   against a TLS test server.
 - The sync simulation (`TestSimulation`) has clients make random edits and
-  sync at random moments. After every sync it checks that no pending local edit
+  sync at random moments; a fifth of the operations are on events (by the
+  clients, and by a phone writing over `/dav/`). After every sync it checks that no pending local edit
   was lost (stored on the server, merged, recorded as a conflict, or in a
   conflict copy), and at the end that all clients match the server. Each run
   uses a new seed and logs it; replay a failure with `LIFE_SIM_SEED=<seed>`.
   Sizes: 5 × 300 operations by default, 5 × 60 under `-race`,
   5 × 10,000 with `LIFE_SIM_FULL=1` (`task sim`, nightly CI).
-- The merge code has fuzz tests (`FuzzLCSMatch`, `FuzzText`) and a rapid
-  property test that checks no local change is lost. Run fuzzing with
-  `task fuzz` (also runs `FuzzParse`); a failing input is saved in the
+- The merge code has fuzz tests (`FuzzLCSMatch`, `FuzzText`, `FuzzDav`) and
+  rapid property tests that check no local change is lost. Run fuzzing with
+  `task fuzz` (also runs `FuzzParse` and `FuzzLines`); a failing input is saved in the
   package's `testdata/fuzz/`, and
   committing it makes it a regular test case.
 - `core/ical` has the recurrence table (`recur_test.go`), whose expected

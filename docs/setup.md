@@ -227,8 +227,8 @@ incremental sync. Not supported: server-side expansion of recurrences
 (`expand`; clients get the full object), and time ranges on alarms
 ([decision 0022](decisions/0022-dav-in-m3.md)).
 
-Calendars and contacts do not reach `life` yet: `/api/sync` carries them from
-M4 on.
+`life sync` also brings these calendars, task lists, journals and address
+books to the device and sends its changes back (see *Sync* below).
 
 ### Import from Radicale
 
@@ -606,7 +606,7 @@ into it.
 | `life sync [--full] [--json]` | Sync now. `--full` reloads the whole server state (local changes are kept) |
 | `life sync status [--json]` | Server, device, last sync, last error, waiting and rejected changes, open conflicts |
 | `life conflicts [--all] [--json]` | Field conflicts and conflict copies (also `life conflicts list`) |
-| `life conflicts show <id>` | The value that was kept and the one that was replaced, per field |
+| `life conflicts show <id>` | The value that was kept and the one that was replaced, per field; for an event, task, journal entry or contact, the properties both devices changed and this device's whole version |
 | `life conflicts resolve <id>` | Mark a field conflict handled |
 | `life logout` | Forget the server and token. Local data and waiting changes stay |
 
@@ -631,3 +631,7 @@ edit the item.
 
 `life doctor` checks that the server answers, that it accepts this device's
 token, and that the two clocks agree.
+- Events, tasks, journal entries and contacts merge property by property (the
+  title, the location, each attendee, each e-mail address…). When both devices
+  changed the same property, the version the server got first wins and the
+  other device's whole entry is recorded in `life conflicts`.

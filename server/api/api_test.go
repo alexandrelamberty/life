@@ -277,8 +277,6 @@ func TestPushRejects(t *testing.T) {
 	big := note(nb.ID, "big")
 	big.Body = strings.Repeat("x", 1001)
 	dup := notebook("inbox")
-	cal := notebook("cal")
-	cal.Kind, cal.Components = model.KindCalendar, []model.Component{"VEVENT"}
 	mismatch := putOp(model.EntityItem, model.NewID(), 0, note(nb.ID, "y"))
 	badOp := putOp(model.EntityItem, it.ID, 0, it)
 	badOp.OpID = "nope"
@@ -294,8 +292,7 @@ func TestPushRejects(t *testing.T) {
 		{"bad op id", badOp, syncapi.CodeInvalid},
 		{"slug taken", putOp(model.EntityCollection, dup.ID, 0, dup), syncapi.CodeSlugTaken},
 		{"notebook not empty", delOp(model.EntityCollection, nb.ID, 1, nb), syncapi.CodeNotEmpty},
-		{"calendar", putOp(model.EntityCollection, cal.ID, 0, cal), syncapi.CodeEntity},
-		{"dav object", putOp(model.EntityDav, model.NewID(), 0, map[string]string{}), syncapi.CodeEntity},
+		{"unknown entity", putOp("attachment", model.NewID(), 0, map[string]string{}), syncapi.CodeEntity},
 	}
 	for _, c := range cases {
 		r := e.push(c.op)[0]
@@ -315,6 +312,93 @@ func TestPushRejects(t *testing.T) {
 	e.push(putOp(model.EntityCollection, nb2.ID, 0, nb2))
 	if r := e.push(op)[0]; r.Status != syncapi.Applied {
 		t.Errorf("retry: %+v", r)
+	}
+}
+
+func calendar(slug string, comps ...model.Component) *model.Collection {
+	return &model.Collection{ID: model.NewID(), Kind: model.KindCalendar, Slug: slug, DisplayName: slug,
+		Components: comps, Created: ts(0), Updated: ts(0)}
+}
+
+func event(coll, uid, summary string) *model.DavObject {
+	raw := "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//t//EN\r\nBEGIN:VEVENT\r\nUID:" + uid +
+		"\r\nDTSTAMP:20240101T000000Z\r\nDTSTART:20240101T100000Z\r\nSUMMARY:" + summary + "\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+	return &model.DavObject{ID: model.NewID(), CollectionID: coll, Href: uid + ".ics", Raw: raw}
+}
+
+func davPut(o *model.DavObject) syncapi.PushOp { return putOp(model.EntityDav, o.ID, 0, o) }
+
+// DAV objects and calendars go through push like items (decision 0025).
+func TestPushDav(t *testing.T) {
+	e := newEnv(t)
+	cal := calendar("work", model.CompEvent)
+	ev := event(cal.ID, "u1", "Dentist")
+	r := e.push(putOp(model.EntityCollection, cal.ID, 0, cal), putOp(model.EntityDav, ev.ID, 0, ev))
+	if r[0].Status != syncapi.Applied || r[1].Status != syncapi.Applied {
+		t.Fatalf("create: %+v", r)
+	}
+	stored, err := e.db.DavObject(ctx, cal.ID, "u1.ics")
+	if err != nil || stored.Raw != ev.Raw || stored.Rev != r[1].Rev || stored.ID != ev.ID {
+		t.Fatalf("stored %+v %v", stored, err)
+	}
+
+	// Stale: the object changed since base_rev; the answer carries it.
+	edit := event(cal.ID, "u1", "Doctor")
+	edit.ID = ev.ID
+	if r := e.push(putOp(model.EntityDav, ev.ID, r[1].Rev, edit))[0]; r.Status != syncapi.Applied {
+		t.Fatalf("edit: %+v", r)
+	}
+	res := e.push(putOp(model.EntityDav, ev.ID, 2, ev))[0]
+	var cur model.DavObject
+	if res.Status != syncapi.Stale || json.Unmarshal(res.Object, &cur) != nil || cur.Raw != edit.Raw {
+		t.Fatalf("stale: %+v", res)
+	}
+
+	cases := []struct {
+		name string
+		op   syncapi.PushOp
+		code string
+	}{
+		{"UID taken", davPut(func() *model.DavObject {
+			o := event(cal.ID, "u1", "other")
+			o.Href = "other.ics"
+			return o
+		}()), syncapi.CodeUIDTaken},
+		{"component", davPut(func() *model.DavObject {
+			o := event(cal.ID, "t1", "x")
+			o.Raw = strings.ReplaceAll(o.Raw, "VEVENT", "VTODO")
+			return o
+		}()), syncapi.CodeComponent},
+		{"unknown calendar", davPut(event(model.NewID(), "u2", "x")), syncapi.CodeCollection},
+		{"invalid iCalendar", davPut(func() *model.DavObject {
+			o := event(cal.ID, "u3", "x")
+			o.Raw = "BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n"
+			return o
+		}()), syncapi.CodeInvalid},
+		{"calendar not empty", delOp(model.EntityCollection, cal.ID, 1, cal), syncapi.CodeNotEmpty},
+		{"kind change", putOp(model.EntityCollection, cal.ID, 1, func() *model.Collection {
+			c := *cal
+			c.Kind, c.Components = model.KindNotebook, nil
+			return &c
+		}()), syncapi.CodeInvalid},
+	}
+	for _, c := range cases {
+		if r := e.push(c.op)[0]; r.Status != syncapi.Rejected || r.Code != c.code {
+			t.Errorf("%s: %+v, want rejected %s", c.name, r, c.code)
+		}
+	}
+
+	// Delete, then the calendar can go.
+	after, _ := e.db.DavObject(ctx, cal.ID, "u1.ics")
+	if r := e.push(delOp(model.EntityDav, ev.ID, after.Rev, after))[0]; r.Status != syncapi.Applied {
+		t.Fatalf("delete: %+v", r)
+	}
+	if r := e.push(delOp(model.EntityCollection, cal.ID, 1, cal))[0]; r.Status != syncapi.Applied {
+		t.Fatalf("delete calendar: %+v", r)
+	}
+	// Writing into the deleted calendar is refused.
+	if r := e.push(davPut(event(cal.ID, "u9", "x")))[0]; r.Code != syncapi.CodeCollection {
+		t.Errorf("into deleted calendar: %+v", r)
 	}
 }
 

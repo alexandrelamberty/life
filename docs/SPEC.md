@@ -348,7 +348,7 @@ CREATE TABLE outbox (
   entity     TEXT NOT NULL, entity_id TEXT NOT NULL,
   op         TEXT NOT NULL,            -- 'put' | 'delete'
   base_rev   INTEGER NOT NULL,         -- rev this change was made on top of
-  payload    TEXT NOT NULL,            -- full object JSON (items) or raw (DAV)
+  payload    TEXT NOT NULL,            -- full object JSON; for DAV objects with raw, href and collection (decision 0025)
   created    TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, last_error TEXT,
   rejected   INTEGER NOT NULL DEFAULT 0 -- rejected as invalid; not resent until the object changes (migration 0003)
 );
@@ -360,7 +360,7 @@ CREATE TABLE bases (                   -- last server version seen, for 3-way me
 
 CREATE TABLE sync_state (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 -- keys: server_url, device_id, device_name, cursor, server_epoch, schema_version, last_sync_at,
---       last_error, last_error_at
+--       last_error, last_error_at, dav_synced ("1" once a snapshot brought DAV objects; decision 0025)
 -- schema_version is the item schema (model.SchemaVersion), not the DB schema (PRAGMA user_version)
 ```
 
@@ -452,7 +452,7 @@ The server is a simple compare-and-swap store; **all merging happens on the clie
 | `POST /api/v1/devices/pair` | Exchange a one-time pairing code (shown by `lifed`) for a device token |
 | `GET /api/v1/sync/pull?since=<rev>&limit=500` | Changes after a cursor |
 | `POST /api/v1/sync/push` | Up to 200 operations per request |
-| `GET /api/v1/sync/snapshot` | Full state as NDJSON stream, for first sync and resync: one change per line (collections first, tombstones included), then a trailer `{"epoch", "cursor"}` (decision 0013) |
+| `GET /api/v1/sync/snapshot` | Full state as NDJSON stream, for first sync and resync: one change per line (collections first, then items, then DAV objects; tombstones included), then a trailer `{"epoch", "cursor"}` (decision 0013) |
 | `PUT /api/v1/blobs/<sha256>` / `GET` | Attachment bytes, content-addressed, idempotent (*later*: with attachments) |
 | `GET /api/v1/health` | Version, epoch, protocol range |
 
@@ -500,13 +500,13 @@ POST /api/v1/sync/push
 
 New objects are pushed with `base_rev: 0`. A `base_rev: 0` put on an ID that already exists is `stale`. A put whose `base_rev` is a tombstone's rev revives the object; any other op on a deleted or purged object is `gone` (decision 0013).
 
-Reject codes: `invalid`, `collection` (notebook missing or deleted), `not_empty` (deleting a notebook that has items on the server), `slug_taken`, `entity` (not stored by this server version).
+Reject codes: `invalid`, `collection` (notebook, calendar or address book missing or deleted), `not_empty` (deleting a collection that has items or DAV objects on the server), `slug_taken`, `uid_taken` (another live object of the calendar or address book has the UID or href), `component` (the calendar does not take this component), `entity` (not stored by this server version). DAV objects pushed by clients follow the write rules of section 7 (decision 0025).
 
 ### Sync cycle (client)
 
 0. If outbox entries were sent before without an answer, push them first (after checking the epoch): their replay settles them (decision 0013).
 1. `pull` until `has_more = false`, then apply all pages in one transaction. For each incoming change: if the outbox has no entry for that object, apply it and store it as the new base. If it does, merge now and rewrite the outbox entry. On the first sync, after `410`, with `--full` or when the epoch changed, a snapshot replaces the pull (decision 0016).
-2. `push` the outbox in `seq` order (notebooks before items, one op per object per request), in batches.
+2. `push` the outbox in `seq` order (collections before their contents, one op per object per request), in batches.
 3. For `stale` results, merge and push again. Stop after a few rounds and report the remaining items as needing attention.
 4. Save the cursor only after the changes it covers are committed locally (same transaction).
 
@@ -566,7 +566,7 @@ They use `If-Match`. A stale ETag gets `412 Precondition Failed` and the client 
 
 - Merge functions are pure, deterministic and symmetric where possible; they live in `core/merge` and have table-driven and fuzz tests.
 - Never compare wall clocks across devices to choose a winner. Only the server's `rev` orders changes.
-- iCalendar merge works on the parsed tree but re-serialises **only changed properties**; untouched lines are copied from the remote `raw` verbatim.
+- iCalendar merge works on the parsed tree but re-serialises **only changed properties**; untouched lines are copied from the remote `raw` verbatim. The matching rules (repeated properties as sets, attendees by address, metadata that never conflicts) are in decision 0025.
 
 ## 10. Document format, editing and export
 

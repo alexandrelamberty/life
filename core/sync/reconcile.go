@@ -165,7 +165,7 @@ func (e *Engine) reconcileCollection(tx *store.Tx, r *Report, id string, remoteD
 	case merge.BothDeleted:
 		return tx.ApplyDelete(model.EntityCollection, id, rev)
 	case merge.KeepRemote:
-		r.notice("notebook %q was deleted here but changed on another device: kept it", remote.Slug)
+		r.notice("%s %q was deleted here but changed on another device: kept it", kindName(remote.Kind), remote.Slug)
 		return tx.ApplyCollection(remote)
 	case merge.KeepLocal:
 		return e.keepCollection(tx, r, local, rev)
@@ -187,7 +187,7 @@ func (e *Engine) reconcileCollection(tx *store.Tx, r *Report, id string, remoteD
 	res.Collection.Rev = rev
 	if err := tx.PutCollection(res.Collection); err != nil {
 		if errors.Is(err, store.ErrSlugTaken) {
-			r.notice("notebook %q: the local slug %q is taken; kept %q", remote.DisplayName, res.Collection.Slug, remote.Slug)
+			r.notice("%s %q: the local slug %q is taken; kept %q", kindName(remote.Kind), remote.DisplayName, res.Collection.Slug, remote.Slug)
 			return nil
 		}
 		return err

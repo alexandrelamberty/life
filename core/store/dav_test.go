@@ -1,6 +1,7 @@
 package store
 
 import (
+	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
@@ -256,39 +257,155 @@ func TestDeleteCalendarTombstonesObjectsAndPurge(t *testing.T) {
 
 // Pull and snapshot carry collections and items only until M4 (decision
 // 0022): DAV writes must not break them.
-func TestPullIgnoresDavObjects(t *testing.T) {
+// Pull and snapshot carry DAV objects, after their collections (decision
+// 0025).
+func TestPullAndSnapshotCarryDavObjects(t *testing.T) {
 	db := mustOpen(t, tempPath(t), RoleServer)
 	c := serverCalendar(t, db, "work")
-	if _, err := putDav(t, db, c, "a.ics", davEvent("a", "20240101T100000Z")); err != nil {
+	o, err := putDav(t, db, c, "a.ics", davEvent("a", "20240101T100000Z"))
+	if err != nil {
 		t.Fatal(err)
 	}
 	objs, _, err := db.Changes(ctx, 0, 100)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(objs) != 1 || objs[0].Entity != model.EntityCollection {
+	if len(objs) != 2 || objs[0].Entity != model.EntityCollection || objs[1].Entity != model.EntityDav ||
+		objs[1].Value.(*model.DavObject).Raw != o.Raw {
 		t.Errorf("pull: %+v", objs)
 	}
-	n := 0
+	var got []model.Entity
 	cur, err := db.Snapshot(ctx, func(o Object) error {
-		if o.Entity == model.EntityDav {
-			t.Error("snapshot sent a DAV object")
-		}
-		n++
+		got = append(got, o.Entity)
 		return nil
 	})
-	if err != nil || cur != 2 || n != 1 {
-		t.Errorf("snapshot: cursor %d, %d objects, %v", cur, n, err)
+	if err != nil || cur != 2 || len(got) != 2 || got[1] != model.EntityDav {
+		t.Errorf("snapshot: cursor %d, %v, %v", cur, got, err)
 	}
 }
 
-func TestDavWritesAreServerOnly(t *testing.T) {
+func clientCalendar(t *testing.T, db *DB, slug string) *model.Collection {
+	t.Helper()
+	c := &model.Collection{ID: model.NewID(), Kind: model.KindCalendar, Slug: slug, DisplayName: slug,
+		Components: []model.Component{model.CompEvent, model.CompTodo}, Created: ts(0), Updated: ts(0)}
+	if err := db.Update(ctx, func(tx *Tx) error { return tx.PutCollection(c) }); err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+// A client's DAV writes keep their base rev and go to the outbox in the same
+// transaction (decision 0025).
+func TestClientDavWritesUseTheOutbox(t *testing.T) {
 	db := mustOpen(t, tempPath(t), RoleClient)
+	c := clientCalendar(t, db, "work")
+	o := &model.DavObject{ID: model.NewID(), CollectionID: c.ID, Href: "a.ics", Raw: davEvent("a", "20240101T100000Z", "SUMMARY:Dentist")}
+	if err := db.Update(ctx, func(tx *Tx) error { return tx.PutDavObject(o) }); err != nil {
+		t.Fatal(err)
+	}
+	if o.Rev != 0 || o.ETag == "" || o.Summary == nil || *o.Summary != "Dentist" {
+		t.Fatalf("stored %+v", o)
+	}
+	ob, err := db.Outbox(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	last := ob[len(ob)-1]
+	if last.Entity != model.EntityDav || last.EntityID != o.ID || last.Op != model.OpPut || last.BaseRev != 0 {
+		t.Fatalf("outbox %+v", last)
+	}
+	var payload model.DavObject
+	if err := json.Unmarshal([]byte(last.Payload), &payload); err != nil || payload.Raw != o.Raw || payload.Href != "a.ics" {
+		t.Fatalf("payload %s: %v", last.Payload, err)
+	}
+	var hits int
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM search_fts WHERE search_fts MATCH 'dentist' AND kind = 'event'`).Scan(&hits); err != nil || hits != 1 {
+		t.Fatalf("search index: %d %v", hits, err)
+	}
+
+	// A calendar with objects is not deleted from a client.
+	err = db.Update(ctx, func(tx *Tx) error { return tx.DeleteCollection(c.ID, ts(1)) })
+	if !errors.Is(err, ErrNotEmpty) {
+		t.Fatalf("delete non-empty calendar: %v", err)
+	}
+
+	if err := db.Update(ctx, func(tx *Tx) error { return tx.DeleteDav(o.ID) }); err != nil {
+		t.Fatal(err)
+	}
+	ob, _ = db.Outbox(ctx)
+	if last := ob[len(ob)-1]; last.EntityID != o.ID || last.Op != model.OpDelete || len(ob) != 2 {
+		t.Fatalf("outbox after delete %+v (rows for one object collapse)", ob)
+	}
+	if _, err := db.DavByID(ctx, o.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("deleted object still live: %v", err)
+	}
+}
+
+func TestPutDavObjectByID(t *testing.T) {
+	db := mustOpen(t, tempPath(t), RoleServer)
+	c := serverCalendar(t, db, "work")
+	a, err := putDav(t, db, c, "a.ics", davEvent("a", "20240101T100000Z"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := putDav(t, db, c, "b.ics", davEvent("b", "20240101T100000Z")); err != nil {
+		t.Fatal(err)
+	}
+	put := func(o *model.DavObject) error {
+		return db.ServerUpdate(ctx, func(tx *Tx) error { return tx.PutDavObject(o) })
+	}
+	// Same ID at a new href: the object moves.
+	moved := &model.DavObject{ID: a.ID, CollectionID: c.ID, Href: "a2.ics", Raw: a.Raw}
+	if err := put(moved); err != nil {
+		t.Fatal(err)
+	}
+	if moved.Created != a.Created {
+		t.Error("Created changed")
+	}
+	if _, err := db.DavObject(ctx, c.ID, "a.ics"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("old href still answers: %v", err)
+	}
+	// Another live object's href is refused.
+	err = put(&model.DavObject{ID: model.NewID(), CollectionID: c.ID, Href: "b.ics", Raw: davEvent("c", "20240101T100000Z")})
+	if !errors.Is(err, ErrUIDConflict) {
+		t.Fatalf("href taken: %v", err)
+	}
+	// An unknown collection is a validation error.
+	err = put(&model.DavObject{ID: model.NewID(), CollectionID: model.NewID(), Href: "x.ics", Raw: davEvent("x", "20240101T100000Z")})
+	var ve *model.ValidationError
+	if !errors.As(err, &ve) {
+		t.Fatalf("unknown collection: %v", err)
+	}
+}
+
+func TestApplyDavMovesLocalHoldersAside(t *testing.T) {
+	db := mustOpen(t, tempPath(t), RoleClient)
+	c := clientCalendar(t, db, "work")
+	local := &model.DavObject{ID: model.NewID(), CollectionID: c.ID, Href: "a.ics", Raw: davEvent("a", "20240101T100000Z")}
+	if err := db.Update(ctx, func(tx *Tx) error { return tx.PutDavObject(local) }); err != nil {
+		t.Fatal(err)
+	}
+	remote := &model.DavObject{ID: model.NewID(), CollectionID: c.ID, Href: "a.ics", UID: "a", Component: model.CompEvent,
+		Raw: davEvent("a", "20240102T100000Z"), ETag: `"x"`, Created: ts(0), Updated: ts(0), Rev: 7}
 	err := db.Update(ctx, func(tx *Tx) error {
-		return tx.PutDavObject(&model.DavObject{CollectionID: model.NewID(), Href: "a.ics", Raw: davEvent("a", "20240101T100000Z")})
+		if err := tx.ApplyDav(remote); err != nil {
+			return err
+		}
+		rev, _, err := tx.Base(model.EntityDav, remote.ID)
+		if err != nil || rev != 7 {
+			t.Errorf("base rev %d: %v", rev, err)
+		}
+		return tx.ApplyDelete(model.EntityDav, remote.ID, 8)
 	})
-	if err == nil || !strings.Contains(err.Error(), "server") {
-		t.Errorf("client PutDavObject: %v", err)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := db.DavAny(ctx, local.ID)
+	if err != nil || got.Href != "a.ics~"+local.ID {
+		t.Fatalf("local holder: %+v %v", got, err)
+	}
+	if r, _ := db.DavAny(ctx, remote.ID); !r.Deleted || r.Rev != 8 {
+		t.Fatalf("remote after delete: %+v", r)
 	}
 }
 

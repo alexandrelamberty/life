@@ -17,7 +17,9 @@ tasks:
     cmds:
       - go test ./core/merge -run '^$' -fuzz '^FuzzLCSMatch$' -fuzztime {{.FUZZTIME | default "1m"}}
       - go test ./core/merge -run '^$' -fuzz '^FuzzText$' -fuzztime {{.FUZZTIME | default "1m"}}
+      - go test ./core/merge -run '^$' -fuzz '^FuzzDav$' -fuzztime {{.FUZZTIME | default "1m"}}
       - go test ./core/ical -run '^$' -fuzz '^FuzzParse$' -fuzztime {{.FUZZTIME | default "1m"}}
+      - go test ./core/ical -run '^$' -fuzz '^FuzzLines$' -fuzztime {{.FUZZTIME | default "1m"}}
 
   fmt:
     desc: Check formatting

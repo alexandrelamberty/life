@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 
+	"life/core/ical"
 	"life/core/model"
 	"life/core/store"
 	"life/core/syncapi"
@@ -45,6 +46,8 @@ func (s *Server) apply(tx *store.Tx, dev *store.Device, op syncapi.PushOp) (sync
 		res, err = s.applyItem(tx, op)
 	case model.EntityCollection:
 		res, err = s.applyCollection(tx, op)
+	case model.EntityDav:
+		res, err = s.applyDav(tx, op)
 	default:
 		return reject(syncapi.CodeEntity, "this server does not store %q objects yet", op.Entity)
 	}
@@ -179,6 +182,17 @@ func (s *Server) applyCollection(tx *store.Tx, op syncapi.PushOp) (syncapi.PushR
 		if at.IsZero() {
 			at = model.Now()
 		}
+		if cur.Kind != model.KindNotebook {
+			// A client deletes a calendar or address book only when it is
+			// empty on the server too (decision 0025).
+			n, err := tx.LiveDavIn(op.ID)
+			if err != nil {
+				return res, err
+			}
+			if n > 0 {
+				return reject(syncapi.CodeNotEmpty, fmt.Errorf("%s %q holds %d objects", cur.Kind, cur.Slug, n))
+			}
+		}
 		if err := tx.DeleteCollection(op.ID, at); err != nil {
 			if errors.Is(err, store.ErrNotEmpty) {
 				return reject(syncapi.CodeNotEmpty, err)
@@ -192,8 +206,8 @@ func (s *Server) applyCollection(tx *store.Tx, op syncapi.PushOp) (syncapi.PushR
 		res.Status, res.Rev = syncapi.Applied, after.Rev
 		return res, nil
 	}
-	if c.Kind != model.KindNotebook {
-		return reject(syncapi.CodeEntity, fmt.Errorf("%s collections are synced from M3/M4 on", c.Kind))
+	if exists && cur.Kind != c.Kind {
+		return reject(syncapi.CodeInvalid, fmt.Errorf("a %s cannot become a %s", cur.Kind, c.Kind))
 	}
 	if err := tx.PutCollection(&c); err != nil {
 		var ve *model.ValidationError
@@ -206,5 +220,69 @@ func (s *Server) applyCollection(tx *store.Tx, op syncapi.PushOp) (syncapi.PushR
 		return res, err
 	}
 	res.Status, res.Rev = syncapi.Applied, c.Rev
+	return res, nil
+}
+
+func (s *Server) applyDav(tx *store.Tx, op syncapi.PushOp) (syncapi.PushResult, error) {
+	res := syncapi.PushResult{OpID: op.OpID}
+	reject := func(code string, err error) (syncapi.PushResult, error) {
+		res.Status, res.Code, res.Error = syncapi.Rejected, code, err.Error()
+		return res, nil
+	}
+	var o model.DavObject
+	if err := json.Unmarshal(op.Object, &o); err != nil {
+		return reject(syncapi.CodeInvalid, fmt.Errorf("dav object: %w", err))
+	}
+	if o.ID != op.ID {
+		return reject(syncapi.CodeInvalid, fmt.Errorf("object id %q does not match op id %q", o.ID, op.ID))
+	}
+	if len(o.Raw) > s.opts.DavObjectBytes {
+		return reject(syncapi.CodeInvalid, fmt.Errorf("raw: larger than %d bytes", s.opts.DavObjectBytes))
+	}
+	cur, err := tx.DavAny(op.ID)
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		return res, err
+	}
+	exists := cur != nil
+	var rev int64
+	var deleted bool
+	if exists {
+		rev, deleted = cur.Rev, cur.Deleted
+	}
+	res, ok, err := check(op, exists, deleted, rev, func() (json.RawMessage, error) { return json.Marshal(cur) })
+	if err != nil || !ok {
+		return res, err
+	}
+	if op.Op == model.OpDelete {
+		if err := tx.DeleteDav(op.ID); err != nil {
+			return res, err
+		}
+		after, err := tx.DavAny(op.ID)
+		if err != nil {
+			return res, err
+		}
+		res.Status, res.Rev = syncapi.Applied, after.Rev
+		return res, nil
+	}
+	// A collection that is deleted on the server is no place to write to.
+	if c, err := tx.CollectionAny(o.CollectionID); err == nil && (c.Deleted || c.Kind == model.KindNotebook) {
+		return reject(syncapi.CodeCollection, fmt.Errorf("%s %q is deleted or not a calendar or address book", c.Kind, c.Slug))
+	} else if errors.Is(err, store.ErrNotFound) {
+		return reject(syncapi.CodeCollection, fmt.Errorf("no calendar or address book %s", o.CollectionID))
+	}
+	if err := tx.PutDavObject(&o); err != nil {
+		var ve *model.ValidationError
+		var ie *ical.Error
+		switch {
+		case errors.Is(err, store.ErrUIDConflict):
+			return reject(syncapi.CodeUIDTaken, err)
+		case errors.Is(err, store.ErrComponentNotAllowed):
+			return reject(syncapi.CodeComponent, err)
+		case errors.As(err, &ve), errors.As(err, &ie):
+			return reject(syncapi.CodeInvalid, err)
+		}
+		return res, err
+	}
+	res.Status, res.Rev = syncapi.Applied, o.Rev
 	return res, nil
 }

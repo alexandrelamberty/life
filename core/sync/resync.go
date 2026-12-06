@@ -14,7 +14,9 @@ import (
 // resync replaces the cursor-based pull with the server's full state
 // (section 8): on first sync, on `life sync --full`, when the cursor is older
 // than the tombstone retention (reason "gone"), and when the server epoch
-// changed after a restore (reason "epoch"). The outbox is always kept.
+// changed after a restore (reason "epoch"), and once for a client from
+// before calendars and contacts were synced (reason "dav", decision 0025).
+// The outbox is always kept.
 //
 // Objects with pending local changes merge as in a pull. For the others:
 //
@@ -37,7 +39,7 @@ func (e *Engine) resync(ctx context.Context, r *Report, reason string) error {
 		if err := tx.DeferForeignKeys(); err != nil {
 			return err
 		}
-		seen := map[model.Entity]map[string]bool{model.EntityCollection: {}, model.EntityItem: {}}
+		seen := map[model.Entity]map[string]bool{model.EntityCollection: {}, model.EntityItem: {}, model.EntityDav: {}}
 		for _, ch := range changes {
 			if seen[ch.Entity] == nil {
 				continue
@@ -52,13 +54,16 @@ func (e *Engine) resync(ctx context.Context, r *Report, reason string) error {
 				return fmt.Errorf("apply %s %s: %w", ch.Entity, ch.ID, err)
 			}
 		}
-		// Items before collections: a notebook is only deleted once empty.
-		for _, entity := range []model.Entity{model.EntityItem, model.EntityCollection} {
+		// Contents before collections: a collection is only deleted once empty.
+		for _, entity := range []model.Entity{model.EntityItem, model.EntityDav, model.EntityCollection} {
 			if err := e.missingFromSnapshot(tx, r, entity, seen[entity], reason); err != nil {
 				return err
 			}
 		}
 		if err := tx.SetCursor(end.Cursor); err != nil {
+			return err
+		}
+		if err := tx.SetSyncState(store.StateDavSynced, "1"); err != nil {
 			return err
 		}
 		return tx.SetSyncState(store.StateEpoch, end.Epoch)
@@ -136,6 +141,23 @@ func (e *Engine) keepNewerLocal(tx *store.Tx, ch syncapi.Change) error {
 				return err
 			}
 		}
+	case model.EntityDav:
+		local, err := tx.DavAny(ch.ID)
+		if err != nil || local.Rev <= ch.Rev {
+			return nil
+		}
+		if ch.Op == model.OpPut {
+			var remote model.DavObject
+			if err := json.Unmarshal(ch.Object, &remote); err != nil {
+				return err
+			}
+			if local.Raw == remote.Raw && local.Href == remote.Href && local.CollectionID == remote.CollectionID && !local.Deleted {
+				return nil
+			}
+			if err := tx.SetBase(ch.Entity, ch.ID, ch.Rev, &remote); err != nil {
+				return err
+			}
+		}
 	default:
 		return nil
 	}
@@ -180,6 +202,23 @@ func (e *Engine) requeue(tx *store.Tx, entity model.Entity, id string, base int6
 		}
 		c.Rev = base
 		return tx.PutCollection(c)
+	case model.EntityDav:
+		o, err := tx.DavAny(id)
+		if err != nil {
+			return err
+		}
+		if o.Deleted {
+			if base == 0 {
+				return nil
+			}
+			o.Deleted, o.Rev = false, base
+			if err := tx.ApplyDav(o); err != nil {
+				return err
+			}
+			return tx.DeleteDav(id)
+		}
+		o.Rev = base
+		return tx.PutDavObject(o)
 	}
 	return nil
 }

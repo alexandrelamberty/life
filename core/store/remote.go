@@ -66,8 +66,8 @@ func (t *Tx) ApplyCollection(c *model.Collection) error {
 	return t.SetBase(model.EntityCollection, c.ID, c.Rev, c)
 }
 
-// adopt moves the items of a never-synced local collection to the remote
-// collection that took its slug, then removes the local one. It was never
+// adopt moves the items or DAV objects of a never-synced local collection to
+// the remote collection that took its slug, then removes the local one. It was never
 // pushed, so it is deleted outright, outbox row included.
 func (t *Tx) adopt(localID, remoteID string) error {
 	its, err := listItems(t.ctx, t.tx, ItemFilter{CollectionID: localID, Archived: ArchivedInclude, withDeleted: true})
@@ -91,6 +91,26 @@ func (t *Tx) adopt(localID, remoteID string) error {
 		}
 		if err := t.PutItem(it); err != nil {
 			return fmt.Errorf("store: move item %s to collection %s: %w", it.ID, remoteID, err)
+		}
+	}
+	if err := t.exec(`DELETE FROM outbox WHERE entity = ? AND json_extract(payload, '$.collection_id') = ?`,
+		model.EntityDav, localID); err != nil {
+		return err
+	}
+	objs, err := listDav(t.ctx, t.tx, `collection_id = ?`, localID)
+	if err != nil {
+		return err
+	}
+	for _, o := range objs {
+		o.CollectionID = remoteID
+		if o.Deleted {
+			if err := t.exec(`UPDATE dav_objects SET collection_id = ? WHERE id = ?`, remoteID, o.ID); err != nil {
+				return err
+			}
+			continue
+		}
+		if err := t.PutDavObject(o); err != nil {
+			return fmt.Errorf("store: move %s to collection %s: %w", o.Href, remoteID, err)
 		}
 	}
 	if err := t.DropOutboxFor(model.EntityCollection, localID); err != nil {
@@ -130,6 +150,8 @@ func (t *Tx) SetRev(entity model.Entity, id string, rev int64) error {
 		return t.exec(`UPDATE items SET rev = ? WHERE id = ?`, rev, id)
 	case model.EntityCollection:
 		return t.exec(`UPDATE collections SET rev = ? WHERE id = ?`, rev, id)
+	case model.EntityDav:
+		return t.exec(`UPDATE dav_objects SET rev = ? WHERE id = ?`, rev, id)
 	}
 	return fmt.Errorf("store: SetRev: unsupported entity %q", entity)
 }
@@ -143,6 +165,8 @@ func (t *Tx) LocalIDs(entity model.Entity) (map[string]int64, error) {
 		table = "items"
 	case model.EntityCollection:
 		table = "collections"
+	case model.EntityDav:
+		table = "dav_objects"
 	default:
 		return nil, fmt.Errorf("store: LocalIDs: unsupported entity %q", entity)
 	}
@@ -253,6 +277,16 @@ func (t *Tx) ApplyDelete(entity model.Entity, id string, rev int64) error {
 		}
 		c.Deleted, c.Rev = true, rev
 		return t.ApplyCollection(c)
+	case model.EntityDav:
+		o, err := t.DavAny(id)
+		if errors.Is(err, ErrNotFound) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		o.Deleted, o.Rev = true, rev
+		return t.ApplyDav(o)
 	}
 	return fmt.Errorf("store: ApplyDelete: unsupported entity %q", entity)
 }
