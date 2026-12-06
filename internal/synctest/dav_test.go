@@ -314,7 +314,7 @@ func TestEpochChangeRestoresNewerDav(t *testing.T) {
 	old := a.NewEvent(t, cal, "In backup")
 	a.Sync(t)
 	backup := filepath.Join(t.TempDir(), "backup.db")
-	if _, err := s.DB.Exec(`VACUUM INTO ?`, backup); err != nil {
+	if err := s.DB.BackupTo(ctx, backup); err != nil { // lifed backup
 		t.Fatal(err)
 	}
 	newer := a.NewEvent(t, cal, "After backup")
@@ -326,7 +326,9 @@ func TestEpochChangeRestoresNewerDav(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer restored.Close()
-	restored.Exec(`UPDATE server_meta SET value = ? WHERE key = 'epoch'`, model.NewID())
+	if _, err := restored.NewEpoch(ctx); err != nil { // lifed restore
+		t.Fatal(err)
+	}
 	s2 := &Server{DB: restored, API: api.New(restored, api.Options{Version: "test"})}
 	a2 := s2.adopt(t, a)
 	if r := a2.Sync(t); r.Resync != "epoch" {

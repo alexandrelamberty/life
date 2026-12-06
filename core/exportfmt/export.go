@@ -124,7 +124,14 @@ func exportDav(ctx context.Context, db *store.DB, dir string, cols []*model.Coll
 	return n, rows.Err()
 }
 
+// syncState is the epoch and cursor of a client, or of a server its epoch
+// and latest rev (`lifed export`).
 func syncState(ctx context.Context, db *store.DB) (epoch string, cursor int64) {
+	if db.Role() == store.RoleServer {
+		epoch, _ = db.Epoch(ctx)
+		db.QueryRowContext(ctx, `SELECT coalesce(max(rev), 0) FROM changes`).Scan(&cursor)
+		return epoch, cursor
+	}
 	var v string
 	if err := db.QueryRowContext(ctx, `SELECT value FROM sync_state WHERE key = 'server_epoch'`).Scan(&v); err == nil {
 		epoch = v

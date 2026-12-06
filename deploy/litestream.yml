@@ -1,0 +1,19 @@
+# Litestream: continuous replication of the lifed database (spec section 14).
+# Point-in-time restore: litestream restore -o /tmp/lifed.db /var/lib/lifed/lifed.db
+# then: lifed restore /tmp/lifed.db --yes   (docs/setup.md, "Back up and restore")
+#
+# Run it beside lifed: litestream replicate -config /etc/litestream.yml
+dbs:
+  - path: /var/lib/lifed/lifed.db
+    replicas:
+      # A second disk:
+      - type: file
+        path: /mnt/backup/litestream/lifed
+        retention: 720h
+      # Or S3-compatible storage (credentials in LITESTREAM_ACCESS_KEY_ID and
+      # LITESTREAM_SECRET_ACCESS_KEY):
+      # - type: s3
+      #   bucket: my-backups
+      #   path: lifed
+      #   endpoint: https://s3.example.org
+      #   retention: 720h

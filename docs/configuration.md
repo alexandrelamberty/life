@@ -180,6 +180,23 @@ radicale` rejects a larger file), `dav_trace_dir` and `log_level`. Not used yet:
 | Path | Content |
 | --- | --- |
 | `<data_dir>/lifed.db` | The server database (plus `-wal` and `-shm`): items, notebooks, calendars, address books and their objects, the change log, devices and DAV app passwords (hashes only), pairing codes (hashes, 10 minutes) |
+| `<data_dir>/lifed.lock` | Locked by `lifed serve` while it runs (an OS file lock, released when the process exits); `lifed restore` refuses to run while it is held |
+| `<data_dir>/lifed.db.restoring` | The backup being checked during `lifed restore`; removed when it ends |
+| `<data_dir>/lifed.db.before-restore-<YYYYMMDDTHHMMSSZ>` | The database `lifed restore` replaced (plus `-wal`, `-shm`) |
 | `<data_dir>/import-rejects/<YYYYMMDDTHHMMSS>/<collection>/` | Files `lifed import radicale` rejected, each with a `<file>.reason.txt` |
 | `<dav_trace_dir>/` | One file per DAV request when `dav_trace_dir` is set |
 | `<data_dir>/blobs/` | Attachment files (*later*) |
+
+### Nightly backup (`deploy/lifed-backup.sh`)
+
+Set in `lifed-backup.service` (`Environment=`) or the environment:
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `BACKUP_DIR` | `/var/backups/lifed` | Where `lifed-<YYYYMMDDTHHMMSSZ>.db` copies go |
+| `EXPORT_DIR` | `$BACKUP_DIR/export` | The git repository `lifed export --git` commits to |
+| `KEEP_DAYS` | `14` | Copies older than this are deleted (the export history is kept) |
+| `LIFED` | `lifed` | The `lifed` binary |
+
+`LIFED_*` variables and `/etc/lifed/lifed.toml` apply as for `lifed serve`, so
+the script finds the same database.

@@ -38,6 +38,12 @@ func serveCmd(loadConfig func() (*config.Config, error)) *cobra.Command {
 			log := newLogger(cmd, cfg.LogLevel)
 			ctx, stop := signal.NotifyContext(cmd.Context(), syscall.SIGINT, syscall.SIGTERM)
 			defer stop()
+			// Held while serving: `lifed restore` refuses to run meanwhile.
+			lock, err := lockServer(cfg)
+			if err != nil {
+				return err
+			}
+			defer lock.Unlock()
 			db, err := openDB(ctx, cfg)
 			if err != nil {
 				return err

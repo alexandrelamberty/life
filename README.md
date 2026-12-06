@@ -59,10 +59,13 @@ What works today:
   `$EDITOR` change only the properties you touched.
 - Search, links, `life collections`, export and import cover events, tasks,
   journal entries and contacts.
+- `lifed collections`, `lifed check` (integrity), `lifed backup` and
+  `lifed restore` (new epoch; clients resend what the backup lacks),
+  `lifed export --git`; a systemd unit, Dockerfile, Litestream config and a
+  nightly backup timer in `deploy/`.
 
-Not yet: the cut-over tooling on the server (`lifed check`, `export`, `backup`,
-`restore`; M4 in progress), the desktop and mobile apps (M5–M6). Radicale stays
-in service until the M4 cut-over.
+Not yet: the cut-over from Radicale (M4 in progress), the desktop and mobile
+apps (M5–M6). Radicale stays in service until the M4 cut-over.
 
 ## Quick start
 

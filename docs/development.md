@@ -57,7 +57,8 @@ server/          lifed only
                  trace.go (decision 0021)
   importers/radicale/  `lifed import radicale` (decision 0023)
 cmd/life/        CLI: one file per command group, output.go, picker.go, render.go
-cmd/lifed/       server: serve, pair, devices, migrate, import
+cmd/lifed/       server: serve, pair, devices, migrate, import, and maint.go: collections,
+                 export, check, backup, restore (decision 0027)
 internal/buildinfo/  version string for both binaries
 internal/synctest/   real server + clients in one process: sync scenarios and the simulation
 spikes/mobile/   M2 mobile spike (decision 0019): Go half, and in app/ the Wails app
@@ -65,6 +66,7 @@ spikes/mobile/   M2 mobile spike (decision 0019): Go half, and in app/ the Wails
 migrations/      SQL migrations per role + embed.go
 testdata/radicale/  a small Radicale storage folder for the importer tests
 scripts/         dav-smoke.sh: DAV checks against a running server (docs/dav-compat.md)
+deploy/          systemd units, Dockerfile, litestream.yml, nightly lifed-backup.sh
 docs/            spec, decisions, these docs
 ```
 

@@ -139,8 +139,10 @@ The data directory then holds:
 | Path | Content |
 | --- | --- |
 | `lifed.db` (+ `-wal`, `-shm`) | The SQLite database, in WAL mode |
+| `lifed.lock` | Held by `lifed serve` while it runs, so `lifed restore` cannot replace the database under it |
 | `blobs/` | Attachment files (*later*) |
 | `import-rejects/` | Files `lifed import radicale` could not import, with their reasons |
+| `lifed.db.before-restore-<time>` | The database `lifed restore` replaced; delete it once the restore is confirmed |
 
 ### Run
 
@@ -155,8 +157,123 @@ on Ctrl-C or SIGTERM, and removes deleted items older than
 `retention.tombstone_days` at start and then daily. Clients reach it over HTTPS
 only (see *Configure*).
 
-A systemd unit, a Docker image, and backups with Litestream and the restore
-procedure are *later* (M4, spec section 14).
+Only one `lifed serve` can run on a data directory: a second one exits with
+"lifed is running on <data_dir>".
+
+### Run as a service
+
+```sh
+sudo install -m 0644 deploy/lifed.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now lifed
+journalctl -u lifed -f
+```
+
+The unit runs `lifed serve` as the `lifed` user and lets it write only to
+`/var/lib/lifed`. To listen on a port below 1024 (443 on a Tailscale address),
+uncomment `AmbientCapabilities=CAP_NET_BIND_SERVICE` in it.
+
+**With Docker** instead:
+
+```sh
+docker build -f deploy/Dockerfile -t lifed .
+docker run -d --name lifed -p 8443:8443 \
+  -v lifed-data:/var/lib/lifed -v /etc/lifed:/etc/lifed:ro lifed
+docker exec lifed lifed pair
+```
+
+The image runs as uid 65532: a named volume works as is, a bind-mounted data
+directory must be writable by it (`chown 65532:65532 <dir>`), and the key file
+readable. It listens on `0.0.0.0:8443` and serves TLS itself from
+`/etc/lifed/lifed.crt` and `/etc/lifed/lifed.key` (mounted), since a container
+address is not loopback; see *Behind a proxy on another machine* above. Change
+it with `LIFED_*` variables (`-e LIFED_LISTEN=…`).
+
+### Manage collections
+
+Calendars, address books and notebooks are usually created by clients (`life
+collections new`, or a DAV client). The server can do it too; clients receive
+the change on their next sync:
+
+```sh
+lifed collections list                 # kind, slug, objects, components, sync rev, ID
+lifed collections new family --kind calendar --components VEVENT,VTODO
+lifed collections new friends --kind addressbook
+lifed collections rename family household
+lifed collections rm household --yes   # --yes: its events and tasks go with it
+```
+
+Renaming changes the collection's address under `/dav/`: DAV clients must add
+it again.
+
+### Back up and restore
+
+| Layer | How |
+| --- | --- |
+| Continuous | Litestream replicating `lifed.db` (`deploy/litestream.yml`) |
+| Nightly | `deploy/lifed-backup.sh`: a `lifed backup` copy, checked with `lifed check`, plus `lifed export --git` |
+| Readable | The git repository the nightly export commits to: any single object, by hand |
+| Devices | Every `life` client holds a full copy |
+
+Set up the nightly backup:
+
+```sh
+sudo install -m 0755 deploy/lifed-backup.sh /usr/local/bin/lifed-backup
+sudo install -d -o lifed -g lifed -m 0700 /var/backups/lifed
+sudo install -m 0644 deploy/lifed-backup.service deploy/lifed-backup.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now lifed-backup.timer
+sudo systemctl start lifed-backup     # once now, to see it work
+```
+
+It writes `/var/backups/lifed/lifed-<time>.db`, keeps 14 days of them
+(`KEEP_DAYS` in the service), and commits the export to
+`/var/backups/lifed/export`. Copy that folder off the machine too (restic,
+borg).
+
+By hand, while the server runs:
+
+```sh
+sudo -u lifed lifed check
+# sqlite        ok  integrity_check ok
+# foreign keys  ok  none dangling
+# change log    ok  1 changes, every object at its latest (rev 1)
+# dav objects   ok  0 live objects parse, etags match
+# collections   ok  every live object is in a live collection that takes it
+# search index  ok  0 search rows, 0 links
+sudo -u lifed lifed backup /var/backups/lifed/manual.db
+# Backed up to /var/backups/lifed/manual.db (155648 bytes).
+sudo -u lifed lifed export --git /var/backups/lifed/export
+# Exported 0 notebooks, 1 calendars, 0 addressbooks, 0 items, 0 dav objects to /var/backups/lifed/export (rev 1).
+# Committed.
+```
+
+`lifed check` exits 1 when a check fails; `--json` prints the results as JSON.
+
+**Restore** a backup (or a Litestream copy:
+`litestream restore -o /tmp/lifed.db /var/lib/lifed/lifed.db`):
+
+```sh
+sudo systemctl stop lifed
+sudo -u lifed lifed restore /var/backups/lifed/lifed-20261206T033000Z.db --yes
+# Restored … into /var/lib/lifed/lifed.db, new epoch 01….
+# The previous database is kept as /var/lib/lifed/lifed.db.before-restore-20261206T143700Z.
+# Clients reload the server state on their next sync and send their unsynced changes again.
+sudo systemctl start lifed
+```
+
+`restore` refuses to run while `lifed serve` does. It checks the backup first
+and changes nothing if it fails (`--force` restores it anyway), keeps the
+replaced database next to it, and gives the server a new epoch. On their next
+sync, `life` clients reload everything from the server and send back what the
+backup lacks, so changes made after the backup are not lost. Devices paired
+after the backup was made must pair again (`lifed pair`, `life login`), and DAV
+clients may need to refresh their calendars.
+
+**Restore drill**: restore the latest backup on a scratch machine (or into a
+scratch `LIFED_DATA_DIR`), run `lifed check`, point a test `life` at it
+(`life --db /tmp/test.db login …`) and compare `life cal agenda` with your
+real one.
 
 ### Pair a device
 

@@ -1,0 +1,11 @@
+# Runs lifed-backup.service every night.
+[Unit]
+Description=Nightly backup of the Life Suite server
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+RandomizedDelaySec=15m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

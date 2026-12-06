@@ -885,10 +885,11 @@ Search runs locally on every client with SQLite FTS5, so it works offline. The s
   - Environment: `LIFED_<SECTION>_<KEY>`, e.g. `LIFED_DATA_DIR`, `LIFED_TLS_MODE`, `LIFED_LIMITS_BLOB_BYTES`.
   - `tls.mode = "off"` is only accepted on a loopback listen address, i.e. behind a local reverse proxy that terminates TLS. Tailscale certificates use `files`. Built-in ACME is not implemented yet.
   - Unknown keys are an error.
-- Docker image and a systemd unit provided.
+- Docker image and a systemd unit provided (`deploy/`, decision 0027).
 - `lifed serve` runs the server; it migrates at start (`lifed migrate` does only that). Migrations are forward-only and tested on a copy of real data first. Expired tombstones are purged at start and daily.
 - Logs: structured JSON (`log/slog`). Metrics: optional `/metrics` (Prometheus) on a separate port.
-- Admin commands: `lifed pair`, `lifed devices list|revoke` (M2, decision 0017); `collections`, `export`, `check` (integrity check: etags, FTS, change log) come with M4.
+- Admin commands: `lifed pair`, `lifed devices list|revoke|add-dav` (M2, decision 0017); `lifed collections list|new|rename|rm`, `lifed export <dir> [--git]`, `lifed check` (integrity check: SQLite, change log, DAV objects and etags, collections, FTS), `lifed backup <file>` and `lifed restore <file>` (M4, decision 0027). They are top-level commands, not under `lifed admin`.
+- `lifed serve` holds an exclusive lock on `<data_dir>/lifed.lock`; `lifed restore` refuses to run while it is held.
 - `/metrics` is not implemented yet; `metrics_listen` is accepted and ignored with a warning.
 
 ### Backup
@@ -896,11 +897,11 @@ Search runs locally on every client with SQLite FTS5, so it works offline. The s
 | Layer | How | Restores |
 | --- | --- | --- |
 | Continuous | Litestream replicating the SQLite file to a second disk or S3-compatible storage | Point in time |
-| Nightly | SQLite online backup + blob folder snapshot (restic/borg) | Whole server |
-| Readable | Nightly `lifed admin export --git` to a separate repo | Any single object, by hand |
+| Nightly | `lifed backup` (SQLite `VACUUM INTO`, checked with `lifed check`) + blob folder snapshot (restic/borg) | Whole server |
+| Readable | Nightly `lifed export --git` to a separate repo | Any single object, by hand |
 | Devices | Each client's full local copy | Last resort |
 
-After a restore, `lifed` generates a **new epoch**. Clients notice it, run a snapshot resync and re-push their outbox, so changes made after the backup are not lost.
+`lifed restore <file> --yes` checks the backup, keeps the current database as `lifed.db.before-restore-<time>`, swaps the backup in, and generates a **new epoch** (decision 0027). Clients notice it, run a snapshot resync and re-push their outbox, so changes made after the backup are not lost.
 
 A restore drill (restore to a scratch machine, run `check`, sync a test client) is part of the M4 acceptance criteria.
 
@@ -933,7 +934,7 @@ Rules:
 
 ### Cut-over plan
 
-1. Import a copy of Radicale's data into a test `lifed`. Compare counts and run `lifed admin check`.
+1. Import a copy of Radicale's data into a test `lifed`. Compare counts and run `lifed check`.
 2. Add `lifed` as a **second account** on one phone and in Thunderbird, read-only use for a week. Compare agenda views with Radicale's.
 3. Run the compatibility matrix (section 7) on test collections, including writes.
 4. Freeze Radicale (read-only), run a final import, then move all devices to `lifed`. Accounts must be re-added because URLs change.
