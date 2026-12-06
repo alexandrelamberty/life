@@ -122,8 +122,10 @@ func (db *DB) Outgoing(ctx context.Context, id string) ([]Link, error) {
 
 // Backlinks returns the links that point at ref from live items.
 func (db *DB) Backlinks(ctx context.Context, ref string) ([]Link, error) {
-	return db.links(ctx, `SELECT l.src_id, l.dst_ref, l.kind FROM links l JOIN items i ON i.id = l.src_id
-		WHERE l.dst_ref = ? AND i.deleted = 0 ORDER BY l.src_id, l.kind`, ref)
+	return db.links(ctx, `SELECT l.src_id, l.dst_ref, l.kind FROM links l
+		WHERE l.dst_ref = ? AND (EXISTS (SELECT 1 FROM items i WHERE i.id = l.src_id AND i.deleted = 0)
+			OR EXISTS (SELECT 1 FROM dav_objects d WHERE d.id = l.src_id AND d.deleted = 0))
+		ORDER BY l.src_id, l.kind`, ref)
 }
 
 func (db *DB) links(ctx context.Context, query, arg string) ([]Link, error) {

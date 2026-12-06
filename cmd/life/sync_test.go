@@ -205,3 +205,42 @@ func TestLifeTokenEnv(t *testing.T) {
 	a.vars["LIFE_TOKEN"] = token
 	a.ok("sync")
 }
+
+// Both devices edit the same event offline: the second to sync keeps the
+// first one's summary and records its own version.
+func TestDavConflictCLI(t *testing.T) {
+	s := newTestServer(t)
+	a, b := s.machine(t), s.machine(t)
+	s.login(a, "a")
+	ev := id(a.ok("cal", "add", "Talk", "--start", "2026-12-08 10:00", "--location", "Room 1"))
+	s.login(b, "b")
+	if got := b.ok("cal", "show", ev); !strings.Contains(got, "summary: Talk") {
+		t.Fatalf("b did not receive the event:\n%s", got)
+	}
+	editor(t, "summary: Talk", "summary: From A")
+	a.ok("cal", "edit", ev, "--no-sync")
+	editor(t, "summary: Talk", "summary: From B")
+	b.ok("cal", "edit", ev, "--no-sync")
+	editor(t, "location: Room 1", "location: Room 2") // a change only B makes: merged
+	b.ok("cal", "edit", ev, "--no-sync")
+	a.ok("sync")
+	if out := b.ok("sync"); !strings.Contains(out, "1 with conflicts") {
+		t.Errorf("sync: %q", out)
+	}
+	raw := b.ok("cal", "show", ev, "--raw")
+	if !strings.Contains(raw, "SUMMARY:From A") || !strings.Contains(raw, "LOCATION:Room 2") {
+		t.Errorf("merged:\n%s", raw)
+	}
+	var cs []conflictJSON
+	json.Unmarshal([]byte(b.ok("conflicts", "--json")), &cs)
+	if len(cs) != 1 || cs[0].Kind != "dav" || cs[0].ObjectID != ev || len(cs[0].Properties) != 1 || cs[0].Properties[0] != "VEVENT SUMMARY" {
+		t.Fatalf("conflicts %+v", cs)
+	}
+	if out := b.ok("conflicts", "show", cs[0].ID); !strings.Contains(out, "VEVENT SUMMARY") || !strings.Contains(out, "SUMMARY:From B") {
+		t.Errorf("show:\n%s", out)
+	}
+	a.ok("sync")
+	if raw := a.ok("cal", "show", ev, "--raw"); !strings.Contains(raw, "LOCATION:Room 2") {
+		t.Errorf("a did not get B's location:\n%s", raw)
+	}
+}

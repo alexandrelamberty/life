@@ -27,37 +27,54 @@ func (e *env) resolve(ctx context.Context, a *app, t model.ItemType, ref string)
 }
 
 func (e *env) pick(amb *items.AmbiguousError) (*model.Item, error) {
-	lines := make([]string, len(amb.Matches))
+	cs := make([]choice, len(amb.Matches))
 	for i, it := range amb.Matches {
-		lines[i] = fmt.Sprintf("%s\t%s\t%s", it.ID, it.Type, it.DisplayTitle())
+		cs[i] = choice{it.ID, string(it.Type), it.DisplayTitle()}
+	}
+	i, err := e.choose(amb.Ref, "items", cs)
+	if err != nil {
+		return nil, err
+	}
+	return amb.Matches[i], nil
+}
+
+// choice is one line of the picker.
+type choice struct{ id, kind, title string }
+
+// choose lets the user pick one of cs (fzf when installed, else a numbered
+// list) and returns its index.
+func (e *env) choose(ref, what string, cs []choice) (int, error) {
+	lines := make([]string, len(cs))
+	for i, c := range cs {
+		lines[i] = fmt.Sprintf("%s\t%s\t%s", c.id, c.kind, c.title)
 	}
 	if path, err := exec.LookPath("fzf"); err == nil {
-		cmd := exec.Command(path, "--with-nth=2..", "--delimiter=\t", "--prompt", amb.Ref+"> ")
+		cmd := exec.Command(path, "--with-nth=2..", "--delimiter=\t", "--prompt", ref+"> ")
 		cmd.Stdin = strings.NewReader(strings.Join(lines, "\n"))
 		cmd.Stderr = e.stderr
 		out, err := cmd.Output()
 		if err != nil {
-			return nil, errors.New("nothing selected")
+			return 0, errors.New("nothing selected")
 		}
 		id, _, _ := strings.Cut(string(bytes.TrimSpace(out)), "\t")
-		for _, it := range amb.Matches {
-			if it.ID == id {
-				return it, nil
+		for i, c := range cs {
+			if c.id == id {
+				return i, nil
 			}
 		}
-		return nil, errors.New("nothing selected")
+		return 0, errors.New("nothing selected")
 	}
-	fmt.Fprintf(e.stderr, "%q matches %d items:\n", amb.Ref, len(amb.Matches))
-	for i, it := range amb.Matches {
-		fmt.Fprintf(e.stderr, "%3d  %s  %-7s  %s\n", i+1, shortID(it.ID), it.Type, it.DisplayTitle())
+	fmt.Fprintf(e.stderr, "%q matches %d %s:\n", ref, len(cs), what)
+	for i, c := range cs {
+		fmt.Fprintf(e.stderr, "%3d  %s  %-7s  %s\n", i+1, shortID(c.id), c.kind, c.title)
 	}
 	fmt.Fprint(e.stderr, "Number (empty to cancel): ")
 	line := e.readLine()
 	n, err := strconv.Atoi(strings.TrimSpace(line))
-	if err != nil || n < 1 || n > len(amb.Matches) {
-		return nil, errors.New("nothing selected")
+	if err != nil || n < 1 || n > len(cs) {
+		return 0, errors.New("nothing selected")
 	}
-	return amb.Matches[n-1], nil
+	return n - 1, nil
 }
 
 // confirm asks a yes/no question on the terminal.

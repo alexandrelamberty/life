@@ -24,6 +24,7 @@ func configKeys(c config.Config) map[string]string {
 		"editor":               c.Editor,
 		"date_format":          c.DateFormat,
 		"week_start":           c.WeekStart,
+		"timezone":             c.Timezone,
 		"sync.auto":            strconv.FormatBool(c.Sync.Auto),
 		"defaults.notebook":    c.Defaults.Notebook,
 		"defaults.calendar":    c.Defaults.Calendar,
@@ -140,16 +141,21 @@ func firstEnv(getenv func(string) string, keys ...string) string {
 const configTemplate = `# Life Suite client configuration. Every key is optional.
 # Reference: docs/configuration.md
 
-# server_url  = "https://lifed.example.ts.net"   # https only (sync arrives in M2)
+# server_url  = "https://lifed.example.ts.net"   # https only; the default for life login
 # editor      = "nvim"                           # default: $VISUAL, then $EDITOR, then vi
 # date_format = "2006-01-02"                     # Go time layout
 # week_start  = "monday"
+# timezone    = "Europe/Brussels"                # default: the system's zone
 
 [sync]
 # auto = true
 
 [defaults]
-# notebook = "inbox"
+# notebook    = "inbox"
+# calendar    = "personal"
+# task_list   = "personal"
+# journal     = "personal"
+# addressbook = "contacts"
 `
 
 // editConfig opens path in the editor. If the result does not load, the error

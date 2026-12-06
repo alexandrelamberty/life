@@ -47,7 +47,8 @@ read back unless you run life import.`,
 					Committed bool `json:"committed"`
 				}{m, committed})
 			}
-			fmt.Fprintf(e.stderr, "exported %d items, %d notebooks to %s\n", m.Counts["items"], m.Counts["notebooks"], args[0])
+			fmt.Fprintf(e.stderr, "exported %d items, %d calendar and contact objects, %d notebooks, %d calendars, %d address books to %s\n",
+				m.Counts["items"], m.Counts["dav_objects"], m.Counts["notebooks"], m.Counts["calendars"], m.Counts["addressbooks"], args[0])
 			if useGit {
 				if committed {
 					fmt.Fprintln(e.stderr, "committed to git")

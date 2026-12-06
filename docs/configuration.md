@@ -31,6 +31,7 @@ server_url  = "https://lifed.example.ts.net"  # https only; the default URL for 
 editor      = "nvim"                          # command line; may include arguments
 date_format = "2006-01-02"                    # Go time layout
 week_start  = "monday"                        # monday … sunday
+timezone    = "Europe/Brussels"               # default: the system's zone
 
 [sync]
 auto = true            # sync right after each command that changes something
@@ -48,10 +49,11 @@ addressbook = ""
 | `server_url` | empty | Must start with `https://`. Only the default for `life login`: the server a device is paired with is stored in its database, and `life logout` forgets it |
 | `editor` | empty | See *Overrides* |
 | `date_format` | `2006-01-02` | A [Go layout](https://pkg.go.dev/time#pkg-constants) that includes year, month and day, e.g. `02.01.2006` or `Jan 2, 2006` |
-| `week_start` | `monday` | A full lower-case weekday name |
+| `week_start` | `monday` | A full lower-case weekday name. The first day of `this week` and `next week` in dates |
+| `timezone` | the system's | An IANA name (`Europe/Brussels`) or `UTC`. Times typed for events and tasks without a zone get this one. When empty, `life` uses `$TZ`, then the target of `/etc/localtime`, then `/etc/timezone`; when none gives a name, such times are stored floating (the same clock time in every zone) and `life doctor` says so |
 | `sync.auto` | `true` | When logged in, sync after every command that changed local data, for at most 2 seconds; a failure is silent (see `life sync status`). `--no-sync` skips it for one command |
 | `defaults.notebook` | `inbox` | Required; a valid slug |
-| `defaults.calendar`, `task_list`, `journal`, `addressbook` | empty | A valid slug if set |
+| `defaults.calendar`, `task_list`, `journal`, `addressbook` | empty | A valid slug if set. The collection for new events, tasks, journal entries and contacts when the command names none. When empty, `life` uses the only calendar (or address book) that takes that kind; with none it creates `personal` (or `contacts`); with several it asks you to choose with `--calendar`, `--list` or `--addressbook` |
 
 A valid slug is non-empty, at most 255 bytes, contains no `/` or control
 characters, and is not `.` or `..`.

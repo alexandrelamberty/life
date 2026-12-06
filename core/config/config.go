@@ -22,6 +22,7 @@ type Config struct {
 	Editor     string   `toml:"editor"`      // overrides $VISUAL / $EDITOR
 	DateFormat string   `toml:"date_format"` // Go layout, e.g. "02.01.2006"
 	WeekStart  string   `toml:"week_start"`  // monday … sunday
+	Timezone   string   `toml:"timezone"`    // IANA name for times typed without a zone; "" = detect
 	Sync       Sync     `toml:"sync"`
 	Defaults   Defaults `toml:"defaults"`
 }
@@ -148,6 +149,11 @@ func (c *Config) Validate() error {
 	}
 	if !found {
 		return &model.ValidationError{Field: "week_start", Msg: fmt.Sprintf("%q: want monday … sunday", c.WeekStart)}
+	}
+	if c.Timezone != "" {
+		if _, err := time.LoadLocation(c.Timezone); err != nil || c.Timezone == "Local" {
+			return &model.ValidationError{Field: "timezone", Msg: fmt.Sprintf("%q: want an IANA time zone name such as Europe/Brussels, or UTC", c.Timezone)}
+		}
 	}
 	for field, slug := range map[string]string{
 		"defaults.notebook": c.Defaults.Notebook, "defaults.calendar": c.Defaults.Calendar,

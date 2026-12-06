@@ -51,9 +51,18 @@ What works today:
   `lifed devices add-dav <name>` creates an app password for a DAV client.
 - `lifed import radicale` imports a Radicale user's calendars and address
   books; it can be run again, and reports every reject with its reason.
+- Calendars, task lists, journals and address books sync to `life` too, and
+  merge property by property with what phones write over CalDAV/CardDAV.
+- `life cal agenda|add|show|edit|rm` (recurrences expanded, offline),
+  `life task add|list|done|…`, `life project tasks`, `life journal today|new|list|…`
+  and `life contact list|find|new|…`. Dates like `fri 2pm` or `+3d`; edits in
+  `$EDITOR` change only the properties you touched.
+- Search, links, `life collections`, export and import cover events, tasks,
+  journal entries and contacts.
 
-Not yet: calendars, tasks, journal and contacts in `life` and in `/api/sync`
-(M4), the desktop and mobile apps (M5–M6). Radicale stays in service until M4.
+Not yet: the cut-over tooling on the server (`lifed check`, `export`, `backup`,
+`restore`; M4 in progress), the desktop and mobile apps (M5–M6). Radicale stays
+in service until the M4 cut-over.
 
 ## Quick start
 

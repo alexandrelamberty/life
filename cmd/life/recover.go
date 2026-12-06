@@ -120,10 +120,18 @@ func (e *env) listPending(a *app) error {
 	}
 	tb := e.newTable("ID", "TYPE", "TITLE", "STATE", "STARTED")
 	for _, p := range ps {
-		tb.row(p.ID, string(p.Type), p.Title, pendingState(p), p.Started.Local().Format("2006-01-02 15:04"))
+		tb.row(p.ID, pendingKind(p), p.Title, pendingState(p), p.Started.Local().Format("2006-01-02 15:04"))
 	}
 	tb.flush()
 	return nil
+}
+
+// pendingKind is the item type or the DAV kind of a buffer.
+func pendingKind(p editflow.Pending) string {
+	if p.Kind != "" {
+		return string(p.Kind)
+	}
+	return string(p.Type)
 }
 
 func pendingState(p editflow.Pending) string {
@@ -147,7 +155,7 @@ func (e *env) recoverInteractive(ctx context.Context, a *app) error {
 		return nil
 	}
 	for _, p := range ps {
-		fmt.Fprintf(e.stderr, "\n%s %s %q (%s, started %s)\n  %s\n", p.Type, p.ID, p.Title, pendingState(p),
+		fmt.Fprintf(e.stderr, "\n%s %s %q (%s, started %s)\n  %s\n", pendingKind(p), p.ID, p.Title, pendingState(p),
 			p.Started.Local().Format("2006-01-02 15:04"), p.Path)
 		fmt.Fprint(e.stderr, "[r]esume in editor, [a]pply as is, [d]iscard, [s]kip? ")
 		verb := map[string]string{"r": "resume", "a": "apply", "d": "discard"}[strings.ToLower(strings.TrimSpace(e.readLine()))]
@@ -182,6 +190,9 @@ func (e *env) recoverOne(ctx context.Context, a *app, p editflow.Pending, verb s
 	if res.Outcome != editflow.Saved {
 		fmt.Fprintf(e.stderr, "%s: %s\n", p.ID, res.Outcome)
 		return nil
+	}
+	if res.Object != nil {
+		return e.reportDav(ctx, a, "saved", res.Object)
 	}
 	return e.reportItem(ctx, a, "saved", res.Item)
 }

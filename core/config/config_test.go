@@ -173,6 +173,8 @@ func TestLoadInvalid(t *testing.T) {
 		{"date format without day", `date_format = "2006-01"`, "date_format"},
 		{"date format garbage", `date_format = "YYYY-MM-DD"`, "date_format"},
 		{"week start", `week_start = "Mon"`, "week_start"},
+		{"time zone", `timezone = "Mars/Olympus"`, "timezone"},
+		{"local zone", `timezone = "Local"`, "timezone"},
 		{"empty notebook", "[defaults]\nnotebook = \"\"", "defaults.notebook"},
 		{"bad slug", "[defaults]\ncalendar = \"a/b\"", "defaults.calendar"},
 	}

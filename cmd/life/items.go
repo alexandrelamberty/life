@@ -49,6 +49,8 @@ func (e *env) itemCommand(t model.ItemType) *cobra.Command {
 	switch t {
 	case model.TypeIdea:
 		cmd.AddCommand(e.promoteCmd())
+	case model.TypeProject:
+		cmd.AddCommand(e.projectTasksCmd())
 	case model.TypeArticle:
 		cmd.AddCommand(e.articleAddCmd())
 	}

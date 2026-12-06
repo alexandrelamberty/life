@@ -1,8 +1,9 @@
 # Setup
 
 How to build, install and run `life` and `lifed` in their current state (milestone
-M2: items sync between devices through `lifed`). Sections marked *later* describe
-what the spec plans and are not built yet.
+M4: items, events, tasks, journal entries and contacts in the CLI, synced between
+devices through `lifed`, which also serves CalDAV and CardDAV). Sections marked
+*later* describe what the spec plans and are not built yet.
 
 ## Requirements
 
@@ -319,7 +320,7 @@ type has the same verbs.
 | `life idea promote <ref>` | Create a project from an idea; both are linked and the idea's `promoted_to` is set |
 | `life article add <url> [--title t] [--tag t]…` | Save an article by URL (fetching its content is *later*) |
 
-`life project tasks` arrives with tasks in M4 (*later*).
+| `life project tasks <ref> [--all]` | The project's tasks (see *Tasks* below) |
 
 A `<ref>` is a full ID, a unique ID prefix of 4 or more characters, or part of the
 title as written, spaces included (case does not matter; for a memo without a
@@ -449,6 +450,115 @@ status: active
 ## Notes
 ```
 
+#### Calendar, tasks, journal and contacts
+
+Events, tasks and journal entries live in calendars, contacts in address books,
+as iCalendar and vCard objects that phones and other apps read over CalDAV and
+CardDAV. `life` edits only the properties you change and keeps every other line
+of the object as it was.
+
+```sh
+life cal add "Dentist" --start "tomorrow 14:00" --location "Rue Haute 1"
+life cal add "Standup" --start "mon 9:30" --duration 15m --rrule "FREQ=WEEKLY;BYDAY=MO,WE,FR"
+life cal add "Holiday" --start 2026-12-24 --end 2026-12-26     # all day, last day included
+life cal agenda                       # 7 days from today, repeats expanded; works offline
+life cal agenda --from mon --days 5 --calendar work
+life cal show dentist                 # Life Markdown; --raw prints the .ics as stored
+life cal edit dentist
+
+life task add "Call the bank" --due fri --priority 1
+life task add "Buy tiles" --project kitchen --category errands
+life task list                        # open tasks by due date; --today, --overdue, --all
+life task done bank
+life project tasks kitchen
+
+life journal today                    # opens today's entry, or starts one
+echo "Long day." | life journal new "Monday" --date 2026-12-07
+life journal list
+
+life contact new "Ann Lee" --email ann@example.org --phone "+32 470 12 34 56" --no-edit
+life contact find 0470                # name, e-mail or phone; spaces and +32/0 ignored
+life contact edit ann
+```
+
+| Command | Does |
+| --- | --- |
+| `life cal agenda [--from d] [--to d\|--days n] [--calendar c]…` | Events overlapping the days shown (default: 7 days from today), recurrences expanded, sorted by start |
+| `life cal add <summary> --start d [--end d\|--duration 1h] [--rrule r] [--location l] [--category c]… [--calendar c] [--edit]` | Add an event. A start without a time makes an all-day event; without an end a timed event lasts an hour. Text piped on stdin becomes the description. `--edit` opens it in the editor first |
+| `life task add <summary> [--due d] [--start d] [--priority 1-9] [--project ref] [--category c]… [--list l] [--edit]` | Add a task. `--project` adds the category `project:<id>`, which links the task to the project |
+| `life task list [--today\|--overdue\|--all] [--project ref] [--list l]…` | Open tasks by due date (a date-only due date counts as the end of that day; none last), then priority. `--today`: due by tonight; `--overdue`: past due; `--all`: completed and cancelled too. Overdue dates are marked `!` |
+| `life task done <ref>` | Mark completed (`STATUS:COMPLETED`, `COMPLETED`, `PERCENT-COMPLETE:100`). A repeating task is completed as a whole series, with a warning; completing one occurrence is *later* |
+| `life journal today` | Edit today's entry, or start a new one in the editor |
+| `life journal new [summary] [--date d] [--journal c] [--no-edit]` | Write an entry; opens the editor unless `--no-edit` or text is piped on stdin |
+| `life journal list [--limit n]` | Entries, newest first, with their word count |
+| `life contact list` / `find <query>` | Contacts by name; `find` matches name, e-mail and phone number |
+| `life contact new [name] [--email e]… [--phone p]… [--org o] [--addressbook a] [--no-edit]` | Add a contact (vCard 4.0, or 3.0 in an address book holding only 3.0 cards) |
+| `life <cal\|task\|journal\|contact> show <ref> [--raw]` | Life Markdown; `--raw` prints the iCalendar or vCard text byte for byte |
+| `life <cal\|task\|journal\|contact> edit <ref>` | Edit in your editor, like items |
+| `life <cal\|task\|journal\|contact> rm <ref> [--yes]` | Delete |
+
+`life event` is the same as `life cal`, `life todo` as `life task`.
+
+A `<ref>` works as for items: an ID, an ID prefix of 4 or more characters, the
+object's UID, or part of its summary (a contact's name).
+
+Dates accept `2026-12-01`, `2026-12-01 14:00`, `today`, `tomorrow` (`tmr`),
+`yesterday`, `now`, a weekday (`fri`: the next one, today included),
+`next fri`, `this week`, `next week`, `+3d`, `-1d`, `+2w`, and a time such as
+`9:00`, `9am`, `2:30pm`, `noon` or `at 14:00` after any of these (a time alone
+is today). `date_format` from `config.toml` is accepted too. A time takes your
+time zone (`timezone` in `config.toml`, else the system's); write
+`2026-12-01 14:00 UTC` or `… America/New_York` for another one. Durations are
+`30m`, `1h30m`, `2d`, `1w`.
+
+**Which calendar.** A new event, task or journal entry goes to `--calendar`
+(`--list` for tasks, `--journal` for entries), else `defaults.calendar`
+(`task_list`, `journal`) in `config.toml`, else the only calendar that takes
+that kind. When there is none, `life` creates `personal` (it takes events,
+tasks and journal entries); when there are several, it asks you to choose.
+Contacts work the same way with `--addressbook`, `defaults.addressbook` and
+`contacts`.
+
+**In the editor**, an event looks like this:
+
+```markdown
+---
+id: 01KA8K2Q7XG4M9T3V5W8Y0ZB1D
+kind: event
+calendar: personal
+uid: 5f1c2a90-3c11-4f7e-9d0a-2b9c1e4b7a10
+summary: Dentist
+start: 2026-12-08 14:00 Europe/Brussels
+end: 2026-12-08 15:00 Europe/Brussels
+all_day: false
+location: Rue Haute 1
+rrule: null
+categories: []
+status: null
+updated: 2026-12-06T15:23:43.327+01:00
+rev: 0
+---
+Bring the referral letter.
+```
+
+- Times show the zone they are stored in. A time you type without a zone keeps
+  the zone the field had. An all-day event has dates only, and `end` is its
+  last day. Moving `start` alone moves `end` with it.
+- `id`, `kind`, `uid`, `updated` and `rev` are read-only. Changing `calendar`
+  moves the entry to another calendar. Unknown keys are an error.
+- Tasks have `summary`, `due`, `start`, `status` (`needs-action`, `in-process`,
+  `completed`, `cancelled`), `priority` (1 highest to 9), `percent`,
+  `categories`, `parent` (a task UID) and `project` (a project ID). Journal
+  entries have `summary`, `date` and `categories`. Contacts have `name`,
+  `given`, `family`, `org`, `title`, `emails`, `phones`, `addresses` (a list of
+  `type`, `street`, `locality`, `region`, `code`, `country`), `birthday`
+  (`1985-04-12`, or `--04-12` without a year) and `categories`. The body is
+  the description (a contact's note).
+- Changed occurrences of a repeating event and reminders are not shown; `life`
+  warns that they exist and keeps them.
+- If the entry changed while it was open (a sync ran), your changes are merged
+  into it property by property, as a sync would.
+
 #### Search, tags and links
 
 ```sh
@@ -456,33 +566,48 @@ life search ete                   # finds "Été à Paris": accents are ignored
 life search "read later" proj*    # a phrase and a prefix
 life search type:idea tag:selfhost status:growing
 life search budget in:work before:2026-01-01
+life search dentist type:event    # events, tasks, journal entries and contacts too
 life tags                         # every tag with its number of items
 life links "Go tips"              # outgoing links and backlinks
+life links kitchen                # a project's tasks link to it
 ```
 
-Filters: `type:`, `tag:` (also matches child tags: `tag:dev` finds `dev/go`),
-`status:`, `is:archived`, `is:pinned`, `before:` and `after:` (creation date,
-`YYYY-MM-DD`), `in:<notebook>`. Archived items are left out unless `is:archived`
-is given. `--type`, `--tag` and `--limit` (default 50) work as flags too.
+Search covers items, the summaries, descriptions and categories of events,
+tasks and journal entries, and the names, e-mails and phone numbers of
+contacts. Filters: `type:` (an item type, or `event`, `task`, `journal`,
+`contact`), `tag:` (also matches child tags: `tag:dev` finds `dev/go`; for
+events and tasks it matches categories), `status:`, `is:archived`, `is:pinned`,
+`before:` and `after:` (creation date, `YYYY-MM-DD`), `in:<notebook>`.
+`status:`, `is:` and `in:` apply to items only. Archived items are left out
+unless `is:archived` is given. `--type`, `--tag` and `--limit` (default 50)
+work as flags too.
 
-A link to an item that does not exist (deleted, or not synced yet) is shown as
-missing, never as an error.
+`life links` takes an item, or the ID of an event, task, journal entry or
+contact. A link to something that does not exist (deleted, or not synced yet)
+is shown as missing, never as an error.
 
-#### Notebooks
+#### Notebooks, calendars and address books
 
-Items live in notebooks. The default notebook (`inbox`, or `defaults.notebook` in
-`config.toml`) is created on first use.
+Items live in notebooks, events, tasks and journal entries in calendars,
+contacts in address books. The default notebook (`inbox`, or
+`defaults.notebook` in `config.toml`) is created on first use.
 
 ```sh
-life collections list
+life collections list                 # all three kinds; --kind calendar for one
 life collections new work --name "Work"
 life note new "Q1 plan" --collection work --no-edit
 life collections rename work job      # items move with it
 life collections rm job               # only when empty
+life collections new family --kind calendar --components event,task
+life collections new friends --kind addressbook
 ```
 
-Using an unknown notebook is an error (exit code 5); create it first. Calendars
-and address books arrive in M4 (*later*).
+A calendar takes events, tasks and journal entries unless `--components` says
+otherwise. When a notebook and a calendar share a slug, `rename` and `rm` need
+`--kind`. A calendar or address book with entries cannot be deleted from
+`life`; delete or move its entries first. Using an unknown notebook is an error
+(exit code 5), an unknown calendar is not found (exit code 3); create it
+first.
 
 #### Export and import
 
@@ -498,16 +623,22 @@ life import ~/life-export
   makes no commit.
 - Items are written to `items/<type>/<year>/<id>--<title>.md`, notebooks to
   `notebooks/<slug>/collection.json`. Times are in UTC so the files do not depend
-  on your time zone.
+  on your time zone. Events, tasks and journal entries go to
+  `calendars/<slug>/<file>.ics`, contacts to `addressbooks/<slug>/<file>.vcf`,
+  byte for byte as stored.
 - Export is one-way: editing the files changes nothing until you run `import`.
 - Import adds what is missing and never overwrites. An item that differs from
   your local copy is reported as a conflict and left alone, and `import` then
   exits with code 1. Importing into an empty database restores everything.
+- Calendar and contact files carry no ID, so they are matched by calendar and
+  file name: different text there is a conflict, and so is a new file whose UID
+  another entry of the calendar already has. A file that is not valid, or that
+  the calendar does not take, is skipped (exit code 1).
 
 #### Checks and settings
 
 ```sh
-life doctor              # config, database, search index, editor, leftover edits, outbox, server
+life doctor              # config, database, search index, editor, time zone, leftover edits, outbox, server
 life doctor --reindex    # rebuild the search index and links first
 life config get          # every setting
 life config get defaults.notebook
@@ -546,6 +677,42 @@ Items in JSON:
 
 `meta` always holds every field of the type, `null` when unset. Times are UTC.
 
+Events, tasks, journal entries and contacts in JSON (`show`, and what `add`,
+`new`, `edit` and `done` print with `--json`) have every field of the kind, as
+in the editor (keys in alphabetical order), plus the raw text:
+
+```json
+{
+  "id": "01KA8K2Q7XG4M9T3V5W8Y0ZB1D",
+  "kind": "event",
+  "collection": "personal",
+  "uid": "5f1c2a90-3c11-4f7e-9d0a-2b9c1e4b7a10",
+  "href": "5f1c2a90-3c11-4f7e-9d0a-2b9c1e4b7a10.ics",
+  "fields": {
+    "all_day": false,
+    "categories": [],
+    "end": "2026-12-08 15:00 Europe/Brussels",
+    "location": "Rue Haute 1",
+    "rrule": null,
+    "start": "2026-12-08 14:00 Europe/Brussels",
+    "status": null,
+    "summary": "Dentist"
+  },
+  "body": "",
+  "raw": "BEGIN:VCALENDAR\r\n…",
+  "updated": "2026-12-06T14:23:43.327Z",
+  "rev": 0
+}
+```
+
+Lists are shorter. `life cal agenda --json` gives `id`, `calendar`, `summary`,
+`location`, `start`, `end` (RFC 3339 in your zone; for all-day events the first
+and last date), `all_day` and `recurring` per occurrence. `life task list --json`
+gives `id`, `list`, `summary`, `status`, `priority`, `due` (a date, or RFC 3339),
+`completed` and `project`. `life contact list --json` gives `id`,
+`addressbook`, `name`, `emails` and `phones`. `life journal list --json` gives
+`id`, `date`, `summary` and `words`.
+
 | Exit code | Meaning |
 | --- | --- |
 | 0 | Success |
@@ -553,7 +720,7 @@ Items in JSON:
 | 2 | Usage error (unknown command or flag, missing argument, `rm` without `--yes` and no terminal) |
 | 3 | Not found |
 | 4 | Ambiguous reference and no terminal to choose |
-| 5 | Validation error (bad field value, unknown notebook, invalid config) |
+| 5 | Validation error (bad field value or date, unknown notebook, several calendars and none chosen, invalid config) |
 | 6 | Sync or network error, from `life sync` and `life login` (the local change is saved) |
 
 Global flags: `--db <path>` (or `LIFE_DB`) uses another database, which is handy
@@ -568,13 +735,8 @@ life completion zsh  > "${fpath[1]}/_life"
 life completion fish > ~/.config/fish/completions/life.fish
 ```
 
-Completion suggests item IDs (with titles), tags and notebooks from the local
-database.
-
-#### Later
-
-Calendar, tasks, journal and contacts (`life cal`, `life task`, `life journal`,
-`life contact`) arrive in M4. The full plan is in spec section 11.
+Completion suggests item, event, task, journal and contact IDs (with titles),
+tags, notebooks, calendars and address books from the local database.
 
 ### Sync
 
@@ -600,6 +762,11 @@ logging in are sent on the first sync; if two devices both created the default
 notebook, the one the server got first is kept and the other device's items move
 into it.
 
+Calendars, task lists, journals and address books sync too, with their events,
+tasks, journal entries and contacts: the device keeps a full copy, so
+`life cal agenda` and the other commands work offline. A device that synced
+before this version reloads the server state once (`full resync: dav`).
+
 | Command | Does |
 | --- | --- |
 | `life login [<url>] [--code c] [--name n] [--print-token]` | Pair this device and sync. `--name` defaults to the host name |
@@ -624,6 +791,10 @@ Conflicts never overwrite your data silently:
   original. Keep what you want in one of them and delete the other.
 - An edit always beats a delete: an item deleted on one device and edited on
   another comes back.
+- Events, tasks, journal entries and contacts merge property by property (the
+  title, the location, each attendee, each e-mail address…). When both devices
+  changed the same property, the version the server got first wins and the
+  other device's whole entry is recorded in `life conflicts`.
 
 `life sync status` lists changes the server rejected (for example a body over
 the server's size limit). They stay on the device and are sent again once you
@@ -631,7 +802,3 @@ edit the item.
 
 `life doctor` checks that the server answers, that it accepts this device's
 token, and that the two clocks agree.
-- Events, tasks, journal entries and contacts merge property by property (the
-  title, the location, each attendee, each e-mail address…). When both devices
-  changed the same property, the version the server got first wins and the
-  other device's whole entry is recorded in `life conflicts`.

@@ -9,11 +9,13 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
 
 	"life/core/doc"
+	"life/core/ical"
 	"life/core/model"
 	"life/core/store"
 )
@@ -29,7 +31,7 @@ const (
 // Action is one line of an import plan.
 type Action struct {
 	Kind   string `json:"action"`
-	Entity string `json:"entity"` // notebook | item | dav
+	Entity string `json:"entity"` // notebook | calendar | addressbook | item | dav
 	ID     string `json:"id,omitempty"`
 	Path   string `json:"path"`
 	Detail string `json:"detail,omitempty"`
@@ -63,46 +65,53 @@ func Import(ctx context.Context, db *store.DB, dir string, dryRun bool) (*Report
 		r.Counts[a.Kind]++
 	}
 
-	// Notebooks first: items name their notebook by slug.
+	// Collections first: items and DAV objects name theirs by slug.
 	var newCols []*model.Collection
-	notebookIDs := map[string]string{} // slug -> ID, from the archive and the database
-	live, err := db.Collections(ctx, model.KindNotebook)
-	if err != nil {
-		return nil, err
-	}
-	for _, c := range live {
-		notebookIDs[c.Slug] = c.ID
-	}
-	nbFiles, _ := filepath.Glob(filepath.Join(dir, "notebooks", "*", "collection.json"))
-	sort.Strings(nbFiles)
-	for _, p := range nbFiles {
-		rel := relPath(dir, p)
-		var c model.Collection
-		if err := readJSON(p, &c); err != nil {
-			return nil, fmt.Errorf("%s: %w", rel, err)
-		}
-		if err := c.Validate(); err != nil || c.Kind != model.KindNotebook {
-			return nil, fmt.Errorf("%s: not a valid notebook: %v", rel, err)
-		}
-		a := Action{Entity: "notebook", ID: c.ID, Path: rel}
-		cur, err := db.Collection(ctx, c.ID)
-		switch {
-		case err == nil && sameJSON(cur, &c):
-			a.Kind = ActSame
-		case err == nil:
-			a.Kind, a.Detail = ActConflict, "differs from the local notebook "+cur.Slug
-		case !errors.Is(err, store.ErrNotFound):
+	colIDs := map[model.CollectionKind]map[string]string{} // kind -> slug -> ID, archive and database
+	colByID := map[string]*model.Collection{}
+	for _, kind := range []model.CollectionKind{model.KindNotebook, model.KindCalendar, model.KindAddressbook} {
+		colIDs[kind] = map[string]string{}
+		live, err := db.Collections(ctx, kind)
+		if err != nil {
 			return nil, err
-		case notebookIDs[c.Slug] != "":
-			a.Kind, a.Detail = ActConflict, fmt.Sprintf("another local notebook is called %q", c.Slug)
-		default:
-			a.Kind = ActAdd
-			c := c
-			newCols = append(newCols, &c)
-			notebookIDs[c.Slug] = c.ID
 		}
-		add(a)
+		for _, c := range live {
+			colIDs[kind][c.Slug] = c.ID
+			colByID[c.ID] = c
+		}
+		files, _ := filepath.Glob(filepath.Join(dir, kindDir(kind), "*", "collection.json"))
+		sort.Strings(files)
+		for _, p := range files {
+			rel := relPath(dir, p)
+			var c model.Collection
+			if err := readJSON(p, &c); err != nil {
+				return nil, fmt.Errorf("%s: %w", rel, err)
+			}
+			if err := c.Validate(); err != nil || c.Kind != kind {
+				return nil, fmt.Errorf("%s: not a valid %s: %v", rel, kind, err)
+			}
+			a := Action{Entity: string(kind), ID: c.ID, Path: rel}
+			cur, err := db.Collection(ctx, c.ID)
+			switch {
+			case err == nil && sameJSON(cur, &c):
+				a.Kind = ActSame
+			case err == nil:
+				a.Kind, a.Detail = ActConflict, fmt.Sprintf("differs from the local %s %s", kind, cur.Slug)
+			case !errors.Is(err, store.ErrNotFound):
+				return nil, err
+			case colIDs[kind][c.Slug] != "":
+				a.Kind, a.Detail = ActConflict, fmt.Sprintf("another local %s is called %q", kind, c.Slug)
+			default:
+				a.Kind = ActAdd
+				c := c
+				newCols = append(newCols, &c)
+				colIDs[kind][c.Slug] = c.ID
+				colByID[c.ID] = &c
+			}
+			add(a)
+		}
 	}
+	notebookIDs := colIDs[model.KindNotebook]
 
 	var newItems []*model.Item
 	err = filepath.WalkDir(filepath.Join(dir, "items"), func(p string, d fs.DirEntry, err error) error {
@@ -161,18 +170,12 @@ func Import(ctx context.Context, db *store.DB, dir string, dryRun bool) (*Report
 		return nil, err
 	}
 
-	for _, kind := range []string{"calendars", "addressbooks"} {
-		files, _ := filepath.Glob(filepath.Join(dir, kind, "*", "*"))
-		sort.Strings(files)
-		for _, p := range files {
-			if filepath.Base(p) == "collection.json" {
-				continue
-			}
-			add(Action{Kind: ActSkip, Entity: "dav", Path: relPath(dir, p), Detail: "calendar and contact import arrives in M4"})
-		}
+	newDav, err := planDav(ctx, db, dir, colIDs, colByID, add)
+	if err != nil {
+		return nil, err
 	}
 
-	if dryRun || (len(newCols) == 0 && len(newItems) == 0) {
+	if dryRun || (len(newCols) == 0 && len(newItems) == 0 && len(newDav) == 0) {
 		return r, nil
 	}
 	err = db.Update(ctx, func(tx *store.Tx) error {
@@ -186,9 +189,94 @@ func Import(ctx context.Context, db *store.DB, dir string, dryRun bool) (*Report
 				return fmt.Errorf("item %s: %w", it.ID, err)
 			}
 		}
+		for _, o := range newDav {
+			if err := tx.PutDavObject(o); err != nil {
+				return fmt.Errorf("%s: %w", o.Href, err)
+			}
+		}
 		return nil
 	})
 	return r, err
+}
+
+// planDav plans the import of the DAV objects in calendars/ and
+// addressbooks/. The archive keeps them byte for byte without an ID
+// (section 10), so an object is matched by its collection and href: the
+// same text there is nothing to do, other text is a conflict. A new object
+// gets a new ID; one whose UID another object of the collection has is a
+// conflict, and one that does not parse or that the calendar does not take is
+// skipped.
+func planDav(ctx context.Context, db *store.DB, dir string, colIDs map[model.CollectionKind]map[string]string,
+	colByID map[string]*model.Collection, add func(Action)) ([]*model.DavObject, error) {
+	var out []*model.DavObject
+	for _, kind := range []model.CollectionKind{model.KindCalendar, model.KindAddressbook} {
+		files, _ := filepath.Glob(filepath.Join(dir, kindDir(kind), "*", "*"))
+		sort.Strings(files)
+		uids := map[string]map[string]bool{} // collection ID -> UIDs planned
+		for _, p := range files {
+			href := filepath.Base(p)
+			if href == "collection.json" {
+				continue
+			}
+			rel := relPath(dir, p)
+			a := Action{Entity: "dav", Path: rel}
+			slug := filepath.Base(filepath.Dir(p))
+			cid, ok := colIDs[kind][slug]
+			if !ok {
+				a.Kind, a.Detail = ActSkip, fmt.Sprintf("%s %q is neither in the archive nor in the database", kind, slug)
+				add(a)
+				continue
+			}
+			b, err := os.ReadFile(p)
+			if err != nil {
+				return nil, err
+			}
+			raw := string(b)
+			cur, err := db.DavObject(ctx, cid, href)
+			switch {
+			case err == nil:
+				a.ID, a.Kind = cur.ID, ActSame
+				if cur.Raw != raw {
+					a.Kind, a.Detail = ActConflict, fmt.Sprintf("differs from the local version (local rev %d, updated %s)", cur.Rev, cur.Updated)
+				}
+				add(a)
+				continue
+			case !errors.Is(err, store.ErrNotFound):
+				return nil, err
+			}
+			obj, err := ical.Parse(b, strings.TrimSuffix(strings.TrimSuffix(href, ".ics"), ".vcf"))
+			if err != nil {
+				a.Kind, a.Detail = ActSkip, "not a valid object: "+err.Error()
+				add(a)
+				continue
+			}
+			c := colByID[cid]
+			if (kind == model.KindAddressbook) != (obj.Component == model.CompCard) ||
+				(kind == model.KindCalendar && !slices.Contains(c.Components, obj.Component)) {
+				a.Kind, a.Detail = ActSkip, fmt.Sprintf("%s %q does not take %s", kind, slug, obj.Component)
+				add(a)
+				continue
+			}
+			if uids[cid] == nil {
+				uids[cid] = map[string]bool{}
+			}
+			holder, err := db.FindDav(ctx, store.DavFilter{CollectionID: cid, UID: obj.UID, Limit: 1})
+			if err != nil {
+				return nil, err
+			}
+			if len(holder) > 0 || uids[cid][obj.UID] {
+				a.Kind, a.Detail = ActConflict, fmt.Sprintf("another object of %s %q has UID %s", kind, slug, obj.UID)
+				add(a)
+				continue
+			}
+			uids[cid][obj.UID] = true
+			o := &model.DavObject{ID: model.NewID(), CollectionID: cid, Href: href, Raw: raw}
+			a.ID, a.Kind = o.ID, ActAdd
+			out = append(out, o)
+			add(a)
+		}
+	}
+	return out, nil
 }
 
 func readManifest(dir string) (*Manifest, error) {

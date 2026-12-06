@@ -20,6 +20,7 @@ import (
 type Query struct {
 	Terms      []Term
 	Types      []model.ItemType
+	Kinds      []string // event, task, journal, contact (type: filter)
 	Tags       []string // each must match; a tag matches its children too
 	Status     string
 	Archived   store.Archived // default: archived items are hidden
@@ -72,11 +73,9 @@ func Parse(s string) (Query, error) {
 func (q *Query) filter(key, val string) (bool, error) {
 	switch key {
 	case "type":
-		t, err := model.ParseItemType(strings.ToLower(val))
-		if err != nil {
+		if err := q.AddType(val); err != nil {
 			return true, err
 		}
-		q.Types = append(q.Types, t)
 	case "tag":
 		q.Tags = append(q.Tags, model.NormalizeTag(val))
 	case "status":
@@ -106,6 +105,32 @@ func (q *Query) filter(key, val string) (bool, error) {
 		return false, nil
 	}
 	return true, nil
+}
+
+// DavKinds are the type: values of events, tasks, journal entries and
+// contacts.
+var DavKinds = []string{"event", "task", "journal", "contact"}
+
+// AddType adds a type: filter: an item type or a DAV kind.
+func (q *Query) AddType(val string) error {
+	v := strings.ToLower(val)
+	for _, k := range DavKinds {
+		if v == k {
+			q.Kinds = append(q.Kinds, k)
+			return nil
+		}
+	}
+	t, err := model.ParseItemType(v)
+	if err != nil {
+		return &model.ValidationError{Field: "type", Msg: fmt.Sprintf("%q: want an item type or %s", val, strings.Join(DavKinds, ", "))}
+	}
+	q.Types = append(q.Types, t)
+	return nil
+}
+
+// itemsOnly reports whether a filter only items have is set.
+func (q Query) itemsOnly() bool {
+	return q.Status != "" || q.Archived != store.ArchivedExclude || q.Pinned || q.Collection != ""
 }
 
 type token struct {
@@ -158,7 +183,7 @@ func (q Query) ftsExpr() string {
 // Result is one search hit.
 type Result struct {
 	Ref     string          `json:"ref"`
-	Kind    string          `json:"kind"` // item type (DAV kinds from M4)
+	Kind    string          `json:"kind"` // item type, or event, task, journal, contact
 	Title   string          `json:"title"`
 	Snippet string          `json:"snippet,omitempty"`
 	Tags    []string        `json:"tags"`
@@ -169,9 +194,66 @@ type Result struct {
 // highest (section 13).
 const bm25 = `bm25(search_fts, 0, 0, 10.0, 1.0, 4.0)`
 
-// Run executes q. Results are ranked by bm25 with a small boost for recent
-// updates; a query with no text lists matching items, newest first.
+// Run executes q over items and, unless a filter only items have is used,
+// events, tasks, journal entries and contacts (their categories are their
+// tags). Results are ranked by bm25 with a small boost for recent updates; a
+// query with no text lists matches newest first.
 func Run(ctx context.Context, db *store.DB, q Query) ([]Result, error) {
+	withItems := len(q.Types) > 0 || len(q.Kinds) == 0
+	withDav := (len(q.Kinds) > 0 || len(q.Types) == 0) && (!q.itemsOnly() || len(q.Kinds) > 0)
+	if len(q.Kinds) > 0 && q.itemsOnly() {
+		return nil, &model.ValidationError{Field: "type", Msg: "status:, is: and in: apply to items only"}
+	}
+	var parts []string
+	var args []any
+	text := len(q.Terms) > 0
+	now := model.FormatTime(time.Now())
+	if withItems {
+		part, a, err := q.itemPart(ctx, db, text, now)
+		if err != nil {
+			return nil, err
+		}
+		parts, args = append(parts, part), append(args, a...)
+	}
+	if withDav {
+		part, a := q.davPart(text, now)
+		parts, args = append(parts, part), append(args, a...)
+	}
+	query := strings.Join(parts, " UNION ALL ")
+	if text {
+		query += " ORDER BY score, id"
+	} else {
+		query += " ORDER BY updated DESC, id"
+	}
+	if q.Limit > 0 {
+		query += fmt.Sprintf(" LIMIT %d", q.Limit)
+	}
+	rows, err := db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("search: %w", err)
+	}
+	defer rows.Close()
+	out := []Result{}
+	for rows.Next() {
+		var r Result
+		var title, body, tags string
+		var score float64
+		if err := rows.Scan(&r.Ref, &r.Kind, &title, &body, &r.Snippet, &tags, &r.Updated, &score); err != nil {
+			return nil, err
+		}
+		r.Title = (&model.Item{Title: title, Body: body}).DisplayTitle()
+		r.Tags = splitTags(tags)
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
+// Recency boost: up to 20% for an object updated now, fading over months.
+func rank(updated string) string {
+	return bm25 + ` * (1.0 + 0.2 / (1.0 + (julianday(?) - julianday(` + updated + `)) / 30.0))`
+}
+
+func (q Query) itemPart(ctx context.Context, db *store.DB, text bool, now string) (string, []any, error) {
 	var where []string
 	var args []any
 	if len(q.Types) > 0 {
@@ -208,48 +290,61 @@ func Run(ctx context.Context, db *store.DB, q Query) ([]Result, error) {
 	if q.Collection != "" {
 		c, err := db.CollectionBySlug(ctx, model.KindNotebook, q.Collection)
 		if errors.Is(err, store.ErrNotFound) {
-			return nil, &model.ValidationError{Field: "in", Msg: fmt.Sprintf("no notebook %q", q.Collection)}
+			return "", nil, &model.ValidationError{Field: "in", Msg: fmt.Sprintf("no notebook %q", q.Collection)}
 		}
 		if err != nil {
-			return nil, err
+			return "", nil, err
 		}
 		where = append(where, "i.collection_id = ?")
 		args = append(args, c.ID)
 	}
 	where = append(where, "i.deleted = 0")
+	if !text {
+		return `SELECT i.id AS id, i.type AS kind, i.title, i.body, '', i.tags, i.updated AS updated, 0.0 AS score
+			FROM items i WHERE ` + strings.Join(where, " AND "), args, nil
+	}
+	return `SELECT i.id AS id, i.type AS kind, i.title, i.body, snippet(search_fts, -1, '[', ']', '…', 12), i.tags,
+			i.updated AS updated, ` + rank("i.updated") + ` AS score
+		FROM search_fts JOIN items i ON i.id = search_fts.ref
+		WHERE search_fts MATCH ? AND ` + strings.Join(where, " AND "),
+		append([]any{now, q.ftsExpr()}, args...), nil
+}
 
-	var query string
-	if len(q.Terms) == 0 {
-		query = `SELECT i.id, i.type, i.title, i.body, '', i.tags, i.updated FROM items i
-			WHERE ` + strings.Join(where, " AND ") + ` ORDER BY i.updated DESC, i.id`
-	} else {
-		// Recency boost: up to 20% for an item updated now, fading over months.
-		query = `SELECT i.id, i.type, i.title, i.body, snippet(search_fts, -1, '[', ']', '…', 12), i.tags, i.updated
-			FROM search_fts JOIN items i ON i.id = search_fts.ref
-			WHERE search_fts MATCH ? AND ` + strings.Join(where, " AND ") + `
-			ORDER BY ` + bm25 + ` * (1.0 + 0.2 / (1.0 + (julianday(?) - julianday(i.updated)) / 30.0)), i.id`
-		args = append([]any{q.ftsExpr()}, append(args, model.FormatTime(time.Now()))...)
-	}
-	if q.Limit > 0 {
-		query += fmt.Sprintf(" LIMIT %d", q.Limit)
-	}
-	rows, err := db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, fmt.Errorf("search: %w", err)
-	}
-	defer rows.Close()
-	out := []Result{}
-	for rows.Next() {
-		var r Result
-		var title, body, tags string
-		if err := rows.Scan(&r.Ref, &r.Kind, &title, &body, &r.Snippet, &tags, &r.Updated); err != nil {
-			return nil, err
+// davKindSQL maps a component to its kind.
+const davKindSQL = `CASE d.component WHEN 'VEVENT' THEN 'event' WHEN 'VTODO' THEN 'task'
+	WHEN 'VJOURNAL' THEN 'journal' ELSE 'contact' END`
+
+func (q Query) davPart(text bool, now string) (string, []any) {
+	var where []string
+	var args []any
+	if len(q.Kinds) > 0 {
+		where = append(where, davKindSQL+" IN ("+strings.Repeat("?,", len(q.Kinds)-1)+"?)")
+		for _, k := range q.Kinds {
+			args = append(args, k)
 		}
-		r.Title = (&model.Item{Title: title, Body: body}).DisplayTitle()
-		r.Tags = splitTags(tags)
-		out = append(out, r)
 	}
-	return out, rows.Err()
+	for _, t := range q.Tags {
+		where = append(where, `EXISTS (SELECT 1 FROM json_each(d.categories) WHERE lower(value) = ? OR substr(lower(value), 1, ?) = ?)`)
+		args = append(args, t, len(t)+1, t+"/")
+	}
+	if q.Before != "" {
+		where = append(where, "d.created < ?")
+		args = append(args, string(q.Before))
+	}
+	if q.After != "" {
+		where = append(where, "d.created >= ?")
+		args = append(args, string(q.After))
+	}
+	where = append(where, "d.deleted = 0")
+	if !text {
+		return `SELECT d.id AS id, ` + davKindSQL + ` AS kind, coalesce(d.summary, ''), '', '', d.categories,
+			d.updated AS updated, 0.0 AS score FROM dav_objects d WHERE ` + strings.Join(where, " AND "), args
+	}
+	return `SELECT d.id AS id, ` + davKindSQL + ` AS kind, coalesce(d.summary, ''), '',
+			snippet(search_fts, -1, '[', ']', '…', 12), d.categories, d.updated AS updated, ` + rank("d.updated") + ` AS score
+		FROM search_fts JOIN dav_objects d ON d.id = search_fts.ref
+		WHERE search_fts MATCH ? AND ` + strings.Join(where, " AND "),
+		append([]any{now, q.ftsExpr()}, args...)
 }
 
 // splitTags decodes the JSON tag array of a row.

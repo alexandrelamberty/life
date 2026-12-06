@@ -93,7 +93,6 @@ func ItemPath(it *model.Item) string {
 func kindDir(k model.CollectionKind) string { return string(k) + "s" }
 
 // exportDav writes DAV objects byte for byte (D2) as <kind>s/<slug>/<href>.
-// M1 databases hold none; the code is here so an export never drops them.
 func exportDav(ctx context.Context, db *store.DB, dir string, cols []*model.Collection) (int, error) {
 	byID := map[string]*model.Collection{}
 	for _, c := range cols {

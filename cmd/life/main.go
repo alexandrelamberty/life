@@ -18,6 +18,8 @@ import (
 	"golang.org/x/term"
 
 	"life/core/config"
+	"life/core/dav"
+	"life/core/davdoc"
 	"life/core/editflow"
 	"life/core/items"
 	"life/core/model"
@@ -86,6 +88,7 @@ type app struct {
 	cfg       *config.Loaded
 	db        *store.DB
 	items     *items.Service
+	dav       *dav.Service
 	flow      *editflow.Flow
 	outboxSeq int64 // newest outbox row when the database was opened
 }
@@ -111,6 +114,14 @@ func (e *env) run(args []string) int {
 		fmt.Fprintf(e.stderr, "life: %v; use a longer ID prefix or the full ID:\n", err)
 		for _, it := range amb.Matches {
 			fmt.Fprintf(e.stderr, "  %s  %-7s  %s\n", it.ID, it.Type, it.DisplayTitle())
+		}
+		return exitAmbiguous
+	}
+	var damb *dav.AmbiguousError
+	if errors.As(err, &damb) {
+		fmt.Fprintf(e.stderr, "life: %v; use a longer ID prefix or the full ID:\n", err)
+		for _, o := range damb.Matches {
+			fmt.Fprintf(e.stderr, "  %s  %-7s  %s\n", o.ID, davdoc.KindOf(o.Component), davTitle(o))
 		}
 		return exitAmbiguous
 	}
@@ -173,6 +184,7 @@ func (e *env) newRoot() *cobra.Command {
 	for _, t := range model.ItemTypes {
 		root.AddCommand(e.itemCommand(t))
 	}
+	root.AddCommand(e.calCommand(), e.taskCommand(), e.journalCommand(), e.contactCommand())
 	root.AddCommand(e.searchCommand(), e.linksCommand(), e.tagsCommand(), e.collectionsCommand(),
 		e.recoverCommand(), e.exportCommand(), e.importCommand(), e.doctorCommand(), e.configCommand(),
 		e.loginCommand(), e.logoutCommand(), e.syncCommand(), e.conflictsCommand())
@@ -242,8 +254,24 @@ func (e *env) open(ctx context.Context) (*app, error) {
 		db.Close()
 		return nil, err
 	}
+	zone := dav.LocalZone(cfg.Config.Timezone)
+	loc := time.Local
+	if zone != "" {
+		if l, err := time.LoadLocation(zone); err == nil {
+			loc = l
+		}
+	}
+	d := cfg.Config.Defaults
+	a.dav = &dav.Service{DB: db, Zone: zone, Loc: loc,
+		Defaults: dav.Defaults{Calendar: d.Calendar, TaskList: d.TaskList, Journal: d.Journal, Addressbook: d.Addressbook},
+		Now: func() time.Time {
+			if e.now != nil {
+				return e.now().Time
+			}
+			return time.Now()
+		}}
 	a.flow = &editflow.Flow{
-		Items: svc, Buffers: editflow.Buffers{Dir: cfg.Paths.Edits()}, Editor: cfg.Editor,
+		Items: svc, Dav: a.dav, Location: loc, Buffers: editflow.Buffers{Dir: cfg.Paths.Edits()}, Editor: cfg.Editor,
 		Stdin: e.stdin, Stdout: e.stdout, Stderr: e.stderr,
 		Warn: func(w string) { fmt.Fprintln(e.stderr, "life: warning:", w) },
 	}

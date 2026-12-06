@@ -16,6 +16,8 @@ import (
 
 	"pgregory.net/rapid"
 
+	"life/core/dav"
+	"life/core/davdoc"
 	"life/core/internal/itemgen"
 	"life/core/model"
 	"life/core/store"
@@ -231,13 +233,13 @@ func TestExportLayout(t *testing.T) {
 	if !strings.Contains(tree[itemPath], "created: 2026-11-23T18:20:00.000Z\n") {
 		t.Errorf("item not in UTC:\n%s", tree[itemPath])
 	}
-	// The DAV object is reported, not imported, by this build.
+	// This DAV object has no component: it is reported, not imported.
 	rep, err := Import(ctx, openDB(t, t.TempDir()), out, true)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rep.Counts[ActSkip] != 1 || !rep.Conflicts() {
-		t.Errorf("counts %v", rep.Counts)
+	if rep.Counts[ActSkip] != 1 || !rep.Conflicts() || !strings.Contains(rep.Actions[len(rep.Actions)-1].Detail, "not a valid object") {
+		t.Errorf("counts %v %+v", rep.Counts, rep.Actions)
 	}
 }
 
@@ -380,5 +382,76 @@ func TestGitCommit(t *testing.T) {
 	log, err := exec.Command("git", "-C", out, "log", "--oneline").Output()
 	if err != nil || bytes.Count(log, []byte("\n")) != 2 {
 		t.Errorf("git log: %s %v", log, err)
+	}
+}
+
+// Events and contacts survive export → import into an empty database →
+// export byte for byte; a second import finds them all the same, and a local
+// edit is a conflict.
+func TestImportDav(t *testing.T) {
+	dir := t.TempDir()
+	src := openDB(t, filepath.Join(dir, "a"))
+	seed(t, src)
+	ds := &dav.Service{DB: src, Zone: "Europe/Brussels"}
+	summary, name := "Dentist", "Ann Lee"
+	ev, err := ds.Create(ctx, davdoc.Event, "", davdoc.Fields{Summary: &summary,
+		Start: &davdoc.When{Year: 2026, Month: 12, Day: 8, Hour: 14, HasTime: true, Zone: "Europe/Brussels"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ds.Create(ctx, davdoc.Contact, "", davdoc.Fields{Summary: &name}); err != nil {
+		t.Fatal(err)
+	}
+	out1 := filepath.Join(dir, "export1")
+	if _, err := Export(ctx, src, out1, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+
+	dst := openDB(t, filepath.Join(dir, "b"))
+	rep, err := Import(ctx, dst, out1, false)
+	if err != nil || rep.Conflicts() || rep.Counts[ActAdd] != 6 { // 3 collections, 1 item, 2 objects
+		t.Fatalf("import: %v %+v", err, rep)
+	}
+	out2 := filepath.Join(dir, "export2")
+	if _, err := Export(ctx, dst, out2, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if d := diffTrees(readTree(t, out1), readTree(t, out2)); len(d) > 0 {
+		t.Errorf("round trip differs: %v", d)
+	}
+	if ob, _ := dst.Outbox(ctx); len(ob) != 6 {
+		t.Errorf("outbox rows = %d, want 6", len(ob))
+	}
+
+	rep, _ = Import(ctx, dst, out1, false)
+	if rep.Counts[ActSame] != 6 || rep.Conflicts() {
+		t.Errorf("second import: %v", rep.Counts)
+	}
+	cals, _ := dst.Collections(ctx, model.KindCalendar)
+	local, err := dst.DavObject(ctx, cals[0].ID, ev.Href)
+	if err != nil {
+		t.Fatal(err)
+	}
+	local.Raw = strings.Replace(local.Raw, "SUMMARY:Dentist", "SUMMARY:Moved", 1)
+	if err := dst.Update(ctx, func(tx *store.Tx) error { return tx.PutDavObject(local) }); err != nil {
+		t.Fatal(err)
+	}
+	rep, _ = Import(ctx, dst, out1, false)
+	if rep.Counts[ActConflict] != 1 {
+		t.Errorf("edited: %+v", rep.Actions)
+	}
+
+	// Same UID at another href: a conflict, not a second copy.
+	ics, _ := os.ReadFile(filepath.Join(out1, "calendars", "personal", ev.Href))
+	os.WriteFile(filepath.Join(out1, "calendars", "personal", "copy.ics"), ics, 0o600)
+	rep, _ = Import(ctx, dst, out1, true)
+	var copyAct Action
+	for _, a := range rep.Actions {
+		if strings.HasSuffix(a.Path, "copy.ics") {
+			copyAct = a
+		}
+	}
+	if copyAct.Kind != ActConflict || !strings.Contains(copyAct.Detail, "UID") {
+		t.Errorf("copy: %+v", copyAct)
 	}
 }

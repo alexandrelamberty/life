@@ -772,7 +772,7 @@ Paths follow XDG on Linux and the platform conventions on macOS and Windows (dec
 
 `XDG_*_HOME`, when set to an absolute path, wins on every platform. The database path is `--db`, else `LIFE_DB`, else the default. The editor is `editor` in `config.toml`, else `$VISUAL`, else `$EDITOR`, else `vi` (`notepad` on Windows).
 
-`config.toml` keys: `server_url` (https only), `editor`, `date_format` (Go layout, default `2006-01-02`), `week_start` (`monday`…`sunday`), `[sync] auto` (default true), `[defaults] notebook` (default `inbox`), `calendar`, `task_list`, `journal`, `addressbook`. Unknown keys produce a warning, not an error, so an older `life` can read a newer file.
+`config.toml` keys: `server_url` (https only), `editor`, `date_format` (Go layout, default `2006-01-02`), `week_start` (`monday`…`sunday`), `timezone` (IANA name; default: detected, decision 0026), `[sync] auto` (default true), `[defaults] notebook` (default `inbox`), `calendar`, `task_list`, `journal`, `addressbook`. Unknown keys produce a warning, not an error, so an older `life` can read a newer file.
 
 ### Shell integration
 

@@ -5,9 +5,12 @@ import (
 	"errors"
 	"path/filepath"
 	"reflect"
+	"sort"
 	"testing"
 	"time"
 
+	"life/core/dav"
+	"life/core/davdoc"
 	"life/core/items"
 	"life/core/model"
 	"life/core/store"
@@ -158,5 +161,65 @@ func TestRecencyBoost(t *testing.T) {
 	got, err := Run(ctx, s.DB, Query{Terms: []Term{{Text: "kestrel"}}})
 	if err != nil || len(got) != 2 || got[0].Ref != recent.ID {
 		t.Errorf("got %v, %v; want recent first", refs(got), err)
+	}
+}
+
+func TestRunDav(t *testing.T) {
+	s, it := setup(t)
+	ds := &dav.Service{DB: s.DB, Zone: "Europe/Brussels"}
+	str := func(v string) *string { return &v }
+	day := &davdoc.When{Year: 2026, Month: 12, Day: 8}
+	mk := func(kind davdoc.Kind, f davdoc.Fields) string {
+		o, err := ds.Create(ctx, kind, "", f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return o.ID
+	}
+	event := mk(davdoc.Event, davdoc.Fields{Summary: str("Projector repair"), Start: day, AllDay: true,
+		Categories: []string{"Home"}})
+	task := mk(davdoc.Task, davdoc.Fields{Summary: str("Buy a projector"), Body: "screen too"})
+	journal := mk(davdoc.Journal, davdoc.Fields{Summary: str("Monday"), Date: day, Body: "the projector works"})
+	contact := mk(davdoc.Contact, davdoc.Fields{Summary: str("Ann Lee"), Emails: []string{"ann@example.org"}})
+
+	cases := []struct {
+		q    string
+		want []string
+	}{
+		{"projector", []string{it["titleHit"].ID, event, task, it["bodyHit"].ID, journal}},
+		{"projector type:event", []string{event}},
+		{"projector type:task type:note", []string{it["titleHit"].ID, task, it["bodyHit"].ID}},
+		{"tag:home", []string{event, it["titleHit"].ID}},
+		{"ann@example.org", []string{contact}},
+		{"type:contact", []string{contact}},
+		{"projector is:archived", []string{it["old"].ID}}, // item-only filters leave DAV out
+	}
+	for _, c := range cases {
+		q, err := Parse(c.q)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := Run(ctx, s.DB, q)
+		if err != nil {
+			t.Errorf("%q: %v", c.q, err)
+			continue
+		}
+		g, w := refs(got), c.want
+		sort.Strings(g)
+		w = append([]string{}, w...)
+		sort.Strings(w)
+		if !reflect.DeepEqual(g, w) {
+			t.Errorf("%q: got %v, want %v", c.q, refs(got), c.want)
+		}
+	}
+	res, _ := Run(ctx, s.DB, Query{Terms: []Term{{Text: "repair"}}})
+	if len(res) != 1 || res[0].Kind != "event" || res[0].Title != "Projector repair" || len(res[0].Tags) != 1 {
+		t.Errorf("result = %+v", res)
+	}
+	if q, _ := Parse("type:event status:active"); func() error { _, err := Run(ctx, s.DB, q); return err }() == nil {
+		t.Error("status: with type:event accepted")
+	}
+	if _, err := Parse("type:meeting"); err == nil {
+		t.Error("unknown type accepted")
 	}
 }
