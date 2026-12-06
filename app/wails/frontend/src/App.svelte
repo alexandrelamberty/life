@@ -1,12 +1,11 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import ChooseCollection from './components/ChooseCollection.svelte'
+  import Notice from './components/Notice.svelte'
   import SearchPalette from './components/SearchPalette.svelte'
   import Sidebar from './components/Sidebar.svelte'
-  import StatusBar from './components/StatusBar.svelte'
   import Calendar from './screens/Calendar.svelte'
   import Capture from './screens/Capture.svelte'
-  import Collections from './screens/Collections.svelte'
   import Conflicts from './screens/Conflicts.svelte'
   import Contacts from './screens/Contacts.svelte'
   import Edit from './screens/Edit.svelte'
@@ -20,10 +19,15 @@
   import { ItemService, SettingsService, SyncService, events, message, on } from './lib/api'
   import { debounce } from './lib/debounce'
   import { app, go } from './lib/state.svelte'
-  import { itemHref } from './lib/route'
+  import { href, itemHref } from './lib/route'
   import { applyTheme } from './lib/theme'
 
   let r = $derived(app.route)
+
+  // #/collections (older links, --open collections): it is a page of Settings now.
+  $effect(() => {
+    if (r.name === 'collections') location.replace(href('settings', 'collections'))
+  })
 
   // #/item/<id> (--open, older links): open the item in its type's list instead.
   let itemError = $state('')
@@ -89,7 +93,7 @@
 {#if capture}
   <Capture />
 {:else}
-  <div class="shell">
+  <div class="shell" class:folded={app.sidebarFolded}>
     <Sidebar />
     <main>
       {#key r.name + '/' + (r.name === 'calendar' || r.name === 'items' ? '' : r.params.join('/'))}
@@ -116,26 +120,28 @@
         {:else if r.name === 'conflicts'}
           <Conflicts />
         {:else if r.name === 'collections'}
-          <Collections />
+          <!-- redirected to settings/collections above -->
         {:else if r.name === 'settings'}
-          <Settings />
+          <Settings section={r.params[0]} />
         {:else}
           <div class="screen"><p class="error">Unknown page: {r.name}</p></div>
         {/if}
       {/key}
     </main>
-    <StatusBar />
   </div>
   {#if app.searchOpen}<SearchPalette />{/if}
 {/if}
 {#if app.chooser}<ChooseCollection chooser={app.chooser} />{/if}
+<Notice />
 
 <style>
   .shell {
     display: grid;
     grid-template-columns: 13.5rem 1fr;
-    grid-template-rows: 1fr auto;
     height: 100%;
+  }
+  .shell.folded {
+    grid-template-columns: 3.25rem 1fr;
   }
   .shell > :global(nav) {
     grid-row: 1;
@@ -144,8 +150,5 @@
     min-width: 0;
     min-height: 0;
     overflow: hidden;
-  }
-  .shell > :global(footer) {
-    grid-column: 1 / -1;
   }
 </style>

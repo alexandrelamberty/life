@@ -20,7 +20,10 @@ Note the date, the commit (`life-desktop --version`) and anything that fails.
 ## Start and windows
 
 - [ ] The main window opens on Today. The theme follows the system; Settings →
-      theme light and dark both switch at once and stay after a restart.
+      Appearance light and dark both switch at once and stay after a restart.
+- [ ] The menu's fold button shows only the icons (each with its name on
+      hover) and back; the choice stays after a restart. A message such as
+      "Saved" shows at the bottom right and goes away by itself.
 - [ ] A second `life-desktop` brings the running window to the front and exits.
       `life-desktop --open calendar` and `--open item/<id>` open those pages
       in the running app.
@@ -89,18 +92,18 @@ Note the date, the commit (`life-desktop --version`) and anything that fails.
 
 ## Sync
 
-Pair the app with a test server (Settings → Pair, or `life login` on the same
+Pair the app with a test server (Settings → Sync → Pair, or `life login` on the same
 database), and a second device (`life --db /tmp/other.db login …`).
 
-- [ ] The status bar shows the sync state; "Sync now" syncs; a change syncs by
+- [ ] The bottom of the menu shows the sync state; clicking it syncs; a change syncs by
       itself within a few seconds.
 - [ ] An image attached on the other device shows in the app after a sync:
       first as "not here" in the panel, then downloaded when the item is shown.
-- [ ] Stop the server: the app keeps working, the status bar shows the error,
+- [ ] Stop the server: the app keeps working, the menu shows "Sync failed",
       and changes sync once the server is back.
 - [ ] Change the same field of a note on both devices and sync both: Conflicts
       lists it with both values; Resolve clears it.
-- [ ] Settings → Unpair: local data stays; opening an attachment whose file is
+- [ ] Settings → Sync → Unpair: local data stays; opening an attachment whose file is
       not here says the device is not paired.
 
 ## Calendar, tasks, journal, contacts
@@ -114,7 +117,7 @@ database), and a second device (`life --db /tmp/other.db login …`).
 
 ## Collections and defaults
 
-- [ ] Collections page: create a notebook, a calendar that holds only tasks,
+- [ ] Settings → Collections: create a notebook, a calendar that holds only tasks,
       and an address book; edit a name and a colour; the slug shows but
       cannot be changed. `life collections list` shows the same.
 - [ ] Untick "Events" on a calendar that holds events: refused with how many

@@ -1,8 +1,26 @@
 <script lang="ts">
+  // Settings, one kind per page, chosen in the left column (#/settings/<section>).
+  import Cloud from '@lucide/svelte/icons/cloud'
+  import FileCog from '@lucide/svelte/icons/file-cog'
+  import Library from '@lucide/svelte/icons/library'
+  import Palette from '@lucide/svelte/icons/palette'
+  import Collections from './Collections.svelte'
   import { SettingsService, SyncService, message } from '../lib/api'
   import { href } from '../lib/route'
   import { app, attempt } from '../lib/state.svelte'
+  import { syncLabel } from '../lib/sync'
   import { applyTheme } from '../lib/theme'
+
+  let { section = '' }: { section?: string } = $props()
+
+  const sections = [
+    { id: 'sync', label: 'Sync', icon: Cloud },
+    { id: 'appearance', label: 'Appearance', icon: Palette },
+    { id: 'collections', label: 'Collections', icon: Library },
+    { id: 'config', label: 'Configuration', icon: FileCog },
+  ]
+  let current = $derived(sections.some((x) => x.id === section) ? section : 'sync')
+  let st = $derived(app.status)
 
   let server = $state('')
   let code = $state('')
@@ -63,75 +81,130 @@
   }
 </script>
 
-<div class="screen">
-  <h1>Settings</h1>
-  {#if s}
-    <section>
-      <h2>Sync</h2>
-      {#if s.server}
-        <dl>
-          <dt>Server</dt><dd>{s.server}</dd>
-          <dt>This device</dt><dd>{s.device_name} <span class="muted">({s.device_id})</span></dd>
-        </dl>
-        <div class="row">
-          <button onclick={fullSync} title="Replace the incremental pull with a full snapshot (life sync --full)">Full sync</button>
-          <button class="danger" onclick={unpair}>Unpair</button>
-        </div>
-      {:else}
-        <p class="muted">Run <code>lifed pair</code> on the server, then enter the code here.</p>
-        <form class="form" onsubmit={pair}>
-          <label>Server URL <input bind:value={server} placeholder="https://life.example.org" required /></label>
+<div class="settings">
+  <nav aria-label="Settings">
+    <h1>Settings</h1>
+    {#each sections as x (x.id)}
+      <a href={href('settings', x.id)} class:active={current === x.id}>
+        <x.icon size={16} />
+        {x.label}
+      </a>
+    {/each}
+  </nav>
+
+  {#if current === 'collections'}
+    <Collections />
+  {:else}
+    <div class="screen">
+      {#if !s}
+        <p class="muted">Loading…</p>
+      {:else if current === 'sync'}
+        <h2>Sync</h2>
+        {#if s.server}
+          <dl>
+            <dt>Server</dt><dd>{s.server}</dd>
+            <dt>This device</dt><dd>{s.device_name} <span class="muted">({s.device_id})</span></dd>
+            {#if st}
+              <dt>State</dt><dd class:error={st.state === 'error'}>{syncLabel(st.state)}</dd>
+              {#if st.last_sync}<dt>Last sync</dt><dd>{new Date(st.last_sync).toLocaleString()}</dd>{/if}
+              {#if st.last_error}<dt>Last error</dt><dd class="error">{st.last_error}</dd>{/if}
+              <dt>Waiting to send</dt><dd>{st.pending ?? 0}</dd>
+            {/if}
+          </dl>
           <div class="row">
-            <label>Pairing code <input bind:value={code} required autocomplete="off" /></label>
-            <label>Device name <input bind:value={name} placeholder="this computer's name" /></label>
+            <button onclick={fullSync} title="Replace the incremental pull with a full snapshot (life sync --full)">Full sync</button>
+            <button class="danger" onclick={unpair}>Unpair</button>
           </div>
-          {#if error}<p class="error">{error}</p>{/if}
-          <div><button class="primary" type="submit" disabled={busy}>{busy ? 'Pairing…' : 'Pair'}</button></div>
-        </form>
+        {:else}
+          <p class="muted">Run <code>lifed pair</code> on the server, then enter the code here.</p>
+          <form class="form" onsubmit={pair}>
+            <label>Server URL <input bind:value={server} placeholder="https://life.example.org" required /></label>
+            <div class="row">
+              <label>Pairing code <input bind:value={code} required autocomplete="off" /></label>
+              <label>Device name <input bind:value={name} placeholder="this computer's name" /></label>
+            </div>
+            {#if error}<p class="error">{error}</p>{/if}
+            <div><button class="primary" type="submit" disabled={busy}>{busy ? 'Pairing…' : 'Pair'}</button></div>
+          </form>
+        {/if}
+      {:else if current === 'appearance'}
+        <h2>Appearance</h2>
+        <div class="row">
+          {#each ['system', 'light', 'dark'] as t (t)}
+            <label class="radio"><input type="radio" name="theme" checked={s.prefs.theme === t} onchange={() => theme(t)} /> {t}</label>
+          {/each}
+        </div>
+        <label class="radio">
+          <input type="checkbox" checked={app.sidebarFolded} onchange={(e) => app.foldSidebar(e.currentTarget.checked)} />
+          Fold the menu to its icons
+        </label>
+      {:else if current === 'config'}
+        <h2>Configuration</h2>
+        <p class="muted">From <code>config.toml</code>, shared with the CLI; change them with <code>life config edit</code> or by editing the file.</p>
+        <dl>
+          <dt>External editor</dt><dd><code>{s.editor}</code></dd>
+          <dt>Time zone</dt><dd>{s.timezone}</dd>
+          <dt>Week starts</dt><dd>{s.week_start}</dd>
+          <dt>Date format</dt><dd>{s.date_format}</dd>
+          <dt>Config file</dt><dd><code>{s.config_file}</code></dd>
+          <dt>Database</dt><dd><code>{s.database}</code></dd>
+        </dl>
       {/if}
-    </section>
-
-    <section>
-      <h2>Appearance</h2>
-      <div class="row">
-        {#each ['system', 'light', 'dark'] as t (t)}
-          <label class="radio"><input type="radio" name="theme" checked={s.prefs.theme === t} onchange={() => theme(t)} /> {t}</label>
-        {/each}
-      </div>
-    </section>
-
-    <section>
-      <h2>Collections</h2>
-      <p class="muted">
-        Notebooks, calendars and address books, and the ones new items, events, tasks, journal entries and contacts
-        go to: see <a href={href('collections')}>Collections</a>.
-      </p>
-    </section>
-
-    <section>
-      <h2>From config.toml</h2>
-      <p class="muted">Shared with the CLI; change them with <code>life config</code> or by editing the file.</p>
-      <dl>
-        <dt>External editor</dt><dd><code>{s.editor}</code></dd>
-        <dt>Time zone</dt><dd>{s.timezone}</dd>
-        <dt>Week starts</dt><dd>{s.week_start}</dd>
-        <dt>Date format</dt><dd>{s.date_format}</dd>
-        <dt>Config file</dt><dd><code>{s.config_file}</code></dd>
-        <dt>Database</dt><dd><code>{s.database}</code></dd>
-      </dl>
-    </section>
+    </div>
   {/if}
 </div>
 
 <style>
-  section {
-    margin-bottom: 2rem;
+  .settings {
+    display: grid;
+    grid-template-columns: 13rem 1fr;
+    height: 100%;
+  }
+  nav {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    padding: 1.25rem 0.5rem;
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+  }
+  nav h1 {
+    margin: 0 0.6rem 0.75rem;
+    font-size: 1.3em;
+  }
+  nav a {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.35rem 0.6rem;
+    border-radius: var(--radius);
+    color: var(--fg);
+  }
+  nav a :global(svg) {
+    color: var(--fg-muted);
+  }
+  nav a:hover {
+    background: var(--bg-hover);
+    text-decoration: none;
+  }
+  nav a.active {
+    background: var(--bg-hover);
+    font-weight: 600;
+  }
+  nav a.active :global(svg) {
+    color: var(--accent);
+  }
+  .screen > :global(*) {
     max-width: 44rem;
+  }
+  h2 {
+    margin-top: 0;
   }
   dl {
     display: grid;
     grid-template-columns: max-content 1fr;
     gap: 0.3rem 1rem;
+    margin-bottom: 1rem;
   }
   dt {
     color: var(--fg-muted);
@@ -146,6 +219,9 @@
     gap: 0.3em;
     align-items: center;
     color: var(--fg);
+    margin-bottom: 0.75rem;
+  }
+  .row label.radio {
     text-transform: capitalize;
   }
 </style>

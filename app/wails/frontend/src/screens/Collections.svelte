@@ -129,7 +129,7 @@
 
 <div class="screen">
   <div class="toolbar">
-    <h1>Collections</h1>
+    <h2>Collections</h2>
     <span class="spacer"></span>
     <button onclick={() => create('notebook')}>New notebook</button>
     <button onclick={() => create('calendar')}>New calendar</button>

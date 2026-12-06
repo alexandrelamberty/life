@@ -11,6 +11,16 @@ export interface Chooser {
   answer: (pick: { collection: Collection; makeDefault: boolean } | null) => void
 }
 
+const foldKey = 'life.sidebar.folded'
+
+function readFolded(): boolean {
+  try {
+    return localStorage.getItem(foldKey) === '1'
+  } catch {
+    return false
+  }
+}
+
 class AppState {
   route: Route = $state(parseRoute(location.hash))
   /** Moves on data:changed and after the app's own writes. */
@@ -22,10 +32,21 @@ class AppState {
   noticeError = $state(false)
   searchOpen = $state(false)
   chooser: Chooser | null = $state(null)
+  /** The menu shows only its icons; kept in the web view's storage. */
+  sidebarFolded = $state(readFolded())
   /** The hash an edit was opened from: the editor goes back to it (see itemHref). */
   editFrom = ''
 
   private timer: ReturnType<typeof setTimeout> | undefined
+
+  foldSidebar(folded: boolean) {
+    this.sidebarFolded = folded
+    try {
+      localStorage.setItem(foldKey, folded ? '1' : '')
+    } catch {
+      // storage unavailable: the choice lasts until the app closes
+    }
+  }
 
   changed() {
     this.version++

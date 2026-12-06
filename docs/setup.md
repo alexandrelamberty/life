@@ -1093,10 +1093,14 @@ What the app offers:
   entry), **Contacts** (search by name, e-mail or phone). Their forms change only
   the properties you touched; "Edit as text" opens every property as Life
   Markdown, as `life cal edit` does.
-- **Search** with Ctrl+K, using the query syntax of `life search`.
+- **Search** with Ctrl+K (there is no search button), using the query syntax of `life search`.
 - **Conflicts**: field conflicts with both values, conflict copies, and changes
-  the server rejected. The status bar shows the sync state and "Sync now".
-- **Collections** (sidebar, or Settings → Collections): create, edit and delete
+  the server rejected.
+- **The menu** on the left has an icon per screen and item type; its fold button
+  (at its top) shrinks it to the icons. At its bottom: the sync state (click
+  it to sync now; hover for the last sync and error), Conflicts and Settings.
+  Messages such as "Saved" show at the bottom right.
+- **Collections** (Settings → Collections): create, edit and delete
   notebooks, calendars and address books, and choose this device's defaults.
   Editing changes the name, description, colour and, for a calendar, what it
   holds; a kind it still holds cannot be removed, and the slug cannot be
@@ -1105,7 +1109,8 @@ What the app offers:
   journal entry or contact, several collections fit and none is the default,
   the app asks which one; "Use it from now on" makes it the default. The task,
   event, journal and contact forms let you pick the collection.
-- **Settings**: pair or unpair, a full sync, the theme (system, light, dark),
-  and the values that come from `config.toml`.
+- **Settings**, one page per kind in a left column: Sync (pair or unpair, a full
+  sync, the sync state), Appearance (theme: system, light, dark; folded menu),
+  Collections, and Configuration (the values that come from `config.toml`).
 
 Not yet: the Android app (M6).
