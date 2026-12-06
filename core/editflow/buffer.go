@@ -35,6 +35,7 @@ type Sidecar struct {
 	Collection string          `json:"collection"` // notebook slug when rendered
 	Base       string          `json:"base"`       // rendered text, the base of a later 3-way merge (M2)
 	Started    model.Timestamp `json:"started"`
+	Owner      *Owner          `json:"owner,omitempty"` // the process that has it open; nil in buffers from before M5
 
 	// An event, task, journal entry or contact (M4) has Entity "dav", its
 	// Kind instead of Type, its UID, and Raw: the object's text when
@@ -77,14 +78,18 @@ func (b Buffers) create(sc *Sidecar, rendered []byte) error {
 	}
 	sc.Hash = hashOf(rendered)
 	sc.Base = string(rendered)
+	if err := b.writeSidecar(sc); err != nil {
+		return err
+	}
+	return writeAtomic(b.mdPath(sc.ID), rendered)
+}
+
+func (b Buffers) writeSidecar(sc *Sidecar) error {
 	js, err := json.MarshalIndent(sc, "", "  ")
 	if err != nil {
 		return err
 	}
-	if err := writeAtomic(b.jsonPath(sc.ID), js); err != nil {
-		return err
-	}
-	return writeAtomic(b.mdPath(sc.ID), rendered)
+	return writeAtomic(b.jsonPath(sc.ID), js)
 }
 
 // read returns a buffer's sidecar and current content.
@@ -130,6 +135,9 @@ type Pending struct {
 	Started  time.Time      `json:"started"`
 	Modified time.Time      `json:"modified"`
 	Path     string         `json:"path"`
+	// InUse is another running process that has the buffer open (the
+	// desktop app, or a `life` command still in its editor); nil when none does.
+	InUse *Owner `json:"in_use,omitempty"`
 }
 
 // List returns the buffers in edits/, oldest first. A buffer without a
@@ -158,6 +166,9 @@ func (b Buffers) List() ([]Pending, error) {
 		}
 		p := Pending{ID: id, Type: sc.Type, Kind: sc.Kind, New: sc.New, Changed: hashOf(content) != sc.Hash,
 			Started: sc.Started.Time, Modified: info.ModTime(), Path: b.mdPath(id)}
+		if sc.Owner.alive() && sc.Owner.PID != os.Getpid() {
+			p.InUse = sc.Owner
+		}
 		p.Title = titleOf(content)
 		out = append(out, p)
 	}

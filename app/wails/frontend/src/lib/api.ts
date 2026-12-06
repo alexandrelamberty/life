@@ -1,0 +1,41 @@
+// The services, as the generated bindings expose them, and small helpers.
+
+export {
+  CalendarService,
+  ConflictService,
+  ContactService,
+  ItemService,
+  JournalService,
+  SearchService,
+  SettingsService,
+  SyncService,
+  TaskService,
+} from '../../bindings/life/app/services'
+export * as UI from '../../bindings/lifedesktop/shell'
+export type * from '../../bindings/life/app/services/models'
+export type { Draft, Pending } from '../../bindings/life/core/editflow/models'
+export type { Conflict } from '../../bindings/life/core/client/models'
+
+import { Events } from '@wailsio/runtime'
+
+/** Events the backend emits (app/services). */
+export const events = {
+  syncStarted: 'sync:started',
+  syncFinished: 'sync:finished',
+  syncConflict: 'sync:conflict',
+  dataChanged: 'data:changed',
+  navigate: 'ui:navigate',
+} as const
+
+/** on subscribes to a backend event; it returns the unsubscribe function. */
+export function on(name: string, fn: (data: any) => void): () => void {
+  return Events.On(name, (e: { data: any }) => fn(e.data))
+}
+
+/** message is the text of an error from a service call. */
+export function message(e: unknown): string {
+  if (e instanceof Error) return e.message
+  if (typeof e === 'string') return e
+  if (e && typeof e === 'object' && 'message' in e) return String((e as { message: unknown }).message)
+  return String(e)
+}

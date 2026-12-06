@@ -9,8 +9,9 @@ The decisions D1–D11 in section 2 are fixed: ask before deviating from them.
 
 ## Current milestone
 
-M4 — CLI for calendar, tasks, journal and contacts; cut-over (sections 7, 8, 10, 11, 14, 15).
-The code is built; the cut-over (`docs/cutover.md`), restore drill and four-week check are pending.
+M5 — Desktop app (sections 12, 13). Plan approved 2026-12-06: phases A (`core/client`, in-app edits)
+→ B (`core/render`) → C (`app/services`) → D (`app/wails`) → E (`app/wails/frontend`, Svelte 5) → F (attachments) → G (docs, CI).
+M4 is built; its cut-over (`docs/cutover.md`), restore drill and four-week check run alongside M5.
 M3 and M2 are done. M1 is built and in its two-week daily-use check.
 
 ## Rules

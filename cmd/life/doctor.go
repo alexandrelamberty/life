@@ -135,12 +135,12 @@ func (e *env) checkServer(ctx context.Context, a *app, add func(name, status, de
 	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	h, at, err := s.transport.HealthAt(ctx)
+	h, at, err := s.Transport.HealthAt(ctx)
 	if err != nil {
-		add("server", "fail", fmt.Sprintf("%s: %v", s.url, err))
+		add("server", "fail", fmt.Sprintf("%s: %v", s.URL, err))
 		return
 	}
-	add("server", "ok", fmt.Sprintf("%s (lifed %s, protocol %d–%d)", s.url, h.Version, h.ProtocolMin, h.ProtocolMax))
+	add("server", "ok", fmt.Sprintf("%s (lifed %s, protocol %d–%d)", s.URL, h.Version, h.ProtocolMin, h.ProtocolMax))
 	if !at.IsZero() {
 		skew := time.Since(at).Round(time.Second)
 		if skew < 0 {
@@ -155,7 +155,7 @@ func (e *env) checkServer(ctx context.Context, a *app, add func(name, status, de
 	cursor, _ := a.db.SyncState(ctx, store.StateCursor)
 	var since int64
 	fmt.Sscan(cursor, &since)
-	if _, err := s.transport.Pull(ctx, since, 1); errors.Is(err, lsync.ErrUnauthorized) {
+	if _, err := s.Transport.Pull(ctx, since, 1); errors.Is(err, lsync.ErrUnauthorized) {
 		add("device token", "fail", err.Error())
 	} else if err != nil && !errors.Is(err, lsync.ErrGone) {
 		add("device token", "warn", err.Error())

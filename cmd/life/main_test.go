@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"os"
 	"os/exec"
@@ -481,6 +482,13 @@ func TestRecoverKilledEdit(t *testing.T) {
 			t.Fatal("editor never started")
 		}
 		time.Sleep(20 * time.Millisecond)
+	}
+	// While that life still runs, its buffer is in use: listed, not applied.
+	if list := c.ok("recover", "list", "--format", "plain"); !strings.Contains(list, fmt.Sprintf("open in life (pid %d)", cmd.Process.Pid)) {
+		t.Errorf("recover list while editing: %q", list)
+	}
+	if msg := c.fails(exitError, "recover", "apply", n); !strings.Contains(msg, "finish it there") {
+		t.Errorf("recover apply while editing: %q", msg)
 	}
 	// Kill life (SIGKILL on Unix): no cleanup code runs.
 	if err := cmd.Process.Kill(); err != nil {

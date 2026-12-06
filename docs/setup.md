@@ -526,12 +526,15 @@ Dates are written `YYYY-MM-DD`.
   template unchanged creates nothing.
 
 The buffer stays until the edit finishes, so a crash or a closed terminal loses
-nothing. `life recover` finds leftover buffers:
+nothing. `life recover` finds leftover buffers. It leaves alone a buffer that
+another running process still has open (an editor started by another `life`
+command, or the desktop app): `apply`, `resume` and `discard` refuse it, and the
+interactive mode skips it.
 
 | Command | Does |
 | --- | --- |
 | `life recover` | On a terminal, asks for each buffer: resume in the editor, apply as is, discard, or skip. Otherwise lists them |
-| `life recover list` | List leftover buffers (`changed` means you typed something) |
+| `life recover list` | List leftover buffers (`changed` means you typed something; `open in <program> (pid N)` means a running `life` or the desktop app still has it open) |
 | `life recover apply <id>` | Save a buffer as it is |
 | `life recover resume <id>` | Reopen a buffer in the editor |
 | `life recover discard <id>` | Delete a buffer |
@@ -919,3 +922,73 @@ edit the item.
 
 `life doctor` checks that the server answers, that it accepts this device's
 token, and that the two clocks agree.
+
+## Desktop app (`life-desktop`)
+
+The desktop app shows and edits the same local database as `life` on the same
+machine: what one writes, the other shows within a second. It syncs in the
+background with the server `life login` paired, or pair it in its Settings.
+Linux is the first target; macOS and Windows builds come later.
+
+### Build
+
+Besides Go you need Node.js 20 or newer with npm, the Wails CLI, and on Linux
+the GTK 4 and WebKitGTK 6 development packages (on Debian 13:
+`libgtk-4-dev libwebkitgtk-6.0-dev`). `wails3 doctor` lists anything missing.
+Unlike `life` and `lifed`, the app needs a C compiler (cgo, for the webview).
+
+```sh
+go install github.com/wailsapp/wails/v3/cmd/wails3@v3.0.0
+cd app/wails
+wails3 build                  # bindings, frontend, then bin/life-desktop
+./bin/life-desktop --version
+# life-desktop dev go1.26.0 linux/amd64
+```
+
+### Use
+
+```sh
+life-desktop                          # the main window
+life-desktop --open calendar          # a page: today, tasks, calendar, journal, contacts,
+                                      #   items/note, item/<id>, settings…
+life-desktop --capture                # the quick-capture window
+life-desktop --db /path/to/life.db    # another database (as life --db)
+```
+
+The app runs once per user: a second `life-desktop` hands its request to the
+running app and exits. Closing the main window hides it; the app keeps syncing
+from its tray icon (New memo…, Open Life, Sync now, Quit).
+
+**Quick capture from a key.** The app does not grab keys itself. Bind the command
+`life-desktop --capture` to a key in your desktop's keyboard shortcut settings
+(GNOME: Settings → Keyboard → Custom Shortcuts; KDE: Shortcuts → Custom
+Shortcuts; sway: `bindsym $mod+n exec life-desktop --capture`). In the window,
+Enter saves and closes, Shift+Enter adds a line, Ctrl+Enter saves and opens what
+you wrote, Escape closes. On a tiling window manager, make the window titled
+"Quick capture" float.
+
+What the app offers:
+
+- **Today**: a quick memo field, today's agenda, tasks due today or overdue,
+  today's journal entry, pinned items, and edits in progress.
+- **Items** per type: a list with filters (notebook, tag, archived) beside the
+  selected item; the item view with rendered Markdown, a properties panel
+  (type, notebook, fields, tags, pinned, archived) and backlinks.
+- **Editing**: Edit opens the whole item as Life Markdown, the same text as
+  `life note edit`, with a live preview and `[[` completion by title. The text
+  is kept as you type, so a crash loses nothing (`life recover` sees it too);
+  Ctrl+S saves. A change made elsewhere meanwhile is merged, as in the CLI.
+  "External editor" uses `app.editor` (else `editor`) from `config.toml`. An edit
+  open in the CLI is refused in the app, and the other way round.
+- **Tasks** (open, due today, overdue, all; by project), **Calendar** (day, week,
+  month; click a free slot to add an event), **Journal** (a list of days and the
+  entry), **Contacts** (search by name, e-mail or phone). Their forms change only
+  the properties you touched; "Edit as text" opens every property as Life
+  Markdown, as `life cal edit` does.
+- **Search** with Ctrl+K, using the query syntax of `life search`.
+- **Conflicts**: field conflicts with both values, conflict copies, and changes
+  the server rejected. The status bar shows the sync state and "Sync now".
+- **Settings**: pair or unpair, a full sync, the theme (system, light, dark),
+  and the values that come from `config.toml`.
+
+Not yet: attachments (*later* in M5), the Android app (M6).

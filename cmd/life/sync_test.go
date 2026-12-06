@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"life/core/client"
 	"life/core/model"
 	"life/core/store"
 	lsync "life/core/sync"
@@ -111,7 +112,7 @@ func TestLoginAndAutoSync(t *testing.T) {
 			t.Errorf("merged note: %+v", got)
 		}
 	}
-	var st syncStatus
+	var st client.Status
 	json.Unmarshal([]byte(a.ok("sync", "status", "--json")), &st)
 	if st.Server != s.srv.URL || st.DeviceName != "laptop" || st.Pending != 0 || st.LastSync == "" {
 		t.Errorf("status %+v", st)
@@ -162,7 +163,7 @@ func TestConflictsCommands(t *testing.T) {
 	if out := b.ok("sync"); !strings.Contains(out, "1 with conflicts") {
 		t.Errorf("sync: %q", out)
 	}
-	var cs []conflictJSON
+	var cs []client.Conflict
 	json.Unmarshal([]byte(b.ok("conflicts", "--json")), &cs)
 	if len(cs) != 1 || cs[0].Kind != "field" || cs[0].ObjectID != note || cs[0].Fields[0].Field != "title" {
 		t.Fatalf("conflicts %+v", cs)
@@ -231,7 +232,7 @@ func TestDavConflictCLI(t *testing.T) {
 	if !strings.Contains(raw, "SUMMARY:From A") || !strings.Contains(raw, "LOCATION:Room 2") {
 		t.Errorf("merged:\n%s", raw)
 	}
-	var cs []conflictJSON
+	var cs []client.Conflict
 	json.Unmarshal([]byte(b.ok("conflicts", "--json")), &cs)
 	if len(cs) != 1 || cs[0].Kind != "dav" || cs[0].ObjectID != ev || len(cs[0].Properties) != 1 || cs[0].Properties[0] != "VEVENT SUMMARY" {
 		t.Fatalf("conflicts %+v", cs)

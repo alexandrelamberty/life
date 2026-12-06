@@ -10,13 +10,13 @@ import (
 	"io"
 	"net/http"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
 
+	"life/core/client"
 	"life/core/config"
 	"life/core/dav"
 	"life/core/davdoc"
@@ -83,8 +83,10 @@ type env struct {
 	app *app // opened on first use
 }
 
-// app is the opened configuration and database.
+// app is the opened configuration and database (core/client), with
+// shorthands for the parts commands use most.
 type app struct {
+	c         *client.Client
 	cfg       *config.Loaded
 	db        *store.DB
 	items     *items.Service
@@ -240,45 +242,17 @@ func (e *env) open(ctx context.Context) (*app, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := os.MkdirAll(filepath.Dir(cfg.DBPath), 0o700); err != nil {
-		return nil, err
-	}
-	db, err := store.Open(ctx, cfg.DBPath, store.RoleClient)
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", cfg.DBPath, err)
-	}
-	svc := items.New(db, cfg.Config.Defaults.Notebook)
-	svc.Now = e.now
-	a := &app{cfg: cfg, db: db, items: svc}
-	if a.outboxSeq, err = maxOutboxSeq(ctx, db); err != nil {
-		db.Close()
-		return nil, err
-	}
-	zone := dav.LocalZone(cfg.Config.Timezone)
-	loc := time.Local
-	if zone != "" {
-		if l, err := time.LoadLocation(zone); err == nil {
-			loc = l
-		}
-	}
-	d := cfg.Config.Defaults
-	a.dav = &dav.Service{DB: db, Zone: zone, Loc: loc,
-		Defaults: dav.Defaults{Calendar: d.Calendar, TaskList: d.TaskList, Journal: d.Journal, Addressbook: d.Addressbook},
-		Now: func() time.Time {
-			if e.now != nil {
-				return e.now().Time
-			}
-			return time.Now()
-		}}
-	a.flow = &editflow.Flow{
-		Items: svc, Dav: a.dav, Location: loc, Buffers: editflow.Buffers{Dir: cfg.Paths.Edits()}, Editor: cfg.Editor,
-		Stdin: e.stdin, Stdout: e.stdout, Stderr: e.stderr,
+	c, err := client.Open(ctx, cfg, client.Options{
+		Now: e.now, Stdin: e.stdin, Stdout: e.stdout, Stderr: e.stderr,
 		Warn: func(w string) { fmt.Fprintln(e.stderr, "life: warning:", w) },
+	})
+	if err != nil {
+		return nil, err
 	}
-	a.flow.Device, _ = db.SyncState(ctx, store.StateDeviceName)
-	a.flow.DeviceID, _ = db.SyncState(ctx, store.StateDeviceID)
-	if a.flow.Device == "" {
-		a.flow.Device, _ = os.Hostname()
+	a := &app{c: c, cfg: cfg, db: c.DB, items: c.Items, dav: c.Dav, flow: c.Flow}
+	if a.outboxSeq, err = c.OutboxSeq(ctx); err != nil {
+		c.Close()
+		return nil, err
 	}
 	e.app = a
 	return a, nil

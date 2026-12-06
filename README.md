@@ -23,7 +23,7 @@ Early development. Work proceeds one milestone at a time (spec section 17).
 | M2 Server and item sync | `lifed` sync API, pairing, merging; mobile spike | **done** (mobile spike: go for Wails on Android, [decision 0019](docs/decisions/0019-mobile-spike.md)) |
 | M3 DAV in the server | CalDAV/CardDAV, Radicale importer | **done** (real data imported with no rejects; DAVx⁵ and Thunderbird pass, [decision 0024](docs/decisions/0024-dav-client-matrix.md)) |
 | M4 CLI for calendar, tasks, journal, contacts; cut-over | DAV in `/api/sync`, `life cal/task/journal/contact`, `lifed check/backup/restore/export`, `deploy/` | **built**; cut-over and four-week check pending ([docs/cutover.md](docs/cutover.md)) |
-| M5 Desktop app | | planned |
+| M5 Desktop app | `core/client`, `core/render`, `app/services`, `life-desktop` (Wails v3, Svelte 5) | **in progress**: screens and editing built; attachments next |
 | M6 Android app | | planned |
 
 What works today:
@@ -64,7 +64,14 @@ What works today:
   `lifed export --git`; a systemd unit, Dockerfile, Litestream config and a
   nightly backup timer in `deploy/`.
 
-Not yet: the desktop and mobile apps (M5–M6). Radicale stays in service until
+- `life-desktop` (build it from `app/wails`, see [docs/setup.md](docs/setup.md)) shows
+  and edits the same database as `life`: today, items with properties and
+  backlinks, an editor with live preview and `[[` completion, tasks, a
+  day/week/month calendar, journal, contacts, Ctrl+K search, conflicts, pairing
+  and background sync, a tray icon and a quick-capture window
+  (`life-desktop --capture`).
+
+Not yet: attachments (M5) and the Android app (M6). Radicale stays in service until
 the cut-over in [docs/cutover.md](docs/cutover.md) is done.
 
 ## Quick start

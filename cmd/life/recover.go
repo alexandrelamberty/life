@@ -142,6 +142,9 @@ func pendingState(p editflow.Pending) string {
 	if p.New {
 		s += ", new"
 	}
+	if p.InUse != nil {
+		s += ", open in " + p.InUse.String()
+	}
 	return s
 }
 
@@ -157,6 +160,10 @@ func (e *env) recoverInteractive(ctx context.Context, a *app) error {
 	for _, p := range ps {
 		fmt.Fprintf(e.stderr, "\n%s %s %q (%s, started %s)\n  %s\n", pendingKind(p), p.ID, p.Title, pendingState(p),
 			p.Started.Local().Format("2006-01-02 15:04"), p.Path)
+		if p.InUse != nil {
+			fmt.Fprintf(e.stderr, "Skipped: finish it in %s.\n", p.InUse.Program)
+			continue
+		}
 		fmt.Fprint(e.stderr, "[r]esume in editor, [a]pply as is, [d]iscard, [s]kip? ")
 		verb := map[string]string{"r": "resume", "a": "apply", "d": "discard"}[strings.ToLower(strings.TrimSpace(e.readLine()))]
 		if verb == "" {

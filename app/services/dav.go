@@ -1,0 +1,745 @@
+package services
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"life/core/dav"
+	"life/core/davdoc"
+	"life/core/editflow"
+	"life/core/model"
+)
+
+// When is a date or a date-time as the forms show it.
+type When struct {
+	Date string `json:"date"`           // YYYY-MM-DD; "" = none
+	Time string `json:"time"`           // HH:MM; "" = a date without a time
+	Zone string `json:"zone,omitempty"` // IANA name or UTC; "" = floating (or the local zone for new times)
+}
+
+func whenOf(w *davdoc.When) When {
+	if w == nil {
+		return When{}
+	}
+	out := When{Date: fmt.Sprintf("%04d-%02d-%02d", w.Year, w.Month, w.Day), Zone: w.Zone}
+	if w.HasTime {
+		out.Time = fmt.Sprintf("%02d:%02d", w.Hour, w.Minute)
+	}
+	return out
+}
+
+// davWhen converts a form value; zone fills in a time without a zone.
+func davWhen(field string, w When, zone string) (*davdoc.When, error) {
+	if strings.TrimSpace(w.Date) == "" {
+		return nil, nil
+	}
+	s := w.Date
+	if w.Time != "" {
+		s += " " + w.Time
+		z := w.Zone
+		if z == "" {
+			z = zone
+		}
+		if z != "" {
+			s += " " + z
+		}
+	}
+	d, err := davdoc.ParseWhen(s)
+	if err != nil {
+		return nil, &model.ValidationError{Field: field, Msg: err.Error()}
+	}
+	return &d, nil
+}
+
+func strPtr(s string) *string {
+	if s = strings.TrimSpace(s); s == "" {
+		return nil
+	}
+	return &s
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
+}
+
+// getDav returns a live object of kind.
+func (a *App) getDav(ctx context.Context, kind davdoc.Kind, id string) (*model.DavObject, davdoc.Fields, error) {
+	o, err := a.c.DB.DavByID(ctx, id)
+	if err != nil {
+		return nil, davdoc.Fields{}, err
+	}
+	if davdoc.KindOf(o.Component) != kind {
+		return nil, davdoc.Fields{}, fmt.Errorf("%s is a %s, not a %s: %w", id, davdoc.KindOf(o.Component), kind, dav.ErrNotFound)
+	}
+	f, err := dav.Parse(o.Raw)
+	return o, f, err
+}
+
+// slugOf names the collection of an object.
+func (a *App) slugOf(ctx context.Context, o *model.DavObject) string {
+	if c, err := a.c.DB.Collection(ctx, o.CollectionID); err == nil {
+		return c.Slug
+	}
+	return ""
+}
+
+// saveDav creates an object (id "") or changes one. set fills in the
+// fields from a form; for an existing object it starts from the object's
+// fields, so only what the form changed is written (D2, decision 0026).
+// slug moves the object to that collection ("" = keep, or the default for a
+// new one).
+func (a *App) saveDav(ctx context.Context, kind davdoc.Kind, id, slug string, set func(f *davdoc.Fields) error) (*model.DavObject, error) {
+	if id == "" {
+		var f davdoc.Fields
+		if err := set(&f); err != nil {
+			return nil, err
+		}
+		if err := davdoc.Validate(kind, f); err != nil {
+			return nil, err
+		}
+		o, err := a.c.Dav.Create(ctx, kind, slug, f)
+		if err != nil {
+			return nil, err
+		}
+		a.changed()
+		return o, nil
+	}
+	o, old, err := a.getDav(ctx, kind, id)
+	if err != nil {
+		return nil, err
+	}
+	nf := old
+	if err := set(&nf); err != nil {
+		return nil, err
+	}
+	if err := davdoc.Validate(kind, nf); err != nil {
+		return nil, err
+	}
+	if err := a.c.Dav.Update(ctx, o, old, nf); err != nil {
+		return nil, err
+	}
+	if slug != "" && slug != a.slugOf(ctx, o) {
+		if err := a.c.Dav.SetCollection(ctx, o, slug); err != nil {
+			return nil, err
+		}
+	}
+	a.changed()
+	return a.c.DB.DavByID(ctx, id)
+}
+
+func (a *App) deleteDav(kind davdoc.Kind, id string) error {
+	ctx := context.Background()
+	if _, _, err := a.getDav(ctx, kind, id); err != nil {
+		return err
+	}
+	if err := a.c.Dav.Delete(ctx, id); err != nil {
+		return err
+	}
+	a.changed()
+	return nil
+}
+
+// editDav opens an object of kind in the app's editor as Life Markdown.
+func (a *App) editDav(kind davdoc.Kind, id string) (*editflow.Draft, error) {
+	ctx := context.Background()
+	o, _, err := a.getDav(ctx, kind, id)
+	if err != nil {
+		return nil, err
+	}
+	return a.begin(o.ID, func() (editflow.Draft, error) { return a.c.Flow.BeginDav(ctx, o) })
+}
+
+// CalendarService serves events (section 12).
+type CalendarService struct{ a *App }
+
+// Occurrence is one occurrence of an event in a range.
+type Occurrence struct {
+	ID        string `json:"id"`
+	Calendar  string `json:"calendar"`
+	Color     string `json:"color,omitempty"`
+	Summary   string `json:"summary"`
+	Location  string `json:"location,omitempty"`
+	Start     string `json:"start"` // RFC 3339, local zone
+	End       string `json:"end"`   // exclusive; all-day: midnight after the last day
+	AllDay    bool   `json:"all_day"`
+	Recurring bool   `json:"recurring"`
+}
+
+// Calendars lists calendars that take events.
+func (s *CalendarService) Calendars() ([]Collection, error) {
+	return s.a.collections(model.KindCalendar, model.CompEvent)
+}
+
+// Agenda returns the occurrences from the day from up to, not including,
+// the day to (YYYY-MM-DD, local), recurrences expanded. calendars limits it
+// to those slugs (none = all).
+func (s *CalendarService) Agenda(from, to string, calendars []string) ([]Occurrence, error) {
+	f, err := s.a.parseDay(from)
+	if err != nil {
+		return nil, err
+	}
+	t, err := s.a.parseDay(to)
+	if err != nil {
+		return nil, err
+	}
+	ctx := context.Background()
+	occ, err := s.a.c.Dav.Agenda(ctx, f, t, calendars)
+	if err != nil {
+		return nil, err
+	}
+	colors := map[string]string{}
+	if cs, err := s.Calendars(); err == nil {
+		for _, c := range cs {
+			colors[c.Slug] = c.Color
+		}
+	}
+	out := []Occurrence{}
+	for _, o := range occ {
+		out = append(out, Occurrence{ID: o.ID, Calendar: o.Calendar, Color: colors[o.Calendar], Summary: o.Summary,
+			Location: o.Location, Start: s.a.ts(o.Start), End: s.a.ts(o.End), AllDay: o.AllDay, Recurring: o.Recurring})
+	}
+	return out, nil
+}
+
+// Event is an event for the event form.
+type Event struct {
+	ID        string `json:"id"`
+	Calendar  string `json:"calendar"`
+	Summary   string `json:"summary"`
+	Location  string `json:"location"`
+	Start     When   `json:"start"`
+	End       When   `json:"end"` // all-day: the last day, inclusive
+	AllDay    bool   `json:"all_day"`
+	RRule     string `json:"rrule"`
+	Body      string `json:"body"`
+	HTML      string `json:"html"`      // the description rendered
+	Overrides int    `json:"overrides"` // changed occurrences, kept but edited only in a calendar app
+	Alarms    int    `json:"alarms"`    // reminders, kept as they are
+	Updated   string `json:"updated"`
+}
+
+// GetEvent returns an event.
+func (s *CalendarService) GetEvent(id string) (*Event, error) {
+	ctx := context.Background()
+	o, f, err := s.a.getDav(ctx, davdoc.Event, id)
+	if err != nil {
+		return nil, err
+	}
+	_, _, notes, _ := davdoc.Extract(o.Raw)
+	e := &Event{ID: o.ID, Calendar: s.a.slugOf(ctx, o), Summary: deref(f.Summary), Location: deref(f.Location),
+		Start: whenOf(f.Start), End: whenOf(f.End), AllDay: f.AllDay, RRule: deref(f.RRule), Body: f.Body,
+		Overrides: notes.Overrides, Alarms: notes.Alarms, Updated: s.a.ts(o.Updated.Time)}
+	e.HTML, _ = s.a.renderBody(f.Body)
+	return e, nil
+}
+
+// EventInput is the event form. ID "" creates an event.
+type EventInput struct {
+	ID       string `json:"id"`
+	Calendar string `json:"calendar"` // "" = keep, or the default calendar
+	Summary  string `json:"summary"`
+	Location string `json:"location"`
+	Start    When   `json:"start"`
+	End      When   `json:"end"`
+	AllDay   bool   `json:"all_day"`
+	RRule    string `json:"rrule"`
+	Body     string `json:"body"`
+}
+
+// SaveEvent creates or changes an event; only changed properties are
+// written. Times without a zone get the local zone.
+func (s *CalendarService) SaveEvent(in EventInput) (*Event, error) {
+	ctx := context.Background()
+	zone := s.a.c.Dav.Zone
+	o, err := s.a.saveDav(ctx, davdoc.Event, in.ID, in.Calendar, func(f *davdoc.Fields) error {
+		start, end := in.Start, in.End
+		if in.AllDay {
+			start.Time, end.Time = "", ""
+		}
+		var err error
+		if f.Start, err = davWhen("start", start, zone); err != nil {
+			return err
+		}
+		if f.End, err = davWhen("end", end, zone); err != nil {
+			return err
+		}
+		f.Summary, f.Location, f.RRule, f.AllDay, f.Body = strPtr(in.Summary), strPtr(in.Location), strPtr(in.RRule), in.AllDay, in.Body
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return s.GetEvent(o.ID)
+}
+
+// DeleteEvent deletes an event with all its occurrences.
+func (s *CalendarService) DeleteEvent(id string) error { return s.a.deleteDav(davdoc.Event, id) }
+
+// EditEvent opens an event in the app's editor (every field, as Life Markdown).
+func (s *CalendarService) EditEvent(id string) (*editflow.Draft, error) {
+	return s.a.editDav(davdoc.Event, id)
+}
+
+// TaskService serves tasks.
+type TaskService struct{ a *App }
+
+// Task is a row of a task list.
+type Task struct {
+	ID           string `json:"id"`
+	List         string `json:"list"`
+	Summary      string `json:"summary"`
+	Status       string `json:"status"` // NEEDS-ACTION, IN-PROCESS, COMPLETED, CANCELLED
+	Done         bool   `json:"done"`
+	Priority     int    `json:"priority"` // 1 (highest) … 9; 0 = none
+	Due          When   `json:"due"`
+	Overdue      bool   `json:"overdue"`
+	Completed    string `json:"completed,omitempty"`
+	Project      string `json:"project,omitempty"` // item ID of the project:<id> category
+	ProjectTitle string `json:"project_title,omitempty"`
+}
+
+// TaskFilter selects tasks.
+type TaskFilter struct {
+	Show     string   `json:"show"` // open (default), today, overdue, all
+	Project  string   `json:"project"`
+	Lists    []string `json:"lists"`
+	Category string   `json:"category"`
+}
+
+// Lists lists calendars that take tasks.
+func (s *TaskService) Lists() ([]Collection, error) {
+	return s.a.collections(model.KindCalendar, model.CompTodo)
+}
+
+// List lists tasks by deadline, then priority, then summary.
+func (s *TaskService) List(f TaskFilter) ([]Task, error) {
+	ctx := context.Background()
+	ts, err := s.a.c.Dav.Tasks(ctx, dav.TaskFilter{Show: f.Show, Project: f.Project, Lists: f.Lists, Category: f.Category})
+	if err != nil {
+		return nil, err
+	}
+	now := s.a.opts.Now()
+	today := s.a.today()
+	out := []Task{}
+	titles := map[string]string{}
+	for _, t := range ts {
+		out = append(out, s.task(ctx, t, now, today, titles))
+	}
+	return out, nil
+}
+
+func (s *TaskService) task(ctx context.Context, t dav.Task, now, today time.Time, titles map[string]string) Task {
+	out := Task{ID: t.ID, List: t.List, Summary: t.Summary, Status: t.Status, Done: t.Done(), Project: t.Project}
+	if t.Priority != nil {
+		out.Priority = *t.Priority
+	}
+	if t.Completed != nil {
+		out.Completed = s.a.ts(*t.Completed)
+	}
+	if t.Due != nil {
+		d := t.Due.In(s.a.loc())
+		out.Due = When{Date: d.Format("2006-01-02")}
+		if !t.DueDate {
+			out.Due.Time = d.Format("15:04")
+		}
+		out.Overdue = !out.Done && ((t.DueDate && t.Due.Before(today)) || (!t.DueDate && t.Due.Before(now)))
+	}
+	if t.Project != "" {
+		title, ok := titles[t.Project]
+		if !ok {
+			if it, err := s.a.c.DB.Item(ctx, t.Project); err == nil {
+				title = it.DisplayTitle()
+			}
+			titles[t.Project] = title
+		}
+		out.ProjectTitle = title
+	}
+	return out
+}
+
+// TaskDetail is a task for the task form.
+type TaskDetail struct {
+	Task
+	Start    When     `json:"start"`
+	Percent  int      `json:"percent"`
+	Body     string   `json:"body"`
+	HTML     string   `json:"html"`
+	Repeats  bool     `json:"repeats"` // completing it completes the whole series (decision 0026)
+	Category []string `json:"categories"`
+}
+
+// Get returns a task.
+func (s *TaskService) Get(id string) (*TaskDetail, error) {
+	ctx := context.Background()
+	o, f, err := s.a.getDav(ctx, davdoc.Task, id)
+	if err != nil {
+		return nil, err
+	}
+	ts, err := s.a.c.Dav.Tasks(ctx, dav.TaskFilter{Show: "all", Lists: []string{s.a.slugOf(ctx, o)}})
+	if err != nil {
+		return nil, err
+	}
+	d := &TaskDetail{Start: whenOf(f.Start), Body: f.Body, Repeats: o.HasRRule, Category: nonNil(f.Categories)}
+	if f.Percent != nil {
+		d.Percent = *f.Percent
+	}
+	for _, t := range ts {
+		if t.ID == id {
+			d.Task = s.task(ctx, t, s.a.opts.Now(), s.a.today(), map[string]string{})
+		}
+	}
+	// The due time as written, with its zone.
+	d.Due = whenOf(f.Due)
+	d.HTML, _ = s.a.renderBody(f.Body)
+	return d, nil
+}
+
+// TaskInput is the task form. ID "" creates a task.
+type TaskInput struct {
+	ID       string `json:"id"`
+	List     string `json:"list"` // "" = keep, or the default task list
+	Summary  string `json:"summary"`
+	Due      When   `json:"due"`
+	Priority int    `json:"priority"`
+	Project  string `json:"project"` // project item ID; "" = none
+	Body     string `json:"body"`
+}
+
+// Save creates or changes a task.
+func (s *TaskService) Save(in TaskInput) (*TaskDetail, error) {
+	ctx := context.Background()
+	if in.Project != "" {
+		it, err := s.a.c.DB.Item(ctx, in.Project)
+		if err != nil || it.Type != model.TypeProject {
+			return nil, &model.ValidationError{Field: "project", Msg: fmt.Sprintf("%q is not a project", in.Project)}
+		}
+	}
+	o, err := s.a.saveDav(ctx, davdoc.Task, in.ID, in.List, func(f *davdoc.Fields) error {
+		var err error
+		if f.Due, err = davWhen("due", in.Due, s.a.c.Dav.Zone); err != nil {
+			return err
+		}
+		f.Summary, f.Project, f.Body = strPtr(in.Summary), strPtr(in.Project), in.Body
+		f.Priority = nil
+		if in.Priority > 0 {
+			p := in.Priority
+			f.Priority = &p
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return s.Get(o.ID)
+}
+
+// Complete marks a task completed. It reports whether the task repeats: a
+// repeating task is completed as a whole (decision 0026).
+func (s *TaskService) Complete(id string) (bool, error) {
+	ctx := context.Background()
+	o, _, err := s.a.getDav(ctx, davdoc.Task, id)
+	if err != nil {
+		return false, err
+	}
+	rec, err := s.a.c.Dav.Done(ctx, o)
+	if err == nil {
+		s.a.changed()
+	}
+	return rec, err
+}
+
+// Reopen marks a completed or cancelled task as needing action again.
+func (s *TaskService) Reopen(id string) error {
+	_, err := s.a.saveDav(context.Background(), davdoc.Task, id, "", func(f *davdoc.Fields) error {
+		st := "NEEDS-ACTION"
+		f.Status = &st
+		return nil
+	})
+	return err
+}
+
+// Delete deletes a task.
+func (s *TaskService) Delete(id string) error { return s.a.deleteDav(davdoc.Task, id) }
+
+// Edit opens a task in the app's editor.
+func (s *TaskService) Edit(id string) (*editflow.Draft, error) { return s.a.editDav(davdoc.Task, id) }
+
+// JournalService serves journal entries (VJOURNAL, D9).
+type JournalService struct{ a *App }
+
+// Journal is a journal entry.
+type Journal struct {
+	ID      string `json:"id"`
+	Journal string `json:"journal"` // its calendar
+	Date    string `json:"date"`    // YYYY-MM-DD
+	Summary string `json:"summary"`
+	Body    string `json:"body"` // Markdown
+	HTML    string `json:"html"`
+	Updated string `json:"updated"`
+}
+
+// JournalSummary is a row of the journal list or calendar strip.
+type JournalSummary struct {
+	ID      string `json:"id"`
+	Date    string `json:"date"`
+	Summary string `json:"summary"`
+	Excerpt string `json:"excerpt"`
+}
+
+func (s *JournalService) journal(ctx context.Context, o *model.DavObject) (*Journal, error) {
+	f, err := dav.Parse(o.Raw)
+	if err != nil {
+		return nil, err
+	}
+	j := &Journal{ID: o.ID, Journal: s.a.slugOf(ctx, o), Date: whenOf(f.Date).Date, Summary: deref(f.Summary),
+		Body: f.Body, Updated: s.a.ts(o.Updated.Time)}
+	j.HTML, _ = s.a.renderBody(f.Body)
+	return j, nil
+}
+
+// ForDate returns the entry of a day (YYYY-MM-DD), or nil when there is none.
+func (s *JournalService) ForDate(date string) (*Journal, error) {
+	ctx := context.Background()
+	d, err := s.a.parseDay(date)
+	if err != nil {
+		return nil, err
+	}
+	o, err := s.a.c.Dav.JournalOn(ctx, d)
+	if errors.Is(err, dav.ErrNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return s.journal(ctx, o)
+}
+
+// Get returns an entry.
+func (s *JournalService) Get(id string) (*Journal, error) {
+	ctx := context.Background()
+	o, _, err := s.a.getDav(ctx, davdoc.Journal, id)
+	if err != nil {
+		return nil, err
+	}
+	return s.journal(ctx, o)
+}
+
+// List lists entries dated from the day from up to, not including, the
+// day to (YYYY-MM-DD; "" = no bound), newest first.
+func (s *JournalService) List(from, to string) ([]JournalSummary, error) {
+	objs, err := s.a.c.Dav.Journals(context.Background(), 0)
+	if err != nil {
+		return nil, err
+	}
+	out := []JournalSummary{}
+	for _, o := range objs {
+		f, err := dav.Parse(o.Raw)
+		if err != nil {
+			continue
+		}
+		date := whenOf(f.Date).Date
+		if (from != "" && date < from) || (to != "" && date >= to) {
+			continue
+		}
+		ex := excerpt(&model.Item{Body: f.Body, Title: "-"})
+		out = append(out, JournalSummary{ID: o.ID, Date: date, Summary: deref(f.Summary), Excerpt: ex})
+	}
+	return out, nil
+}
+
+// JournalInput is the journal form. ID "" creates an entry.
+type JournalInput struct {
+	ID      string `json:"id"`
+	Journal string `json:"journal"` // "" = keep, or the default journal
+	Date    string `json:"date"`
+	Summary string `json:"summary"`
+	Body    string `json:"body"`
+}
+
+// Save creates or changes an entry.
+func (s *JournalService) Save(in JournalInput) (*Journal, error) {
+	ctx := context.Background()
+	o, err := s.a.saveDav(ctx, davdoc.Journal, in.ID, in.Journal, func(f *davdoc.Fields) error {
+		var err error
+		if f.Date, err = davWhen("date", When{Date: in.Date}, ""); err != nil {
+			return err
+		}
+		f.Summary, f.Body = strPtr(in.Summary), in.Body
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return s.journal(ctx, o)
+}
+
+// Delete deletes an entry.
+func (s *JournalService) Delete(id string) error { return s.a.deleteDav(davdoc.Journal, id) }
+
+// Edit opens an entry in the app's editor.
+func (s *JournalService) Edit(id string) (*editflow.Draft, error) {
+	return s.a.editDav(davdoc.Journal, id)
+}
+
+// New opens a new entry for a day in the app's editor.
+func (s *JournalService) New(date string) (*editflow.Draft, error) {
+	w, err := davWhen("date", When{Date: date}, "")
+	if err != nil {
+		return nil, err
+	}
+	d, err := s.a.c.Flow.BeginNewDav(context.Background(), davdoc.Journal, "", davdoc.Fields{Date: w})
+	if err != nil {
+		return nil, err
+	}
+	return &d, nil
+}
+
+// ContactService serves contacts (vCard).
+type ContactService struct{ a *App }
+
+// ContactSummary is a row of the contact list.
+type ContactSummary struct {
+	ID    string `json:"id"`
+	Book  string `json:"book"`
+	Name  string `json:"name"`
+	Org   string `json:"org,omitempty"`
+	Email string `json:"email,omitempty"` // the first one
+	Phone string `json:"phone,omitempty"`
+}
+
+// Contact is a contact for the detail view and form.
+type Contact struct {
+	ID        string           `json:"id"`
+	Book      string           `json:"book"`
+	Name      string           `json:"name"`
+	Given     string           `json:"given"`
+	Family    string           `json:"family"`
+	Org       string           `json:"org"`
+	Title     string           `json:"title"`
+	Emails    []string         `json:"emails"`
+	Phones    []string         `json:"phones"`
+	Addresses []davdoc.Address `json:"addresses"`
+	Birthday  When             `json:"birthday"` // Date "--MM-DD" when the year is unknown
+	Note      string           `json:"note"`
+	NoteHTML  string           `json:"note_html"`
+	Updated   string           `json:"updated"`
+}
+
+// Books lists the address books.
+func (s *ContactService) Books() ([]Collection, error) {
+	return s.a.collections(model.KindAddressbook, "")
+}
+
+// List lists every contact by name.
+func (s *ContactService) List() ([]ContactSummary, error) { return s.Search("") }
+
+// Search lists contacts whose name, e-mail or phone contains query.
+func (s *ContactService) Search(query string) ([]ContactSummary, error) {
+	ctx := context.Background()
+	objs, err := s.a.c.Dav.FindContacts(ctx, strings.TrimSpace(query))
+	if err != nil {
+		return nil, err
+	}
+	books := map[string]string{}
+	out := []ContactSummary{}
+	for _, o := range objs {
+		if _, ok := books[o.CollectionID]; !ok {
+			books[o.CollectionID] = s.a.slugOf(ctx, o)
+		}
+		c := ContactSummary{ID: o.ID, Book: books[o.CollectionID], Name: summaryOf(o)}
+		if len(o.Emails) > 0 {
+			c.Email = o.Emails[0]
+		}
+		if len(o.Phones) > 0 {
+			c.Phone = o.Phones[0]
+		}
+		if f, err := dav.Parse(o.Raw); err == nil {
+			c.Org = deref(f.Org)
+		}
+		out = append(out, c)
+	}
+	return out, nil
+}
+
+// Get returns a contact.
+func (s *ContactService) Get(id string) (*Contact, error) {
+	ctx := context.Background()
+	o, f, err := s.a.getDav(ctx, davdoc.Contact, id)
+	if err != nil {
+		return nil, err
+	}
+	c := &Contact{ID: o.ID, Book: s.a.slugOf(ctx, o), Name: deref(f.Summary), Given: deref(f.Given),
+		Family: deref(f.Family), Org: deref(f.Org), Title: deref(f.Title), Emails: nonNil(f.Emails),
+		Phones: nonNil(f.Phones), Addresses: f.Addresses, Note: f.Body, Updated: s.a.ts(o.Updated.Time)}
+	if c.Addresses == nil {
+		c.Addresses = []davdoc.Address{}
+	}
+	if f.Birthday != nil {
+		c.Birthday = When{Date: f.Birthday.String()}
+	}
+	c.NoteHTML, _ = s.a.renderBody(f.Body)
+	return c, nil
+}
+
+// ContactInput is the contact form. ID "" creates a contact.
+type ContactInput struct {
+	ID        string           `json:"id"`
+	Book      string           `json:"book"` // "" = keep, or the default address book
+	Name      string           `json:"name"`
+	Given     string           `json:"given"`
+	Family    string           `json:"family"`
+	Org       string           `json:"org"`
+	Title     string           `json:"title"`
+	Emails    []string         `json:"emails"`
+	Phones    []string         `json:"phones"`
+	Addresses []davdoc.Address `json:"addresses"`
+	Birthday  string           `json:"birthday"` // YYYY-MM-DD or --MM-DD; "" = none
+	Note      string           `json:"note"`
+}
+
+// Save creates or changes a contact.
+func (s *ContactService) Save(in ContactInput) (*Contact, error) {
+	ctx := context.Background()
+	o, err := s.a.saveDav(ctx, davdoc.Contact, in.ID, in.Book, func(f *davdoc.Fields) error {
+		f.Summary, f.Given, f.Family = strPtr(in.Name), strPtr(in.Given), strPtr(in.Family)
+		f.Org, f.Title, f.Body = strPtr(in.Org), strPtr(in.Title), in.Note
+		f.Emails, f.Phones, f.Addresses = clean(in.Emails), clean(in.Phones), in.Addresses
+		f.Birthday = nil
+		if b := strings.TrimSpace(in.Birthday); b != "" {
+			w, err := davdoc.ParseWhen(b)
+			if err != nil {
+				return &model.ValidationError{Field: "birthday", Msg: err.Error()}
+			}
+			f.Birthday = &w
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return s.Get(o.ID)
+}
+
+func clean(vs []string) []string {
+	var out []string
+	for _, v := range vs {
+		if v = strings.TrimSpace(v); v != "" {
+			out = append(out, v)
+		}
+	}
+	return out
+}
+
+// Delete deletes a contact.
+func (s *ContactService) Delete(id string) error { return s.a.deleteDav(davdoc.Contact, id) }
+
+// Edit opens a contact in the app's editor.
+func (s *ContactService) Edit(id string) (*editflow.Draft, error) {
+	return s.a.editDav(davdoc.Contact, id)
+}

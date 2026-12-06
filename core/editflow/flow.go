@@ -63,6 +63,7 @@ type Flow struct {
 	Warn     func(string)   // warnings for the user; nil = ignored
 	Device   string         // device name in conflict copy titles; "" = "local edit"
 	DeviceID string         // recorded with conflicts
+	Program  string         // names this process in buffers it has open; "" = "life"
 	// RunEditor opens path in the editor and waits. nil runs Editor.
 	RunEditor func(ctx context.Context, path string) error
 }
@@ -107,25 +108,54 @@ func (f *Flow) New(ctx context.Context, it *model.Item, slug string) (Result, er
 }
 
 func (f *Flow) start(ctx context.Context, it *model.Item, slug string, isNew bool) (Result, error) {
-	rendered, err := doc.Render(it, slug, doc.Options{Location: f.Location})
+	sc, err := f.prepareItem(it, slug, isNew)
 	if err != nil {
-		return Result{}, err
-	}
-	sc := &Sidecar{ID: it.ID, Type: it.Type, New: isNew, Rev: it.Rev, Updated: it.Updated, Created: it.Created,
-		Collection: slug, Started: model.Now()}
-	if err := f.Buffers.create(sc, rendered); err != nil {
 		return Result{}, err
 	}
 	return f.loop(ctx, sc)
 }
 
+// prepareItem renders an item into a new buffer (steps 2–3).
+func (f *Flow) prepareItem(it *model.Item, slug string, isNew bool) (*Sidecar, error) {
+	rendered, err := doc.Render(it, slug, doc.Options{Location: f.Location})
+	if err != nil {
+		return nil, err
+	}
+	sc := &Sidecar{ID: it.ID, Type: it.Type, New: isNew, Rev: it.Rev, Updated: it.Updated, Created: it.Created,
+		Collection: slug, Started: model.Now(), Owner: f.owner()}
+	if err := f.Buffers.create(sc, rendered); err != nil {
+		return nil, err
+	}
+	return sc, nil
+}
+
 // Resume reopens a leftover buffer in the editor (`life recover`).
 func (f *Flow) Resume(ctx context.Context, id string) (Result, error) {
-	sc, _, err := f.Buffers.read(id)
+	sc, _, err := f.claim(id)
 	if err != nil {
 		return Result{}, err
 	}
 	return f.loop(ctx, sc)
+}
+
+// claim reads a leftover buffer and makes this process its owner. A buffer
+// that another running process has open is refused with *ErrInUse.
+func (f *Flow) claim(id string) (*Sidecar, []byte, error) {
+	sc, content, err := f.Buffers.read(id)
+	if err != nil {
+		return nil, nil, err
+	}
+	me := f.owner()
+	if sc.Owner.alive() && sc.Owner.PID != me.PID {
+		return nil, nil, &ErrInUse{ID: id, Owner: *sc.Owner}
+	}
+	if sc.Owner == nil || *sc.Owner != *me {
+		sc.Owner = me
+		if err := f.Buffers.writeSidecar(sc); err != nil {
+			return nil, nil, err
+		}
+	}
+	return sc, content, nil
 }
 
 // loop opens the editor until the buffer is saved, unchanged, emptied, or
@@ -165,7 +195,7 @@ func (f *Flow) loop(ctx context.Context, sc *Sidecar) (Result, error) {
 // Apply saves a leftover buffer without opening the editor (`life recover`).
 // A validation error is returned as is; the buffer is kept.
 func (f *Flow) Apply(ctx context.Context, id string) (Result, error) {
-	sc, content, err := f.Buffers.read(id)
+	sc, content, err := f.claim(id)
 	if err != nil {
 		return Result{}, err
 	}
@@ -177,7 +207,7 @@ func (f *Flow) Apply(ctx context.Context, id string) (Result, error) {
 
 // Discard deletes a leftover buffer.
 func (f *Flow) Discard(id string) error {
-	if _, _, err := f.Buffers.read(id); err != nil {
+	if _, _, err := f.claim(id); err != nil {
 		return err
 	}
 	return f.Buffers.remove(id)
@@ -214,7 +244,7 @@ func (f *Flow) save(ctx context.Context, sc *Sidecar, content []byte) (Result, e
 				f.Warn(fmt.Sprintf("%s was deleted while you were editing it; it is restored with your changes", sc.ID))
 			}
 			it.CollectionID, it.Rev = cur.CollectionID, cur.Rev
-		} else if cur.Rev != sc.Rev || !cur.Updated.Equal(sc.Updated.Time) {
+		} else if cur.Rev != sc.Rev || !cur.Updated.Equal(sc.Updated.Time) || f.changedSince(ctx, sc, cur) {
 			return f.mergeSave(ctx, sc, p, cur)
 		} else {
 			it.CollectionID = cur.CollectionID
@@ -228,6 +258,23 @@ func (f *Flow) save(ctx context.Context, sc *Sidecar, content []byte) (Result, e
 		return Result{}, err
 	}
 	return Result{Outcome: Saved, Item: it}, f.Buffers.remove(sc.ID)
+}
+
+// changedSince reports whether cur differs from what the buffer was
+// rendered from. rev and updated catch most changes, but not all: updated
+// does not move when another save lands in the same millisecond, or when the
+// clock went back (it never goes before created). Comparing the rendering
+// with the buffer's base is exact. Buffers from before M2 have no base.
+func (f *Flow) changedSince(ctx context.Context, sc *Sidecar, cur *model.Item) bool {
+	if sc.Base == "" {
+		return false
+	}
+	slug, err := f.Items.CollectionSlug(ctx, cur.CollectionID)
+	if err != nil {
+		return true
+	}
+	now, err := doc.Render(cur, slug, doc.Options{Location: f.Location})
+	return err != nil || string(now) != sc.Base
 }
 
 // mergeSave handles an item that changed while it was being edited (step

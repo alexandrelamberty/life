@@ -1,0 +1,122 @@
+// Package client opens what a Life Suite client works with: the
+// configuration, the local database and the services over it, and the sync
+// session with lifed. The CLI and the desktop app (and later the Android
+// app) open it the same way, so they share one database on one machine
+// (section 12, decision 0029).
+package client
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"time"
+
+	"life/core/config"
+	"life/core/dav"
+	"life/core/doc"
+	"life/core/editflow"
+	"life/core/items"
+	"life/core/model"
+	"life/core/store"
+)
+
+// Options are the process-specific parts of a client.
+type Options struct {
+	Now     func() model.Timestamp // nil = model.Now
+	Program string                 // names this process in edit buffers it has open; "" = "life"
+	// For the external editor (editflow.Flow); nil = the process's own.
+	Stdin          io.Reader
+	Stdout, Stderr io.Writer
+	Warn           func(string) // warnings for the user; nil = ignored
+}
+
+// Client is an opened configuration and database.
+type Client struct {
+	Cfg   *config.Loaded
+	DB    *store.DB
+	Items *items.Service
+	Dav   *dav.Service
+	Flow  *editflow.Flow
+}
+
+// Open opens the database named by cfg, creating or migrating it, and the
+// services over it.
+func Open(ctx context.Context, cfg *config.Loaded, o Options) (*Client, error) {
+	if err := os.MkdirAll(filepath.Dir(cfg.DBPath), 0o700); err != nil {
+		return nil, err
+	}
+	db, err := store.Open(ctx, cfg.DBPath, store.RoleClient)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", cfg.DBPath, err)
+	}
+	c := &Client{Cfg: cfg, DB: db}
+	c.Items = items.New(db, cfg.Config.Defaults.Notebook)
+	c.Items.Now = o.Now
+	zone := dav.LocalZone(cfg.Config.Timezone)
+	loc := time.Local
+	if zone != "" {
+		if l, err := time.LoadLocation(zone); err == nil {
+			loc = l
+		}
+	}
+	d := cfg.Config.Defaults
+	c.Dav = &dav.Service{DB: db, Zone: zone, Loc: loc,
+		Defaults: dav.Defaults{Calendar: d.Calendar, TaskList: d.TaskList, Journal: d.Journal, Addressbook: d.Addressbook},
+		Now: func() time.Time {
+			if o.Now != nil {
+				return o.Now().Time
+			}
+			return time.Now()
+		}}
+	c.Flow = &editflow.Flow{
+		Items: c.Items, Dav: c.Dav, Location: loc, Buffers: editflow.Buffers{Dir: cfg.Paths.Edits()}, Editor: cfg.Editor,
+		Stdin: o.Stdin, Stdout: o.Stdout, Stderr: o.Stderr, Warn: o.Warn, Program: o.Program,
+	}
+	c.Flow.Device, _ = db.SyncState(ctx, store.StateDeviceName)
+	c.Flow.DeviceID, _ = db.SyncState(ctx, store.StateDeviceID)
+	if c.Flow.Device == "" {
+		c.Flow.Device, _ = os.Hostname()
+	}
+	return c, nil
+}
+
+// NewItem returns a new item of type t filled from the user's template
+// (templates/<type>.md, section 10) when there is one, and the notebook the
+// template names ("" = the default).
+func (c *Client) NewItem(t model.ItemType) (*model.Item, string, error) {
+	it, err := c.Items.NewItem(t)
+	if err != nil {
+		return nil, "", err
+	}
+	path := filepath.Join(c.Cfg.Paths.Templates(), string(t)+".md")
+	b, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return it, "", nil
+	}
+	if err != nil {
+		return nil, "", err
+	}
+	slug, err := doc.ApplyTemplate(it, b)
+	if err != nil {
+		return nil, "", fmt.Errorf("%s: %w", path, err)
+	}
+	return it, slug, nil
+}
+
+// Close closes the database.
+func (c *Client) Close() error { return c.DB.Close() }
+
+// Location is the zone dates are shown and typed in.
+func (c *Client) Location() *time.Location { return c.Dav.Loc }
+
+// OutboxSeq is the newest outbox row: when it grows, something was written
+// that the next sync sends.
+func (c *Client) OutboxSeq(ctx context.Context) (int64, error) {
+	var n int64
+	err := c.DB.QueryRowContext(ctx, `SELECT coalesce(max(seq), 0) FROM outbox`).Scan(&n)
+	return n, err
+}

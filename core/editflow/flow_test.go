@@ -421,3 +421,32 @@ func TestRealEditorCommand(t *testing.T) {
 		t.Errorf("failing editor: %v", err)
 	}
 }
+
+// A change saved during the edit that leaves rev and updated as they were
+// (same millisecond, or a clock that went back) is still merged, not
+// overwritten.
+func TestEditMergesChangeWithSameUpdated(t *testing.T) {
+	e := newEnv(t)
+	it := e.note(t, "T")
+	frozen := it.Updated
+	e.s.Now = func() model.Timestamp { return frozen }
+	e.edits = []func(string) error{func(p string) error {
+		other, _ := e.s.Get(ctx, it.ID)
+		other.Pinned = true
+		if err := e.s.Save(ctx, other, ""); err != nil {
+			return err
+		}
+		if again, _ := e.s.Get(ctx, it.ID); !again.Updated.Equal(frozen.Time) || again.Rev != it.Rev {
+			return errors.New("test setup: updated or rev moved")
+		}
+		return replace("title: T", "title: Mine")(p)
+	}}
+	res, err := e.f.Edit(ctx, it)
+	if err != nil || !res.Merged {
+		t.Fatalf("res %+v err %v", res, err)
+	}
+	got, _ := e.s.Get(ctx, it.ID)
+	if got.Title != "Mine" || !got.Pinned {
+		t.Errorf("got title %q pinned %v: the other change was lost", got.Title, got.Pinned)
+	}
+}

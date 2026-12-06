@@ -115,6 +115,9 @@ calendar = "personal"
 task_list = "tasks"
 journal = "journal"
 addressbook = "contacts"
+
+[app]
+editor = "foot -e nvim"
 `
 	l, err := load(t, &body, Options{}, nil)
 	if err != nil {
@@ -124,12 +127,13 @@ addressbook = "contacts"
 		ServerURL: "https://lifed.example.ts.net", Editor: "nvim", DateFormat: "02.01.2006", WeekStart: "sunday",
 		Sync:     Sync{Auto: false},
 		Defaults: Defaults{Notebook: "notes", Calendar: "personal", TaskList: "tasks", Journal: "journal", Addressbook: "contacts"},
+		App:      App{Editor: "foot -e nvim"},
 	}
 	if !reflect.DeepEqual(l.Config, want) {
 		t.Fatalf("got  %+v\nwant %+v", l.Config, want)
 	}
-	if l.Editor != "nvim" {
-		t.Fatalf("Editor = %q", l.Editor)
+	if l.Editor != "nvim" || l.AppEditor != "foot -e nvim" {
+		t.Fatalf("Editor = %q, AppEditor = %q", l.Editor, l.AppEditor)
 	}
 }
 
@@ -234,8 +238,8 @@ func TestEditorPrecedence(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if l.Editor != c.want {
-				t.Fatalf("Editor = %q, want %q", l.Editor, c.want)
+			if l.Editor != c.want || l.AppEditor != c.want {
+				t.Fatalf("Editor = %q, AppEditor = %q, want %q", l.Editor, l.AppEditor, c.want)
 			}
 		})
 	}

@@ -2,12 +2,8 @@ package main
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
-	"io/fs"
-	"os"
-	"path/filepath"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -89,17 +85,8 @@ func (e *env) createItem(ctx context.Context, t model.ItemType, args []string, o
 	if err != nil {
 		return err
 	}
-	it, err := a.items.NewItem(t)
+	it, slug, err := a.c.NewItem(t)
 	if err != nil {
-		return err
-	}
-	slug := ""
-	tmplPath := filepath.Join(a.cfg.Paths.Templates(), string(t)+".md")
-	if b, err := os.ReadFile(tmplPath); err == nil {
-		if slug, err = doc.ApplyTemplate(it, b); err != nil {
-			return fmt.Errorf("%s: %w", tmplPath, err)
-		}
-	} else if !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
 	text := strings.TrimSpace(strings.Join(args, " "))

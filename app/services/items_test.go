@@ -1,0 +1,261 @@
+package services
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"life/core/editflow"
+)
+
+func TestItemCreateListGet(t *testing.T) {
+	e := newEnv(t)
+	tmpl := filepath.Join(e.dir, "config", "life", "templates", "note.md")
+	os.MkdirAll(filepath.Dir(tmpl), 0o700)
+	os.WriteFile(tmpl, []byte("---\ntags: [from-template]\n---\n\nTemplate body\n"), 0o600)
+	a, rec := newApp(t, e, nil)
+	s := a.Items
+
+	before := outboxSeq(t, a)
+	memo := must[*Item](t)(s.Create(NewItem{Type: "memo", Title: "Call the plumber"}))
+	if memo.Type != "memo" || memo.Body != "Call the plumber" || memo.Title != "Call the plumber" || memo.Notebook != "inbox" {
+		t.Errorf("memo %+v", memo)
+	}
+	note := must[*Item](t)(s.Create(NewItem{Type: "note", Title: "Go tips", Tags: []string{"Go"}}))
+	if strings.TrimSpace(note.Body) != "Template body" || strings.Join(note.Tags, ",") != "from-template,go" {
+		t.Errorf("template not applied: %+v", note)
+	}
+	if outboxSeq(t, a) <= before || rec.count(EventDataChanged) != 2 {
+		t.Errorf("writes not recorded: outbox %d, events %v", outboxSeq(t, a), rec.names())
+	}
+
+	all := must[[]ItemSummary](t)(s.List(ItemFilter{}))
+	if len(all) != 2 {
+		t.Fatalf("list %+v", all)
+	}
+	notes := must[[]ItemSummary](t)(s.List(ItemFilter{Type: "note"}))
+	if len(notes) != 1 || notes[0].ID != note.ID || notes[0].Excerpt != "Template body" {
+		t.Errorf("notes %+v", notes)
+	}
+	if got := must[[]ItemSummary](t)(s.List(ItemFilter{Tags: []string{"go"}})); len(got) != 1 {
+		t.Errorf("by tag %+v", got)
+	}
+	if _, err := s.List(ItemFilter{Type: "nonsense"}); err == nil {
+		t.Error("bad type accepted")
+	}
+	got := must[*Item](t)(s.Get(note.ID))
+	if got.Title != "Go tips" || got.Fields == nil || got.Editing {
+		t.Errorf("get %+v", got)
+	}
+	nbs := must[[]Collection](t)(s.Notebooks())
+	if len(nbs) != 1 || nbs[0].Slug != "inbox" {
+		t.Errorf("notebooks %+v", nbs)
+	}
+	if tags := must[[]Tag](t)(s.Tags()); len(tags) != 2 {
+		t.Errorf("tags %+v", tags)
+	}
+}
+
+func TestItemSet(t *testing.T) {
+	cases := []struct {
+		name  string
+		exprs []string
+		check func(t *testing.T, it *Item)
+		bad   bool
+	}{
+		{name: "status", exprs: []string{"status=active"}, check: func(t *testing.T, it *Item) {
+			if it.Fields[0].Name != "status" || it.Fields[0].Value != "active" {
+				t.Errorf("fields %+v", it.Fields)
+			}
+		}},
+		{name: "tags add and remove", exprs: []string{"tags+=a,b", "tags-=a"}, check: func(t *testing.T, it *Item) {
+			if strings.Join(it.Tags, ",") != "b" {
+				t.Errorf("tags %v", it.Tags)
+			}
+		}},
+		{name: "pinned", exprs: []string{"pinned=true"}, check: func(t *testing.T, it *Item) {
+			if !it.Pinned {
+				t.Error("not pinned")
+			}
+		}},
+		{name: "date field", exprs: []string{"due=2027-03-31"}, check: func(t *testing.T, it *Item) {
+			for _, f := range it.Fields {
+				if f.Name == "due" && (f.Value != "2027-03-31" || f.Kind != "date") {
+					t.Errorf("due %+v", f)
+				}
+			}
+		}},
+		{name: "read-only", exprs: []string{"id=x"}, bad: true},
+		{name: "bad value", exprs: []string{"status=sleeping"}, bad: true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			a, _ := newApp(t, newEnv(t), nil)
+			p := must[*Item](t)(a.Items.Create(NewItem{Type: "project", Title: "Read-later app"}))
+			it, err := a.Items.Set(p.ID, c.exprs)
+			if c.bad {
+				if err == nil {
+					t.Fatal("accepted")
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			c.check(t, it)
+		})
+	}
+}
+
+func TestItemRenderBacklinksComplete(t *testing.T) {
+	a, _ := newApp(t, newEnv(t), nil)
+	s := a.Items
+	target := must[*Item](t)(s.Create(NewItem{Type: "note", Title: "Target <note>"}))
+	src := must[*Item](t)(s.Create(NewItem{Type: "note", Title: "Source",
+		Body: "See [[" + target.ID + "]] and [[01ARZ3NDEKTSV4RRFFQ69G5FAV]].\n\n<script>x()</script>"}))
+
+	r := must[*Rendered](t)(s.Render(src.ID))
+	if !strings.Contains(r.HTML, ">Target &lt;note&gt;</a>") || !strings.Contains(r.HTML, "wikilink broken") ||
+		strings.Contains(r.HTML, "<script") {
+		t.Errorf("render:\n%s", r.HTML)
+	}
+	bl := must[[]LinkedObject](t)(s.Backlinks(target.ID))
+	if len(bl) != 1 || bl[0].Ref != src.ID || bl[0].Title != "Source" || bl[0].Kind != "note" || bl[0].Via != "wikilink" {
+		t.Errorf("backlinks %+v", bl)
+	}
+	out := must[[]LinkedObject](t)(s.Outgoing(src.ID))
+	if len(out) != 2 {
+		t.Fatalf("outgoing %+v", out)
+	}
+	for _, l := range out {
+		if (l.Ref == target.ID) != (l.Kind == "note") {
+			t.Errorf("outgoing %+v", l)
+		}
+	}
+	if lo := must[*LinkedObject](t)(s.Locate(target.ID)); lo.ID != target.ID || lo.Kind != "note" {
+		t.Errorf("locate %+v", lo)
+	}
+	ada := must[*Contact](t)(a.Contacts.Save(ContactInput{Name: "Ada"}))
+	o, _ := a.c.DB.DavByID(ctx, ada.ID)
+	if lo := must[*LinkedObject](t)(s.Locate("dav:addressbooks/contacts/" + o.UID)); lo.ID != ada.ID || lo.Kind != "contact" || lo.Title != "Ada" {
+		t.Errorf("locate contact %+v", lo)
+	}
+	if lo := must[*LinkedObject](t)(s.Locate(ada.ID)); lo.ID != ada.ID || lo.Kind != "contact" {
+		t.Errorf("locate contact by ID %+v", lo)
+	}
+	// A contact's backlinks, asked by its ID: links name it by dav: ref.
+	about := must[*Item](t)(s.Create(NewItem{Type: "note", Title: "About Ada", Body: "Met [[dav:addressbooks/contacts/" + o.UID + "]]."}))
+	if bl := must[[]LinkedObject](t)(s.Backlinks(ada.ID)); len(bl) != 1 || bl[0].ID != about.ID {
+		t.Errorf("contact backlinks %+v", bl)
+	}
+	if lo := must[*LinkedObject](t)(s.Locate("01ARZ3NDEKTSV4RRFFQ69G5FAW")); lo.Kind != "" || lo.ID != "" {
+		t.Errorf("locate missing %+v", lo)
+	}
+	if c := must[[]ItemSummary](t)(s.Complete("targ", 5)); len(c) != 1 || c[0].ID != target.ID {
+		t.Errorf("complete %+v", c)
+	}
+	p := must[*Rendered](t)(s.Preview("---\ntitle: x\n---\n\n**bold**"))
+	if !strings.Contains(p.HTML, "<strong>bold</strong>") || strings.Contains(p.HTML, "title:") {
+		t.Errorf("preview %s", p.HTML)
+	}
+	// Text that does not parse yet still previews its body.
+	p = must[*Rendered](t)(s.Preview("---\npinned: maybe\n---\n\n*half*"))
+	if !strings.Contains(p.HTML, "<em>half</em>") {
+		t.Errorf("preview of invalid text %s", p.HTML)
+	}
+}
+
+func TestItemEditSubmit(t *testing.T) {
+	e := newEnv(t)
+	a, rec := newApp(t, e, nil)
+	s := a.Items
+	n := must[*Item](t)(s.Create(NewItem{Type: "note", Title: "Old"}))
+
+	d, err := s.Edit(n.ID)
+	if err != nil || !strings.Contains(d.Content, "title: Old") {
+		t.Fatalf("%+v %v", d, err)
+	}
+	if got := must[*Item](t)(s.Get(n.ID)); !got.Editing {
+		t.Error("Editing not set while a buffer is open")
+	}
+	// Editing again returns the same buffer (e.g. after reopening the view).
+	if again, err := s.Edit(n.ID); err != nil || again.ID != d.ID {
+		t.Fatalf("second edit %+v %v", again, err)
+	}
+	if ps := must[[]editflow.Pending](t)(s.Drafts()); len(ps) != 1 {
+		t.Errorf("drafts %+v", ps)
+	}
+	bad := strings.Replace(d.Content, "pinned: false", "pinned: maybe", 1)
+	res := must[*SubmitResult](t)(s.Submit(d.ID, bad))
+	if res.Outcome != "invalid" || res.Field != "pinned" || res.Error == "" {
+		t.Errorf("invalid submit %+v", res)
+	}
+	rec.reset()
+	res = must[*SubmitResult](t)(s.Submit(d.ID, strings.Replace(d.Content, "title: Old", "title: New", 1)))
+	if res.Outcome != "saved" || res.Merged {
+		t.Errorf("submit %+v", res)
+	}
+	if got := must[*Item](t)(s.Get(n.ID)); got.Title != "New" || got.Editing {
+		t.Errorf("after submit %+v", got)
+	}
+	if rec.count(EventDataChanged) != 1 {
+		t.Errorf("events %v", rec.names())
+	}
+
+	// A change by the CLI while the app's editor is open is merged.
+	d = must[*editflow.Draft](t)(s.Edit(n.ID))
+	cli := e.cli(t)
+	it, _ := cli.Items.Get(ctx, n.ID)
+	it.Pinned = true
+	if err := cli.Items.Save(ctx, it, ""); err != nil {
+		t.Fatal(err)
+	}
+	res = must[*SubmitResult](t)(s.Submit(d.ID, strings.Replace(d.Content, "title: New", "title: Newer", 1)))
+	if res.Outcome != "saved" || !res.Merged {
+		t.Errorf("merge %+v", res)
+	}
+	if got := must[*Item](t)(s.Get(n.ID)); got.Title != "Newer" || !got.Pinned {
+		t.Errorf("merged %+v", got)
+	}
+
+	// New: created only on submit.
+	nd := must[*editflow.Draft](t)(s.New("idea", ""))
+	if !nd.New {
+		t.Fatalf("new %+v", nd)
+	}
+	if _, err := s.Get(nd.ID); err == nil {
+		t.Fatal("created before submit")
+	}
+	res = must[*SubmitResult](t)(s.Submit(nd.ID, strings.Replace(nd.Content, "title: \"\"", "title: Flying cars", 1)))
+	if res.Outcome != "saved" {
+		t.Fatalf("new submit %+v\n%s", res, nd.Content)
+	}
+	if got := must[*Item](t)(s.Get(nd.ID)); got.Type != "idea" || got.Title != "Flying cars" {
+		t.Errorf("new item %+v", got)
+	}
+	// Discard.
+	d = must[*editflow.Draft](t)(s.Edit(n.ID))
+	if err := s.Discard(d.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got := must[*Item](t)(s.Get(n.ID)); got.Editing {
+		t.Error("buffer kept after discard")
+	}
+}
+
+func TestItemConvertDelete(t *testing.T) {
+	a, _ := newApp(t, newEnv(t), nil)
+	s := a.Items
+	m := must[*Item](t)(s.Create(NewItem{Type: "memo", Title: "Build a sauna"}))
+	idea := must[*Item](t)(s.Convert(m.ID, "idea"))
+	if idea.Type != "idea" {
+		t.Errorf("convert %+v", idea)
+	}
+	if err := s.Delete(m.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Get(m.ID); err == nil {
+		t.Error("deleted item still there")
+	}
+}

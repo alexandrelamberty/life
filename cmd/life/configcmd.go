@@ -31,6 +31,7 @@ func configKeys(c config.Config) map[string]string {
 		"defaults.task_list":   c.Defaults.TaskList,
 		"defaults.journal":     c.Defaults.Journal,
 		"defaults.addressbook": c.Defaults.Addressbook,
+		"app.editor":           c.App.Editor,
 	}
 }
 
@@ -156,6 +157,9 @@ const configTemplate = `# Life Suite client configuration. Every key is optional
 # task_list   = "personal"
 # journal     = "personal"
 # addressbook = "contacts"
+
+[app]                  # the desktop app
+# editor = "foot -e nvim"                        # for "Edit in $EDITOR"; default: editor above
 `
 
 // editConfig opens path in the editor. If the result does not load, the error

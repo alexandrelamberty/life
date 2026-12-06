@@ -1,0 +1,183 @@
+package services
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+
+	"life/core/client"
+	"life/core/search"
+	"life/core/store"
+)
+
+// SearchService runs the local full-text search (section 13).
+type SearchService struct{ a *App }
+
+// SearchResult is one hit.
+type SearchResult struct {
+	Ref     string   `json:"ref"`
+	Kind    string   `json:"kind"` // item type, or event, task, journal, contact
+	Title   string   `json:"title"`
+	Snippet string   `json:"snippet,omitempty"`
+	Tags    []string `json:"tags"`
+	Updated string   `json:"updated"`
+}
+
+// Query searches with the query syntax of section 13: free text plus
+// type: tag: status: is:archived is:pinned before: after: in:.
+func (s *SearchService) Query(text string, limit int) ([]SearchResult, error) {
+	q, err := search.Parse(text)
+	if err != nil {
+		return nil, err
+	}
+	if limit > 0 {
+		q.Limit = limit
+	}
+	rs, err := search.Run(context.Background(), s.a.c.DB, q)
+	if err != nil {
+		return nil, err
+	}
+	out := []SearchResult{}
+	for _, r := range rs {
+		out = append(out, SearchResult{Ref: r.Ref, Kind: r.Kind, Title: r.Title, Snippet: r.Snippet,
+			Tags: nonNil(r.Tags), Updated: s.a.ts(r.Updated.Time)})
+	}
+	return out, nil
+}
+
+// ConflictService lists and resolves conflicts from merging (section 9).
+type ConflictService struct{ a *App }
+
+// List returns open field conflicts (all: resolved ones too), then
+// conflict copies.
+func (s *ConflictService) List(all bool) ([]client.Conflict, error) {
+	return s.a.c.Conflicts(context.Background(), all)
+}
+
+// Resolve marks a field conflict resolved. Conflict copies are items: keep
+// the text you want and delete the other.
+func (s *ConflictService) Resolve(id string) error {
+	ctx := context.Background()
+	c, err := s.a.c.FindConflict(ctx, id)
+	if err != nil {
+		return err
+	}
+	if err := s.a.c.DB.ResolveConflict(ctx, c.ID); err != nil {
+		return err
+	}
+	s.a.emit.Emit(EventDataChanged, nil)
+	return nil
+}
+
+// SettingsService shows and changes settings, and pairs the device.
+type SettingsService struct{ a *App }
+
+// Settings are what the settings screen shows. Keys of config.toml are
+// read-only here; the file is edited by hand or with life config edit.
+type Settings struct {
+	Server     string `json:"server"` // the paired server; "" = not paired
+	ServerURL  string `json:"server_url"`
+	DeviceName string `json:"device_name"`
+	DeviceID   string `json:"device_id"`
+	Editor     string `json:"editor"` // for "Edit in $EDITOR" (app.editor, else editor)
+	Timezone   string `json:"timezone"`
+	WeekStart  string `json:"week_start"`
+	DateFormat string `json:"date_format"`
+	ConfigFile string `json:"config_file"`
+	Database   string `json:"database"`
+	Prefs      Prefs  `json:"prefs"`
+}
+
+// Prefs are the app's own preferences, kept in desktop.json in the state
+// directory (not config.toml, which the app does not write).
+type Prefs struct {
+	Theme string `json:"theme"` // system (default), light, dark
+}
+
+// Get returns the settings.
+func (s *SettingsService) Get() (*Settings, error) {
+	ctx := context.Background()
+	cfg := s.a.c.Cfg
+	out := &Settings{ServerURL: cfg.Config.ServerURL, Editor: cfg.AppEditor, Timezone: s.a.c.Dav.Zone,
+		WeekStart: cfg.Config.WeekStart, DateFormat: cfg.Config.DateFormat, ConfigFile: cfg.File, Database: cfg.DBPath}
+	db := s.a.c.DB
+	for k, p := range map[string]*string{store.StateServerURL: &out.Server, store.StateDeviceID: &out.DeviceID,
+		store.StateDeviceName: &out.DeviceName} {
+		v, err := db.SyncState(ctx, k)
+		if err != nil {
+			return nil, err
+		}
+		*p = v
+	}
+	prefs, err := s.prefs()
+	if err != nil {
+		return nil, err
+	}
+	out.Prefs = prefs
+	return out, nil
+}
+
+func (s *SettingsService) prefsPath() string {
+	return filepath.Join(s.a.c.Cfg.Paths.StateDir, "desktop.json")
+}
+
+func (s *SettingsService) prefs() (Prefs, error) {
+	p := Prefs{Theme: "system"}
+	b, err := os.ReadFile(s.prefsPath())
+	if errors.Is(err, fs.ErrNotExist) {
+		return p, nil
+	}
+	if err != nil {
+		return p, err
+	}
+	json.Unmarshal(b, &p) // a damaged file falls back to the defaults
+	if p.Theme == "" {
+		p.Theme = "system"
+	}
+	return p, nil
+}
+
+// SetPrefs saves the app's preferences.
+func (s *SettingsService) SetPrefs(p Prefs) error {
+	switch p.Theme {
+	case "system", "light", "dark":
+	default:
+		p.Theme = "system"
+	}
+	b, err := json.MarshalIndent(p, "", "  ")
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(s.prefsPath()), 0o700); err != nil {
+		return err
+	}
+	tmp := s.prefsPath() + ".tmp"
+	if err := os.WriteFile(tmp, b, 0o600); err != nil {
+		return err
+	}
+	return os.Rename(tmp, s.prefsPath())
+}
+
+// Pair pairs this device with a server (life login) using a code from
+// lifed pair, then syncs.
+func (s *SettingsService) Pair(serverURL, code, name string) (*SyncResult, error) {
+	ctx := context.Background()
+	u, err := client.ServerURL(serverURL)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := s.a.c.Login(ctx, client.Login{ServerURL: u, Code: code, Name: name, KeepToken: true}, s.a.auth); err != nil {
+		return nil, err
+	}
+	return s.a.Sync.SyncNow(false)
+}
+
+// Unpair forgets the server and the token (life logout). Local data and
+// waiting changes stay. It returns the number of changes still waiting.
+func (s *SettingsService) Unpair() (int, error) {
+	_, pending, err := s.a.c.Logout(context.Background(), s.a.auth)
+	return pending, err
+}

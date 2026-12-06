@@ -1,0 +1,135 @@
+<script lang="ts">
+  import { onMount } from 'svelte'
+  import SearchPalette from './components/SearchPalette.svelte'
+  import Sidebar from './components/Sidebar.svelte'
+  import StatusBar from './components/StatusBar.svelte'
+  import Calendar from './screens/Calendar.svelte'
+  import Capture from './screens/Capture.svelte'
+  import Conflicts from './screens/Conflicts.svelte'
+  import Contacts from './screens/Contacts.svelte'
+  import Edit from './screens/Edit.svelte'
+  import Entry from './screens/Entry.svelte'
+  import Event from './screens/Event.svelte'
+  import Items from './screens/Items.svelte'
+  import ItemView from './screens/ItemView.svelte'
+  import Journal from './screens/Journal.svelte'
+  import Settings from './screens/Settings.svelte'
+  import Tasks from './screens/Tasks.svelte'
+  import Today from './screens/Today.svelte'
+  import { SettingsService, SyncService, events, on } from './lib/api'
+  import { debounce } from './lib/debounce'
+  import { app, go } from './lib/state.svelte'
+  import { applyTheme } from './lib/theme'
+
+  let r = $derived(app.route)
+  let capture = $derived(r.name === 'capture')
+
+  const refreshStatus = debounce(async () => {
+    try {
+      app.status = await SyncService.Status()
+    } catch {
+      // the status bar keeps the last status
+    }
+  }, 100)
+
+  onMount(() => {
+    SettingsService.Get().then((s) => {
+      app.settings = s
+      applyTheme(s?.prefs.theme ?? 'system')
+    })
+    refreshStatus()
+    const offs = [
+      on(events.dataChanged, () => {
+        app.changed()
+        refreshStatus()
+      }),
+      on(events.syncStarted, () => {
+        if (app.status) app.status.state = 'syncing'
+      }),
+      on(events.syncFinished, refreshStatus),
+      on(events.syncConflict, (n: number) => {
+        app.notify(`Sync found ${n} conflict(s): see Conflicts`, true)
+        refreshStatus()
+      }),
+      on(events.navigate, (route: string) => {
+        if (!capture) go(route)
+      }),
+    ]
+    const tick = setInterval(refreshStatus, 60_000)
+    return () => {
+      offs.forEach((off) => off())
+      clearInterval(tick)
+    }
+  })
+
+  function keys(e: KeyboardEvent) {
+    if (capture) return
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault()
+      app.searchOpen = !app.searchOpen
+    }
+  }
+</script>
+
+<svelte:window onkeydown={keys} />
+
+{#if capture}
+  <Capture />
+{:else}
+  <div class="shell">
+    <Sidebar />
+    <main>
+      {#key r.name + '/' + (r.name === 'calendar' || r.name === 'items' ? '' : r.params.join('/'))}
+        {#if r.name === 'today'}
+          <Today />
+        {:else if r.name === 'items'}
+          <Items type={r.params[0] ?? ''} />
+        {:else if r.name === 'item'}
+          <ItemView id={r.params[0]} />
+        {:else if r.name === 'edit'}
+          <Edit id={r.params[0]} />
+        {:else if r.name === 'tasks' || r.name === 'task'}
+          <Tasks selected={r.name === 'task' ? r.params[0] : ''} />
+        {:else if r.name === 'calendar'}
+          <Calendar view={r.params[0]} date={r.params[1]} />
+        {:else if r.name === 'event'}
+          <Event id={r.params[0]} />
+        {:else if r.name === 'journal'}
+          <Journal date={r.params[0]} />
+        {:else if r.name === 'entry'}
+          <Entry id={r.params[0]} />
+        {:else if r.name === 'contacts'}
+          <Contacts id={r.params[0]} />
+        {:else if r.name === 'conflicts'}
+          <Conflicts />
+        {:else if r.name === 'settings'}
+          <Settings />
+        {:else}
+          <div class="screen"><p class="error">Unknown page: {r.name}</p></div>
+        {/if}
+      {/key}
+    </main>
+    <StatusBar />
+  </div>
+  {#if app.searchOpen}<SearchPalette />{/if}
+{/if}
+
+<style>
+  .shell {
+    display: grid;
+    grid-template-columns: 13.5rem 1fr;
+    grid-template-rows: 1fr auto;
+    height: 100%;
+  }
+  .shell > :global(nav) {
+    grid-row: 1;
+  }
+  main {
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .shell > :global(footer) {
+    grid-column: 1 / -1;
+  }
+</style>

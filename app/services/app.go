@@ -1,0 +1,210 @@
+// Package services is the Go side of the desktop and Android apps (section
+// 12): the services the Wails frontend calls, as plain Go. It wraps core and
+// adds no business logic; it does not import Wails, so it builds without cgo
+// and its tests run with `go test ./...`. The Wails program in app/wails
+// registers these services and forwards events (decision 0029).
+//
+// Values cross to the frontend as JSON: times are RFC 3339 strings in the
+// local zone, dates are YYYY-MM-DD, and type-specific item fields are a list
+// of named fields, so the generated TypeScript stays simple.
+package services
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	gosync "sync"
+	"time"
+
+	"life/core/client"
+	"life/core/config"
+	"life/core/model"
+	"life/core/render"
+	"life/internal/buildinfo"
+)
+
+// Events sent to the frontend.
+const (
+	EventSyncStarted  = "sync:started"  // no data
+	EventSyncFinished = "sync:finished" // SyncResult
+	EventSyncConflict = "sync:conflict" // int: open conflicts after a sync that found new ones
+	EventDataChanged  = "data:changed"  // no data: something was written (here or by another process)
+)
+
+// Emitter sends events to the frontend. The Wails program implements it.
+type Emitter interface {
+	Emit(name string, data any)
+}
+
+type nopEmitter struct{}
+
+func (nopEmitter) Emit(string, any) {}
+
+// Options configure the app.
+type Options struct {
+	Config  config.Options // locate config.toml and the database
+	Program string         // names the app in edit buffers; "" = "life-desktop"
+	Emitter Emitter        // nil = events are dropped
+	Auth    client.Auth    // token store and HTTP client; zero = OS keyring
+	Now     func() time.Time
+	// Schedule overrides the sync timings (tests); zero = DefaultSchedule.
+	Schedule Schedule
+	// Poll is how often the database is checked for writes by other
+	// processes; 0 = 1 s.
+	Poll time.Duration
+}
+
+// App owns the client and every service.
+type App struct {
+	c      *client.Client
+	opts   Options
+	render *render.Renderer
+	emit   Emitter
+	auth   client.Auth
+
+	Items     *ItemService
+	Calendar  *CalendarService
+	Tasks     *TaskService
+	Journal   *JournalService
+	Contacts  *ContactService
+	Search    *SearchService
+	Sync      *SyncService
+	Conflicts *ConflictService
+	Settings  *SettingsService
+
+	mu      gosync.Mutex
+	cancel  context.CancelFunc
+	done    chan struct{}
+	watcher *client.Watcher
+}
+
+// New loads the configuration and opens the database.
+func New(ctx context.Context, o Options) (*App, error) {
+	cfg, err := config.Load(o.Config)
+	if err != nil {
+		return nil, err
+	}
+	if o.Program == "" {
+		o.Program = "life-desktop"
+	}
+	if o.Emitter == nil {
+		o.Emitter = nopEmitter{}
+	}
+	if o.Now == nil {
+		o.Now = time.Now
+	}
+	if o.Poll == 0 {
+		o.Poll = time.Second
+	}
+	if o.Schedule == (Schedule{}) {
+		o.Schedule = DefaultSchedule
+	}
+	c, err := client.Open(ctx, cfg, client.Options{
+		Program: o.Program,
+		Now:     func() model.Timestamp { return model.Timestamp{Time: o.Now().UTC()} },
+		Stdin:   nil, Stdout: os.Stderr, Stderr: os.Stderr,
+	})
+	if err != nil {
+		return nil, err
+	}
+	c.Flow.Editor = cfg.AppEditor
+	a := &App{c: c, opts: o, render: render.New(), emit: o.Emitter, auth: o.Auth}
+	a.Items = &ItemService{a: a}
+	a.Calendar = &CalendarService{a: a}
+	a.Tasks = &TaskService{a: a}
+	a.Journal = &JournalService{a: a}
+	a.Contacts = &ContactService{a: a}
+	a.Search = &SearchService{a: a}
+	a.Sync = newSyncService(a)
+	a.Conflicts = &ConflictService{a: a}
+	a.Settings = &SettingsService{a: a}
+	return a, nil
+}
+
+// Services lists what the Wails program registers.
+func (a *App) Services() []any {
+	return []any{a.Items, a.Calendar, a.Tasks, a.Journal, a.Contacts, a.Search, a.Sync, a.Conflicts, a.Settings}
+}
+
+// Client is the opened client, for the Wails program (assets, capture).
+func (a *App) Client() *client.Client { return a.c }
+
+// Start begins the background work: watching the database for writes by
+// other processes, and syncing on start, after changes and periodically
+// (section 8, "When clients sync").
+func (a *App) Start(ctx context.Context) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.cancel != nil {
+		return errors.New("services: already started")
+	}
+	w, err := a.c.Watch(ctx)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	a.watcher, a.cancel, a.done = w, cancel, make(chan struct{})
+	go func() {
+		defer close(a.done)
+		a.Sync.run(ctx, w)
+	}()
+	return nil
+}
+
+// Close stops the background work and closes the database.
+func (a *App) Close() error {
+	a.mu.Lock()
+	cancel, done, w := a.cancel, a.done, a.watcher
+	a.mu.Unlock()
+	if cancel != nil {
+		cancel()
+		<-done
+		w.Close()
+	}
+	return a.c.Close()
+}
+
+// changed is called after every write through a service: the frontend
+// refreshes and the scheduler plans a sync. Writes by other processes reach
+// the same place through the watcher.
+func (a *App) changed() {
+	a.Sync.localChange()
+}
+
+func (a *App) loc() *time.Location { return a.c.Location() }
+
+// ts formats a timestamp for the frontend.
+func (a *App) ts(t time.Time) string {
+	if t.IsZero() {
+		return ""
+	}
+	return t.In(a.loc()).Format(time.RFC3339)
+}
+
+func (a *App) tsPtr(t *model.Timestamp) string {
+	if t == nil {
+		return ""
+	}
+	return a.ts(t.Time)
+}
+
+// parseDay reads a YYYY-MM-DD date as the start of that day, local time.
+func (a *App) parseDay(s string) (time.Time, error) {
+	d, err := time.ParseInLocation("2006-01-02", s, a.loc())
+	if err != nil {
+		return time.Time{}, &model.ValidationError{Field: "date", Msg: fmt.Sprintf("%q: want YYYY-MM-DD", s)}
+	}
+	return d, nil
+}
+
+func (a *App) today() time.Time {
+	y, m, d := a.opts.Now().In(a.loc()).Date()
+	return time.Date(y, m, d, 0, 0, 0, 0, a.loc())
+}
+
+// notPaired reports the "not logged in" error.
+func notPaired(err error) bool { return errors.Is(err, client.ErrNotLoggedIn) }
+
+// Version is the build's version string (as `life version`).
+func Version() string { return buildinfo.String() }

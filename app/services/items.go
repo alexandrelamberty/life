@@ -1,0 +1,670 @@
+package services
+
+import (
+	"context"
+	"errors"
+	"strings"
+
+	"life/core/doc"
+	"life/core/editflow"
+	"life/core/items"
+	"life/core/model"
+	"life/core/render"
+	"life/core/store"
+)
+
+// ItemService serves memos, notes, ideas, projects and articles.
+type ItemService struct{ a *App }
+
+// Field is one type-specific field (meta), by its frontmatter name.
+type Field struct {
+	Name  string `json:"name"`
+	Kind  string `json:"kind"` // text | date | int
+	Value string `json:"value"`
+}
+
+// Item is an item for the item view and properties panel.
+type Item struct {
+	ID       string   `json:"id"`
+	Type     string   `json:"type"`
+	Title    string   `json:"title"` // the display title (memo: first line)
+	RawTitle string   `json:"raw_title"`
+	Notebook string   `json:"notebook"`
+	Tags     []string `json:"tags"`
+	Links    []string `json:"links"`
+	Pinned   bool     `json:"pinned"`
+	Archived bool     `json:"archived"`
+	Fields   []Field  `json:"fields"`
+	Body     string   `json:"body"`
+	Created  string   `json:"created"`
+	Updated  string   `json:"updated"`
+	Rev      int64    `json:"rev"`
+	Editing  bool     `json:"editing"` // an edit buffer exists (open here, elsewhere, or left by a crash)
+}
+
+// ItemSummary is a row of an item list.
+type ItemSummary struct {
+	ID       string   `json:"id"`
+	Type     string   `json:"type"`
+	Title    string   `json:"title"`
+	Notebook string   `json:"notebook"`
+	Tags     []string `json:"tags"`
+	Pinned   bool     `json:"pinned"`
+	Archived bool     `json:"archived"`
+	Status   string   `json:"status,omitempty"` // idea/project status, article read_status
+	Due      string   `json:"due,omitempty"`    // memo/project due date
+	Updated  string   `json:"updated"`
+	Excerpt  string   `json:"excerpt"`
+}
+
+// ItemFilter selects items for a list.
+type ItemFilter struct {
+	Type     string   `json:"type"` // "" = all types
+	Tags     []string `json:"tags"`
+	Status   string   `json:"status"`
+	Notebook string   `json:"notebook"`
+	Archived string   `json:"archived"` // "" = hide archived, "include", "only"
+	Pinned   bool     `json:"pinned"`   // only pinned items
+	Sort     string   `json:"sort"`     // updated (default), created, title
+	Limit    int      `json:"limit"`
+}
+
+func (s *ItemService) ctx() context.Context { return context.Background() }
+
+func (s *ItemService) notebooks(ctx context.Context) map[string]string {
+	out := map[string]string{}
+	cs, _ := s.a.c.DB.Collections(ctx, model.KindNotebook)
+	for _, c := range cs {
+		out[c.ID] = c.Slug
+	}
+	return out
+}
+
+// List lists items, newest first unless sorted otherwise.
+func (s *ItemService) List(f ItemFilter) ([]ItemSummary, error) {
+	ctx := s.ctx()
+	sf := store.ItemFilter{Tags: f.Tags, Status: f.Status, Sort: f.Sort, Limit: f.Limit}
+	if f.Type != "" {
+		t, err := model.ParseItemType(f.Type)
+		if err != nil {
+			return nil, err
+		}
+		sf.Type = t
+	}
+	switch f.Archived {
+	case "include":
+		sf.Archived = store.ArchivedInclude
+	case "only":
+		sf.Archived = store.ArchivedOnly
+	}
+	if f.Notebook != "" {
+		c, err := s.a.c.DB.CollectionBySlug(ctx, model.KindNotebook, f.Notebook)
+		if err != nil {
+			return nil, err
+		}
+		sf.CollectionID = c.ID
+	}
+	list, err := s.a.c.DB.Items(ctx, sf)
+	if err != nil {
+		return nil, err
+	}
+	nb := s.notebooks(ctx)
+	out := []ItemSummary{}
+	for _, it := range list {
+		if f.Pinned && !it.Pinned {
+			continue
+		}
+		out = append(out, s.summary(it, nb))
+	}
+	return out, nil
+}
+
+func (s *ItemService) summary(it *model.Item, nb map[string]string) ItemSummary {
+	sum := ItemSummary{ID: it.ID, Type: string(it.Type), Title: it.DisplayTitle(), Notebook: nb[it.CollectionID],
+		Tags: nonNil(it.Tags), Pinned: it.Pinned, Archived: it.Archived, Updated: s.a.ts(it.Updated.Time),
+		Excerpt: excerpt(it)}
+	for _, name := range []string{"status", "read_status"} {
+		if f, ok := model.MetaFieldByName(it.Meta, name); ok {
+			sum.Status = f.String()
+		}
+	}
+	if f, ok := model.MetaFieldByName(it.Meta, "due"); ok {
+		sum.Due = f.String()
+	}
+	return sum
+}
+
+// excerpt is the start of the body as plain-ish text, for list rows.
+func excerpt(it *model.Item) string {
+	var parts []string
+	n := 0
+	for _, line := range strings.Split(it.Body, "\n") {
+		line = strings.TrimSpace(strings.TrimLeft(strings.TrimSpace(line), "#>-*"))
+		if line == "" || (it.Title == "" && n == 0 && line == it.DisplayTitle()) {
+			continue
+		}
+		parts = append(parts, line)
+		if n += len(line); n > 160 {
+			break
+		}
+	}
+	s := strings.Join(parts, " ")
+	if r := []rune(s); len(r) > 160 {
+		s = string(r[:160]) + "…"
+	}
+	return s
+}
+
+// Get returns an item.
+func (s *ItemService) Get(id string) (*Item, error) {
+	ctx := s.ctx()
+	it, err := s.a.c.Items.Get(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	return s.item(ctx, it), nil
+}
+
+func (s *ItemService) item(ctx context.Context, it *model.Item) *Item {
+	slug, _ := s.a.c.Items.CollectionSlug(ctx, it.CollectionID)
+	out := &Item{ID: it.ID, Type: string(it.Type), Title: it.DisplayTitle(), RawTitle: it.Title, Notebook: slug,
+		Tags: nonNil(it.Tags), Links: []string{}, Pinned: it.Pinned, Archived: it.Archived, Fields: []Field{},
+		Body: it.Body, Created: s.a.ts(it.Created.Time), Updated: s.a.ts(it.Updated.Time), Rev: it.Rev,
+		Editing: s.a.c.Flow.HasBuffer(it.ID)}
+	for _, l := range it.Links {
+		out.Links = append(out.Links, l.String())
+	}
+	for _, f := range model.MetaFields(it.Meta) {
+		kind := "text"
+		switch f.Kind {
+		case model.FieldDate:
+			kind = "date"
+		case model.FieldInt:
+			kind = "int"
+		}
+		out.Fields = append(out.Fields, Field{Name: f.Name, Kind: kind, Value: f.String()})
+	}
+	return out
+}
+
+// NewItem is a quick-capture request.
+type NewItem struct {
+	Type     string   `json:"type"`
+	Title    string   `json:"title"` // memos: the body when Body is empty
+	Body     string   `json:"body"`
+	Notebook string   `json:"notebook"` // "" = the template's, else the default
+	Tags     []string `json:"tags"`
+}
+
+// Create saves a new item without an editor (quick capture). The user's
+// template for the type applies, as in `life <type> new --no-edit`.
+func (s *ItemService) Create(in NewItem) (*Item, error) {
+	ctx := s.ctx()
+	t, err := model.ParseItemType(in.Type)
+	if err != nil {
+		return nil, err
+	}
+	it, slug, err := s.a.c.NewItem(t)
+	if err != nil {
+		return nil, err
+	}
+	title, body := strings.TrimSpace(in.Title), in.Body
+	if t == model.TypeMemo && body == "" {
+		title, body = "", title
+	}
+	if title != "" {
+		it.Title = title
+	}
+	if body != "" {
+		it.Body = body
+	}
+	if len(in.Tags) > 0 {
+		it.Tags = model.NormalizeTags(append(it.Tags, in.Tags...))
+	}
+	if in.Notebook != "" {
+		slug = in.Notebook
+	}
+	if err := s.a.c.Items.Save(ctx, it, slug); err != nil {
+		return nil, err
+	}
+	s.a.changed()
+	return s.item(ctx, it), nil
+}
+
+// Set changes fields with `life <type> set` expressions (key=value,
+// tags+=a,b, tags-=a): the properties panel uses it, so its rules are the
+// CLI's.
+func (s *ItemService) Set(id string, exprs []string) (*Item, error) {
+	ctx := s.ctx()
+	it, err := s.a.c.Items.Get(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	res, err := items.Apply(it, exprs)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.a.c.Items.Save(ctx, it, res.Collection); err != nil {
+		return nil, err
+	}
+	s.a.changed()
+	return s.item(ctx, it), nil
+}
+
+// Convert changes an item's type (life <type> convert); fields the new type
+// lacks are kept in extra.
+func (s *ItemService) Convert(id, to string) (*Item, error) {
+	ctx := s.ctx()
+	t, err := model.ParseItemType(to)
+	if err != nil {
+		return nil, err
+	}
+	it, err := s.a.c.Items.Get(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if err := items.Convert(it, t); err != nil {
+		return nil, err
+	}
+	if err := s.a.c.Items.Save(ctx, it, ""); err != nil {
+		return nil, err
+	}
+	s.a.changed()
+	return s.item(ctx, it), nil
+}
+
+// Delete deletes an item (it syncs as a delete; an edit elsewhere wins).
+func (s *ItemService) Delete(id string) error {
+	if err := s.a.c.Items.Delete(s.ctx(), id); err != nil {
+		return err
+	}
+	s.a.changed()
+	return nil
+}
+
+// Rendered is an item body as HTML.
+type Rendered struct {
+	HTML string `json:"html"`
+}
+
+// Render returns the item's body as sanitised HTML, wikilinks resolved.
+func (s *ItemService) Render(id string) (*Rendered, error) {
+	it, err := s.a.c.Items.Get(s.ctx(), id)
+	if err != nil {
+		return nil, err
+	}
+	html, err := s.a.renderBody(it.Body)
+	return &Rendered{HTML: html}, err
+}
+
+// Preview renders the body of an editor's Life Markdown text (live
+// preview). Text that does not parse yet is rendered after its frontmatter.
+func (s *ItemService) Preview(content string) (*Rendered, error) {
+	body := content
+	if p, err := doc.Parse([]byte(content), model.TypeNote); err == nil {
+		body = p.Item.Body
+	} else {
+		body = stripFrontmatter(content)
+	}
+	html, err := s.a.renderBody(body)
+	return &Rendered{HTML: html}, err
+}
+
+func stripFrontmatter(s string) string {
+	s = strings.ReplaceAll(s, "\r\n", "\n")
+	if rest, ok := strings.CutPrefix(s, "---\n"); ok {
+		if _, body, ok := strings.Cut(rest, "\n---\n"); ok {
+			return body
+		}
+	}
+	return s
+}
+
+// LinkedObject is one end of a link, for the backlinks panel.
+type LinkedObject struct {
+	Ref   string `json:"ref"`
+	ID    string `json:"id"`   // the object's ID, to open it; "" = missing
+	Kind  string `json:"kind"` // item type, or event, task, journal, contact; "" = missing
+	Title string `json:"title"`
+	Via   string `json:"via"` // explicit | wikilink | project
+}
+
+// Backlinks lists the items and journal entries that link to ref: an item
+// ID, a dav: ref, or a DAV object's ID (its links name it by dav: ref).
+func (s *ItemService) Backlinks(ref string) ([]LinkedObject, error) {
+	ctx := s.ctx()
+	ls, err := s.a.c.DB.Backlinks(ctx, s.a.refOf(ctx, ref))
+	if err != nil {
+		return nil, err
+	}
+	out := []LinkedObject{}
+	for _, l := range ls {
+		kind, title := s.a.describe(ctx, l.Src)
+		out = append(out, LinkedObject{Ref: l.Src, ID: l.Src, Kind: kind, Title: title, Via: l.Kind})
+	}
+	return out, nil
+}
+
+// Outgoing lists what an item links to; missing targets have Kind "".
+func (s *ItemService) Outgoing(id string) ([]LinkedObject, error) {
+	ctx := s.ctx()
+	ls, err := s.a.c.DB.Outgoing(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	out := []LinkedObject{}
+	for _, l := range ls {
+		lo := LinkedObject{Ref: l.Dst, Title: l.Dst, Via: l.Kind}
+		if r, err := model.ParseRef(l.Dst); err == nil {
+			if id, k, t, ok := s.a.resolveRef(ctx, r); ok {
+				lo.ID, lo.Kind, lo.Title = id, k, t
+			}
+		}
+		out = append(out, lo)
+	}
+	return out, nil
+}
+
+// Complete suggests items whose title contains text, for `[[` completion.
+func (s *ItemService) Complete(text string, limit int) ([]ItemSummary, error) {
+	ctx := s.ctx()
+	if limit <= 0 {
+		limit = 10
+	}
+	list, err := s.a.c.DB.Items(ctx, store.ItemFilter{TitleLike: strings.TrimSpace(text), Limit: limit, Archived: store.ArchivedInclude})
+	if err != nil {
+		return nil, err
+	}
+	nb := s.notebooks(ctx)
+	out := []ItemSummary{}
+	for _, it := range list {
+		out = append(out, s.summary(it, nb))
+	}
+	return out, nil
+}
+
+// Collection is a notebook, calendar or address book.
+type Collection struct {
+	Slug  string `json:"slug"`
+	Name  string `json:"name"`
+	Color string `json:"color,omitempty"`
+}
+
+func collectionOf(c *model.Collection) Collection {
+	name := c.DisplayName
+	if name == "" {
+		name = c.Slug
+	}
+	return Collection{Slug: c.Slug, Name: name, Color: c.Color}
+}
+
+// Notebooks lists the notebooks.
+func (s *ItemService) Notebooks() ([]Collection, error) {
+	return s.a.collections(model.KindNotebook, "")
+}
+
+// Tag is a tag with the number of live items carrying it.
+type Tag struct {
+	Name  string `json:"name"`
+	Count int    `json:"count"`
+}
+
+// Tags lists every tag.
+func (s *ItemService) Tags() ([]Tag, error) {
+	ts, err := s.a.c.DB.Tags(s.ctx())
+	if err != nil {
+		return nil, err
+	}
+	out := []Tag{}
+	for _, t := range ts {
+		out = append(out, Tag{Name: t.Tag, Count: t.Count})
+	}
+	return out, nil
+}
+
+// Editing in the app's editor (decision 0031).
+
+// SubmitResult is how saving an editor's text ended.
+type SubmitResult struct {
+	Outcome      string   `json:"outcome"` // saved | no changes | aborted | invalid
+	ID           string   `json:"id"`
+	Error        string   `json:"error,omitempty"` // invalid: what to fix; the text is kept
+	Field        string   `json:"field,omitempty"`
+	Merged       bool     `json:"merged"`    // the object changed meanwhile; the edit was merged
+	Conflicts    []string `json:"conflicts"` // fields or properties changed on both sides (the other value kept)
+	ConflictCopy string   `json:"conflict_copy,omitempty"`
+}
+
+// Edit opens an item in the app's editor. If an edit of it is already in
+// progress (left by a crash, or open elsewhere), that is returned or
+// refused with the program that has it.
+func (s *ItemService) Edit(id string) (*editflow.Draft, error) {
+	it, err := s.a.c.Items.Get(s.ctx(), id)
+	if err != nil {
+		return nil, err
+	}
+	return s.a.begin(it.ID, func() (editflow.Draft, error) { return s.a.c.Flow.Begin(s.ctx(), it) })
+}
+
+// New opens a new item of type t (from the user's template) in the editor;
+// it is created when the text is submitted with changes.
+func (s *ItemService) New(t, notebook string) (*editflow.Draft, error) {
+	typ, err := model.ParseItemType(t)
+	if err != nil {
+		return nil, err
+	}
+	it, slug, err := s.a.c.NewItem(typ)
+	if err != nil {
+		return nil, err
+	}
+	if notebook != "" {
+		slug = notebook
+	}
+	d, err := s.a.c.Flow.BeginNew(it, slug)
+	return &d, err
+}
+
+// OpenExternal edits an item in the external editor (app.editor) and waits
+// for it to close.
+func (s *ItemService) OpenExternal(id string) (*SubmitResult, error) {
+	it, err := s.a.c.Items.Get(s.ctx(), id)
+	if err != nil {
+		return nil, err
+	}
+	res, err := s.a.c.Flow.Edit(s.ctx(), it)
+	return s.a.submitResult(id, res, err)
+}
+
+// begin starts an edit, or returns the buffer of one already in progress.
+func (a *App) begin(id string, start func() (editflow.Draft, error)) (*editflow.Draft, error) {
+	d, err := start()
+	if errors.Is(err, editflow.ErrInProgress) {
+		d, err = a.c.Flow.Draft(id)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &d, nil
+}
+
+// Drafts lists edits in progress: buffers this app has open, and leftovers
+// from a crash (life recover lists the same).
+func (s *ItemService) Drafts() ([]editflow.Pending, error) {
+	ps, err := s.a.c.Flow.Buffers.List()
+	if ps == nil {
+		ps = []editflow.Pending{}
+	}
+	return ps, err
+}
+
+// Draft returns the text of an edit in progress.
+func (s *ItemService) Draft(id string) (*editflow.Draft, error) {
+	d, err := s.a.c.Flow.Draft(id)
+	if err != nil {
+		return nil, err
+	}
+	return &d, nil
+}
+
+// Keep stores the editor's text in the buffer without saving it, so a crash
+// loses nothing. The editor calls it as the user types.
+func (s *ItemService) Keep(id, content string) error {
+	return s.a.c.Flow.Keep(id, []byte(content))
+}
+
+// Submit saves the editor's text (items and DAV objects alike).
+func (s *ItemService) Submit(id, content string) (*SubmitResult, error) {
+	res, err := s.a.c.Flow.Submit(s.ctx(), id, []byte(content))
+	return s.a.submitResult(id, res, err)
+}
+
+// Discard drops an edit in progress.
+func (s *ItemService) Discard(id string) error { return s.a.c.Flow.Discard(id) }
+
+func (a *App) submitResult(id string, res editflow.Result, err error) (*SubmitResult, error) {
+	out := &SubmitResult{ID: id, Conflicts: []string{}}
+	var ve *model.ValidationError
+	if errors.As(err, &ve) {
+		out.Outcome, out.Error, out.Field = "invalid", ve.Error(), ve.Field
+		return out, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	out.Outcome, out.Merged = res.Outcome.String(), res.Merged
+	for _, c := range res.Conflicts {
+		out.Conflicts = append(out.Conflicts, c.Field)
+	}
+	out.Conflicts = append(out.Conflicts, res.Properties...)
+	if res.ConflictCopy != nil {
+		out.ConflictCopy = res.ConflictCopy.ID
+	}
+	if res.Outcome == editflow.Saved {
+		a.changed()
+	}
+	return out, nil
+}
+
+// renderBody renders Markdown with wikilinks resolved against the database.
+func (a *App) renderBody(body string) (string, error) {
+	ctx := context.Background()
+	return a.render.HTML(body, render.Options{Resolve: func(r model.Ref) (string, bool) {
+		_, _, title, ok := a.resolveRef(ctx, r)
+		return title, ok
+	}})
+}
+
+// resolveRef finds a link target: its ID, kind and title.
+func (a *App) resolveRef(ctx context.Context, r model.Ref) (id, kind, title string, ok bool) {
+	if !r.IsDav() {
+		it, err := a.c.DB.Item(ctx, r.ItemID)
+		if err != nil {
+			return "", "", "", false
+		}
+		return it.ID, string(it.Type), it.DisplayTitle(), true
+	}
+	c, err := a.c.DB.CollectionBySlug(ctx, r.Kind, r.Slug)
+	if err != nil {
+		return "", "", "", false
+	}
+	objs, err := a.c.DB.FindDav(ctx, store.DavFilter{CollectionID: c.ID, UID: r.UID, Limit: 1})
+	if err != nil || len(objs) == 0 {
+		return "", "", "", false
+	}
+	return objs[0].ID, davKind(objs[0]), summaryOf(objs[0]), true
+}
+
+// Locate finds the object a wikilink names (an item ID or a dav: ref), so
+// the app can open it; a DAV object's own ID (from a conflict or a search)
+// is found too. A missing target has Kind "".
+func (s *ItemService) Locate(ref string) (*LinkedObject, error) {
+	r, err := model.ParseRef(ref)
+	if err != nil {
+		return nil, err
+	}
+	ctx := s.ctx()
+	lo := &LinkedObject{Ref: ref, Title: ref}
+	if id, k, t, ok := s.a.resolveRef(ctx, r); ok {
+		lo.ID, lo.Kind, lo.Title = id, k, t
+	} else if o, err := s.a.c.DB.DavByID(ctx, ref); err == nil && !r.IsDav() {
+		lo.ID, lo.Kind, lo.Title = o.ID, davKind(o), summaryOf(o)
+	}
+	return lo, nil
+}
+
+// refOf is what links to an object name: a DAV object's ID becomes its
+// dav: ref; anything else is returned as is.
+func (a *App) refOf(ctx context.Context, s string) string {
+	o, err := a.c.DB.DavByID(ctx, s)
+	if err != nil {
+		return s
+	}
+	c, err := a.c.DB.Collection(ctx, o.CollectionID)
+	if err != nil {
+		return s
+	}
+	return model.Ref{Kind: c.Kind, Slug: c.Slug, UID: o.UID}.String()
+}
+
+// describe names an object by ID: an item or a DAV object.
+func (a *App) describe(ctx context.Context, id string) (kind, title string) {
+	if it, err := a.c.DB.Item(ctx, id); err == nil {
+		return string(it.Type), it.DisplayTitle()
+	}
+	if o, err := a.c.DB.DavByID(ctx, id); err == nil {
+		return davKind(o), summaryOf(o)
+	}
+	return "", id
+}
+
+func davKind(o *model.DavObject) string {
+	switch o.Component {
+	case model.CompEvent:
+		return "event"
+	case model.CompTodo:
+		return "task"
+	case model.CompJournal:
+		return "journal"
+	}
+	return "contact"
+}
+
+func summaryOf(o *model.DavObject) string {
+	if o.Summary != nil && *o.Summary != "" {
+		return *o.Summary
+	}
+	return "(untitled)"
+}
+
+// collections lists collections of a kind; comp limits calendars to those
+// that take that component ("" = all).
+func (a *App) collections(kind model.CollectionKind, comp model.Component) ([]Collection, error) {
+	cs, err := a.c.DB.Collections(context.Background(), kind)
+	if err != nil {
+		return nil, err
+	}
+	out := []Collection{}
+	for _, c := range cs {
+		if comp != "" && len(c.Components) > 0 && !containsComp(c.Components, comp) {
+			continue
+		}
+		out = append(out, collectionOf(c))
+	}
+	return out, nil
+}
+
+func containsComp(cs []model.Component, c model.Component) bool {
+	for _, x := range cs {
+		if x == c {
+			return true
+		}
+	}
+	return false
+}
+
+func nonNil(s []string) []string {
+	if s == nil {
+		return []string{}
+	}
+	return s
+}

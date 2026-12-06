@@ -105,12 +105,12 @@ One Go module in a monorepo, three binaries (`life`, `lifed`, desktop app) plus 
 | iCalendar / vCard | `emersion/go-ical`, `emersion/go-vcard` | Parsing only, never to re-serialise (D2). Recurrence: `teambition/rrule-go`, wrapped in `core/ical` |
 | HTTP | `net/http` + `chi` (or stdlib mux) | JSON API, DAV mounted under `/dav/` |
 | CLI | `spf13/cobra` | Optional TUI later with `charmbracelet/bubbletea` |
-| Markdown | `yuin/goldmark` (Go) and a JS renderer in the frontend | Frontmatter with `gopkg.in/yaml.v3` |
+| Markdown | `yuin/goldmark` (Go), rendered to HTML in `core/render` for every client | Frontmatter with `gopkg.in/yaml.v3`; code highlighting with `goldmark-highlighting` (chroma, CSS classes); sanitising with `microcosm-cc/bluemonday` |
 | Config files | `pelletier/go-toml/v2` | `config.toml` (client) and `lifed.toml` (server), decision 0005 |
 | Text merge | diff3 implementation (e.g. port of `diff3` / `sergi/go-diff` based) | Used for item bodies |
 | IDs | `oklog/ulid/v2`, `google/uuid` |  |
-| Desktop / mobile | Wails v3 | Shared `web/` frontend |
-| Frontend | TypeScript + a light framework (Svelte or Vue) | Decide in M5 |
+| Desktop / mobile | Wails v3 | Shared frontend in `app/wails/frontend` |
+| Frontend | TypeScript + Svelte 5, CodeMirror 6; Vite, Vitest | Decision 0028 |
 | Build | `Taskfile` (as Wails uses), `goreleaser` for CLI/server |  |
 
 ### Repository layout
@@ -128,8 +128,10 @@ life/
 │  ├─ sync/              # client sync engine: outbox, pull/push, resync, lock, keyring
 │  ├─ syncapi/           # wire types of /api/v1, shared by server and client (decision 0013)
 │  ├─ search/            # FTS queries
+│  ├─ render/            # Markdown → sanitised HTML for the apps (section 12)
 │  ├─ exportfmt/         # export/import of the archive format
-│  └─ config/            # client paths and config.toml
+│  ├─ config/            # client paths and config.toml
+│  └─ client/            # opens a client: config, database, services, sync session (decision 0029)
 ├─ server/               # lifed: API, DAV, auth, change log
 │  ├─ api/               # /api/v1/*
 │  ├─ auth/              # device tokens, pairing codes, auth rate limiter
@@ -142,8 +144,9 @@ life/
 ├─ internal/buildinfo/   # version string for both binaries
 ├─ internal/synctest/    # server + clients in one process: sync scenario and simulation tests
 ├─ spikes/mobile/        # M2 mobile spike: Go half, and app/ (Wails, own module) (decision 0019)
-├─ app/                  # Wails v3 app (desktop + mobile), services wrap core
-├─ web/                  # shared frontend
+├─ app/services/         # the app's Go services, plain Go without Wails (decision 0029)
+├─ app/wails/            # Wails v3 program (desktop + mobile), own Go module
+│  └─ frontend/          # shared frontend: Svelte 5 + TypeScript (decision 0028)
 ├─ migrations/{server,client}/ # + embed.go (package migrations), imported by core/store
 ├─ testdata/             # .ics/.vcf corpora, export fixtures
 ├─ .forgejo/workflows/   # CI (Forgejo Actions)
@@ -650,7 +653,9 @@ Bring the referral letter.
 7. If the object changed during the edit (a sync ran, or another command saved it), do a 3-way merge with the rendered version as base (for DAV objects: `merge.Dav` on the raw text as rendered, the edit applied to it, and the current text). Fields changed on both sides keep the current value and are recorded as conflicts; an unmergeable body becomes a conflict copy. An object deleted during the edit is restored with the edit (decision 0018).
 8. Write to the local database in one transaction, add to the outbox, delete the edit file, trigger sync.
 
-`life recover` lists leftover edit files and offers to resume, apply or discard each one.
+`life recover` lists leftover edit files and offers to resume, apply or discard each one. Each buffer records the process that has it open; `life recover` leaves alone a buffer whose process still runs (decision 0031).
+
+The desktop app's own editor uses the same buffers and steps 5–8: it shows the rendered document, submits the edited text, and shows a validation error next to the text instead of reopening an editor (decision 0031).
 
 `life <type> new` follows the same flow, starting from a template with every field present. Templates can be overridden in `~/.config/life/templates/<type>.md`.
 
@@ -780,20 +785,23 @@ Completions for bash, zsh and fish (`life completion <shell>`), including dynami
 
 ## 12. Desktop and mobile apps (Wails v3)
 
-One Wails v3 project (`app/`) builds the desktop app (Linux first; macOS and Windows) and the Android app from the same Go services and the same `web/` frontend. The Go side only wraps `core`; it adds no business logic.
+One Wails v3 project (`app/wails`) builds the desktop app (Linux first; macOS and Windows) and the Android app from the same Go services (`app/services`) and the same frontend (`app/wails/frontend`). The Go side only wraps `core`; it adds no business logic.
 
 ### Go services exposed to the frontend
 
 | Service | Main methods |
 | --- | --- |
-| `ItemService` | `List(filter)`, `Get(id)`, `Create(input)`, `Update(id, patch)`, `Delete(id)`, `Render(id)` (HTML from Markdown), `Backlinks(id)` |
-| `CalendarService` | `Agenda(from, to, calendars)`, `GetEvent`, `SaveEvent`, `DeleteEvent` |
-| `TaskService` | `List(filter)`, `Save`, `Complete`, `Delete` |
-| `JournalService` | `ForDate(date)`, `List(range)`, `Save`, `Delete` |
-| `ContactService` | `List`, `Search`, `Get`, `Save`, `Delete` |
-| `SearchService` | `Query(text, filters)` |
-| `SyncService` | `Status()`, `SyncNow()`, events `sync:started`, `sync:finished`, `sync:conflict` |
-| `SettingsService` | Server, pairing, theme, editor preferences |
+| `ItemService` | `List(filter)`, `Get(id)`, `Create(input)` (quick capture), `Set(id, exprs)` (the rules of `life <type> set`), `Convert`, `Delete(id)`, `Render(id)` and `Preview(text)` (HTML from Markdown), `Backlinks(ref)` (an item ID, a `dav:` ref or a DAV object's ID), `Outgoing(id)`, `Locate(ref)` (the object a wikilink names, to open it), `Complete(text)` (`[[` completion), `Notebooks`, `Tags`; the editor: `Edit(id)`, `New(type)`, `Draft`, `Keep`, `Submit`, `Discard`, `Drafts`, `OpenExternal(id)` (decision 0031) |
+| `CalendarService` | `Calendars`, `Agenda(from, to, calendars)`, `GetEvent`, `SaveEvent`, `DeleteEvent`, `EditEvent` |
+| `TaskService` | `Lists`, `List(filter)`, `Get`, `Save`, `Complete`, `Reopen`, `Delete`, `Edit` |
+| `JournalService` | `ForDate(date)`, `Get`, `List(from, to)`, `Save`, `Delete`, `Edit`, `New(date)` |
+| `ContactService` | `Books`, `List`, `Search`, `Get`, `Save`, `Delete`, `Edit` |
+| `SearchService` | `Query(text)` (the query syntax of section 13) |
+| `SyncService` | `Status()`, `SyncNow(full)`, events `sync:started`, `sync:finished`, `sync:conflict`, `data:changed` |
+| `ConflictService` | `List(all)`, `Resolve(id)` |
+| `SettingsService` | `Get` (server, device, editor, config file), `Pair(url, code, name)`, `Unpair`, `SetPrefs` (theme) |
+
+Saving a form changes only the fields it changed: DAV objects through `davdoc` (only touched properties are rewritten, D2), items through the `set` rules. `data:changed` fires after every write, by the app or by another process on the same database.
 
 Bindings are generated by Wails into TypeScript. Every method works offline.
 
@@ -814,8 +822,9 @@ Bindings are generated by Wails into TypeScript. Every method works offline.
 
 ### Desktop specifics
 
-- System tray with quick capture (new memo) and global shortcut.
-- "Edit in $EDITOR" uses the same edit-buffer code as the CLI.
+- System tray: quick capture, open, sync now, quit. Quick capture is also `life-desktop --capture`, which the user binds to a key in the desktop's shortcut settings; when the app runs, the second launch hands the request over and exits. `life-desktop --open <page>` (e.g. `calendar`, `item/<id>`) opens a page the same way (decision 0030).
+- "Edit in $EDITOR" uses the same edit-buffer code as the CLI; so does the app's own editor (decision 0031).
+- The app notices writes by the CLI (SQLite `PRAGMA data_version`), refreshes what it shows and schedules a sync (decision 0029).
 - The CLI and desktop app share the **same local database** on one machine. SQLite WAL mode plus short write transactions make that safe; both run sync with a lock file so only one syncs at a time.
 
 ### Mobile specifics
@@ -828,8 +837,9 @@ Bindings are generated by Wails into TypeScript. Every method works offline.
 
 ### Rendering Markdown
 
-- Go renders Markdown to sanitised HTML (goldmark + an HTML sanitiser) so all clients render the same.
-- Extensions: GFM tables, task lists, footnotes, `[[id]]` wikilinks (resolved to titles), syntax highlighting.
+- Go renders Markdown to sanitised HTML (goldmark + an HTML sanitiser, `core/render`) so all clients render the same. Raw HTML in a body is kept and then sanitised; the allow-list has no `id` except on footnote anchors, so a body cannot clobber the app's elements.
+- Wikilinks become `<a class="wikilink" href="life:<ref>" data-ref="<ref>">`, with the class `broken` when the target is missing; the app opens the target itself. `attachment:<id>` URLs become `/attachment/<id>`, served by the app.
+- Extensions: GFM tables, task lists, footnotes, `[[id]]` wikilinks (resolved to titles), syntax highlighting. Highlighting uses CSS classes; the app serves one stylesheet for both themes at `/highlight.css` (`render.ThemedCSS`).
 - Frontmatter is never shown as text; it becomes the properties panel.
 
 ## 13. Search, links and attachments
@@ -997,7 +1007,7 @@ Section 2 (Key decisions) applies to every milestone. The table lists what else 
 ## 18. Open questions
 
 - [ ] Final name for the suite, the CLI (`life`?) and the server (`lifed`?).
-- [ ] Frontend framework: Svelte or Vue (decide at the start of M5).
+- [x] Frontend framework: **Svelte 5** with TypeScript (decision 0028).
 - [x] Does `go-webdav`'s server cover `sync-collection` and time-range filtering with recurrence? **No**: lifed has its own DAV handler (decision 0021).
 - [ ] Should journal entries also be creatable as Markdown items for clients that ignore VJOURNAL, or stay CalDAV-only as decided in D9?
 - [ ] Do memos need a `due` date at all, or should anything with a date be a task?

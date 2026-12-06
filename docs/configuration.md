@@ -22,6 +22,7 @@ directory on every platform, but only when set to an absolute path.
 | --- | --- |
 | Database path | `--db <path>`, then `LIFE_DB`, then `<data>/life.db` |
 | Editor | `editor` in `config.toml`, then `$VISUAL`, then `$EDITOR`, then `vi` (`notepad` on Windows) |
+| Desktop app's external editor | `app.editor`, then the editor above |
 | Everything else | `config.toml`, then the defaults below |
 
 ### `config.toml`
@@ -42,6 +43,9 @@ calendar    = ""
 task_list   = ""
 journal     = ""
 addressbook = ""
+
+[app]                  # the desktop app only
+editor = "foot -e nvim"  # "Edit in $EDITOR"; a terminal editor needs a terminal around it
 ```
 
 | Key | Default | Rules |
@@ -53,6 +57,7 @@ addressbook = ""
 | `timezone` | the system's | An IANA name (`Europe/Brussels`) or `UTC`. Times typed for events and tasks without a zone get this one. When empty, `life` uses `$TZ`, then the target of `/etc/localtime`, then `/etc/timezone`; when none gives a name, such times are stored floating (the same clock time in every zone) and `life doctor` says so |
 | `sync.auto` | `true` | When logged in, sync after every command that changed local data, for at most 2 seconds; a failure is silent (see `life sync status`). `--no-sync` skips it for one command |
 | `defaults.notebook` | `inbox` | Required; a valid slug |
+| `app.editor` | empty | The command the desktop app runs for "Edit in $EDITOR", with the file appended as for `editor`. The app has no terminal, so a terminal editor needs one around it (`foot -e nvim`, `kitty nvim`, `gnome-terminal --wait -- nvim`); a GUI editor needs its wait flag. Empty: the editor of *Overrides* |
 | `defaults.calendar`, `task_list`, `journal`, `addressbook` | empty | A valid slug if set. The collection for new events, tasks, journal entries and contacts when the command names none. When empty, `life` uses the only calendar (or address book) that takes that kind; with none it creates `personal` (or `contacts`); with several it asks you to choose with `--calendar`, `--list` or `--addressbook` |
 
 A valid slug is non-empty, at most 255 bytes, contains no `/` or control
@@ -72,6 +77,7 @@ they live in the OS keyring (service `life-suite`, account = the server URL), or
 | `~/.local/share/life/life.db` | The local database (plus `-wal` and `-shm` files while in use). It also holds the sync state: server, device, cursor, outbox, merge bases and recorded conflicts |
 | `~/.local/share/life/life.db.lock` | Lock file next to the database: only one process syncs it at a time. Safe to delete when no `life` runs |
 | `~/.local/share/life/blobs/` | Attachment files (*later*) |
+| `~/.local/state/life/desktop.json` | The desktop app's own preferences (theme). Written by the app |
 | `~/.local/state/life/edits/` | Edit buffers in progress: `<id>.md` and `<id>.json`. Kept after a crash until `life recover` handles them |
 
 On macOS and Windows the same files sit in the directories of the table above.

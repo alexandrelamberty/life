@@ -1,0 +1,203 @@
+package services
+
+import (
+	"context"
+	"errors"
+	gosync "sync"
+	"time"
+
+	"life/core/client"
+	lsync "life/core/sync"
+)
+
+// Sync states shown in the status bar.
+const (
+	StateNotPaired = "not-paired"
+	StateIdle      = "idle"
+	StateSyncing   = "syncing"
+	StateLocked    = "locked" // another process (the CLI) was syncing
+	StateError     = "error"  // the last sync failed; changes wait in the outbox
+)
+
+// SyncService runs and reports sync (section 8). It emits sync:started,
+// sync:finished (SyncResult), sync:conflict (open conflicts) and
+// data:changed.
+type SyncService struct {
+	a *App
+
+	run1  gosync.Mutex // one sync at a time in this process
+	mu    gosync.Mutex // guards the fields below
+	p     *planner
+	last  *SyncResult
+	state string
+	poke  chan struct{}
+}
+
+func newSyncService(a *App) *SyncService {
+	return &SyncService{a: a, p: newPlanner(a.opts.Schedule), state: StateIdle, poke: make(chan struct{}, 1)}
+}
+
+// SyncResult is the outcome of one sync.
+type SyncResult struct {
+	State          string   `json:"state"`
+	Error          string   `json:"error,omitempty"`
+	At             string   `json:"at"`
+	Pulled         int      `json:"pulled"`
+	Pushed         int      `json:"pushed"`
+	Merged         int      `json:"merged"`
+	Conflicts      int      `json:"conflicts"`
+	ConflictCopies int      `json:"conflict_copies"`
+	Rejected       int      `json:"rejected"`
+	Pending        int      `json:"pending"`
+	Resync         string   `json:"resync,omitempty"`
+	Notices        []string `json:"notices"`
+}
+
+// SyncStatus is the sync state of the device (as `life sync status`) plus
+// what the app is doing.
+type SyncStatus struct {
+	client.Status
+	State string      `json:"state"`
+	Last  *SyncResult `json:"last,omitempty"` // the last sync this app ran
+}
+
+// Status reports the server, the outbox, open conflicts and the state.
+func (s *SyncService) Status() (*SyncStatus, error) {
+	st, err := s.a.c.Status(context.Background())
+	if err != nil {
+		return nil, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := &SyncStatus{Status: *st, State: s.state, Last: s.last}
+	if st.Server == "" {
+		out.State = StateNotPaired
+	}
+	return out, nil
+}
+
+// SyncNow syncs at once. full replaces the incremental pull with a snapshot
+// (life sync --full).
+func (s *SyncService) SyncNow(full bool) (*SyncResult, error) {
+	res := s.syncOnce(context.Background(), full)
+	if res.State == StateError || res.State == StateLocked || res.State == StateNotPaired {
+		return res, errors.New(res.Error)
+	}
+	return res, nil
+}
+
+// localChange is called after a write by a service.
+func (s *SyncService) localChange() {
+	s.a.emit.Emit(EventDataChanged, nil)
+	select {
+	case s.poke <- struct{}{}:
+	default:
+	}
+}
+
+// syncOnce runs one sync cycle and reports it.
+func (s *SyncService) syncOnce(ctx context.Context, full bool) *SyncResult {
+	s.run1.Lock()
+	defer s.run1.Unlock()
+	s.mu.Lock()
+	s.p.begin()
+	s.state = StateSyncing
+	s.mu.Unlock()
+	s.a.emit.Emit(EventSyncStarted, nil)
+
+	res, outcome := s.attempt(ctx, full)
+
+	s.mu.Lock()
+	s.p.done(s.a.opts.Now(), outcome)
+	s.state, s.last = res.State, res
+	s.mu.Unlock()
+	s.a.emit.Emit(EventSyncFinished, res)
+	if res.Conflicts+res.ConflictCopies > 0 {
+		if cs, err := s.a.c.Conflicts(ctx, false); err == nil {
+			s.a.emit.Emit(EventSyncConflict, len(cs))
+		}
+	}
+	return res
+}
+
+func (s *SyncService) attempt(ctx context.Context, full bool) (*SyncResult, Outcome) {
+	res := &SyncResult{At: s.a.ts(s.a.opts.Now()), Notices: []string{}}
+	sess, err := s.a.c.Session(ctx, s.a.auth)
+	if notPaired(err) {
+		res.State, res.Error = StateNotPaired, "not paired with a server: pair this device in Settings"
+		return res, OutcomeNotPaired
+	}
+	if err != nil {
+		res.State, res.Error = StateError, err.Error()
+		return res, OutcomeFailed
+	}
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	defer cancel()
+	r, err := s.a.c.Sync(ctx, sess, full)
+	if errors.Is(err, lsync.ErrLocked) {
+		res.State, res.Error = StateLocked, err.Error()
+		return res, OutcomeLocked
+	}
+	if err != nil {
+		res.State, res.Error = StateError, err.Error()
+		return res, OutcomeFailed
+	}
+	res.State = StateIdle
+	res.Pulled, res.Pushed, res.Merged = r.Pulled, r.Pushed, r.Merged
+	res.Conflicts, res.ConflictCopies, res.Rejected, res.Pending = r.Conflicts, r.ConflictCopies, r.Rejected, r.Pending
+	res.Resync = r.Resync
+	res.Notices = append(res.Notices, r.Notices...)
+	return res, OutcomeOK
+}
+
+// run is the background loop: it watches the database, plans syncs and
+// runs them when due.
+func (s *SyncService) run(ctx context.Context, w *client.Watcher) {
+	seq, _ := s.a.c.OutboxSeq(ctx)
+	s.mu.Lock()
+	s.p.start(s.a.opts.Now())
+	s.mu.Unlock()
+	poll := time.NewTicker(s.a.opts.Poll)
+	defer poll.Stop()
+	timer := time.NewTimer(0)
+	defer timer.Stop()
+	check := func() {
+		if ok, err := w.Changed(ctx); err == nil && ok {
+			s.a.emit.Emit(EventDataChanged, nil)
+		}
+		// New outbox rows mean something to send, whoever wrote them.
+		if n, err := s.a.c.OutboxSeq(ctx); err == nil && n > seq {
+			seq = n
+			s.mu.Lock()
+			s.p.change(s.a.opts.Now())
+			s.mu.Unlock()
+		}
+	}
+	for {
+		s.mu.Lock()
+		due := s.p.due(s.a.opts.Now())
+		next := s.p.next()
+		s.mu.Unlock()
+		if due {
+			s.syncOnce(ctx, false)
+			if ctx.Err() != nil {
+				return
+			}
+			continue
+		}
+		wait := time.Hour
+		if !next.IsZero() {
+			wait = max(next.Sub(s.a.opts.Now()), 0)
+		}
+		timer.Reset(wait)
+		select {
+		case <-ctx.Done():
+			return
+		case <-timer.C:
+		case <-poll.C:
+			check()
+		case <-s.poke:
+			check()
+		}
+	}
+}

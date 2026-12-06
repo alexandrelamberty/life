@@ -25,6 +25,14 @@ type Config struct {
 	Timezone   string   `toml:"timezone"`    // IANA name for times typed without a zone; "" = detect
 	Sync       Sync     `toml:"sync"`
 	Defaults   Defaults `toml:"defaults"`
+	App        App      `toml:"app"`
+}
+
+// App holds settings of the desktop app only.
+type App struct {
+	// Editor is the external editor of "Edit in $EDITOR". A terminal editor
+	// needs a terminal around it ("foot -e nvim"); "" = the editor setting.
+	Editor string `toml:"editor"`
 }
 
 type Sync struct {
@@ -60,12 +68,14 @@ type Options struct {
 
 // Loaded is a resolved configuration.
 type Loaded struct {
-	Config   Config
-	Paths    Paths
-	File     string   // config file that was read (may not exist)
-	DBPath   string   // --db, else $LIFE_DB, else Paths.DB()
-	Editor   string   // config editor, else $VISUAL, else $EDITOR, else platform default
-	Warnings []string // unknown keys; not fatal so older builds can read newer files
+	Config Config
+	Paths  Paths
+	File   string // config file that was read (may not exist)
+	DBPath string // --db, else $LIFE_DB, else Paths.DB()
+	Editor string // config editor, else $VISUAL, else $EDITOR, else platform default
+	// AppEditor is the desktop app's external editor: app.editor, else Editor.
+	AppEditor string
+	Warnings  []string // unknown keys; not fatal so older builds can read newer files
 }
 
 // Load resolves paths, reads the config file if present and applies
@@ -107,6 +117,7 @@ func Load(opts Options) (*Loaded, error) {
 		defaultEditor = "notepad"
 	}
 	l.Editor = firstNonEmpty(l.Config.Editor, getenv("VISUAL"), getenv("EDITOR"), defaultEditor)
+	l.AppEditor = firstNonEmpty(l.Config.App.Editor, l.Editor)
 	return l, nil
 }
 

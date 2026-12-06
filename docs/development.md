@@ -8,6 +8,10 @@ the day-to-day mechanics.
 - Go 1.26 or newer.
 - A C compiler (gcc or clang) for `go test -race`. The code itself never uses cgo.
 - Optional: [Task](https://taskfile.dev) for the shortcuts in `Taskfile.yml`.
+- For the desktop app only: Node.js 20 or newer with npm, the `wails3` CLI
+  (`go install github.com/wailsapp/wails/v3/cmd/wails3@v3.0.0`), and on Linux the
+  GTK 4 and WebKitGTK 6 development packages (`wails3 doctor` lists what is missing).
+  This one needs cgo; `core` and `app/services` still do not.
 
 ## Everyday commands
 
@@ -22,6 +26,17 @@ the day-to-day mechanics.
 | `task sim` | The sync simulation at M2 acceptance size (5 clients × 10,000 operations, about an hour) |
 | `task fuzz` | Fuzz the merge code (`FUZZTIME=10m task fuzz` for longer) |
 
+The desktop app is its own Go module in `app/wails` (outside `./...`):
+
+| Command, in `app/wails` | Does |
+| --- | --- |
+| `wails3 build` | Bindings, frontend and `bin/life-desktop` (about a minute and a half) |
+| `wails3 task generate:bindings` | Regenerates `frontend/bindings` after a service method or type changes |
+| `go test ./...` | The program's own tests (argument parsing) |
+| `npm test` (in `frontend/`) | Vitest: the TypeScript in `src/lib` |
+| `npm run check` (in `frontend/`) | `svelte-check`: types of every component against the bindings; warnings fail |
+| `npm run build` (in `frontend/`) + `go build -tags production -o bin/life-desktop .` | A quicker rebuild when the bindings did not change |
+
 ## Repository layout
 
 ```
@@ -35,9 +50,11 @@ core/            shared library for every client and the server (no HTTP, no UI)
   davdoc/        Life Markdown for DAV objects: extract fields, apply changed fields to
                  the raw text, generated VTIMEZONEs (decision 0026)
   when/          date and duration words for the CLI (today, fri, +3d, 2pm, 1h30m)
-  editflow/      edit buffers, running the editor, recover, for items and DAV objects
-                 (decisions 0011, 0026)
+  editflow/      edit buffers, running the editor, recover, for items and DAV objects;
+                 in-app drafts (inapp.go) and buffer owners (decisions 0011, 0026, 0031)
   search/        query syntax and FTS5 search
+  render/        Markdown → sanitised HTML for the apps: wikilinks, attachment URLs,
+                 highlighting, the sanitiser policy
   exportfmt/     export archive, import, git commit of an export
   merge/         pure 3-way merge: fields, sets, diff3, delete versus edit, conflict copies,
                  iCalendar/vCard property merge (dav.go)
@@ -47,6 +64,8 @@ core/            shared library for every client and the server (no HTTP, no UI)
   sync/          client sync engine, HTTP transport, sync lock, keyring tokens
   syncapi/       wire types of /api/v1, shared by server and client
   config/        client paths and config.toml
+  client/        opens a client: config, database, services, sync session, login/logout,
+                 sync status, conflicts, database change watcher (decision 0029)
   internal/itemgen/  random valid items for property tests (rapid)
   arch_test.go   enforces the import rules below
 server/          lifed only
@@ -59,6 +78,13 @@ server/          lifed only
 cmd/life/        CLI: one file per command group, output.go, picker.go, render.go
 cmd/lifed/       server: serve, pair, devices, migrate, import, and maint.go: collections,
                  export, check, backup, restore (decision 0027)
+app/services/    the Go side of the desktop (and later Android) app: the services the
+                 frontend calls, as plain Go without Wails; sync scheduler (decision 0029)
+app/wails/       life-desktop: Wails v3 program (own Go module): main.go (flags, windows,
+                 single instance), shell.go (UIService: tray, capture window), assets.go
+  frontend/      Svelte 5 + TypeScript (decision 0028): src/App.svelte (routes),
+                 screens/ (one per page), components/ (editor, Markdown, search…),
+                 lib/ (plain TypeScript with Vitest tests next to it), bindings/ (generated)
 internal/buildinfo/  version string for both binaries
 internal/synctest/   real server + clients in one process: sync scenarios and the simulation
 spikes/mobile/   M2 mobile spike (decision 0019): Go half, and in app/ the Wails app
@@ -70,8 +96,7 @@ deploy/          systemd units, Dockerfile, litestream.yml, nightly lifed-backup
 docs/            spec, decisions, these docs
 ```
 
-Packages planned for later milestones (`app/`, `web/`, …) are listed in spec
-section 4.
+Parts planned for later milestones are listed in spec section 4.
 
 ### Where things go
 
@@ -103,12 +128,20 @@ section 4.
   counterparts (default collection, ref resolution, `done`, agenda) live in
   `core/dav`, and edit raw text only through `core/davdoc`.
 - `cmd/life` only parses arguments, calls `core` and formats output.
+- The desktop frontend calls `app/services` only through the generated bindings
+  (re-exported by `src/lib/api.ts`). Logic that can be a pure function (dates,
+  calendar layout, routes, `[[` detection) goes in `src/lib/*.ts` with a test;
+  components stay thin. Rendering Markdown is Go's job (`ItemService.Render` and
+  `Preview`), never the frontend's.
 
 ## Rules
 
 These are also in `CLAUDE.md`, and the first three are enforced by tests or CI.
 
 - `core/` never imports `server/`, `cmd/` or `app/` (`core/arch_test.go`).
+- `app/services` wraps `core` and adds no business logic. It never imports Wails, so it
+  builds without cgo and `go test ./...` covers it; its tests may use `server/api` to sync
+  against a real server.
 - No cgo: SQLite is `modernc.org/sqlite` (`core/arch_test.go`, and the CI cross job
   builds with `CGO_ENABLED=0`).
 - Timestamps are always `model.Timestamp` / `model.FormatTime`, using the format
@@ -162,6 +195,12 @@ To inspect a database, use any SQLite shell, for example
   `LIFE_FAKE_EDITOR=1` is set (see `TestMain` in `cmd/life` and `core/editflow`),
   so editor tests run on every platform. With `LIFE_RUN_MAIN=1` it acts as `life`,
   which the killed-edit test (`TestRecoverKilledEdit`) uses to kill a real process.
+- Golden files: `core/render/testdata/*.md` render to the `.html` next to them; after an
+  intended change, rewrite them with `go test ./core/render -update` and review the diff.
+- Frontend tests (Vitest) run with `TZ=Europe/Brussels` (set in `vite.config.ts`) so
+  calendar layout is tested across DST changes. Components have no unit tests:
+  `svelte-check` types them against the bindings, and behaviour lives in
+  `app/services` (Go tests) and `src/lib` (Vitest).
 - Golden files: `core/doc/testdata/*.md` hold the expected Life Markdown. After an
   intended rendering change, rewrite them with `go test ./core/doc -update` and
   review the diff.

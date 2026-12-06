@@ -1,0 +1,283 @@
+// Package render turns Markdown bodies into sanitised HTML for the apps
+// (section 12, "Rendering Markdown"). Go renders, so every client shows the
+// same thing: GFM tables, task lists and strikethrough, footnotes, `[[ref]]`
+// wikilinks resolved to titles (a missing target is a broken link, never an
+// error, section 13), `attachment:<id>` URLs, and highlighted code. Raw HTML
+// in a body is kept, then everything goes through an allow-list sanitiser.
+package render
+
+import (
+	"bytes"
+	"fmt"
+	"regexp"
+	"strings"
+
+	chromahtml "github.com/alecthomas/chroma/v2/formatters/html"
+	"github.com/alecthomas/chroma/v2/styles"
+	"github.com/microcosm-cc/bluemonday"
+	"github.com/yuin/goldmark"
+	highlighting "github.com/yuin/goldmark-highlighting/v2"
+	"github.com/yuin/goldmark/ast"
+	"github.com/yuin/goldmark/extension"
+	"github.com/yuin/goldmark/parser"
+	"github.com/yuin/goldmark/renderer"
+	"github.com/yuin/goldmark/renderer/html"
+	"github.com/yuin/goldmark/text"
+	"github.com/yuin/goldmark/util"
+
+	"life/core/model"
+)
+
+// Options are the per-document inputs.
+type Options struct {
+	// Resolve returns the display title of a wikilink target, and false when
+	// the target does not exist (deleted, or not synced yet). nil treats
+	// every target as missing.
+	Resolve func(model.Ref) (title string, ok bool)
+	// Attachment returns the URL of attachment:<id>. nil = "/attachment/<id>",
+	// served by the app.
+	Attachment func(id string) string
+}
+
+// Renderer renders Markdown. It is safe for concurrent use.
+type Renderer struct {
+	md     goldmark.Markdown
+	policy *bluemonday.Policy
+}
+
+// New returns a renderer.
+func New() *Renderer {
+	md := goldmark.New(
+		goldmark.WithExtensions(extension.GFM, extension.Footnote,
+			highlighting.NewHighlighting(highlighting.WithFormatOptions(chromahtml.WithClasses(true)))),
+		goldmark.WithParserOptions(
+			parser.WithInlineParsers(util.Prioritized(wikiParser{}, 199)), // before links (200)
+			parser.WithASTTransformers(util.Prioritized(attachmentTransformer{}, 100)),
+		),
+		goldmark.WithRendererOptions(
+			html.WithUnsafe(), // raw HTML is kept here and sanitised below
+			renderer.WithNodeRenderers(util.Prioritized(wikiRenderer{}, 100)),
+		),
+	)
+	return &Renderer{md: md, policy: policy()}
+}
+
+// HTML renders src to sanitised HTML.
+func (r *Renderer) HTML(src string, o Options) (string, error) {
+	pc := parser.NewContext()
+	pc.Set(optionsKey, &o)
+	var b bytes.Buffer
+	if err := r.md.Convert([]byte(src), &b, parser.WithContext(pc)); err != nil {
+		return "", err
+	}
+	return r.policy.Sanitize(b.String()), nil
+}
+
+var optionsKey = parser.NewContextKey()
+
+func optionsOf(pc parser.Context) *Options {
+	if o, ok := pc.Get(optionsKey).(*Options); ok {
+		return o
+	}
+	return &Options{}
+}
+
+// WikiLink is a `[[ref]]` or `[[ref|label]]` link.
+type WikiLink struct {
+	ast.BaseInline
+	Ref    model.Ref
+	Label  string // from [[ref|label]]; "" = the title
+	Title  string // the target's title when it exists
+	Broken bool   // the target does not exist
+}
+
+var KindWikiLink = ast.NewNodeKind("WikiLink")
+
+func (n *WikiLink) Kind() ast.NodeKind { return KindWikiLink }
+
+func (n *WikiLink) Dump(source []byte, level int) {
+	ast.DumpHelper(n, source, level, map[string]string{"Ref": n.Ref.String(), "Label": n.Label}, nil)
+}
+
+// wikiParser reads wikilinks with the syntax core/doc.WikiLinks extracts
+// for the links table: a target without brackets, bars or newlines, and an
+// optional label after the first bar. Code spans and code blocks are parsed
+// before inline parsers run, so links in code stay text, as in doc.WikiLinks.
+type wikiParser struct{}
+
+func (wikiParser) Trigger() []byte { return []byte{'['} }
+
+func (wikiParser) Parse(_ ast.Node, block text.Reader, pc parser.Context) ast.Node {
+	line, _ := block.PeekLine()
+	if !bytes.HasPrefix(line, []byte("[[")) {
+		return nil
+	}
+	end := bytes.Index(line[2:], []byte("]]"))
+	if end < 0 {
+		return nil
+	}
+	inner := string(line[2 : 2+end])
+	if strings.ContainsAny(inner, "[]\n") {
+		return nil
+	}
+	target, label, _ := strings.Cut(inner, "|")
+	if strings.TrimSpace(target) == "" {
+		return nil
+	}
+	ref, err := model.ParseRef(strings.TrimSpace(target))
+	if err != nil {
+		return nil // not a link: stays text, like doc.WikiLinks ignores it
+	}
+	block.Advance(2 + end + 2)
+	n := &WikiLink{Ref: ref, Label: strings.TrimSpace(label), Broken: true}
+	if o := optionsOf(pc); o.Resolve != nil {
+		if title, ok := o.Resolve(ref); ok {
+			n.Title, n.Broken = title, false
+		}
+	}
+	return n
+}
+
+type wikiRenderer struct{}
+
+func (wikiRenderer) RegisterFuncs(reg renderer.NodeRendererFuncRegisterer) {
+	reg.Register(KindWikiLink, func(w util.BufWriter, _ []byte, node ast.Node, entering bool) (ast.WalkStatus, error) {
+		if !entering {
+			return ast.WalkContinue, nil
+		}
+		n := node.(*WikiLink)
+		text := n.Label
+		if text == "" {
+			text = n.Title
+		}
+		if text == "" {
+			text = n.Ref.String()
+		}
+		class := "wikilink"
+		if n.Broken {
+			class += " broken"
+		}
+		ref := n.Ref.String()
+		fmt.Fprintf(w, `<a class="%s" href="%s" data-ref="%s"`, class, util.EscapeHTML([]byte(LinkScheme+ref)), util.EscapeHTML([]byte(ref)))
+		if n.Broken {
+			w.WriteString(` title="not found"`)
+		}
+		w.WriteString(">")
+		w.Write(util.EscapeHTML([]byte(text)))
+		w.WriteString("</a>")
+		return ast.WalkSkipChildren, nil
+	})
+}
+
+// LinkScheme starts the href of a wikilink; the app opens the target itself.
+const LinkScheme = "life:"
+
+// AttachmentScheme starts a Markdown URL that names an attachment (section 13).
+const AttachmentScheme = "attachment:"
+
+// attachmentTransformer rewrites attachment:<id> in images and links.
+type attachmentTransformer struct{}
+
+func (attachmentTransformer) Transform(doc *ast.Document, _ text.Reader, pc parser.Context) {
+	o := optionsOf(pc)
+	url := func(id string) string {
+		if o.Attachment != nil {
+			return o.Attachment(id)
+		}
+		return "/attachment/" + id
+	}
+	ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
+		if !entering {
+			return ast.WalkContinue, nil
+		}
+		var dest *[]byte
+		switch n := n.(type) {
+		case *ast.Image:
+			dest = &n.Destination
+		case *ast.Link:
+			dest = &n.Destination
+		default:
+			return ast.WalkContinue, nil
+		}
+		if id, ok := bytes.CutPrefix(*dest, []byte(AttachmentScheme)); ok && model.IsID(string(id)) {
+			*dest = []byte(url(string(id)))
+		}
+		return ast.WalkContinue, nil
+	})
+}
+
+// policy is the sanitiser. It is bluemonday's policy for user content
+// (UGCPolicy), written out so it can leave out one thing: a global "id".
+// An id from a body could clobber the app's own elements, so ids are kept
+// only for footnote anchors. Added: what the extensions emit (task-list
+// check boxes, footnote anchors, highlight classes), wikilinks, and a few
+// harmless inline elements (kbd, mark).
+func policy() *bluemonday.Policy {
+	p := bluemonday.NewPolicy()
+	p.AllowAttrs("dir").Matching(bluemonday.Direction).Globally()
+	p.AllowAttrs("lang").Matching(regexp.MustCompile(`^[a-zA-Z]{2,20}(-[a-zA-Z0-9]{1,20})*$`)).Globally()
+	p.AllowAttrs("title").Matching(bluemonday.Paragraph).Globally()
+	p.AllowAttrs("class").Matching(regexp.MustCompile(`^[A-Za-z0-9 _-]+$`)).Globally()
+
+	p.AllowElements("article", "aside", "figure", "figcaption", "section", "summary", "hgroup",
+		"h1", "h2", "h3", "h4", "h5", "h6", "br", "div", "hr", "p", "span", "wbr",
+		"abbr", "acronym", "cite", "code", "dfn", "em", "mark", "s", "samp", "strong", "sub", "sup", "var", "kbd",
+		"b", "i", "pre", "small", "strike", "tt", "u", "rp", "rt", "ruby")
+	p.AllowAttrs("open").Matching(regexp.MustCompile(`(?i)^(|open)$`)).OnElements("details")
+	p.AllowElements("details")
+	p.AllowAttrs("cite").OnElements("blockquote", "q")
+	p.AllowElements("blockquote", "q")
+	p.AllowAttrs("href").OnElements("a")
+	p.AllowAttrs("data-ref").Matching(regexp.MustCompile(`^[A-Za-z0-9:/._@+-]+$`)).OnElements("a")
+	p.AllowAttrs("role").Matching(regexp.MustCompile(`^doc-(noteref|backlink|endnotes)$`)).OnElements("a", "div", "section")
+	p.AllowAttrs("id").Matching(regexp.MustCompile(`^fn(ref)?:[0-9]+(:[0-9]+)?$`)).OnElements("li", "sup")
+	p.AllowAttrs("datetime").Matching(bluemonday.ISO8601).OnElements("time", "del", "ins")
+	p.AllowAttrs("cite").Matching(bluemonday.Paragraph).OnElements("del", "ins")
+	p.AllowElements("time", "del", "ins")
+	p.AllowAttrs("dir").Matching(bluemonday.Direction).OnElements("bdi", "bdo")
+	p.AllowAttrs("type").Matching(regexp.MustCompile(`^checkbox$`)).OnElements("input")
+	p.AllowAttrs("checked", "disabled").Matching(regexp.MustCompile(`^(|checked|disabled)$`)).OnElements("input")
+	p.AllowLists()
+	p.AllowTables()
+	p.AllowImages()
+	// After AllowImages, which calls AllowStandardURLs and so turns
+	// rel="nofollow" on (it means nothing in the app).
+	p.AllowStandardURLs()
+	p.AllowURLSchemes("http", "https", "mailto", "tel", strings.TrimSuffix(LinkScheme, ":"))
+	p.RequireNoFollowOnLinks(false)
+	return p
+}
+
+// CSS returns the stylesheet for highlighted code in a chroma style, e.g.
+// "github" for light and "github-dark" for dark themes. An unknown style
+// falls back to chroma's default.
+func CSS(style string) (string, error) {
+	var b bytes.Buffer
+	err := chromahtml.New(chromahtml.WithClasses(true)).WriteCSS(&b, styles.Get(style))
+	return b.String(), err
+}
+
+// ThemedCSS returns the highlighting stylesheet for an app with two themes:
+// the light style applies by default and the dark one under darkScope, a
+// selector such as `:root[data-theme="dark"]`. Chroma's .bg rule is left
+// out: its selector is not limited to code blocks.
+func ThemedCSS(light, dark, darkScope string) (string, error) {
+	var b strings.Builder
+	for _, s := range []struct{ style, scope string }{{light, ""}, {dark, darkScope}} {
+		css, err := CSS(s.style)
+		if err != nil {
+			return "", err
+		}
+		for _, line := range strings.Split(css, "\n") {
+			comment, rule, ok := strings.Cut(line, "*/ ")
+			if !ok || strings.HasPrefix(rule, ".bg ") {
+				continue
+			}
+			if s.scope != "" {
+				rule = s.scope + " " + rule
+			}
+			b.WriteString(comment + "*/ " + rule + "\n")
+		}
+	}
+	return b.String(), nil
+}

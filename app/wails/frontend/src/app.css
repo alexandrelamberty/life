@@ -1,0 +1,265 @@
+/* Themes: light and dark by variables; "system" follows the OS. */
+:root {
+  --bg: #fbfbfa;
+  --bg-alt: #f1f0ed;
+  --bg-hover: #e8e6e1;
+  --panel: #ffffff;
+  --fg: #1f1f1d;
+  --fg-muted: #6b6a66;
+  --border: #dddbd5;
+  --accent: #2f6f5e;
+  --accent-fg: #ffffff;
+  --danger: #b3261e;
+  --warn: #9a6700;
+  --link: #22639b;
+  --code-bg: #f1f0ed;
+  --shadow: 0 8px 30px rgb(0 0 0 / 0.15);
+  --radius: 6px;
+  --font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
+  --mono: ui-monospace, 'JetBrains Mono', 'Cascadia Code', Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  --bg: #1b1c1e;
+  --bg-alt: #232427;
+  --bg-hover: #2e3034;
+  --panel: #202124;
+  --fg: #e6e4df;
+  --fg-muted: #9b9a95;
+  --border: #36383c;
+  --accent: #5fb39b;
+  --accent-fg: #10211c;
+  --danger: #f2827a;
+  --warn: #e3b341;
+  --link: #79b8ff;
+  --code-bg: #2a2c30;
+  --shadow: 0 8px 30px rgb(0 0 0 / 0.5);
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+}
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font: 14px/1.5 var(--font);
+  overflow: hidden;
+}
+a {
+  color: var(--link);
+  text-decoration: none;
+}
+a:hover {
+  text-decoration: underline;
+}
+h1,
+h2,
+h3 {
+  line-height: 1.25;
+  margin: 0 0 0.5em;
+}
+h1 {
+  font-size: 1.5rem;
+}
+h2 {
+  font-size: 1.15rem;
+}
+h3 {
+  font-size: 1rem;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+button {
+  background: var(--bg-alt);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.3em 0.8em;
+  cursor: pointer;
+}
+button:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-fg);
+}
+button.danger {
+  color: var(--danger);
+}
+button.link {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--link);
+}
+input:not([type='checkbox']),
+select,
+textarea {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.3em 0.5em;
+}
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+label {
+  display: grid;
+  gap: 0.2em;
+  color: var(--fg-muted);
+  font-size: 0.9em;
+}
+label > input,
+label > select,
+label > textarea {
+  color: var(--fg);
+  font-size: 1rem;
+}
+
+.muted {
+  color: var(--fg-muted);
+}
+.error {
+  color: var(--danger);
+}
+.row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.spacer {
+  flex: 1;
+}
+.screen {
+  height: 100%;
+  overflow: auto;
+  padding: 1.25rem 1.5rem;
+}
+.toolbar {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  margin-bottom: 1rem;
+  flex-wrap: wrap;
+}
+.toolbar h1 {
+  margin: 0;
+}
+.chip {
+  display: inline-block;
+  padding: 0 0.5em;
+  border-radius: 999px;
+  background: var(--bg-alt);
+  border: 1px solid var(--border);
+  font-size: 0.8em;
+  color: var(--fg-muted);
+}
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.list > li {
+  border-bottom: 1px solid var(--border);
+}
+.list > li > a,
+.list > li > button.entry {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 0.5rem 0.6rem;
+  color: inherit;
+  background: none;
+  border: none;
+  border-radius: 0;
+}
+.list > li > a:hover,
+.list > li > button.entry:hover {
+  background: var(--bg-hover);
+  text-decoration: none;
+}
+.list > li.selected > a {
+  background: var(--bg-hover);
+}
+.empty {
+  color: var(--fg-muted);
+  padding: 2rem;
+  text-align: center;
+}
+.form {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 40rem;
+}
+.form .row > label {
+  flex: 1;
+}
+
+/* Rendered Markdown (core/render). */
+.markdown {
+  overflow-wrap: anywhere;
+}
+.markdown pre {
+  background: var(--code-bg);
+  padding: 0.75rem;
+  border-radius: var(--radius);
+  overflow: auto;
+}
+.markdown code {
+  font-family: var(--mono);
+  font-size: 0.9em;
+}
+.markdown :not(pre) > code {
+  background: var(--code-bg);
+  padding: 0.1em 0.3em;
+  border-radius: 3px;
+}
+.markdown img {
+  max-width: 100%;
+}
+.markdown table {
+  border-collapse: collapse;
+}
+.markdown th,
+.markdown td {
+  border: 1px solid var(--border);
+  padding: 0.25em 0.6em;
+}
+.markdown blockquote {
+  margin: 0;
+  padding-left: 1em;
+  border-left: 3px solid var(--border);
+  color: var(--fg-muted);
+}
+.markdown a.wikilink {
+  border-bottom: 1px dashed currentColor;
+}
+.markdown a.wikilink.broken {
+  color: var(--danger);
+}
+.markdown ul.contains-task-list {
+  list-style: none;
+  padding-left: 1em;
+}

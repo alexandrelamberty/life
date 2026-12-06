@@ -17,9 +17,18 @@ import (
 // the fields the user changes are written back to its iCalendar or vCard
 // text; everything else keeps its bytes (D2).
 func (f *Flow) EditDav(ctx context.Context, o *model.DavObject) (Result, error) {
-	rendered, notes, err := f.Dav.Document(ctx, o)
+	sc, err := f.prepareDav(ctx, o)
 	if err != nil {
 		return Result{}, err
+	}
+	return f.loop(ctx, sc)
+}
+
+// prepareDav renders a DAV object into a new buffer.
+func (f *Flow) prepareDav(ctx context.Context, o *model.DavObject) (*Sidecar, error) {
+	rendered, notes, err := f.Dav.Document(ctx, o)
+	if err != nil {
+		return nil, err
 	}
 	f.warnNotes(davdoc.KindOf(o.Component), notes)
 	slug := ""
@@ -27,31 +36,40 @@ func (f *Flow) EditDav(ctx context.Context, o *model.DavObject) (Result, error) 
 		slug = c.Slug
 	}
 	sc := &Sidecar{ID: o.ID, Entity: EntityDav, Kind: davdoc.KindOf(o.Component), UID: o.UID, Rev: o.Rev,
-		Updated: o.Updated, Created: o.Created, Collection: slug, Raw: o.Raw, Started: model.Now()}
+		Updated: o.Updated, Created: o.Created, Collection: slug, Raw: o.Raw, Started: model.Now(), Owner: f.owner()}
 	if err := f.Buffers.create(sc, rendered); err != nil {
-		return Result{}, err
+		return nil, err
 	}
-	return f.loop(ctx, sc)
+	return sc, nil
 }
 
 // NewDav opens a new object of kind, filled with fields, in the editor and
 // creates it when the buffer is saved with changes. slug names its
 // collection ("" = the default, see dav.Service.Collection).
 func (f *Flow) NewDav(ctx context.Context, kind davdoc.Kind, slug string, fields davdoc.Fields) (Result, error) {
-	c, err := f.Dav.Collection(ctx, kind, slug)
+	sc, err := f.prepareNewDav(ctx, kind, slug, fields)
 	if err != nil {
 		return Result{}, err
+	}
+	return f.loop(ctx, sc)
+}
+
+// prepareNewDav renders a new DAV object into a new buffer.
+func (f *Flow) prepareNewDav(ctx context.Context, kind davdoc.Kind, slug string, fields davdoc.Fields) (*Sidecar, error) {
+	c, err := f.Dav.Collection(ctx, kind, slug)
+	if err != nil {
+		return nil, err
 	}
 	m := davdoc.Meta{ID: model.NewID(), Kind: kind, Collection: c.Slug}
 	rendered, err := davdoc.Render(m, fields, f.Location)
 	if err != nil {
-		return Result{}, err
+		return nil, err
 	}
-	sc := &Sidecar{ID: m.ID, Entity: EntityDav, Kind: kind, New: true, Collection: c.Slug, Started: model.Now()}
+	sc := &Sidecar{ID: m.ID, Entity: EntityDav, Kind: kind, New: true, Collection: c.Slug, Started: model.Now(), Owner: f.owner()}
 	if err := f.Buffers.create(sc, rendered); err != nil {
-		return Result{}, err
+		return nil, err
 	}
-	return f.loop(ctx, sc)
+	return sc, nil
 }
 
 // warnNotes tells the user what the document does not show.
