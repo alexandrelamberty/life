@@ -1119,15 +1119,12 @@ What the app offers:
   sync, the sync state), Appearance (theme: system, light, dark; folded menu),
   Collections, and Configuration (the values that come from `config.toml`).
 
-Not yet: the Android app (M6).
-
 ## Android app (`life-android`)
 
 The Android app runs the same frontend and services as the desktop app, with
 its own database in the app's private storage, and syncs with `lifed` (M6, in
 progress). Today it shows the desktop layout; the phone layout (tabs, a plain
-editor with a toolbar, sheets) and sync in the background while the app is
-closed come *later* in M6. Android 6 (API 23) or newer, for the Keystore;
+editor with a toolbar, sheets) comes *later* in M6. Android 6 (API 23) or newer, for the Keystore;
 tested on Android 15.
 
 ### Build
@@ -1174,6 +1171,17 @@ home and away.
 The app syncs on start, when you come back to it, a moment after each change,
 every 5 minutes while it is on the screen, and when the network returns after
 a failed sync. A change made just before you leave the app is sent at once.
+While the app is closed, a background job syncs about every 15 minutes when
+there is a network; Android decides the exact moment and may wait longer to
+save battery. On phones that limit background work hard (Xiaomi, for
+example), setting Life's battery use to "No restrictions" in its app info lets
+the job run more regularly. The last runs are logged in
+`files/state/background.log` in the app's storage:
+
+```sh
+adb shell run-as org.lifesuite.android cat files/state/background.log   # debug builds
+# 2026-12-07T17:04:18Z idle, headless: pulled 1, pushed 0, merged 0, conflicts 0, pending 0 (242ms)
+```
 Times and dates follow the phone's time zone, also after travelling, unless
 `timezone` is set in its `config.toml`.
 

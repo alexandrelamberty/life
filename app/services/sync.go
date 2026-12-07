@@ -81,7 +81,7 @@ func (s *SyncService) Status() (*SyncStatus, error) {
 // SyncNow syncs at once. full replaces the incremental pull with a snapshot
 // (life sync --full).
 func (s *SyncService) SyncNow(full bool) (*SyncResult, error) {
-	res := s.syncOnce(context.Background(), full)
+	res := s.syncOnce(context.Background(), full, s.a.auth)
 	if res.State == StateError || res.State == StateLocked || res.State == StateNotPaired {
 		return res, errors.New(res.Error)
 	}
@@ -125,8 +125,8 @@ func (s *SyncService) localChange() {
 	}
 }
 
-// syncOnce runs one sync cycle and reports it.
-func (s *SyncService) syncOnce(ctx context.Context, full bool) *SyncResult {
+// syncOnce runs one sync cycle with auth and reports it.
+func (s *SyncService) syncOnce(ctx context.Context, full bool, auth client.Auth) *SyncResult {
 	s.run1.Lock()
 	defer s.run1.Unlock()
 	s.mu.Lock()
@@ -135,7 +135,7 @@ func (s *SyncService) syncOnce(ctx context.Context, full bool) *SyncResult {
 	s.mu.Unlock()
 	s.a.emit.Emit(EventSyncStarted, nil)
 
-	res, outcome := s.attempt(ctx, full)
+	res, outcome := s.attempt(ctx, full, auth)
 
 	s.mu.Lock()
 	s.p.done(s.a.opts.Now(), outcome)
@@ -150,9 +150,9 @@ func (s *SyncService) syncOnce(ctx context.Context, full bool) *SyncResult {
 	return res
 }
 
-func (s *SyncService) attempt(ctx context.Context, full bool) (*SyncResult, Outcome) {
+func (s *SyncService) attempt(ctx context.Context, full bool, auth client.Auth) (*SyncResult, Outcome) {
 	res := &SyncResult{At: s.a.ts(s.a.opts.Now()), Notices: []string{}}
-	sess, err := s.a.c.Session(ctx, s.a.auth)
+	sess, err := s.a.c.Session(ctx, auth)
 	if notPaired(err) {
 		res.State, res.Error = StateNotPaired, "not paired with a server: pair this device in Settings"
 		return res, OutcomeNotPaired
@@ -210,7 +210,7 @@ func (s *SyncService) run(ctx context.Context, w *client.Watcher) {
 		paused := s.p.paused
 		s.mu.Unlock()
 		if due {
-			s.syncOnce(ctx, false)
+			s.syncOnce(ctx, false, s.a.auth)
 			if ctx.Err() != nil {
 				return
 			}

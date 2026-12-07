@@ -98,6 +98,9 @@ public class MainActivity extends AppCompatActivity {
         bridge = new WailsBridge(this);
         bridge.initialize();
 
+        // Sync while the app is closed (decision 0034)
+        SyncWorker.schedule(this);
+
         // Set up WebView
         setupWebView();
 

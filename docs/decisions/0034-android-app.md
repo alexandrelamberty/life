@@ -109,6 +109,24 @@ Notes from the run:
   the token from the Keystore, a quick memo synced, a sync on returning to
   the app and none while away.
 
+## Background sync (phase E)
+
+- `SyncWorker.java` (in `app/wails/build/android`) is scheduled when the
+  activity starts (unique periodic work, kept if already scheduled). It
+  reads every `life-token:` entry from the encrypted preferences and calls
+  `nativeBackgroundSync(filesDir, tokens)`.
+- The Go side (`background_android.go`) uses the app's services when an
+  activity runs in the process, else opens the database for that run only
+  (no watcher, no loop) and closes it. It syncs with the tokens from Java
+  (`services.StaticTokens`, read-only) through `App.SyncInBackground`, never
+  through the Wails bridge, and appends a line to `state/background.log`.
+- When the activity shuts down the event emitter is cleared, so a later
+  background sync in the same process emits into no dead Wails app.
+- Checked on the phone on 2026-12-07: with the app's process killed and the
+  launcher in front, Android ran the job at the end of its period in a new
+  process; it opened the database headless and pulled a memo written
+  meanwhile on another device (242 ms).
+
 ## SQLite busy timeout on clients
 
 Client databases wait up to 30 seconds (was 5) for another connection's

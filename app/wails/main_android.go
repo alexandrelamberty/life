@@ -107,8 +107,11 @@ func run() error {
 		Services:    boundServices(svc, ui),
 		Assets:      application.AssetOptions{Handler: assetHandler(svc)},
 		// The activity is gone; the services stay for the next one and the
-		// background job.
-		OnShutdown: func() { svc.Foreground(false) },
+		// background job, but send no more events to this app.
+		OnShutdown: func() {
+			procEm.set(nil)
+			svc.Foreground(false)
+		},
 	})
 	procEm.set(app)
 	ui.app = app
