@@ -137,6 +137,8 @@
   .view {
     display: grid;
     grid-template-columns: 1fr 17rem;
+    /* One row the height of the pane: the text, the editor and the column scroll inside it. */
+    grid-template-rows: minmax(0, 1fr);
     height: 100%;
   }
   aside {

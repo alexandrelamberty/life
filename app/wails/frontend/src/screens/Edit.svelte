@@ -351,6 +351,9 @@
 <style>
   .edit {
     height: 100%;
+    min-height: 0;
+    min-width: 0;
+    overflow: hidden;
     display: flex;
     flex-direction: column;
     padding: 1rem 1.5rem;
@@ -392,6 +395,7 @@
     min-height: 0;
     display: grid;
     grid-template-columns: 1fr 1fr;
+    grid-template-rows: minmax(0, 1fr);
     gap: 1rem;
   }
   .panes.markdown,
