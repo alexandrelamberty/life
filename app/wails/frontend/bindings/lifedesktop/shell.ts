@@ -18,6 +18,10 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 // @ts-ignore: Unused imports
 import * as services$0 from "../life/app/services/models.js";
 
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as $models from "./models.js";
+
 /**
  * AttachFiles asks for files and attaches them to an item. With insert, a
  * reference to each is added at the end of the body. Cancelling attaches
@@ -48,6 +52,14 @@ export function OpenMain(route: string): $CancellablePromise<void> {
  */
 export function OpenURL(url: string): $CancellablePromise<void> {
     return $Call.ByID(2629489455, url);
+}
+
+/**
+ * SafeArea is the room the phone's status and navigation bars take over the
+ * app, which Android 15 draws edge to edge; zero on the desktop.
+ */
+export function SafeArea(): $CancellablePromise<$models.Insets> {
+    return $Call.ByID(2088665206);
 }
 
 /**

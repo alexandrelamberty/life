@@ -127,6 +127,47 @@ Notes from the run:
   process; it opened the database headless and pulled a memo written
   meanwhile on another device (242 ms).
 
+## The phone layout (phase F)
+
+- One frontend: `app.mobile` is `Settings.platform.mobile` (true on Android;
+  before the first answer an Android user agent counts as a phone, so the first
+  screen does not flash the desktop layout). `App.svelte` then shows a phone
+  shell: a conflict banner, the screen, and `TabBar` (Today, Items, Calendar,
+  Tasks, Search, More). `<html class="mobile">` drives the CSS of the shared
+  screens; they keep one markup.
+- The system bars: the app draws edge to edge (Android 15 enforces it), so
+  `UIService.SafeArea()` returns the insets (`Mobile.SafeAreaJSON`, in device
+  pixels; zero on the desktop) and the frontend sets `--safe-top` and
+  `--safe-bottom` from them on start and on resize.
+- Section 12's mobile column: lists then a full-screen detail with a link
+  back (items, tasks, contacts); item properties, attachments and links in a
+  *Details* sheet; `PlainEditor` (a text area, a toolbar from
+  `lib/mdtoolbar.ts`, `[[` completion by title through `ItemService.Complete`,
+  a file button), with the same props and `insert`/`set` as the CodeMirror
+  editor; the calendar's Day, Agenda (14 days) and a month overview with dots;
+  swipe to complete (`lib/swipe.ts`); `tel:` and `mailto:` links through
+  `UI.OpenURL` (an `ACTION_VIEW` intent); Search full screen; sync state in the
+  More sheet and in Settings.
+- Attachments without paths: Android has no file dialog for `UI.AttachFiles`,
+  so the phone picks files with the web view's `<input type="file">` (Wails'
+  activity implements `onShowFileChooser`) and sends the bytes.
+  `ItemService.AttachData` gained an `insert` flag: false for the editor, which
+  puts the reference at the cursor; true for the Details sheet, which adds it
+  at the end of the body as `Attach` does.
+- Checked on the phone (Android 15) and a tablet (Samsung SM-X230, Android 16)
+  on 2026-12-07, screens through DevTools screenshots and the gestures by hand:
+  swipe to complete and reopen, toolbar with the keyboard up, `[[` completion,
+  attaching a photo from the editor and from Details, the dialer from a
+  contact, Back from an item to its list, agenda and month.
+- Not done here, for the checklist or *later*: Back closes no sheet (it goes
+  back a page, and the sheet closes with it); a tablet gets the phone layout
+  (the desktop's side-by-side panes would suit landscape, *later*).
+- Noticed while pairing the tablet, not an M6 change: lifed rate-limits failed
+  logins per remote address, and behind a reverse proxy every client has the
+  proxy's address, so one client failing ten times in a minute would lock all
+  out for that minute (HTTP 429). The outage seen that day was something else
+  (the tablet had been given the server's IP address).
+
 ## SQLite busy timeout on clients
 
 Client databases wait up to 30 seconds (was 5) for another connection's

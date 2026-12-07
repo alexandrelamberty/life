@@ -105,3 +105,5 @@ func (s *shell) tray() {
 	t.SetMenu(m)
 	t.OnClick(func() { s.showMain() })
 }
+
+func (s *shell) safeArea() Insets { return Insets{} }

@@ -1123,9 +1123,8 @@ What the app offers:
 
 The Android app runs the same frontend and services as the desktop app, with
 its own database in the app's private storage, and syncs with `lifed` (M6, in
-progress). Today it shows the desktop layout; the phone layout (tabs, a plain
-editor with a toolbar, sheets) comes *later* in M6. Android 6 (API 23) or newer, for the Keystore;
-tested on Android 15.
+progress). Android 6 (API 23) or newer, for the Keystore; tested on Android 15
+(phone) and Android 16 (tablet).
 
 ### Build
 
@@ -1185,6 +1184,32 @@ adb shell run-as org.lifesuite.android cat files/state/background.log   # debug 
 Times and dates follow the phone's time zone, also after travelling, unless
 `timezone` is set in its `config.toml`.
 
-Not on the phone: the external editor, and opening or saving an attachment in
-another app (*later*). Links to web pages, e-mail addresses and phone numbers
-open in the app Android chooses.
+### Screens on the phone
+
+The app uses a touch layout on Android (a tablet gets the same one):
+
+- **Tabs** at the bottom: Today, Items, Calendar, Tasks, Search and More. More
+  opens a sheet with Journal, Contacts, the item types (each with a + to make a
+  new one), Conflicts, Settings, and the sync state with *Sync now*.
+- **One pane at a time**: a list, then the item, task or contact full screen,
+  with a link back to the list at the top. Android's Back button goes back too.
+- **Items**: *Details* opens a sheet with the properties, the attachments,
+  the links and *Delete*.
+- **Editor**: a plain text area with a toolbar above the keyboard: heading
+  (each tap adds a level), bold, italic, list, task, link, `[[` (link to an
+  item: a list of matching titles appears as you type) and code, plus 📎 to
+  attach a file. *Preview* shows the rendered text instead of the editor.
+- **Calendar**: Day, Agenda (the next two weeks, day by day) and Month (dots
+  for the days with events; tap a day to open it).
+- **Tasks**: swipe a task to the right to complete it (or to reopen a
+  completed one); the checkbox works as well.
+- **Contacts**: tap a phone number to open the dialer, an e-mail address to
+  write a mail.
+- **Conflicts**: a banner at the top of every screen while there are open
+  conflicts or changes the server rejected; tap it to resolve them.
+
+Attachments are added from the phone's file picker (photos, files), in the
+editor or in the item's Details. Not on the phone: the external editor, and
+opening or saving an attachment in another app (*later*); images show in the
+text. Links to web pages, e-mail addresses and phone numbers open in the app
+Android chooses.

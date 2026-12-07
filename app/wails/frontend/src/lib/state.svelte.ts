@@ -4,6 +4,7 @@
 import { href, parseRoute, type Route } from './route'
 import { CollectionService, message, type Collection, type Settings, type SyncStatus } from './api'
 import { chooseOf, type ChooseCollection } from './collections'
+import { isMobile } from './platform'
 
 /** A pending "which calendar?" question (see withCollection). */
 export interface Chooser {
@@ -34,10 +35,17 @@ class AppState {
   chooser: Chooser | null = $state(null)
   /** The menu shows only its icons; kept in the web view's storage. */
   sidebarFolded = $state(readFolded())
+  /** The phone's More sheet is open. */
+  moreOpen = $state(false)
   /** The hash an edit was opened from: the editor goes back to it (see itemHref). */
   editFrom = ''
 
   private timer: ReturnType<typeof setTimeout> | undefined
+
+  /** mobile: the phone layout (tabs, sheets, the plain editor), decision 0034. */
+  get mobile(): boolean {
+    return isMobile(this.settings?.platform, navigator.userAgent)
+  }
 
   foldSidebar(folded: boolean) {
     this.sidebarFolded = folded

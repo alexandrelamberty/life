@@ -263,3 +263,34 @@ label > textarea {
   list-style: none;
   padding-left: 1em;
 }
+
+/* The phone (html.mobile, decision 0034): larger text and touch targets;
+   16 px inputs so the web view does not zoom in on focus. */
+html.mobile body {
+  font-size: 16px;
+}
+html.mobile button,
+html.mobile .btn {
+  min-height: 2.5rem;
+  padding: 0.4em 0.9em;
+}
+html.mobile input:not([type='checkbox']),
+html.mobile select,
+html.mobile textarea {
+  font-size: 16px;
+  min-height: 2.5rem;
+}
+html.mobile input[type='checkbox'] {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+html.mobile .screen {
+  padding: 0.75rem 0.9rem;
+}
+html.mobile .toolbar h1 {
+  font-size: 1.25rem;
+}
+html.mobile .list > li > a,
+html.mobile .list > li > button.entry {
+  padding: 0.75rem 0.6rem;
+}

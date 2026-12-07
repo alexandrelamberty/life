@@ -1,5 +1,6 @@
 <script lang="ts">
   // Ctrl/Cmd+K: search everything with the query syntax of section 13.
+  // On the phone it is the Search tab, full screen.
   import { ItemService, SearchService, message, type SearchResult } from '../lib/api'
   import { debounce } from '../lib/debounce'
   import { routeFor } from '../lib/route'
@@ -62,14 +63,19 @@
 <div class="backdrop" onclick={close}>
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
   <div class="palette" role="dialog" aria-label="Search" tabindex="-1" onclick={(e) => e.stopPropagation()}>
-    <input
-      bind:this={input}
-      bind:value={query}
-      oninput={() => run(query)}
-      onkeydown={key}
-      placeholder="Search…   type:note  tag:go  is:pinned  after:2026-01-01"
-      aria-label="Search"
-    />
+    <div class="bar">
+      <input
+        bind:this={input}
+        bind:value={query}
+        oninput={() => run(query)}
+        onkeydown={key}
+        type="search"
+        enterkeyhint="search"
+        placeholder={app.mobile ? 'Search…  type:note  tag:go' : 'Search…   type:note  tag:go  is:pinned  after:2026-01-01'}
+        aria-label="Search"
+      />
+      {#if app.mobile}<button class="link" onclick={close}>Cancel</button>{/if}
+    </div>
     {#if error}
       <p class="error">{error}</p>
     {:else if query.trim() && results.length === 0}
@@ -111,9 +117,18 @@
     box-shadow: var(--shadow);
     overflow: hidden;
   }
+  .bar {
+    display: flex;
+    align-items: center;
+    border-bottom: 1px solid var(--border);
+  }
+  .bar button {
+    padding: 0 1rem;
+  }
   input {
+    flex: 1;
+    min-width: 0;
     border: none !important;
-    border-bottom: 1px solid var(--border) !important;
     border-radius: 0 !important;
     padding: 0.8rem 1rem !important;
     font-size: 1.05rem;
@@ -133,5 +148,18 @@
   }
   p {
     margin: 0.75rem 1rem;
+  }
+  :global(html.mobile) .backdrop {
+    padding: 0;
+    background: var(--panel);
+  }
+  :global(html.mobile) .palette {
+    width: 100%;
+    max-height: none;
+    height: 100%;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    padding: var(--safe-top, 0px) var(--safe-right, 0px) var(--safe-bottom, 0px) var(--safe-left, 0px);
   }
 </style>

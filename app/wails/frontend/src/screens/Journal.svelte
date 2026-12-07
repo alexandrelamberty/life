@@ -113,4 +113,28 @@
     border-top: 1px solid var(--border);
     margin: 1.5rem 0;
   }
+
+  /* The phone: the day first, the list of entries under it, one scroll. */
+  :global(html.mobile) .split {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+  }
+  :global(html.mobile) article {
+    order: -1;
+    height: auto;
+    overflow: visible;
+  }
+  :global(html.mobile) .toolbar h1 {
+    flex: 1;
+    font-size: 1.05rem;
+    text-align: center;
+  }
+  :global(html.mobile) nav {
+    border-right: none;
+    min-height: auto;
+  }
+  :global(html.mobile) nav ul {
+    overflow: visible;
+  }
 </style>

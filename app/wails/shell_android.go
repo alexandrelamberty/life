@@ -3,6 +3,8 @@
 package main
 
 import (
+	"encoding/json"
+
 	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"life/app/services"
@@ -28,4 +30,10 @@ func (s *shell) attachFiles(string, bool) ([]services.Attachment, error) {
 
 func (s *shell) saveAttachment(string, string) (bool, error) {
 	return false, services.ErrNotOnPlatform
+}
+
+func (s *shell) safeArea() Insets {
+	var in Insets
+	json.Unmarshal([]byte(application.Mobile.SafeAreaJSON()), &in) // zero on error
+	return in
 }

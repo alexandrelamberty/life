@@ -1,8 +1,11 @@
 <script lang="ts">
+  // An item: its rendered text, with properties, attachments and links in a
+  // column beside it, or in a "Details" sheet on the phone.
   import Attachments from '../components/Attachments.svelte'
   import Links from '../components/Links.svelte'
   import Markdown from '../components/Markdown.svelte'
   import Properties from '../components/Properties.svelte'
+  import Sheet from '../components/Sheet.svelte'
   import { ItemService, message, type Item } from '../lib/api'
   import { href, itemHref } from '../lib/route'
   import { app, attempt, go, openDraft } from '../lib/state.svelte'
@@ -13,6 +16,8 @@
   let html = $state('')
   let error = $state('')
   let external = $state(false)
+  let details = $state(false)
+  let canExternal = $derived(app.settings?.platform?.external_editor ?? true)
 
   $effect(() => {
     void app.version
@@ -78,13 +83,16 @@
             <button onclick={promote} title="Create a project from this idea and link both (life idea promote)">Promote to project</button>
           {/if}
         {/if}
-        <button onclick={editExternal} disabled={external} title="Edit in the external editor (app.editor)">
-          {external ? 'Editing outside…' : 'External editor'}
-        </button>
+        {#if canExternal}
+          <button onclick={editExternal} disabled={external} title="Edit in the external editor (app.editor)">
+            {external ? 'Editing outside…' : 'External editor'}
+          </button>
+        {/if}
+        {#if app.mobile}<button onclick={() => (details = true)}>Details</button>{/if}
         <button class="primary" onclick={() => openDraft(ItemService.Edit(id))}>
           {item.editing ? 'Continue editing' : 'Edit'}
         </button>
-        <button class="danger" onclick={remove}>Delete</button>
+        {#if !app.mobile}<button class="danger" onclick={remove}>Delete</button>{/if}
       </div>
       {#if item.editing}
         <p class="muted">An edit of this item is in progress; its text is kept until it is saved or discarded.</p>
@@ -93,14 +101,27 @@
       <h1>{item.title}</h1>
       {#if html.trim()}<Markdown {html} />{:else}<p class="muted">No text.</p>{/if}
     </article>
-    <aside>
+    {#if !app.mobile}
+      <aside>
+        <Properties {item} onchange={(it) => (item = it)} />
+        <hr />
+        <Attachments itemId={item.id} />
+        <hr />
+        <Links refId={item.id} outgoing editable />
+      </aside>
+    {/if}
+  </div>
+  {#if app.mobile && details}
+    <Sheet title="Details" onclose={() => (details = false)}>
       <Properties {item} onchange={(it) => (item = it)} />
       <hr />
       <Attachments itemId={item.id} />
       <hr />
       <Links refId={item.id} outgoing editable />
-    </aside>
-  </div>
+      <hr />
+      <button class="danger" onclick={remove}>Delete</button>
+    </Sheet>
+  {/if}
 {/if}
 
 <style>
@@ -122,5 +143,8 @@
   }
   article {
     max-width: 52rem;
+  }
+  :global(html.mobile) .view {
+    grid-template-columns: 1fr;
   }
 </style>

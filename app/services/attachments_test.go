@@ -43,12 +43,23 @@ func TestAttachmentServices(t *testing.T) {
 		t.Fatalf("body %q lacks %q", got.Body, pdf.Reference)
 	}
 
-	img := must[*Attachment](t)(a.Items.AttachData(it.ID, "", base64.StdEncoding.EncodeToString([]byte(pngBytes))))
+	img := must[*Attachment](t)(a.Items.AttachData(it.ID, "", base64.StdEncoding.EncodeToString([]byte(pngBytes)), false))
 	if img.Filename != "pasted.png" || img.MIME != "image/png" || !strings.HasPrefix(img.Reference, "![pasted.png]") {
 		t.Fatalf("paste: %+v", img)
 	}
-	if _, err := a.Items.AttachData(it.ID, "x.png", "not base64!"); err == nil {
+	if _, err := a.Items.AttachData(it.ID, "x.png", "not base64!", false); err == nil {
 		t.Fatal("bad base64 accepted")
+	}
+	if got := must[*Item](t)(a.Items.Get(it.ID)); strings.Contains(got.Body, img.Reference) {
+		t.Fatalf("pasted reference added to the body %q", got.Body)
+	}
+	// Picked on the phone: the reference goes at the end of the body.
+	picked := must[*Attachment](t)(a.Items.AttachData(it.ID, "photo.png", base64.StdEncoding.EncodeToString([]byte(pngBytes+"p")), true))
+	if got := must[*Item](t)(a.Items.Get(it.ID)); !strings.HasSuffix(strings.TrimSpace(got.Body), picked.Reference) {
+		t.Fatalf("body %q does not end with %q", got.Body, picked.Reference)
+	}
+	if err := a.Items.RemoveAttachment(picked.ID); err != nil {
+		t.Fatal(err)
 	}
 	list := must[[]Attachment](t)(a.Items.Attachments(it.ID))
 	if len(list) != 2 || list[0].ID != pdf.ID {
@@ -78,10 +89,10 @@ func TestAttachmentServices(t *testing.T) {
 func TestAttachmentHandler(t *testing.T) {
 	a, _ := newApp(t, newEnv(t), nil)
 	it := must[*Item](t)(a.Items.Create(NewItem{Type: "note", Title: "Trip"}))
-	png := must[*Attachment](t)(a.Items.AttachData(it.ID, "map.png", base64.StdEncoding.EncodeToString([]byte(pngBytes))))
-	svg := must[*Attachment](t)(a.Items.AttachData(it.ID, "x.svg", base64.StdEncoding.EncodeToString([]byte(`<svg onload="alert(1)"/>`))))
-	html := must[*Attachment](t)(a.Items.AttachData(it.ID, "page.html", base64.StdEncoding.EncodeToString([]byte(`<script>x</script>`))))
-	gone := must[*Attachment](t)(a.Items.AttachData(it.ID, "gone.png", base64.StdEncoding.EncodeToString([]byte(pngBytes+"x"))))
+	png := must[*Attachment](t)(a.Items.AttachData(it.ID, "map.png", base64.StdEncoding.EncodeToString([]byte(pngBytes)), false))
+	svg := must[*Attachment](t)(a.Items.AttachData(it.ID, "x.svg", base64.StdEncoding.EncodeToString([]byte(`<svg onload="alert(1)"/>`)), false))
+	html := must[*Attachment](t)(a.Items.AttachData(it.ID, "page.html", base64.StdEncoding.EncodeToString([]byte(`<script>x</script>`)), false))
+	gone := must[*Attachment](t)(a.Items.AttachData(it.ID, "gone.png", base64.StdEncoding.EncodeToString([]byte(pngBytes+"x")), false))
 	must[struct{}](t)(struct{}{}, a.Items.RemoveAttachment(gone.ID))
 	h := a.AttachmentHandler()
 
@@ -134,7 +145,7 @@ func TestAttachmentDownloadedWhenShown(t *testing.T) {
 	must[*SyncResult](t)(a.Settings.Pair(srv.srv.URL, srv.code(t), "laptop"))
 	must[*SyncResult](t)(b.Settings.Pair(srv.srv.URL, srv.code(t), "desk"))
 	it := must[*Item](t)(a.Items.Create(NewItem{Type: "note", Title: "Trip"}))
-	att := must[*Attachment](t)(a.Items.AttachData(it.ID, "map.png", base64.StdEncoding.EncodeToString([]byte(pngBytes))))
+	att := must[*Attachment](t)(a.Items.AttachData(it.ID, "map.png", base64.StdEncoding.EncodeToString([]byte(pngBytes)), false))
 	if res := must[*SyncResult](t)(a.Sync.SyncNow(false)); res.State != StateIdle {
 		t.Fatalf("a: %+v", res)
 	}

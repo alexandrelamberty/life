@@ -75,9 +75,11 @@ func (s *ItemService) Attach(id, path string, insert bool) (*Attachment, error) 
 	return &at, nil
 }
 
-// AttachData attaches bytes pasted or dropped into the editor, given in
-// base64. The editor inserts the returned reference where the cursor is.
-func (s *ItemService) AttachData(id, name, data string) (*Attachment, error) {
+// AttachData attaches bytes given in base64: pasted or dropped into the
+// editor, which inserts the returned reference where the cursor is
+// (insert false), or picked on the phone, where there is no path to give
+// Attach (insert true adds the reference at the end of the body, as Attach).
+func (s *ItemService) AttachData(id, name, data string, insert bool) (*Attachment, error) {
 	b, err := base64.StdEncoding.DecodeString(data)
 	if err != nil {
 		return nil, &model.ValidationError{Field: "data", Msg: "not base64"}
@@ -85,7 +87,7 @@ func (s *ItemService) AttachData(id, name, data string) (*Attachment, error) {
 	if strings.TrimSpace(name) == "" {
 		name = "pasted" + extFor(http.DetectContentType(b))
 	}
-	m, err := s.a.c.Items.Attach(s.ctx(), id, name, strings.NewReader(string(b)), false)
+	m, err := s.a.c.Items.Attach(s.ctx(), id, name, strings.NewReader(string(b)), insert)
 	if err != nil {
 		return nil, err
 	}

@@ -134,15 +134,19 @@
             <label class="radio"><input type="radio" name="theme" checked={s.prefs.theme === t} onchange={() => theme(t)} /> {t}</label>
           {/each}
         </div>
-        <label class="radio">
+        <label class="radio" hidden={app.mobile}>
           <input type="checkbox" checked={app.sidebarFolded} onchange={(e) => app.foldSidebar(e.currentTarget.checked)} />
           Fold the menu to its icons
         </label>
       {:else if current === 'config'}
         <h2>Configuration</h2>
-        <p class="muted">From <code>config.toml</code>, shared with the CLI; change them with <code>life config edit</code> or by editing the file.</p>
+        {#if app.mobile}
+          <p class="muted">From <code>config.toml</code> in the app's storage. The time zone follows the phone's.</p>
+        {:else}
+          <p class="muted">From <code>config.toml</code>, shared with the CLI; change them with <code>life config edit</code> or by editing the file.</p>
+        {/if}
         <dl>
-          <dt>External editor</dt><dd><code>{s.editor}</code></dd>
+          {#if s.platform?.external_editor}<dt>External editor</dt><dd><code>{s.editor}</code></dd>{/if}
           <dt>Time zone</dt><dd>{s.timezone}</dd>
           <dt>Week starts</dt><dd>{s.week_start}</dd>
           <dt>Date format</dt><dd>{s.date_format}</dd>
@@ -223,5 +227,39 @@
   }
   .row label.radio {
     text-transform: capitalize;
+  }
+  label[hidden] {
+    display: none;
+  }
+
+  /* The phone: the sections as a row of tabs above the page. */
+  :global(html.mobile) .settings {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
+    min-height: 0;
+  }
+  :global(html.mobile) .settings > nav {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.75rem 0.9rem 0.5rem;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
+  :global(html.mobile) .settings > nav h1 {
+    flex-basis: 100%;
+    margin: 0 0 0.25rem;
+  }
+  :global(html.mobile) .settings > :not(nav) {
+    min-height: 0;
+    overflow: auto;
+  }
+  :global(html.mobile) dl {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  :global(html.mobile) dd {
+    margin-bottom: 0.6rem;
   }
 </style>

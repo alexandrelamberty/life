@@ -27,11 +27,13 @@ export function Attach(id: string, path: string, insert: boolean): $CancellableP
 }
 
 /**
- * AttachData attaches bytes pasted or dropped into the editor, given in
- * base64. The editor inserts the returned reference where the cursor is.
+ * AttachData attaches bytes given in base64: pasted or dropped into the
+ * editor, which inserts the returned reference where the cursor is
+ * (insert false), or picked on the phone, where there is no path to give
+ * Attach (insert true adds the reference at the end of the body, as Attach).
  */
-export function AttachData(id: string, name: string, data: string): $CancellablePromise<$models.Attachment | null> {
-    return $Call.ByID(2132227943, id, name, data);
+export function AttachData(id: string, name: string, data: string, insert: boolean): $CancellablePromise<$models.Attachment | null> {
+    return $Call.ByID(2132227943, id, name, data, insert);
 }
 
 /**

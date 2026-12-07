@@ -2,13 +2,17 @@
   // The files attached to an item (section 13, decision 0032): open, save,
   // remove, and attach more (a reference is added at the end of the body).
   import { ItemService, UI, message, type Attachment } from '../lib/api'
-  import { humanSize } from '../lib/attach'
+  import { humanSize, MAX_ATTACHMENT, toBase64, tooLarge } from '../lib/attach'
   import { app, attempt } from '../lib/state.svelte'
 
   let { itemId }: { itemId: string } = $props()
 
   let list: Attachment[] = $state([])
   let busy = $state('')
+  let picker: HTMLInputElement | undefined = $state()
+  // The phone opens no other program and has no file dialog (decision 0034):
+  // it picks files with the web view's chooser and shows no Open or Save.
+  let canOpen = $derived(app.settings?.platform?.open_files ?? true)
 
   $effect(() => {
     void app.version
@@ -42,6 +46,20 @@
     app.changed()
   }
 
+  /** pick attaches files from the web view's chooser (the phone). */
+  const pick = (files: FileList | null) =>
+    run('add', async () => {
+      const fs = Array.from(files ?? [])
+      if (picker) picker.value = ''
+      const big = tooLarge(fs)
+      if (big.length) throw new Error(`Larger than ${humanSize(MAX_ATTACHMENT)}, not attached: ${big.join(', ')}`)
+      for (const f of fs) await ItemService.AttachData(itemId, f.name, toBase64(new Uint8Array(await f.arrayBuffer())), true)
+      if (fs.length) {
+        app.notify(fs.length === 1 ? `Attached ${fs[0].name}` : `Attached ${fs.length} files`)
+        app.changed()
+      }
+    })
+
   const add = () =>
     run('add', async () => {
       const added = await UI.AttachFiles(itemId, true)
@@ -55,24 +73,29 @@
 <section>
   <div class="head">
     <h3>Attachments</h3>
-    <button class="small" onclick={add} disabled={busy === 'add'} title="Attach files and add them to the text">
+    <button class="small" onclick={() => (app.mobile ? picker?.click() : add())} disabled={busy === 'add'} title="Attach files and add them to the text">
       {busy === 'add' ? 'Attaching…' : 'Attach…'}
     </button>
   </div>
+  {#if app.mobile}<input bind:this={picker} type="file" multiple hidden onchange={(e) => pick(e.currentTarget.files)} />{/if}
   {#if list.length === 0}
     <p class="muted">None</p>
   {:else}
     <ul>
       {#each list as a (a.id)}
         <li>
-          <button class="link name" onclick={() => open(a)} disabled={busy === a.id} title="Open in its default program">
-            {a.filename}
-          </button>
+          {#if canOpen}
+            <button class="link name" onclick={() => open(a)} disabled={busy === a.id} title="Open in its default program">
+              {a.filename}
+            </button>
+          {:else}
+            <span class="name">{a.filename}</span>
+          {/if}
           <span class="muted">
             {humanSize(a.size)}{#if !a.local}<span title="Downloaded from the server when opened"> · not here</span>{/if}
           </span>
           <span class="actions">
-            <button class="link" onclick={() => save(a)} disabled={busy === a.id}>Save…</button>
+            {#if canOpen}<button class="link" onclick={() => save(a)} disabled={busy === a.id}>Save…</button>{/if}
             <button class="link danger" onclick={() => remove(a)} disabled={busy === a.id}>Delete</button>
           </span>
         </li>

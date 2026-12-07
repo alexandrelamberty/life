@@ -1,7 +1,11 @@
 <script lang="ts">
+  // Tasks: the list and the selected task's form beside it; on the phone,
+  // one at a time, and a row swiped right is completed (or reopened).
+  import ChevronLeft from '@lucide/svelte/icons/chevron-left'
   import Markdown from '../components/Markdown.svelte'
   import { ItemService, TaskService, message, type Collection, type ItemSummary, type Task, type TaskDetail } from '../lib/api'
   import { href } from '../lib/route'
+  import { swipeable } from '../lib/swipe'
   import { app, attempt, go, openDraft, withCollection } from '../lib/state.svelte'
 
   let { selected = '' }: { selected?: string } = $props()
@@ -111,7 +115,7 @@
 </script>
 
 <div class="split" class:with-detail={!!detail}>
-  <section class="screen">
+  <section class="screen list-pane">
     <div class="toolbar">
       <h1>Tasks</h1>
       <span class="spacer"></span>
@@ -138,13 +142,16 @@
     <ul class="list">
       {#each tasks as t (t.id)}
         <li class="task" class:selected={t.id === selected}>
-          <input type="checkbox" checked={t.done} aria-label="Done: {t.summary}" onchange={() => toggle(t)} />
-          <a href={href('task', t.id) + (app.route.query.show ? '?show=' + show : '')}>
-            <span class:done={t.done}>{t.summary}</span>
-            {#if t.priority}<span class="chip">P{t.priority}</span>{/if}
-            {#if t.project_title}<span class="muted">· {t.project_title}</span>{/if}
-            {#if t.due.date}<span class="due" class:overdue={t.overdue}>{t.due.date}{t.due.time ? ' ' + t.due.time : ''}</span>{/if}
-          </a>
+          <span class="behind" aria-hidden="true">{t.done ? 'Reopen' : 'Done'}</span>
+          <div class="slide" use:swipeable={() => toggle(t)}>
+            <input type="checkbox" checked={t.done} aria-label="Done: {t.summary}" onchange={() => toggle(t)} />
+            <a href={href('task', t.id) + (app.route.query.show ? '?show=' + show : '')}>
+              <span class:done={t.done}>{t.summary}</span>
+              {#if t.priority}<span class="chip">P{t.priority}</span>{/if}
+              {#if t.project_title}<span class="muted">· {t.project_title}</span>{/if}
+              {#if t.due.date}<span class="due" class:overdue={t.overdue}>{t.due.date}{t.due.time ? ' ' + t.due.time : ''}</span>{/if}
+            </a>
+          </div>
         </li>
       {:else}
         <li class="empty">No tasks.</li>
@@ -153,6 +160,7 @@
   </section>
   {#if detail}
     <aside class="screen">
+      {#if app.mobile}<a class="back" href={query('', '')}><ChevronLeft size={20} />Tasks</a>{/if}
       <form class="form" onsubmit={save}>
         <label>Summary <input bind:value={form.summary} required /></label>
         <div class="row">
@@ -236,16 +244,64 @@
     margin: 0.75rem 0;
   }
   .task {
+    position: relative;
+    overflow: hidden;
+  }
+  .slide {
+    position: relative;
     display: flex;
     align-items: center;
     gap: 0.25rem;
     padding-left: 0.4rem;
+    background: var(--bg);
+  }
+  .task.selected .slide {
+    background: var(--bg-hover);
+  }
+  .behind {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    padding-left: 1rem;
+    background: var(--accent);
+    color: var(--accent-fg);
+    font-weight: 600;
+  }
+  .back {
+    display: flex;
+    align-items: center;
+    gap: 0.2rem;
+    margin-bottom: 0.5rem;
+  }
+  :global(html.mobile) .split.with-detail {
+    grid-template-columns: 1fr;
+  }
+  :global(html.mobile) .split.with-detail > .list-pane {
+    display: none;
+  }
+  :global(html.mobile) aside {
+    border-left: none;
+  }
+  :global(html.mobile) .toolbar select {
+    max-width: 50%;
   }
   .task a {
     flex: 1;
-    display: flex !important;
+    display: flex;
     gap: 0.4rem;
     align-items: center;
+    padding: 0.5rem 0.6rem;
+    color: inherit;
+  }
+  .task a:hover {
+    text-decoration: none;
+  }
+  .slide:hover {
+    background: var(--bg-hover);
+  }
+  :global(html.mobile) .task a {
+    padding: 0.75rem 0.6rem;
   }
   .due {
     margin-left: auto;

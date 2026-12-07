@@ -5,6 +5,7 @@
   import { onDestroy } from 'svelte'
   import Editor from '../components/Editor.svelte'
   import Markdown from '../components/Markdown.svelte'
+  import PlainEditor from '../components/PlainEditor.svelte'
   import { ItemService, UI, message, type Draft, type SubmitResult } from '../lib/api'
   import { humanSize, MAX_ATTACHMENT, toBase64, tooLarge } from '../lib/attach'
   import { debounce } from '../lib/debounce'
@@ -17,11 +18,12 @@
   let loadError = $state('')
   let text = $state('')
   let preview = $state('')
-  let showPreview = $state(true)
+  // The phone has room for one pane: the text, or the preview instead of it.
+  let showPreview = $state(!app.mobile)
   let invalid: SubmitResult | null = $state(null)
   let saving = $state(false)
   let dirty = false
-  let editor: Editor | undefined = $state()
+  let editor: { insert(refs: string[]): void; set(text: string): void } | undefined = $state()
   let attaching = $state(false)
 
   $effect(() => {
@@ -160,7 +162,7 @@
     try {
       for (const f of files) {
         const data = toBase64(new Uint8Array(await f.arrayBuffer()))
-        const a = await ItemService.AttachData(draft.id, f.name, data)
+        const a = await ItemService.AttachData(draft.id, f.name, data, false)
         if (a) refs.push(a.reference)
       }
     } catch (e) {
@@ -201,7 +203,7 @@
     <h1>{draft?.new ? 'New' : 'Edit'} {draft?.kind || draft?.type || ''}</h1>
     {#if draft?.changed}<span class="chip" title="Recovered from an earlier session">unsaved text</span>{/if}
     <span class="spacer"></span>
-    {#if draft && !draft.kind}
+    {#if draft && !draft.kind && !app.mobile}
       <button
         onclick={attachFromDialog}
         disabled={attaching || draft.new}
@@ -210,7 +212,11 @@
         {attaching ? 'Attaching…' : 'Attach file…'}
       </button>
     {/if}
-    <button onclick={togglePreview}>{showPreview ? 'Hide' : 'Show'} preview</button>
+    {#if app.mobile}
+      <button onclick={togglePreview}>{showPreview ? 'Text' : 'Preview'}</button>
+    {:else}
+      <button onclick={togglePreview}>{showPreview ? 'Hide' : 'Show'} preview</button>
+    {/if}
     <button class="danger" onclick={discard} disabled={!draft}>Discard</button>
     <button class="primary" onclick={save} disabled={!draft || saving} title="Ctrl+S">Save</button>
   </div>
@@ -220,9 +226,14 @@
     {#if invalid}
       <p class="error" role="alert">{invalid.error}</p>
     {/if}
-    <div class="panes" class:single={!showPreview}>
+    <div class="panes" class:single={!showPreview} class:previewing={showPreview}>
       {#key draft.id}
-        <Editor bind:this={editor} value={draft.content} onchange={change} onsave={save} {attach} />
+        {#if app.mobile}
+          <!-- attaching to a new item is refused by attach with the reason -->
+          <PlainEditor bind:this={editor} value={draft.content} onchange={change} onsave={save} autofocus={false} {attach} />
+        {:else}
+          <Editor bind:this={editor} value={draft.content} onchange={change} onsave={save} {attach} />
+        {/if}
       {/key}
       {#if showPreview}
         <div class="preview"><Markdown html={preview} /></div>
@@ -254,5 +265,26 @@
   }
   p.error {
     margin: 0 0 0.5rem;
+  }
+  :global(html.mobile) .edit {
+    padding: 0.6rem 0.6rem 0.4rem;
+  }
+  :global(html.mobile) .edit .toolbar {
+    margin-bottom: 0.5rem;
+    flex-wrap: nowrap;
+  }
+  :global(html.mobile) .edit .toolbar h1 {
+    min-width: 0;
+    font-size: 1.05rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  :global(html.mobile) .panes {
+    grid-template-columns: 1fr;
+  }
+  /* The text stays mounted (its undo and cursor) while the preview shows. */
+  :global(html.mobile) .panes.previewing > :global(:first-child) {
+    display: none;
   }
 </style>

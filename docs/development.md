@@ -94,9 +94,11 @@ app/wails/       Wails v3 program (own Go module), desktop and Android: main.go 
                  generate the same bindings) with shell_desktop.go (tray, capture
                  window, dialogs) and shell_android.go, assets.go; build/android
                  (Gradle project, app id org.lifesuite.android)
-  frontend/      Svelte 5 + TypeScript (decision 0028): src/App.svelte (routes),
-                 screens/ (one per page), components/ (editor, Markdown, search…),
-                 lib/ (plain TypeScript with Vitest tests next to it), bindings/ (generated)
+  frontend/      Svelte 5 + TypeScript (decision 0028): src/App.svelte (routes; the
+                 desktop shell with the sidebar, or the phone shell with TabBar),
+                 screens/ (one per page), components/ (editor, PlainEditor, Sheet,
+                 TabBar, Markdown, search…), lib/ (plain TypeScript with Vitest tests
+                 next to it), bindings/ (generated)
 internal/buildinfo/  version string for both binaries
 internal/synctest/   real server + clients in one process: sync scenarios and the simulation
 spikes/mobile/   M2 mobile spike (decision 0019): Go half, and in app/ the Wails app
@@ -142,9 +144,22 @@ Parts planned for later milestones are listed in spec section 4.
 - `cmd/life` only parses arguments, calls `core` and formats output.
 - The desktop frontend calls `app/services` only through the generated bindings
   (re-exported by `src/lib/api.ts`). Logic that can be a pure function (dates,
-  calendar layout, routes, `[[` detection) goes in `src/lib/*.ts` with a test;
-  components stay thin. Rendering Markdown is Go's job (`ItemService.Render` and
-  `Preview`), never the frontend's.
+  calendar layout, routes, `[[` detection, the phone editor's toolbar, swipe
+  thresholds) goes in `src/lib/*.ts` with a test; components stay thin.
+  Rendering Markdown is Go's job (`ItemService.Render` and `Preview`), never the
+  frontend's.
+- One frontend, two layouts: `app.mobile` (from `Settings.platform`, decision
+  0034) picks the phone shell and puts the `mobile` class on `<html>`. Screens
+  keep one markup and adapt with `:global(html.mobile)` rules; they branch in
+  markup only where the phone does something else (the plain editor, the
+  Details sheet, the agenda). Hide what a device cannot do from
+  `Settings.platform` (`external_editor`, `open_files`), not from the layout.
+- On the phone, the web view can be inspected from the computer: with the app
+  open, `adb forward tcp:9333 localabstract:$(adb shell cat /proc/net/unix |
+  grep -o 'webview_devtools_remote_[0-9]*' | head -1)`, then
+  `http://127.0.0.1:9333/json` lists the page for Chrome's DevTools (debug
+  builds). Some phones (Xiaomi) return a black `adb screencap`; DevTools'
+  `Page.captureScreenshot` works.
 
 ## Rules
 

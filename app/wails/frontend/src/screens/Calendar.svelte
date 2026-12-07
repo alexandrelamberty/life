@@ -1,6 +1,6 @@
 <script lang="ts">
   import { CalendarService, message, type Occurrence } from '../lib/api'
-  import { asView, days, range, slotTime, step, title, views, type View } from '../lib/calendar'
+  import { asView, days, mobileViews, range, slotTime, step, title, views, type View } from '../lib/calendar'
   import { isoDate, parseDate, sameDay, timeOf, weekdayNames, type WeekStart } from '../lib/dates'
   import { allDayOn, layoutDay } from '../lib/layout'
   import { href } from '../lib/route'
@@ -8,7 +8,9 @@
 
   let { view: v = '', date = '' }: { view?: string; date?: string } = $props()
 
-  let view: View = $derived(asView(v))
+  // The phone shows day, agenda (the next two weeks) and month (section 12).
+  let view: View = $derived(asView(v, app.mobile))
+  let offered = $derived(app.mobile ? mobileViews : views)
   let day = $derived(/^\d{4}-\d{2}-\d{2}$/.test(date) ? parseDate(date) : new Date())
   let ws = $derived((app.settings?.week_start || 'monday') as WeekStart)
   let shown = $derived(days(view, day, ws))
@@ -55,7 +57,8 @@
     return o.color || 'var(--accent)'
   }
 
-  function onMonth(d: Date): Occurrence[] {
+  /** onDay lists what happens on d: all-day events first, then by start. */
+  function onDay(d: Date): Occurrence[] {
     return occ
       .filter((o) => (o.all_day ? allDayOn(d, o.start, o.end) : sameDay(new Date(o.start), d)))
       .sort((a, b) => Number(b.all_day) - Number(a.all_day) || a.start.localeCompare(b.start))
@@ -70,26 +73,64 @@
     <a class="btn" href={to(view, today)}>Today</a>
     <a class="btn" href={to(view, step(view, day, 1))} aria-label="Next">›</a>
     <div class="seg">
-      {#each views as vw (vw)}<a class="btn" class:active={vw === view} href={to(vw, day)}>{vw}</a>{/each}
+      {#each offered as vw (vw)}<a class="btn" class:active={vw === view} href={to(vw, day)}>{vw}</a>{/each}
     </div>
-    <button class="primary" onclick={() => newAt(day)}>New event</button>
+    <button class="primary" onclick={() => newAt(day)}>{app.mobile ? 'New' : 'New event'}</button>
   </div>
   {#if error}<p class="error">{error}</p>{/if}
 
-  {#if view === 'month'}
+  {#if view === 'agenda'}
+    <div class="agenda">
+      {#each shown as d (d.getTime())}
+        {@const list = onDay(d)}
+        {#if list.length || sameDay(d, today)}
+          <section>
+            <h3 class:today={sameDay(d, today)}>
+              <a href={to('day', d)}>{d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</a>
+            </h3>
+            {#each list as o (o.id + o.start)}
+              <a class="row-ev" style:--c={color(o)} href={href('event', o.id)}>
+                <span class="when">{o.all_day ? 'all day' : timeOf(o.start)}</span>
+                <span class="what">
+                  {o.summary}
+                  {#if o.location}<span class="muted small">{o.location}</span>{/if}
+                </span>
+              </a>
+            {:else}
+              <p class="muted small">Nothing today.</p>
+            {/each}
+          </section>
+        {/if}
+      {/each}
+      {#if !occ.length && !shown.some((d) => sameDay(d, today))}<p class="empty">Nothing in these two weeks.</p>{/if}
+    </div>
+  {:else if view === 'month' && app.mobile}
+    <div class="month dots">
+      {#each weekdayNames(ws) as n (n)}<div class="dow">{n.slice(0, 1)}</div>{/each}
+      {#each shown as d (d.getTime())}
+        {@const list = onDay(d)}
+        <a class="cell" class:other={d.getMonth() !== day.getMonth()} href={to('day', d)}>
+          <span class="num" class:today={sameDay(d, today)}>{d.getDate()}</span>
+          <span class="dotrow">
+            {#each list.slice(0, 3) as o (o.id + o.start)}<span class="dot" style:--c={color(o)}></span>{/each}
+          </span>
+        </a>
+      {/each}
+    </div>
+  {:else if view === 'month'}
     <div class="month">
       {#each weekdayNames(ws) as n (n)}<div class="dow">{n}</div>{/each}
       {#each shown as d (d.getTime())}
         <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
         <div class="cell" class:other={d.getMonth() !== day.getMonth()} ondblclick={() => newAt(d)}>
           <a class="num" class:today={sameDay(d, today)} href={to('day', d)}>{d.getDate()}</a>
-          {#each onMonth(d).slice(0, 4) as o (o.id + o.start)}
+          {#each onDay(d).slice(0, 4) as o (o.id + o.start)}
             <a class="ev" class:allday={o.all_day} style:--c={color(o)} href={href('event', o.id)} title={o.summary}>
               {#if !o.all_day}<span class="muted">{timeOf(o.start)}</span>{/if}
               {o.summary}
             </a>
           {/each}
-          {#if onMonth(d).length > 4}<a class="more muted" href={to('day', d)}>+{onMonth(d).length - 4} more</a>{/if}
+          {#if onDay(d).length > 4}<a class="more muted" href={to('day', d)}>+{onDay(d).length - 4} more</a>{/if}
         </div>
       {/each}
     </div>
@@ -286,6 +327,92 @@
   .col.today {
     background-color: color-mix(in srgb, var(--accent) 5%, transparent);
   }
+  .agenda {
+    flex: 1;
+    overflow-y: auto;
+  }
+  .agenda section {
+    margin-bottom: 0.9rem;
+  }
+  .agenda h3 {
+    margin: 0 0 0.3rem;
+    font-size: 0.9rem;
+  }
+  .agenda h3 a {
+    color: var(--fg-muted);
+  }
+  .agenda h3.today a {
+    color: var(--accent);
+  }
+  .row-ev {
+    display: flex;
+    gap: 0.75rem;
+    padding: 0.55rem 0.6rem;
+    margin-bottom: 0.3rem;
+    border-radius: var(--radius);
+    border-left: 4px solid var(--c);
+    background: color-mix(in srgb, var(--c) 12%, var(--panel));
+    color: var(--fg);
+  }
+  .row-ev:hover {
+    text-decoration: none;
+  }
+  .row-ev .when {
+    flex: 0 0 3.6rem;
+    color: var(--fg-muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .row-ev .what {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .small {
+    font-size: 0.85em;
+  }
+  .agenda p.small {
+    margin: 0 0 0 0.6rem;
+  }
+  .month.dots {
+    flex: 0 0 auto;
+    grid-auto-rows: 3.25rem;
+  }
+  .month.dots .dow {
+    text-align: center;
+  }
+  .month.dots .cell {
+    align-items: center;
+    color: var(--fg);
+  }
+  .month.dots .cell:hover {
+    text-decoration: none;
+  }
+  .month.dots .num {
+    align-self: center;
+  }
+  .dotrow {
+    display: flex;
+    gap: 3px;
+  }
+  .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--c);
+  }
+
+  /* The phone: a narrower toolbar; the day view has one column. */
+  :global(html.mobile) .cal {
+    padding: 0.75rem 0.9rem 0;
+  }
+  :global(html.mobile) .cal .toolbar h1 {
+    flex-basis: 100%;
+    font-size: 1.1rem;
+  }
+  :global(html.mobile) .days {
+    grid-template-columns: 3rem repeat(var(--n), 1fr);
+  }
+
   .timed {
     position: absolute;
     white-space: normal;

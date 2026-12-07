@@ -54,3 +54,16 @@ func (s *shell) AttachFiles(itemID string, insert bool) ([]services.Attachment, 
 func (s *shell) SaveAttachment(attID, filename string) (bool, error) {
 	return s.saveAttachment(attID, filename)
 }
+
+// Insets are the sizes of the system bars drawn over the window, in device
+// pixels (the frontend divides by devicePixelRatio).
+type Insets struct {
+	Top    int `json:"top"`
+	Bottom int `json:"bottom"`
+	Left   int `json:"left"`
+	Right  int `json:"right"`
+}
+
+// SafeArea is the room the phone's status and navigation bars take over the
+// app, which Android 15 draws edge to edge; zero on the desktop.
+func (s *shell) SafeArea() Insets { return s.safeArea() }

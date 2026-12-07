@@ -1,9 +1,12 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import ChooseCollection from './components/ChooseCollection.svelte'
+  import ConflictBanner from './components/ConflictBanner.svelte'
+  import MoreSheet from './components/MoreSheet.svelte'
   import Notice from './components/Notice.svelte'
   import SearchPalette from './components/SearchPalette.svelte'
   import Sidebar from './components/Sidebar.svelte'
+  import TabBar from './components/TabBar.svelte'
   import Calendar from './screens/Calendar.svelte'
   import Capture from './screens/Capture.svelte'
   import Conflicts from './screens/Conflicts.svelte'
@@ -16,11 +19,12 @@
   import Settings from './screens/Settings.svelte'
   import Tasks from './screens/Tasks.svelte'
   import Today from './screens/Today.svelte'
-  import { ItemService, SettingsService, SyncService, events, message, on } from './lib/api'
+  import { ItemService, SettingsService, SyncService, UI, events, message, on } from './lib/api'
   import { debounce } from './lib/debounce'
   import { app, go } from './lib/state.svelte'
   import { href, itemHref } from './lib/route'
   import { applyTheme } from './lib/theme'
+  import { safeAreaVars } from './lib/platform'
 
   let r = $derived(app.route)
 
@@ -40,6 +44,30 @@
       .catch((e) => (itemError = message(e)))
   })
   let capture = $derived(r.name === 'capture')
+  let mobile = $derived(app.mobile)
+
+  // The phone layout: html.mobile for the shared styles, and the room the
+  // system bars take (the app draws edge to edge on Android 15).
+  $effect(() => {
+    document.documentElement.classList.toggle('mobile', mobile)
+    if (!mobile) return
+    const fit = () =>
+      UI.SafeArea()
+        .then((i) => {
+          for (const [k, v] of Object.entries(safeAreaVars(i, devicePixelRatio))) document.documentElement.style.setProperty(k, v)
+        })
+        .catch(() => {})
+    fit()
+    addEventListener('resize', fit)
+    return () => removeEventListener('resize', fit)
+  })
+
+  // A new route closes the phone's More sheet and the search.
+  $effect(() => {
+    void r
+    app.moreOpen = false
+    app.searchOpen = false
+  })
 
   const refreshStatus = debounce(async () => {
     try {
@@ -90,44 +118,54 @@
 
 <svelte:window onkeydown={keys} />
 
+{#snippet screen()}
+  {#key r.name + '/' + (r.name === 'calendar' || r.name === 'items' ? '' : r.params.join('/'))}
+    {#if r.name === 'today'}
+      <Today />
+    {:else if r.name === 'items'}
+      <Items type={r.params[0] ?? ''} />
+    {:else if r.name === 'item'}
+      {#if itemError}<div class="screen"><p class="error">{itemError}</p></div>{/if}
+    {:else if r.name === 'edit'}
+      <Edit id={r.params[0]} />
+    {:else if r.name === 'tasks' || r.name === 'task'}
+      <Tasks selected={r.name === 'task' ? r.params[0] : ''} />
+    {:else if r.name === 'calendar'}
+      <Calendar view={r.params[0]} date={r.params[1]} />
+    {:else if r.name === 'event'}
+      <Event id={r.params[0]} />
+    {:else if r.name === 'journal'}
+      <Journal date={r.params[0]} />
+    {:else if r.name === 'entry'}
+      <Entry id={r.params[0]} />
+    {:else if r.name === 'contacts'}
+      <Contacts id={r.params[0]} />
+    {:else if r.name === 'conflicts'}
+      <Conflicts />
+    {:else if r.name === 'collections'}
+      <!-- redirected to settings/collections above -->
+    {:else if r.name === 'settings'}
+      <Settings section={r.params[0]} />
+    {:else}
+      <div class="screen"><p class="error">Unknown page: {r.name}</p></div>
+    {/if}
+  {/key}
+{/snippet}
+
 {#if capture}
   <Capture />
+{:else if mobile}
+  <div class="phone">
+    <ConflictBanner />
+    <main>{@render screen()}</main>
+    <TabBar />
+  </div>
+  {#if app.moreOpen}<MoreSheet />{/if}
+  {#if app.searchOpen}<SearchPalette />{/if}
 {:else}
   <div class="shell" class:folded={app.sidebarFolded}>
     <Sidebar />
-    <main>
-      {#key r.name + '/' + (r.name === 'calendar' || r.name === 'items' ? '' : r.params.join('/'))}
-        {#if r.name === 'today'}
-          <Today />
-        {:else if r.name === 'items'}
-          <Items type={r.params[0] ?? ''} />
-        {:else if r.name === 'item'}
-          {#if itemError}<div class="screen"><p class="error">{itemError}</p></div>{/if}
-        {:else if r.name === 'edit'}
-          <Edit id={r.params[0]} />
-        {:else if r.name === 'tasks' || r.name === 'task'}
-          <Tasks selected={r.name === 'task' ? r.params[0] : ''} />
-        {:else if r.name === 'calendar'}
-          <Calendar view={r.params[0]} date={r.params[1]} />
-        {:else if r.name === 'event'}
-          <Event id={r.params[0]} />
-        {:else if r.name === 'journal'}
-          <Journal date={r.params[0]} />
-        {:else if r.name === 'entry'}
-          <Entry id={r.params[0]} />
-        {:else if r.name === 'contacts'}
-          <Contacts id={r.params[0]} />
-        {:else if r.name === 'conflicts'}
-          <Conflicts />
-        {:else if r.name === 'collections'}
-          <!-- redirected to settings/collections above -->
-        {:else if r.name === 'settings'}
-          <Settings section={r.params[0]} />
-        {:else}
-          <div class="screen"><p class="error">Unknown page: {r.name}</p></div>
-        {/if}
-      {/key}
-    </main>
+    <main>{@render screen()}</main>
   </div>
   {#if app.searchOpen}<SearchPalette />{/if}
 {/if}
@@ -145,6 +183,19 @@
   }
   .shell > :global(nav) {
     grid-row: 1;
+  }
+  .phone {
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    height: 100%;
+    padding: var(--safe-top, 0px) var(--safe-right, 0px) 0 var(--safe-left, 0px);
+  }
+  /* Fixed rows: the banner is often absent and must not shift the others. */
+  .phone > main {
+    grid-row: 2;
+  }
+  .phone > :global(nav.tabs) {
+    grid-row: 3;
   }
   main {
     min-width: 0;

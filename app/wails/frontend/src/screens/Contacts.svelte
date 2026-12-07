@@ -1,4 +1,7 @@
 <script lang="ts">
+  // Contacts: the list and one contact; on the phone, one at a time, and
+  // phone numbers and e-mail addresses open the dialer or the mail app.
+  import ChevronLeft from '@lucide/svelte/icons/chevron-left'
   import Links from '../components/Links.svelte'
   import Markdown from '../components/Markdown.svelte'
   import { ContactService, UI, message, type Collection, type Contact, type ContactSummary } from '../lib/api'
@@ -87,12 +90,17 @@
     if ((await attempt(ContactService.Delete(contact.id), 'Deleted')) !== undefined) go(href('contacts'))
   }
 
+  /** dial is a phone number as a tel: link wants it: digits, + * #, no spaces. */
+  function dial(p: string): string {
+    return p.replace(/[^\d+*#,;]/g, '')
+  }
+
   function address(a: NonNullable<Contact['addresses']>[number]): string {
     return [a.pobox, a.extended, a.street, [a.code, a.locality].filter(Boolean).join(' '), a.region, a.country].filter(Boolean).join(', ')
   }
 </script>
 
-<div class="split">
+<div class="split" class:open={!!id}>
   <nav>
     <div class="row top">
       <input bind:value={query} placeholder="Search name, e-mail, phone" aria-label="Search contacts" />
@@ -112,6 +120,7 @@
     </ul>
   </nav>
   <section class="screen">
+    {#if app.mobile}<a class="back" href={href('contacts')}><ChevronLeft size={20} />Contacts</a>{/if}
     {#if error}
       <p class="error">{error}</p>
     {:else if editing}
@@ -163,7 +172,10 @@
       {#if contact.org || contact.title}<p>{[contact.title, contact.org].filter(Boolean).join(', ')}</p>{/if}
       <dl>
         {#each contact.emails ?? [] as e (e)}<dt>E-mail</dt><dd><a href="mailto:{e}" onclick={(ev) => (ev.preventDefault(), UI.OpenURL('mailto:' + e))}>{e}</a></dd>{/each}
-        {#each contact.phones ?? [] as p (p)}<dt>Phone</dt><dd>{p}</dd>{/each}
+        {#each contact.phones ?? [] as p (p)}
+          <dt>Phone</dt>
+          <dd><a href="tel:{dial(p)}" onclick={(ev) => (ev.preventDefault(), UI.OpenURL('tel:' + dial(p)))}>{p}</a></dd>
+        {/each}
         {#each contact.addresses ?? [] as a, i (i)}<dt>Address{a.type ? ` (${a.type})` : ''}</dt><dd>{address(a)}</dd>{/each}
         {#if contact.birthday.date}<dt>Birthday</dt><dd>{contact.birthday.date}</dd>{/if}
         <dt>Address book</dt><dd>{contact.book}</dd>
@@ -222,5 +234,33 @@
     border: none;
     border-top: 1px solid var(--border);
     margin: 1.5rem 0;
+  }
+  .back {
+    display: flex;
+    align-items: center;
+    gap: 0.2rem;
+    margin-bottom: 0.5rem;
+  }
+
+  /* The phone: the list, or one contact with a way back. */
+  :global(html.mobile) .split {
+    grid-template-columns: 1fr;
+  }
+  :global(html.mobile) .split.open > nav,
+  :global(html.mobile) .split:not(.open) > section {
+    display: none;
+  }
+  :global(html.mobile) nav {
+    border-right: none;
+  }
+  :global(html.mobile) .top {
+    padding: 0.75rem 0.9rem;
+  }
+  :global(html.mobile) dl {
+    grid-template-columns: 1fr;
+    gap: 0 0;
+  }
+  :global(html.mobile) dd {
+    margin-bottom: 0.6rem;
   }
 </style>

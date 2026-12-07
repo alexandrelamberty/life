@@ -1,5 +1,7 @@
 <script lang="ts">
-  // A list of items with a preview of the selected one (split view).
+  // A list of items with a preview of the selected one (split view). On the
+  // phone, the list, or the selected item full screen with a way back.
+  import ChevronLeft from '@lucide/svelte/icons/chevron-left'
   import ItemView from './ItemView.svelte'
   import { ItemService, message, type Collection, type ItemSummary, type Tag } from '../lib/api'
   import { href } from '../lib/route'
@@ -58,7 +60,7 @@
   const titles: Record<string, string> = { memo: 'Memos', note: 'Notes', project: 'Projects', idea: 'Ideas', article: 'Articles' }
 </script>
 
-<div class="split">
+<div class="split" class:open={!!selected}>
   <section class="pane">
     <div class="toolbar">
       <h1>{titles[type] ?? 'Items'}</h1>
@@ -107,6 +109,9 @@
   </section>
   <section class="detail">
     {#if selected}
+      {#if app.mobile}
+        <a class="back" href={withQuery('id', '')}><ChevronLeft size={20} />{titles[type] ?? 'Items'}</a>
+      {/if}
       {#key selected}<ItemView id={selected} />{/key}
     {:else}
       <p class="empty">Select an item.</p>
@@ -165,5 +170,42 @@
   .detail {
     min-width: 0;
     overflow: hidden;
+  }
+  .back {
+    display: none;
+  }
+
+  /* The phone: one pane at a time. */
+  :global(html.mobile) .split {
+    grid-template-columns: 1fr;
+  }
+  :global(html.mobile) .split.open > .pane,
+  :global(html.mobile) .split:not(.open) > .detail {
+    display: none;
+  }
+  :global(html.mobile) .pane {
+    border-right: none;
+    padding-top: 0.75rem;
+  }
+  :global(html.mobile) .pane > .toolbar,
+  :global(html.mobile) .filters {
+    padding: 0 0.9rem;
+  }
+  :global(html.mobile) .filters select {
+    flex: 1 1 8rem;
+  }
+  :global(html.mobile) .detail {
+    display: flex;
+    flex-direction: column;
+  }
+  :global(html.mobile) .detail > :global(:last-child) {
+    flex: 1;
+    min-height: 0;
+  }
+  :global(html.mobile) .back {
+    display: flex;
+    align-items: center;
+    gap: 0.2rem;
+    padding: 0.6rem 0.5rem 0.2rem;
   }
 </style>

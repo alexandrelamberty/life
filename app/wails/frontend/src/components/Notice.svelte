@@ -30,6 +30,13 @@
     box-shadow: var(--shadow);
     font-size: 0.9em;
   }
+  /* Above the phone's tabs. */
+  :global(html.mobile) .notice {
+    left: 0.75rem;
+    right: 0.75rem;
+    bottom: calc(4.25rem + var(--safe-bottom, 0px));
+    max-width: none;
+  }
   .notice.error {
     border-left-color: var(--danger);
     color: var(--danger);
