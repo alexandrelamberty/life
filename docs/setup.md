@@ -809,7 +809,9 @@ attachment, so whatever another device lists, it can download.
 
 An attachment cannot be changed: attach the new file and delete the old one.
 Deleting an item keeps its attachments; `life doctor` lists those, and
-`life attachment rm` deletes them.
+`life attachment rm` deletes them. Deleting an attachment leaves its shortcode
+or link in the text, where the note shows "Missing attachment"; `life doctor`
+lists the items that name attachments that no longer exist.
 
 #### Notebooks, calendars and address books
 
@@ -895,7 +897,7 @@ life import ~/life-export
 
 ```sh
 life doctor              # config, database, search index, editor, time zone, leftover edits, outbox,
-                         #   attachments of deleted items, server
+                         #   attachments of deleted items, references to deleted attachments, server
 life doctor --reindex    # rebuild the search index and links first
 life config get          # every setting
 life config get defaults.notebook

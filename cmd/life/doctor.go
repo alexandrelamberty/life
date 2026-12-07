@@ -11,6 +11,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"life/core/render"
 	"life/core/store"
 	lsync "life/core/sync"
 )
@@ -114,6 +115,7 @@ func (e *env) doctorCommand() *cobra.Command {
 				add("outbox", "ok", fmt.Sprintf("%d changes waiting for sync", st.Pending))
 			}
 			e.checkAttachments(ctx, a, add)
+			e.checkAttachmentRefs(ctx, a, add)
 			e.checkServer(ctx, a, add)
 			return e.reportChecks(checks)
 		},
@@ -218,4 +220,54 @@ func (e *env) checkAttachments(ctx context.Context, a *app, add func(name, statu
 		return
 	}
 	add("attachments", "ok", detail)
+}
+
+// checkAttachmentRefs finds items whose body names an attachment that does
+// not exist (deleted, while a shortcode or link to it stayed): the note
+// shows "Missing attachment" there.
+func (e *env) checkAttachmentRefs(ctx context.Context, a *app, add func(name, status, detail string)) {
+	all, err := a.db.Attachments(ctx)
+	if err != nil {
+		add("attachment refs", "fail", err.Error())
+		return
+	}
+	items, err := a.db.Items(ctx, store.ItemFilter{Archived: store.ArchivedInclude})
+	if err != nil {
+		add("attachment refs", "fail", err.Error())
+		return
+	}
+	exists := make(map[string]bool, len(all))
+	for _, att := range all {
+		exists[att.ID] = true
+	}
+	r := render.New()
+	var broken []string
+	for _, it := range items {
+		if !strings.Contains(it.Body, render.AttachmentScheme) && !strings.Contains(it.Body, "{{<") {
+			continue // no reference: skip the parse
+		}
+		var missing []string
+		for _, id := range r.AttachmentRefs(it.Body) {
+			if !exists[id] {
+				missing = append(missing, shortID(id))
+			}
+		}
+		if len(missing) > 0 {
+			broken = append(broken, fmt.Sprintf("%s %s %q (%s)", it.Type, shortID(it.ID), it.DisplayTitle(), strings.Join(missing, ", ")))
+		}
+	}
+	if len(broken) == 0 {
+		add("attachment refs", "ok", "every attachment the items name exists")
+		return
+	}
+	const shown = 5
+	list := strings.Join(broken[:min(len(broken), shown)], "; ")
+	if len(broken) > shown {
+		list += fmt.Sprintf("; and %d more", len(broken)-shown)
+	}
+	what := fmt.Sprintf("%d items name attachments", len(broken))
+	if len(broken) == 1 {
+		what = "1 item names attachments"
+	}
+	add("attachment refs", "warn", what+" that no longer exist: "+list+" (edit the item to remove the reference)")
 }

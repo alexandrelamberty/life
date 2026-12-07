@@ -746,7 +746,7 @@ The same verbs apply to `memo`, `note`, `project`, `idea` and `article`.
 | `life login [<server-url>] [--code] [--name] [--print-token]` | Pairing flow; stores the device token in the OS keyring (or prints it for `LIFE_TOKEN`; decision 0017), then syncs |
 | `life logout` | Forget the server and token; local data and outbox stay |
 | `life config get\|path\|edit` | `set` is *later* (decision 0012) |
-| `life doctor` | Checks database, server reach, clock skew, editor, attachments of deleted items |
+| `life doctor` | Checks database, server reach, clock skew, editor, attachments of deleted items, items naming deleted attachments |
 
 ### Global flags and output
 
@@ -881,7 +881,7 @@ Search runs locally on every client with SQLite FTS5, so it works offline. The s
 
 - Files attached to items (images, PDFs, any file). Referenced in Markdown as `![name](attachment:<id>)` for images, `{{< attachment <id> >}}` for files the apps show (audio, video, PDF, CSV/XLSX, text) and `[name](attachment:<id>)` for other files.
 - Shortcodes `{{< kind <id> key=value… >}}` (kinds: attachment, image, audio, video, pdf, sheet, text), alone on a line, embed an attachment with a viewer; `core/render` emits a placeholder the app mounts the viewer into (decision 0037).
-- An attachment never changes: it is attached, then deleted. Deleting an item keeps its attachments (`life doctor` lists them). Deleting an attachment leaves references in bodies, which show it as missing.
+- An attachment never changes: it is attached, then deleted. Deleting an item keeps its attachments (`life doctor` lists them). Deleting an attachment leaves references in bodies, which show it as missing (`life doctor` lists those items).
 - Bytes stored content-addressed by SHA-256 in `blobs/ab/cd/<sha256>`, on disk next to the database; the `attachments` row syncs like any object, the bytes go through `/api/v1/blobs`, uploaded before the row is pushed.
 - Clients download bytes lazily (on open, or when an image is shown) by default; `sync.attachments = "all"` downloads every file after each sync.
 - The server deletes files no row names after 24 hours (decision 0032).

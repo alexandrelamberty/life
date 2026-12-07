@@ -207,6 +207,26 @@ func (attachmentTransformer) Transform(doc *ast.Document, _ text.Reader, pc pars
 	})
 }
 
+// AttachmentRefs returns the IDs of the attachments src names, in shortcodes
+// and in attachment: links and images, each once, in the order the parser
+// meets them. References in code stay text and are not counted, as when
+// rendering.
+func (r *Renderer) AttachmentRefs(src string) []string {
+	seen := map[string]bool{}
+	var ids []string
+	o := Options{Attachment: func(id string) string { // every reference passes here
+		if !seen[id] {
+			seen[id] = true
+			ids = append(ids, id)
+		}
+		return ""
+	}}
+	pc := parser.NewContext()
+	pc.Set(optionsKey, &o)
+	r.md.Parser().Parse(text.NewReader([]byte(src)), parser.WithContext(pc))
+	return ids
+}
+
 // attachmentURL is where attachment id is served.
 func attachmentURL(o *Options, id string) string {
 	if o.Attachment != nil {

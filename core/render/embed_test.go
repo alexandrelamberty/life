@@ -171,3 +171,30 @@ func TestKindOf(t *testing.T) {
 		}
 	}
 }
+
+func TestAttachmentRefs(t *testing.T) {
+	r := New()
+	tests := []struct {
+		name string
+		src  string
+		want []string
+	}{
+		{"none", "Just text and [a link](https://example.com).", nil},
+		{"shortcode", "{{< audio " + song + " start=1:30 >}}", []string{song}},
+		{"shortcode with scheme", "{{< pdf attachment:" + doc + " >}}", []string{doc}},
+		{"image and link", "![map](attachment:" + photo + ") and [zip](attachment:" + blob + ")", []string{photo, blob}},
+		{"each once", "{{< attachment " + gone + " >}}\n\n[again](attachment:" + gone + ")", []string{gone}},
+		{"in order", "{{< video " + clip + " >}}\n\n{{< sheet " + table + " >}}", []string{clip, table}},
+		{"fenced code is text", "```\n{{< audio " + song + " >}}\n![x](attachment:" + photo + ")\n```", nil},
+		{"code span is text", "`[x](attachment:" + photo + ")`", nil},
+		{"not an ID", "{{< audio nope >}} [x](attachment:nope)", nil},
+		{"unknown shortcode still names it", "{{< hologram " + notes + " >}}", []string{notes}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := r.AttachmentRefs(tt.src); !reflect.DeepEqual(got, tt.want) {
+				t.Fatalf("AttachmentRefs(%q) = %v, want %v", tt.src, got, tt.want)
+			}
+		})
+	}
+}

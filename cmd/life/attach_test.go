@@ -153,3 +153,25 @@ func TestSyncReportsAttachmentFiles(t *testing.T) {
 		t.Fatalf("on b: %+v", list)
 	}
 }
+
+func TestDoctorFindsReferencesToDeletedAttachments(t *testing.T) {
+	c := newCLI(t)
+	note := id(c.ok("note", "new", "Talk", "--no-edit"))
+	mp3 := filepath.Join(t.TempDir(), "talk.mp3")
+	os.WriteFile(mp3, []byte("ID3 talk"), 0o600)
+	var added []attachmentJSON
+	json.Unmarshal([]byte(c.ok("note", "attach", note, mp3, "--insert", "--json")), &added)
+	if len(added) != 1 {
+		t.Fatalf("attach: %+v", added)
+	}
+	if out := c.ok("doctor"); !strings.Contains(out, "every attachment the items name exists") {
+		t.Fatalf("doctor before rm:\n%s", out)
+	}
+
+	// The shortcode stays in the body when its attachment is deleted.
+	c.ok("attachment", "rm", added[0].ID, "--yes")
+	out := c.ok("doctor")
+	if !strings.Contains(out, `1 item names attachments that no longer exist: note `+shortID(note)+` "Talk" (`+shortID(added[0].ID)+`)`) {
+		t.Fatalf("doctor after rm:\n%s", out)
+	}
+}
