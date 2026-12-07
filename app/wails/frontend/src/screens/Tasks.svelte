@@ -213,10 +213,16 @@
 <style>
   form.quick {
     display: flex;
+    align-items: stretch;
     gap: 0.5rem;
+    margin: 0.75rem 0;
   }
   form.quick input {
     flex: 1;
+    min-width: 0;
+  }
+  form.quick select {
+    flex: none;
   }
   .split {
     display: grid;
@@ -238,10 +244,6 @@
   .tabs a.active {
     background: var(--bg-hover);
     font-weight: 600;
-  }
-  form input[aria-label='New task'] {
-    width: 100%;
-    margin: 0.75rem 0;
   }
   .task {
     position: relative;
