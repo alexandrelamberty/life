@@ -1,19 +1,27 @@
 <script lang="ts">
-  // The properties panel: frontmatter fields edited one at a time with the
-  // CLI's `set` rules (ItemService.Set), so validation is the same.
+  // An item's properties, edited one at a time with the CLI's `set` rules
+  // (ItemService.Set), so validation is the same. placement "top": type,
+  // notebook and status in a row above the text; "side": the rest, for the
+  // side panel.
   import { ItemService, type Item, type Collection } from '../lib/api'
-  import { choices, setExpr, tagList } from '../lib/fields'
+  import { choices, setExpr, splitFields, tagList } from '../lib/fields'
   import { itemTypes } from '../lib/route'
   import { app, attempt } from '../lib/state.svelte'
 
-  let { item, onchange }: { item: Item; onchange: (it: Item) => void } = $props()
+  let {
+    item,
+    onchange,
+    placement = 'side',
+  }: { item: Item; onchange: (it: Item) => void; placement?: 'top' | 'side' } = $props()
+
+  let fields = $derived(splitFields(item.fields ?? []))
 
   let notebooks: Collection[] = $state([])
   let newTag = $state('')
 
   $effect(() => {
     void app.version
-    ItemService.Notebooks().then((n) => (notebooks = n ?? []))
+    if (placement === 'top') ItemService.Notebooks().then((n) => (notebooks = n ?? []))
   })
 
   async function set(...exprs: string[]) {
@@ -35,38 +43,47 @@
   }
 </script>
 
+{#snippet field(f: { name: string; value: string; kind: string })}
+  {@const opts = choices(item.type, f.name)}
+  {#if opts}
+    <select value={f.value} onchange={(e) => set(setExpr(f.name, e.currentTarget.value))} aria-label={f.name}>
+      {#if !f.value}<option value="">—</option>{/if}
+      {#each opts as o (o)}<option value={o}>{o}</option>{/each}
+    </select>
+  {:else}
+    <input
+      type={f.kind === 'date' ? 'date' : f.kind === 'int' ? 'number' : 'text'}
+      value={f.value}
+      aria-label={f.name}
+      onchange={(e) => set(setExpr(f.name, e.currentTarget.value))}
+    />
+  {/if}
+{/snippet}
+
+{#if placement === 'top'}
+  <div class="top">
+    <label>
+      <span>Type</span>
+      <select value={item.type} onchange={(e) => convert(e.currentTarget.value)}>
+        {#each itemTypes as t (t)}<option value={t}>{t}</option>{/each}
+      </select>
+    </label>
+    <label>
+      <span>Notebook</span>
+      <select value={item.notebook} onchange={(e) => set(setExpr('notebook', e.currentTarget.value))}>
+        {#each notebooks as n (n.slug)}<option value={n.slug}>{n.name || n.slug}</option>{/each}
+        {#if !notebooks.some((n) => n.slug === item.notebook)}<option value={item.notebook}>{item.notebook}</option>{/if}
+      </select>
+    </label>
+    {#each fields.top as f (f.name)}
+      <label><span>{f.name}</span>{@render field(f)}</label>
+    {/each}
+  </div>
+{:else}
 <dl>
-  <dt>Type</dt>
-  <dd>
-    <select value={item.type} onchange={(e) => convert(e.currentTarget.value)} aria-label="Type">
-      {#each itemTypes as t (t)}<option value={t}>{t}</option>{/each}
-    </select>
-  </dd>
-  <dt>Notebook</dt>
-  <dd>
-    <select value={item.notebook} onchange={(e) => set(setExpr('notebook', e.currentTarget.value))} aria-label="Notebook">
-      {#each notebooks as n (n.slug)}<option value={n.slug}>{n.name || n.slug}</option>{/each}
-      {#if !notebooks.some((n) => n.slug === item.notebook)}<option value={item.notebook}>{item.notebook}</option>{/if}
-    </select>
-  </dd>
-  {#each item.fields as f (f.name)}
-    {@const opts = choices(item.type, f.name)}
+  {#each fields.side as f (f.name)}
     <dt>{f.name}</dt>
-    <dd>
-      {#if opts}
-        <select value={f.value} onchange={(e) => set(setExpr(f.name, e.currentTarget.value))} aria-label={f.name}>
-          {#if !f.value}<option value="">—</option>{/if}
-          {#each opts as o (o)}<option value={o}>{o}</option>{/each}
-        </select>
-      {:else}
-        <input
-          type={f.kind === 'date' ? 'date' : f.kind === 'int' ? 'number' : 'text'}
-          value={f.value}
-          aria-label={f.name}
-          onchange={(e) => set(setExpr(f.name, e.currentTarget.value))}
-        />
-      {/if}
-    </dd>
+    <dd>{@render field(f)}</dd>
   {/each}
   <dt>Tags</dt>
   <dd>
@@ -90,8 +107,33 @@
     Created {new Date(item.created).toLocaleString()}<br />Updated {new Date(item.updated).toLocaleString()}
   </dd>
 </dl>
+{/if}
 
 <style>
+  .top {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 1rem;
+    margin: 0.25rem 0 0.75rem;
+  }
+  .top label {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 0.4rem;
+    color: var(--fg);
+  }
+  .top span {
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    color: var(--fg-muted);
+  }
+  .top select,
+  .top input {
+    width: auto;
+    padding: 0.15rem 0.35rem;
+    font-size: 0.9em;
+  }
   dl {
     margin: 0;
     display: grid;

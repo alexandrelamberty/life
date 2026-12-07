@@ -252,10 +252,76 @@ func TestItemConvertDelete(t *testing.T) {
 	if idea.Type != "idea" {
 		t.Errorf("convert %+v", idea)
 	}
+	p := must[*Item](t)(s.Promote(idea.ID))
+	if p.Type != "project" || p.Title != "Build a sauna" {
+		t.Errorf("promote %+v", p)
+	}
+	idea = must[*Item](t)(s.Get(idea.ID))
+	if got := fieldValue(idea, "promoted_to"); got != p.ID {
+		t.Errorf("promoted_to %q, want %q", got, p.ID)
+	}
+	if _, err := s.Promote(idea.ID); err == nil {
+		t.Error("promoted twice")
+	}
+	if _, err := s.Promote(p.ID); err == nil {
+		t.Error("promoted a project")
+	}
 	if err := s.Delete(m.ID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.Get(m.ID); err == nil {
 		t.Error("deleted item still there")
+	}
+}
+
+func fieldValue(it *Item, name string) string {
+	for _, f := range it.Fields {
+		if f.Name == name {
+			return f.Value
+		}
+	}
+	return ""
+}
+
+func TestItemLinkUnlink(t *testing.T) {
+	a, _ := newApp(t, newEnv(t), nil)
+	s := a.Items
+	n := must[*Item](t)(s.Create(NewItem{Type: "note", Title: "Garden"}))
+	m := must[*Item](t)(s.Create(NewItem{Type: "memo", Title: "Seeds"}))
+	task := must[*TaskDetail](t)(a.Tasks.Save(TaskInput{Summary: "Dig"}))
+
+	must[*Item](t)(s.Link(n.ID, m.ID))
+	n = must[*Item](t)(s.Link(n.ID, task.ID))
+	if len(n.Links) != 2 || n.Links[0] != m.ID || !strings.HasPrefix(n.Links[1], "dav:calendars/") {
+		t.Fatalf("links %v", n.Links)
+	}
+	out := must[[]LinkedObject](t)(s.Outgoing(n.ID))
+	kinds := map[string]string{}
+	for _, l := range out {
+		kinds[l.Kind] = l.Title
+	}
+	if kinds["memo"] != "Seeds" || kinds["task"] != "Dig" {
+		t.Errorf("outgoing %+v", out)
+	}
+	back := must[[]LinkedObject](t)(s.Backlinks(task.ID))
+	if len(back) != 1 || back[0].ID != n.ID {
+		t.Errorf("task backlinks %+v", back)
+	}
+	if _, err := s.Link(n.ID, n.ID); err == nil {
+		t.Error("linked to itself")
+	}
+	n = must[*Item](t)(s.Unlink(n.ID, n.Links[1]))
+	if len(n.Links) != 1 || n.Links[0] != m.ID {
+		t.Errorf("after unlink %v", n.Links)
+	}
+}
+
+func TestJournalOutgoing(t *testing.T) {
+	a, _ := newApp(t, newEnv(t), nil)
+	n := must[*Item](t)(a.Items.Create(NewItem{Type: "note", Title: "Garden"}))
+	j := must[*Journal](t)(a.Journal.Save(JournalInput{Date: "2026-12-07", Summary: "Day", Body: "Worked on [[" + n.ID + "]]."}))
+	out := must[[]LinkedObject](t)(a.Items.Outgoing(j.ID))
+	if len(out) != 1 || out[0].ID != n.ID || out[0].Via != "wikilink" {
+		t.Errorf("journal outgoing %+v", out)
 	}
 }

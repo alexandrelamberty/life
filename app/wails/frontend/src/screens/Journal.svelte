@@ -66,7 +66,7 @@
       {#if entry.summary}<h2>{entry.summary}</h2>{/if}
       <Markdown html={entry.html} />
       <hr />
-      <Links refId={entry.id} />
+      <Links refId={entry.id} outgoing />
     {:else}
       <p class="empty">
         No entry for this day.<br /><br />

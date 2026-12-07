@@ -4,7 +4,7 @@
   import Markdown from '../components/Markdown.svelte'
   import Properties from '../components/Properties.svelte'
   import { ItemService, message, type Item } from '../lib/api'
-  import { href } from '../lib/route'
+  import { href, itemHref } from '../lib/route'
   import { app, attempt, go, openDraft } from '../lib/state.svelte'
 
   let { id }: { id: string } = $props()
@@ -43,6 +43,19 @@
     }
   }
 
+  /** The project an idea was promoted to, or ''. */
+  let promotedTo = $derived.by(() => {
+    const it: Item | null = item
+    if (it?.type !== 'idea') return ''
+    return it.fields?.find((f) => f.name === 'promoted_to')?.value ?? ''
+  })
+
+  async function promote() {
+    if (!item) return
+    const p = await attempt(ItemService.Promote(item.id), 'Project created from the idea')
+    if (p) go(itemHref('project', p.id))
+  }
+
   async function remove() {
     if (!item || !confirm(`Delete “${item.title}”?`)) return
     if ((await attempt(ItemService.Delete(item.id), 'Deleted')) !== undefined) go(href('items', item.type))
@@ -55,10 +68,16 @@
   <div class="view">
     <article class="screen">
       <div class="toolbar">
-        <span class="chip">{item.type}</span>
         {#if item.pinned}<span class="chip">pinned</span>{/if}
         {#if item.archived}<span class="chip">archived</span>{/if}
         <span class="spacer"></span>
+        {#if item.type === 'idea'}
+          {#if promotedTo}
+            <button onclick={() => go(itemHref('project', promotedTo))} title="The project made from this idea">Open project</button>
+          {:else}
+            <button onclick={promote} title="Create a project from this idea and link both (life idea promote)">Promote to project</button>
+          {/if}
+        {/if}
         <button onclick={editExternal} disabled={external} title="Edit in the external editor (app.editor)">
           {external ? 'Editing outside…' : 'External editor'}
         </button>
@@ -70,6 +89,7 @@
       {#if item.editing}
         <p class="muted">An edit of this item is in progress; its text is kept until it is saved or discarded.</p>
       {/if}
+      <Properties {item} onchange={(it) => (item = it)} placement="top" />
       <h1>{item.title}</h1>
       {#if html.trim()}<Markdown {html} />{:else}<p class="muted">No text.</p>{/if}
     </article>
@@ -78,7 +98,7 @@
       <hr />
       <Attachments itemId={item.id} />
       <hr />
-      <Links refId={item.id} item />
+      <Links refId={item.id} outgoing editable />
     </aside>
   </div>
 {/if}

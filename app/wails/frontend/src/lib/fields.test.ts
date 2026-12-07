@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { choices, setExpr, tagList } from './fields'
+import { choices, setExpr, splitFields, tagList } from './fields'
 
 describe('fields', () => {
   it('offers statuses by type', () => {
@@ -15,5 +15,15 @@ describe('fields', () => {
   it('splits tags', () => {
     expect(tagList('#go, rust  web,,')).toEqual(['go', 'rust', 'web'])
     expect(tagList('  ')).toEqual([])
+  })
+})
+
+describe('splitFields', () => {
+  it('puts status on top and keeps the order of the rest', () => {
+    const f = [{ name: 'start' }, { name: 'status' }, { name: 'due' }, { name: 'area' }]
+    expect(splitFields(f)).toEqual({ top: [{ name: 'status' }], side: [{ name: 'start' }, { name: 'due' }, { name: 'area' }] })
+  })
+  it('handles items without fields', () => {
+    expect(splitFields([])).toEqual({ top: [], side: [] })
   })
 })

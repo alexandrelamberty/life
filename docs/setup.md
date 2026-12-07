@@ -1068,9 +1068,15 @@ What the app offers:
 - **Today**: a quick memo field, today's agenda, tasks due today or overdue,
   today's journal entry, pinned items, and edits in progress.
 - **Items** per type, in three panes: the list with filters (notebook, tag,
-  archived) on the left, the selected item's rendered Markdown in the middle,
-  and its properties panel (type, notebook, fields, tags, pinned, archived),
-  attachments and backlinks on the right. Every way of opening an item (links,
+  archived) on the left, the selected item in the middle (type, notebook and
+  status in a row above its rendered Markdown, each editable there), and the
+  properties panel (the other fields, tags, pinned, archived, dates),
+  attachments and links on the right. Links shows "Linked from" and "Links
+  to"; "Add a link…" searches everything (items, events, tasks, journal entries,
+  contacts) and adds the choice to the item's `links`, and × removes such a
+  link. Links written in the text (`[[…]]`) are changed by editing the text.
+  An idea has "Promote to project" (as `life idea promote`), then "Open
+  project". Every way of opening an item (links,
   search, Today, `--open /item/<id>`, saving or discarding an edit) lands here,
   in the list of its type; after an edit the list keeps its filters.
 - **Editing**: Edit opens the whole item as Life Markdown, the same text as
@@ -1090,7 +1096,7 @@ What the app offers:
   time it is shown or opened.
 - **Tasks** (open, due today, overdue, all; by project), **Calendar** (day, week,
   month; click a free slot to add an event), **Journal** (a list of days and the
-  entry), **Contacts** (search by name, e-mail or phone). Their forms change only
+  entry, with what it links to and what links to it), **Contacts** (search by name, e-mail or phone). Their forms change only
   the properties you touched; "Edit as text" opens every property as Life
   Markdown, as `life cal edit` does.
 - **Search** with Ctrl+K (there is no search button), using the query syntax of `life search`.

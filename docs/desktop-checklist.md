@@ -39,6 +39,14 @@ Note the date, the commit (`life-desktop --version`) and anything that fails.
 - [ ] Create a note from the Items screen. Edit: the text shows as Life
       Markdown, the preview follows as you type, `[[` offers titles and
       inserts an ID.
+- [ ] Links panel of a note: "Add a link…" finds a memo and a task by part
+      of a word; each shows under "Links to" and the note under their
+      "Linked from"; × removes it. A `[[…]]` link in the text has no ×.
+      `life links <note>` shows the same. A journal entry with `[[…]]` shows
+      it under "Links to".
+- [ ] An idea: "Promote to project" creates the project (same title, tags,
+      notebook) and opens it; back on the idea, the button reads "Open
+      project".
 - [ ] Ctrl+S saves and returns to the item in its list (list, text and
       properties panel side by side, filters kept); the rendered text and the
       properties panel show the change. Discard returns there too.

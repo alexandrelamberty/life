@@ -126,6 +126,14 @@ export function Keep(id: string, content: string): $CancellablePromise<void> {
 }
 
 /**
+ * Link adds target to an item's links field: an item ID, a DAV object's
+ * ID (stored as its dav: ref) or a ref.
+ */
+export function Link(id: string, target: string): $CancellablePromise<$models.Item | null> {
+    return $Call.ByID(4085955390, id, target);
+}
+
+/**
  * List lists items, newest first unless sorted otherwise.
  */
 export function List(f: $models.ItemFilter): $CancellablePromise<$models.ItemSummary[] | null> {
@@ -188,6 +196,14 @@ export function Preview(content: string): $CancellablePromise<$models.Rendered |
 }
 
 /**
+ * Promote creates a project from an idea and links both, as
+ * life idea promote does; it returns the project.
+ */
+export function Promote(id: string): $CancellablePromise<$models.Item | null> {
+    return $Call.ByID(706044618, id);
+}
+
+/**
  * RemoveAttachment deletes an attachment. References in bodies stay and
  * show it as missing.
  */
@@ -230,4 +246,12 @@ export function Submit(id: string, content: string): $CancellablePromise<$models
  */
 export function Tags(): $CancellablePromise<$models.Tag[] | null> {
     return $Call.ByID(29413183);
+}
+
+/**
+ * Unlink removes ref from an item's links field. Links written in the
+ * text ([[id]]) stay: remove them by editing.
+ */
+export function Unlink(id: string, ref: string): $CancellablePromise<$models.Item | null> {
+    return $Call.ByID(1511324169, id, ref);
 }

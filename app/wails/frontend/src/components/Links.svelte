@@ -1,24 +1,71 @@
 <script lang="ts">
-  // Backlinks and outgoing links of an object (section 13: a backlinks
-  // panel on every item).
-  import { ItemService, type LinkedObject } from '../lib/api'
+  // Backlinks and outgoing links of an object (section 13). On an item
+  // (editable) the links field can be changed here: × removes a link, "Add a
+  // link" searches everything. Links written in the text ([[id]]) are
+  // changed by editing the text.
+  import X from '@lucide/svelte/icons/x'
+  import { ItemService, SearchService, type LinkedObject, type SearchResult } from '../lib/api'
+  import { debounce } from '../lib/debounce'
+  import { linkQuery, viaLabel } from '../lib/links'
   import { routeFor } from '../lib/route'
-  import { app } from '../lib/state.svelte'
+  import { app, attempt } from '../lib/state.svelte'
 
-  let { refId, item = false }: { refId: string; item?: boolean } = $props()
+  let {
+    refId,
+    outgoing = false,
+    editable = false,
+  }: { refId: string; outgoing?: boolean; editable?: boolean } = $props()
 
   let back: LinkedObject[] = $state([])
   let out: LinkedObject[] = $state([])
+  let query = $state('')
+  let found: SearchResult[] = $state([])
+  let selected = $state(0)
 
   $effect(() => {
     void app.version
     const r = refId
     ItemService.Backlinks(r).then((v) => r === refId && (back = v ?? []))
-    if (item) ItemService.Outgoing(r).then((v) => r === refId && (out = v ?? []))
+    if (outgoing) ItemService.Outgoing(r).then((v) => r === refId && (out = v ?? []))
   })
+
+  const search = debounce(async (text: string) => {
+    const q = linkQuery(text)
+    if (!q) {
+      found = []
+      return
+    }
+    try {
+      const rs = (await SearchService.Query(q, 8)) ?? []
+      found = rs.filter((x) => x.ref !== refId)
+      selected = 0
+    } catch {
+      found = [] // half-typed query syntax: no suggestions yet
+    }
+  }, 150)
+
+  async function add(r: SearchResult) {
+    query = ''
+    found = []
+    await attempt(ItemService.Link(refId, r.ref), `Linked to “${r.title}”`)
+  }
+
+  async function remove(l: LinkedObject) {
+    await attempt(ItemService.Unlink(refId, l.ref), 'Link removed')
+  }
+
+  function key(e: KeyboardEvent) {
+    if (!found.length) return
+    if (e.key === 'ArrowDown') selected = Math.min(selected + 1, found.length - 1)
+    else if (e.key === 'ArrowUp') selected = Math.max(selected - 1, 0)
+    else if (e.key === 'Enter') add(found[selected])
+    else if (e.key === 'Escape') (found = []), (query = '')
+    else return
+    e.preventDefault()
+  }
 </script>
 
-{#snippet links(title: string, list: LinkedObject[])}
+{#snippet links(title: string, list: LinkedObject[], removable: boolean)}
   <section>
     <h3>{title}</h3>
     {#if list.length === 0}
@@ -27,9 +74,15 @@
       <ul>
         {#each list as l (l.ref + l.via)}
           {@const to = routeFor(l.kind, l.id)}
+          {@const via = viaLabel(l.via)}
           <li>
-            {#if to}<a href={to}>{l.title || l.ref}</a>{:else}<span class="error" title="not found">{l.ref}</span>{/if}
-            <span class="muted">· {l.kind || 'missing'}{l.via && l.via !== 'wikilink' ? ` · ${l.via}` : ''}</span>
+            <span class="what">
+              {#if to}<a href={to}>{l.title || l.ref}</a>{:else}<span class="error" title="not found">{l.ref}</span>{/if}
+              <span class="muted">· {l.kind || 'missing'}{via ? ` · ${via}` : ''}</span>
+            </span>
+            {#if removable && l.via === 'explicit'}
+              <button class="remove" title="Remove this link" onclick={() => remove(l)}><X size={13} /></button>
+            {/if}
           </li>
         {/each}
       </ul>
@@ -37,13 +90,49 @@
   </section>
 {/snippet}
 
-{@render links('Linked from', back)}
-{#if item}{@render links('Links to', out)}{/if}
+{@render links('Linked from', back, false)}
+{#if outgoing}
+  {@render links('Links to', out, editable)}
+  {#if editable}
+    <div class="add">
+      <input
+        bind:value={query}
+        oninput={() => search(query)}
+        onkeydown={key}
+        placeholder="Add a link…"
+        aria-label="Add a link"
+        autocomplete="off"
+      />
+      {#if found.length}
+        <ul class="found" role="listbox">
+          {#each found as r, i (r.ref)}
+            <li role="option" aria-selected={i === selected}>
+              <button class:selected={i === selected} onmousedown={(e) => e.preventDefault()} onclick={() => add(r)}>
+                <span class="title">{r.title || r.ref}</span>
+                <span class="muted">{r.kind}</span>
+              </button>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+    </div>
+  {/if}
+{/if}
 
 <style>
   ul {
     margin: 0;
     padding-left: 1rem;
+  }
+  li {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.25rem;
+  }
+  .what {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
   p {
     margin: 0;
@@ -55,5 +144,62 @@
     font-size: 0.8rem;
     text-transform: uppercase;
     color: var(--fg-muted);
+  }
+  .remove {
+    display: flex;
+    border: none;
+    background: none;
+    padding: 0.15rem;
+    color: var(--fg-muted);
+    visibility: hidden;
+  }
+  li:hover .remove,
+  .remove:focus-visible {
+    visibility: visible;
+  }
+  .add {
+    position: relative;
+    margin-top: 0.5rem;
+  }
+  .add input {
+    width: 100%;
+  }
+  .found {
+    position: absolute;
+    left: 0;
+    right: 0;
+    z-index: 10;
+    list-style: none;
+    padding: 0.25rem;
+    margin-top: 0.2rem;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+  }
+  .found li {
+    display: block;
+  }
+  .found button {
+    display: flex;
+    gap: 0.5rem;
+    width: 100%;
+    border: none;
+    background: none;
+    text-align: left;
+    padding: 0.3rem 0.4rem;
+    border-radius: var(--radius);
+    color: var(--fg);
+  }
+  .found button.selected,
+  .found button:hover {
+    background: var(--bg-hover);
+  }
+  .found .title {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 </style>

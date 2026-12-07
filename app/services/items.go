@@ -252,6 +252,22 @@ func (s *ItemService) Set(id string, exprs []string) (*Item, error) {
 	return s.item(ctx, it), nil
 }
 
+// Link adds target to an item's links field: an item ID, a DAV object's
+// ID (stored as its dav: ref) or a ref.
+func (s *ItemService) Link(id, target string) (*Item, error) {
+	ref := s.a.refOf(s.ctx(), strings.TrimSpace(target))
+	if ref == "" || ref == id {
+		return nil, &model.ValidationError{Field: "links", Msg: "an item cannot link to itself"}
+	}
+	return s.Set(id, []string{"links+=" + ref})
+}
+
+// Unlink removes ref from an item's links field. Links written in the
+// text ([[id]]) stay: remove them by editing.
+func (s *ItemService) Unlink(id, ref string) (*Item, error) {
+	return s.Set(id, []string{"links-=" + ref})
+}
+
 // Convert changes an item's type (life <type> convert); fields the new type
 // lacks are kept in extra.
 func (s *ItemService) Convert(id, to string) (*Item, error) {
@@ -272,6 +288,22 @@ func (s *ItemService) Convert(id, to string) (*Item, error) {
 	}
 	s.a.changed()
 	return s.item(ctx, it), nil
+}
+
+// Promote creates a project from an idea and links both, as
+// life idea promote does; it returns the project.
+func (s *ItemService) Promote(id string) (*Item, error) {
+	ctx := s.ctx()
+	idea, err := s.a.c.Items.Get(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	p, err := s.a.c.Items.Promote(ctx, idea)
+	if err != nil {
+		return nil, err
+	}
+	s.a.changed()
+	return s.item(ctx, p), nil
 }
 
 // Delete deletes an item (it syncs as a delete; an edit elsewhere wins).
