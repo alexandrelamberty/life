@@ -1,7 +1,7 @@
 // State shared by every screen: the route, the sync status, the settings,
 // and a counter that moves when the data changes (the screens reload on it).
 
-import { href, parseRoute, type Route } from './route'
+import { href, itemEditHref, parseRoute, type Route } from './route'
 import { CollectionService, message, type Collection, type Settings, type SyncStatus } from './api'
 import { chooseOf, type ChooseCollection } from './collections'
 import { isMobile } from './platform'
@@ -39,6 +39,8 @@ class AppState {
   moreOpen = $state(false)
   /** The hash an edit was opened from: the editor goes back to it (see itemHref). */
   editFrom = ''
+  /** The item being edited in the list and a way to insert at its cursor (the Attachments panel's Insert). */
+  editor: { id: string; insert(refs: string[]): void } | null = $state.raw(null)
 
   private timer: ReturnType<typeof setTimeout> | undefined
 
@@ -81,14 +83,16 @@ export function go(hash: string) {
 
 /**
  * openDraft opens an edit buffer (from Edit, New, EditEvent…) in the
- * editor. An edit open in another program is refused with its name.
+ * editor: an item's in the list of its type (decision 0036), an event's,
+ * task's, journal entry's or contact's on its own page. An edit open in
+ * another program is refused with its name.
  */
-export async function openDraft(p: Promise<{ id: string } | null>) {
+export async function openDraft(p: Promise<{ id: string; type?: string; kind?: string; new?: boolean } | null>) {
   try {
     const d = await p
     if (d) {
       if (!location.hash.startsWith('#/edit/')) app.editFrom = location.hash
-      go(href('edit', d.id))
+      go(draftHref(d, app.editFrom))
     }
   } catch (e) {
     if (!(e instanceof Cancelled)) app.notify(message(e), true)
@@ -136,4 +140,10 @@ export async function withCollection<T>(call: (slug: string) => Promise<T>, slug
     if (pick.makeDefault) await CollectionService.SetDefault(request.purpose, pick.collection.id)
     return call(pick.collection.slug)
   }
+}
+
+/** draftHref is where an edit buffer opens; from is the page the edit started on. */
+export function draftHref(d: { id: string; type?: string; kind?: string; new?: boolean }, from = ''): string {
+  if (!d.kind && d.type) return itemEditHref(d.type, d.id, !!d.new, from)
+  return href('edit', d.id)
 }

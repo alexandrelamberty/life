@@ -32,13 +32,32 @@ export function href(name: string, ...params: (string | undefined)[]): string {
  * items list it came from that shows this type, it keeps that list's filters.
  */
 export function itemHref(type: string, id: string, from = ''): string {
+  return listHref(type, from, { id })
+}
+
+/**
+ * itemEditHref is where an item is edited: in the list of its type, the
+ * editor in place of the item's text (decision 0036). edit names the edit
+ * buffer; an item already saved is also selected (id), so its properties
+ * stay beside the editor. Like itemHref, it keeps the filters of the list
+ * it came from.
+ */
+export function itemEditHref(type: string, draftId: string, isNew: boolean, from = ''): string {
+  return listHref(type, from, isNew ? { id: '', edit: draftId } : { id: draftId, edit: draftId })
+}
+
+/** listHref is the list of type (or the list from came from, if it shows this type) with set applied. */
+function listHref(type: string, from: string, set: Record<string, string>): string {
   const r = from ? parseRoute(from) : null
-  if (r?.name === 'items' && (!r.params[0] || r.params[0] === type)) {
-    const p = new URLSearchParams(r.query)
-    p.set('id', id)
-    return href('items', r.params[0]) + '?' + p.toString()
+  const same = r?.name === 'items' && (!r.params[0] || r.params[0] === type)
+  const p = new URLSearchParams(same ? r.query : {})
+  p.delete('edit')
+  for (const [k, v] of Object.entries(set)) {
+    if (v) p.set(k, v)
+    else p.delete(k)
   }
-  return href('items', type) + '?id=' + encodeURIComponent(id)
+  const s = p.toString()
+  return href('items', same ? r.params[0] : type) + (s ? '?' + s : '')
 }
 
 /**

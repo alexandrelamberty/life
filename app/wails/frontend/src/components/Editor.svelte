@@ -19,7 +19,7 @@
   } from '@codemirror/autocomplete'
   import { ItemService } from '../lib/api'
   import { wikiLink, wikiTrigger } from '../lib/wikilink'
-  import { placeRefs } from '../lib/attach'
+  import { placeRefs, refMime } from '../lib/attach'
 
   let {
     value,
@@ -119,6 +119,13 @@
             },
             drop: (e, v) => {
               const pos = () => v.posAtCoords({ x: e.clientX, y: e.clientY }) ?? v.state.selection.main.head
+              // An attachment dragged from the Attachments panel: its reference on a line of its own.
+              const ref = e.dataTransfer?.getData(refMime)
+              if (ref) {
+                e.preventDefault()
+                insertAt(pos(), [ref])
+                return true
+              }
               if (!files(e.dataTransfer?.files, pos)) return false
               e.preventDefault()
               return true

@@ -1086,9 +1086,16 @@ What the app offers:
   project". Every way of opening an item (links,
   search, Today, `--open /item/<id>`, saving or discarding an edit) lands here,
   in the list of its type; after an edit the list keeps its filters.
-- **Editing**: Edit opens the whole item as Life Markdown, the same text as
-  `life note edit`, with a live preview and `[[` completion by title. The text
-  is kept as you type, so a crash loses nothing (`life recover` sees it too);
+- **Editing**: Edit opens the item in its list: the editor takes the place of
+  the text, the list stays on the left and the properties, attachments and links
+  on the right (they still save at once). The editor shows the body, with `[[`
+  completion by title, and a title field above it; "Metadata" shows the YAML
+  frontmatter of the same text as `life note edit` and opens by itself when
+  saving finds an error in it. Markdown, Split (text left, rendered right) and
+  Preview switch the view; the app remembers the choice. Events, tasks, journal
+  entries and contacts open as their whole text on a page of their own. The text
+  is kept as you type, so a crash loses nothing (`life recover` sees it too), and
+  choosing another item leaves it under "Edits in progress" on Today;
   Ctrl+S saves. A change made elsewhere meanwhile is merged, as in the CLI.
   "External editor" uses `app.editor` (else `editor`) from `config.toml`. An edit
   open in the CLI is refused in the app, and the other way round.
@@ -1098,7 +1105,12 @@ What the app offers:
   journal entries and contacts take none. The item view's Attachments panel lists
   the files: click one to open it in its default program, "Save…" to copy it
   elsewhere, "Delete" to remove it, and "Attach…" to add files at the end of the
-  body. Images and PDFs show in the rendered text; clicking any attachment link
+  body. While the item is edited, "Attach…" inserts the new files' references
+  at the cursor instead, "Insert" puts a file's reference into the text at the
+  cursor ("Insert all" every file's), and dragging a file from the panel
+  onto the text puts it where you drop it; a reference removed from the text
+  leaves the file attached, so it can be inserted again. Images and PDFs show in
+  the rendered text; clicking any attachment link
   opens the file. A file attached on another device is downloaded the first
   time it is shown or opened.
 - **Tasks** (open, due today, overdue, all; by project), **Calendar** (day, week,

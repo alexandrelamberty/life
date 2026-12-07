@@ -1,8 +1,10 @@
 <script lang="ts">
   // The files attached to an item (section 13, decision 0032): open, save,
   // remove, and attach more (a reference is added at the end of the body).
+  // While the item is edited, Attach, Insert and dragging a file onto the
+  // text put references in the text being edited instead.
   import { ItemService, UI, message, type Attachment } from '../lib/api'
-  import { humanSize, MAX_ATTACHMENT, toBase64, tooLarge } from '../lib/attach'
+  import { humanSize, MAX_ATTACHMENT, refMime, toBase64, tooLarge } from '../lib/attach'
   import { app, attempt } from '../lib/state.svelte'
 
   let { itemId }: { itemId: string } = $props()
@@ -13,6 +15,16 @@
   // The phone opens no other program and has no file dialog (decision 0034):
   // it picks files with the web view's chooser and shows no Open or Save.
   let canOpen = $derived(app.settings?.platform?.open_files ?? true)
+  /** The editor of this item, when it is being edited beside this panel. */
+  let ed = $derived(app.editor?.id === itemId ? app.editor : null)
+  const notEditing = 'Edit the item to insert its files into the text'
+
+  function drag(e: DragEvent, a: Attachment) {
+    if (!e.dataTransfer) return
+    e.dataTransfer.setData(refMime, a.reference)
+    e.dataTransfer.setData('text/plain', a.reference)
+    e.dataTransfer.effectAllowed = 'copy'
+  }
 
   $effect(() => {
     void app.version
@@ -53,7 +65,13 @@
       if (picker) picker.value = ''
       const big = tooLarge(fs)
       if (big.length) throw new Error(`Larger than ${humanSize(MAX_ATTACHMENT)}, not attached: ${big.join(', ')}`)
-      for (const f of fs) await ItemService.AttachData(itemId, f.name, toBase64(new Uint8Array(await f.arrayBuffer())), true)
+      const target = ed
+      const refs: string[] = []
+      for (const f of fs) {
+        const a = await ItemService.AttachData(itemId, f.name, toBase64(new Uint8Array(await f.arrayBuffer())), !target)
+        if (a) refs.push(a.reference)
+      }
+      target?.insert(refs)
       if (fs.length) {
         app.notify(fs.length === 1 ? `Attached ${fs[0].name}` : `Attached ${fs.length} files`)
         app.changed()
@@ -62,8 +80,12 @@
 
   const add = () =>
     run('add', async () => {
-      const added = await UI.AttachFiles(itemId, true)
+      // While the item is edited, the references go to the editor's cursor,
+      // not to the end of the saved body (which the edit would then merge).
+      const target = ed
+      const added = await UI.AttachFiles(itemId, !target)
       if (added?.length) {
+        target?.insert(added.map((a) => a.reference))
         app.notify(added.length === 1 ? `Attached ${added[0].filename}` : `Attached ${added.length} files`)
         app.changed()
       }
@@ -73,7 +95,17 @@
 <section>
   <div class="head">
     <h3>Attachments</h3>
-    <button class="small" onclick={() => (app.mobile ? picker?.click() : add())} disabled={busy === 'add'} title="Attach files and add them to the text">
+    {#if !app.mobile && list.length > 1}
+      <button
+        class="small"
+        onclick={() => ed?.insert(list.map((a) => a.reference))}
+        disabled={!ed}
+        title={ed ? 'Insert every file into the text at the cursor' : notEditing}
+      >
+        Insert all
+      </button>
+    {/if}
+    <button class="small" onclick={() => (app.mobile ? picker?.click() : add())} disabled={busy === 'add'} title={ed ? 'Attach files and insert them at the cursor' : 'Attach files and add them to the text'}>
       {busy === 'add' ? 'Attaching…' : 'Attach…'}
     </button>
   </div>
@@ -83,7 +115,7 @@
   {:else}
     <ul>
       {#each list as a (a.id)}
-        <li>
+        <li draggable={!!ed} ondragstart={(e) => drag(e, a)} title={ed ? 'Drag onto the text to insert it there' : undefined}>
           {#if canOpen}
             <button class="link name" onclick={() => open(a)} disabled={busy === a.id} title="Open in its default program">
               {a.filename}
@@ -97,6 +129,11 @@
           <span class="actions">
             {#if canOpen}<button class="link" onclick={() => save(a)} disabled={busy === a.id}>Save…</button>{/if}
             <button class="link danger" onclick={() => remove(a)} disabled={busy === a.id}>Delete</button>
+            {#if !app.mobile}
+              <button class="link" onclick={() => ed?.insert([a.reference])} disabled={!ed} title={ed ? 'Insert into the text at the cursor' : notEditing}>
+                Insert
+              </button>
+            {/if}
           </span>
         </li>
       {/each}
@@ -108,7 +145,13 @@
   .head {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    gap: 0.4rem;
+  }
+  .head h3 {
+    margin-right: auto;
+  }
+  li[draggable='true'] {
+    cursor: grab;
   }
   h3 {
     font-size: 0.8rem;

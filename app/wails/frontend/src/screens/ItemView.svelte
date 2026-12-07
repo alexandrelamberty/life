@@ -1,7 +1,10 @@
 <script lang="ts">
   // An item: its rendered text, with properties, attachments and links in a
-  // column beside it, or in a "Details" sheet on the phone.
+  // column beside it, or in a "Details" sheet on the phone. While it is
+  // edited (edit names the buffer), the editor takes the text's place and
+  // the column stays (decision 0036).
   import Attachments from '../components/Attachments.svelte'
+  import Edit from './Edit.svelte'
   import Links from '../components/Links.svelte'
   import Markdown from '../components/Markdown.svelte'
   import Properties from '../components/Properties.svelte'
@@ -10,7 +13,7 @@
   import { href, itemHref } from '../lib/route'
   import { app, attempt, go, openDraft } from '../lib/state.svelte'
 
-  let { id }: { id: string } = $props()
+  let { id, edit = '' }: { id: string; edit?: string } = $props()
 
   let item: Item | null = $state(null)
   let html = $state('')
@@ -71,6 +74,9 @@
   <div class="screen"><p class="error">{error}</p></div>
 {:else if item}
   <div class="view">
+    {#if edit}
+      {#key edit}<Edit id={edit} embedded />{/key}
+    {:else}
     <article class="screen">
       <div class="toolbar">
         <Properties {item} onchange={(it) => (item = it)} placement="top" />
@@ -103,6 +109,7 @@
       </div>
       {#if html.trim()}<Markdown {html} />{:else}<p class="muted">No text.</p>{/if}
     </article>
+    {/if}
     {#if !app.mobile}
       <aside>
         <Properties {item} onchange={(it) => (item = it)} />

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { href, itemHref, parseRoute, routeFor } from './route'
+import { href, itemEditHref, itemHref, parseRoute, routeFor } from './route'
 
 describe('parseRoute', () => {
   it.each([
@@ -46,7 +46,21 @@ describe('itemHref', () => {
     ['all items keeps filters', '#/items?notebook=work', '#/items?notebook=work&id=X'],
     ['other type', '#/items/memo?tag=go', '#/items/note?id=X'],
     ['other screen', '#/today', '#/items/note?id=X'],
+    ['leaves an edit', '#/items/note?tag=go&id=X&edit=X', '#/items/note?tag=go&id=X'],
   ])('%s', (_, from, want) => {
     expect(itemHref('note', 'X', from)).toBe(want)
+  })
+})
+
+describe('itemEditHref', () => {
+  it.each([
+    ['saved item, no list', false, '', '#/items/note?id=X&edit=X'],
+    ['saved item keeps filters', false, '#/items/note?tag=go&id=Y', '#/items/note?tag=go&id=X&edit=X'],
+    ['new item: nothing selected', true, '#/items/note?tag=go&id=Y', '#/items/note?tag=go&edit=X'],
+    ['new item, no list', true, '#/today', '#/items/note?edit=X'],
+    ['all items keeps the list', false, '#/items?notebook=work', '#/items?notebook=work&id=X&edit=X'],
+    ['other type', false, '#/items/memo?tag=go', '#/items/note?id=X&edit=X'],
+  ])('%s', (_, isNew, from, want) => {
+    expect(itemEditHref('note', 'X', isNew, from)).toBe(want)
   })
 })

@@ -12,7 +12,7 @@
   } from '../lib/api'
   import { addDays, isoDate, timeOf } from '../lib/dates'
   import { href, itemHref } from '../lib/route'
-  import { app, attempt, go, openDraft, withCollection } from '../lib/state.svelte'
+  import { app, attempt, draftHref, go, openDraft, withCollection } from '../lib/state.svelte'
 
   let agenda: Occurrence[] = $state([])
   let tasks: Task[] = $state([])
@@ -72,7 +72,7 @@
             {#if p.in_use}
               <span class="entry muted">{draftLabel(p)} — open in {p.in_use.program} (pid {p.in_use.pid})</span>
             {:else}
-              <a href={href('edit', p.id)}>{draftLabel(p)} <span class="muted">· {p.changed ? 'unsaved text' : 'unchanged'}</span></a>
+              <a href={draftHref(p)}>{draftLabel(p)} <span class="muted">· {p.changed ? 'unsaved text' : 'unchanged'}</span></a>
             {/if}
           </li>
         {/each}

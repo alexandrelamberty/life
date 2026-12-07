@@ -1,7 +1,9 @@
 <script lang="ts">
-  // A list of items with a preview of the selected one (split view). On the
-  // phone, the list, or the selected item full screen with a way back.
+  // A list of items with a preview of the selected one (split view), or its
+  // editor (?edit=<buffer>, decision 0036). On the phone, the list, or the
+  // selected item full screen with a way back.
   import ChevronLeft from '@lucide/svelte/icons/chevron-left'
+  import Edit from './Edit.svelte'
   import ItemView from './ItemView.svelte'
   import { ItemService, message, type Collection, type ItemSummary, type Tag } from '../lib/api'
   import { href } from '../lib/route'
@@ -16,6 +18,7 @@
 
   let q = $derived(app.route.query)
   let selected = $derived(q.id ?? '')
+  let editing = $derived(q.edit ?? '')
 
   // The filters, one by one, so that selecting an item (q.id) does not load the list again.
   let tag = $derived(q.tag ?? '')
@@ -43,6 +46,7 @@
     if (value) p.set(key, value)
     else p.delete(key)
     if (key !== 'id') p.delete('id')
+    p.delete('edit') // another item or another list leaves the editor; its text is kept
     const s = p.toString()
     return href('items', type || undefined) + (s ? '?' + s : '')
   }
@@ -58,7 +62,7 @@
   const titles: Record<string, string> = { memo: 'Memos', note: 'Notes', project: 'Projects', idea: 'Ideas', article: 'Articles' }
 </script>
 
-<div class="split" class:open={!!selected}>
+<div class="split" class:open={!!selected || !!editing}>
   <section class="pane">
     <div class="toolbar">
       <h1>{titles[type] ?? 'Items'}</h1>
@@ -106,11 +110,16 @@
     </ul>
   </section>
   <section class="detail">
-    {#if selected}
+    {#if selected || editing}
       {#if app.mobile}
         <a class="back" href={withQuery('id', '')}><ChevronLeft size={20} />{titles[type] ?? 'Items'}</a>
       {/if}
-      {#key selected}<ItemView id={selected} />{/key}
+      {#if selected}
+        {#key selected}<ItemView id={selected} edit={editing} />{/key}
+      {:else}
+        <!-- a new item: nothing saved yet, so no properties beside it -->
+        {#key editing}<Edit id={editing} embedded />{/key}
+      {/if}
     {:else}
       <p class="empty">Select an item.</p>
     {/if}

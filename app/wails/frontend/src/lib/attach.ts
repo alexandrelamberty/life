@@ -15,6 +15,9 @@ export interface Insertion {
  * newline is added before when pos is not at the start of a line, and after
  * when it is not at the end of one. The cursor ends after the last reference.
  */
+/** refMime carries an attachment's reference dragged from the Attachments panel to the editor. */
+export const refMime = 'application/x-life-ref'
+
 export function placeRefs(doc: string, pos: number, refs: string[]): Insertion {
   const before = pos > 0 && doc[pos - 1] !== '\n' ? '\n' : ''
   const after = pos < doc.length && doc[pos] !== '\n' ? '\n' : ''
