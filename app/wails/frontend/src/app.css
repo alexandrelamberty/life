@@ -217,6 +217,13 @@ label > textarea {
   flex: 1;
 }
 
+/* Wide screens (1920×1080): forms and content take the full width. */
+@media (min-width: 1600px) {
+  .form {
+    max-width: none;
+  }
+}
+
 /* Rendered Markdown (core/render). */
 .markdown {
   overflow-wrap: anywhere;

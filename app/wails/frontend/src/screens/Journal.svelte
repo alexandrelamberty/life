@@ -79,8 +79,15 @@
 <style>
   .split {
     display: grid;
-    grid-template-columns: 18rem 1fr;
+    grid-template-columns: 22rem 1fr;
     height: 100%;
+  }
+
+  /* Wide screens (1920×1080): a wider list. */
+  @media (min-width: 1600px) {
+    .split {
+      grid-template-columns: 28rem 1fr;
+    }
   }
   nav {
     border-right: 1px solid var(--border);
@@ -103,6 +110,13 @@
   }
   article {
     max-width: 52rem;
+  }
+
+  /* Wide screens (1920×1080): the content takes the full width. */
+  @media (min-width: 1600px) {
+    article {
+      max-width: none;
+    }
   }
   .toolbar a {
     font-size: 1.4rem;

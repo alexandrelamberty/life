@@ -199,8 +199,15 @@
 <style>
   .split {
     display: grid;
-    grid-template-columns: 20rem 1fr;
+    grid-template-columns: 24rem 1fr;
     height: 100%;
+  }
+
+  /* Wide screens (1920×1080): a wider list. */
+  @media (min-width: 1600px) {
+    .split {
+      grid-template-columns: 28rem 1fr;
+    }
   }
   nav {
     border-right: 1px solid var(--border);

@@ -201,6 +201,13 @@
   .screen > :global(*) {
     max-width: 44rem;
   }
+
+  /* Wide screens (1920×1080): the content takes the full width. */
+  @media (min-width: 1600px) {
+    .screen > :global(*) {
+      max-width: none;
+    }
+  }
   h2 {
     margin-top: 0;
   }

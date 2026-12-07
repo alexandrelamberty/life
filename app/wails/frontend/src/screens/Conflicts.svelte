@@ -114,6 +114,13 @@
     margin-bottom: 2rem;
     max-width: 56rem;
   }
+
+  /* Wide screens (1920×1080): the content takes the full width. */
+  @media (min-width: 1600px) {
+    section {
+      max-width: none;
+    }
+  }
   .card {
     border: 1px solid var(--border);
     border-radius: var(--radius);

@@ -266,6 +266,13 @@
     margin-bottom: 1.75rem;
     max-width: 48rem;
   }
+
+  /* Wide screens (1920×1080): the content takes the full width. */
+  @media (min-width: 1600px) {
+    section {
+      max-width: none;
+    }
+  }
   h2 {
     font-size: 1rem;
     margin: 0 0 0.5rem;

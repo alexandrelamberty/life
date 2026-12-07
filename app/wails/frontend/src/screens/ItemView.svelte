@@ -144,6 +144,16 @@
   article {
     max-width: 52rem;
   }
+
+  /* Wide screens (1920×1080): the text takes the full width, the properties pane grows. */
+  @media (min-width: 1600px) {
+    .view {
+      grid-template-columns: 1fr 22rem;
+    }
+    article {
+      max-width: none;
+    }
+  }
   :global(html.mobile) .view {
     grid-template-columns: 1fr;
   }

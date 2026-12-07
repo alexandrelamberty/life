@@ -182,4 +182,11 @@
     margin: 1.5rem 0;
     max-width: 40rem;
   }
+
+  /* Wide screens (1920×1080): the content takes the full width. */
+  @media (min-width: 1600px) {
+    hr {
+      max-width: none;
+    }
+  }
 </style>

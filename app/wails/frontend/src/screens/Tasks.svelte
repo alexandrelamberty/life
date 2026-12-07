@@ -232,6 +232,13 @@
   .split.with-detail {
     grid-template-columns: 1fr minmax(20rem, 28rem);
   }
+
+  /* Wide screens (1920×1080): a wider detail pane. */
+  @media (min-width: 1600px) {
+    .split.with-detail {
+      grid-template-columns: 1fr minmax(28rem, 36rem);
+    }
+  }
   aside {
     border-left: 1px solid var(--border);
     background: var(--bg-alt);
