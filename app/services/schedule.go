@@ -25,11 +25,18 @@ const (
 
 // planner decides when the next sync is due. It is pure: the caller passes
 // the time, so tests drive it with a fake clock.
+//
+// On a phone the app is paused when it leaves the screen (decision 0034):
+// then only local changes are synced, at once, because Android may end the
+// process at any time; periodic syncs and retries wait for resume, which
+// syncs at once. While paused, the background job syncs.
 type planner struct {
 	s        Schedule
 	changeAt time.Time // trailing debounce after the last change; zero = none
 	tickAt   time.Time // next periodic (or retry) sync; zero = none
 	running  bool
+	paused   bool
+	failed   bool // the last sync failed (network or server)
 }
 
 func newPlanner(s Schedule) *planner { return &planner{s: s} }
@@ -38,10 +45,43 @@ func newPlanner(s Schedule) *planner { return &planner{s: s} }
 func (p *planner) start(now time.Time) { p.tickAt = now }
 
 // change records a local change: sync once changes stop for Debounce.
-func (p *planner) change(now time.Time) { p.changeAt = now.Add(p.s.Debounce) }
+// While paused nobody is typing, so it syncs at once.
+func (p *planner) change(now time.Time) {
+	if p.paused {
+		p.changeAt = now
+		return
+	}
+	p.changeAt = now.Add(p.s.Debounce)
+}
+
+// pause: the app left the screen. A change waiting for its debounce is
+// synced now; nothing else is planned until resume.
+func (p *planner) pause(now time.Time) {
+	p.paused = true
+	if !p.changeAt.IsZero() {
+		p.changeAt = now
+	}
+}
+
+// resume: the app is back on the screen; sync now.
+func (p *planner) resume(now time.Time) {
+	p.paused = false
+	p.tickAt = now
+}
+
+// network: the device's network changed. After a failed sync, try again
+// now instead of waiting for the next period.
+func (p *planner) network(now time.Time) {
+	if p.failed && !p.paused {
+		p.tickAt = now
+	}
+}
 
 // next is when the next sync is due; zero when none is planned.
 func (p *planner) next() time.Time {
+	if p.paused {
+		return p.changeAt
+	}
 	switch {
 	case p.changeAt.IsZero():
 		return p.tickAt
@@ -66,6 +106,7 @@ func (p *planner) begin() {
 // done records how a sync ended and plans the next periodic one.
 func (p *planner) done(now time.Time, o Outcome) {
 	p.running = false
+	p.failed = o == OutcomeFailed
 	switch o {
 	case OutcomeLocked:
 		p.tickAt = now.Add(p.s.Retry)

@@ -527,7 +527,7 @@ Only one process syncs a database at a time: an OS file lock on `<database>.lock
 | --- | --- |
 | CLI | After every command that wrote something, with a 2-second deadline and silent on failure (config `sync.auto`, decision 0018), and on `life sync` |
 | Desktop | On start, after local changes (debounced 3 s), every 5 minutes |
-| Mobile | On launch and resume, after local changes, and in OS background tasks when allowed |
+| Mobile | On launch and resume, after local changes (debounced 3 s; at once when the app is off the screen), every 5 minutes while on the screen, after a network change that follows a failed sync, and every 15 minutes in a WorkManager job (decision 0034) |
 | Server push hint (later) | Optional SSE `GET /api/v1/sync/events` that sends "new rev available" |
 
 Sync failures never block local work: the outbox simply grows until the next success.
@@ -813,7 +813,7 @@ One Wails v3 project (`app/wails`) builds the desktop app (Linux first; macOS an
 | `SearchService` | `Query(text)` (the query syntax of section 13) |
 | `SyncService` | `Status()`, `SyncNow(full)`, events `sync:started`, `sync:finished`, `sync:conflict`, `data:changed` |
 | `ConflictService` | `List(all)`, `Resolve(id)` |
-| `SettingsService` | `Get` (server, device, editor, config file), `Pair(url, code, name)`, `Unpair`, `SetPrefs` (theme) |
+| `SettingsService` | `Get` (server, device, editor, config file, and the platform: what works on this device, decision 0034), `Pair(url, code, name)`, `Unpair`, `SetPrefs` (theme) |
 
 Saving a form changes only the fields it changed: DAV objects through `davdoc` (only touched properties are rewritten, D2), items through the `set` rules. `data:changed` fires after every write, by the app or by another process on the same database.
 

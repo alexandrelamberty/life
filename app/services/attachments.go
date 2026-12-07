@@ -126,6 +126,9 @@ func (s *ItemService) RemoveAttachment(attID string) error {
 // OpenAttachment opens the file in its default program, downloading it
 // first when needed.
 func (s *ItemService) OpenAttachment(attID string) error {
+	if !s.a.opts.Platform.OpenFiles {
+		return ErrNotOnPlatform
+	}
 	ctx, cancel := context.WithTimeout(s.ctx(), fetchTimeout)
 	defer cancel()
 	m, path, err := s.a.attachmentFile(ctx, attID)
@@ -191,6 +194,9 @@ func (a *App) attachmentFile(ctx context.Context, attID string) (*model.Attachme
 }
 
 func (a *App) openFile(path string) error {
+	if !a.opts.Platform.OpenFiles {
+		return ErrNotOnPlatform
+	}
 	if a.opts.OpenFile != nil {
 		return a.opts.OpenFile(path)
 	}

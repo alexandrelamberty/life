@@ -30,11 +30,13 @@ type SyncService struct {
 	p     *planner
 	last  *SyncResult
 	state string
-	poke  chan struct{}
+	poke  chan struct{} // a write by this app: check the database now
+	wake  chan struct{} // the plan changed (pause, resume, network)
 }
 
 func newSyncService(a *App) *SyncService {
-	return &SyncService{a: a, p: newPlanner(a.opts.Schedule), state: StateIdle, poke: make(chan struct{}, 1)}
+	return &SyncService{a: a, p: newPlanner(a.opts.Schedule), state: StateIdle, poke: make(chan struct{}, 1),
+		wake: make(chan struct{}, 1)}
 }
 
 // SyncResult is the outcome of one sync.
@@ -84,6 +86,34 @@ func (s *SyncService) SyncNow(full bool) (*SyncResult, error) {
 		return res, errors.New(res.Error)
 	}
 	return res, nil
+}
+
+// foreground records that the app came back to the screen (true) or left
+// it (false), and wakes the loop so it plans again.
+func (s *SyncService) foreground(on bool) {
+	s.mu.Lock()
+	if on {
+		s.p.resume(s.a.opts.Now())
+	} else {
+		s.p.pause(s.a.opts.Now())
+	}
+	s.mu.Unlock()
+	s.wakeLoop()
+}
+
+// network records a change of the device's network.
+func (s *SyncService) network() {
+	s.mu.Lock()
+	s.p.network(s.a.opts.Now())
+	s.mu.Unlock()
+	s.wakeLoop()
+}
+
+func (s *SyncService) wakeLoop() {
+	select {
+	case s.wake <- struct{}{}:
+	default:
+	}
 }
 
 // localChange is called after a write by a service.
@@ -177,6 +207,7 @@ func (s *SyncService) run(ctx context.Context, w *client.Watcher) {
 		s.mu.Lock()
 		due := s.p.due(s.a.opts.Now())
 		next := s.p.next()
+		paused := s.p.paused
 		s.mu.Unlock()
 		if due {
 			s.syncOnce(ctx, false)
@@ -190,13 +221,24 @@ func (s *SyncService) run(ctx context.Context, w *client.Watcher) {
 			wait = max(next.Sub(s.a.opts.Now()), 0)
 		}
 		timer.Reset(wait)
+		// While paused (a phone app off the screen) the database is not
+		// polled: nobody else writes it but the background job, whose
+		// changes show on resume (wake checks once).
+		var polls <-chan time.Time
+		if !paused {
+			polls = poll.C
+		}
 		select {
 		case <-ctx.Done():
 			return
 		case <-timer.C:
-		case <-poll.C:
+		case <-polls:
 			check()
 		case <-s.poke:
+			check()
+		case <-s.wake:
+			// Pausing right after a write: the outbox may have grown before
+			// the poke was handled; look now so the change syncs at once.
 			check()
 		}
 	}

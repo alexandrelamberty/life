@@ -475,6 +475,33 @@ export interface Occurrence {
 }
 
 /**
+ * Platform is what the app can do on this device. Settings returns it, so
+ * the frontend shows only what works here (decision 0034).
+ */
+export interface Platform {
+    /**
+     * desktop, android
+     */
+    "name": string;
+
+    /**
+     * touch layout: tabs, sheets, the plain editor
+     */
+    "mobile": boolean;
+
+    /**
+     * ExternalEditor: "Edit in $EDITOR" (OpenExternal).
+     */
+    "external_editor": boolean;
+
+    /**
+     * OpenFiles: attachments open in another program (OpenAttachment).
+     * Android needs a FileProvider for that: later.
+     */
+    "open_files": boolean;
+}
+
+/**
  * Prefs are the app's own preferences, kept in desktop.json in the state
  * directory (not config.toml, which the app does not write).
  */
@@ -531,6 +558,11 @@ export interface Settings {
     "config_file": string;
     "database": string;
     "prefs": Prefs;
+
+    /**
+     * Platform: what works on this device (decision 0034).
+     */
+    "platform": Platform;
 }
 
 /**

@@ -1,6 +1,7 @@
 package services
 
 import (
+	"net/http"
 	"slices"
 	"testing"
 	"time"
@@ -212,4 +213,100 @@ func TestAppEditorSetting(t *testing.T) {
 
 func setField(it *model.Item, expr string) (items.SetResult, error) {
 	return items.Apply(it, []string{expr})
+}
+
+// The phone (decision 0034): leaving the screen stops polling and periodic
+// syncs but sends a change at once; coming back syncs at once.
+func TestForegroundLifecycle(t *testing.T) {
+	srv := newServer(t)
+	e := newEnv(t)
+	// Debounce and period an hour: every sync below comes from the lifecycle.
+	slow := Schedule{Debounce: time.Hour, Every: time.Hour, Retry: time.Hour}
+	a, rec := newApp(t, e, func(o *Options) {
+		srv.withServer(o)
+		o.Schedule, o.Poll, o.Now, o.Platform = slow, 10*time.Millisecond, time.Now, AndroidPlatform
+	})
+	must[*SyncResult](t)(a.Settings.Pair(srv.srv.URL, srv.code(t), "phone"))
+	if err := a.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the sync on start", func() bool { return rec.count(EventSyncFinished) >= 1 })
+	onServer := func(id string) func() bool {
+		return func() bool { _, err := srv.db.Item(ctx, id); return err == nil }
+	}
+
+	// Written, then the app leaves the screen at once: synced without the
+	// hour of debounce.
+	memo := must[*Item](t)(a.Items.Create(NewItem{Type: "memo", Title: "just before leaving"}))
+	a.Foreground(false)
+	waitFor(t, "the change synced on pause", onServer(memo.ID))
+
+	// Paused: another writer (the background job) is not noticed and
+	// nothing syncs.
+	waitFor(t, "the sync to finish", func() bool { st, _ := a.Sync.Status(); return st.State == StateIdle })
+	rec.reset()
+	other := e.cli(t)
+	it, _ := other.Items.NewItem(model.TypeMemo)
+	it.Body = "written while paused"
+	if err := other.Items.Save(ctx, it, ""); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(200 * time.Millisecond) // 20 polls if it were polling
+	if n := rec.count(EventDataChanged) + rec.count(EventSyncStarted); n != 0 {
+		t.Fatalf("paused app reacted: %v", rec.names())
+	}
+	if onServer(it.ID)() {
+		t.Fatal("synced while paused")
+	}
+
+	// Back on the screen: sync at once, and the screens refresh.
+	a.Foreground(true)
+	waitFor(t, "the sync on resume", onServer(it.ID))
+	waitFor(t, "data:changed", func() bool { return rec.count(EventDataChanged) >= 1 })
+}
+
+// After a failed sync, a network change tries again at once.
+func TestNetworkChangedRetries(t *testing.T) {
+	srv := newServer(t)
+	slow := Schedule{Debounce: time.Hour, Every: time.Hour, Retry: time.Hour}
+	a, rec := newApp(t, newEnv(t), func(o *Options) {
+		srv.withServer(o)
+		o.Schedule, o.Poll, o.Now = slow, 10*time.Millisecond, time.Now
+	})
+	must[*SyncResult](t)(a.Settings.Pair(srv.srv.URL, srv.code(t), "phone"))
+	srv.srv.Config.Handler = failing{} // the network is gone
+	if err := a.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "a failed sync", func() bool { st, _ := a.Sync.Status(); return st.State == StateError })
+	rec.reset()
+	a.NetworkChanged()
+	waitFor(t, "a new attempt", func() bool { return rec.count(EventSyncStarted) >= 1 })
+}
+
+type failing struct{}
+
+func (failing) ServeHTTP(w http.ResponseWriter, _ *http.Request) {
+	http.Error(w, `{"error":"down"}`, http.StatusServiceUnavailable)
+}
+
+func TestSetZone(t *testing.T) {
+	e := newEnv(t)
+	e.writeConfig(t, "") // no timezone in config.toml: the device's zone
+	a, rec := newApp(t, e, func(o *Options) { o.Zone = "Europe/Brussels" })
+	if a.loc().String() != "Europe/Brussels" {
+		t.Fatalf("zone %s", a.loc())
+	}
+	if err := a.SetZone("Asia/Tokyo"); err != nil {
+		t.Fatal(err)
+	}
+	if a.loc().String() != "Asia/Tokyo" || rec.count(EventDataChanged) != 1 {
+		t.Fatalf("zone %s, events %v", a.loc(), rec.names())
+	}
+	if err := a.SetZone("Asia/Tokyo"); err != nil || rec.count(EventDataChanged) != 1 {
+		t.Fatalf("same zone again: %v, events %v", err, rec.names())
+	}
+	if s := must[*Settings](t)(a.Settings.Get()); s.Timezone != "Asia/Tokyo" {
+		t.Errorf("settings show %q", s.Timezone)
+	}
 }

@@ -502,6 +502,9 @@ func (s *ItemService) New(t, notebook string) (*editflow.Draft, error) {
 // OpenExternal edits an item in the external editor (app.editor) and waits
 // for it to close.
 func (s *ItemService) OpenExternal(id string) (*SubmitResult, error) {
+	if !s.a.opts.Platform.ExternalEditor {
+		return nil, ErrNotOnPlatform
+	}
 	it, err := s.a.c.Items.Get(s.ctx(), id)
 	if err != nil {
 		return nil, err

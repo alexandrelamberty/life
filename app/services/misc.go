@@ -89,6 +89,8 @@ type Settings struct {
 	ConfigFile string `json:"config_file"`
 	Database   string `json:"database"`
 	Prefs      Prefs  `json:"prefs"`
+	// Platform: what works on this device (decision 0034).
+	Platform Platform `json:"platform"`
 }
 
 // Prefs are the app's own preferences, kept in desktop.json in the state
@@ -102,7 +104,8 @@ func (s *SettingsService) Get() (*Settings, error) {
 	ctx := context.Background()
 	cfg := s.a.c.Cfg
 	out := &Settings{ServerURL: cfg.Config.ServerURL, Editor: cfg.AppEditor, Timezone: s.a.c.Dav.ZoneName(),
-		WeekStart: cfg.Config.WeekStart, DateFormat: cfg.Config.DateFormat, ConfigFile: cfg.File, Database: cfg.DBPath}
+		WeekStart: cfg.Config.WeekStart, DateFormat: cfg.Config.DateFormat, ConfigFile: cfg.File, Database: cfg.DBPath,
+		Platform: s.a.opts.Platform}
 	db := s.a.c.DB
 	for k, p := range map[string]*string{store.StateServerURL: &out.Server, store.StateDeviceID: &out.DeviceID,
 		store.StateDeviceName: &out.DeviceName} {

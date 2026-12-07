@@ -46,6 +46,7 @@ export type {
     LinkedObject,
     NewItem,
     Occurrence,
+    Platform,
     Prefs,
     Rendered,
     SearchResult,

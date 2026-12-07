@@ -70,6 +70,22 @@ Notes from the run:
   `time.Local`, as before.
 - CI and `task cross` vet and link every package for `android/arm64`.
 
+## Changes in `app/services` (phase C)
+
+- The sync planner knows when the app is off the screen: `App.Foreground`
+  (the activity's resume and pause) and `App.NetworkChanged`. Paused, the
+  app does not poll the database and plans no periodic sync or retry, but a
+  local change syncs at once instead of after the 3-second debounce, since
+  Android may end the process. Resume syncs at once. A network change after
+  a failed sync tries again at once.
+- `SecureTokens` keeps device tokens in the Wails secure storage under
+  `life-token:<server URL>`; the background job reads them by that prefix.
+- `Platform` (in `Settings.Get`) says what works on the device: the Android
+  app has no external editor and opens no attachment in another program
+  (`ErrNotOnPlatform`), and uses the touch layout.
+- `ParseZone` reads the output of `getprop persist.sys.timezone`;
+  `App.SetZone` switches the zone and refreshes the screens.
+
 ## Why
 
 The job and the open app share one database and one lock file, as the CLI

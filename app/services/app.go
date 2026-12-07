@@ -56,6 +56,11 @@ type Options struct {
 	// OpenFile opens a file in its default program (attachments); nil =
 	// xdg-open, open or the Windows shell.
 	OpenFile func(path string) error
+	// Zone is the device's time zone when Go cannot find it (Android,
+	// decision 0034); "" = the system's.
+	Zone string
+	// Platform says what the app can do here; zero = DesktopPlatform.
+	Platform Platform
 }
 
 // App owns the client and every service.
@@ -102,6 +107,9 @@ func New(ctx context.Context, o Options) (*App, error) {
 	if o.Poll == 0 {
 		o.Poll = time.Second
 	}
+	if o.Platform == (Platform{}) {
+		o.Platform = DesktopPlatform
+	}
 	if o.Schedule == (Schedule{}) {
 		o.Schedule = DefaultSchedule
 	}
@@ -109,6 +117,7 @@ func New(ctx context.Context, o Options) (*App, error) {
 		Program: o.Program,
 		Now:     func() model.Timestamp { return model.Timestamp{Time: o.Now().UTC()} },
 		Stdin:   nil, Stdout: os.Stderr, Stderr: os.Stderr,
+		Zone: o.Zone,
 	})
 	if err != nil {
 		return nil, err
@@ -169,6 +178,27 @@ func (a *App) Close() error {
 		w.Close()
 	}
 	return a.c.Close()
+}
+
+// Foreground tells the app it came back to the screen (true) or left it
+// (false). The Android program calls it on the activity's resume and pause:
+// resume syncs at once; while paused only a waiting change is synced and
+// the database is not polled (decision 0034).
+func (a *App) Foreground(on bool) { a.Sync.foreground(on) }
+
+// NetworkChanged tells the app the device's network changed: after a failed
+// sync, it tries again at once.
+func (a *App) NetworkChanged() { a.Sync.network() }
+
+// SetZone changes the time zone to the device's new one (a phone that
+// travels) unless config.toml names the zone. When it changes, the screens
+// refresh.
+func (a *App) SetZone(name string) error {
+	changed, err := a.c.SetZone(name)
+	if changed {
+		a.emit.Emit(EventDataChanged, nil)
+	}
+	return err
 }
 
 // changed is called after every write through a service: the frontend
