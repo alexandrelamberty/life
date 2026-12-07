@@ -99,6 +99,13 @@ func TestEveryEnvBindingApplies(t *testing.T) {
 			t.Fatalf("%s: %v", name, err)
 		}
 	}
+	if len(c.TrustedProxies) != 1 {
+		t.Fatalf("trusted proxies: %v", c.TrustedProxies)
+	}
+	if err := applyEnv(&c, env(map[string]string{"LIFED_TRUSTED_PROXIES": "192.168.1.55,10.0.0.0/8"})); err != nil ||
+		len(c.TrustedProxies) != 2 || c.TrustedProxies[1] != "10.0.0.0/8" {
+		t.Fatalf("trusted proxies list: %v %v", c.TrustedProxies, err)
+	}
 	if c.Listen != "x" || c.TLS.KeyFile != "x" || c.LogLevel != "x" || c.Retention.TombstoneDays != 7 || c.Limits.BlobBytes != 7 {
 		t.Fatalf("not all bindings applied: %+v", c)
 	}
@@ -141,6 +148,8 @@ func TestValidate(t *testing.T) {
 		{"metrics bad", func(c *Config) { c.MetricsListen = "9090" }, "metrics_listen"},
 		{"metrics ok", func(c *Config) { c.MetricsListen = "127.0.0.1:9090" }, ""},
 		{"log level", func(c *Config) { c.LogLevel = "verbose" }, "log_level"},
+		{"trusted proxies", func(c *Config) { c.TrustedProxies = []string{"192.168.1.55", "fd00::/8"} }, ""},
+		{"trusted proxy by name", func(c *Config) { c.TrustedProxies = []string{"proxy.lan"} }, "trusted_proxies"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

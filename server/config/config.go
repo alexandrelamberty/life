@@ -17,6 +17,7 @@ import (
 	"github.com/pelletier/go-toml/v2"
 
 	"life/core/model"
+	"life/server/auth"
 )
 
 // DefaultFile is where lifed looks when --config is not given.
@@ -49,6 +50,10 @@ type Config struct {
 	Limits        Limits    `toml:"limits"`
 	MetricsListen string    `toml:"metrics_listen"` // "" = no /metrics
 	LogLevel      string    `toml:"log_level"`      // debug, info, warn, error
+	// TrustedProxies are the reverse proxies (addresses or networks) whose
+	// X-Forwarded-For lifed believes, to see each client's own address
+	// behind them (the limiter of failed logins, the request log).
+	TrustedProxies []string `toml:"trusted_proxies"`
 	// DavTraceDir, when set, receives one file per /dav request and its
 	// response, without credentials: for debugging a DAV client and
 	// recording test fixtures. Off by default; it stores calendar data.
@@ -145,6 +150,7 @@ func envBindings(c *Config) map[string]any {
 		"LIFED_METRICS_LISTEN":           &c.MetricsListen,
 		"LIFED_LOG_LEVEL":                &c.LogLevel,
 		"LIFED_DAV_TRACE_DIR":            &c.DavTraceDir,
+		"LIFED_TRUSTED_PROXIES":          &c.TrustedProxies, // comma-separated
 	}
 }
 
@@ -169,6 +175,8 @@ func applyEnv(c *Config, getenv func(string) string) error {
 				return fmt.Errorf("config: %s=%q: not an integer", name, v)
 			}
 			*f = n
+		case *[]string:
+			*f = strings.Split(v, ",")
 		}
 	}
 	return nil
@@ -224,6 +232,9 @@ func (c *Config) Validate() error {
 		if c.MetricsListen == c.Listen {
 			return invalid("metrics_listen", "must differ from listen")
 		}
+	}
+	if _, err := auth.ParseTrustedProxies(c.TrustedProxies); err != nil {
+		return invalid("trusted_proxies", "%v", err)
 	}
 	switch strings.ToLower(c.LogLevel) {
 	case "debug", "info", "warn", "error":

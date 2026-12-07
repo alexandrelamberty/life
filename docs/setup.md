@@ -87,7 +87,8 @@ openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes \
 ```
 
 ```toml
-listen = "0.0.0.0:8443"
+listen          = "0.0.0.0:8443"
+trusted_proxies = ["<proxy-ip>"]   # see below
 
 [tls]
 mode      = "files"
@@ -118,10 +119,16 @@ http:
 ```
 
 Give the route no login middleware (forward-auth and the like): DAV clients
-cannot log in through a web page. Behind a proxy, `lifed` sees every request
-coming from the proxy's address, so the limit of 10 failed logins a minute
-applies to all clients together (*later*: reading the client address from the
-proxy).
+cannot log in through a web page.
+
+Behind a proxy, every request reaches `lifed` from the proxy's address. Name
+the proxy in `trusted_proxies` so `lifed` reads each client's own address
+from the `X-Forwarded-For` header the proxy adds (Traefik, Caddy and nginx
+with `proxy_add_x_forwarded_for` all do). Without it, the limit of 10 failed
+logins a minute counts all clients together: one device with a revoked token
+or a wrong DAV password locks every other one out for a minute (HTTP 429), and
+the request log shows only the proxy. `lifed` believes the header only from
+the addresses listed, since any client can send one.
 
 ### Create the database
 

@@ -172,6 +172,7 @@ data_dir       = "/var/lib/lifed"
 metrics_listen = ""            # e.g. "127.0.0.1:9090"; empty = off
 log_level      = "info"        # debug | info | warn | error
 dav_trace_dir  = ""            # write every DAV request and response here; empty = off
+trusted_proxies = []           # reverse proxies whose X-Forwarded-For is believed, e.g. ["192.168.1.55"]
 
 [tls]
 mode      = "off"              # off | files
@@ -201,6 +202,7 @@ blob_bytes       = 52428800    # 50 MB per attachment
 | `metrics_listen` | `LIFED_METRICS_LISTEN` | empty | `host:port`, different from `listen` |
 | `log_level` | `LIFED_LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
 | `dav_trace_dir` | `LIFED_DAV_TRACE_DIR` | empty | Absolute path. Debugging only: the files hold calendar and contact data (passwords and cookies are left out) |
+| `trusted_proxies` | `LIFED_TRUSTED_PROXIES` (comma-separated) | empty | IP addresses or networks (`192.168.1.55`, `10.0.0.0/8`, `::1`), no host names. A request from one of them counts as coming from the address in its `X-Forwarded-For` header (the rightmost one that is not itself a trusted proxy), for the limit of failed logins and the request log |
 
 Unlike the client, `lifed` rejects unknown keys, so a misspelt TLS or limit setting
 stops the server instead of being silently ignored.
@@ -210,7 +212,7 @@ Every key is validated, and these take effect in `lifed serve`: `listen`,
 start and daily), `limits.item_body_bytes` (a larger item body is rejected),
 `limits.dav_object_bytes` (a larger DAV `PUT` gets `413`, and `lifed import
 radicale` rejects a larger file), `limits.blob_bytes` (a larger attachment upload
-gets `413`), `dav_trace_dir` and `log_level`. Not used yet: `metrics_listen`
+gets `413`), `dav_trace_dir`, `trusted_proxies` and `log_level`. Not used yet: `metrics_listen`
 (`/metrics` is *later*; setting it logs a warning).
 
 ### Files `lifed` uses

@@ -165,8 +165,9 @@ Notes from the run:
 - Noticed while pairing the tablet, not an M6 change: lifed rate-limits failed
   logins per remote address, and behind a reverse proxy every client has the
   proxy's address, so one client failing ten times in a minute would lock all
-  out for that minute (HTTP 429). The outage seen that day was something else
-  (the tablet had been given the server's IP address).
+  out for that minute (HTTP 429). Fixed in decision 0035 (`trusted_proxies`).
+  The outage seen that day was something else (the tablet had been given the
+  server's IP address).
 
 ## The week offline (phase G)
 

@@ -109,21 +109,23 @@ func serve(ctx context.Context, cfg *config.Config, db *store.DB, log *slog.Logg
 }
 
 // handler serves /api/v1 and, for third-party clients, /dav/ (section 7).
-// The two share the limiter of failed authentications.
+// The two share the limiter of failed authentications, which counts per
+// client address: behind a trusted proxy, the one in X-Forwarded-For.
 func handler(cfg *config.Config, db *store.DB, bs *blobs.Store, log *slog.Logger) http.Handler {
+	proxies, _ := auth.ParseTrustedProxies(cfg.TrustedProxies) // checked by config.Validate
 	lim := auth.NewLimiter(10, time.Minute)
 	apiH := api.New(db, api.Options{Version: buildinfo.Version, ItemBodyBytes: int(cfg.Limits.ItemBodyBytes),
 		DavObjectBytes: int(cfg.Limits.DavObjectBytes), Blobs: bs,
 		Log: log, Limiter: lim})
 	davH := dav.New(db, dav.Options{MaxObjectBytes: cfg.Limits.DavObjectBytes, Limiter: lim, Log: log,
 		TraceDir: cfg.DavTraceDir})
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	return proxies.Wrap(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if dav.Handles(r) {
 			davH.ServeHTTP(w, r)
 			return
 		}
 		apiH.ServeHTTP(w, r)
-	})
+	}))
 }
 
 // blobGrace is how long an attachment file nobody names is kept: long enough

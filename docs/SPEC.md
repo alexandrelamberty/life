@@ -910,7 +910,7 @@ Search runs locally on every client with SQLite FTS5, so it works offline. The s
 
 - Binary `lifed` plus `lifed.toml` (listen address, data dir, TLS, retention, limits). Environment variables override the file (decision 0005):
   - File: `--config`, else `LIFED_CONFIG` (both must exist), else `/etc/lifed/lifed.toml` (optional).
-  - Keys: `listen` (default `127.0.0.1:5232`), `data_dir` (default `/var/lib/lifed`; database `lifed.db`, blobs `blobs/`), `[tls] mode` (`off` | `files`), `cert_file`, `key_file`, `[retention] tombstone_days` (180), `[limits] dav_object_bytes`, `item_body_bytes`, `blob_bytes`, `metrics_listen`, `log_level`.
+  - Keys: `listen` (default `127.0.0.1:5232`), `data_dir` (default `/var/lib/lifed`; database `lifed.db`, blobs `blobs/`), `[tls] mode` (`off` | `files`), `cert_file`, `key_file`, `[retention] tombstone_days` (180), `[limits] dav_object_bytes`, `item_body_bytes`, `blob_bytes`, `metrics_listen`, `log_level`, `trusted_proxies` (reverse proxies whose `X-Forwarded-For` gives the client's address for the limit of failed logins, decision 0035).
   - Environment: `LIFED_<SECTION>_<KEY>`, e.g. `LIFED_DATA_DIR`, `LIFED_TLS_MODE`, `LIFED_LIMITS_BLOB_BYTES`.
   - `tls.mode = "off"` is only accepted on a loopback listen address, i.e. behind a local reverse proxy that terminates TLS. Tailscale certificates use `files`. Built-in ACME is not implemented yet.
   - Unknown keys are an error.
