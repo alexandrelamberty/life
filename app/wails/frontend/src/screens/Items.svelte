@@ -17,18 +17,16 @@
   let q = $derived(app.route.query)
   let selected = $derived(q.id ?? '')
 
+  // The filters, one by one, so that selecting an item (q.id) does not load the list again.
+  let tag = $derived(q.tag ?? '')
+  let status = $derived(q.status ?? '')
+  let notebook = $derived(q.notebook ?? '')
+  let archived = $derived(q.archived ?? '')
+  let sort = $derived(q.sort ?? '')
+
   $effect(() => {
     void app.version
-    const f = {
-      type,
-      tags: q.tag ? [q.tag] : [],
-      status: q.status ?? '',
-      notebook: q.notebook ?? '',
-      archived: q.archived ?? '',
-      pinned: false,
-      sort: q.sort ?? '',
-      limit: 500,
-    }
+    const f = { type, tags: tag ? [tag] : [], status, notebook, archived, pinned: false, sort, limit: 500 }
     ItemService.List(f)
       .then((v) => ((items = v ?? []), (error = '')))
       .catch((e) => (error = message(e)))

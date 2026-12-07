@@ -18,6 +18,7 @@
   let editing = $state(false)
   let form = $state(empty())
   let error = $state('')
+  let shown = '' // the contact id the detail pane last loaded
 
   function empty() {
     return { book: '', name: '', given: '', family: '', org: '', title: '', emails: [''], phones: [''], birthday: '', note: '' }
@@ -36,12 +37,18 @@
   $effect(() => {
     void app.version
     const want = id
+    // Only a change of contact resets the form, not a sync (app.version).
+    const moved = want !== shown
+    shown = want
     if (!want || want === 'new') {
       contact = null
-      editing = want === 'new'
-      if (editing) form = empty()
+      if (moved) {
+        editing = want === 'new'
+        if (editing) form = empty()
+      }
       return
     }
+    if (moved) editing = false
     ContactService.Get(want)
       .then((c) => {
         if (want !== id || !c) return

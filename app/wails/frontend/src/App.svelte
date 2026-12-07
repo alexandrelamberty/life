@@ -43,6 +43,13 @@
       .then((it) => it && location.replace(itemHref(it.type, id)))
       .catch((e) => (itemError = message(e)))
   })
+  // A screen is built anew only when the screen changes. List screens follow
+  // their selection (a contact, a task, a day, a section) through their props,
+  // so a click in the list keeps the list, its scroll and its search.
+  const followsSelection = ['items', 'tasks', 'task', 'calendar', 'journal', 'contacts', 'settings']
+  let screenKey = $derived(
+    (r.name === 'task' ? 'tasks' : r.name) + '/' + (followsSelection.includes(r.name) ? '' : r.params.join('/')),
+  )
   let capture = $derived(r.name === 'capture')
   let mobile = $derived(app.mobile)
 
@@ -119,7 +126,7 @@
 <svelte:window onkeydown={keys} />
 
 {#snippet screen()}
-  {#key r.name + '/' + (r.name === 'calendar' || r.name === 'items' ? '' : r.params.join('/'))}
+  {#key screenKey}
     {#if r.name === 'today'}
       <Today />
     {:else if r.name === 'items'}
