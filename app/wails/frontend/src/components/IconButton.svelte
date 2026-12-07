@@ -11,6 +11,8 @@
     disabled = false,
     busy = false,
     pressed,
+    size = 18,
+    flat = false,
   }: {
     icon: typeof Plus
     label: string
@@ -21,11 +23,14 @@
     busy?: boolean
     /** a toggle's state; leave it out for a plain button */
     pressed?: boolean
+    size?: number
+    /** no border or background until hovered: actions in a row of a list */
+    flat?: boolean
   } = $props()
 </script>
 
-<button class="icon-btn {kind}" class:busy class:pressed {onclick} {disabled} title={label} aria-label={label} aria-pressed={pressed}>
-  <Icon size={18} />
+<button class="icon-btn {kind}" class:busy class:pressed class:flat {onclick} {disabled} title={label} aria-label={label} aria-pressed={pressed}>
+  <Icon {size} />
 </button>
 
 <style>
@@ -38,6 +43,26 @@
   }
   .pressed {
     background: var(--bg-hover);
+  }
+  .flat {
+    border-color: transparent;
+    background: none;
+    padding: 0.2em;
+    color: var(--fg-muted);
+  }
+  .flat.danger {
+    color: var(--danger);
+  }
+  .flat:hover:not(:disabled) {
+    background: var(--bg-hover);
+    color: var(--fg);
+  }
+  .flat.danger:hover:not(:disabled) {
+    color: var(--danger);
+  }
+  .icon-btn:disabled {
+    opacity: 0.45;
+    cursor: default;
   }
   .busy :global(svg) {
     animation: turn 1.2s linear infinite;

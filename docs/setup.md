@@ -1101,19 +1101,20 @@ at one for its name, as used below):
   "Edit in the external editor" uses `app.editor` (else `editor`) from `config.toml`. An edit
   open in the CLI is refused in the app, and the other way round.
 - **Attachments**: paste or drop files (a screenshot, a PDF) into the editor, or
-  use "Attach files" (the paper clip): each file is attached and its reference inserted where the
-  cursor is. A new item takes attachments once it is saved; events, tasks,
-  journal entries and contacts take none. The item view's Attachments panel lists
-  the files: click one to open it in its default program, "Save…" to copy it
-  elsewhere, "Delete" to remove it, and "Attach…" to add files at the end of the
-  body. While the item is edited, "Attach…" inserts the new files' references
-  at the cursor instead, "Insert" puts a file's reference into the text at the
-  cursor ("Insert all" every file's), and dragging a file from the panel
-  onto the text puts it where you drop it; a reference removed from the text
-  leaves the file attached, so it can be inserted again. Images and PDFs show in
-  the rendered text; clicking any attachment link
-  opens the file. A file attached on another device is downloaded the first
-  time it is shown or opened.
+  use "Attach files" (the paper clip): each file is attached and its reference
+  inserted where the cursor is. A new item takes attachments once it is saved;
+  events, tasks, journal entries and contacts take none. The item view's
+  Attachments panel lists the files: click one to open it in its default
+  program; per file, "Save a copy…" (download arrow) copies it elsewhere and
+  "Delete" (bin) removes it; the paper clip at the top adds files at the end of
+  the body. While the item is edited, the paper clip inserts the new files'
+  references at the cursor instead, "Insert" (text cursor) puts a file's
+  reference into the text at the cursor ("Insert all" at the top, every
+  file's), and dragging a file from the panel onto the text puts it where you
+  drop it; a reference removed from the text leaves the file attached, so it
+  can be inserted again. Images and PDFs show in the rendered text; clicking
+  any attachment link opens the file. A file attached on another device is
+  downloaded the first time it is shown or opened.
 - **Tasks** (open, due today, overdue, all; by project), **Calendar** (day, week,
   month; click a free slot to add an event), **Journal** (a list of days and the
   entry, with what it links to and what links to it), **Contacts** (search by name, e-mail or phone). Their forms change only

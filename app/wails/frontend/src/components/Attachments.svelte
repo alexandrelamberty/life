@@ -3,6 +3,13 @@
   // remove, and attach more (a reference is added at the end of the body).
   // While the item is edited, Attach, Insert and dragging a file onto the
   // text put references in the text being edited instead.
+  import Download from '@lucide/svelte/icons/download'
+  import ListPlus from '@lucide/svelte/icons/list-plus'
+  import LoaderCircle from '@lucide/svelte/icons/loader-circle'
+  import Paperclip from '@lucide/svelte/icons/paperclip'
+  import TextCursorInput from '@lucide/svelte/icons/text-cursor-input'
+  import Trash from '@lucide/svelte/icons/trash'
+  import IconButton from './IconButton.svelte'
   import { ItemService, UI, message, type Attachment } from '../lib/api'
   import { humanSize, MAX_ATTACHMENT, refMime, toBase64, tooLarge } from '../lib/attach'
   import { app, attempt } from '../lib/state.svelte'
@@ -96,18 +103,22 @@
   <div class="head">
     <h3>Attachments</h3>
     {#if !app.mobile && list.length > 1}
-      <button
-        class="small"
+      <IconButton
+        icon={ListPlus}
+        size={16}
+        label={ed ? 'Insert all: every file into the text at the cursor' : notEditing}
         onclick={() => ed?.insert(list.map((a) => a.reference))}
         disabled={!ed}
-        title={ed ? 'Insert every file into the text at the cursor' : notEditing}
-      >
-        Insert all
-      </button>
+      />
     {/if}
-    <button class="small" onclick={() => (app.mobile ? picker?.click() : add())} disabled={busy === 'add'} title={ed ? 'Attach files and insert them at the cursor' : 'Attach files and add them to the text'}>
-      {busy === 'add' ? 'Attaching…' : 'Attach…'}
-    </button>
+    <IconButton
+      icon={busy === 'add' ? LoaderCircle : Paperclip}
+      size={16}
+      label={busy === 'add' ? 'Attaching…' : ed ? 'Attach files and insert them at the cursor' : 'Attach files and add them to the text'}
+      onclick={() => (app.mobile ? picker?.click() : add())}
+      disabled={busy === 'add'}
+      busy={busy === 'add'}
+    />
   </div>
   {#if app.mobile}<input bind:this={picker} type="file" multiple hidden onchange={(e) => pick(e.currentTarget.files)} />{/if}
   {#if list.length === 0}
@@ -127,12 +138,17 @@
             {humanSize(a.size)}{#if !a.local}<span title="Downloaded from the server when opened"> · not here</span>{/if}
           </span>
           <span class="actions">
-            {#if canOpen}<button class="link" onclick={() => save(a)} disabled={busy === a.id}>Save…</button>{/if}
-            <button class="link danger" onclick={() => remove(a)} disabled={busy === a.id}>Delete</button>
+            {#if canOpen}<IconButton flat icon={Download} size={15} label="Save a copy…" onclick={() => save(a)} disabled={busy === a.id} />{/if}
+            <IconButton flat kind="danger" icon={Trash} size={15} label="Delete" onclick={() => remove(a)} disabled={busy === a.id} />
             {#if !app.mobile}
-              <button class="link" onclick={() => ed?.insert([a.reference])} disabled={!ed} title={ed ? 'Insert into the text at the cursor' : notEditing}>
-                Insert
-              </button>
+              <IconButton
+                flat
+                icon={TextCursorInput}
+                size={15}
+                label={ed ? 'Insert into the text at the cursor' : notEditing}
+                onclick={() => ed?.insert([a.reference])}
+                disabled={!ed}
+              />
             {/if}
           </span>
         </li>
@@ -177,16 +193,10 @@
   .actions {
     margin-left: auto;
     display: flex;
-    gap: 0.5rem;
+    align-self: center;
+    gap: 0.15rem;
   }
   p {
     margin: 0;
-  }
-  button.link.danger {
-    color: var(--danger);
-  }
-  button.small {
-    font-size: 0.8rem;
-    padding: 0.1rem 0.5rem;
   }
 </style>
