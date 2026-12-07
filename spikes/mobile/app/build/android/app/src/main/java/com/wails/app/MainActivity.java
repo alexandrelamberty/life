@@ -98,6 +98,9 @@ public class MainActivity extends AppCompatActivity {
         bridge = new WailsBridge(this);
         bridge.initialize();
 
+        // M6 phase A: periodic background sync spike
+        SyncWorker.schedule(this);
+
         // Set up WebView
         setupWebView();
 

@@ -72,3 +72,19 @@ deletes the file. Afterwards, both fields empty means: the last URL and the
 saved token. That is how the restart check works: force-stop the app
 (`adb shell am force-stop com.wails.app`), start it, press the button.
 `wails3 task android:logs` shows the app's log.
+
+## M6 phase A additions
+
+[Decision 0034](../../docs/decisions/0034-android-app.md) used the spike for
+three more checks: HTTPS to the production `lifed`, a WorkManager job that
+runs Go without the activity (`build/android/…/SyncWorker.java` calls
+`nativeBackgroundSync` in `background_android.go`, which appends to
+`files/background.log`), and the device time zone (`zone.go`). To run the job
+by hand once its 15-minute period has passed:
+
+```sh
+adb shell run-as com.wails.app kill "$(adb shell pidof com.wails.app)"
+adb shell dumpsys jobscheduler | grep 'JOB #u0a'   # the job ID
+adb shell cmd jobscheduler run -f com.wails.app <id>
+adb shell run-as com.wails.app cat files/background.log
+```

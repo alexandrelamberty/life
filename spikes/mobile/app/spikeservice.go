@@ -95,5 +95,5 @@ func (s *SpikeService) Run(serverURL, token string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("%w (%s/%s, %s)", err, runtime.GOOS, runtime.GOARCH, secure)
 	}
-	return fmt.Sprintf("%s\nserver URL %s\n%s/%s, %s", r, serverURL, runtime.GOOS, runtime.GOARCH, secure), nil
+	return fmt.Sprintf("%s\nserver URL %s\n%s/%s, %s\n%s", r, serverURL, runtime.GOOS, runtime.GOARCH, secure, zoneReport()), nil
 }
