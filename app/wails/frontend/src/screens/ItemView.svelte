@@ -73,8 +73,7 @@
   <div class="view">
     <article class="screen">
       <div class="toolbar">
-        {#if item.pinned}<span class="chip">pinned</span>{/if}
-        {#if item.archived}<span class="chip">archived</span>{/if}
+        <Properties {item} onchange={(it) => (item = it)} placement="top" />
         <span class="spacer"></span>
         {#if item.type === 'idea'}
           {#if promotedTo}
@@ -97,8 +96,11 @@
       {#if item.editing}
         <p class="muted">An edit of this item is in progress; its text is kept until it is saved or discarded.</p>
       {/if}
-      <Properties {item} onchange={(it) => (item = it)} placement="top" />
-      <h1>{item.title}</h1>
+      <div class="title">
+        {#if item.pinned}<span class="chip">pinned</span>{/if}
+        {#if item.archived}<span class="chip">archived</span>{/if}
+        <h1>{item.title}</h1>
+      </div>
       {#if html.trim()}<Markdown {html} />{:else}<p class="muted">No text.</p>{/if}
     </article>
     {#if !app.mobile}
@@ -143,6 +145,22 @@
   }
   article {
     max-width: 52rem;
+  }
+  /* Type, notebook and status share the toolbar's row. */
+  .toolbar > :global(.top) {
+    margin: 0;
+  }
+  .title {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+  }
+  .title .chip {
+    flex: none;
+  }
+  .title h1 {
+    margin: 0;
   }
 
   /* Wide screens (1920×1080): the text takes the full width, the properties pane grows. */
