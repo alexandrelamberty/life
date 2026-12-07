@@ -73,6 +73,10 @@ type Options struct {
 	ConfigFile string              // "" = Paths.ConfigFile()
 	Getenv     func(string) string // nil = os.Getenv
 	GOOS       string              // "" = runtime.GOOS
+	// Root puts every file in one directory instead of the platform's
+	// locations: <Root>/config, <Root>/data and <Root>/state. The Android app
+	// sets it to its private storage. "" = the platform's locations.
+	Root string
 }
 
 // Loaded is a resolved configuration.
@@ -101,7 +105,7 @@ func Load(opts Options) (*Loaded, error) {
 	if goos == "" {
 		goos = runtime.GOOS
 	}
-	paths, err := resolvePaths(goos, getenv)
+	paths, err := resolvePaths(goos, opts.Root, getenv)
 	if err != nil {
 		return nil, err
 	}

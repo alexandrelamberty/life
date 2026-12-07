@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"life/core/config"
+	"life/core/dav"
 	"life/core/model"
 	"life/core/store"
 	lsync "life/core/sync"
@@ -237,5 +238,66 @@ func TestFindConflictAmbiguous(t *testing.T) {
 	var ae *AmbiguousConflictError
 	if _, err := c.FindConflict(ctx, ""); !errors.As(err, &ae) || ae.N != 2 {
 		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestOpenZone(t *testing.T) {
+	system := dav.LocalZone("")
+	cases := []struct {
+		name, configured, device string
+		want                     string
+		fixed                    bool
+	}{
+		{"config wins", "Europe/Brussels", "Asia/Tokyo", "Europe/Brussels", true},
+		{"device when no config", "", "Asia/Tokyo", "Asia/Tokyo", false},
+		{"unknown device: the system's", "", "Nowhere/At_All", system, false},
+		{"neither: the system's", "", "", system, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			l, fixed := openZone(c.configured, c.device)
+			if l.Name() != c.want || fixed != c.fixed {
+				t.Fatalf("openZone(%q, %q) = %q, %v; want %q, %v", c.configured, c.device, l.Name(), fixed, c.want, c.fixed)
+			}
+		})
+	}
+}
+
+func TestSetZone(t *testing.T) {
+	dir := t.TempDir()
+	env := map[string]string{"HOME": dir}
+	cfg, err := config.Load(config.Options{Getenv: func(k string) string { return env[k] }, GOOS: "linux", Root: dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := Open(ctx, cfg, Options{Program: "test", Zone: "Europe/Brussels"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	if got := filepath.ToSlash(cfg.DBPath); got != filepath.ToSlash(filepath.Join(dir, "data", "life.db")) {
+		t.Fatalf("database at %s, want it under the root", got)
+	}
+	if c.Location().String() != "Europe/Brussels" || c.Dav.ZoneName() != "Europe/Brussels" {
+		t.Fatalf("zone = %s, want the device's", c.Location())
+	}
+	if changed, err := c.SetZone("Europe/Brussels"); changed || err != nil {
+		t.Fatalf("same zone: changed=%v err=%v", changed, err)
+	}
+	if _, err := c.SetZone("Nowhere/At_All"); err == nil || c.Dav.ZoneName() != "Europe/Brussels" {
+		t.Fatalf("unknown zone: err=%v, zone %s", err, c.Dav.ZoneName())
+	}
+	if changed, err := c.SetZone("Asia/Tokyo"); !changed || err != nil {
+		t.Fatalf("new zone: changed=%v err=%v", changed, err)
+	}
+	if c.Location().String() != "Asia/Tokyo" || c.Dav.Options().Zone != "Asia/Tokyo" {
+		t.Fatalf("services still in %s", c.Dav.Location())
+	}
+
+	// A zone named in config.toml stays.
+	fixed := &Client{}
+	fixed.Local, fixed.zoneFixed = openZone("Europe/Brussels", "")
+	if changed, _ := fixed.SetZone("Asia/Tokyo"); changed || fixed.Location().String() != "Europe/Brussels" {
+		t.Fatal("SetZone overrode the zone from config.toml")
 	}
 }

@@ -112,7 +112,7 @@ type agendaJSON struct {
 }
 
 func (e *env) printAgenda(a *app, occ []dav.Occurrence) error {
-	loc := a.dav.Loc
+	loc := a.dav.Location()
 	if e.format == "json" {
 		out := make([]agendaJSON, 0, len(occ))
 		for _, o := range occ {
@@ -242,7 +242,7 @@ func (e *env) eventFields(a *app, summary string, o eventOpts) (davdoc.Fields, e
 	f.Categories = o.categories
 	if o.start == "" {
 		// --edit without a start: a placeholder the user changes.
-		start := davdoc.FromTime(a.dav.Now().Add(time.Hour).Truncate(time.Hour), true, a.dav.Zone)
+		start := davdoc.FromTime(a.dav.Now().Add(time.Hour).Truncate(time.Hour), true, a.dav.ZoneName())
 		o.start = start.String()
 	}
 	start, err := e.parseWhen(a, "start", o.start)
@@ -269,10 +269,10 @@ func (e *env) eventFields(a *app, summary string, o eventOpts) (davdoc.Fields, e
 		if err != nil {
 			return f, &model.ValidationError{Field: "duration", Msg: err.Error()}
 		}
-		end := endAfter(start, d, a.dav.Loc)
+		end := endAfter(start, d, a.dav.Location())
 		f.End = &end
 	case !f.AllDay:
-		end := endAfter(start, when.Duration{Time: time.Hour}, a.dav.Loc)
+		end := endAfter(start, when.Duration{Time: time.Hour}, a.dav.Location())
 		f.End = &end
 	}
 	return f, nil
@@ -297,6 +297,6 @@ func endAfter(start davdoc.When, d when.Duration, loc *time.Location) davdoc.Whe
 
 // today is the start of the current day in the local zone.
 func (e *env) today(a *app) time.Time {
-	y, m, d := a.dav.Now().In(a.dav.Loc).Date()
-	return time.Date(y, m, d, 0, 0, 0, 0, a.dav.Loc)
+	y, m, d := a.dav.Now().In(a.dav.Location()).Date()
+	return time.Date(y, m, d, 0, 0, 0, 0, a.dav.Location())
 }

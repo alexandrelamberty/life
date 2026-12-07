@@ -54,7 +54,7 @@ func (e *env) resolveDav(ctx context.Context, a *app, kind davdoc.Kind, ref stri
 // parser reads dates typed on the command line in the local zone.
 func (e *env) parser(a *app) when.Parser {
 	ws, _ := when.Weekday(a.cfg.Config.WeekStart)
-	p := when.Parser{Now: a.dav.Now(), Loc: a.dav.Loc, WeekStart: ws}
+	p := when.Parser{Now: a.dav.Now(), Loc: a.dav.Location(), WeekStart: ws}
 	if a.cfg.Config.DateFormat != model.DateLayout {
 		p.DateFormat = a.cfg.Config.DateFormat
 	}
@@ -67,7 +67,7 @@ func (e *env) parser(a *app) when.Parser {
 func (e *env) parseWhen(a *app, flag, s string) (davdoc.When, error) {
 	if w, err := davdoc.ParseWhen(s); err == nil {
 		if w.HasTime && w.Zone == "" {
-			w.Zone = a.dav.Zone
+			w.Zone = a.dav.ZoneName()
 		}
 		return w, nil
 	}
@@ -75,7 +75,7 @@ func (e *env) parseWhen(a *app, flag, s string) (davdoc.When, error) {
 	if err != nil {
 		return davdoc.When{}, &model.ValidationError{Field: flag, Msg: err.Error()}
 	}
-	return davdoc.FromTime(v.Time, v.HasTime, a.dav.Zone), nil
+	return davdoc.FromTime(v.Time, v.HasTime, a.dav.ZoneName()), nil
 }
 
 // whenTime places w in time for display (a date is midnight in loc).

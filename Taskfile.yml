@@ -31,7 +31,7 @@ tasks:
       - go mod tidy
 
   cross:
-    desc: Vet, link tests and build for every release target (as CI does)
+    desc: Vet, link tests and build for every release target, and vet and link for android/arm64 (as CI does)
     env:
       CGO_ENABLED: "0"
     cmds:
@@ -39,3 +39,5 @@ tasks:
         cmd: |
           export GOOS={{splitList "/" .ITEM | first}} GOARCH={{splitList "/" .ITEM | last}}
           go vet ./... && go test -count=1 -exec true ./... && go build -trimpath -o bin/$GOOS-$GOARCH/ ./cmd/life ./cmd/lifed
+      # Android: core and app/services only go into the app (decision 0034).
+      - cmd: GOOS=android GOARCH=arm64 go vet ./... && GOOS=android GOARCH=arm64 go test -count=1 -exec true ./...

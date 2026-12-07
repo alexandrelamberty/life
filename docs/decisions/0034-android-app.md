@@ -1,0 +1,78 @@
+# 0034 — Android app: checks on the phone, background sync with WorkManager
+
+2026-12-07 · M6 phase A · Spec sections 8, 12
+
+## Context
+
+Decision 0019 chose Wails for Android, with one check left open: sync over
+HTTPS with a trusted certificate from the phone. M6 also needs sync "in OS
+background tasks when the OS allows" (section 8), and Wails v3.0.0 has no
+background tasks of its own. Go on Android keeps `time.Local` at UTC
+(`zoneinfo_android.go`), so the app must find the device's zone itself.
+
+Before writing the app, the M2 spike app (`spikes/mobile/app`) got three
+checks, run on 2026-12-07 on the Xiaomi phone of decision 0019 (HyperOS 2,
+Android 15) against the production `lifed`.
+
+## Results
+
+| Check | Result |
+| --- | --- |
+| Sync over HTTPS with the production `lifed` (trusted certificate) | **yes**: full resync after the epoch change, 19 items and 287 DAV objects, live data equal to the server's |
+| A WorkManager job runs Go with no activity (process started by the OS for the job, app never opened) | **yes**: `SyncWorker` loads `libwails.so` and calls a function exported from Go |
+| `application.Mobile.StoragePath()` in that process | **no**: `""` |
+| `application.Mobile.SecureGet` in that process | **no**: "bridge call failed" (the bridge needs the activity) |
+| Reading the token in Java from the encrypted preferences the bridge writes (`wails_secure`) and passing it to Go | **yes** |
+| Device zone from `getprop persist.sys.timezone`, loaded by Go | **yes**: `Europe/Brussels` |
+
+Notes from the run:
+
+- Go resolves names on Android with the system resolver (cgo), so it sees
+  what the phone sees, VPN DNS included.
+- The home network's IPv6 router advertises its own DNS server, which Android
+  prefers and which does not know the `home.eevos.link` names. The phone
+  reaches `lifed` through Twingate, at home and away; the app has nothing to
+  do with it.
+- WorkManager skips a periodic job forced (`cmd jobscheduler run -f`) before
+  its period ends and schedules it again under a new job ID; to test it by
+  hand, wait out the 15 minutes first.
+
+## Decision
+
+- **Background sync:** a periodic WorkManager job (15 minutes, network
+  required) in Java calls one Go function exported from the app. Java passes
+  the storage directory and the device token; Go opens the client, syncs
+  under the sync lock (decision 0018) and closes it. The Go side never uses
+  the Wails bridge in this path.
+- **Time zone:** the app reads `persist.sys.timezone` at start and on resume
+  and sets the client's zone from it.
+- **Token:** in the Android Keystore through the Wails secure storage while
+  the app is open, read by Java for the background job.
+- **Editor:** a plain Markdown textarea with a toolbar on the phone, as
+  section 12 says; CodeMirror stays on the desktop.
+- **App id** `org.lifesuite.android`, installed next to the spike app;
+  releases signed with a key kept outside the repository.
+- **Attachments on the phone:** attaching and showing images in M6; opening
+  other files in other apps needs a FileProvider and comes *later*.
+
+## Changes in `core` (phase B)
+
+- `config.Options.Root`: every file in one directory (`<Root>/config`,
+  `<Root>/data`, `<Root>/state`) instead of the platform's locations, which
+  need `HOME`; the Android app passes its private storage. `--db` and
+  `LIFE_DB` still win.
+- `dav.Local` holds the local zone and can change while the client runs;
+  `dav.Service` and `editflow.Flow` read it each time, so a phone that
+  travels gets the new zone without reopening the database.
+  `client.Options.Zone` is the device's zone, below `timezone` in
+  `config.toml`; `Client.SetZone` changes it (and does nothing when
+  `config.toml` names the zone). A zone that cannot be named still follows
+  `time.Local`, as before.
+- CI and `task cross` vet and link every package for `android/arm64`.
+
+## Why
+
+The job and the open app share one database and one lock file, as the CLI
+and the desktop app do, so the background path needs no new sync logic. Using
+WorkManager instead of a foreground service keeps the phone free of a
+permanent notification and lets Android choose when to run it.

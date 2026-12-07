@@ -57,13 +57,16 @@ type Flow struct {
 	Buffers  Buffers
 	Editor   string         // command line, e.g. "nvim" or "code --wait"
 	Location *time.Location // for created/updated in the buffer; nil = local
-	Stdin    io.Reader      // passed to the editor; nil = os.Stdin
-	Stdout   io.Writer      // nil = os.Stdout
-	Stderr   io.Writer      // nil = os.Stderr
-	Warn     func(string)   // warnings for the user; nil = ignored
-	Device   string         // device name in conflict copy titles; "" = "local edit"
-	DeviceID string         // recorded with conflicts
-	Program  string         // names this process in buffers it has open; "" = "life"
+	// Local, when set, is the zone instead of Location, and may change while
+	// the flow runs (decision 0034).
+	Local    *dav.Local
+	Stdin    io.Reader    // passed to the editor; nil = os.Stdin
+	Stdout   io.Writer    // nil = os.Stdout
+	Stderr   io.Writer    // nil = os.Stderr
+	Warn     func(string) // warnings for the user; nil = ignored
+	Device   string       // device name in conflict copy titles; "" = "local edit"
+	DeviceID string       // recorded with conflicts
+	Program  string       // names this process in buffers it has open; "" = "life"
 	// RunEditor opens path in the editor and waits. nil runs Editor.
 	RunEditor func(ctx context.Context, path string) error
 }
@@ -120,7 +123,7 @@ func (f *Flow) start(ctx context.Context, it *model.Item, slug string, isNew boo
 
 // prepareItem renders an item into a new buffer (steps 2–3).
 func (f *Flow) prepareItem(it *model.Item, slug string, isNew bool) (*Sidecar, error) {
-	rendered, err := doc.Render(it, slug, doc.Options{Location: f.Location})
+	rendered, err := doc.Render(it, slug, doc.Options{Location: f.location()})
 	if err != nil {
 		return nil, err
 	}
@@ -276,7 +279,7 @@ func (f *Flow) changedSince(ctx context.Context, sc *Sidecar, cur *model.Item) b
 	if err != nil {
 		return true
 	}
-	now, err := doc.Render(cur, slug, doc.Options{Location: f.Location})
+	now, err := doc.Render(cur, slug, doc.Options{Location: f.location()})
 	return err != nil || string(now) != sc.Base
 }
 
@@ -422,4 +425,12 @@ func EditorCommand(ctx context.Context, editor, path string) *exec.Cmd {
 		editor = "vi"
 	}
 	return exec.CommandContext(ctx, "/bin/sh", "-c", editor+` "$1"`, "sh", path)
+}
+
+// location is the zone buffers show times in.
+func (f *Flow) location() *time.Location {
+	if f.Local != nil {
+		return f.Local.Location()
+	}
+	return f.Location
 }

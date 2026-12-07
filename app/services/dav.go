@@ -257,7 +257,7 @@ type EventInput struct {
 // written. Times without a zone get the local zone.
 func (s *CalendarService) SaveEvent(in EventInput) (*Event, error) {
 	ctx := context.Background()
-	zone := s.a.c.Dav.Zone
+	zone := s.a.c.Dav.ZoneName()
 	o, err := s.a.saveDav(ctx, davdoc.Event, in.ID, in.Calendar, func(f *davdoc.Fields) error {
 		start, end := in.Start, in.End
 		if in.AllDay {
@@ -423,7 +423,7 @@ func (s *TaskService) Save(in TaskInput) (*TaskDetail, error) {
 	}
 	o, err := s.a.saveDav(ctx, davdoc.Task, in.ID, in.List, func(f *davdoc.Fields) error {
 		var err error
-		if f.Due, err = davWhen("due", in.Due, s.a.c.Dav.Zone); err != nil {
+		if f.Due, err = davWhen("due", in.Due, s.a.c.Dav.ZoneName()); err != nil {
 			return err
 		}
 		f.Summary, f.Project, f.Body = strPtr(in.Summary), strPtr(in.Project), in.Body

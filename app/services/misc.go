@@ -101,7 +101,7 @@ type Prefs struct {
 func (s *SettingsService) Get() (*Settings, error) {
 	ctx := context.Background()
 	cfg := s.a.c.Cfg
-	out := &Settings{ServerURL: cfg.Config.ServerURL, Editor: cfg.AppEditor, Timezone: s.a.c.Dav.Zone,
+	out := &Settings{ServerURL: cfg.Config.ServerURL, Editor: cfg.AppEditor, Timezone: s.a.c.Dav.ZoneName(),
 		WeekStart: cfg.Config.WeekStart, DateFormat: cfg.Config.DateFormat, ConfigFile: cfg.File, Database: cfg.DBPath}
 	db := s.a.c.DB
 	for k, p := range map[string]*string{store.StateServerURL: &out.Server, store.StateDeviceID: &out.DeviceID,

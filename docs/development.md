@@ -22,7 +22,7 @@ the day-to-day mechanics.
 | `gofmt -l .` | Lists files that need formatting (CI fails if any) |
 | `go mod tidy` | Keeps `go.mod`/`go.sum` clean (CI fails if it changes them) |
 | `task test` | `go vet` and `go test -race` |
-| `task cross` | What the CI cross job does: vet, link tests and build for every release target |
+| `task cross` | What the CI cross job does: vet, link tests and build for every release target; vet and link tests for android/arm64 (no binaries: `core` and `app/services` only go into the Android app) |
 | `task sim` | The sync simulation at M2 acceptance size (5 clients × 10,000 operations, about an hour) |
 | `task fuzz` | Fuzz the merge code (`FUZZTIME=10m task fuzz` for longer) |
 
@@ -258,7 +258,7 @@ To inspect a database, use any SQLite shell, for example
 
 | Workflow | Runs |
 | --- | --- |
-| `.forgejo/workflows/ci.yml` (main) | `test` on the `ci` runner: gofmt, tidy check, vet, `go test -race` on linux/amd64. `cross` on the `build` runner: vet, link all tests and build for linux/amd64, linux/arm64, darwin/arm64, windows/amd64 without cgo. `frontend` on the `ci` runner: `npm ci`, `svelte-check`, Vitest, `vite build` in `app/wails/frontend`. `app` on the `ci` runner: installs gcc, pkg-config and the GTK 4 and WebKitGTK 6 dev packages with `apt-get` (the runner must allow it, as root or with sudo), checks that `frontend/bindings` match what `wails3 generate bindings` makes, builds the frontend, then `go vet`, `go test` and a production build of `app/wails` |
+| `.forgejo/workflows/ci.yml` (main) | `test` on the `ci` runner: gofmt, tidy check, vet, `go test -race` on linux/amd64. `cross` on the `build` runner: vet, link all tests and build for linux/amd64, linux/arm64, darwin/arm64, windows/amd64 without cgo, and vet and link (no build) for android/arm64. `frontend` on the `ci` runner: `npm ci`, `svelte-check`, Vitest, `vite build` in `app/wails/frontend`. `app` on the `ci` runner: installs gcc, pkg-config and the GTK 4 and WebKitGTK 6 dev packages with `apt-get` (the runner must allow it, as root or with sudo), checks that `frontend/bindings` match what `wails3 generate bindings` makes, builds the frontend, then `go vet`, `go test` and a production build of `app/wails` |
 | `.github/workflows/ci.yml` | `go test -race` natively on all four targets, on GitHub-hosted runners, when the repository is pushed or mirrored to GitHub |
 | `.forgejo/workflows/nightly.yml` | Every night (and on demand): 10 minutes of fuzzing per fuzz target (`core/merge`, `core/ical`), and the sync simulation at 5 × 10,000 operations |
 

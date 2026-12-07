@@ -43,7 +43,10 @@ type Service struct {
 	// one ("" = UTC). Loc is that zone, for agenda days (nil = time.Local).
 	Zone string
 	Loc  *time.Location
-	Now  func() time.Time // nil = time.Now
+	// Local, when set, is the zone instead of Zone and Loc, and may change
+	// while the service runs (decision 0034).
+	Local *Local
+	Now   func() time.Time // nil = time.Now
 }
 
 func (s *Service) now() time.Time {
@@ -54,6 +57,9 @@ func (s *Service) now() time.Time {
 }
 
 func (s *Service) loc() *time.Location {
+	if s.Local != nil {
+		return s.Local.Location()
+	}
 	if s.Loc != nil {
 		return s.Loc
 	}
@@ -62,7 +68,22 @@ func (s *Service) loc() *time.Location {
 
 // Options are the davdoc options for writing now.
 func (s *Service) Options() davdoc.Options {
-	return davdoc.Options{Now: s.now(), Zone: s.Zone}
+	return davdoc.Options{Now: s.now(), Zone: s.zone()}
+}
+
+// Location is the local zone, for days and for showing times.
+func (s *Service) Location() *time.Location { return s.loc() }
+
+// ZoneName is the IANA name of the local zone, for times typed without one
+// ("" = UTC).
+func (s *Service) ZoneName() string { return s.zone() }
+
+// zone is the IANA name of the local zone ("" = UTC).
+func (s *Service) zone() string {
+	if s.Local != nil {
+		return s.Local.Name()
+	}
+	return s.Zone
 }
 
 // Collection returns the collection to put a new object of kind in: the

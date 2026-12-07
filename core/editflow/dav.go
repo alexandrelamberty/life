@@ -61,7 +61,7 @@ func (f *Flow) prepareNewDav(ctx context.Context, kind davdoc.Kind, slug string,
 		return nil, err
 	}
 	m := davdoc.Meta{ID: model.NewID(), Kind: kind, Collection: c.Slug}
-	rendered, err := davdoc.Render(m, fields, f.Location)
+	rendered, err := davdoc.Render(m, fields, f.location())
 	if err != nil {
 		return nil, err
 	}

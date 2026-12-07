@@ -90,12 +90,12 @@ func (e *env) doctorCommand() *cobra.Command {
 			}
 
 			switch {
-			case a.dav.Zone == "":
+			case a.dav.ZoneName() == "":
 				add("time zone", "warn", "no zone name found ($TZ, /etc/localtime, /etc/timezone): times you type are saved floating; set timezone in "+cfg.File)
 			case cfg.Config.Timezone != "":
-				add("time zone", "ok", a.dav.Zone+" (config)")
+				add("time zone", "ok", a.dav.ZoneName()+" (config)")
 			default:
-				add("time zone", "ok", a.dav.Zone)
+				add("time zone", "ok", a.dav.ZoneName())
 			}
 
 			if ps, err := a.flow.Buffers.List(); err != nil {

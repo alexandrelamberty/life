@@ -34,6 +34,10 @@ type Options struct {
 	Stdin          io.Reader
 	Stdout, Stderr io.Writer
 	Warn           func(string) // warnings for the user; nil = ignored
+	// Zone is the device's time zone (IANA name) when the platform cannot
+	// tell Go: Go on Android keeps time.Local at UTC (decision 0034).
+	// timezone in config.toml wins over it. "" = TZ and /etc/localtime.
+	Zone string
 }
 
 // Client is an opened configuration and database.
@@ -47,6 +51,10 @@ type Client struct {
 	// default ones (decision 0033).
 	Collections *collections.Service
 	Flow        *editflow.Flow
+	// Local is the zone dates are shown and typed in; SetZone changes it.
+	Local *dav.Local
+	// zoneFixed: timezone in config.toml names the zone; SetZone keeps it.
+	zoneFixed bool
 }
 
 // Open opens the database named by cfg, creating or migrating it, and the
@@ -68,14 +76,8 @@ func Open(ctx context.Context, cfg *config.Loaded, o Options) (*Client, error) {
 	c.Items.Collections = c.Collections
 	c.Items.Now = o.Now
 	c.Items.Blobs = c.Blobs
-	zone := dav.LocalZone(cfg.Config.Timezone)
-	loc := time.Local
-	if zone != "" {
-		if l, err := time.LoadLocation(zone); err == nil {
-			loc = l
-		}
-	}
-	c.Dav = &dav.Service{DB: db, Zone: zone, Loc: loc, Collections: c.Collections,
+	c.Local, c.zoneFixed = openZone(cfg.Config.Timezone, o.Zone)
+	c.Dav = &dav.Service{DB: db, Local: c.Local, Collections: c.Collections,
 		Now: func() time.Time {
 			if o.Now != nil {
 				return o.Now().Time
@@ -83,7 +85,7 @@ func Open(ctx context.Context, cfg *config.Loaded, o Options) (*Client, error) {
 			return time.Now()
 		}}
 	c.Flow = &editflow.Flow{
-		Items: c.Items, Dav: c.Dav, Location: loc, Buffers: editflow.Buffers{Dir: cfg.Paths.Edits()}, Editor: cfg.Editor,
+		Items: c.Items, Dav: c.Dav, Local: c.Local, Buffers: editflow.Buffers{Dir: cfg.Paths.Edits()}, Editor: cfg.Editor,
 		Stdin: o.Stdin, Stdout: o.Stdout, Stderr: o.Stderr, Warn: o.Warn, Program: o.Program,
 	}
 	c.Flow.Device, _ = db.SyncState(ctx, store.StateDeviceName)
@@ -124,8 +126,34 @@ func (c *Client) NewItem(t model.ItemType) (*model.Item, string, error) {
 // Close closes the database.
 func (c *Client) Close() error { return c.DB.Close() }
 
+// openZone picks the local zone: timezone in config.toml (fixed), else the
+// device's zone, else what the system says (TZ, /etc/localtime).
+func openZone(configured, device string) (*dav.Local, bool) {
+	if name := dav.LocalZone(configured); name != "" && name == configured {
+		return dav.NewLocal(name), true
+	}
+	l := &dav.Local{}
+	if device != "" && l.Set(device) == nil {
+		return l, false
+	}
+	return dav.NewLocal(dav.LocalZone("")), false
+}
+
 // Location is the zone dates are shown and typed in.
-func (c *Client) Location() *time.Location { return c.Dav.Loc }
+func (c *Client) Location() *time.Location { return c.Local.Location() }
+
+// SetZone changes the zone to the device's new one (a phone that travels).
+// It does nothing when config.toml names the zone, and reports whether the
+// zone changed. An unknown name is an error.
+func (c *Client) SetZone(name string) (bool, error) {
+	if c.zoneFixed || name == "" || name == c.Local.Name() {
+		return false, nil
+	}
+	if err := c.Local.Set(name); err != nil {
+		return false, err
+	}
+	return true, nil
+}
 
 // OutboxSeq is the newest outbox row: when it grows, something was written
 // that the next sync sends.

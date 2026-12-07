@@ -42,9 +42,33 @@ func TestResolvePaths(t *testing.T) {
 			Paths{`D:\cfg\life`, `C:\L\life`, `C:\L\life\state`}, true},
 		{"windows no appdata", "windows", map[string]string{"LOCALAPPDATA": `C:\L`}, Paths{}, false},
 	}
+	rootCases := []struct {
+		name, goos, root string
+		env              map[string]string
+		want             Paths
+		ok               bool
+	}{
+		{"android root, no HOME", "android", "/data/user/0/org.lifesuite.android/files", map[string]string{},
+			Paths{"/data/user/0/org.lifesuite.android/files/config", "/data/user/0/org.lifesuite.android/files/data", "/data/user/0/org.lifesuite.android/files/state"}, true},
+		{"root wins over HOME and XDG", "linux", "/r", map[string]string{"HOME": "/home/u", "XDG_DATA_HOME": "/d"},
+			Paths{"/r/config", "/r/data", "/r/state"}, true},
+		{"windows root", "windows", `C:\R`, map[string]string{}, Paths{`C:\R\config`, `C:\R\data`, `C:\R\state`}, true},
+		{"relative root", "android", "files", map[string]string{}, Paths{}, false},
+	}
+	for _, c := range rootCases {
+		t.Run(c.name, func(t *testing.T) {
+			got, err := resolvePaths(c.goos, c.root, env(c.env))
+			if (err == nil) != c.ok {
+				t.Fatalf("err = %v, want ok=%v", err, c.ok)
+			}
+			if got != c.want {
+				t.Fatalf("got  %+v\nwant %+v", got, c.want)
+			}
+		})
+	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			got, err := resolvePaths(c.goos, env(c.env))
+			got, err := resolvePaths(c.goos, "", env(c.env))
 			if (err == nil) != c.ok {
 				t.Fatalf("err = %v, want ok=%v", err, c.ok)
 			}
@@ -56,7 +80,7 @@ func TestResolvePaths(t *testing.T) {
 }
 
 func TestPathHelpers(t *testing.T) {
-	p, _ := resolvePaths("linux", env(map[string]string{"HOME": "/h"}))
+	p, _ := resolvePaths("linux", "", env(map[string]string{"HOME": "/h"}))
 	got := []string{p.ConfigFile(), p.Templates(), p.DB(), p.Blobs(), p.Edits()}
 	want := []string{"/h/.config/life/config.toml", "/h/.config/life/templates", "/h/.local/share/life/life.db",
 		"/h/.local/share/life/blobs", "/h/.local/state/life/edits"}
@@ -218,15 +242,18 @@ func TestLoadSyntaxError(t *testing.T) {
 
 func TestDBPathPrecedence(t *testing.T) {
 	cases := []struct {
-		name, flag, envDB, want string
+		name, root, flag, envDB, want string
 	}{
-		{"default", "", "", "/h/.local/share/life/life.db"},
-		{"env", "", "/env.db", "/env.db"},
-		{"flag over env", "/flag.db", "/env.db", "/flag.db"},
+		{"default", "", "", "", "/h/.local/share/life/life.db"},
+		{"env", "", "", "/env.db", "/env.db"},
+		{"flag over env", "", "/flag.db", "/env.db", "/flag.db"},
+		{"root", "/r", "", "", "/r/data/life.db"},
+		{"env over root", "/r", "", "/env.db", "/env.db"},
+		{"flag over root", "/r", "/flag.db", "", "/flag.db"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			l, err := load(t, nil, Options{DBFlag: c.flag}, map[string]string{"HOME": "/h", "LIFE_DB": c.envDB})
+			l, err := load(t, nil, Options{DBFlag: c.flag, Root: c.root}, map[string]string{"HOME": "/h", "LIFE_DB": c.envDB})
 			if err != nil {
 				t.Fatal(err)
 			}

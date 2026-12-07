@@ -126,7 +126,7 @@ func (e *env) journalListCmd() *cobra.Command {
 				if f.Date != nil {
 					r.Date = f.Date.String()
 					if !f.Date.HasTime && e.format != "json" {
-						r.Date = whenTime(*f.Date, a.dav.Loc).Format("Mon " + a.cfg.Config.DateFormat)
+						r.Date = whenTime(*f.Date, a.dav.Location()).Format("Mon " + a.cfg.Config.DateFormat)
 					}
 				}
 				rows = append(rows, r)

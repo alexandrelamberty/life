@@ -27,12 +27,14 @@ jobs:
 
   # Builds both binaries and links every test binary for each release target
   # without cgo (D10). Here tests only *run* on linux/amd64; the GitHub
-  # workflow runs them on the other targets.
+  # workflow runs them on the other targets. android/arm64 only vets and links:
+  # core and app/services go into the Android app, which has no CLI or server
+  # (decision 0034).
   cross:
     runs-on: build
     strategy:
       matrix:
-        target: [linux/amd64, linux/arm64, darwin/arm64, windows/amd64]
+        target: [linux/amd64, linux/arm64, darwin/arm64, windows/amd64, android/arm64]
     env:
       CGO_ENABLED: "0"
     steps:
@@ -51,6 +53,7 @@ jobs:
       - name: link tests
         run: go test -count=1 -exec true ./...
       - name: build
+        if: matrix.target != 'android/arm64'
         run: |
           go build -trimpath -o bin/ ./cmd/life ./cmd/lifed
           ls -l bin/

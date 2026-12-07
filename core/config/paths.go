@@ -5,6 +5,7 @@ package config
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -27,12 +28,24 @@ func (p Paths) Edits() string      { return filepath.Join(p.StateDir, "edits") }
 const appDir = "life"
 
 // DefaultPaths returns the paths for the current platform and environment.
-func DefaultPaths() (Paths, error) { return resolvePaths(runtime.GOOS, os.Getenv) }
+func DefaultPaths() (Paths, error) { return resolvePaths(runtime.GOOS, "", os.Getenv) }
 
 // resolvePaths follows XDG on Linux and other Unix systems, and the platform
 // conventions on macOS and Windows. XDG_*_HOME variables, when set to an
 // absolute path, win on every platform (handy for tests and dotfile users).
-func resolvePaths(goos string, getenv func(string) string) (Paths, error) {
+// A root (the Android app's private storage, which has no HOME) wins over
+// both: config, data and state are folders in it.
+func resolvePaths(goos, root string, getenv func(string) string) (Paths, error) {
+	if root != "" {
+		if !isAbs(goos, root) {
+			return Paths{}, fmt.Errorf("config: root %q is not an absolute path", root)
+		}
+		return Paths{
+			ConfigDir: join(goos, root, "config"),
+			DataDir:   join(goos, root, "data"),
+			StateDir:  join(goos, root, "state"),
+		}, nil
+	}
 	xdg := func(name string) string {
 		if v := getenv(name); v != "" && isAbs(goos, v) {
 			return v

@@ -220,7 +220,7 @@ func (e *env) dueText(a *app, t dav.Task, timeLayout string) string {
 		}
 		return t.Due.Format(a.cfg.Config.DateFormat)
 	}
-	return t.Due.In(a.dav.Loc).Format(timeLayout)
+	return t.Due.In(a.dav.Location()).Format(timeLayout)
 }
 
 func (e *env) taskDoneCmd() *cobra.Command {
