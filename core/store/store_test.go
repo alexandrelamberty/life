@@ -101,7 +101,16 @@ func TestOpenCreatesSchema(t *testing.T) {
 }
 
 func TestPragmas(t *testing.T) {
-	db := mustOpen(t, tempPath(t), RoleClient)
+	for _, c := range []struct {
+		role Role
+		busy int
+	}{{RoleClient, 30000}, {RoleServer, 5000}} {
+		t.Run(c.role.String(), func(t *testing.T) { testPragmas(t, c.role, c.busy) })
+	}
+}
+
+func testPragmas(t *testing.T, role Role, wantBusy int) {
+	db := mustOpen(t, tempPath(t), role)
 	db.SetMaxOpenConns(3) // check pragmas hold on every pooled connection
 	conns := make([]*sql.Conn, 3)
 	for i := range conns {
@@ -119,7 +128,7 @@ func TestPragmas(t *testing.T) {
 		c.QueryRowContext(context.Background(), `PRAGMA foreign_keys`).Scan(&fk)
 		c.QueryRowContext(context.Background(), `PRAGMA busy_timeout`).Scan(&busy)
 		c.QueryRowContext(context.Background(), `PRAGMA synchronous`).Scan(&syncMode)
-		if mode != "wal" || fk != 1 || busy != 5000 || syncMode != 1 {
+		if mode != "wal" || fk != 1 || busy != wantBusy || syncMode != 1 {
 			t.Errorf("conn %d: journal_mode=%s foreign_keys=%d busy_timeout=%d synchronous=%d", i, mode, fk, busy, syncMode)
 		}
 	}

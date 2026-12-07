@@ -86,6 +86,40 @@ Notes from the run:
 - `ParseZone` reads the output of `getprop persist.sys.timezone`;
   `App.SetZone` switches the zone and refreshes the screens.
 
+## The Android program (phase D)
+
+- `app/wails` builds for both platforms: `main_desktop.go` and
+  `shell_desktop.go` (tray, quick capture, dialogs) behind `!android`,
+  `main_android.go` and `shell_android.go` behind `android`. The bound
+  `UIService` methods are declared once in `shell.go` and call
+  per-platform helpers, because the Android build regenerates the bindings
+  too: with methods declared per platform, their doc comments (and so the
+  generated files) differed between the two builds.
+- Wails calls `main` again for every new activity in the same process (after
+  Back, then reopening). The services are opened once per process and kept;
+  each activity only builds a new Wails app around them, and the event
+  emitter switches to it. Closing is left to the process's end (SQLite WAL).
+- App id `org.lifesuite.android`; the Java package stays `com.wails.app`,
+  because Wails exports its JNI functions under that name. `minSdk` is 23:
+  the Keystore-backed secure storage needs it.
+- Pairing without a device name uses the phone's marketing name
+  (`ro.product.marketname`), since the host name on Android is `localhost`.
+- Checked on the phone on 2026-12-07: install keeping data, pairing over
+  HTTPS, first sync (19 items, 287 DAV objects), a fresh process syncing with
+  the token from the Keystore, a quick memo synced, a sync on returning to
+  the app and none while away.
+
+## SQLite busy timeout on clients
+
+Client databases wait up to 30 seconds (was 5) for another connection's
+write lock; the server keeps 5. `TestConcurrentWriters` (two clients writing
+back to back) failed in about one full `go test -race ./...` run in three:
+SQLite's busy handler polls with growing sleeps, so a connection that writes
+again at once can keep a waiting one out past the timeout. On the phone the
+sync (a snapshot applies hundreds of objects in one transaction) runs in the
+same process as the screens; a save that waits is better than one that fails
+with "database is locked".
+
 ## Why
 
 The job and the open app share one database and one lock file, as the CLI

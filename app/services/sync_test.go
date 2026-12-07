@@ -56,6 +56,17 @@ func TestPairAndSyncNow(t *testing.T) {
 	}
 }
 
+// Pairing without a name uses the platform's device name (Android: the
+// phone's model instead of "localhost").
+func TestPairDefaultDeviceName(t *testing.T) {
+	srv := newServer(t)
+	a, _ := newApp(t, newEnv(t), func(o *Options) { srv.withServer(o); o.DeviceName = "Redmi Note 14 Pro+ 5G" })
+	must[*SyncResult](t)(a.Settings.Pair(srv.srv.URL, srv.code(t), " "))
+	if set := must[*Settings](t)(a.Settings.Get()); set.DeviceName != "Redmi Note 14 Pro+ 5G" {
+		t.Errorf("device name %q", set.DeviceName)
+	}
+}
+
 func TestSyncLocked(t *testing.T) {
 	srv := newServer(t)
 	a, _ := newApp(t, newEnv(t), srv.withServer)

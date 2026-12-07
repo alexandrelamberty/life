@@ -11,8 +11,10 @@ android {
     }
 
     defaultConfig {
-        applicationId "com.wails.app"
-        minSdk 21
+        // The Java package stays com.wails.app: Wails exports its JNI functions
+        // under that name. The app id is ours (decision 0034).
+        applicationId "org.lifesuite.android"
+        minSdk 23 // the Keystore-backed secure storage needs API 23 (decision 0034)
         targetSdk 35
         versionCode 1
         versionName "1.0"

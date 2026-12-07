@@ -1120,3 +1120,63 @@ What the app offers:
   Collections, and Configuration (the values that come from `config.toml`).
 
 Not yet: the Android app (M6).
+
+## Android app (`life-android`)
+
+The Android app runs the same frontend and services as the desktop app, with
+its own database in the app's private storage, and syncs with `lifed` (M6, in
+progress). Today it shows the desktop layout; the phone layout (tabs, a plain
+editor with a toolbar, sheets) and sync in the background while the app is
+closed come *later* in M6. Android 6 (API 23) or newer, for the Keystore;
+tested on Android 15.
+
+### Build
+
+Besides what the desktop app needs (Go, Node.js, the Wails CLI) you need the
+Android SDK with the NDK and the command-line tools (Android Studio → SDK
+Manager), and a full JDK: the system Java runtime is not enough, Android
+Studio's bundled one works. No emulator is needed; install on a phone with USB
+debugging on.
+
+```sh
+export ANDROID_HOME=$HOME/Android/Sdk
+export JAVA_HOME=<android-studio>/jbr
+cd app/wails
+wails3 task phone           # debug build: bin/life-android.apk (arm64, about 20 MB)
+wails3 task phone:install   # adb install -r (keeps the app's data), then starts it
+wails3 task phone:logs      # the app's log
+```
+
+`wails3 task phone:release` builds a release APK signed with your own key:
+set `ANDROID_KEYSTORE_FILE`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`
+and `ANDROID_KEY_PASSWORD`; keep the key out of the repository. Android only
+installs an update signed with the key of the installed app, so keep using
+the same one (a debug build replaces only a debug build).
+
+Do not use `wails3 task android:run` or `android:run:device`: they uninstall
+the app first, which deletes its database and anything not yet synced.
+
+On Xiaomi phones, *Developer options → Install via USB* must be on, and the
+phone asks to confirm each install: keep it unlocked and tap Install.
+
+### Pair and use
+
+1. On the server, `lifed pair` prints a pairing code.
+2. In the app, tap "Not paired: set up sync" (or Settings → Sync), enter the
+   server URL and the code. Leave the device name empty to use the phone's
+   name (for example "Redmi Note 14 Pro+ 5G").
+
+The phone must reach the server by name over HTTPS. A name that only your home
+DNS knows may not resolve on the phone, which can prefer another DNS server;
+a VPN that answers the name (Twingate, Tailscale with split DNS) fixes that at
+home and away.
+
+The app syncs on start, when you come back to it, a moment after each change,
+every 5 minutes while it is on the screen, and when the network returns after
+a failed sync. A change made just before you leave the app is sent at once.
+Times and dates follow the phone's time zone, also after travelling, unless
+`timezone` is set in its `config.toml`.
+
+Not on the phone: the external editor, and opening or saving an attachment in
+another app (*later*). Links to web pages, e-mail addresses and phone numbers
+open in the app Android chooses.

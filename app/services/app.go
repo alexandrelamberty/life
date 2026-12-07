@@ -61,6 +61,10 @@ type Options struct {
 	Zone string
 	// Platform says what the app can do here; zero = DesktopPlatform.
 	Platform Platform
+	// DeviceName names this device when pairing without a name; "" = the
+	// host name (on Android that is "localhost", so the app passes the
+	// phone's model).
+	DeviceName string
 }
 
 // App owns the client and every service.

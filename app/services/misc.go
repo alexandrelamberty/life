@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"life/core/client"
 	"life/core/search"
@@ -171,6 +172,9 @@ func (s *SettingsService) Pair(serverURL, code, name string) (*SyncResult, error
 	u, err := client.ServerURL(serverURL)
 	if err != nil {
 		return nil, err
+	}
+	if strings.TrimSpace(name) == "" {
+		name = s.a.opts.DeviceName
 	}
 	if _, err := s.a.c.Login(ctx, client.Login{ServerURL: u, Code: code, Name: name, KeepToken: true}, s.a.auth); err != nil {
 		return nil, err

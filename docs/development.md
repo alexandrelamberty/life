@@ -36,6 +36,8 @@ The desktop app is its own Go module in `app/wails` (outside `./...`):
 | `npm test` (in `frontend/`) | Vitest: the TypeScript in `src/lib` |
 | `npm run check` (in `frontend/`) | `svelte-check`: types of every component against the bindings; warnings fail |
 | `npm run build` (in `frontend/`) + `go build -tags production -o bin/life-desktop .` | A quicker rebuild when the bindings did not change |
+| `wails3 task phone`, `phone:install`, `phone:logs` | The Android app: build `bin/life-android.apk`, install it keeping its data, show its log (needs `ANDROID_HOME` and `JAVA_HOME`, see [setup.md](setup.md#android-app-life-android)) |
+| `GOOS=android GOARCH=arm64 CGO_ENABLED=0 go vet -tags android .` | Checks the Android files without the NDK |
 
 ## Repository layout
 
@@ -82,10 +84,16 @@ server/          lifed only
 cmd/life/        CLI: one file per command group, output.go, picker.go, render.go
 cmd/lifed/       server: serve, pair, devices, migrate, import, and maint.go: collections,
                  export, check, backup, restore (decision 0027)
-app/services/    the Go side of the desktop (and later Android) app: the services the
-                 frontend calls, as plain Go without Wails; sync scheduler (decision 0029)
-app/wails/       life-desktop: Wails v3 program (own Go module): main.go (flags, windows,
-                 single instance), shell.go (UIService: tray, capture window), assets.go
+app/services/    the Go side of the desktop and Android apps: the services the frontend
+                 calls, as plain Go without Wails; sync scheduler, phone lifecycle,
+                 platform (decisions 0029, 0034)
+app/wails/       Wails v3 program (own Go module), desktop and Android: main.go (events,
+                 bound services), main_desktop.go (flags, windows, single instance),
+                 main_android.go (storage, Keystore, zone, lifecycle; services once per
+                 process), shell.go (UIService, declared once so both platforms
+                 generate the same bindings) with shell_desktop.go (tray, capture
+                 window, dialogs) and shell_android.go, assets.go; build/android
+                 (Gradle project, app id org.lifesuite.android)
   frontend/      Svelte 5 + TypeScript (decision 0028): src/App.svelte (routes),
                  screens/ (one per page), components/ (editor, Markdown, search…),
                  lib/ (plain TypeScript with Vitest tests next to it), bindings/ (generated)

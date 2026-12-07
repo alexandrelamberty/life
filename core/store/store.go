@@ -48,6 +48,20 @@ func (r Role) applicationID() int32 {
 	return 0
 }
 
+// busyWait is how long a connection waits for another one's write lock
+// before failing with SQLITE_BUSY. Clients wait longer: on one device the
+// app, its sync (on a phone in the same process, applying a snapshot in one
+// transaction) and the CLI share the database, and SQLite's polling busy
+// handler can let a writer that writes back to back starve a waiting one.
+// A failed write is worse than a slow one there (decision 0034). The server
+// keeps short transactions and answers clients, which retry.
+func (r Role) busyWait() time.Duration {
+	if r == RoleClient {
+		return 30 * time.Second
+	}
+	return 5 * time.Second
+}
+
 func (r Role) migrations() fs.FS {
 	switch r {
 	case RoleClient:
@@ -93,7 +107,7 @@ func open(ctx context.Context, path string, role Role, migs fs.FS) (*DB, error) 
 	// set once by enableWAL after the header check, so a foreign file is
 	// never modified.
 	dsn := path + "?" + strings.Join([]string{
-		"_pragma=busy_timeout(5000)",
+		fmt.Sprintf("_pragma=busy_timeout(%d)", role.busyWait().Milliseconds()),
 		"_pragma=foreign_keys(1)",
 		"_pragma=synchronous(NORMAL)",
 		"_txlock=immediate", // writers queue on BEGIN, not on first write
@@ -107,7 +121,7 @@ func open(ctx context.Context, path string, role Role, migs fs.FS) (*DB, error) 
 		sqldb.Close()
 		return nil, err
 	}
-	if err := enableWAL(ctx, sqldb); err != nil {
+	if err := enableWAL(ctx, sqldb, role.busyWait()); err != nil {
 		sqldb.Close()
 		return nil, err
 	}
@@ -123,9 +137,9 @@ func open(ctx context.Context, path string, role Role, migs fs.FS) (*DB, error) 
 // enableWAL switches the database to WAL mode (persistent in the file).
 // Changing the journal mode needs an exclusive lock, and SQLite reports
 // SQLITE_BUSY without waiting when another connection holds a shared lock, so
-// the switch is retried until busyWait expires.
-func enableWAL(ctx context.Context, db *sql.DB) error {
-	deadline := time.Now().Add(busyWait)
+// the switch is retried until wait expires.
+func enableWAL(ctx context.Context, db *sql.DB, wait time.Duration) error {
+	deadline := time.Now().Add(wait)
 	for {
 		var mode string
 		err := db.QueryRowContext(ctx, `PRAGMA journal_mode`).Scan(&mode)
@@ -151,8 +165,6 @@ func enableWAL(ctx context.Context, db *sql.DB) error {
 		}
 	}
 }
-
-const busyWait = 5 * time.Second
 
 // isBusy reports SQLITE_BUSY (5), including extended codes.
 func isBusy(err error) bool {

@@ -12,9 +12,16 @@ these choices are in [decision 0005](decisions/0005-config-loading.md).
 | Linux, BSD | `~/.config/life` | `~/.local/share/life` | `~/.local/state/life` |
 | macOS | `~/Library/Application Support/life` | same as config | `…/life/state` |
 | Windows | `%APPDATA%\life` | `%LOCALAPPDATA%\life` | `%LOCALAPPDATA%\life\state` |
+| Android app | `files/config` in the app's storage | `files/data` | `files/state` |
 
 `XDG_CONFIG_HOME`, `XDG_DATA_HOME` and `XDG_STATE_HOME` replace the matching base
 directory on every platform, but only when set to an absolute path.
+
+The Android app keeps everything in its private storage
+(`/data/user/0/org.lifesuite.android/files`), which no other app reads; there
+is no way to edit its `config.toml` on a phone without root except
+`adb shell run-as org.lifesuite.android` on a debug build. It takes the time
+zone from the phone (Go cannot find it there) unless `config.toml` sets one.
 
 ### Overrides
 
@@ -89,7 +96,8 @@ where it comes from.
 `life` ignores unknown keys with a warning, so an older version can read a config
 written for a newer one. Secrets such as the device token never go in this file:
 they live in the OS keyring (service `life-suite`, account = the server URL), or in
-`LIFE_TOKEN` on a machine without one.
+`LIFE_TOKEN` on a machine without one. The Android app keeps it in the Android
+Keystore (encrypted app preferences `wails_secure`, key `life-token:<server URL>`).
 
 ### Files `life` uses
 

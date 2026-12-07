@@ -9,6 +9,8 @@ vars:
   # by `wails3 build GOOS=...` (or the GOOS env var) for cross-compilation. The
   # tasks below dispatch to the matching platform Taskfile via this variable.
   GOOS: '{{.GOOS | default OS}}'
+  ADB:
+    sh: 'command -v adb || echo "${ANDROID_HOME:-$HOME/Android/Sdk}/platform-tools/adb"'
 
 includes:
   common: ./build/Taskfile.yml
@@ -37,6 +39,38 @@ tasks:
     summary: Runs the application in development mode
     cmds:
       - wails3 dev -config ./build/config.yml -port {{.VITE_PORT}}
+
+  # The Android app (decision 0034). Needs ANDROID_HOME, the NDK and a full
+  # JDK in JAVA_HOME (Android Studio's jbr); see docs/setup.md.
+  phone:
+    summary: Builds the Android app (debug, arm64) as bin/life-android.apk
+    cmds:
+      - task: android:build
+        vars: { ARCH: arm64, APP_NAME: life-android }
+      - task: android:assemble:apk
+        vars: { APP_NAME: life-android }
+
+  phone:release:
+    summary: Builds a release APK, signed with the key named by ANDROID_KEYSTORE_FILE (and its passwords and alias)
+    preconditions:
+      - sh: test -n "$ANDROID_KEYSTORE_FILE"
+        msg: "Set ANDROID_KEYSTORE_FILE, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS and ANDROID_KEY_PASSWORD"
+    cmds:
+      - task: android:build
+        vars: { ARCH: arm64, APP_NAME: life-android, PRODUCTION: "true" }
+      - task: android:assemble:apk:release
+        vars: { APP_NAME: life-android }
+
+  phone:install:
+    summary: Installs bin/life-android.apk on the connected phone, keeping its data, and starts it
+    cmds:
+      - '"{{.ADB}}" install -r bin/life-android.apk'
+      - '"{{.ADB}}" shell am start -n org.lifesuite.android/com.wails.app.MainActivity'
+
+  phone:logs:
+    summary: Shows the Android app's log
+    cmds:
+      - '"{{.ADB}}" logcat --pid="$("{{.ADB}}" shell pidof org.lifesuite.android)"'
 
   install:msix:tools:
     summary: Installs tools required for Windows MSIX packaging
