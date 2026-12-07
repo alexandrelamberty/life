@@ -1186,6 +1186,9 @@ Times and dates follow the phone's time zone, also after travelling, unless
 
 ### Screens on the phone
 
+What to try after building or updating the app, and the week-offline test,
+are in [android-checklist.md](android-checklist.md).
+
 The app uses a touch layout on Android (a tablet gets the same one):
 
 - **Tabs** at the bottom: Today, Items, Calendar, Tasks, Search and More. More

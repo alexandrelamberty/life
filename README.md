@@ -24,7 +24,7 @@ Early development. Work proceeds one milestone at a time (spec section 17).
 | M3 DAV in the server | CalDAV/CardDAV, Radicale importer | **done** (real data imported with no rejects; DAVx⁵ and Thunderbird pass, [decision 0024](docs/decisions/0024-dav-client-matrix.md)) |
 | M4 CLI for calendar, tasks, journal, contacts; cut-over | DAV in `/api/sync`, `life cal/task/journal/contact`, `lifed check/backup/restore/export`, `deploy/` | **built**; cut-over and four-week check pending ([docs/cutover.md](docs/cutover.md)) |
 | M5 Desktop app | `core/client`, `core/render`, `app/services`, `life-desktop` (Wails v3, Svelte 5) | **built**; in daily use until the check (CLI and desktop on one database), see [docs/desktop-checklist.md](docs/desktop-checklist.md) |
-| M6 Android app | `life-android` (same frontend and services), sync that follows the phone's lifecycle | **in progress**: the app builds, pairs and syncs on the phone, also while closed, with its touch layout; the long offline test and the phone checklist to do ([decision 0034](docs/decisions/0034-android-app.md)) |
+| M6 Android app | `life-android` (same frontend and services), sync that follows the phone's lifecycle | **built**; the week offline on the phone is next, see [docs/android-checklist.md](docs/android-checklist.md) ([decision 0034](docs/decisions/0034-android-app.md)) |
 
 What works today:
 

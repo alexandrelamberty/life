@@ -229,7 +229,9 @@ To inspect a database, use any SQLite shell, for example
   `svelte-check` types them against the bindings, and behaviour lives in
   `app/services` (Go tests) and `src/lib` (Vitest). What only a person can check
   in the running app (windows, tray, dialogs, paste and drop) is in
-  [desktop-checklist.md](desktop-checklist.md).
+  [desktop-checklist.md](desktop-checklist.md); on Android (the lifecycle, the
+  background job, gestures, the file picker, the week offline) in
+  [android-checklist.md](android-checklist.md).
 - Golden files: `core/doc/testdata/*.md` hold the expected Life Markdown. After an
   intended rendering change, rewrite them with `go test ./core/doc -update` and
   review the diff.
@@ -238,8 +240,11 @@ To inspect a database, use any SQLite shell, for example
   transport that can lose requests or answers. `core/` may not import `server/`,
   so these tests live outside `core/`. Scenario tests (`scenario_test.go`) cover
   each rule of spec sections 8 and 9, `attach_test.go` the attachment rules
-  (upload before push, the `blob` reject, download, re-upload after a restore); `cmd/life/sync_test.go` covers the CLI
-  against a TLS test server.
+  (upload before push, the `blob` reject, download, re-upload after a restore),
+  and `offline_test.go` M6's week offline (`TestLongOffline`: a phone offline
+  for seven days of changes on both sides, failed syncs that leave its outbox
+  alone, one reconnect, then the conflicts resolved as the Conflicts screen
+  does); `cmd/life/sync_test.go` covers the CLI against a TLS test server.
 - The sync simulation (`TestSimulation`) has clients make random edits and
   sync at random moments, and sometimes attach files; a fifth of the operations are on events (by the
   clients, and by a phone writing over `/dav/`). After every sync it checks that no pending local edit

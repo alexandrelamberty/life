@@ -9,7 +9,9 @@ The decisions D1–D11 in section 2 are fixed: ask before deviating from them.
 
 ## Current milestone
 
-M6 — Android app (sections 8, 12), planned in a new session.
+M6 — Android app (sections 8, 12): phases A–G are built (2026-12-07, decision 0034); M6 is done when the week
+offline on the phone (flight mode) syncs back cleanly and its conflicts resolve in the UI
+(`docs/android-checklist.md`, last section).
 M5 (desktop app) phases A–H are built (2026-12-06; H = collections in the app, decision 0033); M5 is in its
 daily-use check: daily use on the main computer, CLI and desktop on one database, `docs/desktop-checklist.md`
 gone through.

@@ -168,6 +168,26 @@ Notes from the run:
   out for that minute (HTTP 429). The outage seen that day was something else
   (the tablet had been given the server's IP address).
 
+## The week offline (phase G)
+
+- `TestLongOffline` (`internal/synctest/offline_test.go`) is the milestone's
+  criterion at the engine level, against the real server: the phone pairs,
+  shares items, events and an attachment with a desktop, then goes offline
+  for seven days. Each day it adds memos and edits a note, and four sync
+  attempts fail without changing its outbox; the desktop adds 70 notes over
+  the week (more than one page of 50 to pull) and syncs. Both also change the
+  same objects: different fields and lines of a note (merged), the same title
+  (a field conflict), the same line (a conflict copy), delete against edit
+  both ways (the edit wins), an event changed by a CalDAV app and the phone
+  (different properties merged, the same one a conflict), an event deleted on
+  the desktop, a new calendar with an event and a photo on the phone. One
+  sync after the network returns leaves nothing pending, uploads the photo
+  once, and every device matches the server. The phone then resolves the
+  conflicts the way the Conflicts screen does (mark resolved, keep one text,
+  delete the copy) and both devices converge again.
+- `docs/android-checklist.md` holds what only the phone can check, and the
+  week-offline steps that end M6.
+
 ## SQLite busy timeout on clients
 
 Client databases wait up to 30 seconds (was 5) for another connection's
