@@ -2,12 +2,70 @@
   // Rendered, sanitised Markdown (core/render). Clicks on links are handled
   // here: a wikilink opens its object, a footnote scrolls, an attachment opens
   // in its default program, anything else goes to the system browser. The webview itself never navigates away.
+  // Attachment shortcodes arrive as placeholders (div.life-embed); the viewer
+  // of each kind is mounted into them (decision 0037).
+  import { mount, onDestroy, unmount } from 'svelte'
   import { ItemService, UI, message } from '../lib/api'
+  import { embedKey, readEmbed } from '../lib/embeds/embed'
+  import { viewers } from '../lib/embeds/viewers'
   import { routeFor } from '../lib/route'
   import { app, go } from '../lib/state.svelte'
 
-  let { html }: { html: string } = $props()
+  /** embeds: mount viewers into shortcode placeholders (off for a text file shown inside one). */
+  let { html, embeds = true }: { html: string; embeds?: boolean } = $props()
   let root: HTMLElement
+
+  // A mounted viewer lives in a box of its own inside its placeholder. When
+  // the HTML is rendered again (the editor's preview, as you type), a box
+  // whose placeholder is still there moves into the new one, so a video
+  // keeps playing and a sheet keeps its tab.
+  interface Live {
+    box: HTMLElement
+    viewer?: Record<string, unknown>
+    gone?: boolean
+  }
+  let live = new Map<string, Live>()
+
+  $effect(() => {
+    void html
+    if (!embeds || !root) return
+    const next = new Map<string, Live>()
+    const seen = new Map<string, number>()
+    for (const el of root.querySelectorAll<HTMLElement>('div.life-embed')) {
+      const e = readEmbed(el)
+      const load = e && viewers[e.kind]
+      if (!e || !load) continue
+      const nth = seen.get(embedKey(e, 0)) ?? 0
+      seen.set(embedKey(e, 0), nth + 1)
+      const key = embedKey(e, nth)
+      const old = live.get(key)
+      if (old) {
+        el.replaceChildren(old.box)
+        live.delete(key)
+        next.set(key, old)
+        continue
+      }
+      const entry: Live = { box: document.createElement('div') }
+      next.set(key, entry)
+      load()
+        .then((m) => {
+          if (entry.gone) return
+          el.replaceChildren(entry.box)
+          entry.viewer = mount(m.default, { target: entry.box, props: { embed: e } })
+        })
+        .catch(() => {}) // the fallback link stays
+    }
+    drop(live)
+    live = next
+  })
+
+  function drop(m: Map<string, Live>) {
+    for (const v of m.values()) {
+      v.gone = true
+      if (v.viewer) unmount(v.viewer)
+    }
+  }
+  onDestroy(() => drop(live))
 
   async function click(e: MouseEvent) {
     const a = (e.target as HTMLElement).closest('a')

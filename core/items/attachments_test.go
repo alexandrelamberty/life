@@ -37,15 +37,15 @@ func TestAttach(t *testing.T) {
 		t.Fatalf("body changed without insert: %q", got.Body)
 	}
 
-	b, err := s.Attach(ctx, it.ID, "/home/me/Notes [2026].pdf", strings.NewReader("%PDF-1.7"), true)
+	b, err := s.Attach(ctx, it.ID, "/home/me/Notes [2026].zip", strings.NewReader("PK\x03\x04"), true)
 	if err != nil {
 		t.Fatal(err)
 	}
 	got, _ = s.Get(ctx, it.ID)
-	if want := `[Notes \[2026\].pdf](attachment:` + b.ID + `)`; got.Body != want {
+	if want := `[Notes \[2026\].zip](attachment:` + b.ID + `)`; got.Body != want {
 		t.Fatalf("body %q, want %q", got.Body, want)
 	}
-	if b.Filename != "Notes [2026].pdf" {
+	if b.Filename != "Notes [2026].zip" {
 		t.Fatalf("filename %q", b.Filename)
 	}
 	list, err := s.Attachments(ctx, it.ID)
@@ -179,12 +179,25 @@ func TestReference(t *testing.T) {
 	if got := Reference(a); got != `![a\_b\*c.png](attachment:01ABC)` {
 		t.Errorf("Reference = %q", got)
 	}
+	for mt, want := range map[string]string{
+		"audio/mpeg":                              "{{< attachment 01ABC >}}",
+		"video/webm":                              "{{< attachment 01ABC >}}",
+		"application/pdf":                         "{{< attachment 01ABC >}}",
+		"text/csv; charset=utf-8":                 "{{< attachment 01ABC >}}",
+		"text/plain; charset=utf-8":               "{{< attachment 01ABC >}}",
+		"application/zip":                         "[x](attachment:01ABC)",
+		"application/vnd.oasis.opendocument.text": "[x](attachment:01ABC)",
+	} {
+		if got := Reference(&model.Attachment{ID: "01ABC", Filename: "x", MIME: mt}); got != want {
+			t.Errorf("Reference(%s) = %q, want %q", mt, got, want)
+		}
+	}
 	cases := []struct{ body, want string }{
 		{"", "[x](attachment:01ABC)"},
 		{"text\n\n\n", "text\n\n[x](attachment:01ABC)"},
 	}
 	for _, c := range cases {
-		got := AppendReference(c.body, &model.Attachment{ID: "01ABC", Filename: "x", MIME: "text/plain"})
+		got := AppendReference(c.body, &model.Attachment{ID: "01ABC", Filename: "x", MIME: "application/zip"})
 		if got != c.want {
 			t.Errorf("AppendReference(%q) = %q, want %q", c.body, got, c.want)
 		}

@@ -2,7 +2,8 @@
 // (section 12, "Rendering Markdown"). Go renders, so every client shows the
 // same thing: GFM tables, task lists and strikethrough, footnotes, `[[ref]]`
 // wikilinks resolved to titles (a missing target is a broken link, never an
-// error, section 13), `attachment:<id>` URLs, and highlighted code. Raw HTML
+// error, section 13), `attachment:<id>` URLs, `{{< … >}}` shortcodes that
+// embed attachments (embed.go), and highlighted code. Raw HTML
 // in a body is kept, then everything goes through an allow-list sanitiser.
 package render
 
@@ -37,6 +38,10 @@ type Options struct {
 	// Attachment returns the URL of attachment:<id>. nil = "/attachment/<id>",
 	// served by the app.
 	Attachment func(id string) string
+	// AttachmentInfo returns an attachment's file name and media type, for
+	// shortcodes (embed.go); false when it does not exist. nil treats every
+	// attachment as missing.
+	AttachmentInfo func(id string) (filename, mediaType string, ok bool)
 }
 
 // Renderer renders Markdown. It is safe for concurrent use.
@@ -52,11 +57,12 @@ func New() *Renderer {
 			highlighting.NewHighlighting(highlighting.WithFormatOptions(chromahtml.WithClasses(true)))),
 		goldmark.WithParserOptions(
 			parser.WithInlineParsers(util.Prioritized(wikiParser{}, 199)), // before links (200)
+			parser.WithBlockParsers(util.Prioritized(embedParser{}, 750)), // after fenced code (700)
 			parser.WithASTTransformers(util.Prioritized(attachmentTransformer{}, 100)),
 		),
 		goldmark.WithRendererOptions(
 			html.WithUnsafe(), // raw HTML is kept here and sanitised below
-			renderer.WithNodeRenderers(util.Prioritized(wikiRenderer{}, 100)),
+			renderer.WithNodeRenderers(util.Prioritized(wikiRenderer{}, 100), util.Prioritized(embedRenderer{}, 100)),
 		),
 	)
 	return &Renderer{md: md, policy: policy()}
@@ -180,12 +186,7 @@ type attachmentTransformer struct{}
 
 func (attachmentTransformer) Transform(doc *ast.Document, _ text.Reader, pc parser.Context) {
 	o := optionsOf(pc)
-	url := func(id string) string {
-		if o.Attachment != nil {
-			return o.Attachment(id)
-		}
-		return "/attachment/" + id
-	}
+	url := func(id string) string { return attachmentURL(o, id) }
 	ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
 		if !entering {
 			return ast.WalkContinue, nil
@@ -204,6 +205,14 @@ func (attachmentTransformer) Transform(doc *ast.Document, _ text.Reader, pc pars
 		}
 		return ast.WalkContinue, nil
 	})
+}
+
+// attachmentURL is where attachment id is served.
+func attachmentURL(o *Options, id string) string {
+	if o.Attachment != nil {
+		return o.Attachment(id)
+	}
+	return "/attachment/" + id
 }
 
 // policy is the sanitiser. It is bluemonday's policy for user content
@@ -237,6 +246,11 @@ func policy() *bluemonday.Policy {
 	p.AllowAttrs("dir").Matching(bluemonday.Direction).OnElements("bdi", "bdo")
 	p.AllowAttrs("type").Matching(regexp.MustCompile(`^checkbox$`)).OnElements("input")
 	p.AllowAttrs("checked", "disabled").Matching(regexp.MustCompile(`^(|checked|disabled)$`)).OnElements("input")
+	// Shortcode placeholders (embed.go): the app reads these, never a URL.
+	p.AllowAttrs("data-kind").Matching(regexp.MustCompile(`^[a-z][a-z0-9-]{0,30}$`)).OnElements("div")
+	p.AllowAttrs("data-id").Matching(regexp.MustCompile(`^[0-9A-Z]{26}$`)).OnElements("div")
+	p.AllowAttrs("data-mime").Matching(regexp.MustCompile(`^[a-z0-9.+-]{1,64}/[a-z0-9.+-]{1,128}$`)).OnElements("div")
+	p.AllowAttrs("data-args").Matching(regexp.MustCompile(`^[A-Za-z0-9%=&._+~*-]{0,1000}$`)).OnElements("div")
 	p.AllowLists()
 	p.AllowTables()
 	p.AllowImages()

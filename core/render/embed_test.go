@@ -1,0 +1,173 @@
+package render
+
+import (
+	"reflect"
+	"strings"
+	"testing"
+)
+
+const (
+	song  = "01ARZ3NDEKTSV4RRFFQ69G5FA1"
+	clip  = "01ARZ3NDEKTSV4RRFFQ69G5FA2"
+	doc   = "01ARZ3NDEKTSV4RRFFQ69G5FA3"
+	table = "01ARZ3NDEKTSV4RRFFQ69G5FA4"
+	notes = "01ARZ3NDEKTSV4RRFFQ69G5FA5"
+	photo = "01ARZ3NDEKTSV4RRFFQ69G5FA6"
+	blob  = "01ARZ3NDEKTSV4RRFFQ69G5FA7"
+	evil  = "01ARZ3NDEKTSV4RRFFQ69G5FA8"
+	gone  = "01ARZ3NDEKTSV4RRFFQ69G5FA9"
+)
+
+func info(id string) (string, string, bool) {
+	switch id {
+	case song:
+		return "song.mp3", "audio/mpeg", true
+	case clip:
+		return "clip.webm", "video/webm", true
+	case doc:
+		return "paper.pdf", "application/pdf", true
+	case table:
+		return "budget.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", true
+	case notes:
+		return "notes.txt", "text/plain; charset=utf-8", true
+	case photo:
+		return "photo.png", "image/png", true
+	case blob:
+		return "archive.zip", "application/zip", true
+	case evil:
+		return `<img src=x onerror=alert(1)>.mp3`, "audio/mpeg", true
+	}
+	return "", "", false
+}
+
+func TestEmbed(t *testing.T) {
+	r := New()
+	opts := Options{AttachmentInfo: info}
+	for _, tc := range []struct {
+		name    string
+		src     string
+		want    []string
+		notWant []string
+	}{
+		{
+			name: "attachment picks the viewer from the type",
+			src:  "{{< attachment " + song + " >}}",
+			want: []string{`<div class="life-embed" data-kind="audio" data-id="` + song + `" data-mime="audio/mpeg"><a href="/attachment/` + song + `">song.mp3</a></div>`},
+		},
+		{name: "video", src: "{{< attachment " + clip + " >}}", want: []string{`data-kind="video"`, `data-mime="video/webm"`}},
+		{name: "pdf", src: "{{< attachment " + doc + " >}}", want: []string{`data-kind="pdf"`}},
+		{name: "spreadsheet", src: "{{< attachment " + table + " >}}", want: []string{`data-kind="sheet"`}},
+		{name: "text, parameters dropped from the type", src: "{{< attachment " + notes + " >}}", want: []string{`data-kind="text"`, `data-mime="text/plain"`}},
+		{name: "image", src: "{{< attachment " + photo + " >}}", want: []string{`data-kind="image"`}},
+		{name: "other files are a link", src: "{{< attachment " + blob + " >}}", want: []string{`data-kind="file"`, `>archive.zip</a>`}},
+		{name: "a named viewer wins over the type", src: "{{< text " + table + " >}}", want: []string{`data-kind="text"`}},
+		{name: "attachment: prefix", src: "{{< audio attachment:" + song + " >}}", want: []string{`data-id="` + song + `"`}},
+		{
+			name: "arguments, quoted and bare",
+			src:  `{{< sheet ` + table + ` sheet="Budget \"26\"" rows=200 header >}}`,
+			want: []string{`data-args="header=&amp;rows=200&amp;sheet=Budget+%2226%22"`},
+		},
+		{name: "no spaces inside the brackets", src: "{{<audio " + song + ">}}", want: []string{`data-kind="audio"`}},
+		{name: "indented up to three spaces", src: "   {{< audio " + song + " >}}", want: []string{`data-kind="audio"`}},
+		{name: "in a list item", src: "- {{< audio " + song + " >}}", want: []string{"<li>", `data-kind="audio"`}},
+		{
+			name: "interrupts a paragraph",
+			src:  "Listen:\n{{< audio " + song + " >}}\nthen read.",
+			want: []string{"<p>Listen:</p>", `data-kind="audio"`, "<p>then read.</p>"},
+		},
+		{name: "unknown shortcode", src: "{{< model " + song + " >}}", want: []string{`<p class="life-embed-error">Unknown shortcode “model”</p>`}, notWant: []string{"life-embed\""}},
+		{name: "no attachment", src: "{{< audio >}}", want: []string{"names no attachment"}},
+		{name: "not an ID", src: "{{< audio notanid >}}", want: []string{"names no attachment"}},
+		{name: "missing attachment", src: "{{< audio " + gone + " >}}", want: []string{"Missing attachment " + gone}, notWant: []string{"data-kind"}},
+		{name: "unclosed quote stays text", src: `{{< audio ` + song + ` title="x >}}`, want: []string{"<p>{{&lt; audio"}, notWant: []string{"data-kind"}},
+		{name: "inline stays text", src: "see {{< audio " + song + " >}} here", want: []string{"<p>see {{&lt; audio"}, notWant: []string{"data-kind"}},
+		{name: "in code stays text", src: "```\n{{< audio " + song + " >}}\n```", want: []string{"<code>{{&lt; audio"}, notWant: []string{"data-kind"}},
+		{name: "four spaces is code", src: "    {{< audio " + song + " >}}", want: []string{"<pre><code>{{&lt; audio"}, notWant: []string{"data-kind"}},
+		// Sanitising: names and arguments are escaped; a hand-written placeholder gets nothing more.
+		{name: "file name escaped", src: "{{< attachment " + evil + " >}}", want: []string{`&lt;img src=x onerror=alert(1)&gt;.mp3</a>`}, notWant: []string{"<img"}},
+		{name: "argument escaped", src: `{{< audio ` + song + ` x="<script>alert(1)</script>" >}}`, notWant: []string{"<script", "alert(1)<"}},
+		{name: "odd key is a flag", src: `{{< audio ` + song + ` on"click"=x >}}`, notWant: []string{" onclick="}},
+		{
+			name:    "hand-written placeholder with bad attributes",
+			src:     `<div class="life-embed" data-kind="pdf" data-id="x" data-args="<b>" onclick="alert(1)"></div>`,
+			want:    []string{`<div class="life-embed" data-kind="pdf">`},
+			notWant: []string{"data-id", "data-args", "onclick"},
+		},
+		{name: "data attributes only on div", src: `<span data-kind="pdf">x</span>`, notWant: []string{"data-kind"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := r.HTML(tc.src, opts)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, w := range tc.want {
+				if !strings.Contains(got, w) {
+					t.Errorf("missing %q in\n%s", w, got)
+				}
+			}
+			for _, nw := range tc.notWant {
+				if strings.Contains(got, nw) {
+					t.Errorf("unexpected %q in\n%s", nw, got)
+				}
+			}
+		})
+	}
+}
+
+func TestEmbedWithoutInfoIsMissing(t *testing.T) {
+	got, err := New().HTML("{{< audio "+song+" >}}", Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(got, "Missing attachment") {
+		t.Fatal(got)
+	}
+}
+
+func TestEmbedAttachmentURL(t *testing.T) {
+	got, err := New().HTML("{{< audio "+song+" >}}", Options{AttachmentInfo: info, Attachment: func(id string) string { return "https://files.example/" + id }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(got, `href="https://files.example/`+song+`"`) {
+		t.Fatal(got)
+	}
+}
+
+func TestSplitArgs(t *testing.T) {
+	for _, tc := range []struct {
+		in   string
+		want []string
+		ok   bool
+	}{
+		{"", nil, true},
+		{"  a  b ", []string{"a", "b"}, true},
+		{`k="a b" c`, []string{"k=a b", "c"}, true},
+		{`k="say \"hi\"" x`, []string{`k=say "hi"`, "x"}, true},
+		{`k="a\\b"`, []string{`k=a\b`}, true},
+		{`k=""`, []string{"k="}, true},
+		{`""`, []string{""}, true},
+		{"a\tb", []string{"a", "b"}, true},
+		{`k="open`, nil, false},
+	} {
+		got, ok := splitArgs(tc.in)
+		if ok != tc.ok || !reflect.DeepEqual(got, tc.want) {
+			t.Errorf("splitArgs(%q) = %q, %v; want %q, %v", tc.in, got, ok, tc.want, tc.ok)
+		}
+	}
+}
+
+func TestKindOf(t *testing.T) {
+	for mt, want := range map[string]string{
+		"image/png": "image", "image/svg+xml": KindFile, "audio/ogg": "audio", "video/mp4": "video",
+		"application/pdf": "pdf", "text/csv; charset=utf-8": "sheet",
+		"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "sheet",
+		"application/vnd.oasis.opendocument.spreadsheet":                    KindFile, // later
+		"text/plain; charset=utf-8":                                         "text", "text/markdown": "text", "application/json": "text", "text/html": KindFile,
+		"application/zip": KindFile, "": KindFile, "nonsense": KindFile,
+	} {
+		if got := KindOf(mt); got != want {
+			t.Errorf("KindOf(%q) = %q, want %q", mt, got, want)
+		}
+	}
+}

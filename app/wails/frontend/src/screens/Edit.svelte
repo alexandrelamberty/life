@@ -349,7 +349,14 @@
           <!-- attaching to a new item is refused by attach with the reason -->
           <PlainEditor bind:this={editor} value={body} onchange={change} onsave={save} autofocus={false} {attach} />
         {:else}
-          <Editor bind:this={editor} value={body} onchange={change} onsave={save} {attach} />
+          <Editor
+            bind:this={editor}
+            value={body}
+            onchange={change}
+            onsave={save}
+            {attach}
+            attachments={draft.kind || draft.new ? undefined : () => ItemService.Attachments(draft!.id).then((v) => v ?? [])}
+          />
         {/if}
       {/key}
       {#if showPreview}

@@ -735,15 +735,19 @@ is shown as missing, never as an error.
 #### Attachments
 
 Any file, up to 50 MB, can be attached to an item. Attaching prints the Markdown
-that shows it in the body: an image with `![name](attachment:<id>)`, any other
-file as a link `[name](attachment:<id>)`. Paste those lines where you want them,
-or use `--insert` to add them at the end of the body.
+that shows it in the body: an image with `![name](attachment:<id>)`; audio,
+video, a PDF, a CSV or XLSX sheet or a text file with a shortcode,
+`{{< attachment <id> >}}`, which the apps show with a player or viewer (see
+"Shortcodes" below); any other file as a link `[name](attachment:<id>)`. Paste
+those lines where you want them, or use `--insert` to add them at the end of
+the body.
 
 ```sh
-life note attach porto map.png tickets.pdf
+life note attach porto map.png tickets.pdf archive.zip
 # ![map.png](attachment:01M96CZ5KYP66SVYWEQT6RR55J)
-# [tickets.pdf](attachment:01M96CZ5MKDV6FPH3V5C9JA48W)
-# attached 2 files to note "Porto trip"; paste the lines above into the body to show them
+# {{< attachment 01M96CZ5MKDV6FPH3V5C9JA48W >}}
+# [archive.zip](attachment:01M96CZ5MQ4R2D0SX3YH7W1K9E)
+# attached 3 files to note "Porto trip"; paste the lines above into the body to show them
 life note attach porto photo.jpg --insert
 life note attachments porto
 # ID          NAME         SIZE      TYPE             HERE
@@ -761,6 +765,36 @@ life attachment rm 01M96CZ5KY --yes
 | `life attachment get <id> [-o path] [--force]` | Save the file, under its own name unless `-o` says otherwise. Refuses to replace a file without `--force` |
 | `life attachment open <id>` | Open a copy (in `~/.local/state/life/open/`) in the desktop's default program |
 | `life attachment rm <id> [--yes]` | Delete the attachment. References to it in bodies stay and show it as missing |
+
+#### Shortcodes
+
+A shortcode on a line of its own embeds an attachment in the desktop and Android
+apps (decision 0037). `attachment` picks the viewer from the file's type; naming
+the viewer picks it yourself, and arguments set it up:
+
+```markdown
+{{< attachment 01M96CZ5MKDV6FPH3V5C9JA48W >}}
+{{< audio 01M96CZ5MK… start=1:30 loop >}}
+{{< video 01M96CZ5MK… width=60% muted poster=01M96CZ5KY… >}}
+{{< pdf 01M96CZ5MK… page=3 height=50rem >}}
+{{< sheet 01M96CZ5MK… sheet="Budget 2026" rows=50 header=false >}}
+{{< text 01M96CZ5MK… lang=go height=20rem >}}
+```
+
+| Viewer | Shows | Arguments |
+| --- | --- | --- |
+| `image` | the image | `width`, `alt`, `caption` |
+| `audio` | a player | `start` (`90`, `1:30`, `1m30s`), `loop`, `caption` |
+| `video` | a player as wide as the note (`width` makes it narrower) | `width`, `start`, `loop`, `muted`, `poster` (an image attachment's ID), `caption` |
+| `pdf` | the pages (the first 200) | `page`, `height`, `caption` |
+| `sheet` | a CSV (comma, semicolon or tab) or XLSX sheet as a table, with a tab per sheet; the values saved in the file, formulas are not computed again; the first 500 rows and 50 columns | `sheet`, `rows`, `header=false`, `height`, `caption` |
+| `text` | a text file highlighted as code, or a Markdown file rendered (the first MB) | `lang`, `height`, `caption` |
+
+Lengths are a number with `px`, `rem`, `em`, `%`, `vh` or `vw` (a bare number is
+pixels). Quote a value with spaces (`sheet="Budget 2026"`). Under each viewer the
+file's name opens the file. An unknown viewer, a shortcode without an ID and a
+deleted attachment show a red line instead. In the CLI and in exports a
+shortcode is plain text. ODS, DOCX and ODT files are links for now.
 
 An attachment `<id>` is a full ID or a unique prefix of 4 or more characters;
 `life <type> attachments` lists them. Several matches exit with code 4. A file
@@ -1038,6 +1072,14 @@ Linux is the first target; macOS and Windows builds come later.
 Besides Go you need Node.js 20 or newer with npm, the Wails CLI, and on Linux
 the GTK 4 and WebKitGTK 6 development packages (on Debian 13:
 `libgtk-4-dev libwebkitgtk-6.0-dev`). `wails3 doctor` lists anything missing.
+To play audio and video in notes, WebKitGTK needs GStreamer's plugins: on Debian
+13 `gstreamer1.0-plugins-good gstreamer1.0-libav` (MP3, MP4/H.264); without
+them such a file shows "cannot play this file here" and still opens in its
+program. GStreamer 1.26 (Debian 13) also stalls on some MP4 files whose audio
+and video are stored in long runs (as some phones and cameras write them): the
+player shows "this file does not load here" after 10 seconds. Rewriting the
+file without re-encoding fixes it: `ffmpeg -i in.mp4 -c copy out.mp4`, then
+attach `out.mp4`. Emoji in notes need an emoji font (`fonts-noto-color-emoji`).
 Unlike `life` and `lifed`, the app needs a C compiler (cgo, for the webview).
 
 ```sh
@@ -1112,8 +1154,11 @@ at one for its name, as used below):
   reference into the text at the cursor ("Insert all" at the top, every
   file's), and dragging a file from the panel onto the text puts it where you
   drop it; a reference removed from the text leaves the file attached, so it
-  can be inserted again. Images and PDFs show in the rendered text; clicking
-  any attachment link opens the file. A file attached on another device is
+  can be inserted again. Audio, video, PDFs, CSV and XLSX sheets and text files
+  are inserted as shortcodes and show with a player or viewer in the rendered
+  text (see "Shortcodes" above); typing `{{<` at the start of a line in the
+  editor offers the item's attachments. Images show in the text; clicking any
+  attachment link opens the file. A file attached on another device is
   downloaded the first time it is shown or opened.
 - **Tasks** (open, due today, overdue, all; by project), **Calendar** (day, week,
   month; click a free slot to add an event), **Journal** (a list of days and the

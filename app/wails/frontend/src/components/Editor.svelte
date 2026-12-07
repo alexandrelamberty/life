@@ -20,6 +20,7 @@
   import { ItemService } from '../lib/api'
   import { wikiLink, wikiTrigger } from '../lib/wikilink'
   import { placeRefs, refMime } from '../lib/attach'
+  import { shortcode, shortcodeTrigger } from '../lib/embeds/embed'
 
   let {
     value,
@@ -28,6 +29,7 @@
     placeholder = '',
     autofocus = true,
     attach,
+    attachments,
   }: {
     value: string
     onchange?: (text: string) => void
@@ -36,6 +38,8 @@
     autofocus?: boolean
     /** attach stores files and returns a reference for each; without it files are not taken. */
     attach?: (files: File[]) => Promise<string[]>
+    /** attachments lists the files `{{<` offers to embed; without it there is no such completion. */
+    attachments?: () => Promise<{ id: string; filename: string; mime: string }[]>
   } = $props()
 
   let host: HTMLDivElement
@@ -56,6 +60,22 @@
         detail: s.type,
         apply: wikiLink(s.id),
       })),
+    }
+  }
+
+  /** shortcodes completes `{{<` at the start of a line with the item's attachments (decision 0037). */
+  async function shortcodes(ctx: CompletionContext): Promise<CompletionResult | null> {
+    if (!attachments) return null
+    const line = ctx.state.doc.lineAt(ctx.pos)
+    const t = shortcodeTrigger(line.text.slice(0, ctx.pos - line.from), line.from)
+    if (!t) return null
+    const q = t.query.toLowerCase()
+    const list = (await attachments()).filter((a) => a.filename.toLowerCase().includes(q))
+    return {
+      from: t.from,
+      to: ctx.pos,
+      filter: false,
+      options: list.map((a) => ({ label: a.filename, detail: a.mime, apply: shortcode(a.id) })),
     }
   }
 
@@ -98,7 +118,7 @@
           // setext heading: Life Markdown uses ATX headings only in the editor.
           markdown({ extensions: [{ remove: ['SetextHeading'] }] }),
           syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
-          autocompletion({ override: [wikilinks], activateOnTyping: true }),
+          autocompletion({ override: [wikilinks, shortcodes], activateOnTyping: true }),
           EditorView.lineWrapping,
           ph(placeholder),
           keymap.of([

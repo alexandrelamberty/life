@@ -56,7 +56,9 @@ core/            shared library for every client and the server (no HTTP, no UI)
                  in-app drafts (inapp.go) and buffer owners (decisions 0011, 0026, 0031)
   search/        query syntax and FTS5 search
   render/        Markdown → sanitised HTML for the apps: wikilinks, attachment URLs,
-                 highlighting, the sanitiser policy
+                 shortcode placeholders (embed.go, decision 0037), highlighting, the
+                 sanitiser policy
+  sheet/         CSV and XLSX sheets as text cells for the apps' sheet viewer (excelize)
   blobs/         content-addressed file store for attachments (blobs/ab/cd/<sha256>), used
                  by clients and the server (decision 0032)
   exportfmt/     export archive, import, git commit of an export
@@ -97,8 +99,9 @@ app/wails/       Wails v3 program (own Go module), desktop and Android: main.go 
   frontend/      Svelte 5 + TypeScript (decision 0028): src/App.svelte (routes; the
                  desktop shell with the sidebar, or the phone shell with TabBar),
                  screens/ (one per page), components/ (editor, PlainEditor, Sheet,
-                 TabBar, Markdown, search…), lib/ (plain TypeScript with Vitest tests
-                 next to it), bindings/ (generated)
+                 TabBar, Markdown, search…; embeds/: the shortcode viewers),
+                 lib/ (plain TypeScript with Vitest tests next to it; embeds/: the
+                 viewer registry, decision 0037), bindings/ (generated)
 internal/buildinfo/  version string for both binaries
 internal/synctest/   real server + clients in one process: sync scenarios and the simulation
 spikes/mobile/   M2 mobile spike (decision 0019): Go half, and in app/ the Wails app

@@ -13,6 +13,9 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as editflow$0 from "../../core/editflow/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as sheet$0 from "../../core/sheet/models.js";
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -234,6 +237,14 @@ export function SaveAttachment(attID: string, dest: string): $CancellablePromise
  */
 export function Set(id: string, exprs: string[] | null): $CancellablePromise<$models.Item | null> {
     return $Call.ByID(3801541886, id, exprs);
+}
+
+/**
+ * Sheet reads one sheet (name "" = the first) of a CSV or XLSX attachment,
+ * at most 500 rows of 50 columns, downloading the file first when needed.
+ */
+export function Sheet(attID: string, name: string): $CancellablePromise<sheet$0.Book | null> {
+    return $Call.ByID(2916941809, attID, name);
 }
 
 /**

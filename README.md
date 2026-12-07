@@ -76,7 +76,8 @@ What works today:
   day/week/month calendar, journal, contacts, Ctrl+K search, conflicts, pairing
   and background sync, a tray icon and a quick-capture window
   (`life-desktop --capture`). Paste or drop files into the editor to attach
-  them; images and PDFs show in the text. A Collections page manages notebooks,
+  them; images show in the text, and `{{< attachment <id> >}}` shortcodes play
+  audio and video and show PDFs, CSV/XLSX sheets and text files. A Collections page manages notebooks,
   calendars and address books and the defaults; with no default the app asks
   which collection to use.
 

@@ -583,13 +583,23 @@ func (a *App) submitResult(id string, res editflow.Result, err error) (*SubmitRe
 	return out, nil
 }
 
-// renderBody renders Markdown with wikilinks resolved against the database.
+// renderBody renders Markdown with wikilinks resolved against the database
+// and shortcodes' attachments looked up there (decision 0037).
 func (a *App) renderBody(body string) (string, error) {
 	ctx := context.Background()
-	return a.render.HTML(body, render.Options{Resolve: func(r model.Ref) (string, bool) {
-		_, _, title, ok := a.resolveRef(ctx, r)
-		return title, ok
-	}})
+	return a.render.HTML(body, render.Options{
+		Resolve: func(r model.Ref) (string, bool) {
+			_, _, title, ok := a.resolveRef(ctx, r)
+			return title, ok
+		},
+		AttachmentInfo: func(id string) (string, string, bool) {
+			m, err := a.c.DB.Attachment(ctx, id)
+			if err != nil {
+				return "", "", false
+			}
+			return m.Filename, m.MIME, true
+		},
+	})
 }
 
 // resolveRef finds a link target: its ID, kind and title.

@@ -30,7 +30,7 @@ func TestAttachCommands(t *testing.T) {
 	if len(added) != 1 || added[0].MIME != "text/plain; charset=utf-8" || !added[0].Local {
 		t.Fatalf("attach --json: %+v", added)
 	}
-	if body := c.ok("note", "show", note, "--raw"); !strings.Contains(body, "[notes.txt](attachment:"+added[0].ID+")") {
+	if body := c.ok("note", "show", note, "--raw"); !strings.Contains(body, "{{< attachment "+added[0].ID+" >}}") {
 		t.Fatalf("--insert body: %q", body)
 	}
 

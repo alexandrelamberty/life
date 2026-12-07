@@ -301,3 +301,12 @@ html.mobile .list > li > a,
 html.mobile .list > li > button.entry {
   padding: 0.75rem 0.6rem;
 }
+
+/* Attachment shortcodes (decision 0037): the placeholder a viewer is mounted in. */
+.life-embed {
+  margin: 0.75rem 0;
+}
+.life-embed-error {
+  color: var(--danger);
+  font-size: 0.9em;
+}

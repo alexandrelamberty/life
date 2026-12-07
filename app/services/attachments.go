@@ -239,9 +239,14 @@ func copyFile(src, dst string, perm os.FileMode) error {
 
 // inlineTypes are the only files the app shows itself. A file served from
 // the app's origin could otherwise run scripts with the app's rights (an
-// SVG or HTML file can hold one), so everything else is a download.
+// SVG or HTML file can hold one), so everything else is a download. Audio
+// and video play in the shortcode viewers (decision 0037); media cannot run
+// script.
 var inlineTypes = map[string]bool{"image/png": true, "image/jpeg": true, "image/gif": true, "image/webp": true,
-	"application/pdf": true}
+	"application/pdf": true,
+	"audio/mpeg":      true, "audio/mp4": true, "audio/aac": true, "audio/ogg": true, "audio/opus": true, "audio/wav": true,
+	"audio/x-wav": true, "audio/flac": true, "audio/webm": true,
+	"video/mp4": true, "video/webm": true, "video/ogg": true, "video/quicktime": true}
 
 // inlineType is the media type to serve a file inline with, or "".
 func inlineType(m string) string {

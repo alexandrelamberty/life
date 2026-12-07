@@ -143,12 +143,18 @@ func (s *Service) RemoveAttachment(ctx context.Context, id string) error {
 	return s.DB.Update(ctx, func(tx *store.Tx) error { return tx.DeleteAttachment(id) })
 }
 
-// Reference is the Markdown that shows an attachment in a body.
+// Reference is the Markdown that shows an attachment in a body: an image
+// for images, a shortcode for a file the app has a viewer for (audio,
+// video, PDF, spreadsheet, text; decision 0037), else a link. A shortcode
+// must stand on a line of its own.
 func Reference(a *model.Attachment) string {
 	label := escapeLabel(a.Filename)
 	link := "(" + render.AttachmentScheme + a.ID + ")"
 	if strings.HasPrefix(a.MIME, "image/") {
 		return "![" + label + "]" + link
+	}
+	if render.KindOf(a.MIME) != render.KindFile {
+		return "{{< attachment " + a.ID + " >}}"
 	}
 	return "[" + label + "]" + link
 }
@@ -177,6 +183,8 @@ var mimeByExt = map[string]string{
 	".pdf": "application/pdf", ".txt": "text/plain; charset=utf-8", ".md": "text/markdown; charset=utf-8",
 	".csv": "text/csv; charset=utf-8", ".json": "application/json", ".zip": "application/zip",
 	".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".ogg": "audio/ogg", ".mp4": "video/mp4", ".webm": "video/webm",
+	".oga": "audio/ogg", ".opus": "audio/ogg", ".wav": "audio/wav", ".flac": "audio/flac", ".aac": "audio/aac",
+	".ogv": "video/ogg", ".m4v": "video/mp4", ".mov": "video/quicktime",
 	".odt": "application/vnd.oasis.opendocument.text", ".ods": "application/vnd.oasis.opendocument.spreadsheet",
 	".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 	".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

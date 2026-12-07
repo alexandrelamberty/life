@@ -1,0 +1,231 @@
+package render
+
+import (
+	"bytes"
+	"fmt"
+	"mime"
+	"net/url"
+	"regexp"
+	"strings"
+
+	"github.com/yuin/goldmark/ast"
+	"github.com/yuin/goldmark/parser"
+	"github.com/yuin/goldmark/renderer"
+	"github.com/yuin/goldmark/text"
+	"github.com/yuin/goldmark/util"
+
+	"life/core/model"
+)
+
+// Shortcodes embed an attachment in a body (decision 0037), Hugo style, one
+// per line:
+//
+//	{{< attachment 01JD8K2Q7XG4M9T3V5W8Y0ZB1C >}}       viewer from the file's type
+//	{{< audio 01JD8K2Q7XG4M9T3V5W8Y0ZB1C start=1:30 >}}  or named
+//	{{< sheet attachment:01JD… sheet="Budget 2026" rows=200 >}}
+//
+// Go renders a placeholder, <div class="life-embed" data-kind=… data-id=…
+// data-mime=… data-args=…>, around a plain link to the file; the app
+// mounts the viewer registered for the kind into it. A new kind of media is
+// a new entry in Kinds and a viewer in the app; parser and sanitiser stay.
+
+// Kinds are the viewers a shortcode can name. "attachment" picks one from
+// the file's media type (KindOf).
+var Kinds = []string{"image", "audio", "video", "pdf", "sheet", "text"}
+
+// KindFile is the kind of a file no viewer shows: the placeholder is a link.
+const KindFile = "file"
+
+// KindOf is the viewer for a media type ("image/png", "audio/mpeg; …"), or
+// KindFile.
+func KindOf(mediaType string) string {
+	mt, _, err := mime.ParseMediaType(mediaType)
+	if err != nil {
+		return KindFile
+	}
+	switch {
+	case mt == "image/svg+xml":
+		return KindFile // can hold script: never shown by the app
+	case strings.HasPrefix(mt, "image/"):
+		return "image"
+	case strings.HasPrefix(mt, "audio/"):
+		return "audio"
+	case strings.HasPrefix(mt, "video/"):
+		return "video"
+	case mt == "application/pdf":
+		return "pdf"
+	case mt == "text/csv", mt == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":
+		return "sheet"
+	case mt == "text/html":
+		return KindFile
+	case strings.HasPrefix(mt, "text/"), mt == "application/json", mt == "application/xml", mt == "application/yaml",
+		mt == "application/toml", mt == "application/x-yaml":
+		return "text"
+	}
+	return KindFile
+}
+
+// Embed is a shortcode: an attachment and the viewer that shows it.
+type Embed struct {
+	ast.BaseBlock
+	Name     string     // as written: "attachment", "audio", …
+	ID       string     // the attachment; "" when the shortcode names none
+	Args     url.Values // key=value and bare flags (value "")
+	Viewer   string     // the kind of viewer; "" for an unknown name
+	Filename string     // from Options.AttachmentInfo
+	MIME     string
+	Href     string // the file's URL (Options.Attachment)
+	Missing  bool   // no such attachment (deleted, or not synced yet)
+}
+
+var KindEmbed = ast.NewNodeKind("Embed")
+
+func (n *Embed) Kind() ast.NodeKind { return KindEmbed }
+
+func (n *Embed) Dump(source []byte, level int) {
+	ast.DumpHelper(n, source, level, map[string]string{"Name": n.Name, "ID": n.ID, "Viewer": n.Viewer}, nil)
+}
+
+// shortcodeLine is a whole line holding one shortcode (up to three spaces
+// of indent, as other blocks allow).
+var shortcodeLine = regexp.MustCompile(`^ {0,3}\{\{<\s*([a-z][a-z0-9-]*)((?:\s+[^\n]*?)?)\s*>\}\}[ \t]*\r?\n?$`)
+
+type embedParser struct{}
+
+func (embedParser) Trigger() []byte { return []byte{'{'} }
+
+func (embedParser) Open(_ ast.Node, reader text.Reader, pc parser.Context) (ast.Node, parser.State) {
+	line, seg := reader.PeekLine()
+	m := shortcodeLine.FindSubmatch(line)
+	if m == nil {
+		return nil, parser.NoChildren
+	}
+	n := &Embed{Name: string(m[1]), Args: url.Values{}}
+	args, ok := splitArgs(string(m[2]))
+	if !ok {
+		return nil, parser.NoChildren // an unclosed quote: not a shortcode, stays text
+	}
+	for _, a := range args {
+		if k, v, isKV := strings.Cut(a, "="); isKV && validKey(k) {
+			n.Args.Add(k, v)
+		} else if n.ID == "" && !isKV {
+			n.ID = strings.TrimPrefix(a, AttachmentScheme)
+		} else {
+			n.Args.Add(a, "")
+		}
+	}
+	if !model.IsID(n.ID) {
+		n.ID = ""
+	}
+	o := optionsOf(pc)
+	if n.ID != "" {
+		n.Href = attachmentURL(o, n.ID)
+		n.Missing = true
+		if o.AttachmentInfo != nil {
+			if name, mt, ok := o.AttachmentInfo(n.ID); ok {
+				n.Filename, n.MIME, n.Missing = name, mt, false
+			}
+		}
+	}
+	switch {
+	case n.Name == "attachment":
+		n.Viewer = KindOf(n.MIME)
+	case known(n.Name):
+		n.Viewer = n.Name
+	}
+	// Up to the line end, as goldmark's one-line blocks do: the next line
+	// starts a new block.
+	reader.Advance(seg.Len() - len(line) + len(bytes.TrimRight(line, "\r\n")))
+	return n, parser.NoChildren
+}
+
+func (embedParser) Continue(ast.Node, text.Reader, parser.Context) parser.State { return parser.Close }
+func (embedParser) Close(ast.Node, text.Reader, parser.Context)                 {}
+func (embedParser) CanInterruptParagraph() bool                                 { return true }
+func (embedParser) CanAcceptIndentedLine() bool                                 { return false }
+
+func known(name string) bool {
+	for _, k := range Kinds {
+		if k == name {
+			return true
+		}
+	}
+	return false
+}
+
+func validKey(k string) bool {
+	return k != "" && strings.IndexFunc(k, func(r rune) bool {
+		return !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r == '-' || r == '_')
+	}) < 0
+}
+
+// splitArgs splits on spaces outside double quotes; inside them \" and \\
+// are escapes. false: a quote is not closed.
+func splitArgs(s string) ([]string, bool) {
+	var out []string
+	var cur strings.Builder
+	in, has := false, false
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		switch {
+		case in && c == '\\' && i+1 < len(s) && (s[i+1] == '"' || s[i+1] == '\\'):
+			i++
+			cur.WriteByte(s[i])
+		case c == '"':
+			in, has = !in, true
+		case !in && (c == ' ' || c == '\t'):
+			if has || cur.Len() > 0 {
+				out = append(out, cur.String())
+				cur.Reset()
+				has = false
+			}
+		default:
+			cur.WriteByte(c)
+		}
+	}
+	if in {
+		return nil, false
+	}
+	if has || cur.Len() > 0 {
+		out = append(out, cur.String())
+	}
+	return out, true
+}
+
+type embedRenderer struct{}
+
+func (embedRenderer) RegisterFuncs(reg renderer.NodeRendererFuncRegisterer) {
+	reg.Register(KindEmbed, func(w util.BufWriter, _ []byte, node ast.Node, entering bool) (ast.WalkStatus, error) {
+		if !entering {
+			return ast.WalkContinue, nil
+		}
+		n := node.(*Embed)
+		esc := func(s string) string { return string(util.EscapeHTML([]byte(s))) }
+		switch {
+		case n.Viewer == "":
+			fmt.Fprintf(w, "<p class=\"life-embed-error\">Unknown shortcode “%s”</p>\n", esc(n.Name))
+			return ast.WalkSkipChildren, nil
+		case n.ID == "":
+			fmt.Fprintf(w, "<p class=\"life-embed-error\">The shortcode “%s” names no attachment</p>\n", esc(n.Name))
+			return ast.WalkSkipChildren, nil
+		case n.Missing:
+			fmt.Fprintf(w, "<p class=\"life-embed-error\">Missing attachment %s</p>\n", esc(n.ID))
+			return ast.WalkSkipChildren, nil
+		}
+		var b bytes.Buffer
+		fmt.Fprintf(&b, `<div class="life-embed" data-kind="%s" data-id="%s"`, esc(n.Viewer), esc(n.ID))
+		if mt, _, err := mime.ParseMediaType(n.MIME); err == nil {
+			fmt.Fprintf(&b, ` data-mime="%s"`, esc(mt))
+		}
+		if len(n.Args) > 0 {
+			fmt.Fprintf(&b, ` data-args="%s"`, esc(n.Args.Encode()))
+		}
+		name := n.Filename
+		if name == "" {
+			name = n.ID
+		}
+		fmt.Fprintf(&b, `><a href="%s">%s</a></div>`+"\n", esc(n.Href), esc(name))
+		w.Write(b.Bytes())
+		return ast.WalkSkipChildren, nil
+	})
+}
