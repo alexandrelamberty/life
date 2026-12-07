@@ -7,7 +7,16 @@
   // its own field (decision 0036). Events, tasks, journal entries and
   // contacts are edited as the whole text on their own page.
   import { onDestroy } from 'svelte'
+  import Braces from '@lucide/svelte/icons/braces'
+  import Code from '@lucide/svelte/icons/code'
+  import Columns2 from '@lucide/svelte/icons/columns-2'
+  import Eye from '@lucide/svelte/icons/eye'
+  import LoaderCircle from '@lucide/svelte/icons/loader-circle'
+  import Paperclip from '@lucide/svelte/icons/paperclip'
+  import Save from '@lucide/svelte/icons/save'
+  import X from '@lucide/svelte/icons/x'
   import Editor from '../components/Editor.svelte'
+  import IconButton from '../components/IconButton.svelte'
   import Markdown from '../components/Markdown.svelte'
   import PlainEditor from '../components/PlainEditor.svelte'
   import { ItemService, UI, message, type Draft, type SubmitResult } from '../lib/api'
@@ -271,10 +280,10 @@
     }
   })
 
-  const views: [View, string][] = [
-    ['markdown', 'Markdown'],
-    ['split', 'Split'],
-    ['preview', 'Preview'],
+  const views: [View, string, typeof Code][] = [
+    ['markdown', 'Markdown', Code],
+    ['split', 'Split: Markdown and rendered side by side', Columns2],
+    ['preview', 'Preview', Eye],
   ]
 </script>
 
@@ -284,30 +293,32 @@
     {#if draft?.changed}<span class="chip" title="Recovered from an earlier session">unsaved text</span>{/if}
     <span class="spacer"></span>
     {#if draft && !draft.kind && !app.mobile}
-      <button
+      <IconButton
+        icon={attaching ? LoaderCircle : Paperclip}
+        label={attaching ? 'Attaching…' : draft.new ? noAttach(draft) : 'Attach files at the cursor (or paste or drop them into the text)'}
         onclick={attachFromDialog}
         disabled={attaching || draft.new}
-        title={draft.new ? noAttach(draft) : 'Or paste or drop files into the text'}
-      >
-        {attaching ? 'Attaching…' : 'Attach file…'}
-      </button>
+        busy={attaching}
+      />
     {/if}
     {#if hidden}
-      <button onclick={() => (showMeta = !showMeta)} aria-pressed={showMeta} title="The frontmatter (YAML) of the item">
-        Metadata
-      </button>
+      <IconButton icon={Braces} label="Metadata: the frontmatter (YAML) of the item" onclick={() => (showMeta = !showMeta)} pressed={showMeta} />
     {/if}
     {#if app.mobile}
-      <button onclick={() => setView(view === 'markdown' ? 'preview' : 'markdown')}>{showPreview ? 'Text' : 'Preview'}</button>
+      <IconButton
+        icon={showPreview ? Code : Eye}
+        label={showPreview ? 'Text' : 'Preview'}
+        onclick={() => setView(view === 'markdown' ? 'preview' : 'markdown')}
+      />
     {:else}
       <div class="views" role="group" aria-label="View">
-        {#each views as [v, label] (v)}
-          <button class:active={view === v} aria-pressed={view === v} onclick={() => setView(v)}>{label}</button>
+        {#each views as [v, label, icon] (v)}
+          <IconButton {icon} {label} onclick={() => setView(v)} pressed={view === v} />
         {/each}
       </div>
     {/if}
-    <button class="danger" onclick={discard} disabled={!draft}>Discard</button>
-    <button class="primary" onclick={save} disabled={!draft || saving} title="Ctrl+S">Save</button>
+    <IconButton kind="danger" icon={X} label="Discard the changes" onclick={discard} disabled={!draft} />
+    <IconButton kind="primary" icon={Save} label="Save (Ctrl+S)" onclick={save} disabled={!draft || saving} />
   </div>
   {#if loadError}
     <p class="error">{loadError}</p>
@@ -361,22 +372,17 @@
   .views {
     display: flex;
   }
-  .views button {
+  .views > :global(button) {
     border-radius: 0;
   }
-  .views button + button {
+  .views > :global(button + button) {
     margin-left: -1px;
   }
-  .views button:first-child {
+  .views > :global(button:first-child) {
     border-radius: var(--radius) 0 0 var(--radius);
   }
-  .views button:last-child {
+  .views > :global(button:last-child) {
     border-radius: 0 var(--radius) var(--radius) 0;
-  }
-  .views button.active,
-  .toolbar > button[aria-pressed='true'] {
-    background: var(--bg-hover);
-    font-weight: 600;
   }
   input.title {
     font-size: 1.35rem;

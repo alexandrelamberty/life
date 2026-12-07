@@ -5,6 +5,15 @@
   // the column stays (decision 0036).
   import Attachments from '../components/Attachments.svelte'
   import Edit from './Edit.svelte'
+  import ExternalLink from '@lucide/svelte/icons/external-link'
+  import FilePenLine from '@lucide/svelte/icons/file-pen-line'
+  import FolderKanban from '@lucide/svelte/icons/folder-kanban'
+  import FolderPlus from '@lucide/svelte/icons/folder-plus'
+  import LoaderCircle from '@lucide/svelte/icons/loader-circle'
+  import PanelRightOpen from '@lucide/svelte/icons/panel-right-open'
+  import Pencil from '@lucide/svelte/icons/pencil'
+  import Trash from '@lucide/svelte/icons/trash'
+  import IconButton from '../components/IconButton.svelte'
   import Links from '../components/Links.svelte'
   import Markdown from '../components/Markdown.svelte'
   import Properties from '../components/Properties.svelte'
@@ -83,21 +92,28 @@
         <span class="spacer"></span>
         {#if item.type === 'idea'}
           {#if promotedTo}
-            <button onclick={() => go(itemHref('project', promotedTo))} title="The project made from this idea">Open project</button>
+            <IconButton icon={FolderKanban} label="Open project: the project made from this idea" onclick={() => go(itemHref('project', promotedTo))} />
           {:else}
-            <button onclick={promote} title="Create a project from this idea and link both (life idea promote)">Promote to project</button>
+            <IconButton icon={FolderPlus} label="Promote to project: create a project from this idea and link both" onclick={promote} />
           {/if}
         {/if}
         {#if canExternal}
-          <button onclick={editExternal} disabled={external} title="Edit in the external editor (app.editor)">
-            {external ? 'Editing outside…' : 'External editor'}
-          </button>
+          <IconButton
+            icon={external ? LoaderCircle : ExternalLink}
+            label={external ? 'Editing in the external editor…' : 'Edit in the external editor (app.editor)'}
+            onclick={editExternal}
+            disabled={external}
+            busy={external}
+          />
         {/if}
-        {#if app.mobile}<button onclick={() => (details = true)}>Details</button>{/if}
-        <button class="primary" onclick={() => openDraft(ItemService.Edit(id))}>
-          {item.editing ? 'Continue editing' : 'Edit'}
-        </button>
-        {#if !app.mobile}<button class="danger" onclick={remove}>Delete</button>{/if}
+        {#if app.mobile}<IconButton icon={PanelRightOpen} label="Details" onclick={() => (details = true)} />{/if}
+        <IconButton
+          kind="primary"
+          icon={item.editing ? FilePenLine : Pencil}
+          label={item.editing ? 'Continue editing' : 'Edit'}
+          onclick={() => openDraft(ItemService.Edit(id))}
+        />
+        {#if !app.mobile}<IconButton kind="danger" icon={Trash} label="Delete" onclick={remove} />{/if}
       </div>
       {#if item.editing}
         <p class="muted">An edit of this item is in progress; its text is kept until it is saved or discarded.</p>

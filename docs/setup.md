@@ -1070,7 +1070,8 @@ Enter saves and closes, Shift+Enter adds a line, Ctrl+Enter saves and opens what
 you wrote, Escape closes. On a tiling window manager, make the window titled
 "Quick capture" float.
 
-What the app offers:
+What the app offers (on an item and in the editor the buttons show icons; point
+at one for its name, as used below):
 
 - **Today**: a quick memo field, today's agenda, tasks due today or overdue,
   today's journal entry, pinned items, and edits in progress.
@@ -1097,10 +1098,10 @@ What the app offers:
   is kept as you type, so a crash loses nothing (`life recover` sees it too), and
   choosing another item leaves it under "Edits in progress" on Today;
   Ctrl+S saves. A change made elsewhere meanwhile is merged, as in the CLI.
-  "External editor" uses `app.editor` (else `editor`) from `config.toml`. An edit
+  "Edit in the external editor" uses `app.editor` (else `editor`) from `config.toml`. An edit
   open in the CLI is refused in the app, and the other way round.
 - **Attachments**: paste or drop files (a screenshot, a PDF) into the editor, or
-  use "Attach file…": each file is attached and its reference inserted where the
+  use "Attach files" (the paper clip): each file is attached and its reference inserted where the
   cursor is. A new item takes attachments once it is saved; events, tasks,
   journal entries and contacts take none. The item view's Attachments panel lists
   the files: click one to open it in its default program, "Save…" to copy it

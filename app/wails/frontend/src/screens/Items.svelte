@@ -3,6 +3,8 @@
   // editor (?edit=<buffer>, decision 0036). On the phone, the list, or the
   // selected item full screen with a way back.
   import ChevronLeft from '@lucide/svelte/icons/chevron-left'
+  import Plus from '@lucide/svelte/icons/plus'
+  import IconButton from '../components/IconButton.svelte'
   import Edit from './Edit.svelte'
   import ItemView from './ItemView.svelte'
   import { ItemService, message, type Collection, type ItemSummary, type Tag } from '../lib/api'
@@ -67,7 +69,9 @@
     <div class="toolbar">
       <h1>{titles[type] ?? 'Items'}</h1>
       <span class="spacer"></span>
-      {#if type}<button class="primary" onclick={() => openDraft(ItemService.New(type, q.notebook ?? ''))}>New</button>{/if}
+      {#if type}
+        <IconButton kind="primary" icon={Plus} label="New {type}" onclick={() => openDraft(ItemService.New(type, q.notebook ?? ''))} />
+      {/if}
     </div>
     <div class="row filters">
       <select value={q.notebook ?? ''} onchange={(e) => go(withQuery('notebook', e.currentTarget.value))} aria-label="Notebook">
