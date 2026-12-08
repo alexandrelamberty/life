@@ -75,7 +75,7 @@ What works today:
   downloaded when first needed (or all of them, with `sync.attachments = "all"`);
   exports include them; `lifed check --blobs` verifies them.
 - `life <type> publish <ref>` (or the globe button in the app) marks items for a website; `life site
-  init|theme|build|serve` makes a Hugo site of them, one section per notebook,
+  init|theme|build|serve` makes a Hugo site of them, one section per type (or per notebook),
   with a theme from git, an archive or a folder (Hugo required); the desktop
   app does the same from Settings → Website, with a preview in the browser.
 

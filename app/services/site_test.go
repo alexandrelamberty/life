@@ -49,6 +49,17 @@ func TestSiteSetup(t *testing.T) {
 	if st.Dir != dir || st.Exists {
 		t.Fatalf("after SetDir %+v", st)
 	}
+	// Without notebooks: a section per type, from every notebook.
+	byType := filepath.Join(t.TempDir(), "by type")
+	must[*SiteState](t)(a.Site.SetDir(byType))
+	st = must[*SiteState](t)(a.Site.Create("", "", nil))
+	if len(st.Sections) != 5 || st.Sections[1].Name != "notes" || strings.Join(st.Sections[1].Types, ",") != "note" {
+		t.Errorf("type sections %+v", st.Sections)
+	}
+	if len(st.Pages) != 2 || len(st.Elsewhere) != 0 {
+		t.Errorf("by type: pages %+v elsewhere %+v", st.Pages, st.Elsewhere)
+	}
+	must[*SiteState](t)(a.Site.SetDir(dir))
 	if _, err := a.Site.Create("Garden", "", []string{"nope"}); err == nil {
 		t.Error("created with an unknown notebook")
 	}

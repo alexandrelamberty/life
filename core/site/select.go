@@ -2,7 +2,6 @@ package site
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -25,26 +24,31 @@ func (p Page) URL() string { return "/" + p.Section + "/" + p.Slug + "/" }
 // Selection is what a build publishes.
 type Selection struct {
 	Pages []Page
-	// Elsewhere are items marked published whose notebook feeds no
-	// section: reported, never published.
+	// Elsewhere are items marked published that no section takes:
+	// reported, never published.
 	Elsewhere []*model.Item
 }
 
-// Select finds the pages of the site: items marked published, live, in a
-// notebook a section names. Archived items only where the section allows.
-// The order is stable: by section (config order), then created, then ID.
+// Select finds the pages of the site: items marked published, live, in the
+// first section whose types and notebooks match (archived items only where
+// that section allows). The order is stable: by section (config order),
+// then created, then ID.
 func Select(ctx context.Context, db *store.DB, c *Config) (*Selection, error) {
-	nbSection := map[string]Section{} // notebook ID → section
+	slugs := map[string]string{} // notebook ID → slug
+	cols, err := db.Collections(ctx, model.KindNotebook)
+	if err != nil {
+		return nil, err
+	}
+	known := map[string]bool{}
+	for _, col := range cols {
+		slugs[col.ID] = col.Slug
+		known[col.Slug] = true
+	}
 	for _, s := range c.Sections {
 		for _, slug := range s.Notebooks {
-			col, err := db.CollectionBySlug(ctx, model.KindNotebook, slug)
-			if errors.Is(err, store.ErrNotFound) {
+			if !known[slug] {
 				return nil, &model.ValidationError{Field: ConfigName, Msg: fmt.Sprintf("section %q: no notebook %q", s.Name, slug)}
 			}
-			if err != nil {
-				return nil, err
-			}
-			nbSection[col.ID] = s
 		}
 	}
 	all, err := db.Items(ctx, store.ItemFilter{Archived: store.ArchivedInclude, Sort: "created"})
@@ -57,11 +61,12 @@ func Select(ctx context.Context, db *store.DB, c *Config) (*Selection, error) {
 		if !IsPublished(it) {
 			continue
 		}
-		s, ok := nbSection[it.CollectionID]
-		if !ok {
+		i := slices.IndexFunc(c.Sections, func(s Section) bool { return s.Matches(it.Type, slugs[it.CollectionID]) })
+		if i < 0 {
 			sel.Elsewhere = append(sel.Elsewhere, it)
 			continue
 		}
+		s := c.Sections[i]
 		if it.Archived && !s.IncludeArchived {
 			continue
 		}

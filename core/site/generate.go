@@ -61,7 +61,7 @@ type output struct {
 
 // Generate writes the Hugo content of the site in dir: a page bundle per
 // published item (content/<section>/<slug>/index.md and its attachments),
-// an _index.md per section unless you wrote one, and the life-embed
+// an _index.md per section that has pages unless you wrote one, and the life-embed
 // shortcode. Files of earlier builds that are no longer published are
 // removed; files you wrote are never touched. dry: plan only.
 func Generate(ctx context.Context, db *store.DB, dir string, c *Config, files exportfmt.Files, dry bool) (*Result, error) {
@@ -83,7 +83,14 @@ func Generate(ctx context.Context, db *store.DB, dir string, c *Config, files ex
 	}
 
 	outs := map[string]output{shortcodeRel: {data: embedShortcode}}
+	used := map[string]bool{}
+	for _, p := range sel.Pages {
+		used[p.Section] = true
+	}
 	for _, s := range c.Sections {
+		if !used[s.Name] {
+			continue // no published item: no section page either
+		}
 		title := s.Title
 		if title == "" {
 			title = s.Name

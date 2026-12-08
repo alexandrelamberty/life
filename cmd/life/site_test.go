@@ -70,3 +70,27 @@ func TestSiteCLI(t *testing.T) {
 	os.WriteFile(filepath.Join(dir, "site.toml"), []byte("[[section]]\nname = 'Bad Name'\nnotebooks = ['garden']\n"), 0o644)
 	c.fails(exitInvalid, "site", "build", dir)
 }
+
+// TestSiteByType: without --notebook, a site has a section per type and
+// takes published items from every notebook.
+func TestSiteByType(t *testing.T) {
+	c := newCLI(t)
+	c.ok("collections", "new", "garden", "--kind", "notebook")
+	n := id(c.ok("note", "new", "A note", "--collection", "garden", "--no-edit"))
+	p := id(c.ok("project", "new", "A project", "--no-edit"))
+	c.ok("note", "publish", n)
+	c.ok("project", "publish", p)
+	dir := filepath.Join(c.home, "site")
+	c.ok("site", "init", dir)
+	b, _ := os.ReadFile(filepath.Join(dir, "site.toml"))
+	if !strings.Contains(string(b), "types = ['article']") {
+		t.Errorf("site.toml:\n%s", b)
+	}
+	var res struct {
+		Pages []struct{ URL string } `json:"pages"`
+	}
+	json.Unmarshal([]byte(c.ok("site", "build", dir, "--dry-run", "--format", "json")), &res)
+	if len(res.Pages) != 2 || res.Pages[0].URL != "/notes/a-note/" || res.Pages[1].URL != "/projects/a-project/" {
+		t.Errorf("pages %+v", res.Pages)
+	}
+}

@@ -41,8 +41,10 @@ func (e *env) siteInitCmd() *cobra.Command {
 		Short: "Create a site folder (site.toml, hugo.toml) and install a theme",
 		Long: `Create a site in <dir>, which must be missing, empty or already a Hugo site.
 
-Each --notebook adds a section /<notebook>/ for the published items of that
-notebook. --theme installs a theme from a git URL, a .zip/.tar.gz archive
+The site gets one section per item type (/notes/, /projects/, /articles/, …),
+whatever notebook the published items are in; a section without published
+items is left out. Each --notebook instead adds a section /<notebook>/ for
+the published items of that notebook. --theme installs a theme from a git URL, a .zip/.tar.gz archive
 (path or URL) or a folder.`,
 		Args: exactArgs(1, "<dir>"),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -62,6 +64,9 @@ notebook. --theme installs a theme from a git URL, a .zip/.tar.gz archive
 					secs = append(secs, site.Section{Name: doc.Slug(nb), Title: col.DisplayName, Notebooks: []string{nb}})
 				}
 			}
+			if len(secs) == 0 {
+				secs = site.TypeSections()
+			}
 			if err := site.Init(dir, site.InitOptions{Title: title, BaseURL: baseURL, Sections: secs}); err != nil {
 				return err
 			}
@@ -76,7 +81,7 @@ notebook. --theme installs a theme from a git URL, a .zip/.tar.gz archive
 	cmd.Flags().StringVar(&title, "title", "", "site title (default \"My site\")")
 	cmd.Flags().StringVar(&baseURL, "base-url", "", "the URL the site is served at (default http://localhost:1313/)")
 	cmd.Flags().StringVar(&theme, "theme", "", "theme to install: git URL, .zip/.tar.gz archive or folder")
-	cmd.Flags().StringArrayVar(&notebooks, "notebook", nil, "add a section for this notebook (repeatable)")
+	cmd.Flags().StringArrayVar(&notebooks, "notebook", nil, "a section for this notebook instead of one per type (repeatable)")
 	e.completeNotebooks(cmd, "notebook")
 	return cmd
 }
@@ -219,7 +224,7 @@ func (e *env) generate(ctx context.Context, dir string, dry bool) (*site.Config,
 		return nil, nil, err
 	}
 	if len(c.Sections) == 0 {
-		return nil, nil, usagef("%s has no [[section]]: add one with the notebooks to publish", filepath.Join(dir, site.ConfigName))
+		return nil, nil, usagef("%s has no [[section]]: add one with the types or notebooks to publish", filepath.Join(dir, site.ConfigName))
 	}
 	a, err := e.open(ctx)
 	if err != nil {
@@ -241,7 +246,7 @@ func (e *env) reportBuild(res *site.Result, dry bool) {
 		fmt.Fprintf(e.stderr, "%d pages: %d files written, %d removed\n", len(res.Pages), res.Written, res.Removed)
 	}
 	if n := len(res.Elsewhere); n > 0 {
-		fmt.Fprintf(e.stderr, "note: %d published items are in notebooks no section names, so they are not on the site:\n", n)
+		fmt.Fprintf(e.stderr, "note: %d published items match no section, so they are not on the site:\n", n)
 		for _, it := range res.Elsewhere {
 			fmt.Fprintf(e.stderr, "  %s  %-7s  %s\n", it.ID, it.Type, it.DisplayTitle())
 		}

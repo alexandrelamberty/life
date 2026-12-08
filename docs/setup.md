@@ -960,15 +960,14 @@ Debian; most themes want the *extended* edition, which Debian ships).
 ```sh
 life note publish "Bonsai watering"           # mark items (unpublish takes them off)
 life idea publish read-later
-life site init ~/sites/garden --title Garden --notebook garden
-# created site in ~/sites/garden with 1 sections
+life site init ~/sites/garden --title Garden   # a section per type: /notes/, /projects/, …
+# created site in ~/sites/garden with 5 sections
 life site theme ~/sites/garden https://github.com/theNewDynamic/gohugo-theme-ananke/archive/refs/tags/v2.11.2.tar.gz
 # installed theme "gohugo-theme-ananke" in ~/sites/garden/themes/gohugo-theme-ananke
 life site build ~/sites/garden --dry-run      # the pages, nothing written
-# /garden/bonsai-watering/                  note     Bonsai watering
-# 1 pages; 0 files of earlier builds would be removed
-# note: 1 published items are in notebooks no section names, so they are not on the site:
-#   01M9A17120E9FW07NHN08FHQNT  idea     Self-hosted read-later
+# /notes/bonsai-watering/                   note     Bonsai watering
+# /ideas/self-hosted-read-later/            idea     Self-hosted read-later
+# 2 pages; 0 files of earlier builds would be removed
 life site build ~/sites/garden                # content/ and then hugo → ~/sites/garden/public/
 life site serve ~/sites/garden                # preview on http://localhost:1313/ (Ctrl-C stops)
 ```
@@ -977,10 +976,13 @@ life site serve ~/sites/garden                # preview on http://localhost:1313
   `publish: true`: `life <type> publish <ref>` adds it, `unpublish` removes it;
   the globe button in the app's item view does the same, and `life <type> set
   <ref> publish=true` or the editor work too. The mark
-  syncs like any other field. A marked item appears only if its notebook feeds
-  a section in `site.toml` (`--notebook` at `init` adds one per notebook; see
-  [configuration](configuration.md#website-sitetoml)); every build lists the
-  marked items that are left out. Archived items are left out unless the
+  syncs like any other field. The site groups them by type: published notes
+  go to `/notes/`, projects to `/projects/`, articles to `/articles/`, whatever
+  notebook they are in, and a type with nothing published has no section. To
+  group by notebook instead, give `--notebook <slug>` (repeatable) to `init`;
+  a section can also take only some types of some notebooks (see
+  [configuration](configuration.md#website-sitetoml)). Every build lists the
+  marked items no section takes. Archived items are left out unless the
   section sets `include_archived = true`.
 - **Pages.** Each item becomes `content/<section>/<slug>/index.md`, with the
   attachments its text uses next to it. The slug comes from the title (set the
@@ -1333,10 +1335,11 @@ at one for its name, as used below):
   categories, merged spellings, files to look at, every note) and Import runs
   it with a progress bar. Website (desktop only) does what `life site` does:
   choose the site folder (an empty one gets "Create site", with a title, an
-  address and the notebooks to publish), install a theme from a git URL, an
-  archive ("Archive…") or a folder, edit the sections (path, title, notebooks,
-  archived items; a notebook belongs to one section), see the pages a build
-  writes (and published items no section takes), then "Build site" (output in
+  address, and a section per type unless you tick notebooks), install a theme
+  from a git URL, an archive ("Archive…") or a folder, edit the sections
+  (path, title, types, notebooks, archived items; the first matching section
+  takes an item), see the pages a build writes (and published items no
+  section takes), then "Build site" (output in
   the folder's `public/`, Hugo's messages below) or "Preview in browser", which
   runs `hugo server` on this computer until "Stop preview" or the app quits
   ("Update preview" writes changed items). Warnings say when Hugo is missing or

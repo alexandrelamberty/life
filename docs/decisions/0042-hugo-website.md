@@ -20,18 +20,31 @@ needed, and an older build keeps the mark untouched. `life <type> publish|unpubl
 <ref>` sets and removes it (unpublishing removes the key); `set publish=true`
 and the editor work too. The apps' button will do the same.
 
-### A site is a folder; notebooks feed sections
+### A site is a folder; sections group by type
 
 `life site init <dir>` writes `site.toml` (Life's settings for the site) and,
 unless the folder already is a Hugo site, `hugo.toml` plus Hugo's folders.
 `hugo.toml` is the user's: Life only writes its `theme =` line.
 
-`site.toml` lists sections; each publishes the marked items of its notebooks
-at `/<name>/`. A notebook feeds one section at most. A marked item in another
-notebook is reported by every build and not published. Archived items are left
-out unless the section has `include_archived = true`. Sections choose by
-notebook only, not by type, tag or query: the notebook is the unit the user
-already organises by, and the mark chooses inside it.
+`site.toml` lists sections; each publishes at `/<name>/` the marked items of
+its `types` and its `notebooks`. An empty list does not filter, and a section
+sets at least one of the two. An item goes to the first section it matches, so
+a narrow section (`types = ["article"]`, `notebooks = ["garden"]`) placed
+before a broad one takes its items first. A marked item no section takes is
+reported by every build and not published. Archived items are left out unless
+the section has `include_archived = true`.
+
+A new site gets one section per type, `/memos/`, `/notes/`, `/ideas/`,
+`/projects/`, `/articles/`, whatever notebook the items are in: the user
+chooses what to publish item by item, and groups the site by what the items
+are. A section with no published item gets no section page and no folder, so
+publishing two notes, two projects and ten articles gives a site with exactly
+those three sections. `life site init --notebook <slug>` (or ticking notebooks
+in the app) makes a section per notebook instead.
+
+A first version chose sections by notebook only, one section per notebook; it
+changed the same day to types first, at the user's request. Its `site.toml`
+files still work unchanged.
 
 ### Pages are page bundles; the generator owns only what it wrote
 

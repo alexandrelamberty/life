@@ -32,8 +32,12 @@ func TestConfigValidate(t *testing.T) {
 		{"upper case", Config{Sections: []Section{sec("Notes", "a")}}, false},
 		{"slash", Config{Sections: []Section{sec("a/b", "a")}}, false},
 		{"duplicate name", Config{Sections: []Section{sec("n", "a"), sec("n", "b")}}, false},
-		{"no notebooks", Config{Sections: []Section{sec("n")}}, false},
-		{"notebook twice", Config{Sections: []Section{sec("n", "a"), sec("m", "a")}}, false},
+		{"no types, no notebooks", Config{Sections: []Section{sec("n")}}, false},
+		{"notebook twice: first match wins", Config{Sections: []Section{sec("n", "a"), sec("m", "a")}}, true},
+		{"types", Config{Sections: []Section{{Name: "notes", Types: []string{"note", "idea"}}}}, true},
+		{"types and notebooks", Config{Sections: []Section{{Name: "n", Types: []string{"note"}, Notebooks: []string{"a"}}}}, true},
+		{"unknown type", Config{Sections: []Section{{Name: "n", Types: []string{"event"}}}}, false},
+		{"default", Config{Sections: TypeSections()}, true},
 	}
 	for _, c := range cases {
 		if err := c.c.Validate(); (err == nil) != c.ok {
@@ -109,7 +113,7 @@ func newFixture(t *testing.T) *fixture {
 	}
 	t.Cleanup(func() { db.Close() })
 	cs := &collections.Service{DB: db}
-	for _, nb := range []string{"garden", "private"} {
+	for _, nb := range []string{"garden", "private", "inbox"} {
 		if _, err := cs.Create(ctx, collections.New{Kind: model.KindNotebook, Slug: nb}); err != nil {
 			t.Fatal(err)
 		}
@@ -302,5 +306,87 @@ func removeManifestEntry(t *testing.T, dir, p string) {
 	delete(m.Files, p)
 	if err := writeManifest(dir, m); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestSectionMatches(t *testing.T) {
+	cases := []struct {
+		name string
+		s    Section
+		typ  model.ItemType
+		nb   string
+		want bool
+	}{
+		{"type", Section{Types: []string{"note"}}, model.TypeNote, "any", true},
+		{"other type", Section{Types: []string{"note"}}, model.TypeIdea, "any", false},
+		{"notebook", Section{Notebooks: []string{"garden"}}, model.TypeIdea, "garden", true},
+		{"other notebook", Section{Notebooks: []string{"garden"}}, model.TypeIdea, "inbox", false},
+		{"both match", Section{Types: []string{"note"}, Notebooks: []string{"garden"}}, model.TypeNote, "garden", true},
+		{"type only matches", Section{Types: []string{"note"}, Notebooks: []string{"garden"}}, model.TypeNote, "inbox", false},
+	}
+	for _, c := range cases {
+		if got := c.s.Matches(c.typ, c.nb); got != c.want {
+			t.Errorf("%s: %v, want %v", c.name, got, c.want)
+		}
+	}
+	var names []string
+	for _, s := range TypeSections() {
+		names = append(names, s.Name+"="+s.Title)
+	}
+	if want := "memos=Memos notes=Notes projects=Projects ideas=Ideas articles=Articles"; strings.Join(names, " ") != want {
+		t.Errorf("TypeSections = %v", names)
+	}
+}
+
+// TestGenerateByType: sections by type take items from every notebook; a
+// section with nothing published gets no page; the first match wins.
+func TestGenerateByType(t *testing.T) {
+	f := newFixture(t)
+	site := t.TempDir()
+	typed := func(tp model.ItemType) func(*model.Item) {
+		return func(it *model.Item) {
+			if err := items.Convert(it, tp); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	f.item(t, "garden", "Note in garden", "", true)
+	f.item(t, "private", "Note in private", "", true)
+	f.item(t, "inbox", "Note in inbox", "", true)
+	f.item(t, "private", "A project", "", true, typed(model.TypeProject))
+	f.item(t, "garden", "An article", "", true, typed(model.TypeArticle))
+	f.item(t, "garden", "Featured article", "", true, typed(model.TypeArticle))
+	f.item(t, "garden", "Unpublished idea", "", false, typed(model.TypeIdea))
+	f.item(t, "garden", "Memo", "", true, typed(model.TypeMemo))
+
+	cfg := &Config{Sections: append([]Section{{Name: "featured", Types: []string{"article"}, Notebooks: []string{"garden"}}},
+		TypeSections()...)}
+	cfg.Sections = slices.DeleteFunc(cfg.Sections, func(s Section) bool { return s.Name == "memos" })
+	res, err := Generate(ctx, f.db, site, cfg, exportfmt.Files{}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var urls []string
+	for _, p := range res.Pages {
+		urls = append(urls, p.URL())
+	}
+	want := []string{"/featured/an-article/", "/featured/featured-article/",
+		"/notes/note-in-garden/", "/notes/note-in-private/", "/notes/note-in-inbox/", "/projects/a-project/"}
+	if !slices.Equal(urls, want) {
+		t.Errorf("pages\n got %v\nwant %v", urls, want)
+	}
+	if len(res.Elsewhere) != 1 || res.Elsewhere[0].DisplayTitle() != "Memo" {
+		t.Errorf("elsewhere %v", res.Elsewhere)
+	}
+	got := files(t, filepath.Join(site, "content"))
+	for _, idx := range []string{"featured/_index.md", "notes/_index.md", "projects/_index.md"} {
+		if !slices.Contains(got, idx) {
+			t.Errorf("missing %s in %v", idx, got)
+		}
+	}
+	for _, empty := range []string{"ideas", "articles"} {
+		if _, err := os.Stat(filepath.Join(site, "content", empty)); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("empty section %s written: %v", empty, err)
+		}
 	}
 }

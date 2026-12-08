@@ -22,7 +22,8 @@
   } from '../lib/api'
   import { itemHref } from '../lib/route'
   import { app } from '../lib/state.svelte'
-  import { sameSections, sectionProblems, usedElsewhere } from '../lib/website'
+  import { itemTypes } from '../lib/route'
+  import { newSection, sameSections, sectionProblems, toggle } from '../lib/website'
 
   let st = $state<SiteState | null>(null)
   let notebooks: Collection[] = $state([])
@@ -126,14 +127,7 @@
   }
 
   function addSection() {
-    const free = notebooks.find((n) => !sections.some((s) => (s.notebooks ?? []).includes(n.slug)))
-    const name = free?.slug.toLowerCase().replace(/[^a-z0-9_-]+/g, '-') || `section-${sections.length + 1}`
-    sections = [...sections, { name, title: free?.name ?? '', notebooks: free ? [free.slug] : [], include_archived: false }]
-  }
-
-  function toggleNotebook(s: SiteSection, slug: string, on: boolean) {
-    const nbs = s.notebooks ?? []
-    s.notebooks = on ? [...nbs, slug] : nbs.filter((n) => n !== slug)
+    sections = [...sections, newSection(sections)]
   }
 
   async function saveSections() {
@@ -180,7 +174,7 @@
   <p class="muted">
     Builds a static website with <a href="https://gohugo.io" onclick={(e) => { e.preventDefault(); UI.OpenURL('https://gohugo.io') }}>Hugo</a>
     from the items you publish (the globe button on an item), like <code>life site build</code>. Each section takes the
-    published items of its notebooks. Hugo must be installed on this computer.
+    published items of its types (and notebooks, if you choose some). Hugo must be installed on this computer.
   </p>
 
   <form
@@ -213,8 +207,13 @@
           <input bind:value={baseURL} placeholder="http://localhost:1313/" />
           <span class="muted small">Where the site will be served from (Hugo's baseURL); change it later in hugo.toml.</span>
         </label>
+        <p class="muted small">
+          The site gets a section per type (/notes/, /projects/, /articles/, …) with the items you publish, whatever
+          their notebook; a type with nothing published is left out. Or tick notebooks to make a section per notebook
+          instead.
+        </p>
         <fieldset>
-          <legend>Notebooks to publish (one section each)</legend>
+          <legend>Sections per notebook instead (optional)</legend>
           {#each notebooks as n (n.slug)}
             <label class="check">
               <input
@@ -315,23 +314,38 @@
             <IconButton icon={Trash} kind="danger" label="Remove the section" onclick={() => (sections = sections.filter((_, j) => j !== i))} />
           </div>
           <div class="nbs">
+            <span class="muted">Types</span>
+            {#each itemTypes as t (t)}
+              <label class="check">
+                <input
+                  type="checkbox"
+                  checked={(s.types ?? []).includes(t)}
+                  onchange={(e) => (s.types = toggle(s.types, t, e.currentTarget.checked))}
+                />
+                {t}
+              </label>
+            {/each}
+            {#if !s.types?.length}<span class="muted small">(every type)</span>{/if}
+          </div>
+          <div class="nbs">
+            <span class="muted">Notebooks</span>
             {#each notebooks as n (n.slug)}
-              {@const other = usedElsewhere(sections, i, n.slug)}
-              <label class="check" title={other ? `Already in ${other}` : ''}>
+              <label class="check">
                 <input
                   type="checkbox"
                   checked={(s.notebooks ?? []).includes(n.slug)}
-                  disabled={!!other}
-                  onchange={(e) => toggleNotebook(s, n.slug, e.currentTarget.checked)}
+                  onchange={(e) => (s.notebooks = toggle(s.notebooks, n.slug, e.currentTarget.checked))}
                 />
                 {n.name}
               </label>
             {/each}
+            {#if !s.notebooks?.length}<span class="muted small">(every notebook)</span>{/if}
           </div>
           <label class="check"><input type="checkbox" bind:checked={s.include_archived} /> include archived items</label>
           <span class="muted small">At <code>/{s.name}/</code></span>
         </fieldset>
       {/each}
+      <p class="muted small">An item goes to the first section whose types and notebooks match; a section with nothing published is left out of the site.</p>
       {#each problems as p (p)}<p class="error small">{p}</p>{/each}
       <div class="row">
         <button onclick={addSection} disabled={!!busy}><Plus size={14} /> Add section</button>
@@ -351,11 +365,11 @@
           {/each}
         </ul>
       {:else}
-        <p class="muted">No published items in these notebooks yet: open an item and press its globe button.</p>
+        <p class="muted">Nothing published for these sections yet: open an item and press its globe button.</p>
       {/if}
       {#if st.elsewhere?.length}
         <details>
-          <summary>Published but in no section's notebook ({st.elsewhere.length})</summary>
+          <summary>Published but no section takes them ({st.elsewhere.length})</summary>
           <ul class="pages">
             {#each st.elsewhere as p (p.id)}
               <li><a href={itemHref(p.type, p.id)}>{p.title}</a> <span class="muted small">{p.type}</span></li>

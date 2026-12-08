@@ -850,6 +850,15 @@ export interface SitePage {
 export interface SiteSection {
     "name": string;
     "title": string;
+
+    /**
+     * empty = every type
+     */
+    "types": string[] | null;
+
+    /**
+     * empty = every notebook
+     */
     "notebooks": string[] | null;
     "include_archived": boolean;
 }
@@ -888,7 +897,7 @@ export interface SiteState {
     "pages": SitePage[] | null;
 
     /**
-     * marked, in no section's notebook
+     * marked, but no section takes them
      */
     "elsewhere": SitePage[] | null;
 

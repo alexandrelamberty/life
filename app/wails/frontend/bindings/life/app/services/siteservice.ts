@@ -22,8 +22,8 @@ export function Build(): $CancellablePromise<$models.SiteBuild | null> {
 }
 
 /**
- * Create makes the chosen folder a site (life site init), with a section
- * per notebook given.
+ * Create makes the chosen folder a site (life site init): a section per
+ * item type, or with notebooks given, a section per notebook.
  */
 export function Create(title: string, baseURL: string, notebooks: string[] | null): $CancellablePromise<$models.SiteState | null> {
     return $Call.ByID(2091572546, title, baseURL, notebooks);

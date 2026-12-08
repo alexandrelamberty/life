@@ -37,7 +37,8 @@ type SiteService struct {
 type SiteSection struct {
 	Name            string   `json:"name"`
 	Title           string   `json:"title"`
-	Notebooks       []string `json:"notebooks"`
+	Types           []string `json:"types"`     // empty = every type
+	Notebooks       []string `json:"notebooks"` // empty = every notebook
 	IncludeArchived bool     `json:"include_archived"`
 }
 
@@ -61,7 +62,7 @@ type SiteState struct {
 	Error       string        `json:"error"` // site.toml or the preview failed
 	Sections    []SiteSection `json:"sections"`
 	Pages       []SitePage    `json:"pages"`     // what a build publishes
-	Elsewhere   []SitePage    `json:"elsewhere"` // marked, in no section's notebook
+	Elsewhere   []SitePage    `json:"elsewhere"` // marked, but no section takes them
 	Serving     string        `json:"serving"`   // the preview server's URL, "" = stopped
 }
 
@@ -139,7 +140,7 @@ func (s *SiteService) State() (*SiteState, error) {
 	st.ThemeSource = c.ThemeSource
 	st.Theme = site.CurrentTheme(dir)
 	for _, sec := range c.Sections {
-		st.Sections = append(st.Sections, SiteSection{Name: sec.Name, Title: sec.Title, Notebooks: nonNil(sec.Notebooks), IncludeArchived: sec.IncludeArchived})
+		st.Sections = append(st.Sections, SiteSection{Name: sec.Name, Title: sec.Title, Types: nonNil(sec.Types), Notebooks: nonNil(sec.Notebooks), IncludeArchived: sec.IncludeArchived})
 	}
 	ctx := context.Background()
 	if v, ext, herr := site.HugoVersion(ctx, c); herr != nil {
@@ -202,8 +203,8 @@ func (s *SiteService) SetDir(dir string) (*SiteState, error) {
 	return s.State()
 }
 
-// Create makes the chosen folder a site (life site init), with a section
-// per notebook given.
+// Create makes the chosen folder a site (life site init): a section per
+// item type, or with notebooks given, a section per notebook.
 func (s *SiteService) Create(title, baseURL string, notebooks []string) (*SiteState, error) {
 	end, err := s.begin()
 	if err != nil {
@@ -225,6 +226,9 @@ func (s *SiteService) Create(title, baseURL string, notebooks []string) (*SiteSt
 		}
 		name := sectionName(nb)
 		secs = append(secs, site.Section{Name: name, Title: col.DisplayName, Notebooks: []string{nb}})
+	}
+	if len(secs) == 0 {
+		secs = site.TypeSections()
 	}
 	if err := site.Init(dir, site.InitOptions{Title: strings.TrimSpace(title), BaseURL: strings.TrimSpace(baseURL), Sections: secs}); err != nil {
 		return nil, err
@@ -257,7 +261,7 @@ func (s *SiteService) SaveSections(secs []SiteSection) (*SiteState, error) {
 	c.Sections = nil
 	for _, sec := range secs {
 		c.Sections = append(c.Sections, site.Section{Name: strings.TrimSpace(sec.Name), Title: strings.TrimSpace(sec.Title),
-			Notebooks: sec.Notebooks, IncludeArchived: sec.IncludeArchived})
+			Types: sec.Types, Notebooks: sec.Notebooks, IncludeArchived: sec.IncludeArchived})
 	}
 	err = site.SaveConfig(dir, c)
 	end()
@@ -342,7 +346,7 @@ func (s *SiteService) Build() (*SiteBuild, error) {
 		return nil, err
 	}
 	if len(c.Sections) == 0 {
-		return nil, errors.New("add a section first: it says which notebooks go on the site")
+		return nil, errors.New("add a section first: it says which types or notebooks go on the site")
 	}
 	ctx := context.Background()
 	res, err := site.Generate(ctx, s.a.c.DB, dir, c, s.files(), false)

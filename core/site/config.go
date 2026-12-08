@@ -16,6 +16,8 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
+	"strings"
 
 	"github.com/pelletier/go-toml/v2"
 
@@ -35,12 +37,34 @@ type Config struct {
 	Sections    []Section `toml:"section"`
 }
 
-// Section is one part of the site, /<name>/, fed by notebooks.
+// Section is one part of the site, /<name>/. It takes the published items
+// of its types and of its notebooks: an empty list does not filter, and at
+// least one of the two is set. An item goes to the first section it matches.
 type Section struct {
-	Name            string   `toml:"name"`            // URL path segment: a slug
-	Title           string   `toml:"title,omitempty"` // the section page's title; default Name
-	Notebooks       []string `toml:"notebooks"`       // notebook slugs
+	Name            string   `toml:"name"`                // URL path segment: a slug
+	Title           string   `toml:"title,omitempty"`     // the section page's title; default Name
+	Types           []string `toml:"types,omitempty"`     // memo, note, idea, project, article
+	Notebooks       []string `toml:"notebooks,omitempty"` // notebook slugs
 	IncludeArchived bool     `toml:"include_archived,omitempty"`
+}
+
+// Matches reports whether the section takes an item of type t in the
+// notebook with this slug (archived items aside).
+func (s Section) Matches(t model.ItemType, notebook string) bool {
+	return (len(s.Types) == 0 || slices.Contains(s.Types, string(t))) &&
+		(len(s.Notebooks) == 0 || slices.Contains(s.Notebooks, notebook))
+}
+
+// TypeSections is the default of a new site: one section per item type,
+// /memos/, /notes/, /ideas/, /projects/, /articles/. A section with no
+// published item is left out of the site.
+func TypeSections() []Section {
+	var out []Section
+	for _, t := range model.ItemTypes {
+		name := string(t) + "s"
+		out = append(out, Section{Name: name, Title: strings.ToUpper(name[:1]) + name[1:], Types: []string{string(t)}})
+	}
+	return out
 }
 
 // sectionName is a URL path segment.
@@ -67,10 +91,9 @@ func LoadConfig(dir string) (*Config, error) {
 	return &c, c.Validate()
 }
 
-// Validate checks section names and that each notebook feeds one section.
+// Validate checks section names, types, and that each section selects.
 func (c *Config) Validate() error {
 	names := map[string]bool{}
-	owner := map[string]string{}
 	for i, s := range c.Sections {
 		field := fmt.Sprintf("%s: section %d", ConfigName, i+1)
 		if !sectionName.MatchString(s.Name) {
@@ -80,14 +103,13 @@ func (c *Config) Validate() error {
 			return &model.ValidationError{Field: field, Msg: fmt.Sprintf("name %q is used twice", s.Name)}
 		}
 		names[s.Name] = true
-		if len(s.Notebooks) == 0 {
-			return &model.ValidationError{Field: field, Msg: fmt.Sprintf("%q names no notebooks", s.Name)}
+		if len(s.Types) == 0 && len(s.Notebooks) == 0 {
+			return &model.ValidationError{Field: field, Msg: fmt.Sprintf("%q names no types and no notebooks", s.Name)}
 		}
-		for _, nb := range s.Notebooks {
-			if o, ok := owner[nb]; ok {
-				return &model.ValidationError{Field: field, Msg: fmt.Sprintf("notebook %q already feeds section %q", nb, o)}
+		for _, t := range s.Types {
+			if _, err := model.ParseItemType(t); err != nil {
+				return &model.ValidationError{Field: field, Msg: fmt.Sprintf("%q: type %q: want memo, note, idea, project or article", s.Name, t)}
 			}
-			owner[nb] = s.Name
 		}
 	}
 	return nil
@@ -103,7 +125,9 @@ func SaveConfig(dir string, c *Config) error {
 		return err
 	}
 	head := "# Life site settings (life site build). Hugo's own settings are in hugo.toml.\n" +
-		"# Each [[section]] publishes the marked items (life <type> publish) of its notebooks at /<name>/.\n\n"
+		"# Each [[section]] publishes at /<name>/ the marked items (life <type> publish) of its types\n" +
+		"# (memo, note, idea, project, article) and notebooks; an empty list takes all. An item goes to\n" +
+		"# the first section it matches; a section with no published item is left out.\n\n"
 	return os.WriteFile(filepath.Join(dir, ConfigName), append([]byte(head), b...), 0o644)
 }
 

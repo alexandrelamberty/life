@@ -182,11 +182,19 @@ hugo         = "/usr/local/bin/hugo"   # optional: the hugo to run; default hugo
 theme_source = "https://github.com/…"  # written by life site theme; used to reinstall
 
 [[section]]                # one per part of the site, at /<name>/
-name      = "garden"       # lower-case letters, digits, - and _
-title     = "Garden"       # the section page's title; default the name
-notebooks = ["garden"]     # notebook slugs; a notebook feeds one section only
+name      = "notes"        # lower-case letters, digits, - and _
+title     = "Notes"        # the section page's title; default the name
+types     = ["note"]       # memo, note, idea, project, article; empty or missing = every type
+notebooks = []             # notebook slugs; empty or missing = every notebook
 include_archived = false   # publish archived items too
 ```
+
+A section needs `types`, `notebooks` or both. An item goes to the first section
+whose types and notebooks both match, so put a narrow section before a broad
+one; a published item that matches none is listed by each build and left out.
+A section with no published item is left out of the site (no page, no folder).
+`life site init` writes one section per type (`memos`, `notes`, `projects`,
+`ideas`, `articles`); with `--notebook` it writes one per notebook instead.
 
 | Path in the site folder | Content |
 | --- | --- |
