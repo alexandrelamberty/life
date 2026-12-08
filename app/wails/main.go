@@ -58,6 +58,9 @@ func boundServices(svc *services.App, ui *shell) []application.Service {
 		application.NewService(svc.Conflicts),
 		application.NewService(svc.Settings),
 		application.NewService(svc.Collections),
+		// Bound everywhere so both platforms generate the same bindings;
+		// Start refuses where Platform.RunCode is false (decision 0039).
+		application.NewService(svc.Run),
 		application.NewService(ui),
 	}
 }

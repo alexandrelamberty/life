@@ -87,7 +87,7 @@ func run(l launch) error {
 		Name:        "life-desktop",
 		Description: "Life Suite",
 		// Running code blocks is the desktop's only (decision 0039).
-		Services: append(boundServices(svc, ui), application.NewService(svc.Run)),
+		Services: boundServices(svc, ui),
 		Assets:   application.AssetOptions{Handler: assetHandler(svc)},
 		SingleInstance: &application.SingleInstanceOptions{
 			UniqueID: "org.lifesuite.desktop",
