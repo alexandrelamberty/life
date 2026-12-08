@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -30,7 +31,7 @@ func minimalTheme(t *testing.T) string {
 	d := t.TempDir()
 	os.MkdirAll(filepath.Join(d, "layouts", "_default"), 0o755)
 	os.WriteFile(filepath.Join(d, "layouts", "_default", "single.html"), []byte("<h1>{{ .Title }}</h1>{{ .Content }}"), 0o644)
-	os.WriteFile(filepath.Join(d, "layouts", "_default", "list.html"), []byte("{{ range .Pages }}{{ .Title }}{{ end }}"), 0o644)
+	os.WriteFile(filepath.Join(d, "layouts", "_default", "list.html"), []byte("<title>{{ .Title }}</title>{{ range .Pages }}{{ .Title }}{{ end }}"), 0o644)
 	return d
 }
 
@@ -52,7 +53,7 @@ func TestSiteSetup(t *testing.T) {
 	// Without notebooks: a section per type, from every notebook.
 	byType := filepath.Join(t.TempDir(), "by type")
 	must[*SiteState](t)(a.Site.SetDir(byType))
-	st = must[*SiteState](t)(a.Site.Create("", "", nil))
+	st = must[*SiteState](t)(a.Site.Create("", "", nil, ""))
 	if len(st.Sections) != 5 || st.Sections[1].Name != "notes" || strings.Join(st.Sections[1].Types, ",") != "note" {
 		t.Errorf("type sections %+v", st.Sections)
 	}
@@ -60,10 +61,10 @@ func TestSiteSetup(t *testing.T) {
 		t.Errorf("by type: pages %+v elsewhere %+v", st.Pages, st.Elsewhere)
 	}
 	must[*SiteState](t)(a.Site.SetDir(dir))
-	if _, err := a.Site.Create("Garden", "", []string{"nope"}); err == nil {
+	if _, err := a.Site.Create("Garden", "", []string{"nope"}, ""); err == nil {
 		t.Error("created with an unknown notebook")
 	}
-	st = must[*SiteState](t)(a.Site.Create("Garden", "", []string{"garden"}))
+	st = must[*SiteState](t)(a.Site.Create("Garden", "", []string{"garden"}, ""))
 	if !st.Exists || len(st.Sections) != 1 || st.Sections[0].Name != "garden" || st.Sections[0].Title != "garden" {
 		t.Fatalf("after Create %+v", st)
 	}
@@ -141,7 +142,7 @@ func TestSiteBuildAndServe(t *testing.T) {
 	a, _ := siteApp(t, func(o *Options) { o.OpenFile = func(p string) error { opened = append(opened, p); return nil } })
 	dir := filepath.Join(t.TempDir(), "site")
 	must[*SiteState](t)(a.Site.SetDir(dir))
-	must[*SiteState](t)(a.Site.Create("Garden", "", []string{"garden"}))
+	must[*SiteState](t)(a.Site.Create("Garden", "", []string{"garden"}, ""))
 	must[*SiteState](t)(a.Site.InstallTheme(minimalTheme(t)))
 
 	b := must[*SiteBuild](t)(a.Site.Build())
@@ -177,5 +178,131 @@ func TestSiteBuildAndServe(t *testing.T) {
 	}
 	if _, err := http.Get(url); err == nil {
 		t.Error("server still answers")
+	}
+}
+
+func TestSiteDomains(t *testing.T) {
+	a, _ := siteApp(t, nil)
+	dir := filepath.Join(t.TempDir(), "site")
+	must[*SiteState](t)(a.Site.SetDir(dir))
+	st := must[*SiteState](t)(a.Site.Create("Me", "", nil, "domains"))
+	if st.Layout != "domains" || len(st.Sections) != 6 || st.Sections[0].Name != "home" || st.Sections[0].Kind != "page" || st.Sections[1].Kind != "items" {
+		t.Fatalf("domains site %+v", st)
+	}
+
+	if st.Title != "Me" || len(st.Overrides) != 0 {
+		t.Errorf("identity %q, overrides %v", st.Title, st.Overrides)
+	}
+	st = must[*SiteState](t)(a.Site.SaveIdentity(" Ann Lee ", "Builder and reader.", "MIT"))
+	if st.Title != "Ann Lee" || st.Description != "Builder and reader." || st.License != "MIT" {
+		t.Errorf("identity %+v", st)
+	}
+	if _, err := a.Site.SaveIdentity("a\nb", "", ""); err == nil {
+		t.Error("a two-line title saved")
+	}
+	sharedText, _ := os.ReadFile(filepath.Join(dir, "config.yaml"))
+	os.WriteFile(filepath.Join(dir, "config.yaml"), append([]byte("title: Old\n"), sharedText...), 0o644)
+	if st = must[*SiteState](t)(a.Site.State()); len(st.Overrides) != 1 || st.Overrides[0] != "config.yaml: title" {
+		t.Errorf("overrides %v", st.Overrides)
+	}
+	os.WriteFile(filepath.Join(dir, "config.yaml"), sharedText, 0o644)
+
+	// A page section takes no items, whatever the page sends.
+	secs := append(st.Sections, SiteSection{Name: "about", Kind: "page", Types: []string{"note"}, Port: 8090})
+	st = must[*SiteState](t)(a.Site.SaveSections(secs))
+	if s := st.Sections[6]; s.Kind != "page" || len(s.Types) != 0 || s.Port != 8090 {
+		t.Errorf("about %+v", s)
+	}
+
+	// A page section's files: the starter page, a page under it, a file, data.
+	pf := must[*SitePageText](t)(a.Site.ReadPageFile("about", "content/_index.md"))
+	if pf.Text != "---\ntitle: \"about\"\n---\n" || pf.File != filepath.Join(dir, "sections", "about", "content", "_index.md") {
+		t.Errorf("starter page %+v", pf)
+	}
+	text := "---\ntitle: About\n---\nAbout *me*: [CV](cv/).\n"
+	must[*SitePageText](t)(a.Site.SavePageFile("about", "content/_index.md", text))
+	if rel := must[string](t)(a.Site.NewSubpage("about", "cv", "CV")); rel != "content/cv/index.md" {
+		t.Errorf("subpage %q", rel)
+	}
+	src := filepath.Join(t.TempDir(), "photo.jpg")
+	os.WriteFile(src, []byte("jpg"), 0o600)
+	if got := must[[]string](t)(a.Site.AddPageFiles("about", "content/cv", []string{src})); len(got) != 1 || got[0] != "content/cv/photo.jpg" {
+		t.Errorf("added %v", got)
+	}
+	must[*SitePageText](t)(a.Site.SavePageFile("about", "data/movies.json", `[{"title": "Stalker"}]`))
+	var paths []string
+	for _, f := range must[[]SitePageFile](t)(a.Site.PageFiles("about")) {
+		paths = append(paths, f.Path)
+	}
+	if want := []string{"content/_index.md", "content/cv/index.md", "content/cv/photo.jpg", "data/movies.json"}; !slices.Equal(paths, want) {
+		t.Errorf("page files %v", paths)
+	}
+	must[*SiteBuild](t)(a.Site.Refresh())
+	if b, _ := os.ReadFile(pf.File); string(b) != text {
+		t.Errorf("page after a build %q", b)
+	}
+	if err := a.Site.RemovePageFile("about", "content/cv/photo.jpg"); err != nil {
+		t.Error(err)
+	}
+	if _, err := a.Site.ReadPageFile("notes", "content/_index.md"); err == nil {
+		t.Error("an items section has page files")
+	}
+
+	shared := must[*SiteConfigFile](t)(a.Site.ConfigFile(""))
+	if shared.Path != filepath.Join(dir, "config.yaml") || !strings.Contains(shared.Text, "languageCode: en") {
+		t.Errorf("shared config %+v", shared)
+	}
+	about := must[*SiteConfigFile](t)(a.Site.ConfigFile("about"))
+	if !strings.Contains(about.Text, "http://localhost:8090/") || !strings.Contains(about.Text, "content: about") {
+		t.Errorf("about config %+v", about)
+	}
+	if _, err := a.Site.ConfigFile("nope"); err == nil {
+		t.Error("config of an unknown section")
+	}
+	if _, err := a.Site.SaveConfigFile("about", "params: [\n"); err == nil {
+		t.Error("broken YAML saved")
+	}
+	must[*SiteConfigFile](t)(a.Site.SaveConfigFile("about", "baseURL: https://about.example.org/\n"))
+	if got := must[*SiteConfigFile](t)(a.Site.ConfigFile("about")); got.Text != "baseURL: https://about.example.org/\n" {
+		t.Errorf("saved %q", got.Text)
+	}
+
+	if _, err := exec.LookPath("hugo"); err != nil {
+		t.Skip("hugo not installed")
+	}
+	must[*SiteState](t)(a.Site.InstallTheme(minimalTheme(t)))
+	b := must[*SiteBuild](t)(a.Site.Build())
+	for _, p := range []string{"home/index.html", "about/index.html", "notes/notes/bonsai-watering/index.html", "memos/memos/inbox-memo/index.html"} {
+		if _, err := os.Stat(filepath.Join(b.Public, p)); err != nil {
+			t.Errorf("%v\n%s", err, b.Output)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(b.Public, "ideas")); err == nil {
+		t.Error("empty section built")
+	}
+
+	// A preview server per built section, each on its port.
+	base := 15313 + os.Getpid()%1000
+	st = must[*SiteState](t)(a.Site.State())
+	for i := range st.Sections {
+		st.Sections[i].Port = base + i
+	}
+	must[*SiteState](t)(a.Site.SaveSections(st.Sections))
+	url := must[string](t)(a.Site.Serve(0))
+	defer a.Site.StopServe()
+	st = must[*SiteState](t)(a.Site.State())
+	if len(st.Previews) != 4 || st.Serving != url || st.Previews[0].Section != "home" {
+		t.Fatalf("previews %+v", st.Previews)
+	}
+	for _, p := range st.Previews {
+		resp, err := http.Get(p.URL)
+		if err != nil {
+			t.Fatalf("%s: %v", p.Section, err)
+		}
+		resp.Body.Close()
+	}
+	a.Site.StopServe()
+	if st := must[*SiteState](t)(a.Site.State()); len(st.Previews) != 0 || st.Serving != "" {
+		t.Errorf("still serving %+v", st.Previews)
 	}
 }

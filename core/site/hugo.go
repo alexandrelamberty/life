@@ -20,9 +20,12 @@ const HugoConfigName = "hugo.toml"
 
 // InitOptions are the starting values of a new site.
 type InitOptions struct {
-	Title    string
-	BaseURL  string    // default http://localhost:1313/
-	Sections []Section // may be empty: add them to site.toml later
+	Title       string    // site.toml's title; default "My site"
+	Description string    // the slogan
+	License     string    // such as "MIT"
+	BaseURL     string    // default http://localhost:1313/
+	Sections    []Section // may be empty: add them to site.toml later
+	Layout      string    // LayoutSingle ("") or LayoutDomains
 }
 
 // ErrNotEmpty means Init was given a folder that holds something else.
@@ -30,6 +33,8 @@ var ErrNotEmpty = errors.New("folder is not empty and is not a Hugo site")
 
 // Init creates a site in dir: site.toml, and hugo.toml with the folders
 // Hugo expects unless dir already is a Hugo site (then hugo.toml is kept).
+// With layout domains: the shared config.yaml, themes/, and a folder with
+// its own config.yaml per section.
 func Init(dir string, o InitOptions) error {
 	if _, err := os.Stat(filepath.Join(dir, ConfigName)); err == nil {
 		return fmt.Errorf("%s: already a site (%s exists)", dir, ConfigName)
@@ -45,19 +50,26 @@ func Init(dir string, o InitOptions) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
-	c := &Config{Sections: o.Sections}
+	if o.Title == "" {
+		o.Title = "My site"
+	}
+	c := &Config{Title: o.Title, Description: o.Description, License: o.License, Layout: o.Layout, Sections: o.Sections}
 	if err := c.Validate(); err != nil {
 		return err
+	}
+	if c.Domains() {
+		if hugoSite {
+			return fmt.Errorf("%s: %w", dir, ErrNotEmpty)
+		}
+		return initDomains(dir, c, o)
 	}
 	if !hugoSite {
 		if o.BaseURL == "" {
 			o.BaseURL = "http://localhost:1313/"
 		}
-		if o.Title == "" {
-			o.Title = "My site"
-		}
-		cfg := fmt.Sprintf("baseURL = %s\nlanguageCode = \"en\"\ntitle = %s\n\n[taxonomies]\ntag = \"tags\"\ncategory = \"categories\"\n",
-			strconv.Quote(o.BaseURL), strconv.Quote(o.Title))
+		// The title is site.toml's: hugo.toml would override it.
+		cfg := fmt.Sprintf("baseURL = %s\nlanguageCode = \"en\"\n\n[taxonomies]\ntag = \"tags\"\ncategory = \"categories\"\n",
+			strconv.Quote(o.BaseURL))
 		if err := os.WriteFile(filepath.Join(dir, HugoConfigName), []byte(cfg), 0o644); err != nil {
 			return err
 		}
@@ -66,9 +78,36 @@ func Init(dir string, o InitOptions) error {
 				return err
 			}
 		}
-		if err := os.WriteFile(filepath.Join(dir, ".gitignore"), []byte("/public/\n/resources/\n.hugo_build.lock\n"), 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(dir, ".gitignore"), []byte(gitignore), 0o644); err != nil {
 			return err
 		}
+	}
+	return SaveConfig(dir, c)
+}
+
+const gitignore = "/public/\n/resources/\n.hugo_build.lock\n/sections/*/resources/\n/sections/*/.hugo_build.lock\n"
+
+func initDomains(dir string, c *Config, o InitOptions) error {
+	cfg := `# Hugo config every section shares: sections/<name>/config.yaml is merged
+# over it (and sets baseURL), so put the theme and common params here. The
+# title, slogan and license are site.toml's (Settings → Website): set here,
+# they would override it.
+languageCode: en
+taxonomies:
+  tag: tags
+  category: categories
+`
+	if err := os.WriteFile(filepath.Join(dir, SharedConfigName), []byte(cfg), 0o644); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Join(dir, "themes"), 0o755); err != nil {
+		return err
+	}
+	if err := os.WriteFile(filepath.Join(dir, ".gitignore"), []byte(gitignore), 0o644); err != nil {
+		return err
+	}
+	if err := EnsureSectionSites(dir, c); err != nil {
+		return err
 	}
 	return SaveConfig(dir, c)
 }
@@ -82,21 +121,46 @@ func hasHugoConfig(dir string) bool {
 	return false
 }
 
-var themeLine = regexp.MustCompile(`(?m)^theme\s*=.*$`)
+var (
+	themeLine     = regexp.MustCompile(`(?m)^theme\s*=.*$`)
+	themeLineYAML = regexp.MustCompile(`(?m)^theme\s*:.*$`)
+)
 
-// SetTheme makes hugo.toml use the theme: it replaces a top-level
-// `theme = …` line, or adds one before the first table.
+// siteHugoConfig is the Hugo config file the theme line goes in: the
+// shared config.yaml of a domains site, else hugo.toml.
+func siteHugoConfig(dir string) string {
+	if c, err := LoadConfig(dir); err == nil && c.Domains() {
+		return filepath.Join(dir, SharedConfigName)
+	}
+	return filepath.Join(dir, HugoConfigName)
+}
+
+// SetTheme makes the site's Hugo config use the theme. In hugo.toml it
+// replaces a top-level `theme = …` line, or adds one before the first
+// table; in a domains site's config.yaml it replaces or adds `theme: …`.
 func SetTheme(dir, name string) error {
-	p := filepath.Join(dir, HugoConfigName)
+	p := siteHugoConfig(dir)
 	b, err := os.ReadFile(p)
 	if errors.Is(err, fs.ErrNotExist) {
-		return fmt.Errorf("%s: no %s; set theme = %q in your Hugo config yourself", dir, HugoConfigName, name)
+		return fmt.Errorf("%s: no %s; set the theme to %q in your Hugo config yourself", dir, filepath.Base(p), name)
 	}
 	if err != nil {
 		return err
 	}
-	line := "theme = " + strconv.Quote(name)
 	s := string(b)
+	if filepath.Ext(p) == ".yaml" {
+		line := "theme: " + strconv.Quote(name)
+		if loc := themeLineYAML.FindStringIndex(s); loc != nil {
+			s = s[:loc[0]] + line + s[loc[1]:]
+		} else {
+			if s != "" && !strings.HasSuffix(s, "\n") {
+				s += "\n"
+			}
+			s += line + "\n"
+		}
+		return os.WriteFile(p, []byte(s), 0o644)
+	}
+	line := "theme = " + strconv.Quote(name)
 	if loc := themeLine.FindStringIndex(s); loc != nil && !strings.Contains(s[:loc[0]], "\n[") && !strings.HasPrefix(s, "[") {
 		s = s[:loc[0]] + line + s[loc[1]:]
 	} else if i := strings.Index(s, "\n["); i >= 0 {
@@ -127,15 +191,37 @@ func HugoBinary(c *Config) (string, error) {
 
 // Hugo runs hugo with args on the site in dir, its output to w.
 func Hugo(ctx context.Context, c *Config, dir string, w io.Writer, args ...string) error {
-	bin, err := HugoBinary(c)
-	if err != nil {
-		return err
-	}
 	abs, err := filepath.Abs(dir)
 	if err != nil {
 		return err
 	}
-	cmd := exec.CommandContext(ctx, bin, append(args, "--source", abs)...)
+	return runHugo(ctx, c, w, append(args, "--source", abs)...)
+}
+
+// hugoEnv is this process's environment with hugo's own folder first on
+// PATH: the programs hugo runs, such as Dart Sass (sass), are usually
+// installed next to it (~/.local/bin), which an app started from the
+// desktop menu may not have on its PATH.
+func hugoEnv(bin string) []string {
+	dir := filepath.Dir(bin)
+	if !filepath.IsAbs(dir) {
+		return os.Environ() // found on PATH already
+	}
+	path := dir
+	if old := os.Getenv("PATH"); old != "" {
+		path += string(os.PathListSeparator) + old
+	}
+	return append(os.Environ(), "PATH="+path) // the last PATH wins
+}
+
+// runHugo runs hugo with args, its output to w.
+func runHugo(ctx context.Context, c *Config, w io.Writer, args ...string) error {
+	bin, err := HugoBinary(c)
+	if err != nil {
+		return err
+	}
+	cmd := exec.CommandContext(ctx, bin, args...)
+	cmd.Env = hugoEnv(bin)
 	cmd.Stdout, cmd.Stderr = w, w
 	cmd.Cancel = func() error { return cmd.Process.Signal(os.Interrupt) }
 	if err := cmd.Run(); err != nil {

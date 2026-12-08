@@ -63,6 +63,16 @@ func (s *shell) ChooseFolder(title string) (string, error) { return s.chooseFold
 // 0042). "" when cancelled. Not on Android: ErrNotOnPlatform.
 func (s *shell) ChooseFile(title string) (string, error) { return s.chooseFile(title) }
 
+// ChooseFiles asks for files (a website page's files, decision 0042); none
+// when cancelled. Not on Android: ErrNotOnPlatform.
+func (s *shell) ChooseFiles(title string) ([]string, error) {
+	fs, err := s.chooseFiles(title)
+	if fs == nil {
+		fs = []string{}
+	}
+	return fs, err
+}
+
 // Insets are the sizes of the system bars drawn over the window, in device
 // pixels (the frontend divides by devicePixelRatio).
 type Insets struct {

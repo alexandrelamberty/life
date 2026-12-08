@@ -8,7 +8,7 @@ the day-to-day mechanics.
 - Go 1.26 or newer.
 - A C compiler (gcc or clang) for `go test -race`. The code itself never uses cgo.
 - Optional: [Task](https://taskfile.dev) for the shortcuts in `Taskfile.yml`.
-- Optional: Hugo (extended), for `TestHugoBuild` in `core/site`.
+- Optional: Hugo (extended), for the Hugo build tests in `core/site` and `app/services`.
 - For the desktop app only: Node.js 20 or newer with npm, the `wails3` CLI
   (`go install github.com/wailsapp/wails/v3/cmd/wails3@v3.0.0`), and on Linux the
   GTK 4 and WebKitGTK 6 development packages (`wails3 doctor` lists what is missing).
@@ -243,8 +243,11 @@ To inspect a database, use any SQLite shell, for example
   [desktop-checklist.md](desktop-checklist.md); on Android (the lifecycle, the
   background job, gestures, the file picker, the week offline) in
   [android-checklist.md](android-checklist.md).
-- `core/site` builds a real Hugo site in `TestHugoBuild` (a minimal theme made by
-  the test) when `hugo` is on `PATH`, and skips it otherwise; install Hugo to run it.
+- `core/site` builds real Hugo sites in `TestHugoBuild` and `TestHugoDomainsBuild`
+  (minimal themes made by the tests; the second checks the generated menu, `params.content`
+  and config merging of a site per section), and `app/services` builds and previews
+  sites in `TestSiteBuildAndServe` and `TestSiteDomains`, when `hugo` is on `PATH`;
+  they skip otherwise, so install Hugo to run them.
 - Golden files: `core/doc/testdata/*.md` hold the expected Life Markdown. After an
   intended rendering change, rewrite them with `go test ./core/doc -update` and
   review the diff.

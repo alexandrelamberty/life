@@ -76,8 +76,10 @@ What works today:
   exports include them; `lifed check --blobs` verifies them.
 - `life <type> publish <ref>` (or the globe button in the app) marks items for a website; `life site
   init|theme|build|serve` makes a Hugo site of them, one section per type (or per notebook),
-  with a theme from git, an archive or a folder (Hugo required); the desktop
-  app does the same from Settings → Website, with a preview in the browser.
+  with a theme from git, an archive or a folder (Hugo required), page sections you write
+  yourself, a generated menu, the site's name, slogan and license kept in `site.toml`
+  (`init --title --description --license`), and optionally a Hugo site per section for (sub)domains
+  (`init --domains`); the desktop app does the same from Settings → Website, with a preview in the browser.
 
 - `life-desktop` (build it from `app/wails`, see [docs/setup.md](docs/setup.md)) shows
   and edits the same database as `life`: today, items with properties and

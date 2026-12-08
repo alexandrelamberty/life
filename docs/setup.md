@@ -962,12 +962,14 @@ release: most themes on [themes.gohugo.io](https://themes.gohugo.io) need Hugo
 release's `checksums.txt`, and put `hugo` in a folder on your `PATH` before
 `/usr/bin` (`~/.local/bin`). An app started from the desktop menu may not have
 that folder on its `PATH`: then set `hugo = "/home/<you>/.local/bin/hugo"` in
-the site's `site.toml`.
+the site's `site.toml`. Hugo runs with its own folder first on its `PATH`, so
+programs a theme needs that you install next to it, such as Dart Sass
+(`sass`), are found too.
 
 ```sh
 life note publish "Bonsai watering"           # mark items (unpublish takes them off)
 life idea publish read-later
-life site init ~/sites/garden --title Garden   # a section per type: /notes/, /projects/, …
+life site init ~/sites/garden --title Garden --description "Notes that grow." --license MIT   # title, slogan, license → site.toml
 # created site in ~/sites/garden with 5 sections
 life site theme ~/sites/garden https://github.com/theNewDynamic/gohugo-theme-ananke/archive/refs/tags/v2.11.2.tar.gz
 # installed theme "gohugo-theme-ananke" in ~/sites/garden/themes/gohugo-theme-ananke
@@ -993,14 +995,20 @@ life site serve ~/sites/garden                # preview on http://localhost:1313
   section sets `include_archived = true`.
 - **Pages.** Each item becomes `content/<section>/<slug>/index.md`, with the
   attachments its text uses next to it. The slug comes from the title (set the
-  field `slug` to choose it). Links to other published items become links to
+  field `slug` to choose it). Two more fields of your own go on the page:
+  `description` (`life article set <ref> "description=…"`), which themes show
+  as its summary, and `cover` (`true` for the first image the text uses, or
+  that image's file name), for themes that show a cover. No other field you
+  add is published. Links to other published items become links to
   their pages; a link to an item that is not published shows only its label,
   never the item's title. Images, files and shortcodes (`{{< video … >}}`)
-  work on the site: image, audio, video and PDF are shown, sheets, text and 3D
-  models are download links for now.
+  work on the site as in the app, with the same shortcode names: image,
+  audio, video and PDF are shown, a sheet (CSV or XLSX) is a table (the
+  first 500 rows and 50 columns at most, or `rows=`), a text file is
+  highlighted, and a 3D model is a download link (the site has no 3D viewer).
 - **Your files are safe.** The build records what it writes in
   `.life-site/generated.json`. It removes pages you unpublished, and never
-  overwrites a file it did not write: a page that would stops the build with an
+  overwrites a file it did not write (nor one it wrote that you changed since): a page that would stops the build with an
   error and nothing changes. Add your own pages (`content/about.md`) and edit
   `hugo.toml` freely; your `content/<section>/_index.md` replaces the generated
   one.
@@ -1019,6 +1027,38 @@ life site serve ~/sites/garden                # preview on http://localhost:1313
   theme's README says which. Themes that load their parts as Hugo Modules
   ("partial … not found") are not supported.
   Themes that work only as Hugo modules are not supported.
+- **Menu.** Each build gives the theme a menu of the sections it builds, in
+  `site.toml` order: `params.navigation` and `menus.main`. A menu you set in
+  your Hugo config replaces it.
+- **Page sections.** A section with `kind = "page"` takes no items: it is a
+  page you write, such as a home or an about page, and the menu links to it.
+  `init --page about` adds one, as does *Add page section* in the app. The
+  first build writes `content/about/_index.md` with its title; then it is
+  yours to edit, and builds never touch it again.
+- **A site per (sub)domain.** `init --domains` makes every section a Hugo site
+  of its own, for themes that serve each part of a site on its own domain
+  (`notes.example.org`, `projects.example.org`): a page section `home` comes
+  first, the shared Hugo settings are in `config.yaml`, and each section has
+  its own `sections/<name>/config.yaml` (set its `baseURL` there; it also
+  sets `params.content: <name>`, which tells a theme like lunar which kind of
+  site it is). `build` writes `public/<name>/` per section; `serve` runs one
+  preview server per section, on ports 1313, 1314, … in `site.toml` order
+  (`port = …` in a section changes it), and the menu links between them.
+  A build clears the rest of the output folder, so `--dest` must be a folder
+  for the site only. A
+  section whose port is taken stops them all with Hugo's "address already in
+  use".
+
+  ```sh
+  life site init ~/sites/me --domains --page about --title Me --theme ~/projects/lunar-theme
+  # created site in ~/sites/me with 7 sections
+  life site build ~/sites/me        # public/home/, public/about/, public/notes/, …
+  life site serve ~/sites/me
+  # home         http://127.0.0.1:1313/
+  # about        http://127.0.0.1:1314/
+  # notes        http://127.0.0.1:1316/
+  ```
+
 - **Publishing.** `public/` is a static site: copy it anywhere (`--dest <dir>`
   writes it elsewhere). Set `baseURL` in `hugo.toml` to the address it will be
   served from. `build --no-hugo` writes `content/` only; run it while `life
@@ -1350,7 +1390,14 @@ at one for its name, as used below):
   categories, merged spellings, files to look at, every note) and Import runs
   it with a progress bar. Website (desktop only) does what `life site` does:
   choose the site folder (an empty one gets "Create site", with a title, an
-  address, and a section per type unless you tick notebooks), install a theme
+  address, and a section per type unless you tick notebooks), set the site's
+  name, slogan and license (`site.toml`'s `title`, `description`, `license`;
+  a running preview reloads with them, and a warning names any key your Hugo
+  config sets that overrides them), manage a page section's files ("Pages and files": its page, pages under
+  it such as `cv` at `/cv/`, files the pages show with a button that copies
+  their shortcode, and data files such as `data/movies.json` for the theme's
+  shortcodes; text files open in an editor that lists the shortcodes; once
+  saved a file is yours and builds never change it), install a theme
   from a git URL, an archive ("Archive…") or a folder, edit the sections
   (path, title, types, notebooks, archived items; the first matching section
   takes an item), see the pages a build writes (and published items no

@@ -1,13 +1,18 @@
 <script lang="ts">
   // Settings → Website: a Hugo site of the items marked published (decision
   // 0042), as `life site` makes it. The folder is this device's; site.toml
-  // in it says which notebooks feed which section; the theme comes from git,
-  // an archive or a folder. Build writes public/; Preview runs hugo server.
+  // in it says which items feed which section (a page section takes none);
+  // the theme comes from git, an archive or a folder. Build writes public/;
+  // Preview runs hugo server. With layout domains every section is a Hugo
+  // site of its own, with its own config.yaml and preview server.
   import FileArchive from '@lucide/svelte/icons/file-archive'
+  import FileCog from '@lucide/svelte/icons/file-cog'
+  import FilePen from '@lucide/svelte/icons/file-pen'
   import FolderOpen from '@lucide/svelte/icons/folder-open'
   import Plus from '@lucide/svelte/icons/plus'
   import Trash from '@lucide/svelte/icons/trash'
   import IconButton from './IconButton.svelte'
+  import PageFiles from './PageFiles.svelte'
   import {
     ItemService,
     SiteService,
@@ -17,13 +22,14 @@
     on,
     type Collection,
     type SiteBuild,
+    type SiteConfigFile,
     type SiteSection,
     type SiteState,
   } from '../lib/api'
   import { itemHref } from '../lib/route'
   import { app } from '../lib/state.svelte'
   import { itemTypes } from '../lib/route'
-  import { newSection, sameSections, sectionProblems, toggle } from '../lib/website'
+  import { isPage, newPageSection, newSection, previewPort, sameSections, sectionProblems, toggle } from '../lib/website'
 
   let st = $state<SiteState | null>(null)
   let notebooks: Collection[] = $state([])
@@ -36,20 +42,29 @@
   let title = $state('')
   let baseURL = $state('')
   let createNotebooks: string[] = $state([])
+  let layout = $state<'single' | 'domains'>('single')
+
+  // The Hugo config being edited
+  let cfg = $state<SiteConfigFile | null>(null)
+  let cfgText = $state('')
 
   // Theme and sections being edited
   let themeSrc = $state('')
   let sections: SiteSection[] = $state([])
+  // The site's name, slogan and license (site.toml), as edited.
+  let ident = $state({ title: '', description: '', license: '' })
 
   async function load() {
     try {
       const s = await SiteService.State()
       // Unsaved section edits survive a reload (data changes reload often).
       const clean = !st || sameSections(sections, st.sections ?? [])
+      const identClean = !identDirty
       st = s
       if (s) {
         if (!dir) dir = s.dir
         if (clean) sections = structuredClone(s.sections ?? [])
+        if (identClean) ident = { title: s.title, description: s.description, license: s.license }
       }
     } catch (e) {
       error = message(e)
@@ -63,9 +78,7 @@
   })
 
   $effect(() =>
-    on(events.siteServer, (url: string) => {
-      if (st) st.serving = url
-    }),
+    on(events.siteServer, () => load()),
   )
 
   /** act runs one action; it returns the result, or undefined on error. */
@@ -89,6 +102,7 @@
       dir = s.dir
       sections = structuredClone(s.sections ?? [])
       build = null
+      cfg = null
     }
   }
 
@@ -102,7 +116,7 @@
 
   async function create(e: SubmitEvent) {
     e.preventDefault()
-    const s = await act('create', () => SiteService.Create(title, baseURL, createNotebooks))
+    const s = await act('create', () => SiteService.Create(title, baseURL, createNotebooks, layout))
     if (s) {
       st = s
       sections = structuredClone(s.sections ?? [])
@@ -130,12 +144,55 @@
     sections = [...sections, newSection(sections)]
   }
 
+  function addPageSection() {
+    sections = [...sections, newPageSection(sections)]
+  }
+
+  /** editConfig opens a Hugo config: the site's ('') or a section's own. */
+  async function editConfig(section: string) {
+    const f = await act('config', () => SiteService.ConfigFile(section))
+    if (f) {
+      cfg = f
+      cfgText = f.text
+    }
+  }
+
+  // The page section whose files are open (PageFiles).
+  let filesOf = $state('')
+
+  /** sectionPreview is the running preview's URL that serves a section; "" = none. */
+  function sectionPreview(name: string): string {
+    const ps = st?.previews ?? []
+    return (domains ? ps.find((p) => p.section === name)?.url : ps[0]?.url) ?? ''
+  }
+
+  async function saveConfig() {
+    if (!cfg) return
+    const f = await act('config', () => SiteService.SaveConfigFile(cfg!.section, cfgText))
+    if (f) {
+      cfg = f
+      cfgText = f.text
+      app.notify('Config saved: the next build uses it')
+      load()
+    }
+  }
+
   async function saveSections() {
     const s = await act('sections', () => SiteService.SaveSections(sections))
     if (s) {
       st = s
       sections = structuredClone(s.sections ?? [])
       app.notify('Sections saved')
+    }
+  }
+
+  async function saveIdentity(e: SubmitEvent) {
+    e.preventDefault()
+    const s = await act('identity', () => SiteService.SaveIdentity(ident.title, ident.description, ident.license))
+    if (s) {
+      st = s
+      ident = { title: s.title, description: s.description, license: s.license }
+      app.notify(s.previews?.length ? 'Saved: the preview reloads with it' : 'Saved: the next build uses it')
     }
   }
 
@@ -151,8 +208,8 @@
   async function preview() {
     const url = await act('serve', () => SiteService.Serve(1313))
     if (url) {
-      if (st) st.serving = url
       UI.OpenURL(url)
+      load()
     }
   }
 
@@ -167,7 +224,11 @@
   }
 
   let dirty = $derived(!!st && !sameSections(sections, st.sections ?? []))
-  let problems = $derived(sectionProblems(sections))
+  let identDirty = $derived(
+    !!st && (ident.title !== st.title || ident.description !== st.description || ident.license !== st.license),
+  )
+  let domains = $derived(st?.layout === 'domains')
+  let problems = $derived(sectionProblems(sections, domains))
 </script>
 
 <div class="website">
@@ -202,11 +263,29 @@
       <h3>New site in <code>{st.dir}</code></h3>
       <form class="form" onsubmit={create}>
         <label>Title <input bind:value={title} placeholder="My site" /></label>
-        <label>
-          Address
-          <input bind:value={baseURL} placeholder="http://localhost:1313/" />
-          <span class="muted small">Where the site will be served from (Hugo's baseURL); change it later in hugo.toml.</span>
-        </label>
+        <fieldset>
+          <legend>Layout</legend>
+          <label class="check">
+            <input type="radio" name="layout" value="single" bind:group={layout} />
+            One site: every section a folder of it (/notes/, /projects/, …)
+          </label>
+          <label class="check">
+            <input type="radio" name="layout" value="domains" bind:group={layout} />
+            A site per section, each for a (sub)domain of its own, with a page section “home” first
+          </label>
+        </fieldset>
+        {#if layout === 'single'}
+          <label>
+            Address
+            <input bind:value={baseURL} placeholder="http://localhost:1313/" />
+            <span class="muted small">Where the site will be served from (Hugo's baseURL); change it later in hugo.toml.</span>
+          </label>
+        {:else}
+          <p class="muted small">
+            Each section gets <code>sections/&lt;name&gt;/config.yaml</code>: set its address (baseURL) there. Every
+            section shares the site's <code>config.yaml</code> (theme, params).
+          </p>
+        {/if}
         <p class="muted small">
           The site gets a section per type (/notes/, /projects/, /articles/, …) with the items you publish, whatever
           their notebook; a type with nothing published is left out. Or tick notebooks to make a section per notebook
@@ -237,15 +316,20 @@
     <section>
       <h3>Site</h3>
       <dl>
+        <dt>Layout</dt>
+        <dd>{domains ? 'a site per section (domains)' : 'one site'}</dd>
         <dt>Hugo</dt>
         <dd>{#if st.hugo}<code>{st.hugo}</code>{:else}<span class="error">not found</span>{/if}</dd>
         <dt>Theme</dt>
         <dd>{st.theme || 'none'}{#if st.theme_source}<br /><span class="muted small">{st.theme_source}</span>{/if}</dd>
         <dt>Preview</dt>
         <dd>
-          {#if st.serving}
-            <a href={st.serving} onclick={(e) => { e.preventDefault(); UI.OpenURL(st!.serving) }}>{st.serving}</a>
-          {:else}<span class="muted">stopped</span>{/if}
+          {#each st.previews ?? [] as p (p.url)}
+            <div>
+              {#if p.section}<span class="muted">{p.section}</span>{/if}
+              <a href={p.url} onclick={(e) => { e.preventDefault(); UI.OpenURL(p.url) }}>{p.url}</a>
+            </div>
+          {:else}<span class="muted">stopped</span>{/each}
         </dd>
       </dl>
       {#each st.warnings ?? [] as w (w)}<p class="warn">{w}</p>{/each}
@@ -265,6 +349,9 @@
           </button>
         {/if}
         <button onclick={() => act('', () => SiteService.OpenFolder())} disabled={!!busy}><FolderOpen size={14} /> Show files</button>
+        <button onclick={() => editConfig('')} disabled={!!busy} title="Hugo's settings of the site{domains ? ', shared by every section' : ''}">
+          <FileCog size={14} /> Edit {domains ? 'config.yaml' : 'Hugo config'}
+        </button>
       </div>
       {#if dirty}<p class="muted small">Save the sections first.</p>{/if}
       {#if build}
@@ -278,6 +365,55 @@
         {/if}
       {/if}
     </section>
+
+    <section>
+      <h3>Name, slogan and license</h3>
+      <form class="form" onsubmit={saveIdentity}>
+        <label>
+          Title
+          <input bind:value={ident.title} placeholder="Your name" />
+          <span class="muted small">The site's name, on every page and in the browser tab.</span>
+        </label>
+        <label>
+          Slogan
+          <textarea bind:value={ident.description} rows="2" placeholder="What you do, in a line"></textarea>
+          <span class="muted small">Shown under the name; also the description search engines see. Markdown works.</span>
+        </label>
+        <label>
+          License
+          <input bind:value={ident.license} placeholder="MIT" />
+          <span class="muted small">“MIT” shows as “Released under the MIT License.”; a sentence shows as written.</span>
+        </label>
+        {#each st.overrides ?? [] as o (o)}
+          <p class="warn">{o} is set in your Hugo config and wins over this: remove it there.</p>
+        {/each}
+        <div class="row">
+          <button class="primary" type="submit" disabled={!!busy || !identDirty}>
+            {busy === 'identity' ? 'Saving…' : 'Save'}
+          </button>
+        </div>
+      </form>
+    </section>
+
+    {#if cfg}
+      <section>
+        <h3>{cfg.section ? `Config of “${cfg.section}”` : 'Hugo config'}</h3>
+        <span class="muted small"><code>{cfg.path}</code>{cfg.section
+            ? ' — merged over the shared config.yaml; set baseURL to where this section is published.'
+            : domains
+              ? ' — shared by every section; each section’s own config.yaml overrides it.'
+              : ''}
+          The menu (params.navigation, menus.main) is generated from the sections at each build; a menu you set here
+          replaces it.</span>
+        <textarea class="config" bind:value={cfgText} spellcheck="false" rows="14" aria-label="Config text"></textarea>
+        <div class="row">
+          <button class="primary" onclick={saveConfig} disabled={!!busy || cfgText === cfg.text}>
+            {busy === 'config' ? 'Saving…' : 'Save config'}
+          </button>
+          <button onclick={() => (cfg = null)} disabled={!!busy}>Close</button>
+        </div>
+      </section>
+    {/if}
 
     <section>
       <h3>Theme</h3>
@@ -308,11 +444,35 @@
       {#each sections as s, i (i)}
         <fieldset class="section">
           <div class="row">
-            <label>Path <input bind:value={s.name} placeholder="notes" /></label>
+            <label>{domains ? 'Name' : 'Path'} <input bind:value={s.name} placeholder="notes" /></label>
             <label>Title <input bind:value={s.title} placeholder={s.name} /></label>
+            {#if domains}
+              <label class="port">
+                Port
+                <input type="number" min="1" max="65535" placeholder={String(1313 + i)}
+                  value={s.port || ''} oninput={(e) => (s.port = Number(e.currentTarget.value) || 0)} />
+              </label>
+            {/if}
             <span class="spacer"></span>
             <IconButton icon={Trash} kind="danger" label="Remove the section" onclick={() => (sections = sections.filter((_, j) => j !== i))} />
           </div>
+          {#if isPage(s)}
+            <div class="row">
+              <span class="muted small">
+                Page section: no items, you write its page
+                (<code>{domains ? `sections/${s.name}/content/_index.md` : `content/${s.name}/_index.md`}</code>); the menu
+                links to it.
+              </span>
+              <span class="spacer"></span>
+              <button onclick={() => (filesOf = filesOf === s.name ? '' : s.name)} disabled={!!busy || dirty}
+                title={dirty ? 'Save the sections first' : 'Its pages, their files and data files'}>
+                <FilePen size={14} /> {filesOf === s.name ? 'Close files' : 'Pages and files'}
+              </button>
+            </div>
+            {#if filesOf === s.name && !dirty}
+              <PageFiles section={s.name} {domains} preview={sectionPreview(s.name)} />
+            {/if}
+          {:else}
           <div class="nbs">
             <span class="muted">Types</span>
             {#each itemTypes as t (t)}
@@ -342,13 +502,31 @@
             {#if !s.notebooks?.length}<span class="muted small">(every notebook)</span>{/if}
           </div>
           <label class="check"><input type="checkbox" bind:checked={s.include_archived} /> include archived items</label>
-          <span class="muted small">At <code>/{s.name}/</code></span>
+          {/if}
+          <div class="row">
+            {#if domains}
+              <span class="muted small">
+                A site of its own in <code>sections/{s.name}/</code>, built into <code>public/{s.name}/</code>, preview on
+                port {previewPort(sections, i)}
+              </span>
+              <span class="spacer"></span>
+              <button onclick={() => editConfig(s.name)} disabled={!!busy || dirty} title={dirty ? 'Save the sections first' : ''}>
+                <FileCog size={14} /> Edit config.yaml
+              </button>
+            {:else}
+              <span class="muted small">At <code>/{s.name}/</code></span>
+            {/if}
+          </div>
         </fieldset>
       {/each}
-      <p class="muted small">An item goes to the first section whose types and notebooks match; a section with nothing published is left out of the site.</p>
+      <p class="muted small">
+        An item goes to the first section whose types and notebooks match; a section with nothing published is left out
+        of the site. A page section is always built. The menu lists the sections built, in this order.
+      </p>
       {#each problems as p (p)}<p class="error small">{p}</p>{/each}
       <div class="row">
         <button onclick={addSection} disabled={!!busy}><Plus size={14} /> Add section</button>
+        <button onclick={addPageSection} disabled={!!busy}><Plus size={14} /> Add page section</button>
         <button class="primary" onclick={saveSections} disabled={!!busy || !dirty || problems.length > 0}>
           {busy === 'sections' ? 'Saving…' : 'Save sections'}
         </button>
@@ -449,6 +627,18 @@
     display: flex;
     flex-wrap: wrap;
     gap: 0.2rem 1rem;
+  }
+  .port input {
+    width: 6rem;
+    min-width: 0;
+    flex: 0 0 auto;
+  }
+  textarea.config {
+    width: 100%;
+    box-sizing: border-box;
+    font-family: var(--mono, monospace);
+    font-size: 0.9em;
+    color: var(--fg);
   }
   .pages {
     margin: 0;

@@ -27,23 +27,38 @@ type Lookup struct {
 	Attachment func(id string) (*model.Attachment, bool)
 	// Page returns the published page of an item ID; false = not published.
 	Page func(id string) (Page, bool)
+	// Base returns the base URL of another section's site (layout
+	// domains), "" when links between sections are relative.
+	Base func(section string) string
 }
 
-// File is an attachment copied into a page bundle.
+// File is an attachment copied into a page bundle, or (Sheet set) the
+// table of one, which the build reads into JSON for the sheet shortcode.
 type File struct {
 	Name   string // file name in the bundle
 	SHA256 string
+	Sheet  *SheetSource
+}
+
+// SheetSource is the spreadsheet a sheet shortcode shows: the attachment
+// and the sheet of it (XLSX; "" = the first).
+type SheetSource struct {
+	SHA256   string
+	MIME     string
+	Filename string
+	Sheet    string
 }
 
 // front is a page's Hugo frontmatter, in this order.
 type front struct {
-	Title      string         `yaml:"title"`
-	Date       string         `yaml:"date"`
-	Lastmod    string         `yaml:"lastmod"`
-	Weight     int            `yaml:"weight,omitempty"` // pinned items first
-	Tags       []string       `yaml:"tags,omitempty"`
-	Categories []string       `yaml:"categories,omitempty"`
-	Params     map[string]any `yaml:"params"`
+	Title       string         `yaml:"title"`
+	Description string         `yaml:"description,omitempty"`
+	Date        string         `yaml:"date"`
+	Lastmod     string         `yaml:"lastmod"`
+	Weight      int            `yaml:"weight,omitempty"` // pinned items first
+	Tags        []string       `yaml:"tags,omitempty"`
+	Categories  []string       `yaml:"categories,omitempty"`
+	Params      map[string]any `yaml:"params"`
 }
 
 // RenderPage writes the index.md of a page bundle and lists the attachment
@@ -60,6 +75,21 @@ func RenderPage(p Page, l Lookup) ([]byte, []File, error) {
 	}
 	if it.Pinned {
 		f.Weight = 1
+	}
+	// Of the extra keys, only these site keys are published: the others
+	// may hold anything, and the site shows what it is given.
+	if d, ok := it.Extra[DescriptionKey].(string); ok {
+		f.Description = strings.TrimSpace(d)
+	}
+	switch c := it.Extra[CoverKey].(type) {
+	case bool:
+		if c {
+			f.Params[CoverKey] = true
+		}
+	case string:
+		if c = strings.TrimSpace(c); c != "" {
+			f.Params[CoverKey] = c
+		}
 	}
 	if it.Meta != nil {
 		b, err := json.Marshal(it.Meta)
@@ -191,7 +221,7 @@ func transformBody(body string, p Page, l Lookup, bf *bundleFiles) string {
 			continue
 		}
 		if m := shortcodeLine.FindStringSubmatch(line); m != nil {
-			if out, ok := embed(m[1], m[2], m[3], bf); ok {
+			if out, ok := lifeShortcode(m[1], m[2], m[3], bf); ok {
 				lines[i] = out
 				continue
 			}
@@ -243,7 +273,7 @@ func transformInline(line string, p Page, l Lookup, bf *bundleFiles) string {
 			if label == "" {
 				label = target.Item.DisplayTitle()
 			}
-			return "[" + escapeLabel(label) + "](" + relURL(p, target) + ")"
+			return "[" + escapeLabel(label) + "](" + relURL(p, target, l.Base) + ")"
 		})
 		b.WriteString(t)
 	}
@@ -251,10 +281,16 @@ func transformInline(line string, p Page, l Lookup, bf *bundleFiles) string {
 }
 
 // relURL is the link from page p to page t, relative so the site works
-// under any base URL: every page is /<section>/<slug>/.
-func relURL(p, t Page) string {
+// under any base URL: every page is /<section>/<slug>/. Between sections
+// that are sites of their own (base set), the link is absolute.
+func relURL(p, t Page, base func(string) string) string {
 	if p.Section == t.Section {
 		return "../" + t.Slug + "/"
+	}
+	if base != nil {
+		if b := base(t.Section); b != "" {
+			return strings.TrimSuffix(b, "/") + "/" + t.Section + "/" + t.Slug + "/"
+		}
 	}
 	return "../../" + t.Section + "/" + t.Slug + "/"
 }
@@ -317,13 +353,52 @@ func runLen(s string, i int) int {
 	return n
 }
 
-// lengthArg is a CSS length the shortcode accepts (decision 0037).
-var lengthArg = regexp.MustCompile(`^\d+(\.\d+)?(px|rem|em|%|vh|vw)?$`)
+// Arguments the shortcodes accept (decision 0037): a CSS length, a
+// language for highlighting, a colour and a camera view of a 3D model.
+var (
+	lengthArg = regexp.MustCompile(`^\d+(\.\d+)?(px|rem|em|%|vh|vw)?$`)
+	langArg   = regexp.MustCompile(`^[a-z0-9][a-z0-9+#_-]{0,19}$`)
+	colorArg  = regexp.MustCompile(`^(#[0-9a-fA-F]{3,8}|[a-zA-Z]{3,20})$`)
+	viewArg   = regexp.MustCompile(`^[a-z]{2,12}$`)
+)
 
-// embed turns a Life shortcode into {{< life-embed … >}}, with named
+// langOf is the highlighting language of a text file, from its extension
+// ("" = plain text; .md is shown as Markdown).
+func langOf(name string) string {
+	ext := strings.TrimPrefix(strings.ToLower(path.Ext(name)), ".")
+	switch ext {
+	case "", "txt", "text", "log":
+		return ""
+	case "md", "markdown":
+		return "markdown"
+	case "yml":
+		return "yaml"
+	case "sh", "zsh":
+		return "bash"
+	}
+	if langArg.MatchString(ext) {
+		return ext
+	}
+	return ""
+}
+
+// sheet adds the JSON table of a spreadsheet attachment to the bundle, next
+// to the file; it returns its name.
+func (bf *bundleFiles) sheet(file string, a *model.Attachment, name string) string {
+	data := file + ".json"
+	if name != "" {
+		data = file + "-" + fileName(name) + ".json"
+	}
+	if !slices.ContainsFunc(bf.files, func(f File) bool { return f.Name == data }) {
+		bf.files = append(bf.files, File{Name: data, Sheet: &SheetSource{SHA256: a.SHA256, MIME: a.MIME, Filename: a.Filename, Sheet: name}})
+	}
+	return data
+}
+
+// lifeShortcode turns a Life shortcode into the same shortcode, with named
 // arguments only (Hugo does not mix positional and named ones). ok=false:
 // not a Life shortcode, leave the line to the inline rules.
-func embed(indent, name, rawArgs string, bf *bundleFiles) (string, bool) {
+func lifeShortcode(indent, name, rawArgs string, bf *bundleFiles) (string, bool) {
 	kind := name
 	if kind == "stl" {
 		kind = "model"
@@ -356,12 +431,12 @@ func embed(indent, name, rawArgs string, bf *bundleFiles) (string, bool) {
 	if kind == "attachment" {
 		kind = render.KindOfFile(a.MIME, a.Filename)
 	}
-	switch kind {
-	case "image", "audio", "video", "pdf":
-	default:
-		kind = "file" // sheet, text, model: a download link for now
+	if !slices.Contains(render.Kinds, kind) {
+		kind = render.KindFile
 	}
-	out := map[string]string{"kind": kind, "src": file, "name": a.Filename}
+	// The shortcode is the app's own (decision 0037), with named arguments;
+	// file is a download link for what no viewer shows.
+	out := map[string]string{"src": file, "name": a.Filename}
 	for _, k := range []string{"width", "height"} {
 		if v := vals.Get(k); lengthArg.MatchString(v) {
 			out[k] = v
@@ -372,20 +447,51 @@ func embed(indent, name, rawArgs string, bf *bundleFiles) (string, bool) {
 			out[k] = v
 		}
 	}
-	for _, k := range []string{"loop", "muted"} {
+	flag := func(k string) {
 		if vals.Has(k) && vals.Get(k) != "false" {
 			out[k] = "true"
 		}
 	}
-	if s, ok := seconds(vals.Get("start")); ok {
-		out["start"] = strconv.Itoa(s)
-	}
-	if pg, err := strconv.Atoi(vals.Get("page")); err == nil && pg > 0 {
-		out["page"] = strconv.Itoa(pg)
-	}
-	if pid := strings.TrimPrefix(vals.Get("poster"), render.AttachmentScheme); model.IsID(pid) {
-		if pf, _, ok := bf.add(pid); ok {
-			out["poster"] = pf
+	switch kind {
+	case "audio", "video":
+		flag("loop")
+		flag("muted")
+		if s, ok := seconds(vals.Get("start")); ok {
+			out["start"] = strconv.Itoa(s)
+		}
+		if pid := strings.TrimPrefix(vals.Get("poster"), render.AttachmentScheme); model.IsID(pid) {
+			if pf, _, ok := bf.add(pid); ok {
+				out["poster"] = pf
+			}
+		}
+	case "pdf":
+		if pg, err := strconv.Atoi(vals.Get("page")); err == nil && pg > 0 {
+			out["page"] = strconv.Itoa(pg)
+		}
+	case "sheet":
+		if n, err := strconv.Atoi(vals.Get("rows")); err == nil && n > 0 {
+			out["rows"] = strconv.Itoa(n)
+		}
+		if h := strings.ToLower(vals.Get("header")); h == "false" || h == "0" || h == "no" || h == "off" {
+			out["header"] = "false"
+		}
+		if v := vals.Get("sheet"); v != "" {
+			out["sheet"] = v
+		}
+		out["data"] = bf.sheet(file, a, vals.Get("sheet"))
+	case "text":
+		if l := strings.ToLower(vals.Get("lang")); langArg.MatchString(l) {
+			out["lang"] = l
+		} else if l := langOf(a.Filename); l != "" {
+			out["lang"] = l
+		}
+	case "model":
+		flag("wireframe")
+		if c := vals.Get("color"); colorArg.MatchString(c) {
+			out["color"] = c
+		}
+		if v := strings.ToLower(vals.Get("view")); viewArg.MatchString(v) {
+			out["view"] = v
 		}
 	}
 	keys := make([]string, 0, len(out))
@@ -394,7 +500,7 @@ func embed(indent, name, rawArgs string, bf *bundleFiles) (string, bool) {
 	}
 	slices.Sort(keys)
 	var b strings.Builder
-	b.WriteString(indent + "{{< life-embed")
+	b.WriteString(indent + "{{< " + kind)
 	for _, k := range keys {
 		// Raw string arguments: backticks cannot be escaped, so drop them.
 		fmt.Fprintf(&b, " %s=`%s`", k, strings.ReplaceAll(out[k], "`", ""))

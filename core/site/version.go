@@ -143,15 +143,24 @@ func parts(v string) [3]int {
 	return out
 }
 
-var themeLineValue = regexp.MustCompile(`(?m)^theme\s*=\s*["']([^"']+)["']`)
+var (
+	themeLineValue     = regexp.MustCompile(`(?m)^theme\s*=\s*["']([^"']+)["']`)
+	themeLineValueYAML = regexp.MustCompile(`(?m)^theme\s*:\s*["']?([^"'\s#]+)`)
+)
 
-// CurrentTheme is the theme hugo.toml names, "" if none.
+// CurrentTheme is the theme the site's Hugo config names (hugo.toml, or
+// config.yaml with layout domains), "" if none.
 func CurrentTheme(dir string) string {
-	b, err := os.ReadFile(filepath.Join(dir, HugoConfigName))
+	p := siteHugoConfig(dir)
+	b, err := os.ReadFile(p)
 	if err != nil {
 		return ""
 	}
-	if m := themeLineValue.FindSubmatch(b); m != nil {
+	re := themeLineValue
+	if filepath.Ext(p) == ".yaml" {
+		re = themeLineValueYAML
+	}
+	if m := re.FindSubmatch(b); m != nil {
 		return string(m[1])
 	}
 	return ""

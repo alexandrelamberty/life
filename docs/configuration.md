@@ -175,36 +175,89 @@ the change applies without restarting the app. A key inside an inline table
 
 Each site folder made by `life site init` has a `site.toml` with Life's
 settings for it (decision 0042); Hugo's own settings are in `hugo.toml` next to
-it. An unknown key is an error.
+it (`config.yaml` with `layout = "domains"`). An unknown key is an error.
 
 ```toml
+title        = "Ann Lee"               # the site's name: every page and the browser tab; init's --title
+description  = "Builder and reader."   # the slogan under the name, one line of Markdown (params.description)
+license      = "MIT"                   # the content's license (params.license); lunar shows "Released under the MIT License."
 hugo         = "/usr/local/bin/hugo"   # optional: the hugo to run; default hugo on PATH
 theme_source = "https://github.com/…"  # written by life site theme; used to reinstall
+layout       = "single"                # single (default): one Hugo site; domains: a Hugo site per section
 
 [[section]]                # one per part of the site, at /<name>/
 name      = "notes"        # lower-case letters, digits, - and _
-title     = "Notes"        # the section page's title; default the name
+title     = "Notes"        # the section page's title and menu entry; default the name
+kind      = "items"        # items (default): published items; page: no items, you write its content
 types     = ["note"]       # memo, note, idea, project, article; empty or missing = every type
 notebooks = []             # notebook slugs; empty or missing = every notebook
 include_archived = false   # publish archived items too
+port      = 1314           # layout domains: its preview port; default 1313 + its place in the list
 ```
 
-A section needs `types`, `notebooks` or both. An item goes to the first section
+An items section needs `types`, `notebooks` or both; a page section
+(`kind = "page"`) takes neither, nor `include_archived`, and is always built:
+the first build writes its `_index.md` with the title (or Settings → Website →
+Edit page writes the text you give it), and that file is yours
+from then on (a build never changes it again, nor removes it once you edited
+it). With `layout = "domains"` no two sections may share a preview port. An item goes to the first section
 whose types and notebooks both match, so put a narrow section before a broad
 one; a published item that matches none is listed by each build and left out.
 A section with no published item is left out of the site (no page, no folder).
 `life site init` writes one section per type (`memos`, `notes`, `projects`,
-`ideas`, `articles`); with `--notebook` it writes one per notebook instead.
+`ideas`, `articles`); with `--notebook` it writes one per notebook instead;
+each `--page <name>` adds a page section, and `--domains` sets
+`layout = "domains"` with a page section `home` first.
+
+`title`, `description` and `license` are one line each, at most 200, 500 and
+100 bytes; Settings → Website edits them (*Name, slogan and license*).
+
+Each build writes a Hugo config, `.life-site/hugo.yaml`, with `title`,
+`params.description` and `params.license` from `site.toml` (each only when
+set) and the menu: `params.navigation` (a list of `name`, `identifier`,
+`url`, as the lunar theme reads it) and `menus.main`, from the sections it
+builds in `site.toml` order, and `params.build`: `type` (`dev` for a
+preview, `release` for a build), `number` (counts the builds, in
+`.life-site/build-number`; a preview shows the last one's) and `commit` (the
+site folder's short git commit, when the folder is a git repository), which
+lunar shows with `params.showBuildVersion: true`. Hugo reads it before your config, so a key of
+yours replaces it: the app warns when your Hugo config sets `title`,
+`params.description` or `params.license`.
 
 | Path in the site folder | Content |
 | --- | --- |
 | `site.toml` | The settings above |
-| `hugo.toml` | Hugo's settings: written by `init` (base URL, title, taxonomies), yours afterwards. `life site theme` changes only its `theme` line |
+| `hugo.toml` | Hugo's settings: written by `init` (base URL, taxonomies), yours afterwards. `life site theme` changes only its `theme` line |
 | `themes/<name>/` | Installed themes |
 | `content/<section>/<slug>/` | Generated page bundles: `index.md` and the attachments it uses |
-| `layouts/shortcodes/life-embed.html` | The shortcode generated pages use for attachments. Rewritten by each build |
+| `layouts/shortcodes/<kind>.html`, `layouts/partials/life-embed.html` | The app's attachment shortcodes (`image`, `audio`, `video`, `pdf`, `sheet`, `text`, `model`, `file`) and the partial they share. Rewritten by each build; a file of yours with one of these names stops the build |
+| `content/<section>/<slug>/<file>.json` | A sheet's table, read from the CSV or XLSX next to it for the `sheet` shortcode. Rewritten by each build |
 | `.life-site/generated.json` | Every file the last build wrote, with its SHA-256. Delete it and the next build treats those files as yours |
 | `public/` | Hugo's output (`life site build`) |
+| `.life-site/build-number` | How many builds the site has had (`params.build.number`) |
+| `.life-site/hugo.yaml` | The generated Hugo config: title, slogan, license, build and menu (`hugo-preview.yaml` for `life site serve` and the app's preview). Rewritten by each build |
+
+A page section's files are yours, and Settings → Website → *Pages and files*
+manages them: its page (`content/_index.md`), pages under it
+(`content/cv/index.md`, served at `/cv/` with a site per section, else at
+`/<name>/cv/`), the files a page shows (in the page's folder; a CSV or XLSX
+added there gets its table as `<file>.json` for the `sheet` shortcode), and
+data files in `data/` (`sections/<name>/data/`, or the site's `data/` in one
+site, shared by every section). A build never writes or removes any of them
+except the first `_index.md`.
+
+With `layout = "domains"` every section is a Hugo site of its own, for a
+(sub)domain each; Hugo merges three configs for it, each over the one before:
+the generated config, the shared `config.yaml`, the section's own `config.yaml`.
+
+| Path in a domains site folder | Content |
+| --- | --- |
+| `config.yaml` | Hugo settings every section shares (theme, params). `life site theme` changes only its `theme:` line |
+| `sections/<name>/config.yaml` | The section's own Hugo settings, made when the section is new: `baseURL` (default `http://localhost:<port>/`) and `params.content: <name>`, which themes such as lunar use to show a site by kind (`home` shows its home page). The menu links to each section's `baseURL`; a section without one is left out of the built menu |
+| `sections/<name>/content/` | The section's content: `_index.md` is its home page (written once for a page section); items go to `content/<name>/<slug>/`. A page section's pages under it are `content/<page>/index.md`, at `/<page>/`, with their files next to them |
+| `sections/<name>/data/` | A page section's data files (JSON, YAML, TOML), `hugo.Data.<file>` in templates: `data/movies.json` feeds lunar's `{{< favorites type="movies" >}}` |
+| `sections/<name>/layouts/shortcodes/<kind>.html`, `sections/<name>/layouts/partials/life-embed.html` | The attachment shortcodes of an items section. Rewritten by each build |
+| `public/<name>/` | The section's built site (`life site build`). Each build removes everything else in `public/` (dot files stay), as Hugo cleans `public/` of a single site |
 
 ## Server: `lifed`
 

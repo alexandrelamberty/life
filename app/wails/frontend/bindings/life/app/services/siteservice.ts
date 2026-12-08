@@ -15,6 +15,14 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as $models from "./models.js";
 
 /**
+ * AddPageFiles copies files of this computer into a folder of a page
+ * section ("content", "content/cv" or "data"); it returns their paths.
+ */
+export function AddPageFiles(section: string, folder: string, files: string[] | null): $CancellablePromise<string[] | null> {
+    return $Call.ByID(947546345, section, folder, files);
+}
+
+/**
  * Build writes the content and runs hugo into public/ (life site build).
  */
 export function Build(): $CancellablePromise<$models.SiteBuild | null> {
@@ -22,11 +30,21 @@ export function Build(): $CancellablePromise<$models.SiteBuild | null> {
 }
 
 /**
- * Create makes the chosen folder a site (life site init): a section per
- * item type, or with notebooks given, a section per notebook.
+ * ConfigFile reads a Hugo config: the site's (section "") or, with layout
+ * domains, a section's own config.yaml (created when missing).
  */
-export function Create(title: string, baseURL: string, notebooks: string[] | null): $CancellablePromise<$models.SiteState | null> {
-    return $Call.ByID(2091572546, title, baseURL, notebooks);
+export function ConfigFile(section: string): $CancellablePromise<$models.SiteConfigFile | null> {
+    return $Call.ByID(535250038, section);
+}
+
+/**
+ * Create makes the chosen folder a site (life site init): a section per
+ * item type, or with notebooks given, a section per notebook. Layout
+ * "domains" makes every section a Hugo site of its own and adds a page
+ * section "home" first.
+ */
+export function Create(title: string, baseURL: string, notebooks: string[] | null, layout: string): $CancellablePromise<$models.SiteState | null> {
+    return $Call.ByID(2091572546, title, baseURL, notebooks, layout);
 }
 
 /**
@@ -38,11 +56,34 @@ export function InstallTheme(src: string): $CancellablePromise<$models.SiteState
 }
 
 /**
+ * NewSubpage makes a page under a page section, content/<name>/index.md
+ * (at /<name>/), with its title; it returns the page's path.
+ */
+export function NewSubpage(section: string, name: string, title: string): $CancellablePromise<string> {
+    return $Call.ByID(1161871577, section, name, title);
+}
+
+/**
  * OpenFolder shows the site folder (or its public/ when built) in the file
  * manager.
  */
 export function OpenFolder(): $CancellablePromise<void> {
     return $Call.ByID(3637440278);
+}
+
+/**
+ * PageFiles lists a page section's files.
+ */
+export function PageFiles(section: string): $CancellablePromise<$models.SitePageFile[] | null> {
+    return $Call.ByID(827960040, section);
+}
+
+/**
+ * ReadPageFile reads a page section's text file; content/_index.md before
+ * you write it is the starter a build would write.
+ */
+export function ReadPageFile(section: string, path: string): $CancellablePromise<$models.SitePageText | null> {
+    return $Call.ByID(3505900195, section, path);
 }
 
 /**
@@ -54,6 +95,40 @@ export function Refresh(): $CancellablePromise<$models.SiteBuild | null> {
 }
 
 /**
+ * RemovePageFile deletes a page section's file.
+ */
+export function RemovePageFile(section: string, path: string): $CancellablePromise<void> {
+    return $Call.ByID(310088047, section, path);
+}
+
+/**
+ * SaveConfigFile writes a Hugo config read with ConfigFile, after checking
+ * that it parses; hugo reads it at the next build (a running preview
+ * restarts its site by itself).
+ */
+export function SaveConfigFile(section: string, text: string): $CancellablePromise<$models.SiteConfigFile | null> {
+    return $Call.ByID(1909864231, section, text);
+}
+
+/**
+ * SaveIdentity sets site.toml's title, slogan (description) and license, the
+ * site's name, the text under it and the license line every page shows. A
+ * running preview gets them at once.
+ */
+export function SaveIdentity(title: string, description: string, license: string): $CancellablePromise<$models.SiteState | null> {
+    return $Call.ByID(1146727789, title, description, license);
+}
+
+/**
+ * SavePageFile writes a page section's text file (a page, or a data file,
+ * which must parse). From then on it is yours: builds never change it, and
+ * a running preview shows it at once.
+ */
+export function SavePageFile(section: string, path: string, text: string): $CancellablePromise<$models.SitePageText | null> {
+    return $Call.ByID(63296686, section, path, text);
+}
+
+/**
  * SaveSections replaces the sections of site.toml; its other keys stay.
  */
 export function SaveSections(secs: $models.SiteSection[] | null): $CancellablePromise<$models.SiteState | null> {
@@ -62,8 +137,10 @@ export function SaveSections(secs: $models.SiteSection[] | null): $CancellablePr
 
 /**
  * Serve writes the content and starts hugo server on 127.0.0.1 (life site
- * serve); it returns the URL once the server listens. Hugo rebuilds when
- * files change: Build or Refresh updates the content while it runs.
+ * serve): one for the site, or one per section of a domains site, each on
+ * its own port. It returns the first URL once every server listens. Hugo
+ * rebuilds when files change: Build or Refresh updates the content while
+ * they run. port is the single site's (default 1313).
  */
 export function Serve(port: number): $CancellablePromise<string> {
     return $Call.ByID(3155172777, port);

@@ -834,6 +834,18 @@ export interface SiteBuild {
 }
 
 /**
+ * SiteConfigFile is a Hugo config file of the site, to edit as text.
+ */
+export interface SiteConfigFile {
+    /**
+     * "" = the site's own (shared) config
+     */
+    "section": string;
+    "path": string;
+    "text": string;
+}
+
+/**
  * SitePage is an item on the site, or marked published but left out.
  */
 export interface SitePage {
@@ -845,11 +857,73 @@ export interface SitePage {
 }
 
 /**
+ * SitePageFile is a file of a page section (site.ListPageFiles): its page,
+ * pages under it, their files, and data files.
+ */
+export interface SitePageFile {
+    /**
+     * content/_index.md, content/cv/index.md, content/cv/photo.jpg, data/movies.json
+     */
+    "path": string;
+    "size": number;
+
+    /**
+     * editable as text
+     */
+    "text": boolean;
+
+    /**
+     * the shortcode that shows it (image, pdf, sheet, …); "" for pages and data
+     */
+    "kind": string;
+}
+
+/**
+ * SitePageText is a page section's text file, to edit.
+ */
+export interface SitePageText {
+    "section": string;
+
+    /**
+     * as in SitePageFile
+     */
+    "path": string;
+
+    /**
+     * where it is on disk
+     */
+    "file": string;
+    "text": string;
+}
+
+/**
+ * SitePreview is a running preview server: the whole site, or one section
+ * of a domains site.
+ */
+export interface SitePreview {
+    /**
+     * "" = the whole site
+     */
+    "section": string;
+    "url": string;
+}
+
+/**
  * SiteSection is a section of site.toml.
  */
 export interface SiteSection {
     "name": string;
     "title": string;
+
+    /**
+     * "items" or "page" (no items: you write its content)
+     */
+    "kind": string;
+
+    /**
+     * preview port with layout domains; 0 = 1313 + its place
+     */
+    "port": number;
 
     /**
      * empty = every type
@@ -876,6 +950,31 @@ export interface SiteState {
      * the folder has a site.toml
      */
     "exists": boolean;
+
+    /**
+     * "single" or "domains"
+     */
+    "layout": string;
+
+    /**
+     * site.toml's: the name shown on every page
+     */
+    "title": string;
+
+    /**
+     * the slogan under the title
+     */
+    "description": string;
+
+    /**
+     * such as "MIT"
+     */
+    "license": string;
+
+    /**
+     * Hugo config keys that override these three
+     */
+    "overrides": string[] | null;
     "theme": string;
     "theme_source": string;
 
@@ -902,9 +1001,14 @@ export interface SiteState {
     "elsewhere": SitePage[] | null;
 
     /**
-     * the preview server's URL, "" = stopped
+     * the first preview server's URL, "" = stopped
      */
     "serving": string;
+
+    /**
+     * every preview server
+     */
+    "previews": SitePreview[] | null;
 }
 
 /**

@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"life/core/site"
 	"os"
 	"path/filepath"
 	"strings"
@@ -27,7 +28,10 @@ func TestSiteCLI(t *testing.T) {
 	dir := filepath.Join(c.home, "site")
 	c.fails(exitError, "site", "build", dir) // no site yet
 	c.fails(exitNotFound, "site", "init", dir, "--notebook", "nope")
-	c.ok("site", "init", dir, "--title", "Garden", "--notebook", "garden")
+	c.ok("site", "init", dir, "--title", "Garden", "--description", "Notes that grow.", "--license", "MIT", "--notebook", "garden")
+	if sc, err := site.LoadConfig(dir); err != nil || sc.Title != "Garden" || sc.Description != "Notes that grow." || sc.License != "MIT" {
+		t.Errorf("site.toml %+v %v", sc, err)
+	}
 	c.fails(exitError, "site", "init", dir)
 	c.fails(exitUsage, "site", "theme", dir) // no theme yet
 
@@ -92,5 +96,35 @@ func TestSiteByType(t *testing.T) {
 	json.Unmarshal([]byte(c.ok("site", "build", dir, "--dry-run", "--format", "json")), &res)
 	if len(res.Pages) != 2 || res.Pages[0].URL != "/notes/a-note/" || res.Pages[1].URL != "/projects/a-project/" {
 		t.Errorf("pages %+v", res.Pages)
+	}
+}
+
+func TestSiteDomainsCLI(t *testing.T) {
+	c := newCLI(t)
+	n := id(c.ok("note", "new", "Hello world", "--no-edit"))
+	c.ok("note", "publish", n)
+
+	dir := filepath.Join(c.home, "site")
+	c.fails(exitUsage, "site", "init", dir, "--domains", "--base-url", "https://example.org/")
+	c.ok("site", "init", dir, "--domains", "--page", "about")
+	b, err := os.ReadFile(filepath.Join(dir, "site.toml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(b)
+	home, about, notes := strings.Index(s, "name = 'home'"), strings.Index(s, "name = 'about'"), strings.Index(s, "name = 'notes'")
+	if !strings.Contains(s, "layout = 'domains'") || home < 0 || about < home || notes < about {
+		t.Errorf("site.toml:\n%s", s)
+	}
+	for _, p := range []string{"config.yaml", "sections/home/config.yaml", "sections/about/config.yaml", "sections/notes/config.yaml"} {
+		if _, err := os.Stat(filepath.Join(dir, p)); err != nil {
+			t.Error(err)
+		}
+	}
+	c.ok("site", "build", dir, "--no-hugo")
+	for _, p := range []string{"sections/home/content/_index.md", "sections/about/content/_index.md", "sections/notes/content/notes/hello-world/index.md"} {
+		if _, err := os.Stat(filepath.Join(dir, p)); err != nil {
+			t.Error(err)
+		}
 	}
 }

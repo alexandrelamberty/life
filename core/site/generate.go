@@ -4,11 +4,12 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
-	_ "embed"
+	"embed"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path"
@@ -19,17 +20,33 @@ import (
 	"life/core/blobs"
 	"life/core/exportfmt"
 	"life/core/model"
+	"life/core/sheet"
 	"life/core/store"
 )
 
-//go:embed hugofiles/life-embed.html
-var embedShortcode []byte
+// hugoFiles are the layouts every items section gets: the app's
+// shortcodes (layouts/shortcodes/<kind>.html) and the partial they share.
+//
+//go:embed hugofiles
+var hugoFiles embed.FS
+
+// layoutFiles maps each of hugoFiles to its path under layouts/.
+func layoutFiles() map[string][]byte {
+	out := map[string][]byte{}
+	fs.WalkDir(hugoFiles, "hugofiles", func(p string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			b, _ := hugoFiles.ReadFile(p)
+			out[path.Join("layouts", strings.TrimPrefix(p, "hugofiles/"))] = b
+		}
+		return nil
+	})
+	return out
+}
 
 // stateDir holds what the generator knows about its last run.
 const (
 	stateDir     = ".life-site"
 	manifestName = "generated.json"
-	shortcodeRel = "layouts/shortcodes/life-embed.html"
 )
 
 // manifest maps each file the generator wrote (slash path from the site
@@ -61,9 +78,10 @@ type output struct {
 
 // Generate writes the Hugo content of the site in dir: a page bundle per
 // published item (content/<section>/<slug>/index.md and its attachments),
-// an _index.md per section that has pages unless you wrote one, and the life-embed
-// shortcode. Files of earlier builds that are no longer published are
-// removed; files you wrote are never touched. dry: plan only.
+// an _index.md per section that has pages and per page section unless you
+// wrote one, and the life-embed shortcode. With layout domains all of it
+// goes under sections/<name>/, each section a Hugo site of its own. Files of earlier builds that are no longer published are
+// removed unless you changed them; files you wrote are never touched. dry: plan only.
 func Generate(ctx context.Context, db *store.DB, dir string, c *Config, files exportfmt.Files, dry bool) (*Result, error) {
 	sel, err := Select(ctx, db, c)
 	if err != nil {
@@ -82,30 +100,50 @@ func Generate(ctx context.Context, db *store.DB, dir string, c *Config, files ex
 		Page: func(id string) (Page, bool) { p, ok := byID[id]; return p, ok },
 	}
 
-	outs := map[string]output{shortcodeRel: {data: embedShortcode}}
+	if c.Domains() {
+		lookup.Base = func(section string) string { return SectionBaseURL(dir, section) }
+	}
+
+	outs := map[string]output{}
 	used := map[string]bool{}
 	for _, p := range sel.Pages {
 		used[p.Section] = true
 	}
 	for _, s := range c.Sections {
-		if !used[s.Name] {
-			continue // no published item: no section page either
+		root := contentRoot(c, s.Name)
+		index := output{data: []byte(PageStarter(s)), keep: true}
+		switch {
+		case s.IsPage():
+			// Written once, then yours: a page section's content is what you write.
+			if c.Domains() {
+				outs[path.Join(root, "content", "_index.md")] = index
+			} else {
+				outs[path.Join("content", s.Name, "_index.md")] = index
+			}
+		case used[s.Name]:
+			outs[path.Join(root, "content", s.Name, "_index.md")] = index
+			for rel, b := range layoutFiles() {
+				outs[path.Join(root, rel)] = output{data: b}
+			}
 		}
-		title := s.Title
-		if title == "" {
-			title = s.Name
-		}
-		fm, _ := json.Marshal(title) // a JSON string is a valid YAML scalar
-		outs[path.Join("content", s.Name, "_index.md")] = output{data: []byte("---\ntitle: " + string(fm) + "\n---\n"), keep: true}
+		// An items section without published items gets no pages at all.
 	}
 	for _, p := range sel.Pages {
 		b, fs, err := RenderPage(p, lookup)
 		if err != nil {
 			return nil, fmt.Errorf("%s %s: %w", p.Item.Type, p.Item.ID, err)
 		}
-		base := path.Join("content", p.Section, p.Slug)
+		base := path.Join(contentRoot(c, p.Section), "content", p.Section, p.Slug)
 		outs[path.Join(base, "index.md")] = output{data: b}
 		for _, f := range fs {
+			if f.Sheet != nil {
+				// The table, read now; a file not on this device has none,
+				// and the shortcode shows a download link instead.
+				if b := sheetJSON(ctx, files, f.Sheet, dry); b != nil {
+					outs[path.Join(base, f.Name)] = output{data: b}
+				}
+				continue
+			}
 			outs[path.Join(base, f.Name)] = output{sum: f.SHA256}
 		}
 	}
@@ -153,14 +191,18 @@ func Generate(ctx context.Context, db *store.DB, dir string, c *Config, files ex
 		return res, nil
 	}
 
+	if err := EnsureSectionSites(dir, c); err != nil {
+		return nil, err
+	}
 	next := manifest{Files: map[string]string{}}
 	for _, p := range paths {
 		o := outs[p]
 		dst := filepath.Join(dir, filepath.FromSlash(p))
 		if o.keep {
-			if _, ours := old.Files[p]; !ours {
+			sum, ours := old.Files[p]
+			if !ours || !fileHasSum(dst, sum) {
 				if _, err := os.Lstat(dst); err == nil {
-					continue // the user's section page
+					continue // the user's section page, or one they edited
 				}
 			}
 		}
@@ -196,12 +238,52 @@ func Generate(ctx context.Context, db *store.DB, dir string, c *Config, files ex
 	}
 	for _, p := range stale {
 		dst := filepath.Join(dir, filepath.FromSlash(p))
+		if !fileHasSum(dst, old.Files[p]) {
+			continue // changed since the build wrote it: now yours
+		}
 		if err := os.Remove(dst); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return nil, err
 		}
 		removeEmptyParents(dir, filepath.Dir(dst))
 	}
 	return res, writeManifest(dir, next)
+}
+
+// sheetJSON reads a spreadsheet attachment as the app shows it (core/sheet,
+// its limits) and returns the table as JSON: {sheets, sheet, rows, cut}.
+// nil when the file is not here (dry runs do not download it) or is not a
+// sheet.
+func sheetJSON(ctx context.Context, files exportfmt.Files, src *SheetSource, dry bool) []byte {
+	if files.Blobs == nil {
+		return nil
+	}
+	if has, _ := files.Blobs.Has(src.SHA256); !has {
+		if dry || files.Fetch == nil || files.Fetch(ctx, src.SHA256) != nil {
+			return nil
+		}
+	}
+	f, err := files.Blobs.Open(src.SHA256)
+	if err != nil {
+		return nil
+	}
+	defer f.Close()
+	data, err := io.ReadAll(f)
+	if err != nil {
+		return nil
+	}
+	mt := src.MIME
+	if strings.EqualFold(path.Ext(src.Filename), ".csv") {
+		mt = "text/csv" // a CSV stored as text/plain
+	}
+	book, err := sheet.Read(data, mt, src.Sheet, sheet.DefaultLimits)
+	if err != nil {
+		return nil
+	}
+	b, err := json.Marshal(book)
+	if err != nil {
+		return nil
+	}
+	return append(b, '\n')
 }
 
 // sameFile reports whether dst still holds what an earlier build wrote:
@@ -216,11 +298,32 @@ func sameFile(dst string, o output) bool {
 	return err == nil && bytes.Equal(b, o.data)
 }
 
+// fileHasSum reports whether the file at p holds bytes with SHA-256 sum
+// (attachments are copied byte for byte, so their sum is the file's too).
+func fileHasSum(p, sum string) bool {
+	f, err := os.Open(p)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return false
+	}
+	return hex.EncodeToString(h.Sum(nil)) == sum
+}
+
 // removeEmptyParents removes d and its parents while empty, stopping at
-// content/ and layouts/ themselves.
+// the folders a site is made of: content/, layouts/, sections/<name>/.
 func removeEmptyParents(root, d string) {
-	stop := map[string]bool{root: true, filepath.Join(root, "content"): true, filepath.Join(root, "layouts"): true}
-	for !stop[d] && strings.HasPrefix(d, root) {
+	stop := func(d string) bool {
+		switch filepath.Base(d) {
+		case "content", "layouts", sectionsDir:
+			return true
+		}
+		return d == root || filepath.Base(filepath.Dir(d)) == sectionsDir
+	}
+	for !stop(d) && strings.HasPrefix(d, root) {
 		if os.Remove(d) != nil {
 			return
 		}

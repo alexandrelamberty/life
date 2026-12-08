@@ -1,9 +1,11 @@
 import { expect, it } from 'vitest'
-import { newSection, sameSections, sectionProblems, toggle } from './website'
+import { newPageSection, newSection, pageFolders, pageURL, previewPort, sameSections, sectionProblems, shortcodeFor, toggle } from './website'
 
-const sec = (name: string, notebooks: string[], title = '', include_archived = false, types: string[] = []) => ({
+const sec = (name: string, notebooks: string[], title = '', include_archived = false, types: string[] = [], kind = 'items', port = 0) => ({
   name,
   title,
+  kind,
+  port,
   types,
   notebooks,
   include_archived,
@@ -27,8 +29,28 @@ it('sectionProblems follows site.toml rules', () => {
     [[sec('n', ['a']), sec('n', ['b'])], ['“n” is used twice']],
     [[sec('n', [])], ['“n”: choose a type or a notebook']],
     [[sec('notes', [], '', false, ['note'])], []],
+    [[sec('about', [], '', false, [], 'page')], []],
+    [[sec('a', [], '', false, [], 'page', 70000)], ['“a”: the port is a number from 1 to 65535']],
   ]
   for (const [secs, want] of cases) expect(sectionProblems(secs)).toEqual(want)
+  // Ports matter with layout domains only.
+  const clash = [sec('a', [], '', false, [], 'page', 1314), sec('b', [], '', false, [], 'page')]
+  expect(sectionProblems(clash)).toEqual([])
+  expect(sectionProblems(clash, true)).toEqual(["“b”: port 1314 is “a”'s too"])
+  expect(previewPort(clash, 0)).toBe(1314)
+  expect(previewPort(clash, 1)).toBe(1314)
+})
+
+it('sameSections sees kind and port', () => {
+  expect(sameSections([sec('a', [], '', false, [], 'page')], [sec('a', [])])).toBe(false)
+  expect(sameSections([sec('a', [], '', false, [], 'items', 8000)], [sec('a', [])])).toBe(false)
+})
+
+it('newPageSection takes a free name', () => {
+  expect(newPageSection([]).name).toBe('home')
+  expect(newPageSection([sec('home', [], '', false, [], 'page')])).toEqual({
+    name: 'about', title: 'About', kind: 'page', port: 0, types: [], notebooks: [], include_archived: false,
+  })
 })
 
 it('toggle adds and removes, also on null', () => {
@@ -38,8 +60,41 @@ it('toggle adds and removes, also on null', () => {
 })
 
 it('newSection takes the first type without a section', () => {
-  expect(newSection([])).toEqual({ name: 'memos', title: 'Memos', types: ['memo'], notebooks: [], include_archived: false })
+  expect(newSection([])).toEqual({ name: 'memos', title: 'Memos', kind: 'items', port: 0, types: ['memo'], notebooks: [], include_archived: false })
   expect(newSection([sec('m', [], '', false, ['memo']), sec('n', [], '', false, ['note'])]).name).toBe('projects')
   const all = ['memo', 'note', 'project', 'idea', 'article'].map((t) => sec(t, [], '', false, [t]))
   expect(newSection(all).name).toBe('section-6')
+})
+
+it('pageURL serves a page section and the pages under it', () => {
+  expect(pageURL('content/_index.md', 'about', true)).toBe('/')
+  expect(pageURL('content/cv/index.md', 'about', true)).toBe('/cv/')
+  expect(pageURL('content/_index.md', 'about', false)).toBe('/about/')
+  expect(pageURL('content/cv/index.md', 'about', false)).toBe('/about/cv/')
+  expect(pageURL('content/cv/photo.jpg', 'about', true)).toBeNull()
+  expect(pageURL('data/movies.json', 'about', true)).toBeNull()
+})
+
+it('pageFolders and shortcodeFor follow the page bundles', () => {
+  const files = [
+    { path: 'content/_index.md', kind: '' },
+    { path: 'content/me.jpg', kind: 'image' },
+    { path: 'content/cv/index.md', kind: '' },
+    { path: 'content/cv/jobs.csv', kind: 'sheet' },
+    { path: 'content/cv/jobs.csv.json', kind: '' },
+    { path: 'content/cv/img/a.png', kind: 'image' },
+    { path: 'content/cv/cv.pdf', kind: 'pdf' },
+    { path: 'data/movies.json', kind: '' },
+    { path: 'data/links.yaml', kind: '' },
+  ]
+  expect(pageFolders(files)).toEqual(['content', 'content/cv', 'data'])
+  const sc = (p: string) => shortcodeFor(files.find((f) => f.path === p)!, files)
+  expect(sc('content/me.jpg')).toBe('{{< image src="me.jpg" >}}')
+  expect(sc('content/cv/jobs.csv')).toBe('{{< sheet src="jobs.csv" data="jobs.csv.json" >}}')
+  expect(sc('content/cv/img/a.png')).toBe('{{< image src="img/a.png" >}}')
+  expect(sc('content/cv/cv.pdf')).toBe('{{< pdf src="cv.pdf" >}}')
+  expect(sc('content/cv/jobs.csv.json')).toBeNull()
+  expect(sc('content/cv/index.md')).toBeNull()
+  expect(sc('data/movies.json')).toBe('{{< favorites type="movies" >}}')
+  expect(sc('data/links.yaml')).toBeNull()
 })

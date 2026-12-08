@@ -1,0 +1,76 @@
+{{- /*
+  Written by life site build (decision 0042); rebuilds replace this file.
+  Shows an attachment as Life's app does, for the shortcodes image, audio,
+  video, pdf, sheet, text, model and file: .kind is the shortcode, .sc its
+  context. Arguments are named and checked by Life; src is the file in the
+  page bundle, name its original name. Styles: the theme's, on the classes
+  life-embed and life-embed--<kind>.
+*/ -}}
+{{- $sc := .sc -}}
+{{- $kind := .kind -}}
+{{- $page := $sc.Page -}}
+{{- $src := $sc.Get "src" -}}
+{{- $res := $page.Resources.Get $src -}}
+{{- $url := $src -}}{{ with $res }}{{ $url = .RelPermalink }}{{ end -}}
+{{- $name := $sc.Get "name" | default $src -}}
+{{- $height := $sc.Get "height" -}}
+{{- $download := printf `<a class="life-embed__download" href="%s" download>%s</a>` $url (htmlEscape $name) | safeHTML -}}
+<figure class="life-embed life-embed--{{ $kind }}">
+{{- if eq $kind "image" }}
+  <img src="{{ $url }}" alt="{{ $sc.Get "alt" | default $name }}" loading="lazy"{{ with $sc.Get "width" }} style="width: {{ . | safeCSS }}"{{ end }}>
+{{- else if eq $kind "audio" }}
+  <audio controls preload="metadata" src="{{ $url }}{{ with $sc.Get "start" }}#t={{ . }}{{ end }}"{{ if $sc.Get "loop" }} loop{{ end }}{{ if $sc.Get "muted" }} muted{{ end }}>{{ $download }}</audio>
+{{- else if eq $kind "video" }}
+  {{- $poster := "" }}{{ with $sc.Get "poster" }}{{ $poster = . }}{{ with $page.Resources.Get . }}{{ $poster = .RelPermalink }}{{ end }}{{ end }}
+  <video controls preload="metadata" src="{{ $url }}{{ with $sc.Get "start" }}#t={{ . }}{{ end }}"{{ with $poster }} poster="{{ . }}"{{ end }}{{ if $sc.Get "loop" }} loop{{ end }}{{ if $sc.Get "muted" }} muted{{ end }}{{ with $sc.Get "width" }} style="width: {{ . | safeCSS }}"{{ end }}>{{ $download }}</video>
+{{- else if eq $kind "pdf" }}
+  <object data="{{ $url }}{{ with $sc.Get "page" }}#page={{ . }}{{ end }}" type="application/pdf" style="height: {{ $height | default "80vh" | safeCSS }}">{{ $download }}</object>
+{{- else if eq $kind "sheet" }}
+  {{- $book := false }}{{ with $sc.Get "data" }}{{ with $page.Resources.Get . }}{{ $book = transform.Unmarshal . }}{{ end }}{{ end }}
+  {{- if and $book $book.rows }}
+    {{- $all := $book.rows }}
+    {{- $header := ne ($sc.Get "header") "false" }}
+    {{- $rows := $all }}{{ with $sc.Get "rows" }}{{ $rows = first (int .) $all }}{{ end }}
+    {{- $width := 0 }}{{ range $rows }}{{ if gt (len .) $width }}{{ $width = len . }}{{ end }}{{ end }}
+  <div class="life-embed__scroll" style="max-height: {{ $height | default "24rem" | safeCSS }}">
+    <table>
+      {{- if and $header $rows }}
+      <thead><tr>{{ $first := index $rows 0 }}{{ range $i, $_ := seq $width }}<th>{{ index $first $i | default "" }}</th>{{ end }}</tr></thead>
+      {{- end }}
+      <tbody>
+      {{- range $j, $r := $rows }}{{ if or (not $header) (gt $j 0) }}
+        <tr>{{ range $i, $_ := seq $width }}<td>{{ if lt $i (len $r) }}{{ index $r $i }}{{ end }}</td>{{ end }}</tr>
+      {{- end }}{{ end }}
+      </tbody>
+    </table>
+  </div>
+    {{- $n := len $all }}{{ if $header }}{{ $n = sub $n 1 }}{{ end }}
+  <p class="life-embed__note">
+    {{- if $book.cut }}The first 500 rows and 50 columns{{ else if lt (len $rows) (len $all) }}The first {{ len $rows }} of {{ $n }} rows{{ else }}{{ $n }} {{ cond (eq $n 1) "row" "rows" }}{{ end }}
+    {{- with $book.sheet }} of “{{ . }}”{{ end }} · {{ $download }}</p>
+  {{- else }}
+  <p class="life-embed__file">{{ $download }}</p>
+  {{- end }}
+{{- else if eq $kind "text" }}
+  {{- if and $res (lt (len $res.Content) 200000) }}
+    {{- $lang := $sc.Get "lang" }}
+  <div class="life-embed__scroll" style="max-height: {{ $height | default "24rem" | safeCSS }}">
+    {{- if eq $lang "markdown" }}
+    <div class="life-embed__markdown">{{ $page.RenderString (dict "display" "block") $res.Content }}</div>
+    {{- else }}
+    {{ transform.Highlight $res.Content ($lang | default "text") }}
+    {{- end }}
+  </div>
+  <p class="life-embed__note">{{ $download }}</p>
+  {{- else }}
+  <p class="life-embed__file">{{ $download }}</p>
+  {{- end }}
+{{- else if eq $kind "model" }}
+  <p class="life-embed__file life-embed__file--model">3D model · {{ $download }}</p>
+{{- else }}
+  <p class="life-embed__file">{{ $download }}</p>
+{{- end }}
+{{- with $sc.Get "caption" }}
+  <figcaption>{{ . }}</figcaption>
+{{- end }}
+</figure>

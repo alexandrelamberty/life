@@ -93,6 +93,15 @@ func (s *shell) chooseFile(title string) (string, error) {
 		PromptForSingleSelection()
 }
 
+func (s *shell) chooseFiles(title string) ([]string, error) {
+	return s.app.Dialog.OpenFile().
+		SetTitle(title).
+		CanChooseFiles(true).
+		CanChooseDirectories(false).
+		AttachToWindow(s.main).
+		PromptForMultipleSelection()
+}
+
 func (s *shell) saveAttachment(attID, filename string) (bool, error) {
 	dest, err := s.app.Dialog.SaveFile().
 		SetFilename(filename).

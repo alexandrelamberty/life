@@ -192,10 +192,10 @@ func TestInit(t *testing.T) {
 		t.Error("second init succeeded")
 	}
 	b, _ := os.ReadFile(filepath.Join(dir, HugoConfigName))
-	if !strings.Contains(string(b), `title = "My \"site\""`) || !strings.Contains(string(b), `baseURL = "http://localhost:1313/"`) {
-		t.Errorf("hugo.toml:\n%s", b)
+	if strings.Contains(string(b), "title") || !strings.Contains(string(b), `baseURL = "http://localhost:1313/"`) {
+		t.Errorf("hugo.toml (the title is site.toml's):\n%s", b)
 	}
-	if c, err := LoadConfig(dir); err != nil || len(c.Sections) != 1 {
+	if c, err := LoadConfig(dir); err != nil || len(c.Sections) != 1 || c.Title != `My "site"` {
 		t.Errorf("site.toml: %+v %v", c, err)
 	}
 	other := t.TempDir()
@@ -273,8 +273,13 @@ func TestHugoBuild(t *testing.T) {
 	b := f.item(t, "garden", "Bee", "Hello", true)
 	a := f.item(t, "garden", "Ant", "", true)
 	var ids []string
-	for _, n := range []string{"pic.png", "song.mp3", "film.mp4", "doc.pdf", "data.csv"} {
-		att, err := f.svc.Attach(ctx, a.ID, n, strings.NewReader("data "+n), false)
+	content := map[string]string{"data.csv": "name,qty\nfig,2\nplum,3\n", "main.go": "package main\n\nfunc main() {}\n"}
+	for _, n := range []string{"pic.png", "song.mp3", "film.mp4", "doc.pdf", "data.csv", "main.go", "part.stl"} {
+		body := "data " + n
+		if c, ok := content[n]; ok {
+			body = c
+		}
+		att, err := f.svc.Attach(ctx, a.ID, n, strings.NewReader(body), false)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -288,7 +293,9 @@ func TestHugoBuild(t *testing.T) {
 		"{{< audio " + ids[1] + " start=1:00 loop >}}",
 		"{{< video " + ids[2] + " poster=" + ids[0] + " muted >}}",
 		"{{< pdf " + ids[3] + " page=2 height=300px >}}",
-		"{{< sheet " + ids[4] + " >}}",
+		"{{< sheet " + ids[4] + " rows=2 >}}",
+		"{{< attachment " + ids[5] + " >}}",
+		"{{< stl " + ids[6] + " color=red >}}",
 		"{{< youtube nope >}}",
 		"```\n{{< also text >}}\n```",
 	}, "\n\n")
@@ -306,12 +313,18 @@ func TestHugoBuild(t *testing.T) {
 	}
 	for _, want := range []string{
 		`<a href="../bee/">Bee</a>`,
-		`<img src="/notes/ant/pic.png" alt="pic.png" loading="lazy" style="width: 50%; max-width: 100%">`,
+		`<figure class="life-embed life-embed--image">`,
+		`<img src="/notes/ant/pic.png" alt="pic.png" loading="lazy" style="width: 50%">`,
 		`<figcaption>Cap</figcaption>`,
 		`<audio controls preload="metadata" src="/notes/ant/song.mp3#t=60" loop>`,
 		`poster="/notes/ant/pic.png" muted`,
-		`<object data="/notes/ant/doc.pdf#page=2" type="application/pdf" style="width: 100%; height: 300px">`,
-		`<a href="/notes/ant/data.csv" download>data.csv</a>`,
+		`<object data="/notes/ant/doc.pdf#page=2" type="application/pdf" style="height: 300px">`,
+		`<thead><tr><th>name</th><th>qty</th></tr></thead>`,
+		`<tr><td>fig</td><td>2</td></tr>`,
+		`The first 2 of 2 rows`,
+		`<a class="life-embed__download" href="/notes/ant/data.csv" download>data.csv</a>`,
+		`<code class="language-go" data-lang="go">`,
+		`3D model · <a class="life-embed__download" href="/notes/ant/part.stl" download>part.stl</a>`,
 		`{{&lt; youtube nope &gt;}}`,
 		`{{&lt; also text &gt;}}`,
 	} {

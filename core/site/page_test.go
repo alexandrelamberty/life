@@ -1,6 +1,7 @@
 package site
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -51,21 +52,26 @@ func TestTransformBody(t *testing.T) {
 		{"dav ref left alone", "[[dav:calendars/home/x]]", "[[dav:calendars/home/x]]", nil},
 		{"wikilink in code span", "`[[" + idB + "]]`", "`[[" + idB + "]]`", nil},
 		{"wikilink in fence", "```\n[[" + idB + "]]\n```", "```\n[[" + idB + "]]\n```", nil},
-		{"image", "![p](attachment:" + attI + ")", "![p](Photo-1.png)", []File{{"Photo-1.png", "aa"}}},
+		{"image", "![p](attachment:" + attI + ")", "![p](Photo-1.png)", []File{{Name: "Photo-1.png", SHA256: "aa"}}},
 		{"same attachment twice", "![p](attachment:" + attI + ") [f](attachment:" + attI + ")",
-			"![p](Photo-1.png) [f](Photo-1.png)", []File{{"Photo-1.png", "aa"}}},
+			"![p](Photo-1.png) [f](Photo-1.png)", []File{{Name: "Photo-1.png", SHA256: "aa"}}},
 		{"two files one name", "![a](attachment:" + attI + ")\n![b](attachment:" + attI2 + ")",
 			"![a](Photo-1.png)\n![b](" + strings.ToLower(attI2) + "-Photo-1.png)",
-			[]File{{"Photo-1.png", "aa"}, {strings.ToLower(attI2) + "-Photo-1.png", "dd"}}},
-		{"content extension gets .txt", "[r](attachment:" + attM + ")", "[r](readme.md.txt)", []File{{"readme.md.txt", "cc"}}},
+			[]File{{Name: "Photo-1.png", SHA256: "aa"}, {Name: strings.ToLower(attI2) + "-Photo-1.png", SHA256: "dd"}}},
+		{"content extension gets .txt", "[r](attachment:" + attM + ")", "[r](readme.md.txt)", []File{{Name: "readme.md.txt", SHA256: "cc"}}},
 		{"missing attachment", "![x](attachment:" + attX + ")", "![x](#missing-attachment)", nil},
 		{"shortcode by type", "{{< attachment " + attI + " caption=\"A `pic`\" width=50% >}}",
-			"{{< life-embed caption=`A pic` kind=`image` name=`Photo 1.png` src=`Photo-1.png` width=`50%` >}}", []File{{"Photo-1.png", "aa"}}},
+			"{{< image caption=`A pic` name=`Photo 1.png` src=`Photo-1.png` width=`50%` >}}", []File{{Name: "Photo-1.png", SHA256: "aa"}}},
 		{"video with args", "  {{< video attachment:" + attV + " start=1:30 loop muted=false poster=" + attI + " width=url(x) >}}",
-			"  {{< life-embed kind=`video` loop=`true` name=`clip.mp4` poster=`Photo-1.png` src=`clip.mp4` start=`90` >}}",
-			[]File{{"clip.mp4", "bb"}, {"Photo-1.png", "aa"}}},
-		{"sheet becomes file", "{{< sheet " + attM + " rows=5 >}}",
-			"{{< life-embed kind=`file` name=`readme.md` src=`readme.md.txt` >}}", []File{{"readme.md.txt", "cc"}}},
+			"  {{< video loop=`true` name=`clip.mp4` poster=`Photo-1.png` src=`clip.mp4` start=`90` >}}",
+			[]File{{Name: "clip.mp4", SHA256: "bb"}, {Name: "Photo-1.png", SHA256: "aa"}}},
+		{"sheet gets its table", "{{< sheet " + attM + " rows=5 header=no sheet=\"Q1 2026\" >}}",
+			"{{< sheet data=`readme.md.txt-Q1-2026.json` header=`false` name=`readme.md` rows=`5` sheet=`Q1 2026` src=`readme.md.txt` >}}",
+			[]File{{Name: "readme.md.txt", SHA256: "cc"}, {Name: "readme.md.txt-Q1-2026.json", Sheet: &SheetSource{SHA256: "cc", MIME: "text/markdown", Filename: "readme.md", Sheet: "Q1 2026"}}}},
+		{"text by type", "{{< attachment " + attM + " height=10rem lang=../x >}}",
+			"{{< text height=`10rem` lang=`markdown` name=`readme.md` src=`readme.md.txt` >}}", []File{{Name: "readme.md.txt", SHA256: "cc"}}},
+		{"model", "{{< stl " + attV + " color=#e0a040 view=Top wireframe >}}",
+			"{{< model color=`#e0a040` name=`clip.mp4` src=`clip.mp4` view=`top` wireframe=`true` >}}", []File{{Name: "clip.mp4", SHA256: "bb"}}},
 		{"shortcode missing attachment", "{{< audio " + attX + " >}}", "*(attachment not available)*", nil},
 		{"shortcode without id", "{{< pdf >}}", "*(attachment not available)*", nil},
 		{"unknown shortcode escaped", "{{< youtube abc >}}", "{{</* youtube abc */>}}", nil},
@@ -85,8 +91,8 @@ func TestTransformBody(t *testing.T) {
 				t.Fatalf("files %v, want %v", bf.files, c.files)
 			}
 			for i := range c.files {
-				if bf.files[i] != c.files[i] {
-					t.Errorf("file %d = %v, want %v", i, bf.files[i], c.files[i])
+				if !reflect.DeepEqual(bf.files[i], c.files[i]) {
+					t.Errorf("file %d = %+v, want %+v", i, bf.files[i], c.files[i])
 				}
 			}
 		})
@@ -132,6 +138,37 @@ params:
 ---
 # Buy milk
 soon
+`},
+		{"site keys only", &model.Item{ID: idA, Type: model.TypeArticle, Title: "Read", Meta: &model.ArticleMeta{ReadStatus: "read"},
+			Extra:   map[string]any{"description": " Why it matters. ", "cover": "cover.png", "publish": true, "secret": "keep me off the web"},
+			Created: ts("2026-01-02T03:04:05Z"), Updated: ts("2026-01-02T03:04:05Z")},
+			`---
+title: Read
+description: Why it matters.
+date: "2026-01-02T03:04:05Z"
+lastmod: "2026-01-02T03:04:05Z"
+params:
+    cover: cover.png
+    life_id: 01JD8K2Q7XG4M9T3V5W8Y0ZB1A
+    life_type: article
+    read_status: read
+---
+
+`},
+		{"cover true, blank description", &model.Item{ID: idA, Type: model.TypeArticle, Title: "Read", Meta: &model.ArticleMeta{ReadStatus: "unread"},
+			Extra:   map[string]any{"description": 5, "cover": true},
+			Created: ts("2026-01-02T03:04:05Z"), Updated: ts("2026-01-02T03:04:05Z")},
+			`---
+title: Read
+date: "2026-01-02T03:04:05Z"
+lastmod: "2026-01-02T03:04:05Z"
+params:
+    cover: true
+    life_id: 01JD8K2Q7XG4M9T3V5W8Y0ZB1A
+    life_type: article
+    read_status: unread
+---
+
 `},
 	}
 	for _, c := range cases {

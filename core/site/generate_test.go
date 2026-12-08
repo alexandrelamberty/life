@@ -208,7 +208,10 @@ func TestGenerate(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{".life-site/generated.json", "content/notes/_index.md", "content/notes/ant/index.md", "content/notes/ant/pic.png",
-		"content/notes/bad-slug/index.md", "content/notes/bee/index.md", "content" + urls[2] + "index.md", "content/notes/c/index.md", shortcodeRel}
+		"content/notes/bad-slug/index.md", "content/notes/bee/index.md", "content" + urls[2] + "index.md", "content/notes/c/index.md"}
+	for rel := range layoutFiles() {
+		want = append(want, rel)
+	}
 	slices.Sort(want)
 	if got := files(t, site); !slices.Equal(got, want) {
 		t.Fatalf("files\n got %v\nwant %v", got, want)

@@ -3,9 +3,11 @@ package main
 import (
 	"context"
 	"fmt"
+	"net"
 	"os"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strconv"
 
 	"github.com/spf13/cobra"
@@ -23,9 +25,13 @@ func (e *env) siteCommand() *cobra.Command {
 		Short: "Build a Hugo website from the items you mark published",
 		Long: `Build a Hugo website from items marked published (life <type> publish <ref>).
 
-A site is a folder: site.toml says which notebooks feed which section,
+A site is a folder: site.toml says which items feed which section,
 hugo.toml and themes/ are Hugo's. life site build writes a page per
-published item into content/ and runs hugo; the result is in public/.`,
+published item into content/ and runs hugo; the result is in public/.
+
+With init --domains every section is a Hugo site of its own in
+sections/<name>/ (its own config.yaml, merged over the shared config.yaml),
+built into public/<name>/ to publish at a (sub)domain.`,
 		Args: noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
 	}
@@ -34,8 +40,9 @@ published item into content/ and runs hugo; the result is in public/.`,
 }
 
 func (e *env) siteInitCmd() *cobra.Command {
-	var title, baseURL, theme string
-	var notebooks []string
+	var title, slogan, license, baseURL, theme string
+	var notebooks, pages []string
+	var domains bool
 	cmd := &cobra.Command{
 		Use:   "init <dir>",
 		Short: "Create a site folder (site.toml, hugo.toml) and install a theme",
@@ -44,8 +51,14 @@ func (e *env) siteInitCmd() *cobra.Command {
 The site gets one section per item type (/notes/, /projects/, /articles/, …),
 whatever notebook the published items are in; a section without published
 items is left out. Each --notebook instead adds a section /<notebook>/ for
-the published items of that notebook. --theme installs a theme from a git URL, a .zip/.tar.gz archive
-(path or URL) or a folder.`,
+the published items of that notebook. Each --page adds a page section: no
+items, its content is what you write in its _index.md (and the menu links to
+it). --theme installs a theme from a git URL, a .zip/.tar.gz archive (path or
+URL) or a folder.
+
+--domains makes every section a Hugo site of its own (sections/<name>/, with
+its own config.yaml) and adds a page section "home" first; without it the
+whole folder is one Hugo site.`,
 		Args: exactArgs(1, "<dir>"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := cmd.Context()
@@ -67,7 +80,26 @@ the published items of that notebook. --theme installs a theme from a git URL, a
 			if len(secs) == 0 {
 				secs = site.TypeSections()
 			}
-			if err := site.Init(dir, site.InitOptions{Title: title, BaseURL: baseURL, Sections: secs}); err != nil {
+			if domains && !slices.Contains(pages, "home") {
+				pages = append([]string{"home"}, pages...)
+			}
+			var front []site.Section
+			for _, p := range pages {
+				sec := site.Section{Name: p, Kind: site.KindPage}
+				if p == "home" {
+					sec.Title = "Home"
+				}
+				front = append(front, sec)
+			}
+			secs = append(front, secs...)
+			layout := site.LayoutSingle
+			if domains {
+				layout = site.LayoutDomains
+			}
+			if domains && baseURL != "" {
+				return usagef("--base-url is for one site: with --domains set baseURL in each sections/<name>/config.yaml")
+			}
+			if err := site.Init(dir, site.InitOptions{Title: title, Description: slogan, License: license, BaseURL: baseURL, Sections: secs, Layout: layout}); err != nil {
 				return err
 			}
 			fmt.Fprintf(e.stderr, "created site in %s with %d sections\n", dir, len(secs))
@@ -78,10 +110,14 @@ the published items of that notebook. --theme installs a theme from a git URL, a
 			return nil
 		},
 	}
-	cmd.Flags().StringVar(&title, "title", "", "site title (default \"My site\")")
+	cmd.Flags().StringVar(&title, "title", "", "site title, your name (default \"My site\")")
+	cmd.Flags().StringVar(&slogan, "description", "", "slogan shown under the title")
+	cmd.Flags().StringVar(&license, "license", "", "license of the content, such as MIT")
 	cmd.Flags().StringVar(&baseURL, "base-url", "", "the URL the site is served at (default http://localhost:1313/)")
 	cmd.Flags().StringVar(&theme, "theme", "", "theme to install: git URL, .zip/.tar.gz archive or folder")
 	cmd.Flags().StringArrayVar(&notebooks, "notebook", nil, "a section for this notebook instead of one per type (repeatable)")
+	cmd.Flags().StringArrayVar(&pages, "page", nil, "a page section with this name: no items, you write its content (repeatable)")
+	cmd.Flags().BoolVar(&domains, "domains", false, "every section a Hugo site of its own, for a (sub)domain each")
 	e.completeNotebooks(cmd, "notebook")
 	return cmd
 }
@@ -144,7 +180,11 @@ func (e *env) siteBuildCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "build <dir>",
 		Short: "Write the published items into the site's content/ and run hugo (output in public/)",
-		Args:  exactArgs(1, "<dir>"),
+		Long: `Write a page per published item into the site's content/ and run hugo.
+The result is in public/, or public/<section>/ per section with layout
+domains. The menu (params.navigation and menus.main) lists the sections
+built; a section's own config overrides it.`,
+		Args: exactArgs(1, "<dir>"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := cmd.Context()
 			dir := args[0]
@@ -174,7 +214,11 @@ func (e *env) siteBuildCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if err := site.Hugo(ctx, c, dir, e.stderr, "--destination", abs, "--cleanDestinationDir", "--logLevel", "warn"); err != nil {
+			ts, err := site.Targets(dir, c, res, abs, false)
+			if err != nil {
+				return err
+			}
+			if err := site.BuildTargets(ctx, c, ts, e.stderr); err != nil {
 				return site.ExplainFailure(ctx, c, dir, err)
 			}
 			if e.format == "json" {
@@ -198,7 +242,11 @@ func (e *env) siteServeCmd() *cobra.Command {
 		Short: "Write the content and run hugo server to preview the site (Ctrl-C stops)",
 		Long: `Write the content, then run hugo server, which serves the site and reloads
 the browser when files change. Run life site build <dir> --no-hugo in another
-terminal to show item changes.`,
+terminal to show item changes.
+
+With layout domains every section gets its own server, on the port its
+site.toml section sets or 1313, 1314, … in section order (--port is then
+ignored); the menu links to them.`,
 		Args: exactArgs(1, "<dir>"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt)
@@ -210,10 +258,40 @@ terminal to show item changes.`,
 			e.reportBuild(res, false)
 			// The server keeps running: no sync after it.
 			e.synced = true
-			return site.ExplainFailure(ctx, c, args[0], site.Hugo(ctx, c, args[0], e.stderr, "server", "--bind", bind, "--port", strconv.Itoa(port)))
+			ts, err := site.Targets(args[0], c, res, "", true)
+			if err != nil {
+				return err
+			}
+			if len(ts) == 0 {
+				return usagef("nothing to serve: no section has published items or is a page section")
+			}
+			if !c.Domains() {
+				return site.ExplainFailure(ctx, c, args[0], site.ServeTarget(ctx, c, ts[0], bind, port, e.stderr))
+			}
+			sctx, cancel := context.WithCancel(ctx)
+			defer cancel()
+			errc := make(chan error, len(ts))
+			for _, t := range ts {
+				fmt.Fprintf(e.stderr, "%-12s http://%s/\n", t.Section, net.JoinHostPort(bind, strconv.Itoa(t.Port)))
+				go func() {
+					err := site.ServeTarget(sctx, c, t, bind, 0, e.stderr)
+					if err != nil {
+						err = fmt.Errorf("section %q: %w", t.Section, err)
+					}
+					cancel() // one server stopped: stop them all
+					errc <- err
+				}()
+			}
+			var first error
+			for range ts {
+				if err := <-errc; err != nil && first == nil {
+					first = err
+				}
+			}
+			return site.ExplainFailure(cmd.Context(), c, args[0], first)
 		},
 	}
-	cmd.Flags().IntVar(&port, "port", 1313, "port to serve on")
+	cmd.Flags().IntVar(&port, "port", 1313, "port to serve on (layout single)")
 	cmd.Flags().StringVar(&bind, "bind", "127.0.0.1", "address to listen on")
 	return cmd
 }

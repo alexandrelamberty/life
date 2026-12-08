@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"strconv"
 	"strings"
 	gosync "sync"
 	"time"
@@ -26,17 +25,26 @@ import (
 type SiteService struct {
 	a *App
 
-	mu      gosync.Mutex
-	busy    bool               // a create, theme install or build runs
-	stop    context.CancelFunc // the running hugo server; nil = none
-	serving string             // its URL
-	done    chan struct{}      // closed when the server has exited
+	mu       gosync.Mutex
+	busy     bool               // a create, theme install or build runs
+	stop     context.CancelFunc // the running hugo servers; nil = none
+	previews []SitePreview      // their URLs
+	done     chan struct{}      // closed when every server has exited
+}
+
+// SitePreview is a running preview server: the whole site, or one section
+// of a domains site.
+type SitePreview struct {
+	Section string `json:"section"` // "" = the whole site
+	URL     string `json:"url"`
 }
 
 // SiteSection is a section of site.toml.
 type SiteSection struct {
 	Name            string   `json:"name"`
 	Title           string   `json:"title"`
+	Kind            string   `json:"kind"`      // "items" or "page" (no items: you write its content)
+	Port            int      `json:"port"`      // preview port with layout domains; 0 = 1313 + its place
 	Types           []string `json:"types"`     // empty = every type
 	Notebooks       []string `json:"notebooks"` // empty = every notebook
 	IncludeArchived bool     `json:"include_archived"`
@@ -53,8 +61,13 @@ type SitePage struct {
 
 // SiteState is what the Website page shows.
 type SiteState struct {
-	Dir         string        `json:"dir"`    // "" = no site chosen yet
-	Exists      bool          `json:"exists"` // the folder has a site.toml
+	Dir         string        `json:"dir"`         // "" = no site chosen yet
+	Exists      bool          `json:"exists"`      // the folder has a site.toml
+	Layout      string        `json:"layout"`      // "single" or "domains"
+	Title       string        `json:"title"`       // site.toml's: the name shown on every page
+	Description string        `json:"description"` // the slogan under the title
+	License     string        `json:"license"`     // such as "MIT"
+	Overrides   []string      `json:"overrides"`   // Hugo config keys that override these three
 	Theme       string        `json:"theme"`
 	ThemeSource string        `json:"theme_source"`
 	Hugo        string        `json:"hugo"` // the hugo found, with its version; "" = none
@@ -63,7 +76,8 @@ type SiteState struct {
 	Sections    []SiteSection `json:"sections"`
 	Pages       []SitePage    `json:"pages"`     // what a build publishes
 	Elsewhere   []SitePage    `json:"elsewhere"` // marked, but no section takes them
-	Serving     string        `json:"serving"`   // the preview server's URL, "" = stopped
+	Serving     string        `json:"serving"`   // the first preview server's URL, "" = stopped
+	Previews    []SitePreview `json:"previews"`  // every preview server
 }
 
 // SiteBuild is the result of a build.
@@ -118,10 +132,14 @@ func (s *SiteService) State() (*SiteState, error) {
 	if err != nil {
 		return nil, err
 	}
-	st := &SiteState{Dir: dir, Sections: []SiteSection{}, Pages: []SitePage{}, Elsewhere: []SitePage{}, Warnings: []string{}}
+	st := &SiteState{Dir: dir, Layout: site.LayoutSingle, Sections: []SiteSection{}, Pages: []SitePage{}, Elsewhere: []SitePage{},
+		Warnings: []string{}, Previews: []SitePreview{}, Overrides: []string{}}
 	s.mu.Lock()
-	st.Serving = s.serving
+	st.Previews = append(st.Previews, s.previews...)
 	s.mu.Unlock()
+	if len(st.Previews) > 0 {
+		st.Serving = st.Previews[0].URL
+	}
 	if dir == "" {
 		return st, nil
 	}
@@ -138,9 +156,19 @@ func (s *SiteService) State() (*SiteState, error) {
 		st.Error = err.Error()
 	}
 	st.ThemeSource = c.ThemeSource
+	st.Title, st.Description, st.License = c.Title, c.Description, c.License
+	st.Overrides = append(st.Overrides, site.Overrides(dir, c)...)
 	st.Theme = site.CurrentTheme(dir)
+	if c.Domains() {
+		st.Layout = site.LayoutDomains
+	}
 	for _, sec := range c.Sections {
-		st.Sections = append(st.Sections, SiteSection{Name: sec.Name, Title: sec.Title, Types: nonNil(sec.Types), Notebooks: nonNil(sec.Notebooks), IncludeArchived: sec.IncludeArchived})
+		kind := site.KindItems
+		if sec.IsPage() {
+			kind = site.KindPage
+		}
+		st.Sections = append(st.Sections, SiteSection{Name: sec.Name, Title: sec.Title, Kind: kind, Port: sec.Port,
+			Types: nonNil(sec.Types), Notebooks: nonNil(sec.Notebooks), IncludeArchived: sec.IncludeArchived})
 	}
 	ctx := context.Background()
 	if v, ext, herr := site.HugoVersion(ctx, c); herr != nil {
@@ -204,8 +232,10 @@ func (s *SiteService) SetDir(dir string) (*SiteState, error) {
 }
 
 // Create makes the chosen folder a site (life site init): a section per
-// item type, or with notebooks given, a section per notebook.
-func (s *SiteService) Create(title, baseURL string, notebooks []string) (*SiteState, error) {
+// item type, or with notebooks given, a section per notebook. Layout
+// "domains" makes every section a Hugo site of its own and adds a page
+// section "home" first.
+func (s *SiteService) Create(title, baseURL string, notebooks []string, layout string) (*SiteState, error) {
 	end, err := s.begin()
 	if err != nil {
 		return nil, err
@@ -230,7 +260,11 @@ func (s *SiteService) Create(title, baseURL string, notebooks []string) (*SiteSt
 	if len(secs) == 0 {
 		secs = site.TypeSections()
 	}
-	if err := site.Init(dir, site.InitOptions{Title: strings.TrimSpace(title), BaseURL: strings.TrimSpace(baseURL), Sections: secs}); err != nil {
+	if layout == site.LayoutDomains {
+		secs = append([]site.Section{{Name: "home", Title: "Home", Kind: site.KindPage}}, secs...)
+		baseURL = "" // each section's config.yaml has its own
+	}
+	if err := site.Init(dir, site.InitOptions{Title: strings.TrimSpace(title), BaseURL: strings.TrimSpace(baseURL), Sections: secs, Layout: layout}); err != nil {
 		return nil, err
 	}
 	return s.State()
@@ -260,15 +294,64 @@ func (s *SiteService) SaveSections(secs []SiteSection) (*SiteState, error) {
 	}
 	c.Sections = nil
 	for _, sec := range secs {
-		c.Sections = append(c.Sections, site.Section{Name: strings.TrimSpace(sec.Name), Title: strings.TrimSpace(sec.Title),
-			Types: sec.Types, Notebooks: sec.Notebooks, IncludeArchived: sec.IncludeArchived})
+		ns := site.Section{Name: strings.TrimSpace(sec.Name), Title: strings.TrimSpace(sec.Title), Port: sec.Port,
+			Types: sec.Types, Notebooks: sec.Notebooks, IncludeArchived: sec.IncludeArchived}
+		if sec.Kind == site.KindPage {
+			ns.Kind, ns.Types, ns.Notebooks, ns.IncludeArchived = site.KindPage, nil, nil, false
+		}
+		c.Sections = append(c.Sections, ns)
 	}
 	err = site.SaveConfig(dir, c)
+	if err == nil {
+		err = site.EnsureSectionSites(dir, c) // a new section's config.yaml, to edit at once
+	}
 	end()
 	if err != nil {
 		return nil, err
 	}
 	return s.State()
+}
+
+// SaveIdentity sets site.toml's title, slogan (description) and license, the
+// site's name, the text under it and the license line every page shows. A
+// running preview gets them at once.
+func (s *SiteService) SaveIdentity(title, description, license string) (*SiteState, error) {
+	end, err := s.begin()
+	if err != nil {
+		return nil, err
+	}
+	dir, c, err := s.config()
+	if err != nil {
+		end()
+		return nil, err
+	}
+	c.Title, c.Description, c.License = strings.TrimSpace(title), strings.TrimSpace(description), strings.TrimSpace(license)
+	err = site.SaveConfig(dir, c)
+	if err == nil {
+		err = s.rewritePreviewConfig(dir, c)
+	}
+	end()
+	if err != nil {
+		return nil, err
+	}
+	return s.State()
+}
+
+// rewritePreviewConfig writes the generated Hugo config the preview servers
+// read again (identity and menu), so they reload it; nothing when none runs.
+func (s *SiteService) rewritePreviewConfig(dir string, c *site.Config) error {
+	s.mu.Lock()
+	running := len(s.previews) > 0
+	s.mu.Unlock()
+	if !running || c.Validate() != nil {
+		return nil
+	}
+	res, err := site.Generate(context.Background(), s.a.c.DB, dir, c, s.files(), true)
+	if err != nil {
+		return err
+	}
+	_, err = site.Targets(dir, c, res, "", true)
+	return err
 }
 
 // config loads site.toml of the chosen folder, which must be a site. A
@@ -355,10 +438,17 @@ func (s *SiteService) Build() (*SiteBuild, error) {
 	}
 	out := &SiteBuild{Pages: len(res.Pages), Written: res.Written, Removed: res.Removed, Missing: len(res.MissingFiles),
 		Public: filepath.Join(dir, "public")}
+	ts, err := site.Targets(dir, c, res, out.Public, false)
+	if err != nil {
+		return nil, err
+	}
+	if len(ts) == 0 {
+		return nil, errors.New("nothing to build: no section has published items or is a page section")
+	}
 	var log bytes.Buffer
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
 	defer cancel()
-	err = site.Hugo(ctx, c, dir, &log, "--destination", out.Public, "--cleanDestinationDir", "--logLevel", "warn")
+	err = site.BuildTargets(ctx, c, ts, &log)
 	out.Output = tail(log.String(), 8000)
 	if err != nil {
 		return nil, fmt.Errorf("%w\n%s", site.ExplainFailure(ctx, c, dir, err), out.Output)
@@ -388,8 +478,10 @@ func tail(s string, n int) string {
 var serverReady = regexp.MustCompile(`available at (https?://\S+)`)
 
 // Serve writes the content and starts hugo server on 127.0.0.1 (life site
-// serve); it returns the URL once the server listens. Hugo rebuilds when
-// files change: Build or Refresh updates the content while it runs.
+// serve): one for the site, or one per section of a domains site, each on
+// its own port. It returns the first URL once every server listens. Hugo
+// rebuilds when files change: Build or Refresh updates the content while
+// they run. port is the single site's (default 1313).
 func (s *SiteService) Serve(port int) (string, error) {
 	end, err := s.begin()
 	if err != nil {
@@ -397,9 +489,13 @@ func (s *SiteService) Serve(port int) (string, error) {
 	}
 	defer end()
 	s.mu.Lock()
-	url := s.serving
+	running := len(s.previews) > 0
+	var url string
+	if running {
+		url = s.previews[0].URL
+	}
 	s.mu.Unlock()
-	if url != "" {
+	if running {
 		return url, nil
 	}
 	dir, c, err := s.config()
@@ -409,44 +505,82 @@ func (s *SiteService) Serve(port int) (string, error) {
 	if err := c.Validate(); err != nil {
 		return "", err
 	}
-	if _, err := site.Generate(context.Background(), s.a.c.DB, dir, c, s.files(), false); err != nil {
+	res, err := site.Generate(context.Background(), s.a.c.DB, dir, c, s.files(), false)
+	if err != nil {
 		return "", err
+	}
+	ts, err := site.Targets(dir, c, res, "", true)
+	if err != nil {
+		return "", err
+	}
+	if len(ts) == 0 {
+		return "", errors.New("nothing to preview: no section has published items or is a page section")
 	}
 	if port <= 0 {
 		port = 1313
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	w := &readyWriter{ready: make(chan string, 1)}
 	done := make(chan struct{})
-	errc := make(chan error, 1)
+	var wg gosync.WaitGroup
+	type started struct {
+		i   int
+		url string
+		err error
+		out *readyWriter
+	}
+	startc := make(chan started, len(ts))
+	for i, t := range ts {
+		w := &readyWriter{ready: make(chan string, 1)}
+		exited := make(chan error, 1)
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			err := site.ServeTarget(ctx, c, t, "127.0.0.1", port, w)
+			cancel() // one server stopped: stop them all
+			exited <- err
+		}()
+		go func() {
+			select {
+			case u := <-w.ready:
+				startc <- started{i: i, url: u, out: w}
+			case err := <-exited:
+				if err == nil {
+					err = errors.New("hugo server stopped")
+				}
+				if t.Section != "" {
+					err = fmt.Errorf("section %q: %w", t.Section, err)
+				}
+				startc <- started{i: i, err: err, out: w}
+			case <-time.After(2 * time.Minute):
+				startc <- started{i: i, err: errors.New("hugo server did not start"), out: w}
+			}
+		}()
+	}
 	go func() {
-		defer close(done)
-		errc <- site.Hugo(ctx, c, dir, w, "server", "--bind", "127.0.0.1", "--port", strconv.Itoa(port))
+		wg.Wait()
+		close(done)
 		s.mu.Lock()
 		if s.done == done {
-			s.stop, s.serving, s.done = nil, "", nil
+			s.stop, s.previews, s.done = nil, nil, nil
 		}
 		s.mu.Unlock()
 		s.a.emit.Emit(EventSiteServer, "")
 	}()
-	select {
-	case url = <-w.ready:
-	case err := <-errc:
-		cancel()
-		if err == nil {
-			err = errors.New("hugo server stopped")
+	previews := make([]SitePreview, len(ts))
+	for range ts {
+		st := <-startc
+		if st.err != nil {
+			cancel()
+			<-done
+			return "", fmt.Errorf("%w\n%s", site.ExplainFailure(context.Background(), c, dir, st.err), tail(st.out.String(), 4000))
 		}
-		return "", fmt.Errorf("%w\n%s", site.ExplainFailure(context.Background(), c, dir, err), tail(w.String(), 4000))
-	case <-time.After(2 * time.Minute):
-		cancel()
-		<-done
-		return "", fmt.Errorf("hugo server did not start\n%s", tail(w.String(), 4000))
+		previews[st.i] = SitePreview{Section: ts[st.i].Section, URL: st.url}
 	}
 	s.mu.Lock()
-	s.stop, s.serving, s.done = cancel, url, done
+	s.stop, s.previews, s.done = cancel, previews, done
 	s.mu.Unlock()
-	s.a.emit.Emit(EventSiteServer, url)
-	return url, nil
+	s.a.emit.Emit(EventSiteServer, previews[0].URL)
+	return previews[0].URL, nil
 }
 
 // EventSiteServer carries the preview server's URL when it starts, "" when
@@ -488,6 +622,200 @@ func (s *SiteService) StopServe() {
 	case <-done:
 	case <-time.After(10 * time.Second):
 	}
+}
+
+// SiteConfigFile is a Hugo config file of the site, to edit as text.
+type SiteConfigFile struct {
+	Section string `json:"section"` // "" = the site's own (shared) config
+	Path    string `json:"path"`
+	Text    string `json:"text"`
+}
+
+// SitePageFile is a file of a page section (site.ListPageFiles): its page,
+// pages under it, their files, and data files.
+type SitePageFile struct {
+	Path string `json:"path"` // content/_index.md, content/cv/index.md, content/cv/photo.jpg, data/movies.json
+	Size int64  `json:"size"`
+	Text bool   `json:"text"` // editable as text
+	Kind string `json:"kind"` // the shortcode that shows it (image, pdf, sheet, …); "" for pages and data
+}
+
+// SitePageText is a page section's text file, to edit.
+type SitePageText struct {
+	Section string `json:"section"`
+	Path    string `json:"path"` // as in SitePageFile
+	File    string `json:"file"` // where it is on disk
+	Text    string `json:"text"`
+}
+
+// PageFiles lists a page section's files.
+func (s *SiteService) PageFiles(section string) ([]SitePageFile, error) {
+	if err := s.check(); err != nil {
+		return nil, err
+	}
+	dir, c, err := s.config()
+	if err != nil {
+		return nil, err
+	}
+	fs, err := site.ListPageFiles(dir, c, section)
+	if err != nil {
+		return nil, err
+	}
+	out := []SitePageFile{}
+	for _, f := range fs {
+		out = append(out, SitePageFile{Path: f.Path, Size: f.Size, Text: f.Text, Kind: f.Kind})
+	}
+	return out, nil
+}
+
+// ReadPageFile reads a page section's text file; content/_index.md before
+// you write it is the starter a build would write.
+func (s *SiteService) ReadPageFile(section, path string) (*SitePageText, error) {
+	if err := s.check(); err != nil {
+		return nil, err
+	}
+	dir, c, err := s.config()
+	if err != nil {
+		return nil, err
+	}
+	text, err := site.ReadPageFile(dir, c, section, path)
+	if err != nil {
+		return nil, err
+	}
+	return &SitePageText{Section: section, Path: path, File: s.pageDiskPath(dir, c, section, path), Text: text}, nil
+}
+
+// SavePageFile writes a page section's text file (a page, or a data file,
+// which must parse). From then on it is yours: builds never change it, and
+// a running preview shows it at once.
+func (s *SiteService) SavePageFile(section, path, text string) (*SitePageText, error) {
+	end, err := s.begin()
+	if err != nil {
+		return nil, err
+	}
+	defer end()
+	dir, c, err := s.config()
+	if err != nil {
+		return nil, err
+	}
+	if err := site.WritePageFile(dir, c, section, path, text); err != nil {
+		return nil, err
+	}
+	return &SitePageText{Section: section, Path: path, File: s.pageDiskPath(dir, c, section, path), Text: text}, nil
+}
+
+// NewSubpage makes a page under a page section, content/<name>/index.md
+// (at /<name>/), with its title; it returns the page's path.
+func (s *SiteService) NewSubpage(section, name, title string) (string, error) {
+	end, err := s.begin()
+	if err != nil {
+		return "", err
+	}
+	defer end()
+	dir, c, err := s.config()
+	if err != nil {
+		return "", err
+	}
+	return site.NewSubpage(dir, c, section, strings.TrimSpace(name), strings.TrimSpace(title))
+}
+
+// AddPageFiles copies files of this computer into a folder of a page
+// section ("content", "content/cv" or "data"); it returns their paths.
+func (s *SiteService) AddPageFiles(section, folder string, files []string) ([]string, error) {
+	end, err := s.begin()
+	if err != nil {
+		return nil, err
+	}
+	defer end()
+	dir, c, err := s.config()
+	if err != nil {
+		return nil, err
+	}
+	out := []string{}
+	for _, f := range files {
+		rel, err := site.AddPageFile(dir, c, section, folder, f)
+		if err != nil {
+			return out, err
+		}
+		out = append(out, rel)
+	}
+	return out, nil
+}
+
+// RemovePageFile deletes a page section's file.
+func (s *SiteService) RemovePageFile(section, path string) error {
+	end, err := s.begin()
+	if err != nil {
+		return err
+	}
+	defer end()
+	dir, c, err := s.config()
+	if err != nil {
+		return err
+	}
+	return site.RemovePageFile(dir, c, section, path)
+}
+
+// pageDiskPath is where a page file is, for the editor's caption; "" when
+// the path is refused (the call that follows says why).
+func (s *SiteService) pageDiskPath(dir string, c *site.Config, section, path string) string {
+	p, _ := site.PageFileDiskPath(dir, c, section, path)
+	return p
+}
+
+// ConfigFile reads a Hugo config: the site's (section "") or, with layout
+// domains, a section's own config.yaml (created when missing).
+func (s *SiteService) ConfigFile(section string) (*SiteConfigFile, error) {
+	if err := s.check(); err != nil {
+		return nil, err
+	}
+	dir, c, err := s.config()
+	if err != nil {
+		return nil, err
+	}
+	if section != "" {
+		if err := site.EnsureSectionSites(dir, c); err != nil {
+			return nil, err
+		}
+	}
+	p, err := site.ConfigFilePath(dir, c, section)
+	if err != nil {
+		return nil, err
+	}
+	b, err := os.ReadFile(p)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return nil, err
+	}
+	return &SiteConfigFile{Section: section, Path: p, Text: string(b)}, nil
+}
+
+// SaveConfigFile writes a Hugo config read with ConfigFile, after checking
+// that it parses; hugo reads it at the next build (a running preview
+// restarts its site by itself).
+func (s *SiteService) SaveConfigFile(section, text string) (*SiteConfigFile, error) {
+	end, err := s.begin()
+	if err != nil {
+		return nil, err
+	}
+	defer end()
+	dir, c, err := s.config()
+	if err != nil {
+		return nil, err
+	}
+	p, err := site.ConfigFilePath(dir, c, section)
+	if err != nil {
+		return nil, err
+	}
+	if err := site.CheckConfigText(p, text); err != nil {
+		return nil, err
+	}
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		return nil, err
+	}
+	if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
+		return nil, err
+	}
+	return &SiteConfigFile{Section: section, Path: p, Text: text}, nil
 }
 
 // OpenFolder shows the site folder (or its public/ when built) in the file

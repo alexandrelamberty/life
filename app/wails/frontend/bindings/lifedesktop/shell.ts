@@ -41,6 +41,14 @@ export function ChooseFile(title: string): $CancellablePromise<string> {
 }
 
 /**
+ * ChooseFiles asks for files (a website page's files, decision 0042); none
+ * when cancelled. Not on Android: ErrNotOnPlatform.
+ */
+export function ChooseFiles(title: string): $CancellablePromise<string[] | null> {
+    return $Call.ByID(3176851070, title);
+}
+
+/**
  * ChooseFolder asks for a folder (the Markdown import, decision 0041). ""
  * when cancelled. Not on Android: ErrNotOnPlatform.
  */
