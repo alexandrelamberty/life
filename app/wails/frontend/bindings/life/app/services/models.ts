@@ -676,6 +676,12 @@ export interface Platform {
      * ImportFolder: a folder of Markdown notes can be imported (decision 0041).
      */
     "import_folder": boolean;
+
+    /**
+     * Website: the Website page builds a Hugo site (decision 0042); it
+     * needs the hugo program.
+     */
+    "website": boolean;
 }
 
 /**
@@ -687,6 +693,11 @@ export interface Prefs {
      * system (default), light, dark
      */
     "theme": string;
+
+    /**
+     * SiteDir is the folder of this device's website (decision 0042).
+     */
+    "site_dir"?: string;
 }
 
 /**
@@ -796,6 +807,95 @@ export interface Settings {
      * Config: config.toml's keys, for the form that changes them (decision 0040).
      */
     "config": ConfigView;
+}
+
+/**
+ * SiteBuild is the result of a build.
+ */
+export interface SiteBuild {
+    "pages": number;
+    "written": number;
+    "removed": number;
+
+    /**
+     * attachment files not available
+     */
+    "missing": number;
+
+    /**
+     * the built site
+     */
+    "public": string;
+
+    /**
+     * hugo's messages
+     */
+    "output": string;
+}
+
+/**
+ * SitePage is an item on the site, or marked published but left out.
+ */
+export interface SitePage {
+    "id": string;
+    "type": string;
+    "title": string;
+    "section"?: string;
+    "url"?: string;
+}
+
+/**
+ * SiteSection is a section of site.toml.
+ */
+export interface SiteSection {
+    "name": string;
+    "title": string;
+    "notebooks": string[] | null;
+    "include_archived": boolean;
+}
+
+/**
+ * SiteState is what the Website page shows.
+ */
+export interface SiteState {
+    /**
+     * "" = no site chosen yet
+     */
+    "dir": string;
+
+    /**
+     * the folder has a site.toml
+     */
+    "exists": boolean;
+    "theme": string;
+    "theme_source": string;
+
+    /**
+     * the hugo found, with its version; "" = none
+     */
+    "hugo": string;
+    "warnings": string[] | null;
+
+    /**
+     * site.toml or the preview failed
+     */
+    "error": string;
+    "sections": SiteSection[] | null;
+
+    /**
+     * what a build publishes
+     */
+    "pages": SitePage[] | null;
+
+    /**
+     * marked, in no section's notebook
+     */
+    "elsewhere": SitePage[] | null;
+
+    /**
+     * the preview server's URL, "" = stopped
+     */
+    "serving": string;
 }
 
 /**

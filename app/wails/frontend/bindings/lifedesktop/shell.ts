@@ -33,6 +33,14 @@ export function AttachFiles(itemID: string, insert: boolean): $CancellablePromis
 }
 
 /**
+ * ChooseFile asks for one file (a theme archive for the website, decision
+ * 0042). "" when cancelled. Not on Android: ErrNotOnPlatform.
+ */
+export function ChooseFile(title: string): $CancellablePromise<string> {
+    return $Call.ByID(1443563065, title);
+}
+
+/**
  * ChooseFolder asks for a folder (the Markdown import, decision 0041). ""
  * when cancelled. Not on Android: ErrNotOnPlatform.
  */

@@ -95,7 +95,12 @@ desktop and CLI feature.
 - The site is a projection, like an export (D1): nothing is read back from it.
 - The app's item view has a publish toggle (a globe button, `ItemService.Publish`,
   which uses `site.SetPublished`), on the desktop and the phone; lists show a
-  globe on published items. A Website page in Settings (theme, sections, build)
-  comes later and will call `core/site` too.
+  globe on published items.
+- Settings → Website (desktop only, `SiteService`) does what `life site` does:
+  the site folder is kept per device in `desktop.json` (`site_dir`), not in
+  `config.toml`, because it is a path on this computer. Creating the site,
+  installing a theme, editing the sections, building and previewing all call
+  `core/site`. The preview is `hugo server` on 127.0.0.1, started by the app
+  and stopped with it.
 - Deploying elsewhere than a local folder (`--dest`, rsync, a server) is the
   user's step for now.

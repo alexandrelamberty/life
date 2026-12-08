@@ -15,6 +15,7 @@ declare module "@wailsio/runtime" {
             "import:progress": services$0.ImportProgress;
             "run:done": services$0.RunDone;
             "run:output": services$0.RunOutput;
+            "site:server": string;
             "sync:conflict": number;
             "sync:finished": services$0.SyncResult;
         }

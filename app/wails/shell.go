@@ -59,6 +59,10 @@ func (s *shell) SaveAttachment(attID, filename string) (bool, error) {
 // when cancelled. Not on Android: ErrNotOnPlatform.
 func (s *shell) ChooseFolder(title string) (string, error) { return s.chooseFolder(title) }
 
+// ChooseFile asks for one file (a theme archive for the website, decision
+// 0042). "" when cancelled. Not on Android: ErrNotOnPlatform.
+func (s *shell) ChooseFile(title string) (string, error) { return s.chooseFile(title) }
+
 // Insets are the sizes of the system bars drawn over the window, in device
 // pixels (the frontend divides by devicePixelRatio).
 type Insets struct {

@@ -6,10 +6,12 @@
   import Info from '@lucide/svelte/icons/info'
   import Library from '@lucide/svelte/icons/library'
   import Palette from '@lucide/svelte/icons/palette'
+  import Globe from '@lucide/svelte/icons/globe'
   import Collections from './Collections.svelte'
   import ConfigForm from '../components/ConfigForm.svelte'
   import AboutPage from '../components/AboutPage.svelte'
   import ImportPage from '../components/ImportPage.svelte'
+  import WebsitePage from '../components/WebsitePage.svelte'
   import { SettingsService, SyncService, message } from '../lib/api'
   import { href } from '../lib/route'
   import { app, attempt } from '../lib/state.svelte'
@@ -18,13 +20,15 @@
 
   let { section = '' }: { section?: string } = $props()
 
-  // Import only where the app can read a folder (desktop).
+  // Import only where the app can read a folder, Website only where hugo
+  // can run (desktop).
   let sections = $derived(
     [
       { id: 'sync', label: 'Sync', icon: Cloud },
       { id: 'appearance', label: 'Appearance', icon: Palette },
       { id: 'collections', label: 'Collections', icon: Library },
       { id: 'import', label: 'Import', icon: FileInput, show: !!app.settings?.platform?.import_folder },
+      { id: 'website', label: 'Website', icon: Globe, show: !!app.settings?.platform?.website },
       { id: 'config', label: 'Configuration', icon: FileCog },
       { id: 'about', label: 'About', icon: Info },
     ].filter((x) => x.show !== false),
@@ -154,6 +158,9 @@
       {:else if current === 'import'}
         <h2>Import</h2>
         <ImportPage />
+      {:else if current === 'website'}
+        <h2>Website</h2>
+        <WebsitePage />
       {:else if current === 'about'}
         <h2>About</h2>
         <AboutPage />

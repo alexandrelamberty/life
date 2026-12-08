@@ -47,6 +47,8 @@ export function SetConfig(changes: $models.ConfigChange[] | null): $CancellableP
 
 /**
  * SetPrefs saves the app's preferences.
+ * The site folder is kept as stored: only SiteService.SetDir changes it, so
+ * a page holding older settings cannot clear it.
  */
 export function SetPrefs(p: $models.Prefs): $CancellablePromise<void> {
     return $Call.ByID(1630613082, p);

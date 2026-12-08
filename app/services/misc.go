@@ -102,6 +102,8 @@ type Settings struct {
 // directory: how this app looks, not settings the CLI shares.
 type Prefs struct {
 	Theme string `json:"theme"` // system (default), light, dark
+	// SiteDir is the folder of this device's website (decision 0042).
+	SiteDir string `json:"site_dir,omitempty"`
 }
 
 // Get returns the settings.
@@ -158,7 +160,18 @@ func (s *SettingsService) prefs() (Prefs, error) {
 }
 
 // SetPrefs saves the app's preferences.
+// The site folder is kept as stored: only SiteService.SetDir changes it, so
+// a page holding older settings cannot clear it.
 func (s *SettingsService) SetPrefs(p Prefs) error {
+	cur, err := s.prefs()
+	if err != nil {
+		return err
+	}
+	p.SiteDir = cur.SiteDir
+	return s.savePrefs(p)
+}
+
+func (s *SettingsService) savePrefs(p Prefs) error {
 	switch p.Theme {
 	case "system", "light", "dark":
 	default:

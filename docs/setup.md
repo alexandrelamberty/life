@@ -1331,7 +1331,16 @@ at one for its name, as used below):
   notes as `life import --markdown` does: type a folder or use "Choose
   folder…", pick the notebook, then Preview shows what would happen (counts,
   categories, merged spellings, files to look at, every note) and Import runs
-  it with a progress bar. About shows the version and commit the app was built
+  it with a progress bar. Website (desktop only) does what `life site` does:
+  choose the site folder (an empty one gets "Create site", with a title, an
+  address and the notebooks to publish), install a theme from a git URL, an
+  archive ("Archive…") or a folder, edit the sections (path, title, notebooks,
+  archived items; a notebook belongs to one section), see the pages a build
+  writes (and published items no section takes), then "Build site" (output in
+  the folder's `public/`, Hugo's messages below) or "Preview in browser", which
+  runs `hugo server` on this computer until "Stop preview" or the app quits
+  ("Update preview" writes changed items). Warnings say when Hugo is missing or
+  too old for the theme. About shows the version and commit the app was built
   from, its Go and Wails versions, this device (name, ID, server, changes
   waiting) and what the database holds (items, events, tasks, journal entries,
   contacts, collections, attachments and their size, file locations). "Copy

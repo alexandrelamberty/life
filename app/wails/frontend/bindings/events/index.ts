@@ -24,6 +24,11 @@ export const RunDone = "run:done";
 export const RunOutput = "run:output";
 
 /**
+ * Name of the custom event "site:server".
+ */
+export const SiteServer = "site:server";
+
+/**
  * Name of the custom event "sync:conflict".
  */
 export const SyncConflict = "sync:conflict";

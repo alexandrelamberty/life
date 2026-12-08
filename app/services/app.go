@@ -90,6 +90,8 @@ type App struct {
 	Run *RunService
 	// Import imports folders of Markdown notes (decision 0041), on the desktop.
 	Import *ImportService
+	// Site builds the website of published items (decision 0042), on the desktop.
+	Site *SiteService
 
 	mu      gosync.Mutex
 	cancel  context.CancelFunc
@@ -148,6 +150,7 @@ func New(ctx context.Context, o Options) (*App, error) {
 	a.Collections = &CollectionService{a: a}
 	a.Run = newRunService(a)
 	a.Import = &ImportService{a: a}
+	a.Site = &SiteService{a: a}
 	return a, nil
 }
 
@@ -184,6 +187,7 @@ func (a *App) Start(ctx context.Context) error {
 // Close stops the background work and closes the database.
 func (a *App) Close() error {
 	a.Run.stopAll()
+	a.Site.StopServe()
 	a.mu.Lock()
 	cancel, done, w := a.cancel, a.done, a.watcher
 	a.mu.Unlock()

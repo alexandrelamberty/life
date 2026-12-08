@@ -16,11 +16,14 @@ type Platform struct {
 	RunCode bool `json:"run_code"`
 	// ImportFolder: a folder of Markdown notes can be imported (decision 0041).
 	ImportFolder bool `json:"import_folder"`
+	// Website: the Website page builds a Hugo site (decision 0042); it
+	// needs the hugo program.
+	Website bool `json:"website"`
 }
 
 // The platforms the app runs on.
 var (
-	DesktopPlatform = Platform{Name: "desktop", ExternalEditor: true, OpenFiles: true, RunCode: true, ImportFolder: true}
+	DesktopPlatform = Platform{Name: "desktop", ExternalEditor: true, OpenFiles: true, RunCode: true, ImportFolder: true, Website: true}
 	AndroidPlatform = Platform{Name: "android", Mobile: true}
 )
 

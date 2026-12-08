@@ -11,6 +11,7 @@ export {
   RunService,
   SearchService,
   SettingsService,
+  SiteService,
   SyncService,
   TaskService,
 } from '../../bindings/life/app/services'
@@ -34,6 +35,7 @@ export const events = {
   runOutput: 'run:output',
   runDone: 'run:done',
   importProgress: 'import:progress',
+  siteServer: 'site:server',
 } as const
 
 /** on subscribes to a backend event; it returns the unsubscribe function. */

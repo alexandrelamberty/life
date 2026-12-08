@@ -23,6 +23,7 @@ func init() {
 	application.RegisterEvent[services.RunOutput](services.EventRunOutput)
 	application.RegisterEvent[services.RunDone](services.EventRunDone)
 	application.RegisterEvent[services.ImportProgress](services.EventImportProgress)
+	application.RegisterEvent[string](services.EventSiteServer)
 }
 
 // emitter forwards service events to every window. The app it sends to is
@@ -63,6 +64,7 @@ func boundServices(svc *services.App, ui *shell) []application.Service {
 		// Start refuses where Platform.RunCode is false (decision 0039).
 		application.NewService(svc.Run),
 		application.NewService(svc.Import),
+		application.NewService(svc.Site),
 		application.NewService(ui),
 	}
 }
