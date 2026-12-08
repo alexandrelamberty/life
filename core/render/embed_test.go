@@ -20,30 +20,20 @@ const (
 	old   = "01ARZ3NDEKTSV4RRFFQ69G5FAB"
 )
 
-func info(id string) (string, string, bool) {
-	switch id {
-	case song:
-		return "song.mp3", "audio/mpeg", true
-	case clip:
-		return "clip.webm", "video/webm", true
-	case doc:
-		return "paper.pdf", "application/pdf", true
-	case table:
-		return "budget.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", true
-	case notes:
-		return "notes.txt", "text/plain; charset=utf-8", true
-	case photo:
-		return "photo.png", "image/png", true
-	case blob:
-		return "archive.zip", "application/zip", true
-	case evil:
-		return `<img src=x onerror=alert(1)>.mp3`, "audio/mpeg", true
-	case part:
-		return "bracket.stl", "model/stl", true
-	case old:
-		return "gear.STL", "application/octet-stream", true
-	}
-	return "", "", false
+func info(id string) (AttachmentMeta, bool) {
+	m, ok := map[string]AttachmentMeta{
+		song:  {"song.mp3", "audio/mpeg", 4_200_000},
+		clip:  {"clip.webm", "video/webm", 9_000_000},
+		doc:   {"paper.pdf", "application/pdf", 300_000},
+		table: {"budget.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", 20_000},
+		notes: {"notes.txt", "text/plain; charset=utf-8", 1_000},
+		photo: {"photo.png", "image/png", 50_000},
+		blob:  {"archive.zip", "application/zip", 123_456},
+		evil:  {`<img src=x onerror=alert(1)>.mp3`, "audio/mpeg", 1},
+		part:  {"bracket.stl", "model/stl", 200_000},
+		old:   {"gear.STL", "application/octet-stream", 32_000},
+	}[id]
+	return m, ok
 }
 
 func TestEmbed(t *testing.T) {
@@ -58,7 +48,8 @@ func TestEmbed(t *testing.T) {
 		{
 			name: "attachment picks the viewer from the type",
 			src:  "{{< attachment " + song + " >}}",
-			want: []string{`<div class="life-embed" data-kind="audio" data-id="` + song + `" data-mime="audio/mpeg"><a href="/attachment/` + song + `">song.mp3</a></div>`},
+			want: []string{`<div class="life-embed" data-kind="audio" data-id="` + song + `" data-mime="audio/mpeg" data-size="4200000">` +
+				`<a href="/attachment/` + song + `" class="life-file" data-mime="audio/mpeg" data-size="4200000">song.mp3</a></div>`},
 		},
 		{name: "video", src: "{{< attachment " + clip + " >}}", want: []string{`data-kind="video"`, `data-mime="video/webm"`}},
 		{name: "pdf", src: "{{< attachment " + doc + " >}}", want: []string{`data-kind="pdf"`}},
@@ -179,6 +170,31 @@ func TestKindOf(t *testing.T) {
 		if got := KindOf(mt); got != want {
 			t.Errorf("KindOf(%q) = %q, want %q", mt, got, want)
 		}
+	}
+}
+
+func TestFileLink(t *testing.T) {
+	r := New()
+	opts := Options{AttachmentInfo: info}
+	for _, tc := range []struct{ name, src, want string }{
+		{"a file", "[the zip](attachment:" + blob + ")",
+			`<p><a href="/attachment/` + blob + `" class="life-file" data-mime="application/zip" data-size="123456">the zip</a></p>`},
+		{"text inside is kept", "[**bold** name](attachment:" + blob + ` "A title")`,
+			`<p><a href="/attachment/` + blob + `" class="life-file" data-mime="application/zip" data-size="123456" title="A title"><strong>bold</strong> name</a></p>`},
+		{"type parameters dropped", "[n](attachment:" + notes + ")", `data-mime="text/plain" data-size="1000"`},
+		{"a deleted attachment", "[gone](attachment:" + gone + ")", `<p><a href="/attachment/` + gone + `" class="life-file missing">gone</a></p>`},
+		{"other links stay plain", "[site](https://example.com)", `<p><a href="https://example.com">site</a></p>`},
+		{"images stay images", "![p](attachment:" + photo + ")", `<p><img src="/attachment/` + photo + `" alt="p"></p>`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := r.HTML(tc.src, opts)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(got, tc.want) {
+				t.Fatalf("missing %q in\n%s", tc.want, got)
+			}
+		})
 	}
 }
 

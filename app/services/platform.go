@@ -12,11 +12,13 @@ type Platform struct {
 	// OpenFiles: attachments open in another program (OpenAttachment).
 	// Android needs a FileProvider for that: later.
 	OpenFiles bool `json:"open_files"`
+	// RunCode: code blocks marked "<language> run" can run (decision 0039).
+	RunCode bool `json:"run_code"`
 }
 
 // The platforms the app runs on.
 var (
-	DesktopPlatform = Platform{Name: "desktop", ExternalEditor: true, OpenFiles: true}
+	DesktopPlatform = Platform{Name: "desktop", ExternalEditor: true, OpenFiles: true, RunCode: true}
 	AndroidPlatform = Platform{Name: "android", Mobile: true}
 )
 

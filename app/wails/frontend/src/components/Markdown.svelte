@@ -3,16 +3,35 @@
   // here: a wikilink opens its object, a footnote scrolls, an attachment opens
   // in its default program, anything else goes to the system browser. The webview itself never navigates away.
   // Attachment shortcodes arrive as placeholders (div.life-embed); the viewer
-  // of each kind is mounted into them (decision 0037).
+  // of each kind is mounted into them (decision 0037). Links to attachments
+  // (a.life-file) get their file's icon and size, and the error lines of
+  // shortcodes a warning icon. Code blocks marked "<language> run"
+  // (div.life-run) get a Run bar on the desktop (decision 0039).
   import { mount, onDestroy, unmount } from 'svelte'
+  import TriangleAlert from '@lucide/svelte/icons/triangle-alert'
+  import FileIcon from './FileIcon.svelte'
+  import RunPanel from './RunPanel.svelte'
   import { ItemService, UI, message } from '../lib/api'
+  import { humanSize } from '../lib/attach'
   import { embedKey, readEmbed } from '../lib/embeds/embed'
   import { viewers } from '../lib/embeds/viewers'
   import { routeFor } from '../lib/route'
   import { app, go } from '../lib/state.svelte'
 
-  /** embeds: mount viewers into shortcode placeholders (off for a text file shown inside one). */
-  let { html, embeds = true }: { html: string; embeds?: boolean } = $props()
+  let {
+    html,
+    embeds = true,
+    runItem = '',
+    runPreview = false,
+  }: {
+    html: string
+    /** mount viewers into shortcode placeholders (off for a text file shown inside one) */
+    embeds?: boolean
+    /** the saved item html is the body of: its run blocks can run */
+    runItem?: string
+    /** the editor's preview: run blocks show a Run bar that asks to save first */
+    runPreview?: boolean
+  } = $props()
   let root: HTMLElement
 
   // A mounted viewer lives in a box of its own inside its placeholder. When
@@ -25,6 +44,69 @@
     gone?: boolean
   }
   let live = new Map<string, Live>()
+  // Run bars, by block: a block whose code is unchanged keeps its bar (and a
+  // run's output) when the HTML is rendered again.
+  interface Bar {
+    box: HTMLElement
+    comp: ReturnType<typeof mount>
+  }
+  let bars = new Map<string, Bar>()
+
+  $effect(() => {
+    void html
+    if (!root) return
+    const next = new Map<string, Bar>()
+    if ((runItem || runPreview) && (app.settings?.platform?.run_code ?? false)) {
+      for (const el of root.querySelectorAll<HTMLElement>('div.life-run')) {
+        const lang = el.dataset.lang ?? ''
+        const block = Number(el.dataset.block)
+        const key = [runItem, block, lang, el.querySelector('pre')?.textContent ?? ''].join('|')
+        let bar = bars.get(key)
+        if (bar) bars.delete(key)
+        else {
+          const box = document.createElement('div')
+          box.className = 'life-run-bar'
+          bar = { box, comp: mount(RunPanel, { target: box, props: { item: runItem, block, lang } }) }
+        }
+        el.append(bar.box)
+        next.set(key, bar)
+      }
+    }
+    for (const b of bars.values()) unmount(b.comp)
+    bars = next
+  })
+
+  // Icons mounted into the rendered HTML; unmounted when it is rendered again.
+  let marks: ReturnType<typeof mount>[] = []
+
+  $effect(() => {
+    void html
+    if (!root) return
+    for (const m of marks) unmount(m)
+    marks = []
+    for (const a of root.querySelectorAll<HTMLAnchorElement>('a.life-file')) {
+      const box = a.closest<HTMLElement>('div.life-embed')
+      if (embeds && box && viewers[box.dataset.kind ?? '']) continue // a viewer replaces it
+      const icon = document.createElement('span')
+      icon.className = 'life-file-icon'
+      a.prepend(icon)
+      marks.push(mount(FileIcon, { target: icon, props: { mime: a.dataset.mime ?? '', name: a.textContent ?? '', size: 15 } }))
+      const size = Number(a.dataset.size)
+      if (size > 0) {
+        const s = document.createElement('span')
+        s.className = 'life-file-size'
+        s.textContent = humanSize(size)
+        a.append(s)
+      }
+      if (a.classList.contains('missing')) a.title = 'This attachment no longer exists'
+    }
+    for (const p of root.querySelectorAll<HTMLElement>('.life-embed-error')) {
+      const icon = document.createElement('span')
+      icon.className = 'life-file-icon'
+      p.prepend(icon)
+      marks.push(mount(TriangleAlert, { target: icon, props: { size: 16 } }))
+    }
+  })
 
   $effect(() => {
     void html
@@ -65,7 +147,11 @@
       if (v.viewer) unmount(v.viewer)
     }
   }
-  onDestroy(() => drop(live))
+  onDestroy(() => {
+    drop(live)
+    for (const m of marks) unmount(m)
+    for (const b of bars.values()) unmount(b.comp)
+  })
 
   async function click(e: MouseEvent) {
     const a = (e.target as HTMLElement).closest('a')

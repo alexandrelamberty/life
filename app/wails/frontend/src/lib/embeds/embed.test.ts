@@ -9,14 +9,18 @@ function el(data: Record<string, string>, text = 'song.mp3') {
 
 describe('readEmbed', () => {
   it('reads a placeholder', () => {
-    expect(readEmbed(el({ kind: 'audio', id: ID, mime: 'audio/mpeg', args: 'loop=&start=1%3A30' }))).toEqual({
+    expect(readEmbed(el({ kind: 'audio', id: ID, mime: 'audio/mpeg', args: 'loop=&start=1%3A30', size: '4200000' }))).toEqual({
       kind: 'audio',
       id: ID,
       mime: 'audio/mpeg',
       args: { loop: '', start: '1:30' },
       name: 'song.mp3',
+      size: 4200000,
       src: '/attachment/' + ID,
     })
+  })
+  it('reads no size as 0', () => {
+    expect(readEmbed(el({ kind: 'pdf', id: ID, size: '12px' }))?.size).toBe(0)
   })
   it.each([
     ['no kind', { id: ID }],

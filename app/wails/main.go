@@ -20,6 +20,8 @@ var assets embed.FS
 func init() {
 	application.RegisterEvent[services.SyncResult](services.EventSyncFinished)
 	application.RegisterEvent[int](services.EventSyncConflict)
+	application.RegisterEvent[services.RunOutput](services.EventRunOutput)
+	application.RegisterEvent[services.RunDone](services.EventRunDone)
 }
 
 // emitter forwards service events to every window. The app it sends to is

@@ -13,6 +13,8 @@ export interface Embed {
   args: Record<string, string>
   /** the file name (the fallback link's text) */
   name: string
+  /** the file's size in bytes; 0 when unknown */
+  size: number
   /** where the app serves the file */
   src: string
 }
@@ -30,6 +32,7 @@ export function readEmbed(el: { dataset: Record<string, string | undefined>; tex
     mime: el.dataset.mime ?? '',
     args: Object.fromEntries(new URLSearchParams(el.dataset.args ?? '')),
     name: (el.textContent ?? '').trim() || id,
+    size: /^\d{1,15}$/.test(el.dataset.size ?? '') ? Number(el.dataset.size) : 0,
     src: attachmentSrc(id),
   }
 }

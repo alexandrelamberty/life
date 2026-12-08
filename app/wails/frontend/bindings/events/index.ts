@@ -9,6 +9,16 @@ import type {} from "../github.com/wailsapp/wails/v3/internal/eventdata.js";
 import "../github.com/wailsapp/wails/v3/internal/eventcreate.js";
 
 /**
+ * Name of the custom event "run:done".
+ */
+export const RunDone = "run:done";
+
+/**
+ * Name of the custom event "run:output".
+ */
+export const RunOutput = "run:output";
+
+/**
  * Name of the custom event "sync:conflict".
  */
 export const SyncConflict = "sync:conflict";

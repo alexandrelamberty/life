@@ -38,6 +38,16 @@ export function whenVisible(el: Element, fn: () => void): () => void {
   return () => io.disconnect()
 }
 
+/** duration writes a length in seconds as 0:42, 3:05 or 1:02:03; '' when unknown. */
+export function duration(s: number): string {
+  if (!Number.isFinite(s) || s < 0) return ''
+  const t = Math.round(s)
+  const h = Math.floor(t / 3600)
+  const m = Math.floor((t % 3600) / 60)
+  const sec = String(t % 60).padStart(2, '0')
+  return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`
+}
+
 /** mediaProblem says why a player failed, from its MediaError code. */
 export function mediaProblem(code: number | undefined): string {
   switch (code) {

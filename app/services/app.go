@@ -86,6 +86,8 @@ type App struct {
 	Settings  *SettingsService
 	// Collections manages notebooks, calendars, address books and defaults.
 	Collections *CollectionService
+	// Run runs code blocks (decision 0039), on the desktop.
+	Run *RunService
 
 	mu      gosync.Mutex
 	cancel  context.CancelFunc
@@ -138,6 +140,7 @@ func New(ctx context.Context, o Options) (*App, error) {
 	a.Conflicts = &ConflictService{a: a}
 	a.Settings = &SettingsService{a: a}
 	a.Collections = &CollectionService{a: a}
+	a.Run = newRunService(a)
 	return a, nil
 }
 
@@ -173,6 +176,7 @@ func (a *App) Start(ctx context.Context) error {
 
 // Close stops the background work and closes the database.
 func (a *App) Close() error {
+	a.Run.stopAll()
 	a.mu.Lock()
 	cancel, done, w := a.cancel, a.done, a.watcher
 	a.mu.Unlock()

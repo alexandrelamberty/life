@@ -24,7 +24,8 @@ func TestEmbedShortcodes(t *testing.T) {
 
 	html := must[*Rendered](t)(a.Items.Preview("Listen:\n\n" + mp3.Reference + "\n\n{{< audio 01ARZ3NDEKTSV4RRFFQ69G5FAV >}}\n")).HTML
 	for _, want := range []string{
-		`<div class="life-embed" data-kind="audio" data-id="` + mp3.ID + `" data-mime="audio/mpeg"><a href="/attachment/` + mp3.ID + `">talk.mp3</a></div>`,
+		`<div class="life-embed" data-kind="audio" data-id="` + mp3.ID + `" data-mime="audio/mpeg" data-size="20">` +
+			`<a href="/attachment/` + mp3.ID + `" class="life-file" data-mime="audio/mpeg" data-size="20">talk.mp3</a></div>`,
 		"Missing attachment 01ARZ3NDEKTSV4RRFFQ69G5FAV",
 	} {
 		if !strings.Contains(html, want) {

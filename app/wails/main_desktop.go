@@ -86,8 +86,9 @@ func run(l launch) error {
 	app = application.New(application.Options{
 		Name:        "life-desktop",
 		Description: "Life Suite",
-		Services:    boundServices(svc, ui),
-		Assets:      application.AssetOptions{Handler: assetHandler(svc)},
+		// Running code blocks is the desktop's only (decision 0039).
+		Services: append(boundServices(svc, ui), application.NewService(svc.Run)),
+		Assets:   application.AssetOptions{Handler: assetHandler(svc)},
 		SingleInstance: &application.SingleInstanceOptions{
 			UniqueID: "org.lifesuite.desktop",
 			OnSecondInstanceLaunch: func(d application.SecondInstanceData) {

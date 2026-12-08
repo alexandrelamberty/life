@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { mediaProblem } from './media'
+import { duration, mediaProblem } from './media'
+
+describe('duration', () => {
+  it.each([
+    [42, '0:42'],
+    [185.4, '3:05'],
+    [3723, '1:02:03'],
+    [Infinity, ''],
+    [NaN, ''],
+  ])('%s', (s, want) => {
+    expect(duration(s)).toBe(want)
+  })
+})
 
 describe('mediaProblem', () => {
   it.each([

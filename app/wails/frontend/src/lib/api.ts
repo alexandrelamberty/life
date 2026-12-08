@@ -7,6 +7,7 @@ export {
   ContactService,
   ItemService,
   JournalService,
+  RunService,
   SearchService,
   SettingsService,
   SyncService,
@@ -28,6 +29,8 @@ export const events = {
   syncConflict: 'sync:conflict',
   dataChanged: 'data:changed',
   navigate: 'ui:navigate',
+  runOutput: 'run:output',
+  runDone: 'run:done',
 } as const
 
 /** on subscribes to a backend event; it returns the unsubscribe function. */

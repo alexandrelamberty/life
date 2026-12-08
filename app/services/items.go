@@ -592,12 +592,12 @@ func (a *App) renderBody(body string) (string, error) {
 			_, _, title, ok := a.resolveRef(ctx, r)
 			return title, ok
 		},
-		AttachmentInfo: func(id string) (string, string, bool) {
+		AttachmentInfo: func(id string) (render.AttachmentMeta, bool) {
 			m, err := a.c.DB.Attachment(ctx, id)
 			if err != nil {
-				return "", "", false
+				return render.AttachmentMeta{}, false
 			}
-			return m.Filename, m.MIME, true
+			return render.AttachmentMeta{Filename: m.Filename, MIME: m.MIME, Size: m.Size}, true
 		},
 	})
 }

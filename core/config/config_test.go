@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"life/core/model"
 )
@@ -219,6 +220,9 @@ func TestLoadInvalid(t *testing.T) {
 		{"local zone", `timezone = "Local"`, "timezone"},
 		{"empty notebook", "[defaults]\nnotebook = \"\"", "defaults.notebook"},
 		{"bad slug", "[defaults]\ncalendar = \"a/b\"", "defaults.calendar"},
+		{"run timeout", "[app.run]\ntimeout = \"soon\"", "app.run.timeout"},
+		{"negative run timeout", "[app.run]\ntimeout = \"-5s\"", "app.run.timeout"},
+		{"empty run program", "[app.run.languages]\nnode = [\"\", \"-e\"]", "app.run.languages.node"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -228,6 +232,46 @@ func TestLoadInvalid(t *testing.T) {
 				t.Fatalf("err = %v, want ValidationError on %s", err, c.field)
 			}
 		})
+	}
+}
+
+func TestRunSettings(t *testing.T) {
+	l, err := load(t, nil, Options{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := l.Config.App.Run
+	if r.Enabled || r.TimeoutDuration() != DefaultRunTimeout {
+		t.Fatalf("defaults: %+v, %v", r, r.TimeoutDuration())
+	}
+	if cmd, ok := r.Command("bash"); !ok || !reflect.DeepEqual(cmd, []string{"bash", "-c"}) {
+		t.Errorf("default bash = %v, %v", cmd, ok)
+	}
+
+	body := "[app.run]\nenabled = true\ntimeout = \"5m\"\n[app.run.languages]\nnode = [\"node\", \"-e\"]\npython = [\"python3.12\", \"-c\"]\nsh = []\n"
+	if l, err = load(t, &body, Options{}, nil); err != nil {
+		t.Fatal(err)
+	}
+	r = l.Config.App.Run
+	if !r.Enabled || r.TimeoutDuration() != 5*time.Minute {
+		t.Fatalf("file: %+v", r)
+	}
+	for lang, want := range map[string][]string{
+		"node":   {"node", "-e"},       // added
+		"python": {"python3.12", "-c"}, // replaced
+		"bash":   {"bash", "-c"},       // default kept
+		"sh":     nil,                  // turned off
+		"ruby":   nil,                  // never set
+	} {
+		got, ok := r.Command(lang)
+		if ok != (want != nil) || !reflect.DeepEqual(got, want) {
+			t.Errorf("Command(%q) = %v, %v; want %v", lang, got, ok, want)
+		}
+	}
+	cmd, _ := r.Command("bash")
+	cmd[0] = "changed"
+	if again, _ := r.Command("bash"); again[0] != "bash" {
+		t.Error("Command returns the defaults themselves, not a copy")
 	}
 }
 

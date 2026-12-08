@@ -793,9 +793,14 @@ the viewer picks it yourself, and arguments set it up:
 | `model` (or `stl`) | an STL file in 3D, with its size in mm and its number of triangles: drag to turn it, right-drag or two fingers to pan, pinch or click then wheel to zoom | `view` (`iso`, `front`, `top`, `side`), `color` (`#rgb` or `#rrggbb`), `wireframe`, `height`, `caption` |
 
 Lengths are a number with `px`, `rem`, `em`, `%`, `vh` or `vw` (a bare number is
-pixels). Quote a value with spaces (`sheet="Budget 2026"`). Under each viewer the
-file's name opens the file. An unknown viewer, a shortcode without an ID and a
-deleted attachment show a red line instead. In the CLI and in exports a
+pixels). Quote a value with spaces (`sheet="Budget 2026"`). Every viewer sits in
+the same frame: a header with the file's icon, its name (a click opens the file),
+its size and what the viewer knows (pages, length, dimensions, rows, lines), and
+an Open button; the `caption` goes under the viewer. An unknown viewer, a
+shortcode without an ID and a deleted attachment show a framed warning line
+instead. A plain link to an attachment, `[name](attachment:<id>)`, shows as a
+chip with the file's icon and size, struck through when the attachment was
+deleted; the Attachments panel shows the same icons. In the CLI and in exports a
 shortcode is plain text. ODS, DOCX and ODT files are links for now.
 
 An attachment `<id>` is a full ID or a unique prefix of 4 or more characters;
@@ -1146,6 +1151,16 @@ at one for its name, as used below):
   Ctrl+S saves. A change made elsewhere meanwhile is merged, as in the CLI.
   "Edit in the external editor" uses `app.editor` (else `editor`) from `config.toml`. An edit
   open in the CLI is refused in the app, and the other way round.
+- **Running code blocks** (desktop, off by default; decision 0039): with
+  `enabled = true` under `[app.run]` in `config.toml`, a fenced block marked
+  `<language> run` (` ```bash run `, ` ```python run `) gets a bar with Run.
+  The saved block runs in your home folder without input; its output shows
+  under it, errors in red, with the exit code and the time taken, and is not
+  saved. Stop ends it; it also stops after `app.run.timeout` (60 s) or 1 MB of
+  output. Copy and Clear act on the output. In the editor's preview Run is
+  disabled until the item is saved. `bash`, `sh` and `python` work out of the
+  box; `[app.run.languages]` adds others (see docs/configuration.md). A plain
+  ` ```bash ` block only shows its code.
 - **Attachments**: paste or drop files (a screenshot, a PDF) into the editor, or
   use "Attach files" (the paper clip): each file is attached and its reference
   inserted where the cursor is. A new item takes attachments once it is saved;

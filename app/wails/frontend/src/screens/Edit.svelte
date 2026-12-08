@@ -360,7 +360,7 @@
         {/if}
       {/key}
       {#if showPreview}
-        <div class="preview"><Markdown html={preview} /></div>
+        <div class="preview"><Markdown html={preview} runPreview /></div>
       {/if}
     </div>
   {/if}

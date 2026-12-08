@@ -7,6 +7,7 @@ import * as ConflictService from "./conflictservice.js";
 import * as ContactService from "./contactservice.js";
 import * as ItemService from "./itemservice.js";
 import * as JournalService from "./journalservice.js";
+import * as RunService from "./runservice.js";
 import * as SearchService from "./searchservice.js";
 import * as SettingsService from "./settingsservice.js";
 import * as SyncService from "./syncservice.js";
@@ -18,6 +19,7 @@ export {
     ContactService,
     ItemService,
     JournalService,
+    RunService,
     SearchService,
     SettingsService,
     SyncService,
@@ -49,6 +51,8 @@ export type {
     Platform,
     Prefs,
     Rendered,
+    RunDone,
+    RunOutput,
     SearchResult,
     Settings,
     SubmitResult,

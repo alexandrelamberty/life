@@ -9,6 +9,7 @@
   import Paperclip from '@lucide/svelte/icons/paperclip'
   import TextCursorInput from '@lucide/svelte/icons/text-cursor-input'
   import Trash from '@lucide/svelte/icons/trash'
+  import FileIcon from './FileIcon.svelte'
   import IconButton from './IconButton.svelte'
   import { ItemService, UI, message, type Attachment } from '../lib/api'
   import { humanSize, MAX_ATTACHMENT, refMime, toBase64, tooLarge } from '../lib/attach'
@@ -127,6 +128,7 @@
     <ul>
       {#each list as a (a.id)}
         <li draggable={!!ed} ondragstart={(e) => drag(e, a)} title={ed ? 'Drag onto the text to insert it there' : undefined}>
+          <FileIcon mime={a.mime} name={a.filename} size={15} />
           {#if canOpen}
             <button class="link name" onclick={() => open(a)} disabled={busy === a.id} title="Open in its default program">
               {a.filename}
@@ -184,7 +186,7 @@
     display: flex;
     flex-wrap: wrap;
     gap: 0 0.5rem;
-    align-items: baseline;
+    align-items: center;
   }
   .name {
     overflow-wrap: anywhere;

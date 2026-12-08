@@ -2,7 +2,7 @@
   // {{< sheet <id> sheet="Budget" rows=20 header=false height=20rem >}}:
   // one sheet of a CSV or XLSX file as a table, its stored values (formulas
   // are not computed again); core/sheet reads it.
-  import Caption from './Caption.svelte'
+  import EmbedFrame from './EmbedFrame.svelte'
   import { ItemService, message } from '../../lib/api'
   import { cssLength, positive, type Embed } from '../../lib/embeds/embed'
   import type { Book } from '../../lib/api'
@@ -17,6 +17,13 @@
   let sheets = $derived(book?.sheets ?? [])
   let rows = $derived(all.slice(0, limit ?? undefined))
   let width = $derived(Math.max(0, ...rows.map((r) => r.length)))
+  let info = $derived.by(() => {
+    if (!book) return ''
+    const n = all.length - (header && all.length ? 1 : 0)
+    if (book.cut) return 'the first 500 rows and 50 columns'
+    if (limit && all.length > limit) return `the first ${limit} of ${n} rows`
+    return n === 1 ? '1 row' : `${n.toLocaleString('en-US')} rows`
+  })
 
   $effect(() => {
     if (!current) current = embed.args.sheet ?? ''
@@ -28,7 +35,6 @@
     ItemService.Sheet(e.id, name)
       .then((b) => {
         book = b
-        if (b?.cut) note = 'only the first 500 rows and 50 columns'
       })
       .catch((err) => (note = 'cannot show it: ' + message(err)))
   })
@@ -37,7 +43,7 @@
   const pad = (r: string[]) => (r.length < width ? [...r, ...Array(width - r.length).fill('')] : r)
 </script>
 
-<figure>
+<EmbedFrame {embed} {info} {note} flush>
   {#if book && sheets.length > 1}
     <div class="tabs" role="tablist">
       {#each sheets as s (s)}
@@ -59,17 +65,11 @@
       </table>
     {/if}
   </div>
-  <Caption {embed} caption={embed.args.caption} note={note || (limit && all.length > limit ? `the first ${limit} rows` : '')} />
-</figure>
+</EmbedFrame>
 
 <style>
-  figure {
-    margin: 0;
-  }
   .sheet {
     overflow: auto;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
   }
   table {
     border-collapse: collapse;
@@ -83,6 +83,16 @@
     white-space: nowrap;
     text-align: left;
   }
+  tr > :first-child {
+    border-left: 0;
+  }
+  tr > :last-child {
+    border-right: 0;
+  }
+  thead th,
+  table:not(:has(thead)) tr:first-child td {
+    border-top: 0;
+  }
   th {
     position: sticky;
     top: 0;
@@ -91,7 +101,8 @@
   .tabs {
     display: flex;
     gap: 0.25rem;
-    margin-bottom: 0.25rem;
+    padding: 0.3rem 0.4rem;
+    border-bottom: 1px solid var(--border);
     overflow-x: auto;
   }
   .tabs button {

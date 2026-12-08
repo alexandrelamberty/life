@@ -55,6 +55,13 @@ addressbook = ""
 
 [app]                  # the desktop app only
 editor = "foot -e nvim"  # "Edit in $EDITOR"; a terminal editor needs a terminal around it
+
+[app.run]              # code blocks marked "<language> run" (desktop app only)
+enabled = false
+timeout = "60s"
+[app.run.languages]    # the program for each language; the code is its last argument
+node = ["node", "-e"]  # adds a language
+sh   = []              # an empty list turns a default language off
 ```
 
 | Key | Default | Rules |
@@ -68,6 +75,9 @@ editor = "foot -e nvim"  # "Edit in $EDITOR"; a terminal editor needs a terminal
 | `sync.attachments` | `lazy` | `lazy`: an attachment's file is downloaded when it is first needed (`life attachment get` or `open`, opening or showing it in the app). `all`: every missing file is downloaded after each sync, for a device that must have them offline. Applies to the CLI and the desktop app |
 | `defaults.notebook` | `inbox` | A valid slug. Set in the file, it wins over this device's default notebook (see *Default collections*) |
 | `app.editor` | empty | The command the desktop app runs for "Edit in $EDITOR", with the file appended as for `editor`. The app has no terminal, so a terminal editor needs one around it (`foot -e nvim`, `kitty nvim`, `gnome-terminal --wait -- nvim`); a GUI editor needs its wait flag. Empty: the editor of *Overrides* |
+| `app.run.enabled` | `false` | Shows a Run button on code blocks marked `<language> run` (` ```bash run `) in the desktop app; the output shows under the block and is not saved (decision 0039). Per device: a synced note cannot turn it on. The block runs in the home directory without input, and stops after the timeout or 1 MB of output. Read when the app starts: restart it after a change |
+| `app.run.timeout` | `60s` | A Go duration, more than 0 and at most `24h` |
+| `app.run.languages.<lang>` | `bash = ["bash", "-c"]`, `sh = ["sh", "-c"]`, `python = ["python3", "-c"]` | The program and its first arguments; the block's code is appended as the last argument. A key here adds a language or replaces a default; `[]` turns one off. A language is `[a-z0-9_+-]`, 1–32 characters; the first word may not be empty |
 | `defaults.calendar`, `task_list`, `journal`, `addressbook` | empty | A valid slug if set. The collection for new events, tasks, journal entries and contacts when the command names none; it wins over this device's defaults (see *Default collections*) |
 
 A valid slug is non-empty, at most 255 bytes, contains no `/` or control

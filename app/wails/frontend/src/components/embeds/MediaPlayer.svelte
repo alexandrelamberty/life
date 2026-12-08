@@ -2,15 +2,16 @@
   // The player of the audio and video viewers: the file as a blob: URL
   // (lib/embeds/media.ts), fetched when the player comes into view.
   import { onMount } from 'svelte'
-  import Caption from './Caption.svelte'
+  import EmbedFrame from './EmbedFrame.svelte'
   import { attachmentSrc, cssLength, flag, seconds, type Embed } from '../../lib/embeds/embed'
-  import { blobURL, mediaProblem, stallAfter, stalled, whenVisible } from '../../lib/embeds/media'
+  import { blobURL, duration, mediaProblem, stallAfter, stalled, whenVisible } from '../../lib/embeds/media'
   import { message } from '../../lib/api'
 
   let { embed, video = false }: { embed: Embed; video?: boolean } = $props()
   let box: HTMLElement
   let src = $state('')
   let note = $state('')
+  let info = $state('')
   let start = $derived(seconds(embed.args.start))
   let poster = $derived(video && /^[0-9A-Z]{26}$/.test(embed.args.poster ?? '') ? attachmentSrc(embed.args.poster) : undefined)
 
@@ -41,6 +42,7 @@
     clearTimeout(timer)
     if (note === stalled) note = ''
     const m = e.currentTarget as HTMLMediaElement
+    info = duration(m.duration)
     if (start && m.currentTime < start) m.currentTime = start
   }
 
@@ -50,7 +52,8 @@
   }
 </script>
 
-<figure bind:this={box}>
+<EmbedFrame {embed} {info} {note} flush={video}>
+  <div bind:this={box}>
   {#if video}
     <!-- svelte-ignore a11y_media_has_caption -->
     <video
@@ -67,22 +70,19 @@
   {:else}
     <audio controls preload="metadata" src={src || undefined} loop={flag(embed.args, 'loop')} onloadedmetadata={ready} onerror={failed}></audio>
   {/if}
-  <Caption {embed} caption={embed.args.caption} {note} />
-</figure>
+  </div>
+</EmbedFrame>
 
 <style>
-  figure {
-    margin: 0;
-  }
   audio {
     width: 100%;
-    max-width: 36rem;
     display: block;
   }
   video {
     width: 100%;
     max-width: 100%;
     display: block;
+    margin: 0 auto;
     background: #000;
   }
 </style>

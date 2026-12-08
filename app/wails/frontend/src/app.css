@@ -306,7 +306,60 @@ html.mobile .list > li > button.entry {
 .life-embed {
   margin: 0.75rem 0;
 }
+/* A shortcode that cannot be shown: framed like a viewer, with a warning icon. */
 .life-embed-error {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0.75rem 0;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid color-mix(in srgb, var(--danger) 35%, var(--border));
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--danger) 6%, var(--panel));
   color: var(--danger);
+  font-size: 0.85em;
+}
+/* A code block marked "<language> run" (decision 0039): the block and its Run bar, framed. */
+.life-run {
+  margin: 0.75rem 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.life-run > pre {
+  margin: 0;
+  border-radius: 0;
+}
+
+/* A link to an attachment (Markdown.svelte adds its icon and size): a chip. */
+a.life-file {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  max-width: 100%;
+  padding: 0.1rem 0.5rem 0.1rem 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-alt);
+  color: var(--fg);
+  font-size: 0.9em;
+  line-height: 1.5;
+  text-decoration: none;
+  vertical-align: baseline;
+}
+a.life-file:hover {
+  background: var(--bg-hover);
+}
+a.life-file.missing {
+  color: var(--fg-muted);
+  text-decoration: line-through;
+  border-style: dashed;
+}
+.life-file-icon {
+  display: inline-flex;
+  flex: none;
+}
+.life-file-size {
+  color: var(--fg-muted);
   font-size: 0.9em;
 }

@@ -88,7 +88,7 @@ cmd/lifed/       server: serve, pair, devices, migrate, import, and maint.go: co
                  export, check, backup, restore (decision 0027)
 app/services/    the Go side of the desktop and Android apps: the services the frontend
                  calls, as plain Go without Wails; sync scheduler, phone lifecycle,
-                 platform (decisions 0029, 0034)
+                 platform, running code blocks in run.go (decisions 0029, 0034, 0039)
 app/wails/       Wails v3 program (own Go module), desktop and Android: main.go (events,
                  bound services), main_desktop.go (flags, windows, single instance),
                  main_android.go (storage, Keystore, zone, lifecycle; services once per

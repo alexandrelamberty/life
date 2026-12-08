@@ -90,6 +90,8 @@ type Settings struct {
 	ConfigFile string `json:"config_file"`
 	Database   string `json:"database"`
 	Prefs      Prefs  `json:"prefs"`
+	// RunEnabled: [app.run] enabled in config.toml (decision 0039).
+	RunEnabled bool `json:"run_enabled"`
 	// Platform: what works on this device (decision 0034).
 	Platform Platform `json:"platform"`
 }
@@ -106,7 +108,7 @@ func (s *SettingsService) Get() (*Settings, error) {
 	cfg := s.a.c.Cfg
 	out := &Settings{ServerURL: cfg.Config.ServerURL, Editor: cfg.AppEditor, Timezone: s.a.c.Dav.ZoneName(),
 		WeekStart: cfg.Config.WeekStart, DateFormat: cfg.Config.DateFormat, ConfigFile: cfg.File, Database: cfg.DBPath,
-		Platform: s.a.opts.Platform}
+		Platform: s.a.opts.Platform, RunEnabled: cfg.Config.App.Run.Enabled}
 	db := s.a.c.DB
 	for k, p := range map[string]*string{store.StateServerURL: &out.Server, store.StateDeviceID: &out.DeviceID,
 		store.StateDeviceName: &out.DeviceName} {

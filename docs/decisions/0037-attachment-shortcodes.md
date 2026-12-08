@@ -70,6 +70,22 @@ worker in that frame, so the frame waits for the worker's first message and,
 when the worker fails instead, imports its code and lets pdf.js parse in the
 frame itself: slower on long files, but still inside the sandbox.
 
+### Frames, icons and file links (2026-12-08)
+
+Every viewer sits in one frame (`EmbedFrame.svelte`): a header with the
+file's icon, name, size and what the viewer knows (pages, length,
+dimensions, rows, lines, a model's size), the viewer's own buttons and an
+Open button; the `caption` argument under the viewer. The icon comes from
+the file's kind (`lib/embeds/filekind.ts`: image, audio, video, PDF, sheet,
+code, text, 3D model, archive, document, other), tinted per kind, and is the
+same in the Attachments panel. The placeholder carries the file's size
+(`data-size`). A Markdown link to an attachment is rendered as
+`<a class="life-file" data-mime data-size>` (goldmark drops `data-*` on
+links, so the renderer swaps such a link for a node of its own); the app
+adds the icon and size, making it a chip. Error lines are framed alike, with
+a warning icon. PDF pages are fitted to the frame's width by CSS; the
+width measured when the PDF loads only sets their resolution.
+
 ### Serving and references
 
 `AttachmentHandler` serves audio (MP3, M4A/AAC, Ogg/Opus, WAV, FLAC, WebM)

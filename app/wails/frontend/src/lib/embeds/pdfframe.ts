@@ -18,7 +18,7 @@ export const maxPages = 200
 export const pdfFrame = `<!doctype html>
 <html><head><meta charset="utf-8"><style>
 html,body{margin:0;background:#525659}
-canvas{display:block;margin:8px auto;box-shadow:0 1px 3px #0008;background:#fff}
+canvas{display:block;width:calc(100% - 16px);height:auto;margin:8px auto;box-shadow:0 1px 3px #0008;background:#fff}
 p{color:#eee;font:14px system-ui,sans-serif;padding:0.5rem 1rem;margin:0}
 </style></head><body><p id="s">Loading…</p><script type="module">
 let started = false
@@ -47,17 +47,19 @@ addEventListener('message', async (ev) => {
     if (port) pdfjs.GlobalWorkerOptions.workerPort = port
     else await import(workerURL) // sets globalThis.pdfjsWorker: pdf.js then runs here, without a worker
     const doc = await pdfjs.getDocument({ data, isEvalSupported: false }).promise
+    say({ pages: doc.numPages })
     s.remove()
     const n = Math.min(doc.numPages, ${maxPages})
-    const width = Math.max(200, document.documentElement.clientWidth - 16)
+    // CSS fits each page to the frame's width, whatever it is now or later;
+    // the width measured here only sets how sharp the pages are drawn (a
+    // frame not laid out yet measures 0), up to 2400 pixels across.
+    const across = Math.min(2400, Math.max(800, document.documentElement.clientWidth - 16) * devicePixelRatio)
     for (let i = 1; i <= n; i++) {
       const p = await doc.getPage(i)
-      const scale = width / p.getViewport({ scale: 1 }).width
-      const vp = p.getViewport({ scale: scale * devicePixelRatio })
+      const vp = p.getViewport({ scale: across / p.getViewport({ scale: 1 }).width })
       const c = document.createElement('canvas')
       c.width = Math.floor(vp.width)
       c.height = Math.floor(vp.height)
-      c.style.width = width + 'px'
       document.body.append(c)
       await p.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise
       if (i === page) c.scrollIntoView()
@@ -67,7 +69,6 @@ addEventListener('message', async (ev) => {
       more.textContent = 'The first ' + n + ' of ' + doc.numPages + ' pages: open the file for the rest.'
       document.body.append(more)
     }
-    say({ pages: doc.numPages })
   } catch (e) {
     s.textContent = 'Cannot show this PDF: ' + ((e && e.message) || e)
     say({ error: String((e && e.message) || e) })

@@ -5,7 +5,7 @@
   // when it first comes into view.
   import { onMount } from 'svelte'
   import RotateCcw from '@lucide/svelte/icons/rotate-ccw'
-  import Caption from './Caption.svelte'
+  import EmbedFrame from './EmbedFrame.svelte'
   import IconButton from '../IconButton.svelte'
   import { cssLength, flag, type Embed } from '../../lib/embeds/embed'
   import { whenVisible } from '../../lib/embeds/media'
@@ -52,25 +52,19 @@
   })
 </script>
 
-<figure>
+<EmbedFrame {embed} {info} {note} flush>
+  {#snippet tools()}
+    {#if reset}<IconButton flat icon={RotateCcw} size={15} label="Reset the view" onclick={() => reset?.()} />{/if}
+  {/snippet}
   <div class="stage" bind:this={box} style:height={cssLength(embed.args.height) ?? '20rem'} class:failed={!!note}>
     <canvas bind:this={canvas}></canvas>
     {#if loading}<span class="status">Loading…</span>{/if}
-    {#if reset}
-      <div class="tools"><IconButton icon={RotateCcw} size={15} label="Reset the view" onclick={() => reset?.()} /></div>
-    {/if}
   </div>
-  <Caption {embed} caption={embed.args.caption} {info} {note} />
-</figure>
+</EmbedFrame>
 
 <style>
-  figure {
-    margin: 0;
-  }
   .stage {
     position: relative;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
     overflow: hidden;
     background: radial-gradient(circle at 50% 40%, var(--bg), var(--bg-alt));
   }
@@ -93,10 +87,5 @@
     place-items: center;
     color: var(--fg-muted);
     font-size: 0.85em;
-  }
-  .tools {
-    position: absolute;
-    top: 0.4rem;
-    right: 0.4rem;
   }
 </style>

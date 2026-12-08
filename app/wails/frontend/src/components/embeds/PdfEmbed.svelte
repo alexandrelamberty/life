@@ -2,7 +2,7 @@
   // {{< pdf <id> page=3 height=40rem >}}: pdf.js in a sandboxed frame
   // (lib/embeds/pdfframe.ts). pdf.js is loaded only when a PDF is shown.
   import { onMount } from 'svelte'
-  import Caption from './Caption.svelte'
+  import EmbedFrame from './EmbedFrame.svelte'
   import { cssLength, positive, type Embed } from '../../lib/embeds/embed'
   import { maxPages, pdfFrame } from '../../lib/embeds/pdfframe'
 
@@ -38,7 +38,7 @@
   })
 </script>
 
-<figure>
+<EmbedFrame {embed} info={pages ? (pages === 1 ? '1 page' : `${pages} pages`) + (pages > maxPages ? `, the first ${maxPages} shown` : '') : ''} {note} flush>
   <iframe
     bind:this={frame}
     title={embed.name}
@@ -46,17 +46,12 @@
     srcdoc={pdfFrame}
     style:height={cssLength(embed.args.height) ?? '40rem'}
   ></iframe>
-  <Caption {embed} caption={embed.args.caption} note={note || (pages > maxPages ? `the first ${maxPages} pages` : '')} />
-</figure>
+</EmbedFrame>
 
 <style>
-  figure {
-    margin: 0;
-  }
   iframe {
     width: 100%;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
+    border: 0;
     display: block;
   }
 </style>

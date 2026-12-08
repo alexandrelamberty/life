@@ -123,7 +123,7 @@
         {#if item.archived}<span class="chip">archived</span>{/if}
         <h1>{item.title}</h1>
       </div>
-      {#if html.trim()}<Markdown {html} />{:else}<p class="muted">No text.</p>{/if}
+      {#if html.trim()}<Markdown {html} runItem={item.id} />{:else}<p class="muted">No text.</p>{/if}
     </article>
     {/if}
     {#if !app.mobile}

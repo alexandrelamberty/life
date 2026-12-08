@@ -10,6 +10,7 @@ package render
 import (
 	"bytes"
 	"fmt"
+	"mime"
 	"regexp"
 	"strings"
 
@@ -38,10 +39,17 @@ type Options struct {
 	// Attachment returns the URL of attachment:<id>. nil = "/attachment/<id>",
 	// served by the app.
 	Attachment func(id string) string
-	// AttachmentInfo returns an attachment's file name and media type, for
-	// shortcodes (embed.go); false when it does not exist. nil treats every
-	// attachment as missing.
-	AttachmentInfo func(id string) (filename, mediaType string, ok bool)
+	// AttachmentInfo describes an attachment, for shortcodes (embed.go) and
+	// file links; false when it does not exist. nil treats every attachment
+	// as missing.
+	AttachmentInfo func(id string) (AttachmentMeta, bool)
+}
+
+// AttachmentMeta is what the renderer needs to know about an attachment.
+type AttachmentMeta struct {
+	Filename string
+	MIME     string
+	Size     int64
 }
 
 // Renderer renders Markdown. It is safe for concurrent use.
@@ -58,11 +66,12 @@ func New() *Renderer {
 		goldmark.WithParserOptions(
 			parser.WithInlineParsers(util.Prioritized(wikiParser{}, 199)), // before links (200)
 			parser.WithBlockParsers(util.Prioritized(embedParser{}, 750)), // after fenced code (700)
-			parser.WithASTTransformers(util.Prioritized(attachmentTransformer{}, 100)),
+			parser.WithASTTransformers(util.Prioritized(attachmentTransformer{}, 100), util.Prioritized(runTransformer{}, 110)),
 		),
 		goldmark.WithRendererOptions(
 			html.WithUnsafe(), // raw HTML is kept here and sanitised below
-			renderer.WithNodeRenderers(util.Prioritized(wikiRenderer{}, 100), util.Prioritized(embedRenderer{}, 100)),
+			renderer.WithNodeRenderers(util.Prioritized(wikiRenderer{}, 100), util.Prioritized(embedRenderer{}, 100),
+				util.Prioritized(fileLinkRenderer{}, 100), util.Prioritized(runRenderer{}, 100)),
 		),
 	)
 	return &Renderer{md: md, policy: policy()}
@@ -181,12 +190,14 @@ const LinkScheme = "life:"
 // AttachmentScheme starts a Markdown URL that names an attachment (section 13).
 const AttachmentScheme = "attachment:"
 
-// attachmentTransformer rewrites attachment:<id> in images and links.
+// attachmentTransformer rewrites attachment:<id> in images and links. A link
+// becomes a FileLink, which the app shows with the file's icon and size.
 type attachmentTransformer struct{}
 
 func (attachmentTransformer) Transform(doc *ast.Document, _ text.Reader, pc parser.Context) {
 	o := optionsOf(pc)
 	url := func(id string) string { return attachmentURL(o, id) }
+	var links []*ast.Link
 	ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
 		if !entering {
 			return ast.WalkContinue, nil
@@ -202,7 +213,76 @@ func (attachmentTransformer) Transform(doc *ast.Document, _ text.Reader, pc pars
 		}
 		if id, ok := bytes.CutPrefix(*dest, []byte(AttachmentScheme)); ok && model.IsID(string(id)) {
 			*dest = []byte(url(string(id)))
+			if l, ok := n.(*ast.Link); ok {
+				l.SetAttributeString(fileLinkID, string(id))
+				links = append(links, l)
+			}
 		}
+		return ast.WalkContinue, nil
+	})
+	for _, l := range links { // after the walk: it must not see the tree change
+		id, _ := l.AttributeString(fileLinkID)
+		f := &FileLink{Href: string(l.Destination), Title: string(l.Title), Missing: true}
+		if o.AttachmentInfo != nil {
+			if m, ok := o.AttachmentInfo(id.(string)); ok {
+				f.MIME, f.Size, f.Missing = m.MIME, m.Size, false
+			}
+		}
+		for c := l.FirstChild(); c != nil; {
+			next := c.NextSibling()
+			f.AppendChild(f, c)
+			c = next
+		}
+		l.Parent().ReplaceChild(l.Parent(), l, f)
+	}
+}
+
+const fileLinkID = "life-attachment"
+
+// FileLink is a Markdown link to an attachment: [name](attachment:<id>).
+type FileLink struct {
+	ast.BaseInline
+	Href    string
+	Title   string
+	MIME    string
+	Size    int64
+	Missing bool // the attachment does not exist
+}
+
+var KindFileLink = ast.NewNodeKind("FileLink")
+
+func (n *FileLink) Kind() ast.NodeKind { return KindFileLink }
+
+func (n *FileLink) Dump(source []byte, level int) {
+	ast.DumpHelper(n, source, level, map[string]string{"Href": n.Href, "MIME": n.MIME}, nil)
+}
+
+// fileAttrs are the attributes that tell the app what a file link names.
+func fileAttrs(mediaType string, size int64, missing bool) string {
+	if missing {
+		return ` class="life-file missing"`
+	}
+	s := ` class="life-file"`
+	if mt, _, err := mime.ParseMediaType(mediaType); err == nil {
+		s += fmt.Sprintf(` data-mime="%s"`, util.EscapeHTML([]byte(mt)))
+	}
+	return s + fmt.Sprintf(` data-size="%d"`, size)
+}
+
+type fileLinkRenderer struct{}
+
+func (fileLinkRenderer) RegisterFuncs(reg renderer.NodeRendererFuncRegisterer) {
+	reg.Register(KindFileLink, func(w util.BufWriter, _ []byte, node ast.Node, entering bool) (ast.WalkStatus, error) {
+		n := node.(*FileLink)
+		if !entering {
+			w.WriteString("</a>")
+			return ast.WalkContinue, nil
+		}
+		fmt.Fprintf(w, `<a href="%s"%s`, util.EscapeHTML(util.URLEscape([]byte(n.Href), true)), fileAttrs(n.MIME, n.Size, n.Missing))
+		if n.Title != "" {
+			fmt.Fprintf(w, ` title="%s"`, util.EscapeHTML([]byte(n.Title)))
+		}
+		w.WriteString(">")
 		return ast.WalkContinue, nil
 	})
 }
@@ -271,6 +351,10 @@ func policy() *bluemonday.Policy {
 	p.AllowAttrs("data-id").Matching(regexp.MustCompile(`^[0-9A-Z]{26}$`)).OnElements("div")
 	p.AllowAttrs("data-mime").Matching(regexp.MustCompile(`^[a-z0-9.+-]{1,64}/[a-z0-9.+-]{1,128}$`)).OnElements("div")
 	p.AllowAttrs("data-args").Matching(regexp.MustCompile(`^[A-Za-z0-9%=&._+~*-]{0,1000}$`)).OnElements("div")
+	p.AllowAttrs("data-mime").Matching(regexp.MustCompile(`^[a-z0-9.+-]{1,64}/[a-z0-9.+-]{1,128}$`)).OnElements("a")
+	p.AllowAttrs("data-size").Matching(regexp.MustCompile(`^[0-9]{1,15}$`)).OnElements("a", "div")
+	p.AllowAttrs("data-lang").Matching(regexp.MustCompile(`^[a-z0-9_+-]{1,32}$`)).OnElements("div")
+	p.AllowAttrs("data-block").Matching(regexp.MustCompile(`^[0-9]{1,5}$`)).OnElements("div")
 	p.AllowLists()
 	p.AllowTables()
 	p.AllowImages()

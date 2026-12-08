@@ -93,6 +93,7 @@ type Embed struct {
 	Viewer   string     // the kind of viewer; "" for an unknown name
 	Filename string     // from Options.AttachmentInfo
 	MIME     string
+	Size     int64
 	Href     string // the file's URL (Options.Attachment)
 	Missing  bool   // no such attachment (deleted, or not synced yet)
 }
@@ -141,8 +142,8 @@ func (embedParser) Open(_ ast.Node, reader text.Reader, pc parser.Context) (ast.
 		n.Href = attachmentURL(o, n.ID)
 		n.Missing = true
 		if o.AttachmentInfo != nil {
-			if name, mt, ok := o.AttachmentInfo(n.ID); ok {
-				n.Filename, n.MIME, n.Missing = name, mt, false
+			if m, ok := o.AttachmentInfo(n.ID); ok {
+				n.Filename, n.MIME, n.Size, n.Missing = m.Filename, m.MIME, m.Size, false
 			}
 		}
 	}
@@ -241,11 +242,12 @@ func (embedRenderer) RegisterFuncs(reg renderer.NodeRendererFuncRegisterer) {
 		if len(n.Args) > 0 {
 			fmt.Fprintf(&b, ` data-args="%s"`, esc(n.Args.Encode()))
 		}
+		fmt.Fprintf(&b, ` data-size="%d"`, n.Size)
 		name := n.Filename
 		if name == "" {
 			name = n.ID
 		}
-		fmt.Fprintf(&b, `><a href="%s">%s</a></div>`+"\n", esc(n.Href), esc(name))
+		fmt.Fprintf(&b, `><a href="%s"%s>%s</a></div>`+"\n", esc(n.Href), fileAttrs(n.MIME, n.Size, false), esc(name))
 		w.Write(b.Bytes())
 		return ast.WalkSkipChildren, nil
 	})

@@ -499,6 +499,11 @@ export interface Platform {
      * Android needs a FileProvider for that: later.
      */
     "open_files": boolean;
+
+    /**
+     * RunCode: code blocks marked "<language> run" can run (decision 0039).
+     */
+    "run_code": boolean;
 }
 
 /**
@@ -517,6 +522,52 @@ export interface Prefs {
  */
 export interface Rendered {
     "html": string;
+}
+
+/**
+ * RunDone ends a run.
+ */
+export interface RunDone {
+    "id": string;
+
+    /**
+     * the exit code; -1 when killed or not started
+     */
+    "exit": number;
+
+    /**
+     * why it did not finish by itself, or could not start
+     */
+    "error": string;
+    "millis": number;
+
+    /**
+     * stopped after MaxRunOutput
+     */
+    "cut": boolean;
+
+    /**
+     * stopped after the timeout
+     */
+    "timed_out": boolean;
+
+    /**
+     * stopped by Stop
+     */
+    "stopped": boolean;
+}
+
+/**
+ * RunOutput is a chunk of a run's output.
+ */
+export interface RunOutput {
+    "id": string;
+
+    /**
+     * stdout or stderr
+     */
+    "stream": string;
+    "text": string;
 }
 
 /**
@@ -558,6 +609,11 @@ export interface Settings {
     "config_file": string;
     "database": string;
     "prefs": Prefs;
+
+    /**
+     * RunEnabled: [app.run] enabled in config.toml (decision 0039).
+     */
+    "run_enabled": boolean;
 
     /**
      * Platform: what works on this device (decision 0034).

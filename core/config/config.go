@@ -33,6 +33,50 @@ type App struct {
 	// Editor is the external editor of "Edit in $EDITOR". A terminal editor
 	// needs a terminal around it ("foot -e nvim"); "" = the editor setting.
 	Editor string `toml:"editor"`
+	Run    Run    `toml:"run"`
+}
+
+// Run is the running of code blocks in the desktop app (decision 0039): a
+// fenced block marked "<language> run" gets a Run button. It is off until
+// enabled here; config.toml is not synced, so each computer decides.
+type Run struct {
+	Enabled bool   `toml:"enabled"`
+	Timeout string `toml:"timeout"` // a Go duration; "" = DefaultRunTimeout
+	// Languages adds to or replaces DefaultRunLanguages: a language's
+	// program and its arguments, the code is the last argument. An empty
+	// list turns a language off.
+	Languages map[string][]string `toml:"languages"`
+}
+
+// DefaultRunTimeout is how long a block may run without a timeout setting.
+const DefaultRunTimeout = 60 * time.Second
+
+// DefaultRunLanguages are the languages that run without a languages setting.
+var DefaultRunLanguages = map[string][]string{
+	"bash":   {"bash", "-c"},
+	"sh":     {"sh", "-c"},
+	"python": {"python3", "-c"},
+}
+
+// Command is the program and arguments that run lang's code (appended
+// last); false when lang does not run.
+func (r Run) Command(lang string) ([]string, bool) {
+	cmd, ok := r.Languages[lang]
+	if !ok {
+		cmd, ok = DefaultRunLanguages[lang]
+	}
+	if !ok || len(cmd) == 0 {
+		return nil, false
+	}
+	return append([]string(nil), cmd...), true
+}
+
+// TimeoutDuration is Timeout, or DefaultRunTimeout when unset.
+func (r Run) TimeoutDuration() time.Duration {
+	if d, err := time.ParseDuration(r.Timeout); err == nil && d > 0 {
+		return d
+	}
+	return DefaultRunTimeout
 }
 
 type Sync struct {
@@ -187,6 +231,16 @@ func (c *Config) Validate() error {
 	}
 	if c.Sync.Attachments != AttachmentsLazy && c.Sync.Attachments != AttachmentsAll {
 		return &model.ValidationError{Field: "sync.attachments", Msg: fmt.Sprintf("%q: want lazy or all", c.Sync.Attachments)}
+	}
+	if t := c.App.Run.Timeout; t != "" {
+		if d, err := time.ParseDuration(t); err != nil || d <= 0 || d > 24*time.Hour {
+			return &model.ValidationError{Field: "app.run.timeout", Msg: fmt.Sprintf("%q: want a duration such as 60s or 5m, at most 24h", t)}
+		}
+	}
+	for lang, cmd := range c.App.Run.Languages {
+		if len(cmd) > 0 && strings.TrimSpace(cmd[0]) == "" {
+			return &model.ValidationError{Field: "app.run.languages." + lang, Msg: "the program is empty; use [] to turn the language off"}
+		}
 	}
 	if c.Timezone != "" {
 		if _, err := time.LoadLocation(c.Timezone); err != nil || c.Timezone == "Local" {
