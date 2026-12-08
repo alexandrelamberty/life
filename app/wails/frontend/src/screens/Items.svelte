@@ -3,6 +3,7 @@
   // editor (?edit=<buffer>, decision 0036). On the phone, the list, or the
   // selected item full screen with a way back.
   import ChevronLeft from '@lucide/svelte/icons/chevron-left'
+  import Globe from '@lucide/svelte/icons/globe'
   import Pin from '@lucide/svelte/icons/pin'
   import Plus from '@lucide/svelte/icons/plus'
   import IconButton from '../components/IconButton.svelte'
@@ -113,6 +114,7 @@
           <a href={withQuery('id', it.id)}>
             <div class="row">
               {#if it.pinned}<span class="pin" title="Pinned" aria-label="Pinned"><Pin size={14} /></span>{/if}
+              {#if it.published}<span class="pin" title="Published on the website" aria-label="Published"><Globe size={14} /></span>{/if}
               <strong class="title">{it.title || '(untitled)'}</strong>
               <span class="spacer"></span>
               {#if !type}<span class="chip">{it.type}</span>{/if}

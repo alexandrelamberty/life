@@ -11,6 +11,7 @@ import (
 	"life/core/items"
 	"life/core/model"
 	"life/core/render"
+	"life/core/site"
 	"life/core/store"
 )
 
@@ -35,28 +36,31 @@ type Item struct {
 	Links    []string `json:"links"`
 	Pinned   bool     `json:"pinned"`
 	Archived bool     `json:"archived"`
-	Fields   []Field  `json:"fields"`
-	Body     string   `json:"body"`
-	Created  string   `json:"created"`
-	Updated  string   `json:"updated"`
-	Rev      int64    `json:"rev"`
-	Editing  bool     `json:"editing"` // an edit buffer exists (open here, elsewhere, or left by a crash)
+	// Published: marked for the website (extra key publish, decision 0042).
+	Published bool    `json:"published"`
+	Fields    []Field `json:"fields"`
+	Body      string  `json:"body"`
+	Created   string  `json:"created"`
+	Updated   string  `json:"updated"`
+	Rev       int64   `json:"rev"`
+	Editing   bool    `json:"editing"` // an edit buffer exists (open here, elsewhere, or left by a crash)
 }
 
 // ItemSummary is a row of an item list.
 type ItemSummary struct {
-	ID       string   `json:"id"`
-	Type     string   `json:"type"`
-	Title    string   `json:"title"`
-	Notebook string   `json:"notebook"`
-	Tags     []string `json:"tags"`
-	Pinned   bool     `json:"pinned"`
-	Archived bool     `json:"archived"`
-	Status   string   `json:"status,omitempty"`   // idea/project status, article read_status
-	Due      string   `json:"due,omitempty"`      // memo/project due date
-	Category string   `json:"category,omitempty"` // note category (decision 0041)
-	Updated  string   `json:"updated"`
-	Excerpt  string   `json:"excerpt"`
+	ID        string   `json:"id"`
+	Type      string   `json:"type"`
+	Title     string   `json:"title"`
+	Notebook  string   `json:"notebook"`
+	Tags      []string `json:"tags"`
+	Pinned    bool     `json:"pinned"`
+	Archived  bool     `json:"archived"`
+	Published bool     `json:"published"`
+	Status    string   `json:"status,omitempty"`   // idea/project status, article read_status
+	Due       string   `json:"due,omitempty"`      // memo/project due date
+	Category  string   `json:"category,omitempty"` // note category (decision 0041)
+	Updated   string   `json:"updated"`
+	Excerpt   string   `json:"excerpt"`
 }
 
 // ItemFilter selects items for a list.
@@ -124,8 +128,8 @@ func (s *ItemService) List(f ItemFilter) ([]ItemSummary, error) {
 
 func (s *ItemService) summary(it *model.Item, nb map[string]string) ItemSummary {
 	sum := ItemSummary{ID: it.ID, Type: string(it.Type), Title: it.DisplayTitle(), Notebook: nb[it.CollectionID],
-		Tags: nonNil(it.Tags), Pinned: it.Pinned, Archived: it.Archived, Updated: s.a.ts(it.Updated.Time),
-		Excerpt: excerpt(it)}
+		Tags: nonNil(it.Tags), Pinned: it.Pinned, Archived: it.Archived, Published: site.IsPublished(it),
+		Updated: s.a.ts(it.Updated.Time), Excerpt: excerpt(it)}
 	for _, name := range []string{"status", "read_status"} {
 		if f, ok := model.MetaFieldByName(it.Meta, name); ok {
 			sum.Status = f.String()
@@ -174,7 +178,7 @@ func (s *ItemService) Get(id string) (*Item, error) {
 func (s *ItemService) item(ctx context.Context, it *model.Item) *Item {
 	slug, _ := s.a.c.Items.CollectionSlug(ctx, it.CollectionID)
 	out := &Item{ID: it.ID, Type: string(it.Type), Title: it.DisplayTitle(), RawTitle: it.Title, Notebook: slug,
-		Tags: nonNil(it.Tags), Links: []string{}, Pinned: it.Pinned, Archived: it.Archived, Fields: []Field{},
+		Tags: nonNil(it.Tags), Links: []string{}, Pinned: it.Pinned, Archived: it.Archived, Published: site.IsPublished(it), Fields: []Field{},
 		Body: it.Body, Created: s.a.ts(it.Created.Time), Updated: s.a.ts(it.Updated.Time), Rev: it.Rev,
 		Editing: s.a.c.Flow.HasBuffer(it.ID)}
 	for _, l := range it.Links {
@@ -254,6 +258,24 @@ func (s *ItemService) Set(id string, exprs []string) (*Item, error) {
 		return nil, err
 	}
 	s.a.changed()
+	return s.item(ctx, it), nil
+}
+
+// Publish marks an item for the website (on) or takes the mark off, as
+// `life <type> publish|unpublish` does: the extra key publish (decision
+// 0042). Nothing is saved when the mark is already as asked.
+func (s *ItemService) Publish(id string, on bool) (*Item, error) {
+	ctx := s.ctx()
+	it, err := s.a.c.Items.Get(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if site.SetPublished(it, on) {
+		if err := s.a.c.Items.Save(ctx, it, ""); err != nil {
+			return nil, err
+		}
+		s.a.changed()
+	}
 	return s.item(ctx, it), nil
 }
 

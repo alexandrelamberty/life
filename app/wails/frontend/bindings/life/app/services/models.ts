@@ -444,6 +444,11 @@ export interface Item {
     "links": string[] | null;
     "pinned": boolean;
     "archived": boolean;
+
+    /**
+     * Published: marked for the website (extra key publish, decision 0042).
+     */
+    "published": boolean;
     "fields": Field[] | null;
     "body": string;
     "created": string;
@@ -501,6 +506,7 @@ export interface ItemSummary {
     "tags": string[] | null;
     "pinned": boolean;
     "archived": boolean;
+    "published": boolean;
 
     /**
      * idea/project status, article read_status

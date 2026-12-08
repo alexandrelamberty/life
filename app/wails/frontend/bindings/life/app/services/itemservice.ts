@@ -216,6 +216,15 @@ export function Promote(id: string): $CancellablePromise<$models.Item | null> {
 }
 
 /**
+ * Publish marks an item for the website (on) or takes the mark off, as
+ * `life <type> publish|unpublish` does: the extra key publish (decision
+ * 0042). Nothing is saved when the mark is already as asked.
+ */
+export function Publish(id: string, on: boolean): $CancellablePromise<$models.Item | null> {
+    return $Call.ByID(541642869, id, on);
+}
+
+/**
  * RemoveAttachment deletes an attachment. References in bodies stay and
  * show it as missing.
  */

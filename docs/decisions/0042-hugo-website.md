@@ -93,7 +93,9 @@ desktop and CLI feature.
 ## Consequences
 
 - The site is a projection, like an export (D1): nothing is read back from it.
-- The desktop app gets a publish button and a Website page in Settings later;
-  both call `core/site`.
+- The app's item view has a publish toggle (a globe button, `ItemService.Publish`,
+  which uses `site.SetPublished`), on the desktop and the phone; lists show a
+  globe on published items. A Website page in Settings (theme, sections, build)
+  comes later and will call `core/site` too.
 - Deploying elsewhere than a local folder (`--dest`, rsync, a server) is the
   user's step for now.

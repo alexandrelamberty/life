@@ -974,8 +974,9 @@ life site serve ~/sites/garden                # preview on http://localhost:1313
 ```
 
 - **What goes on the site.** An item is published when its frontmatter has
-  `publish: true`: `life <type> publish <ref>` adds it, `unpublish` removes it,
-  and `life <type> set <ref> publish=true` or the editor work too. The mark
+  `publish: true`: `life <type> publish <ref>` adds it, `unpublish` removes it;
+  the globe button in the app's item view does the same, and `life <type> set
+  <ref> publish=true` or the editor work too. The mark
   syncs like any other field. A marked item appears only if its notebook feeds
   a section in `site.toml` (`--notebook` at `init` adds one per notebook; see
   [configuration](configuration.md#website-sitetoml)); every build lists the
@@ -1247,7 +1248,10 @@ at one for its name, as used below):
   contacts) and adds the choice to the item's `links`, and × removes such a
   link. Links written in the text (`[[…]]`) are changed by editing the text.
   An idea has "Promote to project" (as `life idea promote`), then "Open
-  project". Every way of opening an item (links,
+  project". The globe button publishes the item on the website and, pressed,
+  takes it off (as `life <type> publish|unpublish`); a published item shows a
+  "published" chip and a globe in the list. Building the site stays `life site
+  build`. Every way of opening an item (links,
   search, Today, `--open /item/<id>`, saving or discarding an edit) lands here,
   in the list of its type; after an edit the list keeps its filters.
 - **Editing**: Edit opens the item in its list: the editor takes the place of

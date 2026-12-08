@@ -9,6 +9,7 @@
   import FilePenLine from '@lucide/svelte/icons/file-pen-line'
   import FolderKanban from '@lucide/svelte/icons/folder-kanban'
   import FolderPlus from '@lucide/svelte/icons/folder-plus'
+  import Globe from '@lucide/svelte/icons/globe'
   import LoaderCircle from '@lucide/svelte/icons/loader-circle'
   import PanelRightOpen from '@lucide/svelte/icons/panel-right-open'
   import Pencil from '@lucide/svelte/icons/pencil'
@@ -73,6 +74,14 @@
     if (p) go(itemHref('project', p.id))
   }
 
+  /** Marks the item for the website, or takes the mark off (decision 0042). */
+  async function togglePublish() {
+    if (!item) return
+    const on = !item.published
+    const it = await attempt(ItemService.Publish(item.id, on), on ? 'Published: on the website at the next life site build' : 'Taken off the website')
+    if (it) item = it
+  }
+
   async function remove() {
     if (!item || !confirm(`Delete “${item.title}”?`)) return
     if ((await attempt(ItemService.Delete(item.id), 'Deleted')) !== undefined) go(href('items', item.type))
@@ -97,6 +106,12 @@
             <IconButton icon={FolderPlus} label="Promote to project: create a project from this idea and link both" onclick={promote} />
           {/if}
         {/if}
+        <IconButton
+          icon={Globe}
+          label={item.published ? 'Published on the website: click to take it off' : 'Publish on the website (life site build)'}
+          pressed={item.published}
+          onclick={togglePublish}
+        />
         {#if canExternal}
           <IconButton
             icon={external ? LoaderCircle : ExternalLink}
@@ -121,6 +136,7 @@
       <div class="title">
         {#if item.pinned}<span class="chip">pinned</span>{/if}
         {#if item.archived}<span class="chip">archived</span>{/if}
+        {#if item.published}<span class="chip">published</span>{/if}
         <h1>{item.title}</h1>
       </div>
       {#if html.trim()}<Markdown {html} runItem={item.id} />{:else}<p class="muted">No text.</p>{/if}

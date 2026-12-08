@@ -325,3 +325,37 @@ func TestJournalOutgoing(t *testing.T) {
 		t.Errorf("journal outgoing %+v", out)
 	}
 }
+
+func TestItemPublish(t *testing.T) {
+	a, _ := newApp(t, newEnv(t), nil)
+	n := must[*Item](t)(a.Items.Create(NewItem{Type: "note", Title: "Bonsai"}))
+	if n.Published {
+		t.Fatal("new item published")
+	}
+	steps := []struct {
+		on   bool
+		want bool
+	}{{true, true}, {true, true}, {false, false}, {false, false}}
+	for i, st := range steps {
+		it, err := a.Items.Publish(n.ID, st.on)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if it.Published != st.want {
+			t.Errorf("step %d: published = %v, want %v", i, it.Published, st.want)
+		}
+		list := must[[]ItemSummary](t)(a.Items.List(ItemFilter{Type: "note"}))
+		if len(list) != 1 || list[0].Published != st.want {
+			t.Errorf("step %d: list %+v", i, list)
+		}
+	}
+	// Unpublishing removes the key: the document shows no publish line.
+	d := must[*editflow.Draft](t)(a.Items.Edit(n.ID))
+	if strings.Contains(d.Content, "publish:") {
+		t.Errorf("document:\n%s", d.Content)
+	}
+	a.Items.Discard(d.ID)
+	if _, err := a.Items.Publish("01JD8K2Q7XG4M9T3V5W8Y0ZB1A", true); err == nil {
+		t.Error("unknown item published")
+	}
+}
