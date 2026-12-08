@@ -9,6 +9,71 @@ import * as client$0 from "../../core/client/models.js";
 import * as davdoc$0 from "../../core/davdoc/models.js";
 
 /**
+ * About is Settings → About: what was built, where it runs and what this
+ * device holds.
+ */
+export interface About {
+    "version": string;
+
+    /**
+     * the commit, 7 characters; "" = unknown
+     */
+    "revision": string;
+
+    /**
+     * built with uncommitted changes
+     */
+    "modified": boolean;
+
+    /**
+     * the commit's time, RFC 3339
+     */
+    "built": string;
+    "go": string;
+    "wails": string;
+    "os": string;
+    "arch": string;
+
+    /**
+     * desktop or android
+     */
+    "platform": string;
+    "device_name": string;
+    "device_id": string;
+
+    /**
+     * "" = not paired
+     */
+    "server": string;
+    "database": string;
+    "db_bytes": number;
+
+    /**
+     * migrations applied
+     */
+    "schema": number;
+    "config_file": string;
+
+    /**
+     * attachment files
+     */
+    "blobs": string;
+    "items": number;
+    "events": number;
+    "tasks": number;
+    "journal": number;
+    "contacts": number;
+    "collections": number;
+    "attachments": number;
+    "attachment_bytes": number;
+
+    /**
+     * changes waiting to be sent
+     */
+    "pending": number;
+}
+
+/**
  * Attachment is an attached file for the frontend.
  */
 export interface Attachment {

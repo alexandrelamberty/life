@@ -1211,7 +1211,12 @@ at one for its name, as used below):
   refuse shows its error under the field and changes nothing; the round arrow
   removes the key from the file, so its default applies. A change made to the
   file by hand or with `life config edit` shows the next time you open the
-  page (decision 0040).
+  page (decision 0040). About shows the version and commit the app was built
+  from, its Go and Wails versions, this device (name, ID, server, changes
+  waiting) and what the database holds (items, events, tasks, journal entries,
+  contacts, collections, attachments and their size, file locations). "Copy
+  details" copies the version and the counts, without paths or names, for a
+  bug report.
 
 ## Android app (`life-android`)
 

@@ -27,6 +27,7 @@ export {
 };
 
 export type {
+    About,
     Attachment,
     Collection,
     CollectionInfo,

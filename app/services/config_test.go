@@ -120,3 +120,18 @@ func TestConfigChangedOutside(t *testing.T) {
 		t.Fatalf("saving over a broken file: %v", err)
 	}
 }
+
+func TestAbout(t *testing.T) {
+	e := newEnv(t)
+	a, _ := newApp(t, e, nil)
+	must[*Item](t)(a.Items.Create(NewItem{Type: "note", Title: "One"}))
+	must[*Item](t)(a.Items.Create(NewItem{Type: "memo", Title: "Two"}))
+	ab, err := a.Settings.About()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ab.Items != 2 || ab.Pending == 0 || ab.Schema < 5 || ab.DBBytes == 0 || ab.Platform != "desktop" ||
+		ab.Go == "" || ab.Version == "" || ab.Database == "" || ab.Collections == 0 {
+		t.Errorf("%+v", ab)
+	}
+}

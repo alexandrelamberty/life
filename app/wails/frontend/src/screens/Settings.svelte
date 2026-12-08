@@ -2,10 +2,12 @@
   // Settings, one kind per page, chosen in the left column (#/settings/<section>).
   import Cloud from '@lucide/svelte/icons/cloud'
   import FileCog from '@lucide/svelte/icons/file-cog'
+  import Info from '@lucide/svelte/icons/info'
   import Library from '@lucide/svelte/icons/library'
   import Palette from '@lucide/svelte/icons/palette'
   import Collections from './Collections.svelte'
   import ConfigForm from '../components/ConfigForm.svelte'
+  import AboutPage from '../components/AboutPage.svelte'
   import { SettingsService, SyncService, message } from '../lib/api'
   import { href } from '../lib/route'
   import { app, attempt } from '../lib/state.svelte'
@@ -19,6 +21,7 @@
     { id: 'appearance', label: 'Appearance', icon: Palette },
     { id: 'collections', label: 'Collections', icon: Library },
     { id: 'config', label: 'Configuration', icon: FileCog },
+    { id: 'about', label: 'About', icon: Info },
   ]
   let current = $derived(sections.some((x) => x.id === section) ? section : 'sync')
   let st = $derived(app.status)
@@ -142,6 +145,9 @@
       {:else if current === 'config'}
         <h2>Configuration</h2>
         <ConfigForm {s} />
+      {:else if current === 'about'}
+        <h2>About</h2>
+        <AboutPage />
       {/if}
     </div>
   {/if}

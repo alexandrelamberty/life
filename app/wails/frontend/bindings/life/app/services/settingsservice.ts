@@ -15,6 +15,13 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as $models from "./models.js";
 
 /**
+ * About returns the build, this device and counts of its data.
+ */
+export function About(): $CancellablePromise<$models.About | null> {
+    return $Call.ByID(260705701);
+}
+
+/**
  * Get returns the settings.
  */
 export function Get(): $CancellablePromise<$models.Settings | null> {
