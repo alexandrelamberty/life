@@ -1,0 +1,310 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"strconv"
+
+	"github.com/spf13/cobra"
+
+	"life/core/doc"
+	"life/core/model"
+	"life/core/site"
+)
+
+// siteCommand is `life site`: a Hugo website from published items
+// (decision 0042).
+func (e *env) siteCommand() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "site",
+		Short: "Build a Hugo website from the items you mark published",
+		Long: `Build a Hugo website from items marked published (life <type> publish <ref>).
+
+A site is a folder: site.toml says which notebooks feed which section,
+hugo.toml and themes/ are Hugo's. life site build writes a page per
+published item into content/ and runs hugo; the result is in public/.`,
+		Args: noArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
+	}
+	cmd.AddCommand(e.siteInitCmd(), e.siteThemeCmd(), e.siteBuildCmd(), e.siteServeCmd())
+	return cmd
+}
+
+func (e *env) siteInitCmd() *cobra.Command {
+	var title, baseURL, theme string
+	var notebooks []string
+	cmd := &cobra.Command{
+		Use:   "init <dir>",
+		Short: "Create a site folder (site.toml, hugo.toml) and install a theme",
+		Long: `Create a site in <dir>, which must be missing, empty or already a Hugo site.
+
+Each --notebook adds a section /<notebook>/ for the published items of that
+notebook. --theme installs a theme from a git URL, a .zip/.tar.gz archive
+(path or URL) or a folder.`,
+		Args: exactArgs(1, "<dir>"),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			ctx := cmd.Context()
+			dir := args[0]
+			var secs []site.Section
+			if len(notebooks) > 0 {
+				a, err := e.open(ctx)
+				if err != nil {
+					return err
+				}
+				for _, nb := range notebooks {
+					col, err := a.db.CollectionBySlug(ctx, model.KindNotebook, nb)
+					if err != nil {
+						return fmt.Errorf("notebook %q: %w", nb, err)
+					}
+					secs = append(secs, site.Section{Name: doc.Slug(nb), Title: col.DisplayName, Notebooks: []string{nb}})
+				}
+			}
+			if err := site.Init(dir, site.InitOptions{Title: title, BaseURL: baseURL, Sections: secs}); err != nil {
+				return err
+			}
+			fmt.Fprintf(e.stderr, "created site in %s with %d sections\n", dir, len(secs))
+			if theme != "" {
+				return e.installTheme(ctx, dir, theme)
+			}
+			fmt.Fprintln(e.stderr, "next: life site theme", dir, "<git URL, archive or folder>")
+			return nil
+		},
+	}
+	cmd.Flags().StringVar(&title, "title", "", "site title (default \"My site\")")
+	cmd.Flags().StringVar(&baseURL, "base-url", "", "the URL the site is served at (default http://localhost:1313/)")
+	cmd.Flags().StringVar(&theme, "theme", "", "theme to install: git URL, .zip/.tar.gz archive or folder")
+	cmd.Flags().StringArrayVar(&notebooks, "notebook", nil, "add a section for this notebook (repeatable)")
+	e.completeNotebooks(cmd, "notebook")
+	return cmd
+}
+
+func (e *env) siteThemeCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "theme <dir> [<source>]",
+		Short: "Install or replace the site's theme (git URL, archive or folder); no source = install the last one again",
+		Args:  cobra.RangeArgs(1, 2),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			src := ""
+			if len(args) == 2 {
+				src = args[1]
+			} else {
+				c, err := site.LoadConfig(args[0])
+				if err != nil {
+					return err
+				}
+				if src = c.ThemeSource; src == "" {
+					return usagef("no theme installed yet: give a source")
+				}
+			}
+			return e.installTheme(cmd.Context(), args[0], src)
+		},
+	}
+}
+
+func (e *env) installTheme(ctx context.Context, dir, src string) error {
+	c, err := site.LoadConfig(dir)
+	if err != nil {
+		return err
+	}
+	// A local path is kept absolute, so a later reinstall finds it.
+	if _, err := os.Stat(src); err == nil {
+		if abs, err := filepath.Abs(src); err == nil {
+			src = abs
+		}
+	}
+	name, err := site.InstallTheme(ctx, dir, src)
+	if err != nil {
+		return err
+	}
+	if err := site.SetTheme(dir, name); err != nil {
+		return err
+	}
+	c.ThemeSource = src
+	if err := site.SaveConfig(dir, c); err != nil {
+		return err
+	}
+	fmt.Fprintf(e.stderr, "installed theme %q in %s\n", name, filepath.Join(dir, "themes", name))
+	if w := site.CheckTheme(ctx, c, dir, name); w != "" {
+		fmt.Fprintln(e.stderr, "life: warning:", w)
+	}
+	return nil
+}
+
+func (e *env) siteBuildCmd() *cobra.Command {
+	var dryRun, noHugo bool
+	var dest string
+	cmd := &cobra.Command{
+		Use:   "build <dir>",
+		Short: "Write the published items into the site's content/ and run hugo (output in public/)",
+		Args:  exactArgs(1, "<dir>"),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			ctx := cmd.Context()
+			dir := args[0]
+			c, res, err := e.generate(ctx, dir, dryRun)
+			if err != nil {
+				return err
+			}
+			if e.format == "json" && (dryRun || noHugo) {
+				return writeJSON(e.stdout, buildJSON(res))
+			}
+			if dryRun {
+				for _, p := range res.Pages {
+					fmt.Fprintf(e.stdout, "%-40s  %-7s  %s\n", p.URL(), p.Item.Type, p.Item.DisplayTitle())
+				}
+				e.reportBuild(res, true)
+				return nil
+			}
+			e.reportBuild(res, false)
+			if noHugo {
+				return nil
+			}
+			out := dest
+			if out == "" {
+				out = filepath.Join(dir, "public")
+			}
+			abs, err := filepath.Abs(out)
+			if err != nil {
+				return err
+			}
+			if err := site.Hugo(ctx, c, dir, e.stderr, "--destination", abs, "--cleanDestinationDir", "--logLevel", "warn"); err != nil {
+				return err
+			}
+			if e.format == "json" {
+				return writeJSON(e.stdout, buildJSON(res))
+			}
+			fmt.Fprintf(e.stderr, "site built in %s\n", out)
+			return nil
+		},
+	}
+	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "list the pages and write nothing")
+	cmd.Flags().BoolVar(&noHugo, "no-hugo", false, "write content/ only; do not run hugo")
+	cmd.Flags().StringVar(&dest, "dest", "", "where hugo writes the site (default <dir>/public)")
+	return cmd
+}
+
+func (e *env) siteServeCmd() *cobra.Command {
+	var port int
+	var bind string
+	cmd := &cobra.Command{
+		Use:   "serve <dir>",
+		Short: "Write the content and run hugo server to preview the site (Ctrl-C stops)",
+		Long: `Write the content, then run hugo server, which serves the site and reloads
+the browser when files change. Run life site build <dir> --no-hugo in another
+terminal to show item changes.`,
+		Args: exactArgs(1, "<dir>"),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt)
+			defer stop()
+			c, res, err := e.generate(ctx, args[0], false)
+			if err != nil {
+				return err
+			}
+			e.reportBuild(res, false)
+			// The server keeps running: no sync after it.
+			e.synced = true
+			return site.Hugo(ctx, c, args[0], e.stderr, "server", "--bind", bind, "--port", strconv.Itoa(port))
+		},
+	}
+	cmd.Flags().IntVar(&port, "port", 1313, "port to serve on")
+	cmd.Flags().StringVar(&bind, "bind", "127.0.0.1", "address to listen on")
+	return cmd
+}
+
+func (e *env) generate(ctx context.Context, dir string, dry bool) (*site.Config, *site.Result, error) {
+	c, err := site.LoadConfig(dir)
+	if err != nil {
+		return nil, nil, err
+	}
+	if len(c.Sections) == 0 {
+		return nil, nil, usagef("%s has no [[section]]: add one with the notebooks to publish", filepath.Join(dir, site.ConfigName))
+	}
+	a, err := e.open(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	res, err := site.Generate(ctx, a.db, dir, c, e.files(a), dry)
+	if err == nil {
+		if w := site.CheckTheme(ctx, c, dir, site.CurrentTheme(dir)); w != "" {
+			fmt.Fprintln(e.stderr, "life: warning:", w)
+		}
+	}
+	return c, res, err
+}
+
+func (e *env) reportBuild(res *site.Result, dry bool) {
+	if dry {
+		fmt.Fprintf(e.stderr, "%d pages; %d files of earlier builds would be removed\n", len(res.Pages), res.Removed)
+	} else {
+		fmt.Fprintf(e.stderr, "%d pages: %d files written, %d removed\n", len(res.Pages), res.Written, res.Removed)
+	}
+	if n := len(res.Elsewhere); n > 0 {
+		fmt.Fprintf(e.stderr, "note: %d published items are in notebooks no section names, so they are not on the site:\n", n)
+		for _, it := range res.Elsewhere {
+			fmt.Fprintf(e.stderr, "  %s  %-7s  %s\n", it.ID, it.Type, it.DisplayTitle())
+		}
+	}
+	if n := len(res.MissingFiles); n > 0 {
+		fmt.Fprintf(e.stderr, "warning: %d attachment files are not on this device and could not be downloaded\n", n)
+	}
+}
+
+type sitePageJSON struct {
+	ID      string `json:"id"`
+	Type    string `json:"type"`
+	Title   string `json:"title"`
+	Section string `json:"section"`
+	URL     string `json:"url"`
+}
+
+func buildJSON(res *site.Result) any {
+	pages := []sitePageJSON{}
+	for _, p := range res.Pages {
+		pages = append(pages, sitePageJSON{p.Item.ID, string(p.Item.Type), p.Item.DisplayTitle(), p.Section, p.URL()})
+	}
+	elsewhere := []string{}
+	for _, it := range res.Elsewhere {
+		elsewhere = append(elsewhere, it.ID)
+	}
+	missing := res.MissingFiles
+	if missing == nil {
+		missing = []string{}
+	}
+	return map[string]any{"pages": pages, "elsewhere": elsewhere, "written": res.Written, "removed": res.Removed, "missing_files": missing}
+}
+
+// publishCmd is `life <type> publish|unpublish <ref>`: the mark that puts
+// an item on the website (extra key publish).
+func (e *env) publishCmd(t model.ItemType, on bool) *cobra.Command {
+	use, short := "publish <ref>", fmt.Sprintf("Mark a %s for the website (life site build)", t)
+	if !on {
+		use, short = "unpublish <ref>", fmt.Sprintf("Take a %s off the website", t)
+	}
+	return &cobra.Command{
+		Use:               use,
+		Short:             short,
+		Args:              exactArgs(1, "<ref>"),
+		ValidArgsFunction: e.completeRefs(t),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			ctx := cmd.Context()
+			a, err := e.open(ctx)
+			if err != nil {
+				return err
+			}
+			it, err := e.resolve(ctx, a, t, args[0])
+			if err != nil {
+				return err
+			}
+			if !site.SetPublished(it, on) {
+				fmt.Fprintf(e.stderr, "%s %q is already %s\n", it.Type, it.DisplayTitle(), map[bool]string{true: "published", false: "not published"}[on])
+				return nil
+			}
+			if err := a.items.Save(ctx, it, ""); err != nil {
+				return err
+			}
+			return e.reportItem(ctx, a, use[:len(use)-len(" <ref>")]+"ed", it)
+		},
+	}
+}

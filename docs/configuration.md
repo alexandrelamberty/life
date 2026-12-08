@@ -171,6 +171,33 @@ the change applies without restarting the app. A key inside an inline table
 | `NO_COLOR` | Any value turns off colours in `show --render` |
 | `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_STATE_HOME` | Base directories (see *File locations*) |
 
+### Website (`site.toml`)
+
+Each site folder made by `life site init` has a `site.toml` with Life's
+settings for it (decision 0042); Hugo's own settings are in `hugo.toml` next to
+it. An unknown key is an error.
+
+```toml
+hugo         = "/usr/local/bin/hugo"   # optional: the hugo to run; default hugo on PATH
+theme_source = "https://github.com/…"  # written by life site theme; used to reinstall
+
+[[section]]                # one per part of the site, at /<name>/
+name      = "garden"       # lower-case letters, digits, - and _
+title     = "Garden"       # the section page's title; default the name
+notebooks = ["garden"]     # notebook slugs; a notebook feeds one section only
+include_archived = false   # publish archived items too
+```
+
+| Path in the site folder | Content |
+| --- | --- |
+| `site.toml` | The settings above |
+| `hugo.toml` | Hugo's settings: written by `init` (base URL, title, taxonomies), yours afterwards. `life site theme` changes only its `theme` line |
+| `themes/<name>/` | Installed themes |
+| `content/<section>/<slug>/` | Generated page bundles: `index.md` and the attachments it uses |
+| `layouts/shortcodes/life-embed.html` | The shortcode generated pages use for attachments. Rewritten by each build |
+| `.life-site/generated.json` | Every file the last build wrote, with its SHA-256. Delete it and the next build treats those files as yours |
+| `public/` | Hugo's output (`life site build`) |
+
 ## Server: `lifed`
 
 ### Which file

@@ -137,6 +137,10 @@ func exportAttachments(ctx context.Context, db *store.DB, dir string, files File
 	return nil
 }
 
+// Copy copies the stored file sum to dst, downloading it first when it is
+// missing and f can. blobs.ErrNotFound: not available.
+func (f Files) Copy(ctx context.Context, sum, dst string) error { return copyFile(ctx, f, sum, dst) }
+
 // copyFile copies a stored file to dst, fetching it first when it is
 // missing and files can. blobs.ErrNotFound: not available.
 func copyFile(ctx context.Context, files Files, sum, dst string) error {

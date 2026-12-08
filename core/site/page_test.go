@@ -1,0 +1,171 @@
+package site
+
+import (
+	"strings"
+	"testing"
+	"time"
+
+	"life/core/model"
+)
+
+const (
+	idA   = "01JD8K2Q7XG4M9T3V5W8Y0ZB1A" // the page
+	idB   = "01JD8K2Q7XG4M9T3V5W8Y0ZB1B" // published, same section
+	idC   = "01JD8K2Q7XG4M9T3V5W8Y0ZB1C" // published, other section
+	idP   = "01JD8K2Q7XG4M9T3V5W8Y0ZB1D" // not published
+	attI  = "01JD8K2Q7XG4M9T3V5W8Y0ZBA1" // image
+	attV  = "01JD8K2Q7XG4M9T3V5W8Y0ZBA2" // video
+	attM  = "01JD8K2Q7XG4M9T3V5W8Y0ZBA3" // markdown file
+	attI2 = "01JD8K2Q7XG4M9T3V5W8Y0ZBA4" // another image named like attI
+	attX  = "01JD8K2Q7XG4M9T3V5W8Y0ZBA9" // no such attachment
+)
+
+func testLookup() Lookup {
+	atts := map[string]*model.Attachment{
+		attI:  {ID: attI, Filename: "Photo 1.png", MIME: "image/png", SHA256: "aa"},
+		attV:  {ID: attV, Filename: "clip.mp4", MIME: "video/mp4", SHA256: "bb"},
+		attM:  {ID: attM, Filename: "readme.md", MIME: "text/markdown", SHA256: "cc"},
+		attI2: {ID: attI2, Filename: "Photo 1.png", MIME: "image/png", SHA256: "dd"},
+	}
+	pages := map[string]Page{
+		idB: {Item: &model.Item{ID: idB, Title: "Bee [x]"}, Section: "notes", Slug: "bee"},
+		idC: {Item: &model.Item{ID: idC, Title: "Sea"}, Section: "ideas", Slug: "sea"},
+	}
+	return Lookup{
+		Attachment: func(id string) (*model.Attachment, bool) { a, ok := atts[id]; return a, ok },
+		Page:       func(id string) (Page, bool) { p, ok := pages[id]; return p, ok },
+	}
+}
+
+func TestTransformBody(t *testing.T) {
+	page := Page{Item: &model.Item{ID: idA}, Section: "notes", Slug: "a"}
+	cases := []struct {
+		name, in, want string
+		files          []File
+	}{
+		{"plain text", "Hello *world*", "Hello *world*", nil},
+		{"wikilink same section", "See [[" + idB + "]].", `See [Bee \[x\]](../bee/).`, nil},
+		{"wikilink other section", "See [[" + idC + "|the sea]].", "See [the sea](../../ideas/sea/).", nil},
+		{"wikilink unpublished with label", "See [[" + idP + "|this]].", "See this.", nil},
+		{"wikilink unpublished hides title", "See [[" + idP + "]].", "See .", nil},
+		{"dav ref left alone", "[[dav:calendars/home/x]]", "[[dav:calendars/home/x]]", nil},
+		{"wikilink in code span", "`[[" + idB + "]]`", "`[[" + idB + "]]`", nil},
+		{"wikilink in fence", "```\n[[" + idB + "]]\n```", "```\n[[" + idB + "]]\n```", nil},
+		{"image", "![p](attachment:" + attI + ")", "![p](Photo-1.png)", []File{{"Photo-1.png", "aa"}}},
+		{"same attachment twice", "![p](attachment:" + attI + ") [f](attachment:" + attI + ")",
+			"![p](Photo-1.png) [f](Photo-1.png)", []File{{"Photo-1.png", "aa"}}},
+		{"two files one name", "![a](attachment:" + attI + ")\n![b](attachment:" + attI2 + ")",
+			"![a](Photo-1.png)\n![b](" + strings.ToLower(attI2) + "-Photo-1.png)",
+			[]File{{"Photo-1.png", "aa"}, {strings.ToLower(attI2) + "-Photo-1.png", "dd"}}},
+		{"content extension gets .txt", "[r](attachment:" + attM + ")", "[r](readme.md.txt)", []File{{"readme.md.txt", "cc"}}},
+		{"missing attachment", "![x](attachment:" + attX + ")", "![x](#missing-attachment)", nil},
+		{"shortcode by type", "{{< attachment " + attI + " caption=\"A `pic`\" width=50% >}}",
+			"{{< life-embed caption=`A pic` kind=`image` name=`Photo 1.png` src=`Photo-1.png` width=`50%` >}}", []File{{"Photo-1.png", "aa"}}},
+		{"video with args", "  {{< video attachment:" + attV + " start=1:30 loop muted=false poster=" + attI + " width=url(x) >}}",
+			"  {{< life-embed kind=`video` loop=`true` name=`clip.mp4` poster=`Photo-1.png` src=`clip.mp4` start=`90` >}}",
+			[]File{{"clip.mp4", "bb"}, {"Photo-1.png", "aa"}}},
+		{"sheet becomes file", "{{< sheet " + attM + " rows=5 >}}",
+			"{{< life-embed kind=`file` name=`readme.md` src=`readme.md.txt` >}}", []File{{"readme.md.txt", "cc"}}},
+		{"shortcode missing attachment", "{{< audio " + attX + " >}}", "*(attachment not available)*", nil},
+		{"shortcode without id", "{{< pdf >}}", "*(attachment not available)*", nil},
+		{"unknown shortcode escaped", "{{< youtube abc >}}", "{{</* youtube abc */>}}", nil},
+		{"inline shortcode escaped", "a {{< b >}} c {{% d %}}", "a {{</* b */>}} c {{%/* d */%}}", nil},
+		{"fenced shortcode escaped", "```\n{{< audio " + attV + " >}}\n```", "```\n{{</* audio " + attV + " */>}}\n```", nil},
+		{"already escaped kept", "{{</* x */>}}", "{{</* x */>}}", nil},
+		{"fence closes", "~~~\ncode\n~~~\n[[" + idC + "]]", "~~~\ncode\n~~~\n[Sea](../../ideas/sea/)", nil},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			bf := &bundleFiles{lookup: testLookup()}
+			got := transformBody(c.in, page, bf.lookup, bf)
+			if got != c.want {
+				t.Errorf("body\n got: %q\nwant: %q", got, c.want)
+			}
+			if len(bf.files) != len(c.files) {
+				t.Fatalf("files %v, want %v", bf.files, c.files)
+			}
+			for i := range c.files {
+				if bf.files[i] != c.files[i] {
+					t.Errorf("file %d = %v, want %v", i, bf.files[i], c.files[i])
+				}
+			}
+		})
+	}
+}
+
+func TestRenderPage(t *testing.T) {
+	ts := func(s string) model.Timestamp { tt, _ := time.Parse(time.RFC3339, s); return model.Timestamp{Time: tt} }
+	cases := []struct {
+		name string
+		it   *model.Item
+		want string
+	}{
+		{"note with category", &model.Item{ID: idA, Type: model.TypeNote, Title: "Go: tips", Tags: []string{"dev/go"}, Pinned: true,
+			Meta: &model.NoteMeta{Category: "Software / Go", Source: "https://go.dev"}, Body: "Text",
+			Created: ts("2026-01-02T03:04:05Z"), Updated: ts("2026-02-03T04:05:06+01:00")},
+			`---
+title: 'Go: tips'
+date: "2026-01-02T03:04:05Z"
+lastmod: "2026-02-03T03:05:06Z"
+weight: 1
+tags:
+    - dev/go
+categories:
+    - Software / Go
+params:
+    category: Software / Go
+    life_id: 01JD8K2Q7XG4M9T3V5W8Y0ZB1A
+    life_type: note
+    source: https://go.dev
+---
+Text
+`},
+		{"untitled memo", &model.Item{ID: idA, Type: model.TypeMemo, Meta: &model.MemoMeta{}, Body: "# Buy milk\nsoon\n",
+			Created: ts("2026-01-02T03:04:05Z"), Updated: ts("2026-01-02T03:04:05Z")},
+			`---
+title: Buy milk
+date: "2026-01-02T03:04:05Z"
+lastmod: "2026-01-02T03:04:05Z"
+params:
+    life_id: 01JD8K2Q7XG4M9T3V5W8Y0ZB1A
+    life_type: memo
+---
+# Buy milk
+soon
+`},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			b, _, err := RenderPage(Page{Item: c.it, Section: "notes", Slug: "x"}, testLookup())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(b) != c.want {
+				t.Errorf("got:\n%s\nwant:\n%s", b, c.want)
+			}
+		})
+	}
+}
+
+func TestFileName(t *testing.T) {
+	for in, want := range map[string]string{
+		"a b.png": "a-b.png", "../../etc/passwd": "passwd", `C:\x\y.pdf`: "y.pdf", "été.txt": "ete.txt",
+		"...": "file", "index.html": "index.html.txt", "Notes.MD": "Notes.MD.txt",
+	} {
+		if got := fileName(in); got != want {
+			t.Errorf("fileName(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestSeconds(t *testing.T) {
+	for in, want := range map[string]int{"90": 90, "1:30": 90, "1:02:03": 3723, "": -1, "x": -1, "-1": -1} {
+		got, ok := seconds(in)
+		if !ok {
+			got = -1
+		}
+		if got != want {
+			t.Errorf("seconds(%q) = %d, want %d", in, got, want)
+		}
+	}
+}

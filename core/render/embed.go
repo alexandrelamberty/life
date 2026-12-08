@@ -252,3 +252,8 @@ func (embedRenderer) RegisterFuncs(reg renderer.NodeRendererFuncRegisterer) {
 		return ast.WalkSkipChildren, nil
 	})
 }
+
+// SplitArgs splits a shortcode's arguments as the parser does: on spaces
+// outside double quotes, with \" and \\ escapes inside. false: a quote is
+// not closed.
+func SplitArgs(s string) ([]string, bool) { return splitArgs(s) }

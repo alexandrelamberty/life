@@ -688,6 +688,15 @@ life-export-2026-11-23/
 - `manifest.json` has `"format": 2` (format 2 added attachments) and lists in `missing_files` the files the export could not include. Importers support all earlier formats. Import checks each attachment file's size and digest; a row whose file is missing or wrong is skipped and reported.
 - Round-trip guarantee (tested in CI): database → export → import into an empty database → export again gives identical files, apart from `exported_at` in `manifest.json`.
 
+### Website (Hugo)
+
+Items marked with the extra key `publish: true` (`life <type> publish <ref>`) can become a static website built by Hugo (`core/site`, decision 0042). Like an export, the site is a one-way projection.
+
+- A site is a folder: `site.toml` lists sections (`[[section]]` with `name`, `title`, `notebooks`, `include_archived`); `hugo.toml`, `themes/` and your own pages are Hugo's. Each notebook feeds at most one section, at `/<name>/`; marked items elsewhere are reported, not published.
+- `life site build <dir>` writes one page bundle per item (`content/<section>/<slug>/index.md` plus the attachments its body uses), then runs `hugo` into `public/`. Wikilinks to published items become relative links; other wikilinks become their label. Attachment links point at the copies; shortcodes become the site's `life-embed` shortcode; other shortcode syntax is escaped.
+- `.life-site/generated.json` records what the build wrote: the next build removes pages no longer published and never overwrites a file it did not write.
+- `life site theme <dir> <source>` installs a theme from a git URL, a `.zip`/`.tar.gz` (path or URL) or a folder. `life site serve <dir>` runs `hugo server` locally.
+
 ## 11. CLI specification (`life`)
 
 The CLI uses one grammar, `life <noun> <verb> [args] [flags]`, and works entirely against the local database. Sync happens around commands, never inside them.
@@ -746,6 +755,7 @@ The same verbs apply to `memo`, `note`, `project`, `idea` and `article`.
 | `life conflicts [list\|show\|resolve <ref>]` | Field conflicts recorded by merges, and conflict copies |
 | `life recover [list\|apply\|resume\|discard <id>]` | Leftover edit buffers; without a subcommand, asks per buffer on a terminal |
 | `life export <dir> [--git]` / `life import <dir> [--dry-run]` / `life import --markdown <dir> [--notebook n] [--dry-run]` | Section 10 |
+| `life <type> publish\|unpublish <ref>` / `life site init\|theme\|build\|serve <dir>` | Website, section 10 (decision 0042) |
 | `life login [<server-url>] [--code] [--name] [--print-token]` | Pairing flow; stores the device token in the OS keyring (or prints it for `LIFE_TOKEN`; decision 0017), then syncs |
 | `life logout` | Forget the server and token; local data and outbox stay |
 | `life config get\|path\|edit` | `set` is *later* (decision 0012) |

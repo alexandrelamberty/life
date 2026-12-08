@@ -74,6 +74,9 @@ What works today:
   `life attachment get|open|rm` uses them. Files sync through the server and are
   downloaded when first needed (or all of them, with `sync.attachments = "all"`);
   exports include them; `lifed check --blobs` verifies them.
+- `life <type> publish <ref>` marks items for a website; `life site
+  init|theme|build|serve` makes a Hugo site of them, one section per notebook,
+  with a theme from git, an archive or a folder (Hugo required).
 
 - `life-desktop` (build it from `app/wails`, see [docs/setup.md](docs/setup.md)) shows
   and edits the same database as `life`: today, items with properties and

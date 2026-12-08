@@ -1,0 +1,22 @@
+{{- /* Written by life site build: an attachment embedded in a page (decision 0042). Rebuilds replace this file. */ -}}
+{{- $src := .Get "src" -}}
+{{- with .Page.Resources.Get $src }}{{ $src = .RelPermalink }}{{ end -}}
+{{- $kind := .Get "kind" -}}
+{{- $name := .Get "name" | default (.Get "src") -}}
+<figure class="life-embed life-embed-{{ $kind }}">
+{{- if eq $kind "image" }}
+<img src="{{ $src }}" alt="{{ .Get "alt" | default $name }}" loading="lazy"{{ with .Get "width" }} style="width: {{ . | safeCSS }}; max-width: 100%"{{ end }}>
+{{- else if eq $kind "audio" }}
+<audio controls preload="metadata" src="{{ $src }}{{ with .Get "start" }}#t={{ . }}{{ end }}"{{ if .Get "loop" }} loop{{ end }}><a href="{{ $src }}">{{ $name }}</a></audio>
+{{- else if eq $kind "video" }}
+{{- $poster := "" }}{{ with .Get "poster" }}{{ $poster = . }}{{ with $.Page.Resources.Get . }}{{ $poster = .RelPermalink }}{{ end }}{{ end }}
+<video controls preload="metadata" src="{{ $src }}{{ with .Get "start" }}#t={{ . }}{{ end }}"{{ with $poster }} poster="{{ . }}"{{ end }}{{ if .Get "loop" }} loop{{ end }}{{ if .Get "muted" }} muted{{ end }} style="max-width: 100%{{ with .Get "width" }}; width: {{ . | safeCSS }}{{ end }}"><a href="{{ $src }}">{{ $name }}</a></video>
+{{- else if eq $kind "pdf" }}
+<object data="{{ $src }}{{ with .Get "page" }}#page={{ . }}{{ end }}" type="application/pdf" style="width: 100%; height: {{ .Get "height" | default "80vh" | safeCSS }}"><a href="{{ $src }}">{{ $name }}</a></object>
+{{- else }}
+<a href="{{ $src }}" download>{{ $name }}</a>
+{{- end }}
+{{- with .Get "caption" }}
+<figcaption>{{ . }}</figcaption>
+{{- end }}
+</figure>

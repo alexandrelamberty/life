@@ -102,3 +102,14 @@ func backticks(s string, i int) int {
 	}
 	return n
 }
+
+// FenceMarker returns the run of ``` or ~~~ that opens or closes a fenced
+// code block on line, "" if none. Callers that walk a body line by line use
+// it to skip code, as WikiLinks does.
+func FenceMarker(line string) string { return fenceMarker(line) }
+
+// ClosesFence reports whether line closes the block opened by fence.
+func ClosesFence(fence, line string) bool {
+	f := fenceMarker(line)
+	return f != "" && strings.HasPrefix(f, fence) && strings.TrimSpace(strings.TrimLeft(strings.TrimSpace(line), f[:1])) == ""
+}

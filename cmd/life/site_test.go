@@ -1,0 +1,72 @@
+package main
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestSiteCLI(t *testing.T) {
+	c := newCLI(t)
+	c.ok("collections", "new", "garden", "--kind", "notebook")
+	n := id(c.ok("note", "new", "Hello world", "--collection", "garden", "--no-edit"))
+	id(c.ok("note", "new", "Not published", "--collection", "garden", "--no-edit"))
+	m := id(c.ok("memo", "Inbox memo"))
+
+	c.ok("note", "publish", n)
+	if _, errOut, _ := c.runIn("", "note", "publish", n); !strings.Contains(errOut, "already published") {
+		t.Errorf("second publish: %s", errOut)
+	}
+	if out := c.ok("note", "show", n); !strings.Contains(out, "publish: true") {
+		t.Errorf("show:\n%s", out)
+	}
+	c.ok("memo", "publish", m)
+
+	dir := filepath.Join(c.home, "site")
+	c.fails(exitError, "site", "build", dir) // no site yet
+	c.fails(exitNotFound, "site", "init", dir, "--notebook", "nope")
+	c.ok("site", "init", dir, "--title", "Garden", "--notebook", "garden")
+	c.fails(exitError, "site", "init", dir)
+	c.fails(exitUsage, "site", "theme", dir) // no theme yet
+
+	var res struct {
+		Pages []struct {
+			ID, URL string
+		} `json:"pages"`
+		Elsewhere []string `json:"elsewhere"`
+	}
+	if err := json.Unmarshal([]byte(c.ok("site", "build", dir, "--dry-run", "--format", "json")), &res); err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Pages) != 1 || res.Pages[0].ID != n || res.Pages[0].URL != "/garden/hello-world/" {
+		t.Errorf("pages %+v", res.Pages)
+	}
+	if len(res.Elsewhere) != 1 || res.Elsewhere[0] != m {
+		t.Errorf("elsewhere %v", res.Elsewhere)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "content", "garden", "hello-world")); err == nil {
+		t.Error("dry run wrote content")
+	}
+
+	_, errOut, code := c.runIn("", "site", "build", dir, "--no-hugo")
+	if code != exitOK || !strings.Contains(errOut, "1 pages") || !strings.Contains(errOut, "Inbox memo") {
+		t.Fatalf("build: %d %s", code, errOut)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "content", "garden", "hello-world", "index.md")); err != nil {
+		t.Fatal(err)
+	}
+
+	c.ok("note", "unpublish", n)
+	if out := c.ok("note", "show", n); strings.Contains(out, "publish:") {
+		t.Errorf("unpublish kept the key:\n%s", out)
+	}
+	c.ok("site", "build", dir, "--no-hugo")
+	if _, err := os.Stat(filepath.Join(dir, "content", "garden", "hello-world")); !os.IsNotExist(err) {
+		t.Errorf("unpublished page still there: %v", err)
+	}
+
+	os.WriteFile(filepath.Join(dir, "site.toml"), []byte("[[section]]\nname = 'Bad Name'\nnotebooks = ['garden']\n"), 0o644)
+	c.fails(exitInvalid, "site", "build", dir)
+}

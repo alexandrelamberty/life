@@ -10,6 +10,8 @@ devices through `lifed`, which also serves CalDAV and CardDAV). Sections marked
 - Go 1.26 or newer. The `go` command downloads a newer toolchain automatically if
   yours is older, unless `GOTOOLCHAIN=local` is set.
 - No C compiler is needed to build: SQLite is pure Go (`modernc.org/sqlite`).
+- Optional: [Hugo](https://gohugo.io/installation/) (extended edition) for
+  `life site`, and `git` to install themes from a git URL.
 
 Release binaries are built for linux/amd64, linux/arm64, darwin/arm64 and
 windows/amd64. Other platforms that Go supports should work but are not tested.
@@ -948,6 +950,64 @@ category and anything to look at; the summary goes to stderr. The exit code is
 
 All your devices and the server need a build with categories (decision 0041)
 before notes with one sync: an older build cannot read them.
+
+#### Website (Hugo)
+
+`life site` builds a static website from the items you mark as published. It
+needs [Hugo](https://gohugo.io/installation/) (`sudo apt install hugo` on
+Debian; most themes want the *extended* edition, which Debian ships).
+
+```sh
+life note publish "Bonsai watering"           # mark items (unpublish takes them off)
+life idea publish read-later
+life site init ~/sites/garden --title Garden --notebook garden
+# created site in ~/sites/garden with 1 sections
+life site theme ~/sites/garden https://github.com/theNewDynamic/gohugo-theme-ananke/archive/refs/tags/v2.11.2.tar.gz
+# installed theme "gohugo-theme-ananke" in ~/sites/garden/themes/gohugo-theme-ananke
+life site build ~/sites/garden --dry-run      # the pages, nothing written
+# /garden/bonsai-watering/                  note     Bonsai watering
+# 1 pages; 0 files of earlier builds would be removed
+# note: 1 published items are in notebooks no section names, so they are not on the site:
+#   01M9A17120E9FW07NHN08FHQNT  idea     Self-hosted read-later
+life site build ~/sites/garden                # content/ and then hugo → ~/sites/garden/public/
+life site serve ~/sites/garden                # preview on http://localhost:1313/ (Ctrl-C stops)
+```
+
+- **What goes on the site.** An item is published when its frontmatter has
+  `publish: true`: `life <type> publish <ref>` adds it, `unpublish` removes it,
+  and `life <type> set <ref> publish=true` or the editor work too. The mark
+  syncs like any other field. A marked item appears only if its notebook feeds
+  a section in `site.toml` (`--notebook` at `init` adds one per notebook; see
+  [configuration](configuration.md#website-sitetoml)); every build lists the
+  marked items that are left out. Archived items are left out unless the
+  section sets `include_archived = true`.
+- **Pages.** Each item becomes `content/<section>/<slug>/index.md`, with the
+  attachments its text uses next to it. The slug comes from the title (set the
+  field `slug` to choose it). Links to other published items become links to
+  their pages; a link to an item that is not published shows only its label,
+  never the item's title. Images, files and shortcodes (`{{< video … >}}`)
+  work on the site: image, audio, video and PDF are shown, sheets, text and 3D
+  models are download links for now.
+- **Your files are safe.** The build records what it writes in
+  `.life-site/generated.json`. It removes pages you unpublished, and never
+  overwrites a file it did not write: a page that would stops the build with an
+  error and nothing changes. Add your own pages (`content/about.md`) and edit
+  `hugo.toml` freely; your `content/<section>/_index.md` replaces the generated
+  one.
+- **Themes.** `life site theme <dir> <source>` installs or replaces the theme
+  from a git URL (cloned), a `.zip`/`.tar.gz`/`.tgz` (path or URL) or a folder,
+  and sets `theme` in `hugo.toml`. Without `<source>` it installs the last one
+  again (to update). If the theme says it needs a newer Hugo than yours, or the
+  extended edition, `life` warns at install and at each build: the newest
+  Ananke needs Hugo 0.160, so use an older release of the theme or a newer Hugo.
+  Themes that work only as Hugo modules are not supported.
+- **Publishing.** `public/` is a static site: copy it anywhere (`--dest <dir>`
+  writes it elsewhere). Set `baseURL` in `hugo.toml` to the address it will be
+  served from. `build --no-hugo` writes `content/` only; run it while `life
+  site serve` runs to see changed items.
+
+The exit code is 1 when Hugo fails (its messages are shown), 5 when `site.toml`
+is invalid, 3 when `--notebook` names no notebook.
 
 #### Checks and settings
 

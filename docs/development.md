@@ -8,6 +8,7 @@ the day-to-day mechanics.
 - Go 1.26 or newer.
 - A C compiler (gcc or clang) for `go test -race`. The code itself never uses cgo.
 - Optional: [Task](https://taskfile.dev) for the shortcuts in `Taskfile.yml`.
+- Optional: Hugo (extended), for `TestHugoBuild` in `core/site`.
 - For the desktop app only: Node.js 20 or newer with npm, the `wails3` CLI
   (`go install github.com/wailsapp/wails/v3/cmd/wails3@v3.0.0`), and on Linux the
   GTK 4 and WebKitGTK 6 development packages (`wails3 doctor` lists what is missing).
@@ -55,6 +56,8 @@ core/            shared library for every client and the server (no HTTP, no UI)
   editflow/      edit buffers, running the editor, recover, for items and DAV objects;
                  in-app drafts (inapp.go) and buffer owners (decisions 0011, 0026, 0031)
   search/        query syntax and FTS5 search
+  site/          Hugo website from published items: site.toml, page bundles, body
+                 rewriting, theme install, running hugo (decision 0042)
   render/        Markdown → sanitised HTML for the apps: wikilinks, attachment URLs,
                  shortcode placeholders (embed.go, decision 0037), highlighting, the
                  sanitiser policy
@@ -240,6 +243,8 @@ To inspect a database, use any SQLite shell, for example
   [desktop-checklist.md](desktop-checklist.md); on Android (the lifecycle, the
   background job, gestures, the file picker, the week offline) in
   [android-checklist.md](android-checklist.md).
+- `core/site` builds a real Hugo site in `TestHugoBuild` (a minimal theme made by
+  the test) when `hugo` is on `PATH`, and skips it otherwise; install Hugo to run it.
 - Golden files: `core/doc/testdata/*.md` hold the expected Life Markdown. After an
   intended rendering change, rewrite them with `go test ./core/doc -update` and
   review the diff.

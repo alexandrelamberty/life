@@ -42,7 +42,8 @@ func (e *env) itemCommand(t model.ItemType) *cobra.Command {
 		}
 	}
 	cmd.AddCommand(e.newCmd(t), e.listCmd(t), e.showCmd(t), e.editCmd(t), e.setCmd(t), e.rmCmd(t),
-		e.archiveCmd(t, true), e.archiveCmd(t, false), e.convertCmd(t), e.attachCmd(t), e.attachmentsCmd(t))
+		e.archiveCmd(t, true), e.archiveCmd(t, false), e.convertCmd(t), e.attachCmd(t), e.attachmentsCmd(t),
+		e.publishCmd(t, true), e.publishCmd(t, false))
 	switch t {
 	case model.TypeNote:
 		cmd.AddCommand(e.categoriesCmd())

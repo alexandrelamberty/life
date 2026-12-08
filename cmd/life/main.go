@@ -214,7 +214,8 @@ func (e *env) newRoot() *cobra.Command {
 	root.AddCommand(e.calCommand(), e.taskCommand(), e.journalCommand(), e.contactCommand())
 	root.AddCommand(e.searchCommand(), e.linksCommand(), e.tagsCommand(), e.collectionsCommand(),
 		e.recoverCommand(), e.exportCommand(), e.importCommand(), e.doctorCommand(), e.configCommand(),
-		e.loginCommand(), e.logoutCommand(), e.syncCommand(), e.conflictsCommand(), e.attachmentCommand())
+		e.loginCommand(), e.logoutCommand(), e.syncCommand(), e.conflictsCommand(), e.attachmentCommand(),
+		e.siteCommand())
 	return root
 }
 
