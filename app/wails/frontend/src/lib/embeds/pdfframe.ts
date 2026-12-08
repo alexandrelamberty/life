@@ -5,6 +5,11 @@
 // reach nothing. The frame cannot load files from the app either, so the
 // parent posts it pdf.js, its worker and the PDF's bytes; the frame imports
 // them from blob URLs it makes itself.
+//
+// Android's WebView refuses to start a worker in this frame ("Refused to
+// cross-origin redirects of the top-level worker script"). The frame waits
+// for the worker's first message; when the worker fails instead, it imports
+// the worker's code itself and pdf.js parses in the frame, still sandboxed.
 
 /** maxPages is how many pages the frame draws. */
 export const maxPages = 200
@@ -26,7 +31,21 @@ addEventListener('message', async (ev) => {
   try {
     const url = (src) => URL.createObjectURL(new Blob([src], { type: 'text/javascript' }))
     const pdfjs = await import(url(lib))
-    pdfjs.GlobalWorkerOptions.workerPort = new Worker(url(worker), { type: 'module' })
+    const workerURL = url(worker)
+    const port = await new Promise((resolve) => {
+      let w
+      try {
+        w = new Worker(workerURL, { type: 'module' })
+      } catch {
+        return resolve(null)
+      }
+      const fail = () => (w.terminate(), resolve(null))
+      const timer = setTimeout(fail, 5000)
+      w.addEventListener('message', () => (clearTimeout(timer), resolve(w)), { once: true }) // pdf.js's "ready"
+      w.addEventListener('error', () => (clearTimeout(timer), fail()), { once: true })
+    })
+    if (port) pdfjs.GlobalWorkerOptions.workerPort = port
+    else await import(workerURL) // sets globalThis.pdfjsWorker: pdf.js then runs here, without a worker
     const doc = await pdfjs.getDocument({ data, isEvalSupported: false }).promise
     s.remove()
     const n = Math.min(doc.numPages, ${maxPages})

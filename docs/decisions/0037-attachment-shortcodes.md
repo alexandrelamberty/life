@@ -65,7 +65,10 @@ It runs in an iframe with `sandbox="allow-scripts"` and no
 `allow-same-origin`: an opaque origin with no access to the app's bindings or
 storage. The frame cannot fetch from the app, so the parent posts it pdf.js,
 its worker and the PDF's bytes; the frame imports them from blob URLs it
-creates. `isEvalSupported` is off.
+creates. `isEvalSupported` is off. Android's WebView refuses to start a
+worker in that frame, so the frame waits for the worker's first message and,
+when the worker fails instead, imports its code and lets pdf.js parse in the
+frame itself: slower on long files, but still inside the sandbox.
 
 ### Serving and references
 
