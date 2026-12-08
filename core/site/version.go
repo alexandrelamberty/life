@@ -20,21 +20,30 @@ type Requirement struct {
 	Extended   bool
 }
 
-// ThemeRequirement reads the theme's stated needs: min_version in
-// theme.toml, or [module.hugoVersion] in its hugo.toml / config.toml /
-// config/_default/module.toml. Unreadable files state nothing.
+// ThemeRequirement reads the theme's stated needs: min_version or
+// [module.hugoVersion] in theme.toml, or [module.hugoVersion] in its
+// hugo.toml / config.toml / config/_default/module.toml; the highest
+// minimum wins. Unreadable files state nothing.
 func ThemeRequirement(dir, theme string) Requirement {
 	root := filepath.Join(dir, "themes", theme)
 	var r Requirement
-	var tt struct {
-		MinVersion string `toml:"min_version"`
-	}
-	if b, err := os.ReadFile(filepath.Join(root, "theme.toml")); err == nil && toml.Unmarshal(b, &tt) == nil {
-		r.MinVersion = tt.MinVersion
-	}
 	type hv struct {
 		Min      string `toml:"min"`
 		Extended bool   `toml:"extended"`
+	}
+	// theme.toml: min_version, and themes.gohugo.io's [module.hugoVersion].
+	var tt struct {
+		MinVersion string `toml:"min_version"`
+		Module     struct {
+			HugoVersion hv `toml:"hugoVersion"`
+		} `toml:"module"`
+	}
+	if b, err := os.ReadFile(filepath.Join(root, "theme.toml")); err == nil && toml.Unmarshal(b, &tt) == nil {
+		r.MinVersion = tt.MinVersion
+		if v := tt.Module.HugoVersion; v.Min != "" && newer(v.Min, r.MinVersion) {
+			r.MinVersion = v.Min
+		}
+		r.Extended = tt.Module.HugoVersion.Extended
 	}
 	read := func(p string, inModule bool) {
 		b, err := os.ReadFile(p)
@@ -74,8 +83,10 @@ func ThemeRequirement(dir, theme string) Requirement {
 
 var hugoVersionRE = regexp.MustCompile(`v(\d+\.\d+(?:\.\d+)?)(\S*)`)
 
-// HugoVersion runs hugo version: "0.131.0" and whether it is the extended
-// edition.
+// HugoVersion runs hugo version: "0.131.0", and extended when the output
+// says "+extended". Older Hugo printed the edition; recent builds
+// print the same line for every edition, so false means "not said", not
+// "standard".
 func HugoVersion(ctx context.Context, c *Config) (version string, extended bool, err error) {
 	bin, err := HugoBinary(c)
 	if err != nil {
@@ -96,19 +107,19 @@ func HugoVersion(ctx context.Context, c *Config) (version string, extended bool,
 // it fits or nothing can be told, else a sentence to show.
 func CheckTheme(ctx context.Context, c *Config, dir, theme string) string {
 	r := ThemeRequirement(dir, theme)
-	if r.MinVersion == "" && !r.Extended {
+	if r.MinVersion == "" {
 		return ""
 	}
-	v, ext, err := HugoVersion(ctx, c)
+	v, _, err := HugoVersion(ctx, c)
 	if err != nil {
 		return ""
 	}
 	switch {
 	case r.MinVersion != "" && newer(r.MinVersion, v):
-		return fmt.Sprintf("theme %q needs Hugo %s or newer; this hugo is %s: install a newer Hugo or an older release of the theme", theme, r.MinVersion, v)
-	case r.Extended && !ext:
-		return fmt.Sprintf("theme %q needs the extended edition of Hugo; this hugo %s is not extended", theme, v)
+		return fmt.Sprintf("theme %q needs Hugo %s or newer; this hugo is %s: install a newer Hugo (https://gohugo.io/installation/) or an older release of the theme", theme, r.MinVersion, v)
 	}
+	// The extended edition cannot be checked: recent hugo does not say
+	// which edition it is. A missing feature shows in hugo's own error.
 	return ""
 }
 
@@ -144,4 +155,16 @@ func CurrentTheme(dir string) string {
 		return string(m[1])
 	}
 	return ""
+}
+
+// ExplainFailure adds the theme check to an error of hugo, which buries the
+// likely cause (a theme for a newer Hugo) under template errors.
+func ExplainFailure(ctx context.Context, c *Config, dir string, err error) error {
+	if err == nil {
+		return nil
+	}
+	if w := CheckTheme(ctx, c, dir, CurrentTheme(dir)); w != "" {
+		return fmt.Errorf("%w\nlikely cause: %s", err, w)
+	}
+	return err
 }

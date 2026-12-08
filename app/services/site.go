@@ -361,7 +361,7 @@ func (s *SiteService) Build() (*SiteBuild, error) {
 	err = site.Hugo(ctx, c, dir, &log, "--destination", out.Public, "--cleanDestinationDir", "--logLevel", "warn")
 	out.Output = tail(log.String(), 8000)
 	if err != nil {
-		return nil, fmt.Errorf("%w\n%s", err, out.Output)
+		return nil, fmt.Errorf("%w\n%s", site.ExplainFailure(ctx, c, dir, err), out.Output)
 	}
 	return out, nil
 }
@@ -436,7 +436,7 @@ func (s *SiteService) Serve(port int) (string, error) {
 		if err == nil {
 			err = errors.New("hugo server stopped")
 		}
-		return "", fmt.Errorf("%w\n%s", err, tail(w.String(), 4000))
+		return "", fmt.Errorf("%w\n%s", site.ExplainFailure(context.Background(), c, dir, err), tail(w.String(), 4000))
 	case <-time.After(2 * time.Minute):
 		cancel()
 		<-done

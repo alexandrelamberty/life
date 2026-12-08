@@ -175,7 +175,7 @@ func (e *env) siteBuildCmd() *cobra.Command {
 				return err
 			}
 			if err := site.Hugo(ctx, c, dir, e.stderr, "--destination", abs, "--cleanDestinationDir", "--logLevel", "warn"); err != nil {
-				return err
+				return site.ExplainFailure(ctx, c, dir, err)
 			}
 			if e.format == "json" {
 				return writeJSON(e.stdout, buildJSON(res))
@@ -210,7 +210,7 @@ terminal to show item changes.`,
 			e.reportBuild(res, false)
 			// The server keeps running: no sync after it.
 			e.synced = true
-			return site.Hugo(ctx, c, args[0], e.stderr, "server", "--bind", bind, "--port", strconv.Itoa(port))
+			return site.ExplainFailure(ctx, c, args[0], site.Hugo(ctx, c, args[0], e.stderr, "server", "--bind", bind, "--port", strconv.Itoa(port)))
 		},
 	}
 	cmd.Flags().IntVar(&port, "port", 1313, "port to serve on")

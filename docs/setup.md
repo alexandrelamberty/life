@@ -954,8 +954,15 @@ before notes with one sync: an older build cannot read them.
 #### Website (Hugo)
 
 `life site` builds a static website from the items you mark as published. It
-needs [Hugo](https://gohugo.io/installation/) (`sudo apt install hugo` on
-Debian; most themes want the *extended* edition, which Debian ships).
+needs [Hugo](https://gohugo.io/installation/), extended edition. Use a recent
+release: most themes on [themes.gohugo.io](https://themes.gohugo.io) need Hugo
+0.146 or newer, and Debian 13's `apt install hugo` gives 0.131. Download
+`hugo_extended_<version>_linux-amd64.tar.gz` from the
+[releases](https://github.com/gohugoio/hugo/releases), check it against the
+release's `checksums.txt`, and put `hugo` in a folder on your `PATH` before
+`/usr/bin` (`~/.local/bin`). An app started from the desktop menu may not have
+that folder on its `PATH`: then set `hugo = "/home/<you>/.local/bin/hugo"` in
+the site's `site.toml`.
 
 ```sh
 life note publish "Bonsai watering"           # mark items (unpublish takes them off)
@@ -1000,9 +1007,17 @@ life site serve ~/sites/garden                # preview on http://localhost:1313
 - **Themes.** `life site theme <dir> <source>` installs or replaces the theme
   from a git URL (cloned), a `.zip`/`.tar.gz`/`.tgz` (path or URL) or a folder,
   and sets `theme` in `hugo.toml`. Without `<source>` it installs the last one
-  again (to update). If the theme says it needs a newer Hugo than yours, or the
-  extended edition, `life` warns at install and at each build: the newest
-  Ananke needs Hugo 0.160, so use an older release of the theme or a newer Hugo.
+  again (to update). If the theme says it needs a newer Hugo than yours
+  (`min_version` or `[module.hugoVersion]` in its `theme.toml` or config),
+  `life` warns at install and at each build, and a failed build ends with that
+  as its likely cause. Some old themes fail on any recent Hugo (they use
+  template fields Hugo has removed, such as `.Dir`) without saying so: pick a
+  maintained theme. Many themes also need programs besides Hugo to build their
+  CSS: [Dart Sass](https://gohugo.io/functions/css/sass/) for SCSS ("Dart Sass
+  not found"), or PostCSS or Tailwind CSS installed with `npm install` in the
+  site folder ("PostCSS not found", "tailwindcss is not whitelisted"); the
+  theme's README says which. Themes that load their parts as Hugo Modules
+  ("partial … not found") are not supported.
   Themes that work only as Hugo modules are not supported.
 - **Publishing.** `public/` is a static site: copy it anywhere (`--dest <dir>`
   writes it elsewhere). Set `baseURL` in `hugo.toml` to the address it will be

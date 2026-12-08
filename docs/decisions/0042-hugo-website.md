@@ -90,10 +90,13 @@ new theme replaces the old one only once it is complete. The name comes from
 the source (`…/repo/archive/v1.tar.gz` gives `repo`). Life does not support
 themes that are Hugo modules only.
 
-A theme's stated minimum Hugo version (`min_version` in `theme.toml`, or
-`[module.hugoVersion]`) and need for the extended edition are compared with
-the `hugo` found, and a mismatch is a warning at install and at each build:
-the current Ananke needs Hugo 0.160, Debian 13 ships 0.131.
+A theme's stated minimum Hugo version (`min_version` or `[module.hugoVersion]`
+in `theme.toml`, or `[module.hugoVersion]` in its config; the highest wins) is
+compared with the `hugo` found. A mismatch is a warning at install and at each
+build, and a failed build ends with it as the likely cause, since hugo's own
+error is a template error that hides it. Most themes on themes.gohugo.io need
+Hugo 0.146 or newer; Debian 13 ships 0.131. The need for the extended edition
+is not checked: recent hugo prints the same version line for every edition.
 
 ### Hugo stays an external program
 

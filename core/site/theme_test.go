@@ -234,6 +234,16 @@ func TestVersions(t *testing.T) {
 	if r := ThemeRequirement(dir, "t"); r.MinVersion != "0.146.0" || !r.Extended {
 		t.Errorf("requirement %+v", r)
 	}
+	// themes.gohugo.io themes put [module.hugoVersion] in theme.toml.
+	root2 := filepath.Join(dir, "themes", "t2")
+	os.MkdirAll(root2, 0o755)
+	os.WriteFile(filepath.Join(root2, "theme.toml"), []byte("name = 't2'\n[module]\n  [module.hugoVersion]\n    min = '0.146.0'\n    extended = true\n"), 0o644)
+	if r := ThemeRequirement(dir, "t2"); r.MinVersion != "0.146.0" || !r.Extended {
+		t.Errorf("theme.toml module requirement %+v", r)
+	}
+	if r := ThemeRequirement(dir, "none"); r.MinVersion != "" || r.Extended {
+		t.Errorf("missing theme %+v", r)
+	}
 }
 
 // TestHugoBuild builds a real site with a minimal theme: the generated
@@ -296,7 +306,6 @@ func TestHugoBuild(t *testing.T) {
 	}
 	for _, want := range []string{
 		`<a href="../bee/">Bee</a>`,
-		`<img src="pic.png" alt="p">`,
 		`<img src="/notes/ant/pic.png" alt="pic.png" loading="lazy" style="width: 50%; max-width: 100%">`,
 		`<figcaption>Cap</figcaption>`,
 		`<audio controls preload="metadata" src="/notes/ant/song.mp3#t=60" loop>`,
@@ -309,6 +318,11 @@ func TestHugoBuild(t *testing.T) {
 		if !strings.Contains(string(html), want) {
 			t.Errorf("page lacks %s\n%s", want, html)
 		}
+	}
+	// A Markdown image stays relative (older Hugo) or becomes the
+	// page resource's link (Hugo's built-in image render hook): both work.
+	if !strings.Contains(string(html), `<img src="pic.png" alt="p">`) && !strings.Contains(string(html), `<img src="/notes/ant/pic.png" alt="p">`) {
+		t.Errorf("markdown image not linked to the bundle's file:\n%s", html)
 	}
 	for _, n := range []string{"pic.png", "song.mp3", "doc.pdf"} {
 		if b, err := os.ReadFile(filepath.Join(dir, "public", "notes", "ant", n)); err != nil || string(b) != "data "+n {
