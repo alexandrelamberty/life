@@ -88,6 +88,8 @@ type App struct {
 	Collections *CollectionService
 	// Run runs code blocks (decision 0039), on the desktop.
 	Run *RunService
+	// Import imports folders of Markdown notes (decision 0041), on the desktop.
+	Import *ImportService
 
 	mu      gosync.Mutex
 	cancel  context.CancelFunc
@@ -145,6 +147,7 @@ func New(ctx context.Context, o Options) (*App, error) {
 	a.Settings = &SettingsService{a: a}
 	a.Collections = &CollectionService{a: a}
 	a.Run = newRunService(a)
+	a.Import = &ImportService{a: a}
 	return a, nil
 }
 

@@ -62,6 +62,8 @@ core/            shared library for every client and the server (no HTTP, no UI)
   blobs/         content-addressed file store for attachments (blobs/ab/cd/<sha256>), used
                  by clients and the server (decision 0032)
   exportfmt/     export archive, import, git commit of an export
+  mdimport/      a folder of plain Markdown files as notes: frontmatter (lenient when not
+                 YAML), categories from folders, attachments, links, git dates (decision 0041)
   merge/         pure 3-way merge: fields, sets, diff3, delete versus edit, conflict copies,
                  iCalendar/vCard property merge (dav.go)
   ical/          iCalendar/vCard parsing and checks, time zones, recurrence expansion,

@@ -55,6 +55,13 @@ export function Backlinks(ref: string): $CancellablePromise<$models.LinkedObject
 }
 
 /**
+ * Categories lists the categories of notes (decision 0041).
+ */
+export function Categories(): $CancellablePromise<$models.Category[] | null> {
+    return $Call.ByID(2615506182);
+}
+
+/**
  * Complete suggests items whose title contains text, for `[[` completion.
  */
 export function Complete(text: string, limit: number): $CancellablePromise<$models.ItemSummary[] | null> {

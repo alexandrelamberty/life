@@ -2,12 +2,14 @@
   // Settings, one kind per page, chosen in the left column (#/settings/<section>).
   import Cloud from '@lucide/svelte/icons/cloud'
   import FileCog from '@lucide/svelte/icons/file-cog'
+  import FileInput from '@lucide/svelte/icons/file-input'
   import Info from '@lucide/svelte/icons/info'
   import Library from '@lucide/svelte/icons/library'
   import Palette from '@lucide/svelte/icons/palette'
   import Collections from './Collections.svelte'
   import ConfigForm from '../components/ConfigForm.svelte'
   import AboutPage from '../components/AboutPage.svelte'
+  import ImportPage from '../components/ImportPage.svelte'
   import { SettingsService, SyncService, message } from '../lib/api'
   import { href } from '../lib/route'
   import { app, attempt } from '../lib/state.svelte'
@@ -16,13 +18,17 @@
 
   let { section = '' }: { section?: string } = $props()
 
-  const sections = [
-    { id: 'sync', label: 'Sync', icon: Cloud },
-    { id: 'appearance', label: 'Appearance', icon: Palette },
-    { id: 'collections', label: 'Collections', icon: Library },
-    { id: 'config', label: 'Configuration', icon: FileCog },
-    { id: 'about', label: 'About', icon: Info },
-  ]
+  // Import only where the app can read a folder (desktop).
+  let sections = $derived(
+    [
+      { id: 'sync', label: 'Sync', icon: Cloud },
+      { id: 'appearance', label: 'Appearance', icon: Palette },
+      { id: 'collections', label: 'Collections', icon: Library },
+      { id: 'import', label: 'Import', icon: FileInput, show: !!app.settings?.platform?.import_folder },
+      { id: 'config', label: 'Configuration', icon: FileCog },
+      { id: 'about', label: 'About', icon: Info },
+    ].filter((x) => x.show !== false),
+  )
   let current = $derived(sections.some((x) => x.id === section) ? section : 'sync')
   let st = $derived(app.status)
 
@@ -145,6 +151,9 @@
       {:else if current === 'config'}
         <h2>Configuration</h2>
         <ConfigForm {s} />
+      {:else if current === 'import'}
+        <h2>Import</h2>
+        <ImportPage />
       {:else if current === 'about'}
         <h2>About</h2>
         <AboutPage />

@@ -236,6 +236,10 @@ func TestItemsFilter(t *testing.T) {
 	devNote := mk(model.TypeNote, "Zebra", 2, "dev")
 	archived := mk(model.TypeNote, "Old", 3, "dev")
 	archived.Archived = true
+	goNote.Meta = &model.NoteMeta{Category: "Software / Go"}
+	devNote.Meta = &model.NoteMeta{Category: "software"}
+	archived.Meta = &model.NoteMeta{Category: "Linux"}
+	goNote.Extra = map[string]any{"imported_from": "dev/go/README.md"}
 	idea := mk(model.TypeIdea, "Idea", 4)
 	idea.Meta = &model.IdeaMeta{Status: model.IdeaGrowing}
 	art := mk(model.TypeArticle, "Read me", 5)
@@ -270,6 +274,9 @@ func TestItemsFilter(t *testing.T) {
 		{"id prefix lower case", ItemFilter{IDPrefix: strings.ToLower(uniquePrefix(goNote.ID,
 			[]string{goNote.ID, devNote.ID, archived.ID, idea.ID, art.ID, memo.ID}))}, []*model.Item{goNote}},
 		{"sort title, limit", ItemFilter{Sort: "title", Limit: 2}, []*model.Item{memo, goNote}},
+		{"category and its levels, case ignored", ItemFilter{Category: "SOFTWARE"}, []*model.Item{goNote, devNote}},
+		{"lower level", ItemFilter{Category: "software/go"}, []*model.Item{goNote}},
+		{"a prefix is not a level", ItemFilter{Category: "soft"}, nil},
 	}
 	for _, c := range cases {
 		got, err := db.Items(ctx, c.f)
@@ -289,6 +296,20 @@ func TestItemsFilter(t *testing.T) {
 	}
 	if want := []TagCount{{"dev", 2}, {"dev/go", 1}}; !reflect.DeepEqual(tags, want) {
 		t.Errorf("tags = %v, want %v", tags, want)
+	}
+	cats, err := db.Categories(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []CategoryCount{{"Linux", 1}, {"software", 1}, {"Software / Go", 1}}; !reflect.DeepEqual(cats, want) {
+		t.Errorf("categories = %v, want %v", cats, want)
+	}
+	byExtra, err := db.ItemsByExtra(ctx, "imported_from")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := map[string]string{"dev/go/README.md": goNote.ID}; !reflect.DeepEqual(byExtra, want) {
+		t.Errorf("by extra = %v", byExtra)
 	}
 }
 

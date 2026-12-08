@@ -7,6 +7,7 @@
   import { choices, setExpr, splitFields, tagList } from '../lib/fields'
   import { itemTypes } from '../lib/route'
   import { app, attempt } from '../lib/state.svelte'
+  import SuggestInput from './SuggestInput.svelte'
 
   let {
     item,
@@ -17,11 +18,15 @@
   let fields = $derived(splitFields(item.fields ?? []))
 
   let notebooks: Collection[] = $state([])
+  let categories: string[] = $state([])
   let newTag = $state('')
 
   $effect(() => {
     void app.version
     if (placement === 'top') ItemService.Notebooks().then((n) => (notebooks = n ?? []))
+    // Suggestions for a note's category: the ones other notes use.
+    if (placement === 'side' && item.type === 'note')
+      ItemService.Categories().then((c) => (categories = (c ?? []).map((x) => x.name)))
   })
 
   async function set(...exprs: string[]) {
@@ -45,7 +50,15 @@
 
 {#snippet field(f: { name: string; value: string; kind: string })}
   {@const opts = choices(item.type, f.name)}
-  {#if opts}
+  {#if f.name === 'category'}
+    <SuggestInput
+      value={f.value}
+      options={categories}
+      label="category"
+      placeholder="Software / Go"
+      onchange={(v) => set(setExpr('category', v))}
+    />
+  {:else if opts}
     <select value={f.value} onchange={(e) => set(setExpr(f.name, e.currentTarget.value))} aria-label={f.name}>
       {#if !f.value}<option value="">—</option>{/if}
       {#each opts as o (o)}<option value={o}>{o}</option>{/each}

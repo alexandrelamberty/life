@@ -52,8 +52,9 @@ type ItemSummary struct {
 	Tags     []string `json:"tags"`
 	Pinned   bool     `json:"pinned"`
 	Archived bool     `json:"archived"`
-	Status   string   `json:"status,omitempty"` // idea/project status, article read_status
-	Due      string   `json:"due,omitempty"`    // memo/project due date
+	Status   string   `json:"status,omitempty"`   // idea/project status, article read_status
+	Due      string   `json:"due,omitempty"`      // memo/project due date
+	Category string   `json:"category,omitempty"` // note category (decision 0041)
 	Updated  string   `json:"updated"`
 	Excerpt  string   `json:"excerpt"`
 }
@@ -63,6 +64,7 @@ type ItemFilter struct {
 	Type     string   `json:"type"` // "" = all types
 	Tags     []string `json:"tags"`
 	Status   string   `json:"status"`
+	Category string   `json:"category"` // notes in it or a lower level of it (decision 0041)
 	Notebook string   `json:"notebook"`
 	Archived string   `json:"archived"` // "" = hide archived, "include", "only"
 	Pinned   bool     `json:"pinned"`   // only pinned items
@@ -84,7 +86,7 @@ func (s *ItemService) notebooks(ctx context.Context) map[string]string {
 // List lists items, newest first unless sorted otherwise.
 func (s *ItemService) List(f ItemFilter) ([]ItemSummary, error) {
 	ctx := s.ctx()
-	sf := store.ItemFilter{Tags: f.Tags, Status: f.Status, Sort: f.Sort, Limit: f.Limit}
+	sf := store.ItemFilter{Tags: f.Tags, Status: f.Status, Category: f.Category, Sort: f.Sort, Limit: f.Limit}
 	if f.Type != "" {
 		t, err := model.ParseItemType(f.Type)
 		if err != nil {
@@ -131,6 +133,9 @@ func (s *ItemService) summary(it *model.Item, nb map[string]string) ItemSummary 
 	}
 	if f, ok := model.MetaFieldByName(it.Meta, "due"); ok {
 		sum.Due = f.String()
+	}
+	if f, ok := model.MetaFieldByName(it.Meta, "category"); ok {
+		sum.Category = f.String()
 	}
 	return sum
 }
@@ -453,6 +458,25 @@ func (s *ItemService) Tags() ([]Tag, error) {
 	out := []Tag{}
 	for _, t := range ts {
 		out = append(out, Tag{Name: t.Tag, Count: t.Count})
+	}
+	return out, nil
+}
+
+// Category is a note category and how many notes it has.
+type Category struct {
+	Name  string `json:"name"`
+	Count int    `json:"count"`
+}
+
+// Categories lists the categories of notes (decision 0041).
+func (s *ItemService) Categories() ([]Category, error) {
+	cs, err := s.a.c.DB.Categories(s.ctx())
+	if err != nil {
+		return nil, err
+	}
+	out := []Category{}
+	for _, c := range cs {
+		out = append(out, Category{Name: c.Category, Count: c.Count})
 	}
 	return out, nil
 }

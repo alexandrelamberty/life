@@ -442,7 +442,8 @@ type has the same verbs.
 | Command | Does |
 | --- | --- |
 | `life <type> new [title] [--tag t]… [--collection c] [--no-edit]` | Create an item. Opens the editor, unless `--no-edit` is given or text is piped on stdin (it becomes the body) |
-| `life <type> list [--tag t]… [--status s] [--archived\|--all] [--sort updated\|created\|title] [--limit n] [--collection c]` | List items, newest change first. Pinned items are marked `*`. Archived items are hidden unless `--archived` (only archived) or `--all` |
+| `life <type> list [--tag t]… [--status s] [--archived\|--all] [--sort updated\|created\|title] [--limit n] [--collection c]` | List items, newest change first. Pinned items are marked `*`. Archived items are hidden unless `--archived` (only archived) or `--all`. For notes, `--category c` lists that category and those under it (case ignored), and the fourth column is the category |
+| `life note categories` | The categories of notes, with how many notes each has |
 | `life <type> show <ref> [--raw\|--render]` | Print the item as Life Markdown. `--raw` prints only the body; `--render` formats it for the terminal |
 | `life <type> edit <ref>` | Edit the item in your editor (see below) |
 | `life <type> set <ref> key=value…` | Change fields without the editor |
@@ -516,12 +517,16 @@ Fields per type:
 | Type | Fields |
 | --- | --- |
 | memo | `due` (date) |
-| note | `source` (URL) |
+| note | `source` (URL); `category` (levels joined by ` / `) |
 | idea | `status`: seed, growing, ready, done, dropped; `promoted_to` (project ID) |
 | project | `status`: planned, active, paused, done, cancelled; `start`, `due` (dates); `area`; `task_list` (calendar slug) |
 | article | `url`, `author`, `site`, `published` (date), `read_status`: unread, reading, read; `rating` (1–5) |
 
 Dates are written `YYYY-MM-DD`.
+
+A note's `category` places it in a topic tree: `Software Engineering / Tools`.
+Any `/` separates levels and spaces are tidied, so `Software/Go` is stored as
+`Software / Go`. Case is kept as you type it; filters ignore it.
 
 #### Editing
 
@@ -562,6 +567,7 @@ life project set "Read-later app" status=active due=2027-03-31
 life note set "Go tips" tags+=golang,cli    # add tags
 life note set "Go tips" tags-=cli           # remove a tag
 life note set "Go tips" source=             # clear a field
+life note set "Go tips" category="Software / Go"
 life note set "Go tips" collection=work     # move to another notebook
 life note set "Go tips" reviewed=true       # an extra field (value read as YAML)
 ```
@@ -900,6 +906,46 @@ life import ~/life-export
   damaged (exit code 1). Exports made before attachments (`"format": 1`) import
   as before.
 
+#### Import a folder of Markdown notes
+
+```sh
+life import --markdown ~/notes --dry-run      # what would happen, one line per file
+life import --markdown ~/notes                # into the notebook "notes"
+life import --markdown ~/notes --notebook kb  # another notebook (created when missing)
+life note categories                          # the categories it found
+```
+
+Every `.md` file becomes a note (`.git`, `.github`, `.obsidian` and
+`node_modules` are skipped):
+
+- **Frontmatter.** `title`, `category` (or `categories`), `tags`, `source` (a
+  URL), `created` or `date`, `updated` or `lastmod` fill the note's fields. Any
+  other key (`description`, `author`, …) is kept as a field of the note. Keys
+  Life sets itself (`id`, `type`, `links`, …) are left out with a note in the
+  output. Frontmatter that is not valid YAML is read line by line and marked
+  `frontmatter read leniently`.
+- **Title.** The frontmatter's, else the first `# heading` (removed from the
+  text), else the file name, or the folder's for a `README.md`.
+- **Category.** A note without one gets one from its folders, leaving out the
+  top folder all notes share: `inbox/web-services/firebase/README.md` →
+  `Web Services`. Spellings that differ only in case or a plural `s` are made
+  one (the most used wins); the summary lists them.
+- **Dates.** From the frontmatter (a date alone is midnight in your time
+  zone), else the file's first and last git commit,
+  else the file's modification time.
+- **Files.** Images and files a note links to become its attachments and the
+  links point at them; other files go to the note of their folder. Links from
+  one note to another become `[[…]]` links.
+- **Again.** Each note keeps its path in the field `imported_from`. Running the
+  import again adds only files not imported before; it never changes a note.
+
+The table shows each file's action (`add`, `exists`, `failed`), title,
+category and anything to look at; the summary goes to stderr. The exit code is
+1 if a note could not be imported.
+
+All your devices and the server need a build with categories (decision 0041)
+before notes with one sync: an older build cannot read them.
+
 #### Checks and settings
 
 ```sh
@@ -1127,9 +1173,10 @@ at one for its name, as used below):
 - **Today**: a quick memo field, today's agenda, tasks due today or overdue,
   today's journal entry, pinned items, and edits in progress.
 - **Items** per type, in three panes: the list with filters (notebook, tag,
-  archived) on the left, the selected item in the middle (type, notebook and
+  archived, and category for notes; a category includes those under it) on the left, the selected item in the middle (type, notebook and
   status in a row above its rendered Markdown, each editable there), and the
-  properties panel (the other fields, tags, pinned, archived, dates),
+  properties panel (the other fields, tags, pinned, archived, dates; a note's
+  category suggests the ones in use as you type),
   attachments and links on the right. Links shows "Linked from" and "Links
   to"; "Add a link…" searches everything (items, events, tasks, journal entries,
   contacts) and adds the choice to the item's `links`, and × removes such a
@@ -1211,7 +1258,11 @@ at one for its name, as used below):
   refuse shows its error under the field and changes nothing; the round arrow
   removes the key from the file, so its default applies. A change made to the
   file by hand or with `life config edit` shows the next time you open the
-  page (decision 0040). About shows the version and commit the app was built
+  page (decision 0040). Import (desktop only) imports a folder of Markdown
+  notes as `life import --markdown` does: type a folder or use "Choose
+  folder…", pick the notebook, then Preview shows what would happen (counts,
+  categories, merged spellings, files to look at, every note) and Import runs
+  it with a progress bar. About shows the version and commit the app was built
   from, its Go and Wails versions, this device (name, ID, server, changes
   waiting) and what the database holds (items, events, tasks, journal entries,
   contacts, collections, attachments and their size, file locations). "Copy

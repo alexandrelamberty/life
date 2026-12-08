@@ -8,7 +8,8 @@
   import IconButton from '../components/IconButton.svelte'
   import Edit from './Edit.svelte'
   import ItemView from './ItemView.svelte'
-  import { ItemService, message, type Collection, type ItemSummary, type Tag } from '../lib/api'
+  import { ItemService, message, type Category, type Collection, type ItemSummary, type Tag } from '../lib/api'
+  import { categoryOptions } from '../lib/categories'
   import { href } from '../lib/route'
   import { app, go, openDraft } from '../lib/state.svelte'
 
@@ -17,6 +18,7 @@
   let items: ItemSummary[] = $state([])
   let notebooks: Collection[] = $state([])
   let tags: Tag[] = $state([])
+  let categories: Category[] = $state([])
   let error = $state('')
 
   let q = $derived(app.route.query)
@@ -29,10 +31,11 @@
   let notebook = $derived(q.notebook ?? '')
   let archived = $derived(q.archived ?? '')
   let sort = $derived(q.sort ?? '')
+  let category = $derived(q.category ?? '')
 
   $effect(() => {
     void app.version
-    const f = { type, tags: tag ? [tag] : [], status, notebook, archived, pinned: false, sort, limit: 500 }
+    const f = { type, tags: tag ? [tag] : [], status, category, notebook, archived, pinned: false, sort, limit: 500 }
     ItemService.List(f)
       .then((v) => ((items = v ?? []), (error = '')))
       .catch((e) => (error = message(e)))
@@ -41,6 +44,7 @@
     void app.version
     ItemService.Notebooks().then((v) => (notebooks = v ?? []))
     ItemService.Tags().then((v) => (tags = v ?? []))
+    if (type === 'note') ItemService.Categories().then((v) => (categories = v ?? []))
   })
 
   /** with sets (or clears) a query parameter of this list. */
@@ -74,7 +78,7 @@
         <IconButton kind="primary" icon={Plus} label="New {type}" onclick={() => openDraft(ItemService.New(type, q.notebook ?? ''))} />
       {/if}
     </div>
-    <div class="row filters">
+    <div class="row filters" class:grid={type === 'note'}>
       <select value={q.notebook ?? ''} onchange={(e) => go(withQuery('notebook', e.currentTarget.value))} aria-label="Notebook">
         <option value="">All notebooks</option>
         {#each notebooks as n (n.slug)}<option value={n.slug}>{n.name || n.slug}</option>{/each}
@@ -84,6 +88,17 @@
         {#each tags as t (t.name)}<option value={t.name}>#{t.name} ({t.count})</option>{/each}
         {#if q.tag && !tags.some((t) => t.name === q.tag)}<option value={q.tag}>#{q.tag}</option>{/if}
       </select>
+      {#if type === 'note'}
+        <select value={category} onchange={(e) => go(withQuery('category', e.currentTarget.value))} aria-label="Category">
+          <option value="">All categories</option>
+          {#each categoryOptions(categories) as c (c.name.toLowerCase())}
+            <option value={c.name}>{'\u2003'.repeat(c.depth)}{c.label} ({c.count})</option>
+          {/each}
+          {#if category && !categories.some((c) => c.name.toLowerCase().startsWith(category.toLowerCase()))}
+            <option value={category}>{category}</option>
+          {/if}
+        </select>
+      {/if}
       <select value={q.archived ?? ''} onchange={(e) => go(withQuery('archived', e.currentTarget.value))} aria-label="Archived">
         <option value="">Not archived</option>
         <option value="only">Archived</option>
@@ -105,7 +120,7 @@
             </div>
             {#if it.excerpt}<div class="muted excerpt">{it.excerpt}</div>{/if}
             <div class="muted small">
-              {new Date(it.updated).toLocaleDateString()} · {it.notebook}{#each it.tags as t (t)}&nbsp;#{t}{/each}
+              {#if it.category}<span class="category">{it.category}</span>{' · '}{/if}{new Date(it.updated).toLocaleDateString()} · {it.notebook}{#each it.tags as t (t)}&nbsp;#{t}{/each}
             </div>
           </a>
         </li>
@@ -156,6 +171,11 @@
     flex: 1;
     min-width: 0;
   }
+  /* Notes have four filters: two by two, so each keeps its words. */
+  .filters.grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
   ul {
     overflow-y: auto;
     flex: 1;
@@ -184,6 +204,9 @@
   }
   .small {
     font-size: 0.8em;
+  }
+  .category {
+    color: var(--accent);
   }
   .detail {
     min-width: 0;

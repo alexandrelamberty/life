@@ -3,13 +3,14 @@ package model
 import (
 	"encoding/json"
 	"reflect"
+	"strings"
 	"testing"
 )
 
 func TestMetaFieldNames(t *testing.T) {
 	want := map[ItemType][]string{
 		TypeMemo:    {"due"},
-		TypeNote:    {"source"},
+		TypeNote:    {"source", "category"},
 		TypeIdea:    {"status", "promoted_to"},
 		TypeProject: {"status", "start", "due", "area", "task_list"},
 		TypeArticle: {"url", "author", "site", "published", "read_status", "rating"},
@@ -87,5 +88,46 @@ func TestItemJSONKeepsNumbers(t *testing.T) {
 	}
 	if it.Extra["big"] != json.Number("12345678901234567890") || it.Extra["f"] != json.Number("3.0") {
 		t.Errorf("extra = %#v", it.Extra)
+	}
+}
+
+func TestCategory(t *testing.T) {
+	for _, c := range []struct{ in, want string }{
+		{"Linux", "Linux"},
+		{"  Software   Engineering/ Tools ", "Software Engineering / Tools"},
+		{"a//b/", "a / b"},
+		{" / ", ""},
+		{"", ""},
+	} {
+		if got := NormalizeCategory(c.in); got != c.want {
+			t.Errorf("NormalizeCategory(%q) = %q, want %q", c.in, got, c.want)
+		}
+	}
+	for _, c := range []struct {
+		in string
+		ok bool
+	}{
+		{"", true}, {"Linux", true}, {"A / B", true}, {"A/B", false}, {"a\tb", false}, {"a\x01", false},
+		{strings.Repeat("x", MaxCategory+1), false},
+	} {
+		if err := ValidateCategory(c.in); (err == nil) != c.ok {
+			t.Errorf("ValidateCategory(%q) = %v", c.in, err)
+		}
+	}
+	m := &NoteMeta{}
+	f, _ := MetaFieldByName(m, "category")
+	if f.Set("software engineering/tools"); m.Category != "software engineering / tools" {
+		t.Errorf("Set did not normalize: %q", m.Category)
+	}
+	for _, c := range []struct {
+		c, under string
+		want     bool
+	}{
+		{"Software / Tools", "software", true}, {"Software", "Software", true}, {"Softwares", "Software", false},
+		{"Software / Tools", "software/tools", true}, {"Linux", "", false},
+	} {
+		if got := CategoryUnder(c.c, c.under); got != c.want {
+			t.Errorf("CategoryUnder(%q, %q) = %v", c.c, c.under, got)
+		}
 	}
 }

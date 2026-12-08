@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"strconv"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -43,6 +44,8 @@ func (e *env) itemCommand(t model.ItemType) *cobra.Command {
 	cmd.AddCommand(e.newCmd(t), e.listCmd(t), e.showCmd(t), e.editCmd(t), e.setCmd(t), e.rmCmd(t),
 		e.archiveCmd(t, true), e.archiveCmd(t, false), e.convertCmd(t), e.attachCmd(t), e.attachmentsCmd(t))
 	switch t {
+	case model.TypeNote:
+		cmd.AddCommand(e.categoriesCmd())
 	case model.TypeIdea:
 		cmd.AddCommand(e.promoteCmd())
 	case model.TypeProject:
@@ -154,6 +157,7 @@ type listOpts struct {
 	sort       string
 	limit      int
 	collection string
+	category   string
 }
 
 func (e *env) listCmd(t model.ItemType) *cobra.Command {
@@ -175,6 +179,10 @@ func (e *env) listCmd(t model.ItemType) *cobra.Command {
 	f.StringVar(&o.sort, "sort", "updated", "updated, created or title")
 	f.IntVar(&o.limit, "limit", 0, "show at most n items")
 	f.StringVar(&o.collection, "collection", "", "only items in this notebook")
+	if t == model.TypeNote {
+		f.StringVar(&o.category, "category", "", `only notes in this category or a lower level of it ("Software" includes "Software / Tools")`)
+		cmd.RegisterFlagCompletionFunc("category", e.completeCategories)
+	}
 	e.completeTags(cmd)
 	e.completeNotebooks(cmd, "collection")
 	cmd.RegisterFlagCompletionFunc("sort", cobra.FixedCompletions([]string{"updated", "created", "title"}, cobra.ShellCompDirectiveNoFileComp))
@@ -186,7 +194,7 @@ func (e *env) listItems(ctx context.Context, t model.ItemType, o listOpts) error
 	if err != nil {
 		return err
 	}
-	f := store.ItemFilter{Type: t, Status: o.status, Sort: o.sort, Limit: o.limit}
+	f := store.ItemFilter{Type: t, Status: o.status, Sort: o.sort, Limit: o.limit, Category: o.category}
 	for _, tag := range o.tags {
 		f.Tags = append(f.Tags, model.NormalizeTag(tag))
 	}
@@ -218,7 +226,11 @@ func (e *env) listItems(ctx context.Context, t model.ItemType, o listOpts) error
 		}
 		return writeJSON(e.stdout, out)
 	}
-	tb := e.newTable("ID", "TITLE", "TAGS", "STATUS", "UPDATED")
+	fourth := "STATUS"
+	if t == model.TypeNote {
+		fourth = "CATEGORY"
+	}
+	tb := e.newTable("ID", "TITLE", "TAGS", fourth, "UPDATED")
 	for _, it := range list {
 		title := it.DisplayTitle()
 		if it.Pinned {
@@ -524,4 +536,46 @@ func (e *env) articleAddCmd() *cobra.Command {
 	e.completeTags(cmd)
 	e.completeNotebooks(cmd, "collection")
 	return cmd
+}
+
+// categoriesCmd lists the note categories with their counts (decision 0041).
+func (e *env) categoriesCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "categories",
+		Short: "List the categories of notes, with how many notes each has",
+		Args:  noArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			a, err := e.open(cmd.Context())
+			if err != nil {
+				return err
+			}
+			cats, err := a.db.Categories(cmd.Context())
+			if err != nil {
+				return err
+			}
+			if e.format == "json" {
+				return writeJSON(e.stdout, cats)
+			}
+			tb := e.newTable("CATEGORY", "NOTES")
+			for _, c := range cats {
+				tb.row(c.Category, strconv.Itoa(c.Count))
+			}
+			tb.flush()
+			return nil
+		},
+	}
+}
+
+// completeCategories offers the note categories.
+func (e *env) completeCategories(cmd *cobra.Command, _ []string, _ string) ([]string, cobra.ShellCompDirective) {
+	a, err := e.open(cmd.Context())
+	if err != nil {
+		return nil, cobra.ShellCompDirectiveNoFileComp
+	}
+	cats, _ := a.db.Categories(cmd.Context())
+	var out []string
+	for _, c := range cats {
+		out = append(out, c.Category)
+	}
+	return out, cobra.ShellCompDirectiveNoFileComp
 }

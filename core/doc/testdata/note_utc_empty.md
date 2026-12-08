@@ -8,6 +8,7 @@ links: []
 pinned: false
 archived: false
 source: null
+category: null
 created: 2026-11-23T18:20:00.000Z
 updated: 2026-11-23T18:41:12.345Z
 rev: 0

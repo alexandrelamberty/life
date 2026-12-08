@@ -22,6 +22,16 @@ func NewID() string {
 	return ulid.MustNew(ulid.Timestamp(time.Now()), idEntropy).String()
 }
 
+// NewIDAt returns a new ULID whose time part is t, for objects that keep
+// an older creation time (an import). Its random part is fresh. A time
+// before 1970, which a ULID cannot hold, gives the time now.
+func NewIDAt(t time.Time) string {
+	if t.UnixMilli() < 0 {
+		t = time.Now()
+	}
+	return ulid.MustNew(ulid.Timestamp(t), rand.Reader).String()
+}
+
 // IsID reports whether s is a canonical (upper-case) ULID.
 func IsID(s string) bool {
 	id, err := ulid.ParseStrict(s)

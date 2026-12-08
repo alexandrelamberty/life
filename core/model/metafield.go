@@ -113,6 +113,9 @@ func (f MetaField) Set(s string) error {
 		f.v.SetInt(int64(n))
 		return nil
 	}
+	if f.Name == "category" { // one spelling of the levels, wherever it is typed
+		s = NormalizeCategory(s)
+	}
 	f.v.SetString(s)
 	return nil
 }

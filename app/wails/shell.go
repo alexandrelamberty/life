@@ -55,6 +55,10 @@ func (s *shell) SaveAttachment(attID, filename string) (bool, error) {
 	return s.saveAttachment(attID, filename)
 }
 
+// ChooseFolder asks for a folder (the Markdown import, decision 0041). ""
+// when cancelled. Not on Android: ErrNotOnPlatform.
+func (s *shell) ChooseFolder(title string) (string, error) { return s.chooseFolder(title) }
+
 // Insets are the sizes of the system bars drawn over the window, in device
 // pixels (the frontend divides by devicePixelRatio).
 type Insets struct {

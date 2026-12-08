@@ -14,11 +14,13 @@ type Platform struct {
 	OpenFiles bool `json:"open_files"`
 	// RunCode: code blocks marked "<language> run" can run (decision 0039).
 	RunCode bool `json:"run_code"`
+	// ImportFolder: a folder of Markdown notes can be imported (decision 0041).
+	ImportFolder bool `json:"import_folder"`
 }
 
 // The platforms the app runs on.
 var (
-	DesktopPlatform = Platform{Name: "desktop", ExternalEditor: true, OpenFiles: true, RunCode: true}
+	DesktopPlatform = Platform{Name: "desktop", ExternalEditor: true, OpenFiles: true, RunCode: true, ImportFolder: true}
 	AndroidPlatform = Platform{Name: "android", Mobile: true}
 )
 

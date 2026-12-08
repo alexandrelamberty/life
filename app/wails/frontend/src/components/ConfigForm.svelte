@@ -8,6 +8,7 @@
   import Plus from '@lucide/svelte/icons/plus'
   import Check from '@lucide/svelte/icons/check'
   import IconButton from './IconButton.svelte'
+  import SuggestInput from './SuggestInput.svelte'
   import { SettingsService, message, type Settings } from '../lib/api'
   import { goFormat, isSet, joinCommand, languages, splitCommand, validLanguage, zones } from '../lib/config'
   import { href } from '../lib/route'
@@ -138,17 +139,16 @@
       <div class="field">
         <label for="cfg-zone">Time zone</label>
         <div class="row">
-          <input
-            id="cfg-zone"
-            list="cfg-zones"
-            value={v.timezone}
-            placeholder="automatic"
-            onchange={text('timezone')}
-            spellcheck="false"
-          />
-          <datalist id="cfg-zones">
-            {#each allZones as z (z)}<option value={z}></option>{/each}
-          </datalist>
+          <div class="zone">
+            <SuggestInput
+              id="cfg-zone"
+              value={v.timezone ?? ''}
+              options={allZones}
+              placeholder="automatic"
+              spellcheck={false}
+              onchange={(x) => save('timezone', x.trim() === '' ? null : x.trim())}
+            />
+          </div>
           {@render reset('timezone')}
         </div>
         <p class="hint">
@@ -382,6 +382,11 @@
     margin-bottom: 0.25rem;
   }
   .field .row > input {
+    flex: 1;
+    min-width: 12rem;
+    max-width: 26rem;
+  }
+  .field .row > .zone {
     flex: 1;
     min-width: 12rem;
     max-width: 26rem;

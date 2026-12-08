@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"strings"
+	"unicode"
 )
 
 // SchemaVersion is the current version of the item schema (items.schema_ver).
@@ -51,6 +53,9 @@ type MemoMeta struct {
 
 type NoteMeta struct {
 	Source string `json:"source,omitempty"`
+	// Category groups notes: free text, levels separated by " / "
+	// ("Software Engineering / Tools"); see NormalizeCategory. Decision 0041.
+	Category string `json:"category,omitempty"`
 }
 
 type IdeaMeta struct {
@@ -83,7 +88,51 @@ func (*ArticleMeta) ItemType() ItemType { return TypeArticle }
 
 func (m *MemoMeta) Validate() error { return dateField("due", m.Due) }
 
-func (m *NoteMeta) Validate() error { return urlField("source", m.Source) }
+func (m *NoteMeta) Validate() error {
+	if err := urlField("source", m.Source); err != nil {
+		return err
+	}
+	return ValidateCategory(m.Category)
+}
+
+// MaxCategory is the longest category, in bytes.
+const MaxCategory = 200
+
+// NormalizeCategory writes a category the one way it is stored: levels
+// split on "/", each trimmed with its inner spaces collapsed, empty levels
+// dropped, joined with " / ". "software engineering/ tools" stays in its
+// case: "software engineering / tools".
+func NormalizeCategory(s string) string {
+	var levels []string
+	for _, l := range strings.Split(s, "/") {
+		if l = strings.Join(strings.Fields(l), " "); l != "" {
+			levels = append(levels, l)
+		}
+	}
+	return strings.Join(levels, " / ")
+}
+
+// ValidateCategory checks a normalized category ("" = none).
+func ValidateCategory(s string) error {
+	switch {
+	case s == "":
+		return nil
+	case len(s) > MaxCategory:
+		return invalid("category", "longer than %d bytes", MaxCategory)
+	case strings.ContainsFunc(s, unicode.IsControl):
+		return invalid("category", "%q contains a control character", s)
+	case s != NormalizeCategory(s):
+		return invalid("category", "%q: write levels as %q", s, NormalizeCategory(s))
+	}
+	return nil
+}
+
+// CategoryUnder reports whether category c is cat or one of its lower
+// levels, case ignored: "Software / Tools" is under "software".
+func CategoryUnder(c, cat string) bool {
+	c, cat = strings.ToLower(c), strings.ToLower(NormalizeCategory(cat))
+	return cat != "" && (c == cat || strings.HasPrefix(c, cat+" / "))
+}
 
 func (m *IdeaMeta) Validate() error {
 	switch m.Status {

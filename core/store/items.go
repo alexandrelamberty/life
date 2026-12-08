@@ -78,6 +78,7 @@ type ItemFilter struct {
 	Type         model.ItemType
 	Tags         []string // every tag must match; a tag also matches its children (dev matches dev/go)
 	Status       string   // idea/project status, article read_status
+	Category     string   // a note category; also matches its lower levels, case ignored (decision 0041)
 	CollectionID string
 	Archived     Archived
 	IDPrefix     string // upper-cased before matching
@@ -110,6 +111,10 @@ func listItems(ctx context.Context, q querier, f ItemFilter) ([]*model.Item, err
 	if f.Status != "" {
 		where = append(where, `coalesce(json_extract(meta, '$.status'), json_extract(meta, '$.read_status')) = ?`)
 		args = append(args, f.Status)
+	}
+	if c := strings.ToLower(model.NormalizeCategory(f.Category)); c != "" {
+		where = append(where, `(lower(json_extract(meta, '$.category')) = ? OR substr(lower(json_extract(meta, '$.category')), 1, ?) = ?)`)
+		args = append(args, c, len(c)+3, c+" / ")
 	}
 	if f.CollectionID != "" {
 		where = append(where, "collection_id = ?")
@@ -306,6 +311,52 @@ func (db *DB) Tags(ctx context.Context) ([]TagCount, error) {
 			return nil, err
 		}
 		out = append(out, tc)
+	}
+	return out, rows.Err()
+}
+
+// CategoryCount is a note category and the number of live notes in it.
+type CategoryCount struct {
+	Category string `json:"category"`
+	Count    int    `json:"count"`
+}
+
+// Categories returns the categories of live notes (archived included) with
+// their counts, sorted case-insensitively (decision 0041).
+func (db *DB) Categories(ctx context.Context) ([]CategoryCount, error) {
+	rows, err := db.QueryContext(ctx, `SELECT json_extract(meta, '$.category') AS c, count(*) FROM items
+		WHERE deleted = 0 AND type = 'note' AND coalesce(c, '') != '' GROUP BY c ORDER BY lower(c), c`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []CategoryCount{}
+	for rows.Next() {
+		var cc CategoryCount
+		if err := rows.Scan(&cc.Category, &cc.Count); err != nil {
+			return nil, err
+		}
+		out = append(out, cc)
+	}
+	return out, rows.Err()
+}
+
+// ItemsByExtra maps the values of the extra frontmatter key on live items
+// to the items' IDs: how an import finds what it imported before.
+func (db *DB) ItemsByExtra(ctx context.Context, key string) (map[string]string, error) {
+	rows, err := db.QueryContext(ctx, `SELECT json_extract(extra, '$.' || json_quote(?)), id FROM items
+		WHERE deleted = 0 AND json_type(extra, '$.' || json_quote(?)) = 'text'`, key, key)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]string{}
+	for rows.Next() {
+		var v, id string
+		if err := rows.Scan(&v, &id); err != nil {
+			return nil, err
+		}
+		out[v] = id
 	}
 	return out, rows.Err()
 }

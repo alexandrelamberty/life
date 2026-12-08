@@ -12,6 +12,7 @@ import type * as services$0 from "../../../../../life/app/services/models.js";
 declare module "@wailsio/runtime" {
     namespace Events {
         interface CustomEvents {
+            "import:progress": services$0.ImportProgress;
             "run:done": services$0.RunDone;
             "run:output": services$0.RunOutput;
             "sync:conflict": number;

@@ -106,6 +106,14 @@ export interface Attachment {
 }
 
 /**
+ * Category is a note category and how many notes it has.
+ */
+export interface Category {
+    "name": string;
+    "count": number;
+}
+
+/**
  * Collection is a notebook, calendar or address book.
  */
 export interface Collection {
@@ -412,6 +420,14 @@ export interface Holding {
 }
 
 /**
+ * ImportProgress is how far an import is.
+ */
+export interface ImportProgress {
+    "done": number;
+    "total": number;
+}
+
+/**
  * Item is an item for the item view and properties panel.
  */
 export interface Item {
@@ -450,6 +466,11 @@ export interface ItemFilter {
     "type": string;
     "tags": string[] | null;
     "status": string;
+
+    /**
+     * notes in it or a lower level of it (decision 0041)
+     */
+    "category": string;
     "notebook": string;
 
     /**
@@ -490,6 +511,11 @@ export interface ItemSummary {
      * memo/project due date
      */
     "due"?: string;
+
+    /**
+     * note category (decision 0041)
+     */
+    "category"?: string;
     "updated": string;
     "excerpt": string;
 }
@@ -639,6 +665,11 @@ export interface Platform {
      * RunCode: code blocks marked "<language> run" can run (decision 0039).
      */
     "run_code": boolean;
+
+    /**
+     * ImportFolder: a folder of Markdown notes can be imported (decision 0041).
+     */
+    "import_folder": boolean;
 }
 
 /**

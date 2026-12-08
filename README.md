@@ -35,6 +35,10 @@ What works today:
 - Full-text search with filters, tags, links and backlinks.
 - `life export` writes everything as Markdown files (optionally committed to git);
   `life import` reads them back without overwriting anything.
+- `life import --markdown <dir>` brings a folder of Markdown files in as notes:
+  frontmatter fields, a category from the folders, attachments and links between
+  them; the desktop app does it from Settings → Import. Notes have a `category`
+  (`Software / Go`): `life note list --category`, `life note categories`.
 - `life doctor`, `life config`, shell completion, `--json` output.
 - `lifed serve` runs the sync server over HTTPS; `lifed pair` and
   `lifed devices list|revoke` manage devices; `lifed migrate` creates or

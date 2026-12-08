@@ -186,7 +186,7 @@ Any other frontmatter key is kept in `extra` and written back unchanged.
 | Type | Fields | Purpose |
 | --- | --- | --- |
 | memo | `due` (date, optional) | Quick capture; short; usually no title |
-| note | `source` (URL, optional) | Long-lived reference material |
+| note | `source` (URL, optional); `category` (levels joined by ` / `, e.g. `Software / Go`; optional; decision 0041) | Long-lived reference material |
 | idea | `status`: seed · growing · ready · done · dropped; `promoted_to` (project ID) | Ideas with a lifecycle; `life idea promote` creates a project |
 | project | `status`: planned · active · paused · done · cancelled; `start`, `due` (dates); `area` (string); `task_list` (calendar collection, optional) | Groups notes, ideas and CalDAV tasks |
 | article | `url`, `author`, `site`, `published` (date), `read_status`: unread · reading · read; `rating` (1–5) | Saved or written articles; body holds the content or your notes |
@@ -684,6 +684,7 @@ life-export-2026-11-23/
 - `life export <dir>` writes a full export. `--git` commits the result in that directory, giving a readable history.
 - Export is **one-way**. The folder is not watched or synced.
 - `life import <dir>` is explicit. Objects are matched by `id`; an object that exists with different content is reported and skipped, never silently overwritten (exit code 1). `--dry-run` prints the plan. Import into an empty database restores everything (decision 0009).
+- `life import --markdown <dir> [--notebook n] [--dry-run]` imports a folder of plain Markdown files as notes (`core/mdimport`, decision 0041): frontmatter gives title, category, tags, source and times (invalid YAML is read leniently), other keys become extra keys; a note without a category gets one from its folders; linked and nearby files become attachments; links between the files become wikilinks. Each note records its path in the extra key `imported_from`, so a file is imported once. The desktop app does the same from Settings → Import.
 - `manifest.json` has `"format": 2` (format 2 added attachments) and lists in `missing_files` the files the export could not include. Importers support all earlier formats. Import checks each attachment file's size and digest; a row whose file is missing or wrong is skipped and reported.
 - Round-trip guarantee (tested in CI): database → export → import into an empty database → export again gives identical files, apart from `exported_at` in `manifest.json`.
 
@@ -698,7 +699,8 @@ The same verbs apply to `memo`, `note`, `project`, `idea` and `article`.
 | Command | Behaviour |
 | --- | --- |
 | `life <type> new [title] [--tag t] [--collection c] [--no-edit]` | Create; opens the editor unless `--no-edit` or text is piped on stdin |
-| `life <type> list [--tag] [--status] [--archived\|--all] [--sort updated\|created\|title] [--limit n] [--collection c]` | Table output. `--archived` lists only archived items, `--all` both (decision 0012) |
+| `life <type> list [--tag] [--status] [--archived\|--all] [--sort updated\|created\|title] [--limit n] [--collection c]` | Table output. `--archived` lists only archived items, `--all` both (decision 0012). Notes also take `--category c`, which includes its lower levels (decision 0041) |
+| `life note categories` | Categories of notes with counts |
 | `life <type> show <ref> [--raw\|--render]` | Life Markdown to stdout; `--raw` = body only; `--render` = formatted for the terminal |
 | `life <type> edit <ref>` | Editor flow (section 10) |
 | `life <type> set <ref> key=value…` | Change fields without opening the editor (`status=active`, `tags+=go`) |
@@ -742,7 +744,7 @@ The same verbs apply to `memo`, `note`, `project`, `idea` and `article`.
 | `life sync status` | Cursor, last sync, last error, outbox size, rejected ops, open conflicts |
 | `life conflicts [list\|show\|resolve <ref>]` | Field conflicts recorded by merges, and conflict copies |
 | `life recover [list\|apply\|resume\|discard <id>]` | Leftover edit buffers; without a subcommand, asks per buffer on a terminal |
-| `life export <dir> [--git]` / `life import <dir> [--dry-run]` | Section 10 |
+| `life export <dir> [--git]` / `life import <dir> [--dry-run]` / `life import --markdown <dir> [--notebook n] [--dry-run]` | Section 10 |
 | `life login [<server-url>] [--code] [--name] [--print-token]` | Pairing flow; stores the device token in the OS keyring (or prints it for `LIFE_TOKEN`; decision 0017), then syncs |
 | `life logout` | Forget the server and token; local data and outbox stay |
 | `life config get\|path\|edit` | `set` is *later* (decision 0012) |
@@ -804,7 +806,7 @@ One Wails v3 project (`app/wails`) builds the desktop app (Linux first; macOS an
 
 | Service | Main methods |
 | --- | --- |
-| `ItemService` | `List(filter)`, `Get(id)`, `Create(input)` (quick capture), `Set(id, exprs)` (the rules of `life <type> set`), `Convert`, `Promote(id)` (`life idea promote`), `Link(id, target)` and `Unlink(id, ref)` (the `links` field; a DAV object's ID is stored as its `dav:` ref), `Delete(id)`, `Render(id)` and `Preview(text)` (HTML from Markdown), `Backlinks(ref)` (an item ID, a `dav:` ref or a DAV object's ID), `Outgoing(id)`, `Locate(ref)` (the object a wikilink names, to open it), `Complete(text)` (`[[` completion), `Notebooks`, `Tags`; the editor: `Edit(id)`, `New(type)`, `Draft`, `Keep`, `Submit`, `Discard`, `Drafts`, `OpenExternal(id)` (decision 0031); attachments: `Attachments(id)`, `Attach(id, path, insert)`, `AttachData(id, name, base64, insert)` (paste and drop; the phone's file picker, decision 0034), `OpenAttachment`, `SaveAttachment`, `RemoveAttachment` (decision 0032) |
+| `ItemService` | `List(filter)`, `Get(id)`, `Create(input)` (quick capture), `Set(id, exprs)` (the rules of `life <type> set`), `Convert`, `Promote(id)` (`life idea promote`), `Link(id, target)` and `Unlink(id, ref)` (the `links` field; a DAV object's ID is stored as its `dav:` ref), `Delete(id)`, `Render(id)` and `Preview(text)` (HTML from Markdown), `Backlinks(ref)` (an item ID, a `dav:` ref or a DAV object's ID), `Outgoing(id)`, `Locate(ref)` (the object a wikilink names, to open it), `Complete(text)` (`[[` completion), `Notebooks`, `Tags`, `Categories` (of notes, with counts; `List` filters by `category` too, decision 0041); the editor: `Edit(id)`, `New(type)`, `Draft`, `Keep`, `Submit`, `Discard`, `Drafts`, `OpenExternal(id)` (decision 0031); attachments: `Attachments(id)`, `Attach(id, path, insert)`, `AttachData(id, name, base64, insert)` (paste and drop; the phone's file picker, decision 0034), `OpenAttachment`, `SaveAttachment`, `RemoveAttachment` (decision 0032) |
 | `CalendarService` | `Calendars`, `Agenda(from, to, calendars)`, `GetEvent`, `SaveEvent`, `DeleteEvent`, `EditEvent` |
 | `TaskService` | `Lists`, `List(filter)`, `Get`, `Save`, `Complete`, `Reopen`, `Delete`, `Edit` |
 | `JournalService` | `ForDate(date)`, `Get`, `List(from, to)`, `Save`, `Delete`, `Edit`, `New(date, journal)` |
@@ -813,6 +815,7 @@ One Wails v3 project (`app/wails`) builds the desktop app (Linux first; macOS an
 | `SearchService` | `Query(text)` (the query syntax of section 13) |
 | `SyncService` | `Status()`, `SyncNow(full)`, events `sync:started`, `sync:finished`, `sync:conflict`, `data:changed` |
 | `ConflictService` | `List(all)`, `Resolve(id)` |
+| `ImportService` | `Preview(dir, notebook)` (the dry run) and `Import(dir, notebook)` of a folder of Markdown notes, with `import:progress` events; desktop only (decision 0041). `UIService.ChooseFolder(title)` opens the folder picker |
 | `SettingsService` | `Get` (server, device, editor, config file, every `config.toml` key and which ones the file sets, and the platform: what works on this device, decision 0034), `SetConfig(changes)` (writes keys of `config.toml`, changing only their lines, and applies them at once; decision 0040), `About` (version, commit, Go and Wails versions, this device, counts of its data), `Pair(url, code, name)`, `Unpair`, `SetPrefs` (theme) |
 
 Saving a form changes only the fields it changed: DAV objects through `davdoc` (only touched properties are rewritten, D2), items through the `set` rules. `data:changed` fires after every write, by the app or by another process on the same database.
@@ -824,7 +827,7 @@ Bindings are generated by Wails into TypeScript. Every method works offline.
 | Screen | Desktop | Mobile |
 | --- | --- | --- |
 | Home / Today | Agenda, due tasks, today's journal, pinned items | Same, single column |
-| Item list per type | Three panes: list (filters by notebook/tag/archived), the selected item's view, its properties; every item link opens here | List; tap to open |
+| Item list per type | Three panes: list (filters by notebook/tag/archived, and category for notes), the selected item's view, its properties; every item link opens here | List; tap to open |
 | Item view | Rendered Markdown with type, notebook and status above it; properties panel from the rest of the frontmatter, backlinks | Rendered view; properties in a sheet |
 | Item editor | In the item list, in place of the item's text, properties column kept; the body in a Markdown editor (CodeMirror 6), title field above it, frontmatter behind "Metadata"; Markdown, Split or Preview view; optional "open in external editor" (decision 0036) | Plain Markdown editor with toolbar; Text/Preview |
 | Calendar | Day / week / month | Day / agenda; month overview |
@@ -833,7 +836,7 @@ Bindings are generated by Wails into TypeScript. Every method works offline.
 | Contacts | List + detail | List + detail; tap to call/email |
 | Search | Global, `Ctrl/Cmd+K` | Search tab |
 | Sync & conflicts | Sync state at the bottom of the menu, conflicts view | Status in settings, conflict banner |
-| Collections | A page of Settings (Sync, Appearance, Collections, Configuration, About): create, edit, delete notebooks, calendars, address books; defaults of this device; "choose a collection" dialog when a new object has no default | Same |
+| Collections | A page of Settings (Sync, Appearance, Collections, Import on the desktop, Configuration, About): create, edit, delete notebooks, calendars, address books; defaults of this device; "choose a collection" dialog when a new object has no default | Same |
 
 ### Desktop specifics
 

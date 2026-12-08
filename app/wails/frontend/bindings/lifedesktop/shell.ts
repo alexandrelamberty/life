@@ -33,6 +33,14 @@ export function AttachFiles(itemID: string, insert: boolean): $CancellablePromis
 }
 
 /**
+ * ChooseFolder asks for a folder (the Markdown import, decision 0041). ""
+ * when cancelled. Not on Android: ErrNotOnPlatform.
+ */
+export function ChooseFolder(title: string): $CancellablePromise<string> {
+    return $Call.ByID(3672215411, title);
+}
+
+/**
  * CloseCapture closes the quick-capture window (after saving or Escape).
  */
 export function CloseCapture(): $CancellablePromise<void> {

@@ -28,6 +28,8 @@ func (s *shell) attachFiles(string, bool) ([]services.Attachment, error) {
 	return nil, services.ErrNotOnPlatform
 }
 
+func (s *shell) chooseFolder(string) (string, error) { return "", services.ErrNotOnPlatform }
+
 func (s *shell) saveAttachment(string, string) (bool, error) {
 	return false, services.ErrNotOnPlatform
 }

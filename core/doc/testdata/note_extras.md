@@ -8,6 +8,7 @@ links: []
 pinned: false
 archived: false
 source: null
+category: null
 count: 3
 flag: true
 list: [a, 1]

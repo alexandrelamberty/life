@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/oklog/ulid/v2"
 )
 
 func isValidation(err error) bool {
@@ -113,6 +114,20 @@ func TestDate(t *testing.T) {
 		if err := d.Validate(); (err == nil) != ok {
 			t.Errorf("Date(%q).Validate() = %v, want ok=%v", d, err, ok)
 		}
+	}
+}
+
+func TestNewIDAt(t *testing.T) {
+	at := time.Date(2021, 4, 6, 11, 34, 30, 0, time.UTC)
+	a, b := NewIDAt(at), NewIDAt(at)
+	if !IsID(a) || a == b || a[:10] != b[:10] {
+		t.Errorf("NewIDAt: %s %s", a, b)
+	}
+	if id := ulid.MustParseStrict(a); !ulid.Time(id.Time()).Equal(at) {
+		t.Errorf("NewIDAt time: %s", ulid.Time(id.Time()))
+	}
+	if old := NewIDAt(time.Date(1900, 1, 1, 0, 0, 0, 0, time.UTC)); !IsID(old) {
+		t.Errorf("NewIDAt(1900) = %s", old)
 	}
 }
 

@@ -9,6 +9,11 @@ import type {} from "../github.com/wailsapp/wails/v3/internal/eventdata.js";
 import "../github.com/wailsapp/wails/v3/internal/eventcreate.js";
 
 /**
+ * Name of the custom event "import:progress".
+ */
+export const ImportProgress = "import:progress";
+
+/**
  * Name of the custom event "run:done".
  */
 export const RunDone = "run:done";

@@ -5,6 +5,7 @@ import * as CalendarService from "./calendarservice.js";
 import * as CollectionService from "./collectionservice.js";
 import * as ConflictService from "./conflictservice.js";
 import * as ContactService from "./contactservice.js";
+import * as ImportService from "./importservice.js";
 import * as ItemService from "./itemservice.js";
 import * as JournalService from "./journalservice.js";
 import * as RunService from "./runservice.js";
@@ -17,6 +18,7 @@ export {
     CollectionService,
     ConflictService,
     ContactService,
+    ImportService,
     ItemService,
     JournalService,
     RunService,
@@ -29,6 +31,7 @@ export {
 export type {
     About,
     Attachment,
+    Category,
     Collection,
     CollectionInfo,
     CollectionInput,
@@ -42,6 +45,7 @@ export type {
     EventInput,
     Field,
     Holding,
+    ImportProgress,
     Item,
     ItemFilter,
     ItemSummary,

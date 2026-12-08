@@ -120,6 +120,8 @@ func statusOf(it *model.Item) string {
 		return string(m.Status)
 	case *model.ArticleMeta:
 		return string(m.ReadStatus)
+	case *model.NoteMeta:
+		return m.Category
 	case *model.MemoMeta:
 		if m.Due != "" {
 			return "due " + string(m.Due)

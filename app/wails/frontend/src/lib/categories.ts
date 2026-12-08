@@ -1,0 +1,38 @@
+// Note categories (decision 0041): levels separated by " / ".
+
+import type { Category } from './api'
+
+/** An option of the category filter: a category or a level above one. */
+export interface CategoryOption {
+  name: string // the full category, "Software Engineering / Tools"
+  label: string // its last level, "Tools"
+  depth: number // 0 for a top level
+  count: number // notes in it and its lower levels
+}
+
+/**
+ * categoryOptions lists every category and every level above one, as a
+ * tree in order: a parent before its children, siblings sorted case
+ * ignored; each counts the notes under it.
+ */
+export function categoryOptions(cats: Category[]): CategoryOption[] {
+  const byKey = new Map<string, CategoryOption>()
+  for (const c of cats) {
+    const levels = c.name.split(' / ')
+    for (let i = 0; i < levels.length; i++) {
+      const name = levels.slice(0, i + 1).join(' / ')
+      const key = name.toLowerCase()
+      const o = byKey.get(key) ?? { name, label: levels[i], depth: i, count: 0 }
+      o.count += c.count
+      byKey.set(key, o)
+    }
+  }
+  return [...byKey.values()].sort((a, b) => {
+    const x = a.name.toLowerCase().split(' / ')
+    const y = b.name.toLowerCase().split(' / ')
+    for (let i = 0; i < Math.min(x.length, y.length); i++) {
+      if (x[i] !== y[i]) return x[i] < y[i] ? -1 : 1
+    }
+    return x.length - y.length
+  })
+}

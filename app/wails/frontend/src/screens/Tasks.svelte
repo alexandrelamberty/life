@@ -30,7 +30,7 @@
     TaskService.List({ show, project, lists: [], category: '' })
       .then((v) => ((tasks = v ?? []), (error = '')))
       .catch((e) => (error = message(e)))
-    ItemService.List({ type: 'project', tags: [], status: '', notebook: '', archived: '', pinned: false, sort: 'title', limit: 500 }).then(
+    ItemService.List({ type: 'project', tags: [], status: '', category: '', notebook: '', archived: '', pinned: false, sort: 'title', limit: 500 }).then(
       (v) => (projects = v ?? []),
     )
     TaskService.Lists().then((v) => (lists = v ?? []))

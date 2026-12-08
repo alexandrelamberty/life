@@ -74,6 +74,16 @@ func (s *shell) attachFiles(itemID string, insert bool) ([]services.Attachment, 
 	return out, nil
 }
 
+func (s *shell) chooseFolder(title string) (string, error) {
+	return s.app.Dialog.OpenFile().
+		SetTitle(title).
+		CanChooseDirectories(true).
+		CanChooseFiles(false).
+		CanCreateDirectories(false).
+		AttachToWindow(s.main).
+		PromptForSingleSelection()
+}
+
 func (s *shell) saveAttachment(attID, filename string) (bool, error) {
 	dest, err := s.app.Dialog.SaveFile().
 		SetFilename(filename).

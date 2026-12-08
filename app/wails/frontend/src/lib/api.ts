@@ -5,6 +5,7 @@ export {
   CollectionService,
   ConflictService,
   ContactService,
+  ImportService,
   ItemService,
   JournalService,
   RunService,
@@ -19,6 +20,7 @@ export type * from '../../bindings/life/app/services/models'
 export type { Draft, Pending } from '../../bindings/life/core/editflow/models'
 export type { Conflict } from '../../bindings/life/core/client/models'
 export type { Book } from '../../bindings/life/core/sheet/models'
+export type { Report as ImportReport, Note as ImportNote } from '../../bindings/life/core/mdimport/models'
 
 import { Events } from '@wailsio/runtime'
 
@@ -31,6 +33,7 @@ export const events = {
   navigate: 'ui:navigate',
   runOutput: 'run:output',
   runDone: 'run:done',
+  importProgress: 'import:progress',
 } as const
 
 /** on subscribes to a backend event; it returns the unsubscribe function. */

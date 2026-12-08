@@ -11,7 +11,7 @@ describe('platform', () => {
     expect(isMobile(null, android)).toBe(true)
   })
   it('follows the services once known', () => {
-    const p = { name: 'android', mobile: true, external_editor: false, open_files: false, run_code: false }
+    const p = { name: 'android', mobile: true, external_editor: false, open_files: false, run_code: false, import_folder: false }
     expect(isMobile(p, linux)).toBe(true)
     expect(isMobile({ ...p, name: 'desktop', mobile: false }, android)).toBe(false)
   })
