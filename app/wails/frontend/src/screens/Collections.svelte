@@ -2,7 +2,8 @@
   // Notebooks, calendars and address books, and the default ones (decision
   // 0033). Slugs are not renamed here: they are part of the DAV address
   // phones use (`life collections rename` can).
-  import { CollectionService, message, type CollectionInfo, type DefaultInfo } from '../lib/api'
+  import { CollectionService, SettingsService, message, type CollectionInfo, type DefaultInfo } from '../lib/api'
+  import { defaultKeys } from '../lib/config'
   import { calendarPurposes, holdingText, kindLabel, kindOf, lockedHolds, purposeLabel } from '../lib/collections'
   import { app, attempt } from '../lib/state.svelte'
 
@@ -47,6 +48,12 @@
     return list.filter(
       (c) => c.kind === kindOf(p) && (c.kind !== 'calendar' || (c.holding ?? []).some((h) => h.purpose === p && h.takes)),
     )
+  }
+
+  /** unsetConfig removes a [defaults] key from config.toml, so the choice here applies (decision 0040). */
+  async function unsetConfig(p: string) {
+    const s = await attempt(SettingsService.SetConfig([{ key: `defaults.${defaultKeys[p]}`, value: null }]), 'Removed from config.toml')
+    if (s) app.settings = s
   }
 
   async function setDefault(p: string, id: string) {
@@ -194,6 +201,7 @@
               {#if d.source === 'config'}
                 <code>{d.config_slug}</code>
                 {#if !d.collection}<span class="error">missing</span>{/if}
+                <button class="link" onclick={() => unsetConfig(d.purpose)}>Remove from config.toml</button>
               {:else}
                 <select
                   value={d.source === 'stored' ? (d.collection?.id ?? '') : ''}
@@ -216,7 +224,7 @@
       </tbody>
     </table>
     {#if defaults.some((d) => d.source === 'config')}
-      <p class="muted small">A default set in config.toml (<code>[defaults]</code>) wins; remove it there to choose here.</p>
+      <p class="muted small">A default set in config.toml (<code>[defaults]</code>) wins; remove it to choose here.</p>
     {/if}
   </section>
 

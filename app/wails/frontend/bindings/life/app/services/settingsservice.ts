@@ -30,6 +30,15 @@ export function Pair(serverURL: string, code: string, name: string): $Cancellabl
 }
 
 /**
+ * SetConfig changes keys of config.toml, applies them and returns the
+ * settings as they are now. A value the rules refuse changes nothing; the
+ * error names the key.
+ */
+export function SetConfig(changes: $models.ConfigChange[] | null): $CancellablePromise<$models.Settings | null> {
+    return $Call.ByID(1731970254, changes);
+}
+
+/**
  * SetPrefs saves the app's preferences.
  */
 export function SetPrefs(p: $models.Prefs): $CancellablePromise<void> {

@@ -69,7 +69,8 @@ core/            shared library for every client and the server (no HTTP, no UI)
                  lines.go is the only code that writes iCalendar/vCard text
   sync/          client sync engine, HTTP transport, sync lock, keyring tokens
   syncapi/       wire types of /api/v1, shared by server and client
-  config/        client paths and config.toml
+  config/        client paths and config.toml; edit.go changes keys in the file
+                 line by line, keeping comments (decision 0040)
   collections/   default collections (precedence, the device's settings, ChooseError),
                  create/update/delete rules shared by the CLI and the app (decision 0033)
   client/        opens a client: config, database, services, sync session, login/logout,
@@ -88,7 +89,8 @@ cmd/lifed/       server: serve, pair, devices, migrate, import, and maint.go: co
                  export, check, backup, restore (decision 0027)
 app/services/    the Go side of the desktop and Android apps: the services the frontend
                  calls, as plain Go without Wails; sync scheduler, phone lifecycle,
-                 platform, running code blocks in run.go (decisions 0029, 0034, 0039)
+                 platform, running code blocks in run.go, config.toml from Settings
+                 in config.go (decisions 0029, 0034, 0039, 0040)
 app/wails/       Wails v3 program (own Go module), desktop and Android: main.go (events,
                  bound services), main_desktop.go (flags, windows, single instance),
                  main_android.go (storage, Keystore, zone, lifecycle; services once per

@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"life/core/collections"
 	"life/core/config"
 	"life/core/dav"
 	"life/core/model"
@@ -299,5 +300,57 @@ func TestSetZone(t *testing.T) {
 	fixed.Local, fixed.zoneFixed = openZone("Europe/Brussels", "")
 	if changed, _ := fixed.SetZone("Asia/Tokyo"); changed || fixed.Location().String() != "Europe/Brussels" {
 		t.Fatal("SetZone overrode the zone from config.toml")
+	}
+}
+
+// Reconfigure applies a changed config.toml while the client runs.
+func TestReconfigure(t *testing.T) {
+	dir := t.TempDir()
+	env := map[string]string{"HOME": dir}
+	load := func() *config.Loaded {
+		t.Helper()
+		cfg, err := config.Load(config.Options{Getenv: func(k string) string { return env[k] }, GOOS: "linux", Root: dir})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return cfg
+	}
+	cfg := load()
+	c, err := Open(ctx, cfg, Options{Program: "test", Zone: "Europe/Brussels"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+
+	if err := config.SetKeys(cfg.File, []config.Change{{Key: "timezone", Value: "Asia/Tokyo"},
+		{Key: "editor", Value: "kak"}, {Key: "sync.attachments", Value: "all"},
+		{Key: "defaults.calendar", Value: "work"}}); err != nil {
+		t.Fatal(err)
+	}
+	if changed := c.Reconfigure(load()); !changed {
+		t.Error("zone change not reported")
+	}
+	if c.Dav.ZoneName() != "Asia/Tokyo" || c.Flow.Editor != "kak" ||
+		c.Config().Config.Sync.Attachments != "all" || !c.Engine(&Session{}).DownloadAll {
+		t.Fatalf("not applied: zone %s, editor %q", c.Dav.ZoneName(), c.Flow.Editor)
+	}
+	d, err := c.Collections.Default(ctx, collections.Event)
+	if err != nil || d.ConfigSlug != "work" {
+		t.Fatalf("calendar default %+v, %v", d, err)
+	}
+	if c.Cfg != cfg {
+		t.Error("Cfg changed: it keeps the paths the client opened with")
+	}
+
+	// The zone from the file stays; once removed, the device's comes back.
+	if changed, _ := c.SetZone("America/New_York"); changed {
+		t.Fatal("SetZone overrode the zone from config.toml")
+	}
+	if err := config.SetKeys(cfg.File, []config.Change{{Key: "timezone", Value: nil}}); err != nil {
+		t.Fatal(err)
+	}
+	c.Reconfigure(load())
+	if c.Dav.ZoneName() != "America/New_York" {
+		t.Fatalf("zone %s, want the device's latest", c.Dav.ZoneName())
 	}
 }

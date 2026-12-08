@@ -13,6 +13,8 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"life/core/blobs"
@@ -42,6 +44,8 @@ type Options struct {
 
 // Client is an opened configuration and database.
 type Client struct {
+	// Cfg is the configuration the client was opened with: its paths and
+	// database stay. Config is the current one (Reconfigure).
 	Cfg   *config.Loaded
 	DB    *store.DB
 	Blobs *blobs.Store // attachment files, in blobs/ next to the database
@@ -53,8 +57,14 @@ type Client struct {
 	Flow        *editflow.Flow
 	// Local is the zone dates are shown and typed in; SetZone changes it.
 	Local *dav.Local
+	cur   atomic.Pointer[config.Loaded]
+
+	mu sync.Mutex // guards the zone fields
 	// zoneFixed: timezone in config.toml names the zone; SetZone keeps it.
 	zoneFixed bool
+	// deviceZone: the device's zone, the last one SetZone was given; the
+	// zone again when config.toml stops naming one.
+	deviceZone string
 }
 
 // Open opens the database named by cfg, creating or migrating it, and the
@@ -68,14 +78,13 @@ func Open(ctx context.Context, cfg *config.Loaded, o Options) (*Client, error) {
 		return nil, fmt.Errorf("%s: %w", cfg.DBPath, err)
 	}
 	c := &Client{Cfg: cfg, DB: db, Blobs: blobs.New(BlobDir(cfg.DBPath), 0)}
-	fd := cfg.FileDefaults
-	c.Collections = &collections.Service{DB: db, Now: o.Now, Config: map[collections.Purpose]string{
-		collections.Notebook: fd.Notebook, collections.Event: fd.Calendar, collections.Task: fd.TaskList,
-		collections.Journal: fd.Journal, collections.Contact: fd.Addressbook}}
+	c.Collections = &collections.Service{DB: db, Now: o.Now, Config: fileDefaults(cfg)}
 	c.Items = items.New(db, cfg.Config.Defaults.Notebook)
 	c.Items.Collections = c.Collections
 	c.Items.Now = o.Now
 	c.Items.Blobs = c.Blobs
+	c.cur.Store(cfg)
+	c.deviceZone = o.Zone
 	c.Local, c.zoneFixed = openZone(cfg.Config.Timezone, o.Zone)
 	c.Dav = &dav.Service{DB: db, Local: c.Local, Collections: c.Collections,
 		Now: func() time.Time {
@@ -146,6 +155,11 @@ func (c *Client) Location() *time.Location { return c.Local.Location() }
 // It does nothing when config.toml names the zone, and reports whether the
 // zone changed. An unknown name is an error.
 func (c *Client) SetZone(name string) (bool, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if _, err := time.LoadLocation(name); name != "" && err == nil {
+		c.deviceZone = name
+	}
 	if c.zoneFixed || name == "" || name == c.Local.Name() {
 		return false, nil
 	}
@@ -153,6 +167,39 @@ func (c *Client) SetZone(name string) (bool, error) {
 		return false, err
 	}
 	return true, nil
+}
+
+func fileDefaults(cfg *config.Loaded) map[collections.Purpose]string {
+	fd := cfg.FileDefaults
+	return map[collections.Purpose]string{
+		collections.Notebook: fd.Notebook, collections.Event: fd.Calendar, collections.Task: fd.TaskList,
+		collections.Journal: fd.Journal, collections.Contact: fd.Addressbook}
+}
+
+// Config is the current configuration.
+func (c *Client) Config() *config.Loaded { return c.cur.Load() }
+
+// Reconfigure applies a configuration read again while the client runs
+// (the desktop app's settings, decision 0040): the [defaults] the file
+// sets, the editor, sync.attachments and the zone. Paths and the database
+// stay those of Cfg. It reports whether the zone changed.
+func (c *Client) Reconfigure(cfg *config.Loaded) bool {
+	c.cur.Store(cfg)
+	c.Collections.SetConfig(fileDefaults(cfg))
+	c.Flow.SetEditor(cfg.Editor)
+
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	before := c.Local.Name()
+	if tz := cfg.Config.Timezone; tz != "" && dav.LocalZone(tz) == tz {
+		c.zoneFixed = c.Local.Set(tz) == nil
+	} else {
+		c.zoneFixed = false
+		if c.deviceZone == "" || c.Local.Set(c.deviceZone) != nil {
+			c.Local.Set(dav.LocalZone(""))
+		}
+	}
+	return c.Local.Name() != before
 }
 
 // OutboxSeq is the newest outbox row: when it grows, something was written

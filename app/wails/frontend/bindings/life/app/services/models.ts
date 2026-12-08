@@ -106,6 +106,76 @@ export interface CollectionInput {
 }
 
 /**
+ * ConfigChange sets Key to Value: a string, a boolean, a list of strings
+ * (a language's command), or null to remove the key so its default applies.
+ */
+export interface ConfigChange {
+    "key": string;
+    "value": any;
+}
+
+/**
+ * ConfigView is config.toml as the settings form edits it: each key's
+ * value (its default when the file does not set it) and which keys the
+ * file sets.
+ */
+export interface ConfigView {
+    "server_url": string;
+    "editor": string;
+    "date_format": string;
+    "week_start": string;
+
+    /**
+     * "" = automatic
+     */
+    "timezone": string;
+
+    /**
+     * the zone "automatic" gives now
+     */
+    "system_zone": string;
+    "sync_auto": boolean;
+    "sync_attachments": string;
+
+    /**
+     * Defaults are the [defaults] keys the file sets (notebook, calendar,
+     * task_list, journal, addressbook); they win over the Collections page.
+     */
+    "defaults": { [_ in string]?: string } | null;
+    "app_editor": string;
+    "run_enabled": boolean;
+
+    /**
+     * "" = the default
+     */
+    "run_timeout": string;
+
+    /**
+     * Languages are the [app.run.languages] the file sets; an empty list
+     * turns a language off. DefaultLanguages run without a setting.
+     */
+    "languages": { [_ in string]?: string[] | null } | null;
+    "default_languages": { [_ in string]?: string[] | null } | null;
+    "default_timeout": string;
+
+    /**
+     * the editor when editor is empty
+     */
+    "env_editor": string;
+
+    /**
+     * Set lists the dotted keys the file sets.
+     */
+    "set": string[] | null;
+
+    /**
+     * Error: the file has an error since it was last read; the values are
+     * those of before. Saving from the form is refused until it is fixed.
+     */
+    "error"?: string;
+}
+
+/**
  * Contact is a contact for the detail view and form.
  */
 export interface Contact {
@@ -508,7 +578,7 @@ export interface Platform {
 
 /**
  * Prefs are the app's own preferences, kept in desktop.json in the state
- * directory (not config.toml, which the app does not write).
+ * directory: how this app looks, not settings the CLI shares.
  */
 export interface Prefs {
     /**
@@ -587,8 +657,8 @@ export interface SearchResult {
 }
 
 /**
- * Settings are what the settings screen shows. Keys of config.toml are
- * read-only here; the file is edited by hand or with life config edit.
+ * Settings are what the settings screen shows. SetConfig changes keys of
+ * config.toml (decision 0040).
  */
 export interface Settings {
     /**
@@ -619,6 +689,11 @@ export interface Settings {
      * Platform: what works on this device (decision 0034).
      */
     "platform": Platform;
+
+    /**
+     * Config: config.toml's keys, for the form that changes them (decision 0040).
+     */
+    "config": ConfigView;
 }
 
 /**

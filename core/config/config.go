@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"net/url"
 	"os"
+	"regexp"
 	"runtime"
 	"strings"
 	"time"
@@ -47,6 +48,13 @@ type Run struct {
 	// list turns a language off.
 	Languages map[string][]string `toml:"languages"`
 }
+
+// ValidRunLanguage reports whether name can be a language of a "<language>
+// run" block: a-z, 0-9, _, + or -, 1 to 32 characters (render.RunBlocks
+// reads the same).
+func ValidRunLanguage(name string) bool { return runLanguage.MatchString(name) }
+
+var runLanguage = regexp.MustCompile(`^[a-z0-9_+-]{1,32}$`)
 
 // DefaultRunTimeout is how long a block may run without a timeout setting.
 const DefaultRunTimeout = 60 * time.Second
@@ -238,6 +246,9 @@ func (c *Config) Validate() error {
 		}
 	}
 	for lang, cmd := range c.App.Run.Languages {
+		if !ValidRunLanguage(lang) {
+			return &model.ValidationError{Field: "app.run.languages." + lang, Msg: "a language is a-z, 0-9, _, + or -, at most 32 characters"}
+		}
 		if len(cmd) > 0 && strings.TrimSpace(cmd[0]) == "" {
 			return &model.ValidationError{Field: "app.run.languages." + lang, Msg: "the program is empty; use [] to turn the language off"}
 		}

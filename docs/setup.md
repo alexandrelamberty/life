@@ -1152,14 +1152,15 @@ at one for its name, as used below):
   "Edit in the external editor" uses `app.editor` (else `editor`) from `config.toml`. An edit
   open in the CLI is refused in the app, and the other way round.
 - **Running code blocks** (desktop, off by default; decision 0039): with
-  `enabled = true` under `[app.run]` in `config.toml`, a fenced block marked
+  "Run code blocks" on in Settings → Configuration (`enabled = true` under
+  `[app.run]` in `config.toml`), a fenced block marked
   `<language> run` (` ```bash run `, ` ```python run `) gets a bar with Run.
   The saved block runs in your home folder without input; its output shows
   under it, errors in red, with the exit code and the time taken, and is not
   saved. Stop ends it; it also stops after `app.run.timeout` (60 s) or 1 MB of
   output. Copy and Clear act on the output. In the editor's preview Run is
   disabled until the item is saved. `bash`, `sh` and `python` work out of the
-  box; `[app.run.languages]` adds others (see docs/configuration.md). A plain
+  box; the same page (or `[app.run.languages]`) adds others and turns them off. A plain
   ` ```bash ` block only shows its code.
 - **Attachments**: paste or drop files (a screenshot, a PDF) into the editor, or
   use "Attach files" (the paper clip): each file is attached and its reference
@@ -1202,7 +1203,15 @@ at one for its name, as used below):
   event, journal and contact forms let you pick the collection.
 - **Settings**, one page per kind in a left column: Sync (pair or unpair, a full
   sync, the sync state), Appearance (theme: system, light, dark; folded menu),
-  Collections, and Configuration (the values that come from `config.toml`).
+  Collections, and Configuration: every setting of `config.toml` as a form
+  (date format with a preview, week start, time zone, the editors, attachment
+  downloads, the server URL for `life login`, running code blocks and their
+  languages). A field saves when you leave it and applies at once; only that
+  key's line in the file changes, so your comments stay. A value the rules
+  refuse shows its error under the field and changes nothing; the round arrow
+  removes the key from the file, so its default applies. A change made to the
+  file by hand or with `life config edit` shows the next time you open the
+  page (decision 0040).
 
 ## Android app (`life-android`)
 

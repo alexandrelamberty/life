@@ -87,7 +87,7 @@ func (c *Client) Sync(ctx context.Context, s *Session, full bool) (*lsync.Report
 // Engine is the sync engine of a session.
 func (c *Client) Engine(s *Session) *lsync.Engine {
 	return &lsync.Engine{DB: c.DB, T: s.Transport, DeviceID: s.DeviceID, DeviceName: s.DeviceName,
-		Blobs: c.Blobs, DownloadAll: c.Cfg.Config.Sync.Attachments == config.AttachmentsAll}
+		Blobs: c.Blobs, DownloadAll: c.Config().Config.Sync.Attachments == config.AttachmentsAll}
 }
 
 // Fetch makes sure an attachment's bytes are on this device, downloading

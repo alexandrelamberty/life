@@ -20,7 +20,7 @@ import (
 
 // configKeys returns every config.toml key with its effective value.
 func configKeys(c config.Config) map[string]string {
-	return map[string]string{
+	kv := map[string]string{
 		"server_url":           c.ServerURL,
 		"editor":               c.Editor,
 		"date_format":          c.DateFormat,
@@ -34,7 +34,17 @@ func configKeys(c config.Config) map[string]string {
 		"defaults.journal":     c.Defaults.Journal,
 		"defaults.addressbook": c.Defaults.Addressbook,
 		"app.editor":           c.App.Editor,
+		"app.run.enabled":      strconv.FormatBool(c.App.Run.Enabled),
+		"app.run.timeout":      c.App.Run.TimeoutDuration().String(),
 	}
+	// Every language, built in or from the file; one turned off is empty.
+	for _, m := range []map[string][]string{config.DefaultRunLanguages, c.App.Run.Languages} {
+		for lang := range m {
+			cmd, _ := c.App.Run.Command(lang)
+			kv["app.run.languages."+lang] = strings.Join(cmd, " ")
+		}
+	}
+	return kv
 }
 
 func (e *env) configCommand() *cobra.Command {
@@ -141,31 +151,6 @@ func firstEnv(getenv func(string) string, keys ...string) string {
 	return "vi"
 }
 
-const configTemplate = `# Life Suite client configuration. Every key is optional.
-# Reference: docs/configuration.md
-
-# server_url  = "https://lifed.example.ts.net"   # https only; the default for life login
-# editor      = "nvim"                           # default: $VISUAL, then $EDITOR, then vi
-# date_format = "2006-01-02"                     # Go time layout
-# week_start  = "monday"
-# timezone    = "Europe/Brussels"                # default: the system's zone
-
-[sync]
-# auto        = true
-# attachments = "lazy"                           # download attachment files when opened; "all": after every sync
-
-[defaults]             # usually set with life collections default (or in the app) instead;
-                       # a key set here wins over that
-# notebook    = "inbox"
-# calendar    = "personal"
-# task_list   = "personal"
-# journal     = "personal"
-# addressbook = "contacts"
-
-[app]                  # the desktop app
-# editor = "foot -e nvim"                        # for "Edit in $EDITOR"; default: editor above
-`
-
 // editConfig opens path in the editor. If the result does not load, the error
 // is shown at the top as "# life:" comments and the editor reopens.
 func (e *env) editConfig(cmd *cobra.Command, path, editor string) error {
@@ -173,7 +158,7 @@ func (e *env) editConfig(cmd *cobra.Command, path, editor string) error {
 		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 			return err
 		}
-		if err := os.WriteFile(path, []byte(configTemplate), 0o600); err != nil {
+		if err := os.WriteFile(path, []byte(config.Template), 0o600); err != nil {
 			return err
 		}
 	}

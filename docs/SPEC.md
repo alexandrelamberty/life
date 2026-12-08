@@ -790,7 +790,7 @@ Paths follow XDG on Linux and the platform conventions on macOS and Windows (dec
 
 `XDG_*_HOME`, when set to an absolute path, wins on every platform. The database path is `--db`, else `LIFE_DB`, else the default. The editor is `editor` in `config.toml`, else `$VISUAL`, else `$EDITOR`, else `vi` (`notepad` on Windows).
 
-`config.toml` keys: `server_url` (https only), `editor`, `date_format` (Go layout, default `2006-01-02`), `week_start` (`monday`…`sunday`), `timezone` (IANA name; default: detected, decision 0026), `[sync] auto` (default true), `attachments` (`lazy`, the default: download a file when it is needed; `all`: after each sync), `[defaults] notebook` (default `inbox`), `calendar`, `task_list`, `journal`, `addressbook`: a key set here wins over the device's defaults (`life collections default`, decision 0033). Without either, the only collection that fits is used, and with several the command asks for one. Unknown keys produce a warning, not an error, so an older `life` can read a newer file.
+`config.toml` keys: `server_url` (https only), `editor`, `date_format` (Go layout, default `2006-01-02`), `week_start` (`monday`…`sunday`), `timezone` (IANA name; default: detected, decision 0026), `[sync] auto` (default true), `attachments` (`lazy`, the default: download a file when it is needed; `all`: after each sync), `[defaults] notebook` (default `inbox`), `calendar`, `task_list`, `journal`, `addressbook`: a key set here wins over the device's defaults (`life collections default`, decision 0033). Without either, the only collection that fits is used, and with several the command asks for one. Unknown keys produce a warning, not an error, so an older `life` can read a newer file. `[app] editor` and `[app.run]` are for the desktop app (decision 0039). The app's Configuration page changes the keys in the file, one at a time, keeping its comments (decision 0040).
 
 ### Shell integration
 
@@ -813,7 +813,7 @@ One Wails v3 project (`app/wails`) builds the desktop app (Linux first; macOS an
 | `SearchService` | `Query(text)` (the query syntax of section 13) |
 | `SyncService` | `Status()`, `SyncNow(full)`, events `sync:started`, `sync:finished`, `sync:conflict`, `data:changed` |
 | `ConflictService` | `List(all)`, `Resolve(id)` |
-| `SettingsService` | `Get` (server, device, editor, config file, and the platform: what works on this device, decision 0034), `Pair(url, code, name)`, `Unpair`, `SetPrefs` (theme) |
+| `SettingsService` | `Get` (server, device, editor, config file, every `config.toml` key and which ones the file sets, and the platform: what works on this device, decision 0034), `SetConfig(changes)` (writes keys of `config.toml`, changing only their lines, and applies them at once; decision 0040), `Pair(url, code, name)`, `Unpair`, `SetPrefs` (theme) |
 
 Saving a form changes only the fields it changed: DAV objects through `davdoc` (only touched properties are rewritten, D2), items through the `set` rules. `data:changed` fires after every write, by the app or by another process on the same database.
 

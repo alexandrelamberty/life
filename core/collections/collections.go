@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 
 	"life/core/davdoc"
 	"life/core/model"
@@ -157,9 +158,26 @@ func Label(c *model.Collection) string {
 // Service manages the collections of one client database.
 type Service struct {
 	DB *store.DB
-	// Config holds the slugs config.toml's [defaults] sets, by purpose.
+	// Config holds the slugs config.toml's [defaults] sets, by purpose;
+	// SetConfig changes it later.
 	Config map[Purpose]string
 	Now    func() model.Timestamp // nil = model.Now
+
+	mu sync.RWMutex // guards Config after SetConfig
+}
+
+// SetConfig replaces the slugs config.toml's [defaults] sets, while the
+// service is in use (the desktop app's settings, decision 0040).
+func (s *Service) SetConfig(m map[Purpose]string) {
+	s.mu.Lock()
+	s.Config = m
+	s.mu.Unlock()
+}
+
+func (s *Service) configured(p Purpose) string {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.Config[p]
 }
 
 func (s *Service) now() model.Timestamp {
@@ -216,7 +234,7 @@ func (s *Service) DefaultTx(tx *store.Tx, p Purpose) (Default, error) {
 
 func (s *Service) resolve(r reader, p Purpose) (Default, error) {
 	d := Default{Purpose: p}
-	if slug := s.Config[p]; slug != "" {
+	if slug := s.configured(p); slug != "" {
 		d.Source, d.ConfigSlug = FromConfig, slug
 		c, err := r.bySlug(p.Kind(), slug)
 		if err != nil && !errors.Is(err, ErrNotFound) {

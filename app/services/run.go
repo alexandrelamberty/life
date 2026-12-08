@@ -83,7 +83,7 @@ func (s *RunService) Start(itemID string, block int) (string, error) {
 	if !s.a.opts.Platform.RunCode {
 		return "", ErrNotOnPlatform
 	}
-	cfg := s.a.c.Cfg
+	cfg := s.a.c.Config()
 	rc := cfg.Config.App.Run
 	if !rc.Enabled {
 		return "", fmt.Errorf("%w: set enabled = true under [app.run] in %s", ErrRunOff, cfg.File)

@@ -31,6 +31,8 @@ export type {
     Collection,
     CollectionInfo,
     CollectionInput,
+    ConfigChange,
+    ConfigView,
     Contact,
     ContactInput,
     ContactSummary,

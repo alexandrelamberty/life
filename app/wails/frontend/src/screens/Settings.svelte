@@ -5,6 +5,7 @@
   import Library from '@lucide/svelte/icons/library'
   import Palette from '@lucide/svelte/icons/palette'
   import Collections from './Collections.svelte'
+  import ConfigForm from '../components/ConfigForm.svelte'
   import { SettingsService, SyncService, message } from '../lib/api'
   import { href } from '../lib/route'
   import { app, attempt } from '../lib/state.svelte'
@@ -140,19 +141,7 @@
         </label>
       {:else if current === 'config'}
         <h2>Configuration</h2>
-        {#if app.mobile}
-          <p class="muted">From <code>config.toml</code> in the app's storage. The time zone follows the phone's.</p>
-        {:else}
-          <p class="muted">From <code>config.toml</code>, shared with the CLI; change them with <code>life config edit</code> or by editing the file.</p>
-        {/if}
-        <dl>
-          {#if s.platform?.external_editor}<dt>External editor</dt><dd><code>{s.editor}</code></dd>{/if}
-          <dt>Time zone</dt><dd>{s.timezone}</dd>
-          <dt>Week starts</dt><dd>{s.week_start}</dd>
-          <dt>Date format</dt><dd>{s.date_format}</dd>
-          <dt>Config file</dt><dd><code>{s.config_file}</code></dd>
-          <dt>Database</dt><dd><code>{s.database}</code></dd>
-        </dl>
+        <ConfigForm {s} />
       {/if}
     </div>
   {/if}

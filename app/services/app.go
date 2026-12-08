@@ -93,6 +93,9 @@ type App struct {
 	cancel  context.CancelFunc
 	done    chan struct{}
 	watcher *client.Watcher
+
+	cfgMu    gosync.Mutex // config.toml: writing it, reading it again
+	cfgState configState
 }
 
 // New loads the configuration and opens the database.
@@ -130,6 +133,7 @@ func New(ctx context.Context, o Options) (*App, error) {
 	}
 	c.Flow.Editor = cfg.AppEditor
 	a := &App{c: c, opts: o, render: render.New(), emit: o.Emitter, auth: o.Auth}
+	a.noteConfig()
 	a.Items = &ItemService{a: a}
 	a.Calendar = &CalendarService{a: a}
 	a.Tasks = &TaskService{a: a}

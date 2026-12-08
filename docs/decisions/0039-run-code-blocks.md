@@ -33,7 +33,9 @@ ls -la ~/notes | head
 
   The defaults are `bash` (`bash -c`), `sh` (`sh -c`) and `python`
   (`python3 -c`). The code is passed as the last argument; the language is
-  `[a-z0-9_+-]`, 1 to 32 characters. The app reads the file when it starts.
+  `[a-z0-9_+-]`, 1 to 32 characters. The app reads the file when it starts
+  (since decision 0040, Settings → Configuration changes these keys and
+  applies them at once).
 - **Only the marked blocks.** A plain ` ```bash ` block has no bar. The
   marker is the second word of the info string, so other renderers still
   highlight the block as its language.

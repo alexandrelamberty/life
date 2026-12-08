@@ -78,8 +78,9 @@ What works today:
   (`life-desktop --capture`). Paste or drop files into the editor to attach
   them; images show in the text, and `{{< attachment <id> >}}` shortcodes play
   audio and video and show PDFs, CSV/XLSX sheets, text files and STL 3D models. Code blocks marked
-  ` ```bash run ` get a Run button, with the output below, once `[app.run]`
-  in `config.toml` turns it on. A Collections page manages notebooks,
+  ` ```bash run ` get a Run button, with the output below, once turned on.
+  Settings → Configuration changes every `config.toml` setting, keeping the
+  file's comments. A Collections page manages notebooks,
   calendars and address books and the defaults; with no default the app asks
   which collection to use.
 

@@ -76,8 +76,8 @@ func (s *ConflictService) Resolve(id string) error {
 // SettingsService shows and changes settings, and pairs the device.
 type SettingsService struct{ a *App }
 
-// Settings are what the settings screen shows. Keys of config.toml are
-// read-only here; the file is edited by hand or with life config edit.
+// Settings are what the settings screen shows. SetConfig changes keys of
+// config.toml (decision 0040).
 type Settings struct {
 	Server     string `json:"server"` // the paired server; "" = not paired
 	ServerURL  string `json:"server_url"`
@@ -94,10 +94,12 @@ type Settings struct {
 	RunEnabled bool `json:"run_enabled"`
 	// Platform: what works on this device (decision 0034).
 	Platform Platform `json:"platform"`
+	// Config: config.toml's keys, for the form that changes them (decision 0040).
+	Config ConfigView `json:"config"`
 }
 
 // Prefs are the app's own preferences, kept in desktop.json in the state
-// directory (not config.toml, which the app does not write).
+// directory: how this app looks, not settings the CLI shares.
 type Prefs struct {
 	Theme string `json:"theme"` // system (default), light, dark
 }
@@ -105,10 +107,19 @@ type Prefs struct {
 // Get returns the settings.
 func (s *SettingsService) Get() (*Settings, error) {
 	ctx := context.Background()
-	cfg := s.a.c.Cfg
+	cfgErr := s.a.reloadConfig(false)
+	cfg := s.a.c.Config()
 	out := &Settings{ServerURL: cfg.Config.ServerURL, Editor: cfg.AppEditor, Timezone: s.a.c.Dav.ZoneName(),
 		WeekStart: cfg.Config.WeekStart, DateFormat: cfg.Config.DateFormat, ConfigFile: cfg.File, Database: cfg.DBPath,
 		Platform: s.a.opts.Platform, RunEnabled: cfg.Config.App.Run.Enabled}
+	getenv := s.a.opts.Config.Getenv
+	if getenv == nil {
+		getenv = os.Getenv
+	}
+	out.Config = configView(cfg, getenv)
+	if cfgErr != nil {
+		out.Config.Error = cfgErr.Error()
+	}
 	db := s.a.c.DB
 	for k, p := range map[string]*string{store.StateServerURL: &out.Server, store.StateDeviceID: &out.DeviceID,
 		store.StateDeviceName: &out.DeviceName} {

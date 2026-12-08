@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"runtime"
 	"strings"
+	gosync "sync"
 	"time"
 
 	"life/core/dav"
@@ -55,7 +56,7 @@ type Flow struct {
 	Items    *items.Service
 	Dav      *dav.Service // events, tasks, journal entries and contacts
 	Buffers  Buffers
-	Editor   string         // command line, e.g. "nvim" or "code --wait"
+	Editor   string         // command line, e.g. "nvim" or "code --wait"; SetEditor changes it later
 	Location *time.Location // for created/updated in the buffer; nil = local
 	// Local, when set, is the zone instead of Location, and may change while
 	// the flow runs (decision 0034).
@@ -396,7 +397,7 @@ func (f *Flow) runEditor(ctx context.Context, path string) error {
 	if f.RunEditor != nil {
 		return f.RunEditor(ctx, path)
 	}
-	cmd := EditorCommand(ctx, f.Editor, path)
+	cmd := EditorCommand(ctx, f.editor(), path)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = f.Stdin, f.Stdout, f.Stderr
 	if cmd.Stdin == nil {
 		cmd.Stdin = os.Stdin
@@ -433,4 +434,22 @@ func (f *Flow) location() *time.Location {
 		return f.Local.Location()
 	}
 	return f.Location
+}
+
+// editorMu guards Flow.Editor once SetEditor may change it (the desktop
+// app's settings, decision 0040). One lock for every Flow: editors start
+// rarely.
+var editorMu gosync.Mutex
+
+// SetEditor changes the editor command while the flow is in use.
+func (f *Flow) SetEditor(cmd string) {
+	editorMu.Lock()
+	f.Editor = cmd
+	editorMu.Unlock()
+}
+
+func (f *Flow) editor() string {
+	editorMu.Lock()
+	defer editorMu.Unlock()
+	return f.Editor
 }
