@@ -99,7 +99,8 @@ app/wails/       Wails v3 program (own Go module), desktop and Android: main.go 
   frontend/      Svelte 5 + TypeScript (decision 0028): src/App.svelte (routes; the
                  desktop shell with the sidebar, or the phone shell with TabBar),
                  screens/ (one per page), components/ (editor, PlainEditor, Sheet,
-                 TabBar, Markdown, search…; embeds/: the shortcode viewers),
+                 TabBar, Markdown, search…; embeds/: the shortcode viewers, three.js
+                 for 3D models),
                  lib/ (plain TypeScript with Vitest tests next to it; embeds/: the
                  viewer registry, decision 0037), bindings/ (generated)
 internal/buildinfo/  version string for both binaries

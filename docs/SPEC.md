@@ -880,12 +880,12 @@ Search runs locally on every client with SQLite FTS5, so it works offline. The s
 ### Attachments
 
 - Files attached to items (images, PDFs, any file). Referenced in Markdown as `![name](attachment:<id>)` for images, `{{< attachment <id> >}}` for files the apps show (audio, video, PDF, CSV/XLSX, text) and `[name](attachment:<id>)` for other files.
-- Shortcodes `{{< kind <id> key=value… >}}` (kinds: attachment, image, audio, video, pdf, sheet, text), alone on a line, embed an attachment with a viewer; `core/render` emits a placeholder the app mounts the viewer into (decision 0037).
+- Shortcodes `{{< kind <id> key=value… >}}` (kinds: attachment, image, audio, video, pdf, sheet, text, model; `stl` = model), alone on a line, embed an attachment with a viewer; `core/render` emits a placeholder the app mounts the viewer into (decision 0037).
 - An attachment never changes: it is attached, then deleted. Deleting an item keeps its attachments (`life doctor` lists them). Deleting an attachment leaves references in bodies, which show it as missing (`life doctor` lists those items).
 - Bytes stored content-addressed by SHA-256 in `blobs/ab/cd/<sha256>`, on disk next to the database; the `attachments` row syncs like any object, the bytes go through `/api/v1/blobs`, uploaded before the row is pushed.
 - Clients download bytes lazily (on open, or when an image is shown) by default; `sync.attachments = "all"` downloads every file after each sync.
 - The server deletes files no row names after 24 hours (decision 0032).
-- The app serves PNG, JPEG, GIF, WebP, PDF, audio and video inline; any other file is a download, and no attachment may run script. PDFs are drawn by pdf.js in a sandboxed iframe (decision 0037).
+- The app serves PNG, JPEG, GIF, WebP, PDF, audio and video inline; any other file is a download, and no attachment may run script. PDFs are drawn by pdf.js in a sandboxed iframe (decision 0037); STL models by three.js (decision 0038).
 - In the desktop editor, pasting or dropping files attaches them and inserts their references; the item view lists attachments (open, save, delete, attach).
 - Limit per file: 50 MB (configurable on the server).
 - DAV `ATTACH` properties stay inside the raw iCalendar as they are; v1 does not extract them.

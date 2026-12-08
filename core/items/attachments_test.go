@@ -162,6 +162,7 @@ func TestDetectMIME(t *testing.T) {
 	cases := []struct{ name, head, want string }{
 		{"a.PNG", "", "image/png"},
 		{"a.svg", "", "image/svg+xml"},
+		{"part.STL", "solid part", "model/stl"},
 		{"noext", "%PDF-1.7", "application/pdf"},
 		{"noext", "\x89PNG\r\n\x1a\n", "image/png"},
 		{"a.unknown", "hello", "text/plain; charset=utf-8"},
@@ -190,6 +191,15 @@ func TestReference(t *testing.T) {
 	} {
 		if got := Reference(&model.Attachment{ID: "01ABC", Filename: "x", MIME: mt}); got != want {
 			t.Errorf("Reference(%s) = %q, want %q", mt, got, want)
+		}
+	}
+	// 3D models get the model viewer, also when stored with a generic type.
+	for _, a := range []*model.Attachment{
+		{ID: "01ABC", Filename: "bracket.stl", MIME: "model/stl"},
+		{ID: "01ABC", Filename: "gear.STL", MIME: "application/octet-stream"},
+	} {
+		if got := Reference(a); got != "{{< attachment 01ABC >}}" {
+			t.Errorf("Reference(%s, %s) = %q", a.Filename, a.MIME, got)
 		}
 	}
 	cases := []struct{ body, want string }{

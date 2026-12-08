@@ -17,7 +17,7 @@ have no PDF viewer of their own (WebKitGTK on Linux, Android's WebView), and
 
 ```
 {{< attachment <id> >}}                   the viewer is chosen from the file's type
-{{< audio <id> start=1:30 loop >}}        or named: image, audio, video, pdf, sheet, text
+{{< audio <id> start=1:30 loop >}}        or named: image, audio, video, pdf, sheet, text (model: 0038)
 {{< sheet attachment:<id> sheet="Budget 2026" rows=200 header=false >}}
 ```
 

@@ -15,4 +15,5 @@ export const viewers: Record<string, Viewer> = {
   text: () => import('../../components/embeds/TextEmbed.svelte'),
   sheet: () => import('../../components/embeds/SheetEmbed.svelte'),
   pdf: () => import('../../components/embeds/PdfEmbed.svelte'),
+  model: () => import('../../components/embeds/ModelEmbed.svelte'),
 }

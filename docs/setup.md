@@ -736,7 +736,7 @@ is shown as missing, never as an error.
 
 Any file, up to 50 MB, can be attached to an item. Attaching prints the Markdown
 that shows it in the body: an image with `![name](attachment:<id>)`; audio,
-video, a PDF, a CSV or XLSX sheet or a text file with a shortcode,
+video, a PDF, a CSV or XLSX sheet, a text file or an STL 3D model with a shortcode,
 `{{< attachment <id> >}}`, which the apps show with a player or viewer (see
 "Shortcodes" below); any other file as a link `[name](attachment:<id>)`. Paste
 those lines where you want them, or use `--insert` to add them at the end of
@@ -769,7 +769,7 @@ life attachment rm 01M96CZ5KY --yes
 #### Shortcodes
 
 A shortcode on a line of its own embeds an attachment in the desktop and Android
-apps (decision 0037). `attachment` picks the viewer from the file's type; naming
+apps (decisions 0037, 0038). `attachment` picks the viewer from the file's type; naming
 the viewer picks it yourself, and arguments set it up:
 
 ```markdown
@@ -779,6 +779,7 @@ the viewer picks it yourself, and arguments set it up:
 {{< pdf 01M96CZ5MK… page=3 height=50rem >}}
 {{< sheet 01M96CZ5MK… sheet="Budget 2026" rows=50 header=false >}}
 {{< text 01M96CZ5MK… lang=go height=20rem >}}
+{{< model 01M96CZ5MK… view=top color=#e0a040 wireframe >}}
 ```
 
 | Viewer | Shows | Arguments |
@@ -789,6 +790,7 @@ the viewer picks it yourself, and arguments set it up:
 | `pdf` | the pages (the first 200) | `page`, `height`, `caption` |
 | `sheet` | a CSV (comma, semicolon or tab) or XLSX sheet as a table, with a tab per sheet; the values saved in the file, formulas are not computed again; the first 500 rows and 50 columns | `sheet`, `rows`, `header=false`, `height`, `caption` |
 | `text` | a text file highlighted as code, or a Markdown file rendered (the first MB) | `lang`, `height`, `caption` |
+| `model` (or `stl`) | an STL file in 3D, with its size in mm and its number of triangles: drag to turn it, right-drag or two fingers to pan, pinch or click then wheel to zoom | `view` (`iso`, `front`, `top`, `side`), `color` (`#rgb` or `#rrggbb`), `wireframe`, `height`, `caption` |
 
 Lengths are a number with `px`, `rem`, `em`, `%`, `vh` or `vw` (a bare number is
 pixels). Quote a value with spaces (`sheet="Budget 2026"`). Under each viewer the
@@ -1156,8 +1158,8 @@ at one for its name, as used below):
   reference into the text at the cursor ("Insert all" at the top, every
   file's), and dragging a file from the panel onto the text puts it where you
   drop it; a reference removed from the text leaves the file attached, so it
-  can be inserted again. Audio, video, PDFs, CSV and XLSX sheets and text files
-  are inserted as shortcodes and show with a player or viewer in the rendered
+  can be inserted again. Audio, video, PDFs, CSV and XLSX sheets, text files and
+  STL models are inserted as shortcodes and show with a player or viewer in the rendered
   text (see "Shortcodes" above); typing `{{<` at the start of a line in the
   editor offers the item's attachments. Images show in the text; clicking any
   attachment link opens the file. A file attached on another device is

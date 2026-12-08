@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"mime"
 	"net/url"
+	"path"
 	"regexp"
 	"strings"
 
@@ -31,7 +32,10 @@ import (
 
 // Kinds are the viewers a shortcode can name. "attachment" picks one from
 // the file's media type (KindOf).
-var Kinds = []string{"image", "audio", "video", "pdf", "sheet", "text"}
+var Kinds = []string{"image", "audio", "video", "pdf", "sheet", "text", "model"}
+
+// aliases are other names for a kind: {{< stl … >}} is {{< model … >}}.
+var aliases = map[string]string{"stl": "model"}
 
 // KindFile is the kind of a file no viewer shows: the placeholder is a link.
 const KindFile = "file"
@@ -61,8 +65,23 @@ func KindOf(mediaType string) string {
 	case strings.HasPrefix(mt, "text/"), mt == "application/json", mt == "application/xml", mt == "application/yaml",
 		mt == "application/toml", mt == "application/x-yaml":
 		return "text"
+	case mt == "model/stl", mt == "model/x.stl-binary", mt == "model/x.stl-ascii", mt == "application/sla",
+		mt == "application/vnd.ms-pki.stl":
+		return "model"
 	}
 	return KindFile
+}
+
+// KindOfFile is KindOf, but a file stored with a generic type is known by
+// its extension: an STL attached before Life knew the extension is
+// application/octet-stream, and an ASCII one may be text/plain.
+func KindOfFile(mediaType, filename string) string {
+	mt, _, _ := mime.ParseMediaType(mediaType)
+	generic := mt == "" || mt == "application/octet-stream" || mt == "text/plain" // an ASCII STL sniffs as text
+	if generic && strings.EqualFold(path.Ext(filename), ".stl") {
+		return "model"
+	}
+	return KindOf(mediaType)
 }
 
 // Embed is a shortcode: an attachment and the viewer that shows it.
@@ -129,7 +148,9 @@ func (embedParser) Open(_ ast.Node, reader text.Reader, pc parser.Context) (ast.
 	}
 	switch {
 	case n.Name == "attachment":
-		n.Viewer = KindOf(n.MIME)
+		n.Viewer = KindOfFile(n.MIME, n.Filename)
+	case aliases[n.Name] != "":
+		n.Viewer = aliases[n.Name]
 	case known(n.Name):
 		n.Viewer = n.Name
 	}

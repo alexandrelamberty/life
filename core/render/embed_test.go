@@ -16,6 +16,8 @@ const (
 	blob  = "01ARZ3NDEKTSV4RRFFQ69G5FA7"
 	evil  = "01ARZ3NDEKTSV4RRFFQ69G5FA8"
 	gone  = "01ARZ3NDEKTSV4RRFFQ69G5FA9"
+	part  = "01ARZ3NDEKTSV4RRFFQ69G5FAA"
+	old   = "01ARZ3NDEKTSV4RRFFQ69G5FAB"
 )
 
 func info(id string) (string, string, bool) {
@@ -36,6 +38,10 @@ func info(id string) (string, string, bool) {
 		return "archive.zip", "application/zip", true
 	case evil:
 		return `<img src=x onerror=alert(1)>.mp3`, "audio/mpeg", true
+	case part:
+		return "bracket.stl", "model/stl", true
+	case old:
+		return "gear.STL", "application/octet-stream", true
 	}
 	return "", "", false
 }
@@ -60,6 +66,9 @@ func TestEmbed(t *testing.T) {
 		{name: "text, parameters dropped from the type", src: "{{< attachment " + notes + " >}}", want: []string{`data-kind="text"`, `data-mime="text/plain"`}},
 		{name: "image", src: "{{< attachment " + photo + " >}}", want: []string{`data-kind="image"`}},
 		{name: "other files are a link", src: "{{< attachment " + blob + " >}}", want: []string{`data-kind="file"`, `>archive.zip</a>`}},
+		{name: "3D model", src: "{{< attachment " + part + " >}}", want: []string{`data-kind="model"`, `data-mime="model/stl"`}},
+		{name: "an STL stored with a generic type", src: "{{< attachment " + old + " >}}", want: []string{`data-kind="model"`, `>gear.STL</a>`}},
+		{name: "stl is another name for model", src: "{{< stl " + part + " view=top >}}", want: []string{`data-kind="model"`, `data-args="view=top"`}},
 		{name: "a named viewer wins over the type", src: "{{< text " + table + " >}}", want: []string{`data-kind="text"`}},
 		{name: "attachment: prefix", src: "{{< audio attachment:" + song + " >}}", want: []string{`data-id="` + song + `"`}},
 		{
@@ -75,7 +84,7 @@ func TestEmbed(t *testing.T) {
 			src:  "Listen:\n{{< audio " + song + " >}}\nthen read.",
 			want: []string{"<p>Listen:</p>", `data-kind="audio"`, "<p>then read.</p>"},
 		},
-		{name: "unknown shortcode", src: "{{< model " + song + " >}}", want: []string{`<p class="life-embed-error">Unknown shortcode “model”</p>`}, notWant: []string{"life-embed\""}},
+		{name: "unknown shortcode", src: "{{< hologram " + song + " >}}", want: []string{`<p class="life-embed-error">Unknown shortcode “hologram”</p>`}, notWant: []string{"life-embed\""}},
 		{name: "no attachment", src: "{{< audio >}}", want: []string{"names no attachment"}},
 		{name: "not an ID", src: "{{< audio notanid >}}", want: []string{"names no attachment"}},
 		{name: "missing attachment", src: "{{< audio " + gone + " >}}", want: []string{"Missing attachment " + gone}, notWant: []string{"data-kind"}},
@@ -165,9 +174,27 @@ func TestKindOf(t *testing.T) {
 		"application/vnd.oasis.opendocument.spreadsheet":                    KindFile, // later
 		"text/plain; charset=utf-8":                                         "text", "text/markdown": "text", "application/json": "text", "text/html": KindFile,
 		"application/zip": KindFile, "": KindFile, "nonsense": KindFile,
+		"model/stl": "model", "application/sla": "model", "model/x.stl-binary": "model", "model/obj": KindFile, // later
 	} {
 		if got := KindOf(mt); got != want {
 			t.Errorf("KindOf(%q) = %q, want %q", mt, got, want)
+		}
+	}
+}
+
+func TestKindOfFile(t *testing.T) {
+	for _, tc := range []struct{ mt, name, want string }{
+		{"model/stl", "part.stl", "model"},
+		{"application/octet-stream", "part.stl", "model"},
+		{"application/octet-stream", "PART.STL", "model"},
+		{"", "part.stl", "model"},
+		{"text/plain; charset=utf-8", "part.stl", "model"}, // an ASCII STL sniffed as text
+		{"application/octet-stream", "part.obj", KindFile},
+		{"application/zip", "part.stl", KindFile}, // a real type wins over the name
+		{"audio/mpeg", "song.stl", "audio"},
+	} {
+		if got := KindOfFile(tc.mt, tc.name); got != tc.want {
+			t.Errorf("KindOfFile(%q, %q) = %q, want %q", tc.mt, tc.name, got, tc.want)
 		}
 	}
 }

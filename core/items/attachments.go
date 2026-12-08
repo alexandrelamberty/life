@@ -153,7 +153,7 @@ func Reference(a *model.Attachment) string {
 	if strings.HasPrefix(a.MIME, "image/") {
 		return "![" + label + "]" + link
 	}
-	if render.KindOf(a.MIME) != render.KindFile {
+	if render.KindOfFile(a.MIME, a.Filename) != render.KindFile {
 		return "{{< attachment " + a.ID + " >}}"
 	}
 	return "[" + label + "]" + link
@@ -184,7 +184,7 @@ var mimeByExt = map[string]string{
 	".csv": "text/csv; charset=utf-8", ".json": "application/json", ".zip": "application/zip",
 	".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".ogg": "audio/ogg", ".mp4": "video/mp4", ".webm": "video/webm",
 	".oga": "audio/ogg", ".opus": "audio/ogg", ".wav": "audio/wav", ".flac": "audio/flac", ".aac": "audio/aac",
-	".ogv": "video/ogg", ".m4v": "video/mp4", ".mov": "video/quicktime",
+	".ogv": "video/ogg", ".m4v": "video/mp4", ".mov": "video/quicktime", ".stl": "model/stl",
 	".odt": "application/vnd.oasis.opendocument.text", ".ods": "application/vnd.oasis.opendocument.spreadsheet",
 	".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 	".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
