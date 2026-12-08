@@ -233,8 +233,37 @@ kept). Exit code 6 means the sync failed; local data is unaffected.`,
 		},
 	}
 	cmd.Flags().BoolVar(&full, "full", false, "resync from a full snapshot of the server")
-	cmd.AddCommand(e.syncStatusCommand())
+	cmd.AddCommand(e.syncStatusCommand(), e.syncRetryCommand())
 	return cmd
+}
+
+func (e *env) syncRetryCommand() *cobra.Command {
+	return &cobra.Command{
+		Use:   "retry",
+		Short: "Send the changes the server rejected again",
+		Long: `Clear the rejected mark of the changes the server refused, so the next
+sync sends them again: for example once the server is updated to
+a version that accepts them. A change the server still refuses is marked
+rejected again.`,
+		Args: noArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			ctx := cmd.Context()
+			a, err := e.open(ctx)
+			if err != nil {
+				return err
+			}
+			n, err := a.db.RetryRejected(ctx)
+			if err != nil {
+				return err
+			}
+			if n == 0 {
+				fmt.Fprintln(e.stderr, "no rejected changes")
+				return nil
+			}
+			fmt.Fprintf(e.stderr, "%d rejected change(s) will be sent again: run `life sync` (the desktop app sends them at its next sync)\n", n)
+			return nil
+		},
+	}
 }
 
 func (e *env) printReport(w io.Writer, r *lsync.Report) {

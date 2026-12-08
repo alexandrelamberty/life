@@ -38,7 +38,7 @@ var readKeys = map[string]bool{"title": true, "category": true, "categories": tr
 
 // Keys Life writes itself: one in a file is not kept, so it cannot clash.
 var lifeKeys = map[string]bool{"id": true, "type": true, "collection": true, "links": true, "pinned": true,
-	"archived": true, "rev": true, "promoted_to": true, ExtraImportedFrom: true}
+	"archived": true, "rev": true, "promoted_to": true, ExtraImportedFrom: true, ExtraFrontmatterCategory: true}
 
 // skipDir: folders that are never read.
 func skipDir(name string) bool {
@@ -296,18 +296,33 @@ func nameTitle(rel string) string {
 
 // humanize turns a file or folder name into words: "software-engineering"
 // is "Software Engineering".
+// smallWords stay lower case inside a name made from a folder.
+var smallWords = map[string]bool{"a": true, "an": true, "and": true, "as": true, "at": true, "by": true,
+	"for": true, "from": true, "in": true, "of": true, "on": true, "or": true, "the": true, "to": true, "with": true}
+
 func humanize(name string) string {
 	words := strings.FieldsFunc(name, func(r rune) bool { return r == '-' || r == '_' || r == ' ' })
 	for i, w := range words {
+		if i > 0 && smallWords[strings.ToLower(w)] {
+			words[i] = strings.ToLower(w)
+			continue
+		}
 		words[i] = strings.ToUpper(w[:1]) + w[1:]
 	}
 	return strings.Join(words, " ")
 }
 
-// categoryFromFolders gives notes without a category one from their
-// folders: inbox/software-engineering/tools/git/README.md is
-// "Software Engineering / Tools". A top folder every note shares (inbox)
-// is left out, and so is a README's own folder.
+// ExtraFrontmatterCategory keeps a note's frontmatter category when its
+// folders gave it another one.
+const ExtraFrontmatterCategory = "frontmatter_category"
+
+// categoryFromFolders gives notes their category from their folders, which
+// win over the frontmatter (decision 0041):
+// inbox/software-engineering/tools/git/README.md is "Software Engineering /
+// Tools". A top folder every note shares (inbox) is left out, and so is a
+// README's own folder. A frontmatter category that differs is kept as the
+// extra key frontmatter_category; a note with no folder of its own keeps
+// its frontmatter category.
 func categoryFromFolders(notes []*source) {
 	dirsOf := func(n *source) []string {
 		d := path.Dir(n.rel)
@@ -336,9 +351,6 @@ func categoryFromFolders(notes []*source) {
 		common = common[:k]
 	}
 	for _, n := range notes {
-		if n.category != "" {
-			continue
-		}
 		dirs := dirsOf(n)
 		if len(dirs) >= len(common) && len(common) > 0 {
 			dirs = dirs[len(common):]
@@ -349,7 +361,14 @@ func categoryFromFolders(notes []*source) {
 				levels = append(levels, humanize(d))
 			}
 		}
-		n.category = model.NormalizeCategory(strings.Join(levels, "/"))
+		folders := model.NormalizeCategory(strings.Join(levels, "/"))
+		if folders == "" {
+			continue
+		}
+		if n.category != "" && !strings.EqualFold(n.category, folders) {
+			n.extra[ExtraFrontmatterCategory] = n.category
+		}
+		n.category = folders
 	}
 }
 

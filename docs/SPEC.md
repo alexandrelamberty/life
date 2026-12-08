@@ -684,7 +684,7 @@ life-export-2026-11-23/
 - `life export <dir>` writes a full export. `--git` commits the result in that directory, giving a readable history.
 - Export is **one-way**. The folder is not watched or synced.
 - `life import <dir>` is explicit. Objects are matched by `id`; an object that exists with different content is reported and skipped, never silently overwritten (exit code 1). `--dry-run` prints the plan. Import into an empty database restores everything (decision 0009).
-- `life import --markdown <dir> [--notebook n] [--dry-run]` imports a folder of plain Markdown files as notes (`core/mdimport`, decision 0041): frontmatter gives title, category, tags, source and times (invalid YAML is read leniently), other keys become extra keys; a note without a category gets one from its folders; linked and nearby files become attachments; links between the files become wikilinks. Each note records its path in the extra key `imported_from`, so a file is imported once. The desktop app does the same from Settings → Import.
+- `life import --markdown <dir> [--notebook n] [--dry-run]` imports a folder of plain Markdown files as notes (`core/mdimport`, decision 0041): frontmatter gives title, category, tags, source and times (invalid YAML is read leniently), other keys become extra keys; the folders give the category and win over the frontmatter (a differing frontmatter value is kept as `frontmatter_category`); linked and nearby files become attachments; links between the files become wikilinks. Each note records its path in the extra key `imported_from`, so a file is imported once. The desktop app does the same from Settings → Import.
 - `manifest.json` has `"format": 2` (format 2 added attachments) and lists in `missing_files` the files the export could not include. Importers support all earlier formats. Import checks each attachment file's size and digest; a row whose file is missing or wrong is skipped and reported.
 - Round-trip guarantee (tested in CI): database → export → import into an empty database → export again gives identical files, apart from `exported_at` in `manifest.json`.
 
@@ -742,6 +742,7 @@ The same verbs apply to `memo`, `note`, `project`, `idea` and `article`.
 | `life tags` | Tag list with counts |
 | `life sync [--full]` | Run a sync now; `--full` = snapshot resync |
 | `life sync status` | Cursor, last sync, last error, outbox size, rejected ops, open conflicts |
+| `life sync retry` | Clear the rejected mark of outbox rows so the next sync sends them again (after a server update; decision 0041) |
 | `life conflicts [list\|show\|resolve <ref>]` | Field conflicts recorded by merges, and conflict copies |
 | `life recover [list\|apply\|resume\|discard <id>]` | Leftover edit buffers; without a subcommand, asks per buffer on a terminal |
 | `life export <dir> [--git]` / `life import <dir> [--dry-run]` / `life import --markdown <dir> [--notebook n] [--dry-run]` | Section 10 |

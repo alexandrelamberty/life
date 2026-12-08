@@ -45,11 +45,16 @@ The only import read Life's own export format.
   (`id`, `type`, `links`, …) are left out, with a note in the report.
 - The title is the frontmatter's, else the first `# heading`, else the file or
   folder name; a first heading that repeats the title is removed from the body.
-- A note without a category gets one from its folders, without the top folder
-  every note shares, humanised; a `README.md` or `index.md` stands for its
+- **The folders give the category**, and win over the frontmatter: in the
+  user's notes the folder tree is the correct one, while the frontmatter
+  categories had drifted (one folder held twelve). The folders count without
+  the top folder every note shares; a `README.md` or `index.md` stands for its
   folder, so that folder is not part of it
   (`inbox/web-services/firebase/README.md` → `Web Services`,
-  `inbox/web-services/firebase/setup.md` → `Web Services / Firebase`). Spellings that
+  `inbox/web-services/firebase/setup.md` → `Web Services / Firebase`). Folder
+  names are humanised (`home-and-garden` → `Home and Garden`). A frontmatter
+  category that differs is kept as the extra key `frontmatter_category`; a
+  note with no folder of its own keeps its frontmatter category. Spellings that
   differ only in case or a plural `s` become the most-used one, and the report
   lists them.
 - Times: the frontmatter's (a date without a time is midnight in the device's
@@ -89,7 +94,10 @@ The only import read Life's own export format.
 - **Every client and the server need this build before a note has a category.**
   An older build refuses meta with an unknown key (`DecodeMeta`), so it cannot
   read such a note and `lifed` rejects its sync. Update `lifed`, the desktop,
-  the phone and the CLI, then import.
+  the phone and the CLI, then import. Notes pushed to an older server before
+  that are rejected and kept; `life sync retry` sends them again once the
+  server is updated (a rejected change is otherwise sent again only when the
+  object changes).
 - The desktop's text fields with suggestions (category, notebook, time zone)
   use `SuggestInput`: WebKitGTK shows no list for `<datalist>`.
 - Markdown export is unchanged: notes export as Life Markdown with

@@ -109,6 +109,18 @@ func (t *Tx) RejectOutbox(opID, msg string) error {
 	return t.exec(`UPDATE outbox SET rejected = 1, last_error = ? WHERE op_id = ?`, msg, opID)
 }
 
+// RetryRejected clears the rejected mark of every outbox row, so the next
+// sync sends them again: after the server was updated to accept what it
+// refused (decision 0041). It returns how many rows it cleared.
+func (db *DB) RetryRejected(ctx context.Context) (int, error) {
+	res, err := db.ExecContext(ctx, `UPDATE outbox SET rejected = 0, last_error = NULL WHERE rejected = 1`)
+	if err != nil {
+		return 0, err
+	}
+	n, err := res.RowsAffected()
+	return int(n), err
+}
+
 // DropOutbox deletes one outbox row.
 func (t *Tx) DropOutbox(opID string) error {
 	return t.exec(`DELETE FROM outbox WHERE op_id = ?`, opID)

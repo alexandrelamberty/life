@@ -926,10 +926,13 @@ Every `.md` file becomes a note (`.git`, `.github`, `.obsidian` and
   `frontmatter read leniently`.
 - **Title.** The frontmatter's, else the first `# heading` (removed from the
   text), else the file name, or the folder's for a `README.md`.
-- **Category.** A note without one gets one from its folders, leaving out the
-  top folder all notes share: `inbox/web-services/firebase/README.md` →
-  `Web Services`. Spellings that differ only in case or a plural `s` are made
-  one (the most used wins); the summary lists them.
+- **Category.** The folders give it, leaving out the top folder all notes
+  share, and win over the frontmatter: `inbox/web-services/firebase/README.md`
+  → `Web Services`, `inbox/home-and-garden/bonsai/README.md` → `Home and
+  Garden`. A frontmatter category that differs is kept in the field
+  `frontmatter_category`. A note with no folder of its own keeps its
+  frontmatter category. Spellings that differ only in case or a plural `s` are
+  made one (the most used wins); the summary lists them.
 - **Dates.** From the frontmatter (a date alone is midnight in your time
   zone), else the file's first and last git commit,
   else the file's modification time.
@@ -1084,6 +1087,7 @@ before this version reloads the server state once (`full resync: dav`).
 | `life login [<url>] [--code c] [--name n] [--print-token]` | Pair this device and sync. `--name` defaults to the host name |
 | `life sync [--full] [--json]` | Sync now. `--full` reloads the whole server state (local changes are kept) |
 | `life sync status [--json]` | Server, device, last sync, last error, waiting and rejected changes, open conflicts |
+| `life sync retry` | Mark the changes the server rejected to be sent again at the next sync (after the server was updated); run `life sync` to send them now |
 | `life conflicts [--all] [--json]` | Field conflicts and conflict copies (also `life conflicts list`) |
 | `life conflicts show <id>` | The value that was kept and the one that was replaced, per field; for an event, task, journal entry or contact, the properties both devices changed and this device's whole version |
 | `life conflicts resolve <id>` | Mark a field conflict handled |
@@ -1110,7 +1114,8 @@ Conflicts never overwrite your data silently:
 
 `life sync status` lists changes the server rejected (for example a body over
 the server's size limit). They stay on the device and are sent again once you
-edit the item.
+edit the item, or after `life sync retry` (for example once the server is
+updated to a version that accepts them).
 
 `life doctor` checks that the server answers, that it accepts this device's
 token, and that the two clocks agree.

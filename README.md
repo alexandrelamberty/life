@@ -40,6 +40,7 @@ What works today:
   them; the desktop app does it from Settings → Import. Notes have a `category`
   (`Software / Go`): `life note list --category`, `life note categories`.
 - `life doctor`, `life config`, shell completion, `--json` output.
+- `life sync retry` sends changes the server rejected again, after a server update.
 - `lifed serve` runs the sync server over HTTPS; `lifed pair` and
   `lifed devices list|revoke` manage devices; `lifed migrate` creates or
   upgrades the database.

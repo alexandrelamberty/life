@@ -120,7 +120,7 @@ var png = "\x89PNG\r\n\x1a\n0000"
 
 func notesFolder(t *testing.T) string {
 	return files(t, map[string]string{
-		"inbox/README.md": "# Inbox\n\nEverything.\n",
+		"inbox/README.md": "---\ncategory: Home\n---\n# Inbox\n\nEverything.\n",
 		"inbox/tools/git/README.md": "---\ntitle: Git\ndescription: | Version control\nthat is distributed\n" +
 			"category: Software\ntags: [\"\", VCS, \"Source Control\"]\ncreated: 2021-04-06T13:34:30+02:00\n" +
 			"updated: 2021-05-01\nauthor: Ann\nid: nope\nsource: https://git-scm.com\n---\n# Git\n\nSee [Vim](../vim/README.md#setup) and " +
@@ -164,7 +164,7 @@ func TestImport(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rep.Added != 5 || rep.Failed != 0 || rep.Merged["softwares"] != "Software" {
+	if rep.Added != 5 || rep.Failed != 0 || len(rep.Merged) != 0 {
 		t.Fatalf("import: %+v", rep)
 	}
 	byPath := map[string]Note{}
@@ -181,12 +181,13 @@ func TestImport(t *testing.T) {
 	}
 
 	git := get("inbox/tools/git/README.md")
-	if git.Title != "Git" || git.Meta.(*model.NoteMeta).Category != "Software" ||
+	if git.Title != "Git" || git.Meta.(*model.NoteMeta).Category != "Tools" ||
 		!reflect.DeepEqual(git.Tags, []string{"vcs", "source-control"}) {
 		t.Errorf("git: %q %+v %q", git.Title, git.Meta, git.Tags)
 	}
 	if git.Extra["description"] != "Version control that is distributed" || git.Extra["author"] != "Ann" ||
-		git.Extra[ExtraImportedFrom] != "inbox/tools/git/README.md" || git.Extra["id"] != nil {
+		git.Extra[ExtraImportedFrom] != "inbox/tools/git/README.md" || git.Extra["id"] != nil ||
+		git.Extra[ExtraFrontmatterCategory] != "Software" {
 		t.Errorf("git extra: %v", git.Extra)
 	}
 	if !git.Created.Equal(time.Date(2021, 4, 6, 11, 34, 30, 0, time.UTC)) || !git.Updated.Equal(time.Date(2021, 4, 30, 22, 0, 0, 0, time.UTC)) {
@@ -225,8 +226,16 @@ func TestImport(t *testing.T) {
 	}
 
 	vim = get("inbox/tools/vim/README.md")
-	if vim.Title != "Vim" || vim.Meta.(*model.NoteMeta).Category != "Software" || !strings.Contains(vim.Body, "{{< attachment ") {
+	if vim.Title != "Vim" || vim.Meta.(*model.NoteMeta).Category != "Tools" || vim.Extra[ExtraFrontmatterCategory] != "softwares" ||
+		!strings.Contains(vim.Body, "{{< attachment ") {
 		t.Errorf("vim: %q %+v\n%s", vim.Title, vim.Meta, vim.Body)
+	}
+	// The folders win; a note with no folder of its own keeps its category.
+	if inbox := get("inbox/README.md"); inbox.Meta.(*model.NoteMeta).Category != "Home" || inbox.Extra[ExtraFrontmatterCategory] != nil {
+		t.Errorf("inbox: %+v %v", inbox.Meta, inbox.Extra)
+	}
+	if n := byPath["inbox/web-services/my_api/notes.md"]; n.Category != "Web Services / My Api" {
+		t.Errorf("a note beside a README: %q", n.Category)
 	}
 	api := get("inbox/web-services/my_api/README.md")
 	if api.Title != "My API" || api.Meta.(*model.NoteMeta).Category != "Web Services" || api.Body != "No frontmatter.\n" ||
@@ -236,7 +245,7 @@ func TestImport(t *testing.T) {
 	if second := get("inbox/web-services/my_api/notes.md"); second.Title != "Notes" {
 		t.Errorf("second note: %q", second.Title)
 	}
-	if inbox := get("inbox/README.md"); inbox.Title != "Inbox" || inbox.Meta.(*model.NoteMeta).Category != "" {
+	if inbox := get("inbox/README.md"); inbox.Title != "Inbox" || inbox.Meta.(*model.NoteMeta).Category != "Home" {
 		t.Errorf("inbox: %q %+v", inbox.Title, inbox.Meta)
 	}
 	c, err := db.CollectionBySlug(ctx, model.KindNotebook, "notes")
@@ -302,6 +311,18 @@ func TestResolve(t *testing.T) {
 	} {
 		if got := resolve(c.rel, c.target); got != c.want {
 			t.Errorf("resolve(%q, %q) = %q, want %q", c.rel, c.target, got, c.want)
+		}
+	}
+}
+
+func TestHumanize(t *testing.T) {
+	for in, want := range map[string]string{
+		"home-and-garden": "Home and Garden", "and-more": "And More", "my_api": "My Api",
+		"organization-schemes-and-naming-conventions": "Organization Schemes and Naming Conventions",
+		"3d": "3d", "web services": "Web Services",
+	} {
+		if got := humanize(in); got != want {
+			t.Errorf("humanize(%q) = %q, want %q", in, got, want)
 		}
 	}
 }

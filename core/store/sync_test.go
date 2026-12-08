@@ -263,6 +263,16 @@ func TestOutboxHelpers(t *testing.T) {
 	if st.Rejected != 1 {
 		t.Errorf("stats %+v", st)
 	}
+	if n, err := db.RetryRejected(ctx); err != nil || n != 1 {
+		t.Errorf("RetryRejected = %d, %v", n, err)
+	}
+	if st, _ := db.OutboxStats(ctx); st.Rejected != 0 || st.Pending == 0 {
+		t.Errorf("after retry: %+v", st)
+	}
+	if n, _ := db.RetryRejected(ctx); n != 0 {
+		t.Errorf("RetryRejected again = %d", n)
+	}
+	db.Update(ctx, func(tx *Tx) error { return tx.RejectOutbox(last.OpID, "invalid: x") })
 	it.Title = "C"
 	put(t, db, it) // a rejected row collapses even though it was attempted
 	if n := count(t, db, `SELECT count(*) FROM outbox WHERE entity_id = ?`, it.ID); n != 1 {
