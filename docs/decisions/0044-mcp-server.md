@@ -63,6 +63,15 @@ transports for tests.
   share the time part, the first 10 characters, decision 0041) matched by the
   dozen. Prefixes and titles still resolve; an ambiguous one lists its first
   10 matches and the count of the others.
+- A body is read in parts. `<type>_get` returns at most `max_chars`
+  characters (default 10,000, at most 50,000), cut after a line, with
+  `body_length`, `truncated` and `next_offset`, and the outline of the whole
+  body (ATX headings outside code blocks, with each section's offset and
+  length); `section` reads under one heading, `offset` anywhere. Positions
+  count characters. A 25,000-character note in one answer filled the model's
+  context; a summary made by the server was set aside: the outline lets the
+  model choose what to read without the server choosing what to drop.
+  `<type>_update` still checks its edits against the whole body.
 
 **Item types share one set of tools.** `items.go` makes list, search, get,
 create, update and archive for any item type; a toolset adds its own filters

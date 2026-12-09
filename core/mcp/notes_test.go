@@ -405,3 +405,85 @@ func TestNotesImportedTogether(t *testing.T) {
 		}
 	}
 }
+
+// TestNoteGetLongBody reads a 30,000-character note in parts, by offset
+// and by section.
+func TestNoteGetLongBody(t *testing.T) {
+	f := newNotesFixture(t)
+	var b strings.Builder
+	b.WriteString("# OpenBao\n\nIntro.\n\n")
+	for s := 1; s <= 3; s++ {
+		fmt.Fprintf(&b, "## Part %d\n\n", s)
+		for i := range 200 {
+			fmt.Fprintf(&b, "Line %d of part %d, with é and some padding text here.\n", i, s)
+		}
+		b.WriteString("\n")
+	}
+	body := b.String()
+	it, slug, _ := f.c.NewItem(model.TypeNote)
+	it.Title, it.Body = "OpenBao", body
+	if err := f.c.Items.Save(ctx, it, slug); err != nil {
+		t.Fatal(err)
+	}
+	total := len([]rune(body))
+	if total < 30000 {
+		t.Fatalf("body has %d characters", total)
+	}
+
+	// The whole body, part by part.
+	var got strings.Builder
+	offset, reads := 0, 0
+	for {
+		var out itemFull
+		decode(t, f.cs, "note_get", map[string]any{"ref": it.ID, "offset": offset}, &out)
+		reads++
+		if out.BodyLength != total || out.BodyOffset != offset || len([]rune(out.Body)) > defaultMaxChars ||
+			out.Updated != it.Updated.String() || len(out.Outline) != 4 {
+			t.Fatalf("read %d: offset %d length %d body %d outline %d", reads, out.BodyOffset, out.BodyLength, len(out.Body), len(out.Outline))
+		}
+		if out.Truncated && !strings.HasSuffix(out.Body, "\n") {
+			t.Errorf("read %d cuts a line: %q", reads, out.Body[len(out.Body)-20:])
+		}
+		got.WriteString(out.Body)
+		if !out.Truncated {
+			break
+		}
+		offset = out.NextOffset
+	}
+	if got.String() != body || reads != 4 {
+		t.Errorf("%d reads; same body: %v", reads, got.String() == body)
+	}
+
+	// One section, and reading on inside it.
+	var sec itemFull
+	decode(t, f.cs, "note_get", map[string]any{"ref": it.ID, "section": "part 2", "max_chars": 5000}, &sec)
+	if !strings.HasPrefix(sec.Body, "## Part 2\n") || !sec.Truncated || sec.BodyOffset != sec.Outline[2].Offset {
+		t.Errorf("section: offset %d truncated %v %q", sec.BodyOffset, sec.Truncated, sec.Body[:20])
+	}
+	var rest itemFull
+	decode(t, f.cs, "note_get", map[string]any{"ref": it.ID, "section": "Part 2", "offset": sec.NextOffset, "max_chars": 50000}, &rest)
+	if rest.Truncated || strings.Contains(rest.Body, "## Part 3") || sec.Body+rest.Body != string([]rune(body)[sec.Outline[2].Offset:sec.Outline[3].Offset]) {
+		t.Errorf("rest of the section: truncated %v, %d characters", rest.Truncated, len([]rune(rest.Body)))
+	}
+
+	// A short note comes whole.
+	var short itemFull
+	decode(t, f.cs, "note_get", map[string]any{"ref": f.go1.ID}, &short)
+	if short.Body != f.go1.Body || short.Truncated || short.BodyOffset != 0 || len(short.Outline) != 0 {
+		t.Errorf("short note %+v", short)
+	}
+
+	for _, tt := range []struct {
+		args map[string]any
+		err  string
+	}{
+		{map[string]any{"max_chars": 60000}, "60000: want 1 to 50000"},
+		{map[string]any{"offset": total + 1}, fmt.Sprintf("the body has %d characters", total)},
+		{map[string]any{"section": "Part 9"}, `no section "Part 9"; the sections are "OpenBao", "Part 1"`},
+	} {
+		tt.args["ref"] = it.ID
+		if got := fails(t, f.cs, "note_get", tt.args); !strings.Contains(got, tt.err) {
+			t.Errorf("%v: %q, want %q", tt.args, got, tt.err)
+		}
+	}
+}

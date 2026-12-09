@@ -71,9 +71,15 @@ type itemFull struct {
 	Extra    map[string]any `json:"extra,omitempty" jsonschema:"other frontmatter keys"`
 	Pinned   bool           `json:"pinned"`
 	Archived bool           `json:"archived"`
-	Body     string         `json:"body" jsonschema:"Markdown"`
+	Body     string         `json:"body" jsonschema:"Markdown: the part asked for (all of it when short)"`
 	Created  string         `json:"created"`
 	Updated  string         `json:"updated" jsonschema:"last change, UTC; pass it to the update tool"`
+
+	BodyLength int       `json:"body_length" jsonschema:"characters in the whole body"`
+	BodyOffset int       `json:"body_offset" jsonschema:"where the returned body starts, in characters"`
+	Truncated  bool      `json:"truncated" jsonschema:"the body goes on after the returned part"`
+	NextOffset int       `json:"next_offset,omitempty" jsonschema:"when truncated: the offset that reads on"`
+	Outline    []heading `json:"outline" jsonschema:"the headings of the whole body, with their sections' offsets and lengths"`
 }
 
 // notebooks maps notebook IDs to slugs.
@@ -279,14 +285,47 @@ func searchTool(k itemKind) Tool {
 
 // --- get
 
-type refInput struct {
-	Ref string `json:"ref" jsonschema:"the full ID, as the tools return it; a title also works"`
+type getInput struct {
+	Ref      string `json:"ref" jsonschema:"the full ID, as the tools return it; a title also works"`
+	Section  string `json:"section,omitempty" jsonschema:"read only the section under this heading (its subsections included); a title from outline"`
+	Offset   int    `json:"offset,omitempty" jsonschema:"start reading the body here, in characters (next_offset of an earlier read)"`
+	MaxChars int    `json:"max_chars,omitempty" jsonschema:"at most this many characters of body; default 10000, at most 50000"`
+}
+
+// readBody puts the part of the body in asks for into out.
+func readBody(out *itemFull, in getInput) error {
+	n := in.MaxChars
+	switch {
+	case n == 0:
+		n = defaultMaxChars
+	case n < 0 || n > maxMaxChars:
+		return &model.ValidationError{Field: "max_chars", Msg: fmt.Sprintf("%d: want 1 to %d", n, maxMaxChars)}
+	}
+	body := out.Body
+	out.Outline = outline(body)
+	out.BodyLength = len([]rune(body))
+	start, stop := in.Offset, out.BodyLength
+	if in.Section != "" {
+		h, err := findSection(out.Outline, in.Section)
+		if err != nil {
+			return err
+		}
+		start, stop = max(start, h.Offset), h.Offset+h.Length
+	}
+	p, err := window(body, start, stop, n)
+	if err != nil {
+		return err
+	}
+	out.Body, out.BodyOffset, out.Truncated, out.NextOffset = p.Text, p.Offset, p.Truncated, p.Next
+	return nil
 }
 
 func getTool(k itemKind) Tool {
 	return NewTool(Tool{Name: k.One + "_get", Title: "Read " + k.a(), Access: Read,
-		Description: "Read one " + k.One + " with its Markdown body and every field."},
-		func(ctx context.Context, env *Env, in refInput) (itemFull, error) {
+		Description: "Read one " + k.One + " with every field and its Markdown body, with the outline of the body's headings. " +
+			"A long body comes in parts of at most max_chars (10000) characters: truncated says more follows, next_offset where. " +
+			"Read one section by its heading with section, or any part with offset."},
+		func(ctx context.Context, env *Env, in getInput) (itemFull, error) {
 			it, err := env.C.Items.Resolve(ctx, k.Type, in.Ref)
 			if err != nil {
 				return itemFull{}, err
@@ -295,7 +334,11 @@ func getTool(k itemKind) Tool {
 			if err != nil {
 				return itemFull{}, err
 			}
-			return full(it, nb), nil
+			out := full(it, nb)
+			if err := readBody(&out, in); err != nil {
+				return itemFull{}, err
+			}
+			return out, nil
 		})
 }
 
