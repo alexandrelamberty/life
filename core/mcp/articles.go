@@ -68,7 +68,7 @@ func noDuplicateURL(ctx context.Context, env *Env, it *model.Item) error {
 }
 
 type setStatusInput struct {
-	Ref        string `json:"ref" jsonschema:"the ID, a unique ID prefix (4 characters or more) or the title"`
+	Ref        string `json:"ref" jsonschema:"the full ID, as the tools return it; a title also works"`
 	ReadStatus string `json:"read_status" jsonschema:"unread, reading or read"`
 	Rating     *int   `json:"rating,omitempty" jsonschema:"1 to 5; 0 takes the rating away; leave out to keep it"`
 }

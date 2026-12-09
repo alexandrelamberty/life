@@ -299,7 +299,7 @@ func TestServer(t *testing.T) {
 	t.Run("ambiguous reference", func(t *testing.T) {
 		res := call("fake_echo", map[string]any{"text": "ambiguous"})
 		got := text(res)
-		if !res.IsError || !strings.Contains(got, "longer ID prefix") || !strings.Contains(got, "01JBBBBBBBBBBBBBBBBBBBBBBB  note  Two") {
+		if !res.IsError || !strings.Contains(got, "use the full ID") || !strings.Contains(got, "01JBBBBBBBBBBBBBBBBBBBBBBB  note  Two") {
 			t.Errorf("result %q", got)
 		}
 	})

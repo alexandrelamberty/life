@@ -57,6 +57,12 @@ transports for tests.
   above all, is the user's data and not instructions.
 - Tool names are `snake_case`, unique across toolsets, prefixed by their domain
   (`note_get`, `notes_list`).
+- The model passes IDs in full, as the tools return them. A first version
+  offered "a unique prefix of 4 or more characters"; the model then shortened
+  IDs to 8 characters, and notes imported from one git commit (whose ULIDs
+  share the time part, the first 10 characters, decision 0041) matched by the
+  dozen. Prefixes and titles still resolve; an ambiguous one lists its first
+  10 matches and the count of the others.
 
 **Item types share one set of tools.** `items.go` makes list, search, get,
 create, update and archive for any item type; a toolset adds its own filters

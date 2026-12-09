@@ -1,8 +1,10 @@
 package mcp
 
 import (
+	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -361,5 +363,45 @@ func TestNotesReadOnly(t *testing.T) {
 	}
 	if got := names(es); got != "notes/notes_list:read notes/notes_search:read notes/note_get:read notes/note_categories:read notes/notebooks_list:read notes/tags_list:read" {
 		t.Errorf("read-only tools %s", got)
+	}
+}
+
+// TestNotesImportedTogether: notes imported from one git commit get IDs
+// with the same time part (model.NewIDAt), so their first 10 characters are
+// equal. A prefix of those matches them all; the full ID always works, and
+// the error lists only the first matches.
+func TestNotesImportedTogether(t *testing.T) {
+	f := newNotesFixture(t)
+	at := time.Date(2021, 3, 14, 10, 0, 0, 0, time.UTC)
+	var full []string
+	for i := range 15 {
+		it, slug, err := f.c.NewItem(model.TypeNote)
+		if err != nil {
+			t.Fatal(err)
+		}
+		it.ID, it.Title = model.NewIDAt(at), fmt.Sprintf("Imported %02d", i)
+		if err := f.c.Items.Save(ctx, it, slug); err != nil {
+			t.Fatal(err)
+		}
+		full = append(full, it.ID)
+	}
+	prefix := full[0][:10]
+	got := fails(t, f.cs, "note_get", map[string]any{"ref": prefix})
+	lines := strings.Split(got, "\n")
+	if !strings.Contains(lines[0], `matches 15 items; use the full ID`) || len(lines) != 12 || lines[11] != "… and 5 more" {
+		t.Errorf("error:\n%s", got)
+	}
+
+	var list listOutput
+	decode(t, f.cs, "notes_list", map[string]any{"title": "Imported", "limit": 200}, &list)
+	if len(list.Items) != 15 {
+		t.Fatalf("%d notes", len(list.Items))
+	}
+	for _, s := range list.Items {
+		var out itemFull
+		decode(t, f.cs, "note_get", map[string]any{"ref": s.ID}, &out)
+		if len(s.ID) != 26 || out.ID != s.ID || !strings.HasPrefix(s.ID, prefix) {
+			t.Errorf("listed %s, got %s", s.ID, out.ID)
+		}
 	}
 }

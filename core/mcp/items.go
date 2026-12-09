@@ -280,7 +280,7 @@ func searchTool(k itemKind) Tool {
 // --- get
 
 type refInput struct {
-	Ref string `json:"ref" jsonschema:"the ID, a unique ID prefix (4 characters or more) or the title"`
+	Ref string `json:"ref" jsonschema:"the full ID, as the tools return it; a title also works"`
 }
 
 func getTool(k itemKind) Tool {
@@ -379,7 +379,7 @@ type textEdit struct {
 }
 
 type updateInput struct {
-	Ref        string            `json:"ref" jsonschema:"the ID, a unique ID prefix (4 characters or more) or the title"`
+	Ref        string            `json:"ref" jsonschema:"the full ID, as the tools return it; a title also works"`
 	Updated    string            `json:"updated" jsonschema:"the updated value you read; the update is refused if the item changed since"`
 	Title      *string           `json:"title,omitempty" jsonschema:"new title"`
 	Notebook   string            `json:"notebook,omitempty" jsonschema:"move to this notebook (slug)"`
@@ -492,7 +492,7 @@ func updateTool(k itemKind) Tool {
 // --- archive
 
 type archiveInput struct {
-	Ref      string `json:"ref" jsonschema:"the ID, a unique ID prefix (4 characters or more) or the title"`
+	Ref      string `json:"ref" jsonschema:"the full ID, as the tools return it; a title also works"`
 	Archived *bool  `json:"archived,omitempty" jsonschema:"false takes it out of the archive; default true"`
 }
 

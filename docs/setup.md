@@ -1108,7 +1108,7 @@ notes     note_archive        write   Archive a note
 | --- | --- |
 | `notes_list` | Notes without their bodies, newest change first; filters: notebook, tags (a tag matches its children), title part, category (and the ones below it), archived (`exclude`, `only`, `include`), sort, limit (50, at most 200) |
 | `notes_search` | Full-text search in notes with the query syntax of `life search` (`tag:`, `in:`, `is:archived`, `before:`, …) |
-| `note_get` | One note with its body and every field, by ID, ID prefix (4+ characters) or title |
+| `note_get` | One note with its body and every field, by ID or title. The server tells the assistant to pass IDs in full: notes imported together (`life import --markdown`) share their first 10 characters, the ULID's time part, so a short prefix matches many. A prefix still works; when it matches several items the error lists the first 10 |
 | `note_categories` | The categories with their note counts |
 | `note_create` | A new note: title, body, notebook, tags, `source` and `category`; your note template applies first |
 | `note_update` | Changes title, notebook, tags, pinned, `source`, `category` and the body (the whole body, exact replacements, or text appended). It takes the `updated` value the assistant read and is refused if the note changed since, so nothing written elsewhere is overwritten |
