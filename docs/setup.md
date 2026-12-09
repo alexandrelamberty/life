@@ -1085,16 +1085,23 @@ life mcp --toolsets notes --read-only    # override [mcp] in config.toml
 `life mcp tools` prints:
 
 ```text
-TOOLSET  TOOL             ACCESS  TITLE
-notes    notes_list       read    List notes
-notes    notes_search     read    Search notes
-notes    note_get         read    Read a note
-notes    note_categories  read    List note categories
-notes    note_create      write   Create a note
-notes    note_update      write   Change a note
-notes    note_archive     write   Archive a note
-notes    notebooks_list   read    List notebooks
-notes    tags_list        read    List tags
+TOOLSET   TOOL                ACCESS  TITLE
+articles  articles_list       read    List articles
+articles  articles_search     read    Search articles
+articles  article_get         read    Read an article
+articles  article_create      write   Create an article
+articles  article_update      write   Change an article
+articles  article_set_status  write   Mark an article read
+articles  article_archive     write   Archive an article
+articles  notebooks_list      read    List notebooks
+articles  tags_list           read    List tags
+notes     notes_list          read    List notes
+notes     notes_search        read    Search notes
+notes     note_get            read    Read a note
+notes     note_categories     read    List note categories
+notes     note_create         write   Create a note
+notes     note_update         write   Change a note
+notes     note_archive        write   Archive a note
 ```
 
 | Tool | What it does |
@@ -1106,11 +1113,14 @@ notes    tags_list        read    List tags
 | `note_create` | A new note: title, body, notebook, tags, `source` and `category`; your note template applies first |
 | `note_update` | Changes title, notebook, tags, pinned, `source`, `category` and the body (the whole body, exact replacements, or text appended). It takes the `updated` value the assistant read and is refused if the note changed since, so nothing written elsewhere is overwritten |
 | `note_archive` | Archives a note, or takes it out of the archive |
-| `notebooks_list`, `tags_list` | Notebooks (and the default one) and tags with counts; offered by every item toolset |
+| `notebooks_list`, `tags_list` | Notebooks (and the default one) and tags with counts; offered once, by every item toolset |
+| `articles_list`, `articles_search`, `article_get`, `article_update`, `article_archive` | The same for articles; `articles_list` filters by `read_status` (`unread`, `reading`, `read`) instead of category |
+| `article_create` | A new article: title, body (the content or your notes), notebook, tags, `url`, `author`, `site`, `published` (YYYY-MM-DD), `read_status` (default `unread`), `rating` (1–5). Refused when an article with the same URL is already saved (archived ones too; a trailing slash does not count): the message names it |
+| `article_set_status` | Sets `read_status` and optionally `rating` (0 takes it away) without an `updated` value |
 
-There is no delete tool. `--read-only` leaves out `note_create`,
-`note_update` and `note_archive`. The `articles` toolset is *later*. An
-unknown toolset name exits with code 2.
+There is no delete tool. `--read-only` leaves out every tool whose access is
+`write`. Tasks, calendar, journal, contacts, memos, projects and ideas are
+*later*. An unknown toolset name exits with code 2.
 
 #### Checks and settings
 

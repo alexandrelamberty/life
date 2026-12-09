@@ -69,9 +69,13 @@ transaction. Tools that every item toolset needs (`notebooks_list`,
 **Built in steps.** Phase A: `core/mcp` with the registry, options and errors,
 `[mcp]` in `config.toml`, `life mcp` and `life mcp tools`. Phase B: the `notes`
 toolset (`notes_list`, `notes_search`, `note_get`, `note_categories`,
-`note_create`, `note_update`, `note_archive`, and the shared tools). Next:
-`articles` (with `url`, `author`, `site`, `published`, `read_status`,
-`rating`), then the other item types and the DAV domains.
+`note_create`, `note_update`, `note_archive`, and the shared tools). Phase C:
+the `articles` toolset: the same tools, a `read_status` filter instead of the
+category, `article_set_status` (reading state and rating, without `updated`:
+it touches only those fields), and `article_create` refuses a second article
+with the same URL (archived ones count; spaces and a trailing slash do not),
+naming the one saved. Next: the other item types (memos, ideas with promote,
+projects) and the DAV domains (tasks, calendar, journal, contacts).
 
 ## Consequences
 

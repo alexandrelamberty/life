@@ -13,7 +13,7 @@ import (
 
 func TestMCPTools(t *testing.T) {
 	c := newCLI(t)
-	if out := c.ok("mcp", "tools"); !strings.HasPrefix(out, "TOOLSET") || !strings.Contains(out, "note_update") {
+	if out := c.ok("mcp", "tools"); !strings.HasPrefix(out, "TOOLSET") || !strings.Contains(out, "note_update") || !strings.Contains(out, "article_set_status") {
 		t.Errorf("mcp tools: %q", out)
 	}
 	var tools []struct{ Toolset, Name, Access string }

@@ -43,9 +43,11 @@ What works today:
 - `life mcp` serves MCP tools on stdio for an AI assistant (Claude Code:
   `claude mcp add life -- life mcp`), on the local database, offline;
   `[mcp]` in `config.toml` picks the toolsets and read-only mode, and
-  `life mcp tools` lists them. The `notes` toolset lists, searches, reads,
-  creates, changes and archives notes; an update is refused when the note
-  changed since the assistant read it. The `articles` toolset is *later*.
+  `life mcp tools` lists them. The `notes` and `articles` toolsets list,
+  search, read, create, change and archive notes and articles (and mark an
+  article read and rate it); an update is refused when the item changed since
+  the assistant read it, and an article URL is saved only once. Other data
+  types are *later*.
 - `life sync retry` sends changes the server rejected again, after a server update.
 - `lifed serve` runs the sync server over HTTPS; `lifed pair` and
   `lifed devices list|revoke` manage devices; `lifed migrate` creates or

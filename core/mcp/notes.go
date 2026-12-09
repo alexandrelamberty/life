@@ -10,7 +10,8 @@ import (
 // The notes toolset: long-lived reference notes, grouped by notebook, tags
 // and a category (decision 0041).
 
-var noteKind = itemKind{Type: model.TypeNote, One: "note", Many: "notes"}
+var noteKind = itemKind{Type: model.TypeNote, One: "note", Many: "notes",
+	Fields: `source (the URL it comes from), category (levels joined by " / ", e.g. Software / Go)`}
 
 type notesListInput struct {
 	listCommon
@@ -41,7 +42,7 @@ func init() {
 			searchTool(noteKind),
 			getTool(noteKind),
 			noteCategoriesTool,
-			createTool(noteKind),
+			createTool(noteKind, nil),
 			updateTool(noteKind),
 			archiveTool(noteKind),
 			notebooksTool,

@@ -23,6 +23,17 @@ type itemKind struct {
 	Type model.ItemType
 	One  string // note
 	Many string // notes
+	// Fields describes the type's own fields for the model: names, formats
+	// and allowed values.
+	Fields string
+}
+
+// a is "a note", "an article".
+func (k itemKind) a() string {
+	if strings.ContainsRune("aeiou", rune(k.One[0])) {
+		return "an " + k.One
+	}
+	return "a " + k.One
 }
 
 func (k itemKind) fieldNames() string {
@@ -273,7 +284,7 @@ type refInput struct {
 }
 
 func getTool(k itemKind) Tool {
-	return NewTool(Tool{Name: k.One + "_get", Title: "Read a " + k.One, Access: Read,
+	return NewTool(Tool{Name: k.One + "_get", Title: "Read " + k.a(), Access: Read,
 		Description: "Read one " + k.One + " with its Markdown body and every field."},
 		func(ctx context.Context, env *Env, in refInput) (itemFull, error) {
 			it, err := env.C.Items.Resolve(ctx, k.Type, in.Ref)
@@ -305,7 +316,7 @@ func setFields(k itemKind, fs map[string]string) ([]string, error) {
 	var keys []string
 	for name := range fs {
 		if !slices.Contains(names, name) {
-			return nil, &model.ValidationError{Field: "fields", Msg: fmt.Sprintf("%q: a %s has the fields %s", name, k.One, k.fieldNames())}
+			return nil, &model.ValidationError{Field: "fields", Msg: fmt.Sprintf("%q: %s has the fields %s", name, k.a(), k.fieldNames())}
 		}
 		keys = append(keys, name)
 	}
@@ -317,9 +328,11 @@ func setFields(k itemKind, fs map[string]string) ([]string, error) {
 	return exprs, nil
 }
 
-func createTool(k itemKind) Tool {
-	return NewTool(Tool{Name: k.One + "_create", Title: "Create a " + k.One, Access: Write,
-		Description: "Create a " + k.One + ". Its fields: " + k.fieldNames() + ". The user's template for " + k.Many + " applies first."},
+// createTool creates items of k's type; before, if set, checks the new
+// item before it is saved.
+func createTool(k itemKind, before func(context.Context, *Env, *model.Item) error) Tool {
+	return NewTool(Tool{Name: k.One + "_create", Title: "Create " + k.a(), Access: Write,
+		Description: "Create " + k.a() + ". Its fields: " + k.Fields + ". The user's template for " + k.Many + " applies first."},
 		func(ctx context.Context, env *Env, in createInput) (itemSummary, error) {
 			exprs, err := setFields(k, in.Fields)
 			if err != nil {
@@ -341,6 +354,11 @@ func createTool(k itemKind) Tool {
 			}
 			if in.Notebook != "" {
 				slug = in.Notebook
+			}
+			if before != nil {
+				if err := before(ctx, env, it); err != nil {
+					return itemSummary{}, err
+				}
 			}
 			if err := env.C.Items.Save(ctx, it, slug); err != nil {
 				return itemSummary{}, err
@@ -411,8 +429,8 @@ func editBody(body string, in updateInput) (string, error) {
 }
 
 func updateTool(k itemKind) Tool {
-	return NewTool(Tool{Name: k.One + "_update", Title: "Change a " + k.One, Access: Write,
-		Description: "Change a " + k.One + ": title, notebook, tags, pinned, its fields (" + k.fieldNames() +
+	return NewTool(Tool{Name: k.One + "_update", Title: "Change " + k.a(), Access: Write,
+		Description: "Change " + k.a() + ": title, notebook, tags, pinned, its fields (" + k.Fields +
 			") and the body (whole, by exact replacements, or by appending). Only what you give changes. Read it with " +
 			k.One + "_get first and pass its updated value."},
 		func(ctx context.Context, env *Env, in updateInput) (itemSummary, error) {
@@ -486,8 +504,8 @@ type archiveOutput struct {
 }
 
 func archiveTool(k itemKind) Tool {
-	return NewTool(Tool{Name: k.One + "_archive", Title: "Archive a " + k.One, Access: Write, Idempotent: true,
-		Description: "Archive a " + k.One + " (hidden from lists, kept, searchable with is:archived), or take it out of the archive."},
+	return NewTool(Tool{Name: k.One + "_archive", Title: "Archive " + k.a(), Access: Write, Idempotent: true,
+		Description: "Archive " + k.a() + " (hidden from lists, kept, searchable with is:archived), or take it out of the archive."},
 		func(ctx context.Context, env *Env, in archiveInput) (archiveOutput, error) {
 			it, err := env.C.Items.Resolve(ctx, k.Type, in.Ref)
 			if err != nil {
