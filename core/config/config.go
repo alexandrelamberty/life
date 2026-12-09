@@ -27,6 +27,16 @@ type Config struct {
 	Sync       Sync     `toml:"sync"`
 	Defaults   Defaults `toml:"defaults"`
 	App        App      `toml:"app"`
+	MCP        MCP      `toml:"mcp"`
+}
+
+// MCP is the MCP server `life mcp` (decision 0044).
+type MCP struct {
+	// Toolsets are the toolsets it offers, by name (notes, articles, …);
+	// empty = all of them. core/mcp checks the names.
+	Toolsets []string `toml:"toolsets"`
+	// ReadOnly offers only the tools that change nothing.
+	ReadOnly bool `toml:"read_only"`
 }
 
 // App holds settings of the desktop app only.

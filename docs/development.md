@@ -80,6 +80,8 @@ core/            shared library for every client and the server (no HTTP, no UI)
                  create/update/delete rules shared by the CLI and the app (decision 0033)
   client/        opens a client: config, database, services, sync session, login/logout,
                  sync status, conflicts, database change watcher (decision 0029)
+  mcp/           MCP tools for `life mcp`: toolset registry, access levels and
+                 annotations, error messages; one file per toolset (decision 0044)
   internal/itemgen/  random valid items for property tests (rapid)
   arch_test.go   enforces the import rules below
 server/          lifed only
@@ -153,6 +155,12 @@ Parts planned for later milestones are listed in spec section 4.
   counterparts (default collection, ref resolution, `done`, agenda) live in
   `core/dav`, and edit raw text only through `core/davdoc`.
 - `cmd/life` only parses arguments, calls `core` and formats output.
+- An MCP toolset is a file in `core/mcp` that calls `register` from `init` with
+  tools made by `mcp.NewTool`. Tools call the core services (`core/items`,
+  `core/search`, `core/dav`) like `cmd/life` does, declare their `Access`, and
+  are named `<domain>_<verb>`. Test them through an in-memory MCP client
+  (`connect` in `core/mcp/mcp_test.go`), and check that writes leave an outbox
+  row.
 - The desktop frontend calls `app/services` only through the generated bindings
   (re-exported by `src/lib/api.ts`). Logic that can be a pure function (dates,
   calendar layout, routes, `[[` detection, the phone editor's toolbar, swipe

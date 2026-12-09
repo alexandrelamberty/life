@@ -133,6 +133,7 @@ life/
 │  ├─ exportfmt/         # export/import of the archive format
 │  ├─ config/            # client paths and config.toml
 │  ├─ collections/       # default collections, create/update/delete rules (decision 0033)
+│  ├─ mcp/               # MCP tools in toolsets per domain, served by `life mcp` (decision 0044)
 │  └─ client/            # opens a client: config, database, services, sync session (decision 0029)
 ├─ server/               # lifed: API, DAV, auth, change log
 │  ├─ api/               # /api/v1/*
@@ -763,6 +764,7 @@ The same verbs apply to `memo`, `note`, `project`, `idea` and `article`.
 | `life logout` | Forget the server and token; local data and outbox stay |
 | `life config get\|path\|edit` | `set` is *later* (decision 0012) |
 | `life doctor` | Checks database, server reach, clock skew, editor, attachments of deleted items, items naming deleted attachments |
+| `life mcp [--toolsets a,b] [--read-only]` / `life mcp tools` | MCP server on stdio for an AI assistant; lists its tools (decision 0044) |
 
 ### Global flags and output
 
@@ -806,7 +808,11 @@ Paths follow XDG on Linux and the platform conventions on macOS and Windows (dec
 
 `XDG_*_HOME`, when set to an absolute path, wins on every platform. The database path is `--db`, else `LIFE_DB`, else the default. The editor is `editor` in `config.toml`, else `$VISUAL`, else `$EDITOR`, else `vi` (`notepad` on Windows).
 
-`config.toml` keys: `server_url` (https only), `editor`, `date_format` (Go layout, default `2006-01-02`), `week_start` (`monday`…`sunday`), `timezone` (IANA name; default: detected, decision 0026), `[sync] auto` (default true), `attachments` (`lazy`, the default: download a file when it is needed; `all`: after each sync), `[defaults] notebook` (default `inbox`), `calendar`, `task_list`, `journal`, `addressbook`: a key set here wins over the device's defaults (`life collections default`, decision 0033). Without either, the only collection that fits is used, and with several the command asks for one. Unknown keys produce a warning, not an error, so an older `life` can read a newer file. `[app] editor` and `[app.run]` are for the desktop app (decision 0039). The app's Configuration page changes the keys in the file, one at a time, keeping its comments (decision 0040).
+`config.toml` keys: `server_url` (https only), `editor`, `date_format` (Go layout, default `2006-01-02`), `week_start` (`monday`…`sunday`), `timezone` (IANA name; default: detected, decision 0026), `[sync] auto` (default true), `attachments` (`lazy`, the default: download a file when it is needed; `all`: after each sync), `[defaults] notebook` (default `inbox`), `calendar`, `task_list`, `journal`, `addressbook`: a key set here wins over the device's defaults (`life collections default`, decision 0033). Without either, the only collection that fits is used, and with several the command asks for one. Unknown keys produce a warning, not an error, so an older `life` can read a newer file. `[app] editor` and `[app.run]` are for the desktop app (decision 0039). The app's Configuration page changes the keys in the file, one at a time, keeping its comments (decision 0040). `[mcp] toolsets` (empty = all) and `read_only` choose what `life mcp` offers (decision 0044).
+
+### MCP server (`life mcp`)
+
+`life mcp` serves MCP tools on stdin/stdout so an AI assistant can read and change the user's data (decision 0044). It is a client: it works on the local database through the core services, offline, and its changes sync like any other. The tools live in `core/mcp`, grouped in toolsets, one per domain (`notes`, `articles`, then the other item types and the DAV domains); each tool declares whether it reads, writes or may remove data, which becomes its MCP annotations. `[mcp]` in `config.toml` (or `--toolsets`, `--read-only`) chooses the toolsets and can leave out every tool that writes. Updates carry the `updated` value the model read and are refused when the item changed since; there is no delete tool. An HTTP transport for remote assistants is *later*.
 
 ### Shell integration
 
@@ -1042,7 +1048,7 @@ Section 2 (Key decisions) applies to every milestone. The table lists what else 
 | M5 Desktop app | 12, 13 | Services and screens; search, links and attachments in the UI |
 | M6 Android app | 8, 12 | Background sync triggers; mobile specifics |
 
-**Later (not in v1):** server push (SSE), article fetching and readability extraction, share-sheet capture, a TUI, end-to-end encryption, sharing with another person.
+**Later (not in v1):** MCP toolsets beyond notes and articles, and an MCP HTTP transport (decision 0044), server push (SSE), article fetching and readability extraction, share-sheet capture, a TUI, end-to-end encryption, sharing with another person.
 
 ## 18. Open questions
 

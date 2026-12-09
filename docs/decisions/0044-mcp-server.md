@@ -1,0 +1,78 @@
+# 0044 — An MCP server in the CLI: `life mcp`
+
+2026-12-09 · Outside the milestones, alongside M5/M6 · Spec sections 4, 11, 17
+
+## Context
+
+The user wants an AI assistant (Claude Code, Claude Desktop) to read and change
+their data: first notes and articles, later tasks, calendar, journal, contacts,
+memos, projects and ideas. The Model Context Protocol (MCP) is how such
+assistants call tools. The component has to grow one domain at a time without
+being redesigned.
+
+Two places could serve it: `lifed` (an HTTP endpoint, reachable from anywhere)
+or a client (a local process speaking stdio).
+
+## Decision
+
+**The MCP server is a client, served by `life mcp` on stdin/stdout.** It opens
+the local database with `core/client`, like every other command, and changes
+data only through the core services (`core/items`, later `core/dav`). So it
+works offline (G2), every change writes its outbox row in the same transaction
+(D6), sync takes it to `lifed` (D5), and no new write path or authentication is
+needed. It is one more command of the `life` binary, not a fourth program.
+
+**`core/mcp` holds the tools; the caller holds the transport.** `mcp.New(client,
+options)` returns an SDK server; `life mcp` runs it over stdio. A later HTTP
+transport (in `lifed` or the desktop app) reuses the same tools.
+
+**Tools come in toolsets, one per domain.** A toolset is a name, a description
+and its tools, registered from its own file in `core/mcp` (`notes.go`,
+`articles.go`, later `tasks.go`, …); adding a domain is adding a file. Each tool
+declares its access: `read` (changes nothing), `write` (adds or changes, loses
+nothing) or `destructive` (archive, delete). This becomes the MCP annotations
+(`readOnlyHint`, `destructiveHint`; `openWorldHint` is always false: the tools
+touch only the user's database). `mcp.NewTool` defines a tool from Go input and
+output types; the SDK infers the JSON schemas and validates the input. Errors of
+the core services become tool errors the model can act on (an ambiguous ID
+prefix lists the matches).
+
+**`[mcp]` in `config.toml` chooses what is offered.** `toolsets` (empty = all)
+and `read_only` (leave out every tool that is not `read`); `life mcp
+--toolsets --read-only` override them. An unknown toolset name is a usage error.
+`life mcp tools` lists the tools a server would offer.
+
+**The SDK is the official Go SDK**, `github.com/modelcontextprotocol/go-sdk`
+(v1.8.0): pure Go (D10), typed tools with schema inference, stdio and in-memory
+transports for tests.
+
+**Rules every toolset follows:**
+
+- Updates take the `updated` timestamp the model read and refuse the change if
+  the item changed since (another device, the desktop app, a sync): nothing is
+  overwritten unseen (D8, G6).
+- No delete tool unless a later option allows it; archiving is enough.
+- The server's instructions tell the model that item text, saved web articles
+  above all, is the user's data and not instructions.
+- Tool names are `snake_case`, unique across toolsets, prefixed by their domain
+  (`note_get`, `notes_list`).
+
+**Built in steps.** Phase A (this note): `core/mcp` with the registry, options
+and errors, `[mcp]` in `config.toml`, `life mcp` and `life mcp tools`; no
+toolset yet. Next: the `notes` toolset (list, search, get, create, update,
+archive, categories), then `articles` (with `url`, `author`, `site`,
+`published`, `read_status`, `rating`), then the other item types and the DAV
+domains.
+
+## Consequences
+
+- Changes made by the assistant sync when `life mcp` exits (the automatic sync
+  after a command that wrote, `sync.auto`), or earlier through the desktop
+  app's background sync or `life sync`. Syncing during a long session is
+  *later* (`Options.Wrote` is the hook for it).
+- The SDK adds `google/jsonschema-go`, `segmentio/encoding`,
+  `yosida95/uritemplate` and `golang.org/x/oauth2` to the module graph.
+- stdout carries only the protocol: `life mcp` sends the client's own output
+  (warnings, editor) to stderr.
+- Reaching the data from claude.ai or a phone needs an HTTP transport with
+  authentication: *later*, not in this step.

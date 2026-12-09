@@ -36,6 +36,8 @@ func configKeys(c config.Config) map[string]string {
 		"app.editor":           c.App.Editor,
 		"app.run.enabled":      strconv.FormatBool(c.App.Run.Enabled),
 		"app.run.timeout":      c.App.Run.TimeoutDuration().String(),
+		"mcp.toolsets":         strings.Join(c.MCP.Toolsets, ","), // "" = all
+		"mcp.read_only":        strconv.FormatBool(c.MCP.ReadOnly),
 	}
 	// Every language, built in or from the file; one turned off is empty.
 	for _, m := range []map[string][]string{config.DefaultRunLanguages, c.App.Run.Languages} {

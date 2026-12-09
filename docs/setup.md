@@ -1067,6 +1067,24 @@ life site serve ~/sites/garden                # preview on http://localhost:1313
 The exit code is 1 when Hugo fails (its messages are shown), 5 when `site.toml`
 is invalid, 3 when `--notebook` names no notebook.
 
+#### MCP server for AI assistants
+
+`life mcp` lets an AI assistant such as Claude Code use your data through MCP
+tools (decision 0044). It speaks the protocol on stdin and stdout and works on
+the local database, offline, like every other command; what the tools change
+syncs when `life mcp` exits (with `sync.auto`), or with `life sync` or the
+desktop app's background sync.
+
+```sh
+claude mcp add life -- life mcp          # register it in Claude Code
+life mcp tools                           # the tools it offers
+life mcp tools --read-only --json
+life mcp --read-only                     # override [mcp] in config.toml
+```
+
+No toolset exists yet, so the server offers no tools: the `notes` and
+`articles` toolsets are *later*. An unknown toolset name exits with code 2.
+
 #### Checks and settings
 
 ```sh

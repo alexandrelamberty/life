@@ -40,6 +40,11 @@ What works today:
   them; the desktop app does it from Settings → Import. Notes have a `category`
   (`Software / Go`): `life note list --category`, `life note categories`.
 - `life doctor`, `life config`, shell completion, `--json` output.
+- `life mcp` serves MCP tools on stdio for an AI assistant (Claude Code:
+  `claude mcp add life -- life mcp`), on the local database, offline;
+  `[mcp]` in `config.toml` picks the toolsets and read-only mode, and
+  `life mcp tools` lists them. The framework is in place; the `notes` and
+  `articles` toolsets are *later*.
 - `life sync retry` sends changes the server rejected again, after a server update.
 - `lifed serve` runs the sync server over HTTPS; `lifed pair` and
   `lifed devices list|revoke` manage devices; `lifed migrate` creates or
