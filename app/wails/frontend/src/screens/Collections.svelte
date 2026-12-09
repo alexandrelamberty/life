@@ -5,7 +5,7 @@
   import { CollectionService, SettingsService, message, type CollectionInfo, type DefaultInfo } from '../lib/api'
   import { defaultKeys } from '../lib/config'
   import { calendarPurposes, holdingText, kindLabel, kindOf, lockedHolds, purposeLabel } from '../lib/collections'
-  import { app, attempt } from '../lib/state.svelte'
+  import { app, attempt, confirmDialog } from '../lib/state.svelte'
 
   let list: CollectionInfo[] = $state([])
   let defaults: DefaultInfo[] = $state([])
@@ -119,7 +119,13 @@
   }
 
   async function remove(c: CollectionInfo) {
-    if (!confirm(`Delete the ${kindLabel(c.kind)} “${c.name}”?`)) return
+    const ok = await confirmDialog({
+      title: `Delete the ${kindLabel(c.kind)} “${c.name}”?`,
+      message: 'Only an empty one can be deleted. It is deleted on every device at the next sync.',
+      confirm: 'Delete',
+      danger: true,
+    })
+    if (!ok) return
     if ((await attempt(CollectionService.Delete(c.id), 'Deleted')) !== undefined && form?.id === c.id) form = null
   }
 

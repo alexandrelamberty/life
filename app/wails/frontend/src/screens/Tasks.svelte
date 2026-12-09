@@ -11,7 +11,7 @@
   import { columns, dragData, dropped, taskDragType } from '../lib/board'
   import { href } from '../lib/route'
   import { swipeable } from '../lib/swipe'
-  import { app, attempt, go, openDraft, withCollection } from '../lib/state.svelte'
+  import { app, attempt, confirmDialog, go, openDraft, withCollection } from '../lib/state.svelte'
 
   let { selected = '' }: { selected?: string } = $props()
 
@@ -177,7 +177,8 @@
   }
 
   async function remove() {
-    if (!detail || !confirm(`Delete “${detail.summary}”?`)) return
+    if (!detail) return
+    if (!(await confirmDialog({ title: `Delete “${detail.summary}”?`, message: 'It is deleted on every device at the next sync.', confirm: 'Delete', danger: true }))) return
     if ((await attempt(TaskService.Delete(detail.id), 'Deleted')) !== undefined) go(query('', ''))
   }
 

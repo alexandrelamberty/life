@@ -16,7 +16,7 @@
   import TasksSettings from '../components/TasksSettings.svelte'
   import { SettingsService, SyncService, message } from '../lib/api'
   import { href } from '../lib/route'
-  import { app, attempt } from '../lib/state.svelte'
+  import { app, attempt, confirmDialog } from '../lib/state.svelte'
   import { syncLabel } from '../lib/sync'
   import { applyTheme } from '../lib/theme'
 
@@ -73,7 +73,13 @@
   }
 
   async function unpair() {
-    if (!confirm('Unpair this device? Local data stays; changes not yet synced wait until you pair again.')) return
+    const ok = await confirmDialog({
+      title: 'Unpair this device?',
+      message: 'Local data stays; changes not yet synced wait until you pair again.',
+      confirm: 'Unpair',
+      danger: true,
+    })
+    if (!ok) return
     const n = await attempt(SettingsService.Unpair())
     if (n !== undefined) {
       app.notify(n ? `Unpaired; ${n} change(s) still waiting` : 'Unpaired')

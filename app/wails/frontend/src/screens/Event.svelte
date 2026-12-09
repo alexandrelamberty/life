@@ -5,7 +5,7 @@
   import { endAfter, repeats } from '../lib/calendar'
   import { isoDate } from '../lib/dates'
   import { href } from '../lib/route'
-  import { app, attempt, go, openDraft, withCollection } from '../lib/state.svelte'
+  import { app, attempt, confirmDialog, go, openDraft, withCollection } from '../lib/state.svelte'
 
   let { id }: { id: string } = $props()
 
@@ -94,7 +94,7 @@
   async function remove() {
     if (!ev) return
     const what = ev.rrule ? `“${ev.summary}” and all its occurrences` : `“${ev.summary}”`
-    if (!confirm(`Delete ${what}?`)) return
+    if (!(await confirmDialog({ title: `Delete ${what}?`, message: 'It is deleted on every device at the next sync.', confirm: 'Delete', danger: true }))) return
     if ((await attempt(CalendarService.DeleteEvent(ev.id), 'Deleted')) !== undefined) go(href('calendar', 'week', ev.start.date))
   }
 

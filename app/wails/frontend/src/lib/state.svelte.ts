@@ -5,6 +5,7 @@ import { href, itemEditHref, parseRoute, type Route } from './route'
 import { CollectionService, message, type Collection, type Settings, type SyncStatus } from './api'
 import { chooseOf, type ChooseCollection } from './collections'
 import { isMobile } from './platform'
+import { ConfirmQueue, type ConfirmOptions, type ConfirmRequest } from './dialog'
 
 /** A pending "which calendar?" question (see withCollection). */
 export interface Chooser {
@@ -33,6 +34,8 @@ class AppState {
   noticeError = $state(false)
   searchOpen = $state(false)
   chooser: Chooser | null = $state(null)
+  /** The confirmation dialog on screen (see confirmDialog). */
+  confirm: ConfirmRequest | null = $state(null)
   /** The menu shows only its icons; kept in the web view's storage. */
   sidebarFolded = $state(readFolded())
   /** The phone's More sheet is open. */
@@ -110,6 +113,17 @@ export async function attempt<T>(p: Promise<T>, done?: string): Promise<T | unde
     if (!(e instanceof Cancelled)) app.notify(message(e), true)
     return undefined
   }
+}
+
+const confirms = new ConfirmQueue((r) => (app.confirm = r))
+
+/**
+ * confirmDialog asks a yes/no question in the app's theme and resolves with
+ * the answer: true for the confirm button, false for Cancel, Escape or a
+ * click beside the dialog. Use it instead of window.confirm (decision 0045).
+ */
+export function confirmDialog(o: ConfirmOptions): Promise<boolean> {
+  return confirms.ask(o)
 }
 
 /** Thrown by withCollection when the user closes the chooser. */

@@ -21,7 +21,7 @@
   import Sheet from '../components/Sheet.svelte'
   import { ItemService, message, type Item } from '../lib/api'
   import { href, itemHref } from '../lib/route'
-  import { app, attempt, go, openDraft } from '../lib/state.svelte'
+  import { app, attempt, confirmDialog, go, openDraft } from '../lib/state.svelte'
 
   let { id, edit = '' }: { id: string; edit?: string } = $props()
 
@@ -83,7 +83,8 @@
   }
 
   async function remove() {
-    if (!item || !confirm(`Delete “${item.title}”?`)) return
+    if (!item) return
+    if (!(await confirmDialog({ title: `Delete “${item.title}”?`, message: 'It is deleted on every device at the next sync.', confirm: 'Delete', danger: true }))) return
     if ((await attempt(ItemService.Delete(item.id), 'Deleted')) !== undefined) go(href('items', item.type))
   }
 </script>

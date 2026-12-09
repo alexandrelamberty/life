@@ -10,7 +10,7 @@
   import Trash from '@lucide/svelte/icons/trash'
   import IconButton from './IconButton.svelte'
   import { SiteService, UI, message, type SitePageFile, type SitePageText } from '../lib/api'
-  import { app } from '../lib/state.svelte'
+  import { app, confirmDialog } from '../lib/state.svelte'
   import { isPageFile, pageFolders, pageURL, shortcodeFor } from '../lib/website'
 
   let {
@@ -59,8 +59,15 @@
     list()
   })
 
+  const dropChanges = (path: string) =>
+    confirmDialog({ title: `Drop the changes to ${path}?`, confirm: 'Drop', cancel: 'Keep editing', danger: true })
+
+  async function close() {
+    if (open && (text === open.text || (await dropChanges(open.path)))) open = null
+  }
+
   async function edit(path: string) {
-    if (open && text !== open.text && !confirm(`Drop the changes to ${open.path}?`)) return
+    if (open && text !== open.text && !(await dropChanges(open.path))) return
     const f = await act('open', () => SiteService.ReadPageFile(section, path))
     if (f) {
       open = f
@@ -121,7 +128,7 @@
   }
 
   async function remove(path: string) {
-    if (!confirm(`Delete ${path}? It is not in the trash afterwards.`)) return
+    if (!(await confirmDialog({ title: `Delete ${path}?`, message: 'It is not in the trash afterwards.', confirm: 'Delete', danger: true }))) return
     const ok = await act('remove', async () => {
       await SiteService.RemovePageFile(section, path)
       return true
@@ -240,7 +247,7 @@
         <button class="primary" onclick={save} disabled={!!busy || text === open.text}>
           {busy === 'save' ? 'Saving…' : 'Save'}
         </button>
-        <button onclick={() => { if (text === open?.text || confirm('Drop the changes?')) open = null }} disabled={!!busy}>Close</button>
+        <button onclick={close} disabled={!!busy}>Close</button>
         <span class="muted small">Once saved the file is yours: builds never change it.</span>
       </div>
     </div>

@@ -108,8 +108,8 @@ app/wails/       Wails v3 program (own Go module), desktop and Android: main.go 
   frontend/      Svelte 5 + TypeScript (decision 0028): src/App.svelte (routes; the
                  desktop shell with the sidebar, or the phone shell with TabBar),
                  screens/ (one per page), components/ (editor, PlainEditor, Sheet,
-                 TabBar, Markdown, search…; embeds/: the shortcode viewers, three.js
-                 for 3D models),
+                 TabBar, Markdown, search, Dialog and ConfirmDialog…; embeds/: the
+                 shortcode viewers, three.js for 3D models),
                  lib/ (plain TypeScript with Vitest tests next to it; embeds/: the
                  viewer registry, decision 0037), bindings/ (generated)
 internal/buildinfo/  version string for both binaries
@@ -170,6 +170,10 @@ Parts planned for later milestones are listed in spec section 4.
   thresholds) goes in `src/lib/*.ts` with a test; components stay thin.
   Rendering Markdown is Go's job (`ItemService.Render` and `Preview`), never the
   frontend's.
+- Ask the user with `confirmDialog` (`src/lib/state.svelte.ts`), never
+  `window.confirm`, `alert` or `prompt`: it shows `ConfirmDialog` in the app's
+  theme. Pass `danger: true` and a verb ("Delete") for anything that loses
+  data. A new modal dialog is built on `Dialog.svelte` (decision 0045).
 - One frontend, two layouts: `app.mobile` (from `Settings.platform`, decision
   0034) picks the phone shell and puts the `mobile` class on `<html>`. Screens
   keep one markup and adapt with `:global(html.mobile)` rules; they branch in

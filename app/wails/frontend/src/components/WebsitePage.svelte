@@ -28,7 +28,7 @@
     type SiteState,
   } from '../lib/api'
   import { itemHref } from '../lib/route'
-  import { app } from '../lib/state.svelte'
+  import { app, confirmDialog } from '../lib/state.svelte'
   import { itemTypes } from '../lib/route'
   import { isPage, newPageSection, newSection, previewPort, sameSections, sectionProblems, toggle } from '../lib/website'
 
@@ -167,7 +167,10 @@
 
   async function editIntro(section: string) {
     if (intro?.section === section) {
-      if (introText === intro.text || confirm('Drop the changes to the introduction?')) intro = null
+      const drop =
+        introText === intro.text ||
+        (await confirmDialog({ title: 'Drop the changes to the introduction?', confirm: 'Drop', cancel: 'Keep editing', danger: true }))
+      if (drop) intro = null
       return
     }
     const f = await act('intro', () => SiteService.SectionIntro(section))

@@ -4,7 +4,7 @@
   import { JournalService, message, type Journal, type JournalSummary } from '../lib/api'
   import { addDays, dayLabel, isoDate, parseDate } from '../lib/dates'
   import { href } from '../lib/route'
-  import { app, attempt, openDraft, withCollection } from '../lib/state.svelte'
+  import { app, attempt, confirmDialog, openDraft, withCollection } from '../lib/state.svelte'
 
   let { date = '' }: { date?: string } = $props()
 
@@ -26,7 +26,9 @@
   })
 
   async function remove() {
-    if (entry && confirm(`Delete the entry of ${entry.date}?`)) await attempt(JournalService.Delete(entry.id), 'Deleted')
+    if (!entry) return
+    if (!(await confirmDialog({ title: `Delete the entry of ${entry.date}?`, message: 'It is deleted on every device at the next sync.', confirm: 'Delete', danger: true }))) return
+    await attempt(JournalService.Delete(entry.id), 'Deleted')
   }
 
   const shift = (n: number) => href('journal', isoDate(addDays(parseDate(day), n)))

@@ -13,7 +13,7 @@
   import IconButton from './IconButton.svelte'
   import { ItemService, UI, message, type Attachment } from '../lib/api'
   import { humanSize, MAX_ATTACHMENT, refMime, toBase64, tooLarge } from '../lib/attach'
-  import { app, attempt } from '../lib/state.svelte'
+  import { app, attempt, confirmDialog } from '../lib/state.svelte'
 
   let { itemId }: { itemId: string } = $props()
 
@@ -61,7 +61,13 @@
     })
 
   async function remove(a: Attachment) {
-    if (!confirm(`Delete the attachment “${a.filename}”? References to it in the text will show it as missing.`)) return
+    const ok = await confirmDialog({
+      title: `Delete the attachment “${a.filename}”?`,
+      message: 'References to it in the text will show it as missing.',
+      confirm: 'Delete',
+      danger: true,
+    })
+    if (!ok) return
     await attempt(ItemService.RemoveAttachment(a.id), 'Attachment deleted')
     app.changed()
   }

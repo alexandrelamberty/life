@@ -24,7 +24,7 @@
   import { debounce } from '../lib/debounce'
   import { join, setTitle, split, titleOf } from '../lib/frontmatter'
   import { itemHref, itemTypes, routeFor } from '../lib/route'
-  import { app, draftHref, go } from '../lib/state.svelte'
+  import { app, confirmDialog, draftHref, go } from '../lib/state.svelte'
 
   let { id, embedded = false }: { id: string; embedded?: boolean } = $props()
 
@@ -197,7 +197,7 @@
   async function discard() {
     if (!draft) return
     if (draft.changed || text !== draft.content) {
-      if (!confirm('Discard your changes?')) return
+      if (!(await confirmDialog({ title: 'Discard your changes?', confirm: 'Discard', cancel: 'Keep editing', danger: true }))) return
     }
     try {
       dirty = false

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import ChooseCollection from './components/ChooseCollection.svelte'
+  import ConfirmDialog from './components/ConfirmDialog.svelte'
   import ConflictBanner from './components/ConflictBanner.svelte'
   import MoreSheet from './components/MoreSheet.svelte'
   import Notice from './components/Notice.svelte'
@@ -177,6 +178,7 @@
   {#if app.searchOpen}<SearchPalette />{/if}
 {/if}
 {#if app.chooser}<ChooseCollection chooser={app.chooser} />{/if}
+{#if app.confirm}{#key app.confirm}<ConfirmDialog request={app.confirm} />{/key}{/if}
 <Notice />
 
 <style>

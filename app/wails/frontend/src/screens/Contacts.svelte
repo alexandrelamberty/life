@@ -7,7 +7,7 @@
   import { ContactService, UI, message, type Collection, type Contact, type ContactSummary } from '../lib/api'
   import { debounce } from '../lib/debounce'
   import { href } from '../lib/route'
-  import { app, attempt, go, openDraft, withCollection } from '../lib/state.svelte'
+  import { app, attempt, confirmDialog, go, openDraft, withCollection } from '../lib/state.svelte'
 
   let { id = '' }: { id?: string } = $props()
 
@@ -93,7 +93,8 @@
   }
 
   async function remove() {
-    if (!contact || !confirm(`Delete ${contact.name}?`)) return
+    if (!contact) return
+    if (!(await confirmDialog({ title: `Delete ${contact.name}?`, message: 'It is deleted on every device at the next sync.', confirm: 'Delete', danger: true }))) return
     if ((await attempt(ContactService.Delete(contact.id), 'Deleted')) !== undefined) go(href('contacts'))
   }
 
