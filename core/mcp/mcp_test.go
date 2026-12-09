@@ -2,9 +2,12 @@ package mcp
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -16,6 +19,20 @@ import (
 
 var ctx = context.Background()
 
+// clock ticks one second per reading, so every save has its own updated
+// value.
+type clock struct {
+	mu sync.Mutex
+	t  time.Time
+}
+
+func (c *clock) now() model.Timestamp {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.t = c.t.Add(time.Second)
+	return model.Timestamp{Time: c.t}
+}
+
 // openClient opens a client on a fresh database in a temporary directory.
 func openClient(t *testing.T) *client.Client {
 	t.Helper()
@@ -24,7 +41,8 @@ func openClient(t *testing.T) *client.Client {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c, err := client.Open(ctx, cfg, client.Options{Program: "test"})
+	c, err := client.Open(ctx, cfg, client.Options{Program: "test",
+		Now: (&clock{t: time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)}).now})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -168,6 +186,55 @@ func connect(t *testing.T, c *client.Client, o Options) *sdk.ClientSession {
 	return cs
 }
 
+// call calls a tool; it fails the test on a protocol error, not on a tool
+// error.
+func call(t *testing.T, cs *sdk.ClientSession, name string, args any) *sdk.CallToolResult {
+	t.Helper()
+	res, err := cs.CallTool(ctx, &sdk.CallToolParams{Name: name, Arguments: args})
+	if err != nil {
+		t.Fatalf("%s: %v", name, err)
+	}
+	return res
+}
+
+// text is the text content of a result.
+func text(res *sdk.CallToolResult) string {
+	var b strings.Builder
+	for _, ct := range res.Content {
+		if tc, ok := ct.(*sdk.TextContent); ok {
+			b.WriteString(tc.Text)
+		}
+	}
+	return b.String()
+}
+
+// decode calls a tool that must succeed and decodes its structured output
+// into out.
+func decode(t *testing.T, cs *sdk.ClientSession, name string, args any, out any) {
+	t.Helper()
+	res := call(t, cs, name, args)
+	if res.IsError {
+		t.Fatalf("%s: %s", name, text(res))
+	}
+	b, err := json.Marshal(res.StructuredContent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(b, out); err != nil {
+		t.Fatalf("%s: %v in %s", name, err, b)
+	}
+}
+
+// fails calls a tool that must fail and returns its message.
+func fails(t *testing.T, cs *sdk.ClientSession, name string, args any) string {
+	t.Helper()
+	res := call(t, cs, name, args)
+	if !res.IsError {
+		t.Fatalf("%s: no error: %s", name, text(res))
+	}
+	return text(res)
+}
+
 func TestServer(t *testing.T) {
 	withToolsets(t, fake, other)
 	c := openClient(t)
@@ -209,20 +276,7 @@ func TestServer(t *testing.T) {
 
 	call := func(name string, args map[string]any) *sdk.CallToolResult {
 		t.Helper()
-		res, err := cs.CallTool(ctx, &sdk.CallToolParams{Name: name, Arguments: args})
-		if err != nil {
-			t.Fatal(err)
-		}
-		return res
-	}
-	text := func(res *sdk.CallToolResult) string {
-		var b strings.Builder
-		for _, ct := range res.Content {
-			if tc, ok := ct.(*sdk.TextContent); ok {
-				b.WriteString(tc.Text)
-			}
-		}
-		return b.String()
+		return call(t, cs, name, args)
 	}
 
 	t.Run("read tool", func(t *testing.T) {
@@ -282,5 +336,30 @@ func TestNewUnknownToolset(t *testing.T) {
 	withToolsets(t, fake)
 	if _, err := New(openClient(t), Options{Toolsets: []string{"nope"}}); err == nil {
 		t.Error("no error")
+	}
+}
+
+func TestSharedToolOfferedOnce(t *testing.T) {
+	shared := echo
+	shared.Name, shared.Shared = "shared_echo", true
+	withToolsets(t, Toolset{Name: "a", Tools: []Tool{shared}}, Toolset{Name: "b", Tools: []Tool{drop, shared}})
+	tests := []struct {
+		toolsets []string
+		want     string
+	}{
+		{nil, "a/shared_echo:read b/other_drop:destructive"},
+		{[]string{"b"}, "b/other_drop:destructive b/shared_echo:read"},
+	}
+	for _, tt := range tests {
+		got, err := Tools(Options{Toolsets: tt.toolsets})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if names(got) != tt.want {
+			t.Errorf("%v: %s, want %s", tt.toolsets, names(got), tt.want)
+		}
+	}
+	if _, err := New(openClient(t), Options{}); err != nil {
+		t.Fatal(err)
 	}
 }

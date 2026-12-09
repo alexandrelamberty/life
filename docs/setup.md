@@ -1079,11 +1079,38 @@ desktop app's background sync.
 claude mcp add life -- life mcp          # register it in Claude Code
 life mcp tools                           # the tools it offers
 life mcp tools --read-only --json
-life mcp --read-only                     # override [mcp] in config.toml
+life mcp --toolsets notes --read-only    # override [mcp] in config.toml
 ```
 
-No toolset exists yet, so the server offers no tools: the `notes` and
-`articles` toolsets are *later*. An unknown toolset name exits with code 2.
+`life mcp tools` prints:
+
+```text
+TOOLSET  TOOL             ACCESS  TITLE
+notes    notes_list       read    List notes
+notes    notes_search     read    Search notes
+notes    note_get         read    Read a note
+notes    note_categories  read    List note categories
+notes    note_create      write   Create a note
+notes    note_update      write   Change a note
+notes    note_archive     write   Archive a note
+notes    notebooks_list   read    List notebooks
+notes    tags_list        read    List tags
+```
+
+| Tool | What it does |
+| --- | --- |
+| `notes_list` | Notes without their bodies, newest change first; filters: notebook, tags (a tag matches its children), title part, category (and the ones below it), archived (`exclude`, `only`, `include`), sort, limit (50, at most 200) |
+| `notes_search` | Full-text search in notes with the query syntax of `life search` (`tag:`, `in:`, `is:archived`, `before:`, …) |
+| `note_get` | One note with its body and every field, by ID, ID prefix (4+ characters) or title |
+| `note_categories` | The categories with their note counts |
+| `note_create` | A new note: title, body, notebook, tags, `source` and `category`; your note template applies first |
+| `note_update` | Changes title, notebook, tags, pinned, `source`, `category` and the body (the whole body, exact replacements, or text appended). It takes the `updated` value the assistant read and is refused if the note changed since, so nothing written elsewhere is overwritten |
+| `note_archive` | Archives a note, or takes it out of the archive |
+| `notebooks_list`, `tags_list` | Notebooks (and the default one) and tags with counts; offered by every item toolset |
+
+There is no delete tool. `--read-only` leaves out `note_create`,
+`note_update` and `note_archive`. The `articles` toolset is *later*. An
+unknown toolset name exits with code 2.
 
 #### Checks and settings
 

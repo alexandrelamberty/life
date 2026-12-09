@@ -13,11 +13,20 @@ import (
 
 func TestMCPTools(t *testing.T) {
 	c := newCLI(t)
-	if out := c.ok("mcp", "tools"); !strings.HasPrefix(out, "TOOLSET") {
+	if out := c.ok("mcp", "tools"); !strings.HasPrefix(out, "TOOLSET") || !strings.Contains(out, "note_update") {
 		t.Errorf("mcp tools: %q", out)
 	}
-	if out := c.ok("mcp", "tools", "--json", "--read-only"); out != "[]\n" {
-		t.Errorf("mcp tools --json: %q", out)
+	var tools []struct{ Toolset, Name, Access string }
+	if err := json.Unmarshal([]byte(c.ok("mcp", "tools", "--json", "--read-only", "--toolsets", "notes")), &tools); err != nil {
+		t.Fatal(err)
+	}
+	for _, tl := range tools {
+		if tl.Access != "read" || tl.Toolset != "notes" {
+			t.Errorf("read-only notes: %+v", tl)
+		}
+	}
+	if len(tools) == 0 {
+		t.Error("no tools")
 	}
 	if errOut := c.fails(exitUsage, "mcp", "tools", "--toolsets", "nope"); !strings.Contains(errOut, `unknown toolset "nope"`) {
 		t.Errorf("stderr %q", errOut)
@@ -71,11 +80,18 @@ func TestMCPStdio(t *testing.T) {
 	if list := ask(`{"jsonrpc":"2.0","id":2,"method":"tools/list"}`); list["result"] == nil {
 		t.Errorf("tools/list: %v", list)
 	}
+	created := ask(`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"note_create","arguments":{"title":"From the assistant","tags":["mcp"]}}}`)
+	if res, _ := created["result"].(map[string]any); res == nil || res["isError"] == true {
+		t.Errorf("note_create: %v", created)
+	}
 	inW.Close()
 	if code := <-done; code != exitOK {
 		t.Errorf("exit %d: %s", code, errb.String())
 	}
 	if lines.Scan() {
 		t.Errorf("more on stdout: %q", lines.Text())
+	}
+	if out := c.ok("note", "list", "--tag", "mcp"); !strings.Contains(out, "From the assistant") {
+		t.Errorf("note list: %q", out)
 	}
 }

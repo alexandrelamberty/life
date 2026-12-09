@@ -158,7 +158,10 @@ Parts planned for later milestones are listed in spec section 4.
 - An MCP toolset is a file in `core/mcp` that calls `register` from `init` with
   tools made by `mcp.NewTool`. Tools call the core services (`core/items`,
   `core/search`, `core/dav`) like `cmd/life` does, declare their `Access`, and
-  are named `<domain>_<verb>`. Test them through an in-memory MCP client
+  are named `<domain>_<verb>`. An item type gets list, search, get, create,
+  update and archive from `items.go` (`listTool`, `searchTool`, …; its own
+  list filters come from an input type that embeds `listCommon`, see
+  `notes.go`); a tool several toolsets offer is marked `Shared`. Test them through an in-memory MCP client
   (`connect` in `core/mcp/mcp_test.go`), and check that writes leave an outbox
   row.
 - The desktop frontend calls `app/services` only through the generated bindings

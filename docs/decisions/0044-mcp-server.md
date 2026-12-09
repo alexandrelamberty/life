@@ -30,7 +30,8 @@ transport (in `lifed` or the desktop app) reuses the same tools.
 and its tools, registered from its own file in `core/mcp` (`notes.go`,
 `articles.go`, later `tasks.go`, …); adding a domain is adding a file. Each tool
 declares its access: `read` (changes nothing), `write` (adds or changes, loses
-nothing) or `destructive` (archive, delete). This becomes the MCP annotations
+nothing; archiving is a write, it can be undone) or `destructive` (may remove
+data: kept for a later delete). This becomes the MCP annotations
 (`readOnlyHint`, `destructiveHint`; `openWorldHint` is always false: the tools
 touch only the user's database). `mcp.NewTool` defines a tool from Go input and
 output types; the SDK infers the JSON schemas and validates the input. Errors of
@@ -57,12 +58,20 @@ transports for tests.
 - Tool names are `snake_case`, unique across toolsets, prefixed by their domain
   (`note_get`, `notes_list`).
 
-**Built in steps.** Phase A (this note): `core/mcp` with the registry, options
-and errors, `[mcp]` in `config.toml`, `life mcp` and `life mcp tools`; no
-toolset yet. Next: the `notes` toolset (list, search, get, create, update,
-archive, categories), then `articles` (with `url`, `author`, `site`,
-`published`, `read_status`, `rating`), then the other item types and the DAV
-domains.
+**Item types share one set of tools.** `items.go` makes list, search, get,
+create, update and archive for any item type; a toolset adds its own filters
+(an input type embedding `listCommon`) and tools. Fields of the type go in a
+`fields` map checked against the type's field names and set with the rules of
+`life <type> set`. `update` checks `updated` and changes the item in one
+transaction. Tools that every item toolset needs (`notebooks_list`,
+`tags_list`) are `Shared`: offered once when any of those toolsets is.
+
+**Built in steps.** Phase A: `core/mcp` with the registry, options and errors,
+`[mcp]` in `config.toml`, `life mcp` and `life mcp tools`. Phase B: the `notes`
+toolset (`notes_list`, `notes_search`, `note_get`, `note_categories`,
+`note_create`, `note_update`, `note_archive`, and the shared tools). Next:
+`articles` (with `url`, `author`, `site`, `published`, `read_status`,
+`rating`), then the other item types and the DAV domains.
 
 ## Consequences
 

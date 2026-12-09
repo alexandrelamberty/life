@@ -36,7 +36,10 @@ type Tool struct {
 	Description string
 	Access      Access
 	Idempotent  bool // calling it again with the same input changes nothing more
-	add         func(s *sdk.Server, t *sdk.Tool, env *Env)
+	// Shared marks a tool several toolsets offer (notebooks_list): a server
+	// offers it once, when any of them is selected.
+	Shared bool
+	add    func(s *sdk.Server, t *sdk.Tool, env *Env)
 }
 
 // NewTool defines a tool whose input and output are Go types: the SDK
@@ -92,7 +95,7 @@ func register(ts Toolset) {
 	}
 	for _, t := range ts.Tools {
 		for _, other := range toolsets {
-			if slices.ContainsFunc(other.Tools, func(o Tool) bool { return o.Name == t.Name }) {
+			if slices.ContainsFunc(other.Tools, func(o Tool) bool { return o.Name == t.Name && !(o.Shared && t.Shared) }) {
 				panic(fmt.Sprintf("mcp: tool %s in toolsets %s and %s", t.Name, other.Name, ts.Name))
 			}
 		}
@@ -161,11 +164,13 @@ func Tools(o Options) ([]Entry, error) {
 		return nil, err
 	}
 	out := []Entry{}
+	seen := map[string]bool{}
 	for _, ts := range sets {
 		for _, t := range ts.Tools {
-			if o.ReadOnly && t.Access != Read {
+			if (o.ReadOnly && t.Access != Read) || seen[t.Name] {
 				continue
 			}
+			seen[t.Name] = true
 			out = append(out, Entry{Toolset: ts.Name, Tool: t, Name: t.Name, Access: t.Access.String(), Title: t.Title})
 		}
 	}
