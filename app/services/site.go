@@ -756,6 +756,60 @@ func (s *SiteService) RemovePageFile(section, path string) error {
 	return site.RemovePageFile(dir, c, section, path)
 }
 
+// SectionIntro reads an items section's introduction (its _index.md), the
+// Markdown shown before its list of items; before it exists, the starter a
+// build writes. Path is "introduction".
+func (s *SiteService) SectionIntro(section string) (*SitePageText, error) {
+	if err := s.check(); err != nil {
+		return nil, err
+	}
+	dir, c, err := s.config()
+	if err != nil {
+		return nil, err
+	}
+	p, err := site.IntroFilePath(dir, c, section)
+	if err != nil {
+		return nil, err
+	}
+	b, err := os.ReadFile(p)
+	if errors.Is(err, os.ErrNotExist) {
+		for _, sec := range c.Sections {
+			if sec.Name == section {
+				b, err = []byte(site.PageStarter(sec)), nil
+			}
+		}
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &SitePageText{Section: section, Path: "introduction", File: p, Text: string(b)}, nil
+}
+
+// SaveSectionIntro writes an items section's introduction. From then on it
+// is yours: builds never change it.
+func (s *SiteService) SaveSectionIntro(section, text string) (*SitePageText, error) {
+	end, err := s.begin()
+	if err != nil {
+		return nil, err
+	}
+	defer end()
+	dir, c, err := s.config()
+	if err != nil {
+		return nil, err
+	}
+	p, err := site.IntroFilePath(dir, c, section)
+	if err != nil {
+		return nil, err
+	}
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		return nil, err
+	}
+	if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
+		return nil, err
+	}
+	return &SitePageText{Section: section, Path: "introduction", File: p, Text: text}, nil
+}
+
 // pageDiskPath is where a page file is, for the editor's caption; "" when
 // the path is refused (the call that follows says why).
 func (s *SiteService) pageDiskPath(dir string, c *site.Config, section, path string) string {

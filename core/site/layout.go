@@ -103,6 +103,24 @@ func PageFilePath(dir string, c *Config, section string) (string, error) {
 	return "", fmt.Errorf("no section %q", section)
 }
 
+// IntroFilePath is an items section's introduction: its section page,
+// <root>/content/<name>/_index.md, whose text themes show before the list
+// of items (lunar also on the home of the section's own site). The first
+// build that has items for the section writes it with the title; from then
+// on, or once you write it, it is yours.
+func IntroFilePath(dir string, c *Config, section string) (string, error) {
+	for _, s := range c.Sections {
+		if s.Name != section {
+			continue
+		}
+		if s.IsPage() {
+			return "", fmt.Errorf("section %q is a page section: its page is content/_index.md", section)
+		}
+		return filepath.Join(dir, filepath.FromSlash(contentRoot(c, section)), "content", section, "_index.md"), nil
+	}
+	return "", fmt.Errorf("no section %q", section)
+}
+
 // PageStarter is what a page section's _index.md holds before you write it,
 // as the first build writes it.
 func PageStarter(s Section) string {

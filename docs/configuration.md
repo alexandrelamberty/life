@@ -237,6 +237,13 @@ yours replaces it: the app warns when your Hugo config sets `title`,
 | `.life-site/build-number` | How many builds the site has had (`params.build.number`) |
 | `.life-site/hugo.yaml` | The generated Hugo config: title, slogan, license, build and menu (`hugo-preview.yaml` for `life site serve` and the app's preview). Rewritten by each build |
 
+An items section's page, `content/<name>/_index.md` (under
+`sections/<name>/` with a site per section), is its introduction: the first
+build with items for it writes it with the title, and from then on, or once
+you write it (Settings → Website → the section's *Introduction*), it is
+yours. Themes show its text before the list of items; lunar also on the
+home of the section's own site.
+
 A page section's files are yours, and Settings → Website → *Pages and files*
 manages them: its page (`content/_index.md`), pages under it
 (`content/cv/index.md`, served at `/cv/` with a site per section, else at

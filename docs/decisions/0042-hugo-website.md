@@ -170,6 +170,14 @@ shortcodes. Paths are confined to the section's `content/` and `data/`
 (no `..`, hidden names, or links out). A CSV or XLSX added to a page gets
 its table as `<file>.json`, as a build writes it for an item's sheet.
 
+### An items section has an introduction
+
+An items section's own page (`content/<name>/_index.md`) is written once
+and is the user's, like a page section's page, so its text can introduce
+the list: Settings → Website edits it as the section's *Introduction*.
+With a site per section the domain's home is Hugo's home page, not the
+section page, so the lunar theme shows the section page's text there too.
+
 ### Hugo stays an external program
 
 `life site build` runs `hugo` (from `site.toml`'s `hugo`, else `PATH`);

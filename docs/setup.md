@@ -1393,7 +1393,8 @@ at one for its name, as used below):
   address, and a section per type unless you tick notebooks), set the site's
   name, slogan and license (`site.toml`'s `title`, `description`, `license`;
   a running preview reloads with them, and a warning names any key your Hugo
-  config sets that overrides them), manage a page section's files ("Pages and files": its page, pages under
+  config sets that overrides them), write an items section's introduction ("Introduction": Markdown shown
+  before its list of notes, projects or articles), manage a page section's files ("Pages and files": its page, pages under
   it such as `cv` at `/cv/`, files the pages show with a button that copies
   their shortcode, and data files such as `data/movies.json` for the theme's
   shortcodes; text files open in an editor that lists the shortcodes; once

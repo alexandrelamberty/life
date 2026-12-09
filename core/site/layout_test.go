@@ -505,3 +505,19 @@ func TestPageFilePath(t *testing.T) {
 		t.Errorf("starter %q", got)
 	}
 }
+
+func TestIntroFilePath(t *testing.T) {
+	secs := []Section{{Name: "about", Kind: KindPage}, {Name: "notes", Types: []string{"note"}}}
+	if p, err := IntroFilePath("/s", &Config{Sections: secs}, "notes"); err != nil || p != filepath.Join("/s", "content", "notes", "_index.md") {
+		t.Errorf("single: %q %v", p, err)
+	}
+	if p, err := IntroFilePath("/s", &Config{Layout: LayoutDomains, Sections: secs}, "notes"); err != nil || p != filepath.Join("/s", "sections", "notes", "content", "notes", "_index.md") {
+		t.Errorf("domains: %q %v", p, err)
+	}
+	if _, err := IntroFilePath("/s", &Config{Sections: secs}, "about"); err == nil {
+		t.Error("a page section has an introduction")
+	}
+	if _, err := IntroFilePath("/s", &Config{Sections: secs}, "nope"); err == nil {
+		t.Error("an unknown section has an introduction")
+	}
+}

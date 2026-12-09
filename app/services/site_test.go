@@ -91,6 +91,18 @@ func TestSiteSetup(t *testing.T) {
 		t.Errorf("after adding inbox: pages %+v elsewhere %+v", st.Pages, st.Elsewhere)
 	}
 
+	// An items section's introduction: the starter, then yours, kept by builds.
+	in := must[*SitePageText](t)(a.Site.SectionIntro("notes"))
+	if in.Text != "---\ntitle: \"Notes\"\n---\n" || in.File != filepath.Join(dir, "content", "notes", "_index.md") {
+		t.Errorf("intro starter %+v", in)
+	}
+	intro := "---\ntitle: Notes\n---\nWhat I learn, as I learn it.\n"
+	must[*SitePageText](t)(a.Site.SaveSectionIntro("notes", intro))
+	must[*SiteBuild](t)(a.Site.Refresh())
+	if b, _ := os.ReadFile(in.File); string(b) != intro {
+		t.Errorf("intro after a build %q", b)
+	}
+
 	// A theme from a folder.
 	st = must[*SiteState](t)(a.Site.InstallTheme(minimalTheme(t)))
 	if st.Theme == "" || st.ThemeSource == "" {

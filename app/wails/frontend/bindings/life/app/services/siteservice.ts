@@ -129,10 +129,27 @@ export function SavePageFile(section: string, path: string, text: string): $Canc
 }
 
 /**
+ * SaveSectionIntro writes an items section's introduction. From then on it
+ * is yours: builds never change it.
+ */
+export function SaveSectionIntro(section: string, text: string): $CancellablePromise<$models.SitePageText | null> {
+    return $Call.ByID(1827257232, section, text);
+}
+
+/**
  * SaveSections replaces the sections of site.toml; its other keys stay.
  */
 export function SaveSections(secs: $models.SiteSection[] | null): $CancellablePromise<$models.SiteState | null> {
     return $Call.ByID(2546313055, secs);
+}
+
+/**
+ * SectionIntro reads an items section's introduction (its _index.md), the
+ * Markdown shown before its list of items; before it exists, the starter a
+ * build writes. Path is "introduction".
+ */
+export function SectionIntro(section: string): $CancellablePromise<$models.SitePageText | null> {
+    return $Call.ByID(2182643925, section);
 }
 
 /**

@@ -23,6 +23,7 @@
     type Collection,
     type SiteBuild,
     type SiteConfigFile,
+    type SitePageText,
     type SiteSection,
     type SiteState,
   } from '../lib/api'
@@ -159,6 +160,32 @@
 
   // The page section whose files are open (PageFiles).
   let filesOf = $state('')
+
+  // The items section whose introduction is open, and its text as edited.
+  let intro = $state<SitePageText | null>(null)
+  let introText = $state('')
+
+  async function editIntro(section: string) {
+    if (intro?.section === section) {
+      if (introText === intro.text || confirm('Drop the changes to the introduction?')) intro = null
+      return
+    }
+    const f = await act('intro', () => SiteService.SectionIntro(section))
+    if (f) {
+      intro = f
+      introText = f.text
+    }
+  }
+
+  async function saveIntro() {
+    if (!intro) return
+    const f = await act('intro', () => SiteService.SaveSectionIntro(intro!.section, introText))
+    if (f) {
+      intro = f
+      introText = f.text
+      app.notify(sectionPreview(f.section) ? 'Introduction saved: the preview shows it' : 'Introduction saved: the next build uses it')
+    }
+  }
 
   /** sectionPreview is the running preview's URL that serves a section; "" = none. */
   function sectionPreview(name: string): string {
@@ -501,7 +528,28 @@
             {/each}
             {#if !s.notebooks?.length}<span class="muted small">(every notebook)</span>{/if}
           </div>
-          <label class="check"><input type="checkbox" bind:checked={s.include_archived} /> include archived items</label>
+          <div class="row">
+            <label class="check"><input type="checkbox" bind:checked={s.include_archived} /> include archived items</label>
+            <span class="spacer"></span>
+            <button onclick={() => editIntro(s.name)} disabled={!!busy || dirty}
+              title={dirty ? 'Save the sections first' : 'Markdown shown before the list of items'}>
+              <FilePen size={14} /> {intro?.section === s.name ? 'Close introduction' : 'Introduction'}
+            </button>
+          </div>
+          {#if intro?.section === s.name && !dirty}
+            <textarea class="config" bind:value={introText} spellcheck="true" rows="10" aria-label={`Introduction of ${s.name}`}></textarea>
+            <span class="muted small">
+              Shown before the list of {s.title || s.name}: Markdown, and the theme's shortcodes. Between the
+              <code>---</code> lines, the section page's <code>title</code> and <code>description</code>. In
+              <code title={intro.file}>{domains ? `sections/${s.name}/content/${s.name}/_index.md` : `content/${s.name}/_index.md`}</code>;
+              once saved it is yours: builds never change it.
+            </span>
+            <div class="row">
+              <button class="primary" onclick={saveIntro} disabled={!!busy || introText === intro.text}>
+                {busy === 'intro' ? 'Saving…' : 'Save introduction'}
+              </button>
+            </div>
+          {/if}
           {/if}
           <div class="row">
             {#if domains}
