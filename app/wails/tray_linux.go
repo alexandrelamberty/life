@@ -108,3 +108,6 @@ func (s *shell) toggleTrayMenu(t *xtray.Tray, x, y int) {
 	}
 	w.Focus()
 }
+
+// focusPoint is where the user works on an X11 display (xtray.FocusPoint).
+func focusPoint() (x, y int, ok bool) { return xtray.FocusPoint() }

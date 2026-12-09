@@ -39,6 +39,8 @@ Note the date, the commit (`life-desktop --version`) and anything that fails.
 - [ ] `life-desktop --capture` (and tray → New memo…) opens the small
       "Quick capture" window. Enter saves and closes, Shift+Enter adds a line,
       Ctrl+Enter saves and opens the memo, Escape closes without saving.
+- [ ] With two screens, quick capture opens on the screen of the focused
+      window (X11), not on the first monitor.
 
 ## Items and editing
 

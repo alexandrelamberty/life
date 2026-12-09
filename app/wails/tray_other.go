@@ -7,3 +7,5 @@ package main
 func sniHost() bool { return true }
 
 func (s *shell) xembedTray() bool { return false }
+
+func focusPoint() (x, y int, ok bool) { return 0, 0, false }

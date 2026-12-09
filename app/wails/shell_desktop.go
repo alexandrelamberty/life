@@ -34,6 +34,9 @@ func (s *shell) showCapture() {
 		AlwaysOnTop:   true,
 		DisableResize: true,
 		URL:           "/#/capture",
+		// Centred on the screen the user works on; Wails would otherwise
+		// centre a new window on the first monitor.
+		Screen: s.workScreen(),
 	})
 	w.OnWindowEvent(events.Common.WindowClosing, func(*application.WindowEvent) {
 		s.mu.Lock()
@@ -41,6 +44,27 @@ func (s *shell) showCapture() {
 		s.mu.Unlock()
 	})
 	s.capture = w
+}
+
+// workScreen is the screen of the focused window or the pointer; nil when
+// unknown (Wails then picks).
+func (s *shell) workScreen() *application.Screen {
+	x, y, ok := focusPoint()
+	if !ok {
+		return nil
+	}
+	return screenAt(s.app.Screen.GetAll(), x, y)
+}
+
+// screenAt is the screen whose physical bounds hold (x, y), or nil.
+func screenAt(screens []*application.Screen, x, y int) *application.Screen {
+	for _, sc := range screens {
+		b := sc.PhysicalBounds
+		if x >= b.X && x < b.X+b.Width && y >= b.Y && y < b.Y+b.Height {
+			return sc
+		}
+	}
+	return nil
 }
 
 func (s *shell) closeCapture() {
