@@ -19,6 +19,13 @@ import * as editflow$0 from "../../core/editflow/models.js";
 import * as $models from "./models.js";
 
 /**
+ * Columns returns the task board's columns.
+ */
+export function Columns(): $CancellablePromise<$models.TaskColumns | null> {
+    return $Call.ByID(2927836179);
+}
+
+/**
  * Complete marks a task completed. It reports whether the task repeats: a
  * repeating task is completed as a whole (decision 0026).
  */
@@ -62,6 +69,14 @@ export function Lists(): $CancellablePromise<$models.Collection[] | null> {
 }
 
 /**
+ * Move moves a task to the task list slug, as it is (the board's drag and
+ * drop, decision 0043); to its own list it does nothing.
+ */
+export function Move(id: string, slug: string): $CancellablePromise<$models.TaskDetail | null> {
+    return $Call.ByID(3731789909, id, slug);
+}
+
+/**
  * Reopen marks a completed or cancelled task as needing action again.
  */
 export function Reopen(id: string): $CancellablePromise<void> {
@@ -73,4 +88,12 @@ export function Reopen(id: string): $CancellablePromise<void> {
  */
 export function Save($in: $models.TaskInput): $CancellablePromise<$models.TaskDetail | null> {
     return $Call.ByID(635632645, $in);
+}
+
+/**
+ * SetColumns chooses the task board's columns on this device, in order, by
+ * collection ID; none goes back to every task list.
+ */
+export function SetColumns(ids: string[] | null): $CancellablePromise<$models.TaskColumns | null> {
+    return $Call.ByID(1381566995, ids);
 }

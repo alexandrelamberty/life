@@ -1353,7 +1353,15 @@ at one for its name, as used below):
   editor offers the item's attachments. Images show in the text; clicking any
   attachment link opens the file. A file attached on another device is
   downloaded the first time it is shown or opened.
-- **Tasks** (open, due today, overdue, all; by project), **Calendar** (day, week,
+- **Tasks**: a board with one column per task list (a calendar that takes
+  tasks): each column has its colour, its name, a count and an "Add a task"
+  field that adds to that list. Open, due today, overdue, all and the project
+  menu filter every column. Drag a task onto another column to move it to that
+  list; a click opens its form beside the board, where List moves it too.
+  **Columns** (or Settings → Tasks) chooses the lists shown and their order,
+  on this device only; with none chosen the board shows every task list, by
+  name.
+- **Calendar** (day, week,
   month; click a free slot to add an event), **Journal** (a list of days and the
   entry, with what it links to and what links to it), **Contacts** (search by name, e-mail or phone). Their forms change only
   the properties you touched; "Edit as text" opens every property as Life
@@ -1498,8 +1506,9 @@ The app uses a touch layout on Android (a tablet gets the same one):
   attach a file. *Preview* shows the rendered text instead of the editor.
 - **Calendar**: Day, Agenda (the next two weeks, day by day) and Month (dots
   for the days with events; tap a day to open it).
-- **Tasks**: swipe a task to the right to complete it (or to reopen a
-  completed one); the checkbox works as well.
+- **Tasks**: one list of the tasks in the lists chosen in Settings → Tasks
+  (every list by default; no board on the phone). Swipe a task to the right
+  to complete it (or to reopen a completed one); the checkbox works as well.
 - **Contacts**: tap a phone number to open the dialer, an e-mail address to
   write a mail.
 - **Conflicts**: a banner at the top of every screen while there are open

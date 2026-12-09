@@ -125,8 +125,9 @@ func (a *App) saveDav(ctx context.Context, kind davdoc.Kind, id, slug string, se
 	if err := a.c.Dav.Update(ctx, o, old, nf); err != nil {
 		return nil, err
 	}
+	// SetCollection alone only changes o in memory: SaveRaw stores the move.
 	if slug != "" && slug != a.slugOf(ctx, o) {
-		if err := a.c.Dav.SetCollection(ctx, o, slug); err != nil {
+		if err := a.c.Dav.SaveRaw(ctx, o, o.Raw, slug); err != nil {
 			return nil, err
 		}
 	}
@@ -463,6 +464,56 @@ func (s *TaskService) Reopen(id string) error {
 		return nil
 	})
 	return err
+}
+
+// Move moves a task to the task list slug, as it is (the board's drag and
+// drop, decision 0043); to its own list it does nothing.
+func (s *TaskService) Move(id, slug string) (*TaskDetail, error) {
+	ctx := context.Background()
+	if slug == "" {
+		return nil, &model.ValidationError{Field: "list", Msg: "no list to move the task to"}
+	}
+	o, _, err := s.a.getDav(ctx, davdoc.Task, id)
+	if err != nil {
+		return nil, err
+	}
+	if s.a.slugOf(ctx, o) != slug {
+		if err := s.a.c.Dav.SaveRaw(ctx, o, o.Raw, slug); err != nil {
+			return nil, err
+		}
+		s.a.changed()
+	}
+	return s.Get(id)
+}
+
+// TaskColumns are the task board's columns (decision 0043).
+type TaskColumns struct {
+	Columns []Collection `json:"columns"`
+	// Chosen: this device chose them; else they are every task list, by name.
+	Chosen bool `json:"chosen"`
+}
+
+// Columns returns the task board's columns.
+func (s *TaskService) Columns() (*TaskColumns, error) {
+	cs, chosen, err := s.a.c.Collections.TaskColumns(context.Background())
+	if err != nil {
+		return nil, err
+	}
+	out := &TaskColumns{Columns: []Collection{}, Chosen: chosen}
+	for _, c := range cs {
+		out.Columns = append(out.Columns, collectionOf(c))
+	}
+	return out, nil
+}
+
+// SetColumns chooses the task board's columns on this device, in order, by
+// collection ID; none goes back to every task list.
+func (s *TaskService) SetColumns(ids []string) (*TaskColumns, error) {
+	if err := s.a.c.Collections.SetTaskColumns(context.Background(), ids); err != nil {
+		return nil, err
+	}
+	s.a.changed()
+	return s.Columns()
 }
 
 // Delete deletes a task.

@@ -103,6 +103,15 @@ With several that fit and no default, `life` lists them and exits with code 5;
 the app asks with a dialog. `life collections default` shows each default and
 where it comes from.
 
+### Task board columns
+
+The desktop app's Tasks board shows one column per task list. Settings → Tasks
+chooses the lists and their order (decision 0043). The choice is kept in the
+database (`settings` table, key `tasks.columns`, the collections' IDs, so a
+rename keeps it); it does not sync to other devices. With nothing chosen, or
+when every chosen list was deleted or no longer takes tasks, the board shows
+every task list, by name. The phone shows the same lists' tasks as one list.
+
 `life` ignores unknown keys with a warning, so an older version can read a config
 written for a newer one. Secrets such as the device token never go in this file:
 they live in the OS keyring (service `life-suite`, account = the server URL), or in

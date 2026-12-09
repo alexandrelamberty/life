@@ -1,9 +1,14 @@
 <script lang="ts">
-  // Tasks: the list and the selected task's form beside it; on the phone,
-  // one at a time, and a row swiped right is completed (or reopened).
+  // Tasks: on the desktop a board, one column per task list this device
+  // shows (Settings → Tasks, decision 0043), a task dragged to another
+  // column moves to that list; the selected task's form beside it. On the
+  // phone, one list of those tasks and the form, one at a time, and a row
+  // swiped right is completed (or reopened).
   import ChevronLeft from '@lucide/svelte/icons/chevron-left'
+  import Columns3 from '@lucide/svelte/icons/columns-3'
   import Markdown from '../components/Markdown.svelte'
   import { ItemService, TaskService, message, type Collection, type ItemSummary, type Task, type TaskDetail } from '../lib/api'
+  import { columns, dragData, dropped, taskDragType } from '../lib/board'
   import { href } from '../lib/route'
   import { swipeable } from '../lib/swipe'
   import { app, attempt, go, openDraft, withCollection } from '../lib/state.svelte'
@@ -13,6 +18,13 @@
   let tasks: Task[] = $state([])
   let projects: ItemSummary[] = $state([])
   let lists: Collection[] = $state([])
+  /** The board's columns: the task lists shown on this device. */
+  let shown: Collection[] = $state([])
+  /** Quick add per column, by list slug. */
+  let quickIn: Record<string, string> = $state({})
+  /** The column a task is dragged over, and the task dragged. */
+  let over = $state('')
+  let dragging = $state('')
   /** The list quick add puts tasks in; "" = the default (asks when there is none). */
   let quickList = $state('')
   let detail: TaskDetail | null = $state(null)
@@ -27,9 +39,7 @@
 
   $effect(() => {
     void app.version
-    TaskService.List({ show, project, lists: [], category: '' })
-      .then((v) => ((tasks = v ?? []), (error = '')))
-      .catch((e) => (error = message(e)))
+    load(show, project)
     ItemService.List({ type: 'project', tags: [], status: '', category: '', notebook: '', archived: '', pinned: false, sort: 'title', limit: 500 }).then(
       (v) => (projects = v ?? []),
     )
@@ -56,6 +66,71 @@
       })
       .catch((e) => app.notify(message(e), true))
   })
+
+  /** load reads the shown lists, then their tasks. */
+  async function load(show: string, project: string) {
+    try {
+      const cols = await TaskService.Columns()
+      shown = cols?.columns ?? []
+      const v = await TaskService.List({ show, project, lists: shown.map((c) => c.slug), category: '' })
+      tasks = v ?? []
+      error = ''
+    } catch (e) {
+      error = message(e)
+    }
+  }
+
+  let board = $derived(columns(shown, tasks))
+
+  function taskHref(t: Task): string {
+    return href('task', t.id) + (app.route.query.show ? '?show=' + show : '')
+  }
+
+  async function addTo(e: SubmitEvent, list: Collection) {
+    e.preventDefault()
+    const summary = (quickIn[list.slug] ?? '').trim()
+    if (!summary) return
+    const t = await attempt(TaskService.Save({ id: '', list: list.slug, summary, due: { date: '', time: '' }, priority: 0, project, body: '' }))
+    if (t) quickIn[list.slug] = ''
+  }
+
+  function dragStart(e: DragEvent, t: Task) {
+    if (!e.dataTransfer) return
+    e.dataTransfer.setData(taskDragType, dragData(t))
+    e.dataTransfer.effectAllowed = 'move'
+    dragging = t.id
+  }
+
+  function dragOver(e: DragEvent, list: Collection) {
+    if (!e.dataTransfer?.types.includes(taskDragType)) return
+    e.preventDefault()
+    e.dataTransfer.dropEffect = 'move'
+    over = list.slug
+  }
+
+  function dragLeave(e: DragEvent, list: Collection) {
+    const to = e.relatedTarget as Node | null
+    if (over === list.slug && !(to && (e.currentTarget as Node).contains(to))) over = ''
+  }
+
+  function dragEnd() {
+    over = ''
+    dragging = ''
+  }
+
+  async function drop(e: DragEvent, list: Collection) {
+    e.preventDefault()
+    const d = dropped(e.dataTransfer?.getData(taskDragType) ?? '')
+    dragEnd()
+    if (!d || d.list === list.slug) return
+    // Shown in its new column at once; the reload after the move confirms it.
+    tasks = tasks.map((t) => (t.id === d.id ? { ...t, list: list.slug } : t))
+    if ((await attempt(TaskService.Move(d.id, list.slug), `Moved to ${list.name}`)) === undefined) load(show, project)
+  }
+
+  function dot(l: Collection): string {
+    return l.color ? `background: ${l.color}` : ''
+  }
 
   function query(key: string, value: string): string {
     const p = new URLSearchParams(app.route.query)
@@ -115,10 +190,13 @@
 </script>
 
 <div class="split" class:with-detail={!!detail}>
-  <section class="screen list-pane">
+  <section class="screen list-pane" class:board-pane={!app.mobile}>
     <div class="toolbar">
       <h1>Tasks</h1>
       <span class="spacer"></span>
+      {#if !app.mobile}
+        <button class="with-icon" onclick={() => go(href('settings', 'tasks'))} title="Choose the lists shown as columns"><Columns3 size={16} />Columns</button>
+      {/if}
       <select value={project} onchange={(e) => go(query('project', e.currentTarget.value))} aria-label="Project">
         <option value="">All projects</option>
         {#each projects as p (p.id)}<option value={p.id}>{p.title}</option>{/each}
@@ -129,34 +207,84 @@
         <a href={query('show', v === 'open' ? '' : v)} class:active={show === v}>{label}</a>
       {/each}
     </div>
-    <form class="quick" onsubmit={add}>
-      <input bind:value={quick} placeholder="Add a task — Enter to save" aria-label="New task" />
-      {#if lists.length > 1}
-        <select bind:value={quickList} aria-label="List for new tasks">
-          <option value="">{lists.find((l) => l.default)?.name ?? 'Ask'} (default)</option>
-          {#each lists as l (l.id)}<option value={l.slug}>{l.name}</option>{/each}
-        </select>
-      {/if}
-    </form>
     {#if error}<p class="error">{error}</p>{/if}
-    <ul class="list">
-      {#each tasks as t (t.id)}
-        <li class="task" class:selected={t.id === selected}>
-          <span class="behind" aria-hidden="true">{t.done ? 'Reopen' : 'Done'}</span>
-          <div class="slide" use:swipeable={() => toggle(t)}>
-            <input type="checkbox" checked={t.done} aria-label="Done: {t.summary}" onchange={() => toggle(t)} />
-            <a href={href('task', t.id) + (app.route.query.show ? '?show=' + show : '')}>
-              <span class:done={t.done}>{t.summary}</span>
-              {#if t.priority}<span class="chip">P{t.priority}</span>{/if}
-              {#if t.project_title}<span class="muted">· {t.project_title}</span>{/if}
-              {#if t.due.date}<span class="due" class:overdue={t.overdue}>{t.due.date}{t.due.time ? ' ' + t.due.time : ''}</span>{/if}
-            </a>
-          </div>
-        </li>
-      {:else}
-        <li class="empty">No tasks.</li>
-      {/each}
-    </ul>
+    {#if !app.mobile}
+      <div class="board">
+        {#each board as col (col.list.id)}
+          <section
+            class="column"
+            class:over={over === col.list.slug}
+            aria-label={col.list.name}
+            ondragover={(e) => dragOver(e, col.list)}
+            ondragleave={(e) => dragLeave(e, col.list)}
+            ondrop={(e) => drop(e, col.list)}
+          >
+            <header>
+              <span class="dot" style={dot(col.list)}></span>
+              <h2>{col.list.name}</h2>
+              <span class="count">{col.tasks.length}</span>
+            </header>
+            <form class="quick" onsubmit={(e) => addTo(e, col.list)}>
+              <input bind:value={quickIn[col.list.slug]} placeholder="Add a task" aria-label="New task in {col.list.name}" />
+            </form>
+            <ul class="cards">
+              {#each col.tasks as t (t.id)}
+                <li
+                  class="card"
+                  class:selected={t.id === selected}
+                  class:dragging={t.id === dragging}
+                  draggable="true"
+                  ondragstart={(e) => dragStart(e, t)}
+                  ondragend={dragEnd}
+                >
+                  <input type="checkbox" checked={t.done} aria-label="Done: {t.summary}" onchange={() => toggle(t)} />
+                  <a href={taskHref(t)} draggable="false">
+                    <span class="summary" class:done={t.done}>{t.summary}</span>
+                    <span class="meta">
+                      {#if t.priority}<span class="chip">P{t.priority}</span>{/if}
+                      {#if t.project_title}<span class="muted">{t.project_title}</span>{/if}
+                      {#if t.due.date}<span class="due" class:overdue={t.overdue}>{t.due.date}{t.due.time ? ' ' + t.due.time : ''}</span>{/if}
+                    </span>
+                  </a>
+                </li>
+              {:else}
+                <li class="empty">{over === col.list.slug ? 'Drop here' : 'No tasks.'}</li>
+              {/each}
+            </ul>
+          </section>
+        {:else}
+          <p class="muted">No task lists yet: create a calendar that takes tasks in Settings → Collections.</p>
+        {/each}
+      </div>
+    {:else}
+      <form class="quick" onsubmit={add}>
+        <input bind:value={quick} placeholder="Add a task — Enter to save" aria-label="New task" />
+        {#if shown.length > 1}
+          <select bind:value={quickList} aria-label="List for new tasks">
+            <option value="">{lists.find((l) => l.default)?.name ?? 'Ask'} (default)</option>
+            {#each shown as l (l.id)}<option value={l.slug}>{l.name}</option>{/each}
+          </select>
+        {/if}
+      </form>
+      <ul class="list">
+        {#each tasks as t (t.id)}
+          <li class="task" class:selected={t.id === selected}>
+            <span class="behind" aria-hidden="true">{t.done ? 'Reopen' : 'Done'}</span>
+            <div class="slide" use:swipeable={() => toggle(t)}>
+              <input type="checkbox" checked={t.done} aria-label="Done: {t.summary}" onchange={() => toggle(t)} />
+              <a href={taskHref(t)}>
+                <span class:done={t.done}>{t.summary}</span>
+                {#if t.priority}<span class="chip">P{t.priority}</span>{/if}
+                {#if t.project_title}<span class="muted">· {t.project_title}</span>{/if}
+                {#if t.due.date}<span class="due" class:overdue={t.overdue}>{t.due.date}{t.due.time ? ' ' + t.due.time : ''}</span>{/if}
+              </a>
+            </div>
+          </li>
+        {:else}
+          <li class="empty">No tasks.</li>
+        {/each}
+      </ul>
+    {/if}
   </section>
   {#if detail}
     <aside class="screen">
@@ -228,6 +356,140 @@
     display: grid;
     grid-template-columns: 1fr;
     height: 100%;
+  }
+
+  /* The board: columns side by side, each scrolling on its own; more than
+     fit scroll sideways. */
+  .board-pane {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .board {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    gap: 0.75rem;
+    margin-top: 0.75rem;
+    overflow-x: auto;
+    padding-bottom: 0.5rem;
+  }
+  .column {
+    flex: 1 0 17rem;
+    max-width: 26rem;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg-alt);
+    transition: border-color 0.12s, background 0.12s;
+  }
+  .column.over {
+    border-color: var(--accent);
+    background: var(--bg-hover);
+  }
+  .column header {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.6rem 0.75rem 0.4rem;
+  }
+  .column h2 {
+    margin: 0;
+    font-size: 1em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .count {
+    margin-left: auto;
+    color: var(--fg-muted);
+    font-size: 0.85em;
+    font-variant-numeric: tabular-nums;
+  }
+  .dot {
+    flex: none;
+    width: 0.65rem;
+    height: 0.65rem;
+    border-radius: 50%;
+    background: var(--fg-muted);
+  }
+  .column form.quick {
+    margin: 0 0.6rem 0.5rem;
+  }
+  .cards {
+    flex: 1;
+    min-height: 3rem;
+    overflow-y: auto;
+    list-style: none;
+    margin: 0;
+    padding: 0 0.6rem 0.6rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+  }
+  .card {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.4rem;
+    padding: 0.45rem 0.5rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg);
+    cursor: grab;
+  }
+  .card:hover {
+    border-color: var(--fg-muted);
+  }
+  .card.selected {
+    border-color: var(--accent);
+    background: var(--bg-hover);
+  }
+  .card.dragging {
+    opacity: 0.45;
+  }
+  .card input {
+    margin-top: 0.2rem;
+  }
+  .card a {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    color: inherit;
+  }
+  .card a:hover {
+    text-decoration: none;
+  }
+  .card .summary {
+    overflow-wrap: anywhere;
+  }
+  .card .meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.85em;
+  }
+  .card .meta:empty {
+    display: none;
+  }
+  .card .due {
+    margin-left: 0;
+  }
+  .cards .empty {
+    padding: 0.75rem 0.25rem;
+    color: var(--fg-muted);
+    font-size: 0.9em;
+    text-align: center;
+  }
+  button.with-icon {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
   }
   .split.with-detail {
     grid-template-columns: 1fr minmax(20rem, 28rem);

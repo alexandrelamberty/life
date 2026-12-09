@@ -93,7 +93,8 @@ What works today:
   Settings → Configuration changes every `config.toml` setting, keeping the
   file's comments. A Collections page manages notebooks,
   calendars and address books and the defaults; with no default the app asks
-  which collection to use.
+  which collection to use. Tasks is a board with a column per task list
+  (chosen in Settings → Tasks); drag a task to another column to move it.
 
 - `life-android` (build it from `app/wails`, see [docs/setup.md](docs/setup.md))
   runs on an Android phone or tablet with a touch layout (tabs, sheets, a plain

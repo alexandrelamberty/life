@@ -77,6 +77,7 @@ export type {
     SyncStatus,
     Tag,
     Task,
+    TaskColumns,
     TaskDetail,
     TaskFilter,
     TaskInput,

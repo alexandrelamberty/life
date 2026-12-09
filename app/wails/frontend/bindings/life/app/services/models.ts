@@ -1119,6 +1119,18 @@ export interface Task {
 }
 
 /**
+ * TaskColumns are the task board's columns (decision 0043).
+ */
+export interface TaskColumns {
+    "columns": Collection[] | null;
+
+    /**
+     * Chosen: this device chose them; else they are every task list, by name.
+     */
+    "chosen": boolean;
+}
+
+/**
  * TaskDetail is a task for the task form.
  */
 export interface TaskDetail {

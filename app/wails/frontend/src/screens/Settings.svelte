@@ -7,11 +7,13 @@
   import Library from '@lucide/svelte/icons/library'
   import Palette from '@lucide/svelte/icons/palette'
   import Globe from '@lucide/svelte/icons/globe'
+  import SquareCheck from '@lucide/svelte/icons/square-check'
   import Collections from './Collections.svelte'
   import ConfigForm from '../components/ConfigForm.svelte'
   import AboutPage from '../components/AboutPage.svelte'
   import ImportPage from '../components/ImportPage.svelte'
   import WebsitePage from '../components/WebsitePage.svelte'
+  import TasksSettings from '../components/TasksSettings.svelte'
   import { SettingsService, SyncService, message } from '../lib/api'
   import { href } from '../lib/route'
   import { app, attempt } from '../lib/state.svelte'
@@ -27,6 +29,7 @@
       { id: 'sync', label: 'Sync', icon: Cloud },
       { id: 'appearance', label: 'Appearance', icon: Palette },
       { id: 'collections', label: 'Collections', icon: Library },
+      { id: 'tasks', label: 'Tasks', icon: SquareCheck },
       { id: 'import', label: 'Import', icon: FileInput, show: !!app.settings?.platform?.import_folder },
       { id: 'website', label: 'Website', icon: Globe, show: !!app.settings?.platform?.website },
       { id: 'config', label: 'Configuration', icon: FileCog },
@@ -152,6 +155,9 @@
           <input type="checkbox" checked={app.sidebarFolded} onchange={(e) => app.foldSidebar(e.currentTarget.checked)} />
           Fold the menu to its icons
         </label>
+      {:else if current === 'tasks'}
+        <h2>Tasks</h2>
+        <TasksSettings />
       {:else if current === 'config'}
         <h2>Configuration</h2>
         <ConfigForm {s} />
