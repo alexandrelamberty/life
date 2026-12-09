@@ -20,6 +20,7 @@ type shell struct {
 
 	mu      gosync.Mutex
 	capture *application.WebviewWindow // desktop only
+	menu    *application.WebviewWindow // the XEmbed tray's menu (tray_linux.go)
 }
 
 // ServiceName names the service in the bindings.
@@ -35,6 +36,11 @@ func (s *shell) OpenMain(route string) {
 
 // CloseCapture closes the quick-capture window (after saving or Escape).
 func (s *shell) CloseCapture() { s.closeCapture() }
+
+// TrayMenu runs an entry of the tray menu window and hides the window:
+// capture, open, sync or quit (decision 0046). Not on Android:
+// ErrNotOnPlatform.
+func (s *shell) TrayMenu(action string) error { return s.trayMenu(action) }
 
 // OpenURL opens a web, mail or phone link in the program the system
 // chooses; the app's own window never navigates away.

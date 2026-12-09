@@ -15,6 +15,8 @@ import (
 func (s *shell) showMain()     {}
 func (s *shell) closeCapture() {}
 
+func (s *shell) trayMenu(string) error { return services.ErrNotOnPlatform }
+
 // openURL hands a link to the app Android chooses (browser, mail, dialer).
 func (s *shell) openURL(url string) error {
 	application.Mobile.OpenURL(url)

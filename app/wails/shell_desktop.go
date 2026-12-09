@@ -4,6 +4,7 @@ package main
 
 import (
 	_ "embed"
+	"fmt"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
@@ -117,8 +118,13 @@ func (s *shell) saveAttachment(attID, filename string) (bool, error) {
 //go:embed build/appicon.png
 var trayIcon []byte
 
-// tray adds the system tray menu (section 12, "Desktop specifics").
+// tray adds the system tray menu (section 12, "Desktop specifics"): Wails'
+// StatusNotifierItem, or on an X11 panel without a host for it the app's
+// own XEmbed icon (tray_linux.go, decision 0046).
 func (s *shell) tray() {
+	if !sniHost() && s.xembedTray() {
+		return
+	}
 	t := s.app.SystemTray.New()
 	t.SetIcon(trayIcon)
 	t.SetTooltip("Life")
@@ -132,6 +138,29 @@ func (s *shell) tray() {
 	m.Add("Quit").OnClick(func(*application.Context) { s.app.Quit() })
 	t.SetMenu(m)
 	t.OnClick(func() { s.showMain() })
+}
+
+// trayMenu runs an entry of the XEmbed tray's menu window.
+func (s *shell) trayMenu(action string) error {
+	s.mu.Lock()
+	menu := s.menu
+	s.mu.Unlock()
+	if menu != nil {
+		menu.Hide()
+	}
+	switch action {
+	case "capture":
+		s.showCapture()
+	case "open":
+		s.showMain()
+	case "sync":
+		go s.svc.Sync.SyncNow(false)
+	case "quit":
+		s.app.Quit()
+	default:
+		return fmt.Errorf("unknown tray menu entry %q", action)
+	}
+	return nil
 }
 
 func (s *shell) safeArea() Insets { return Insets{} }

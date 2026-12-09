@@ -103,7 +103,11 @@ app/wails/       Wails v3 program (own Go module), desktop and Android: main.go 
                  main_android.go (storage, Keystore, zone, lifecycle; services once per
                  process), shell.go (UIService, declared once so both platforms
                  generate the same bindings) with shell_desktop.go (tray, capture
-                 window, dialogs) and shell_android.go, assets.go; build/android
+                 window, dialogs) and shell_android.go, tray_linux.go (the XEmbed
+                 tray and its menu window where no StatusNotifierItem host runs),
+                 xid_linux.go (cgo: a GTK window's X11 id, to float the menu),
+                 xtray/ (XEmbed system tray protocol in pure Go, xgb; decision
+                 0046), assets.go; build/android
                  (Gradle project, app id org.lifesuite.android)
   frontend/      Svelte 5 + TypeScript (decision 0028): src/App.svelte (routes; the
                  desktop shell with the sidebar, or the phone shell with TabBar),

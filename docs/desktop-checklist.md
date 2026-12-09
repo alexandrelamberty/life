@@ -30,6 +30,12 @@ Note the date, the commit (`life-desktop --version`) and anything that fails.
 - [ ] Closing the main window hides it; the tray icon stays. Tray → Open Life
       shows it again; tray → Quit ends the process (`pgrep life-desktop` is
       empty).
+- [ ] On a panel with an XEmbed tray only (polybar, i3bar, tint2): the icon
+      shows in the tray at its size, over the bar's background. Left click
+      opens Life; middle click quick capture; right click opens the menu
+      window under the pointer, in the app's theme; arrows move, Enter runs
+      an entry, Escape or a click elsewhere closes it. Restarting the panel
+      brings the icon back.
 - [ ] `life-desktop --capture` (and tray → New memo…) opens the small
       "Quick capture" window. Enter saves and closes, Shift+Enter adds a line,
       Ctrl+Enter saves and opens the memo, Escape closes without saving.

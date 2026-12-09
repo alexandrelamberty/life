@@ -94,3 +94,12 @@ export function SafeArea(): $CancellablePromise<$models.Insets> {
 export function SaveAttachment(attID: string, filename: string): $CancellablePromise<boolean> {
     return $Call.ByID(3181304662, attID, filename);
 }
+
+/**
+ * TrayMenu runs an entry of the tray menu window and hides the window:
+ * capture, open, sync or quit (decision 0046). Not on Android:
+ * ErrNotOnPlatform.
+ */
+export function TrayMenu(action: string): $CancellablePromise<void> {
+    return $Call.ByID(3841762933, action);
+}

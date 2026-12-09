@@ -1337,6 +1337,15 @@ The app runs once per user: a second `life-desktop` hands its request to the
 running app and exits. Closing the main window hides it; the app keeps syncing
 from its tray icon (New memo…, Open Life, Sync now, Quit).
 
+**The tray icon on i3, polybar, tint2…** Desktops with a StatusNotifierItem host
+(KDE, GNOME with the AppIndicator extension, waybar, xfce4-panel) show the
+app's icon and native menu. Panels with only the older XEmbed tray (polybar's
+`tray` module, i3bar, tint2, stalonetray) have no such host; there the app docks
+its own icon (decision 0046): a left click opens Life, a middle click quick
+capture, and a right click opens the menu in a small window under the pointer
+(Escape or a click elsewhere closes it). The app looks for a host when it
+starts: restart it after changing panels.
+
 **Quick capture from a key.** The app does not grab keys itself. Bind the command
 `life-desktop --capture` to a key in your desktop's keyboard shortcut settings
 (GNOME: Settings → Keyboard → Custom Shortcuts; KDE: Shortcuts → Custom

@@ -10,6 +10,7 @@
   import TabBar from './components/TabBar.svelte'
   import Calendar from './screens/Calendar.svelte'
   import Capture from './screens/Capture.svelte'
+  import TrayMenu from './screens/TrayMenu.svelte'
   import Conflicts from './screens/Conflicts.svelte'
   import Contacts from './screens/Contacts.svelte'
   import Edit from './screens/Edit.svelte'
@@ -52,6 +53,9 @@
     (r.name === 'task' ? 'tasks' : r.name) + '/' + (followsSelection.includes(r.name) ? '' : r.params.join('/')),
   )
   let capture = $derived(r.name === 'capture')
+  // The XEmbed tray's menu window (decision 0046): like capture, a window of its own.
+  let trayMenu = $derived(r.name === 'tray-menu')
+  let bare = $derived(capture || trayMenu)
   let mobile = $derived(app.mobile)
 
   // The phone layout: html.mobile for the shared styles, and the room the
@@ -105,7 +109,7 @@
         refreshStatus()
       }),
       on(events.navigate, (route: string) => {
-        if (!capture) go(route)
+        if (!bare) go(route)
       }),
     ]
     const tick = setInterval(refreshStatus, 60_000)
@@ -116,7 +120,7 @@
   })
 
   function keys(e: KeyboardEvent) {
-    if (capture) return
+    if (bare) return
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault()
       app.searchOpen = !app.searchOpen
@@ -160,7 +164,9 @@
   {/key}
 {/snippet}
 
-{#if capture}
+{#if trayMenu}
+  <TrayMenu />
+{:else if capture}
   <Capture />
 {:else if mobile}
   <div class="phone">

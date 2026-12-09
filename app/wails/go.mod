@@ -15,7 +15,6 @@ require (
 	github.com/emersion/go-ical v0.0.0-20261112170022-46c5b53a1723 // indirect
 	github.com/emersion/go-vcard v0.1.0 // indirect
 	github.com/go-ole/go-ole v1.3.0 // indirect
-	github.com/godbus/dbus/v5 v5.2.2 // indirect
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/gorilla/css v1.0.1 // indirect
 	github.com/mattn/go-colorable v0.1.14 // indirect
@@ -46,6 +45,10 @@ require (
 	modernc.org/sqlite v1.63.0 // indirect
 )
 
-require life v0.0.0
+require (
+	github.com/godbus/dbus/v5 v5.2.2
+	github.com/jezek/xgb v1.3.1
+	life v0.0.0
+)
 
 replace life => ../..

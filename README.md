@@ -93,7 +93,8 @@ What works today:
   and edits the same database as `life`: today, items with properties and
   backlinks, an editor with live preview and `[[` completion, tasks, a
   day/week/month calendar, journal, contacts, Ctrl+K search, conflicts, pairing
-  and background sync, a tray icon and a quick-capture window
+  and background sync, a tray icon (also in XEmbed trays: polybar, i3bar,
+  tint2) and a quick-capture window
   (`life-desktop --capture`). Paste or drop files into the editor to attach
   them; images show in the text, and `{{< attachment <id> >}}` shortcodes play
   audio and video and show PDFs, CSV/XLSX sheets, text files and STL 3D models. Code blocks marked
