@@ -385,7 +385,6 @@ a part was installed.
 | `lifed` | image `ghcr.io/alexandrelamberty/lifed` | `/usr/local/bin/lifed`; data in the volume at `/var/lib/lifed`; TLS files from `/etc/lifed` |
 | `life-desktop` | `.deb`, `.rpm` | `/usr/bin/life-desktop`, `/usr/share/applications/life-desktop.desktop`, `/usr/share/icons/hicolor/128x128/apps/life-desktop.png`, `/usr/share/doc/life-desktop/LICENSE` |
 | `life-desktop` | `install.sh` without apt or dnf | `~/.local/bin/life-desktop`, `$XDG_DATA_HOME/applications/life-desktop.desktop` and its icon (as root or with `--dir`: the binary only) |
-| `life-desktop` | `install.sh` on macOS | `~/Applications/life-desktop.app` (or `--dir DIR`) |
 | `life-desktop` | `install.ps1`, `_setup.exe` | `%LOCALAPPDATA%\Programs\Life Suite`, a Start menu entry and an uninstaller in Settings → Apps |
 
 `install.sh` and `install.ps1` read these variables:

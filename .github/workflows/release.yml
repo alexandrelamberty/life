@@ -144,7 +144,6 @@ jobs:
         include:
           - { id: linux-amd64, os: ubuntu-24.04 }
           - { id: linux-arm64, os: ubuntu-24.04-arm }
-          - { id: darwin-arm64, os: macos-latest }
           - { id: windows-amd64, os: windows-latest }
     name: desktop ${{ matrix.id }}
     runs-on: ${{ matrix.os }}
@@ -342,7 +341,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, windows-latest]
+        os: [ubuntu-latest, ubuntu-24.04-arm, windows-latest]
     runs-on: ${{ matrix.os }}
     permissions:
       contents: read
@@ -357,11 +356,6 @@ jobs:
           curl -fsSL "$BASE/install.sh" | sh -s -- lifed --dir "$RUNNER_TEMP/bin" --no-service
           "$RUNNER_TEMP/bin/life" version | grep -F "life $VERSION "
           "$RUNNER_TEMP/bin/lifed" version | grep -F "lifed $VERSION "
-      - name: install.sh (desktop)
-        if: runner.os == 'macOS'
-        run: |
-          curl -fsSL "$BASE/install.sh" | sh -s -- desktop
-          "$HOME/Applications/life-desktop.app/Contents/MacOS/life-desktop" --version | grep -F "life-desktop $VERSION "
       - name: install.ps1 (life)
         if: runner.os == 'Windows'
         shell: pwsh

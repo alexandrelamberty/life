@@ -8,8 +8,8 @@
 # What it installs:
 #   life     the CLI: /usr/local/bin as root, else ~/.local/bin
 #   desktop  life-desktop: the .deb or .rpm with apt or dnf (pulls GTK 4 and
-#            WebKitGTK 6), else the tar.gz into ~/.local; on macOS the app
-#            into ~/Applications
+#            WebKitGTK 6), else the tar.gz into ~/.local; Linux only (releases
+#            have no macOS desktop app)
 #   lifed    the server: the .deb or .rpm with apt or dnf, else the binary,
 #            the lifed user and the systemd units; the service is not started.
 #            With --dir or --no-service: the binary only (also on macOS).
@@ -177,18 +177,7 @@ install_lifed() {
 
 install_desktop() {
 	if [ "$os" = darwin ]; then
-		[ "$arch" = arm64 ] || die "life-desktop for macOS is built for Apple silicon only"
-		get life-desktop_darwin_arm64.zip
-		apps=${dir:-$HOME/Applications}
-		mkdir -p "$apps"
-		ditto -x -k "$tmp/life-desktop_darwin_arm64.zip" "$tmp/app"
-		rm -rf "$apps/life-desktop.app"
-		mv "$tmp/app/life-desktop.app" "$apps/"
-		# Not signed by Apple: a file downloaded by curl has no quarantine
-		# flag, but clear it in case.
-		xattr -dr com.apple.quarantine "$apps/life-desktop.app" 2>/dev/null || true
-		say "installed $apps/life-desktop.app"
-		return
+		die "releases have no macOS desktop app; build it from source (docs/setup.md, \"Desktop app\", Build)"
 	fi
 	if [ -z "$dir" ] && pkg life-desktop; then
 		return

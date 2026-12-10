@@ -16,7 +16,7 @@ has every part of the suite, built by `.github/workflows/release.yml`
 | --- | --- | --- | --- |
 | `life` | `install.sh` | `install.sh` (Apple silicon, Intel) | `install.ps1` (x64, ARM) |
 | `lifed` | `.deb`, `.rpm`, `install.sh`, image `ghcr.io/alexandrelamberty/lifed` | `install.sh` (binary only) | `.zip` (binary only) |
-| `life-desktop` | `.deb`, `.rpm`, `.tar.gz`, `install.sh` | `.dmg`, `install.sh` (Apple silicon) | `_setup.exe`, `install.ps1` |
+| `life-desktop` | `.deb`, `.rpm`, `.tar.gz`, `install.sh` | build from source (*Desktop app*) | `_setup.exe`, `install.ps1` |
 | `life-android` | `life-android.apk` (arm64, Android 6 or newer) | | |
 
 On Linux and macOS, `install.sh` downloads the part you name, checks it
@@ -31,7 +31,8 @@ curl -fsSL https://github.com/alexandrelamberty/life/releases/latest/download/in
 - `life` goes into `/usr/local/bin` when run as root, else `~/.local/bin`.
 - `desktop` installs the `.deb` with apt or the `.rpm` with dnf (they pull in
   GTK 4 and WebKitGTK 6: Debian 13, Ubuntu 24.04, Fedora 40 or newer), else the
-  `.tar.gz` into `~/.local`; on macOS the app into `~/Applications`.
+  `.tar.gz` into `~/.local`. Releases have no macOS app: there it stops with a
+  message.
 - `lifed` installs the `.deb` or `.rpm`, else the binary, the `lifed` user and
   the systemd units; the service is not started (see *Server* below). On macOS,
   or with `--dir` or `--no-service`, only the binary.
@@ -50,13 +51,9 @@ $env:LIFE_COMPONENT = 'desktop'; irm https://github.com/alexandrelamberty/life/r
 `$env:LIFE_VERSION` picks another release, `$env:LIFE_INSTALL_DIR` another folder.
 Where each part puts its files: [configuration.md](configuration.md#installed-files).
 
-**The apps are not signed by Apple or Microsoft yet.** Files fetched by the
-install scripts open without a warning. A file downloaded in a browser does not:
-
-- macOS says the app "cannot be opened because Apple cannot check it": open it
-  once with right-click → Open, or System Settings → Privacy & Security → Open
-  Anyway, or run `xattr -dr com.apple.quarantine /Applications/life-desktop.app`.
-- Windows SmartScreen says it "protected your PC": More info → Run anyway.
+**The Windows app is not signed by Microsoft yet.** Files fetched by the
+install scripts open without a warning. A file downloaded in a browser does
+not: Windows SmartScreen says it "protected your PC": More info → Run anyway.
 
 To check a file by hand: `sha256sum -c SHA256SUMS --ignore-missing`, and its
 build provenance with `gh attestation verify <file> --repo alexandrelamberty/life`.
@@ -76,10 +73,10 @@ so a release installs over an edge build of the same or an earlier commit.
   `life site`, and `git` to install themes from a git URL.
 
 Releases have `life` and `lifed` for linux, darwin and windows, each amd64 and
-arm64 (tests run on linux/amd64, linux/arm64, darwin/arm64 and windows/amd64);
-`life-desktop` for linux/amd64, linux/arm64, darwin/arm64 and windows/amd64; and
-the Android app for arm64. Other platforms that Go supports should work but are
-not tested.
+arm64 (tests run on linux/amd64, linux/arm64 and windows/amd64; the darwin
+builds are compiled on Linux and not tested); `life-desktop` for linux/amd64,
+linux/arm64 and windows/amd64; and the Android app for arm64. Other platforms
+that Go supports should work but are not tested.
 
 ## Build
 
@@ -1447,8 +1444,9 @@ The desktop app shows and edits the same local database as `life` on the same
 machine: what one writes, the other shows within a second. It syncs in the
 background with the server `life login` paired, or pair it in its Settings.
 It does not need `life`: install either or both. Linux is the platform it is
-used and tested on; releases also have macOS (Apple silicon) and Windows builds,
-not yet tried on a real machine.
+used and tested on; releases also have a Windows build, not yet tried on a real
+machine. Releases have no macOS build (GitHub often had no macOS runner free);
+on a Mac, build it from source (*Build* below).
 
 ### Install
 
@@ -1459,8 +1457,6 @@ From a release: `install.sh desktop`, `install.ps1` with `LIFE_COMPONENT=desktop
   `.rpm`) installs `/usr/bin/life-desktop` and a menu entry, Life Suite. Other
   distributions: unpack `life-desktop_linux_<arch>.tar.gz` and install GTK 4 and
   WebKitGTK 6.
-- macOS: open `life-desktop_darwin_arm64.dmg` and drag the app to Applications
-  (not signed by Apple: see *Install from a release*).
 - Windows: run `life-desktop_windows_amd64_setup.exe`; it installs for your user
   into `%LOCALAPPDATA%\Programs\Life Suite` without admin rights. Windows 10 and
   11 have the WebView2 runtime it needs; the installer adds it when missing.
@@ -1487,6 +1483,11 @@ wails3 build                  # bindings, frontend, then bin/life-desktop
 ./bin/life-desktop --version
 # life-desktop dev go1.26.0 linux/amd64
 ```
+
+On macOS (releases have no macOS build) the C compiler comes with Xcode's
+command line tools (`xcode-select --install`); `wails3 task darwin:package`
+then makes `bin/life-desktop.app`, ad-hoc signed, to drag into Applications.
+This build is not tested.
 
 ### Use
 

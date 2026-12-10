@@ -18,20 +18,20 @@ them; the Forgejo CI (decision 0006) has linux/amd64 runners only.
 ## Decision
 
 **GitHub builds and hosts the releases.** The repository is public on GitHub,
-which has the arm64, macOS and Windows runners and a registry. Forgejo stays the
+which has the arm64 and Windows runners and a registry. Forgejo stays the
 main CI. A `vX.Y.Z` tag pushed to GitHub runs `.github/workflows/release.yml`:
 `ci.yml` first, then GoReleaser for `life` and `lifed`, the desktop app on one
 native runner per platform, the Android APK, and a `publish` job that adds the
 install scripts and `SHA256SUMS`, records build provenance (GitHub artifact
 attestations) and publishes the draft release. A smoke test then installs from
-the published release on Linux, macOS and Windows.
+the published release on Linux and Windows.
 
 **What a release has.** `life` and `lifed` for linux, darwin and windows on
 amd64 and arm64 (pure Go, D10); `lifed` also as `.deb`, `.rpm` (the `lifed`
 user, folders and systemd units, not started) and a multi-arch image
 `ghcr.io/alexandrelamberty/lifed`; `life-desktop` as `.deb`, `.rpm` and
-`.tar.gz` for linux amd64 and arm64, `.dmg` and a zipped `.app` for macOS on
-Apple silicon, a per-user NSIS installer for Windows x64; `life-android.apk`
+`.tar.gz` for linux amd64 and arm64, a per-user NSIS installer for Windows
+x64 (no macOS app, see below); `life-android.apk`
 for arm64. File names carry no version, so `releases/latest/download/<name>`
 always works.
 
@@ -52,10 +52,9 @@ against `SHA256SUMS`. The release workflow writes the tag into the copy it
 publishes, so a release's script installs that release. openSUSE and other
 distributions take the tarball: the desktop `.rpm` names Fedora's packages.
 
-**Not signed by Apple or Microsoft yet.** Files fetched by the scripts carry no
-quarantine or Mark of the Web, so they open without a warning; setup.md says how
-to open a browser download. The macOS app is ad-hoc signed (needed on Apple
-silicon). The APK is signed with the owner's key from the repository secrets:
+**Not signed by Microsoft yet.** Files fetched by the scripts carry no Mark of
+the Web, so they open without a warning; setup.md says how to open a browser
+download. The APK is signed with the owner's key from the repository secrets:
 the same key as the installed app, or Android refuses the update.
 
 **Edge builds.** `edge.yml` calls `release.yml` in edge mode on every push to
@@ -72,12 +71,24 @@ Dependabot keeps the actions, which are pinned by commit, current.
 ## Consequences
 
 - A release is a tag push; a failed job leaves an unpublished draft.
-- The first release (`v0.1.0-rc.1`) is the first run on GitHub's macOS and
-  Windows runners: those builds and installs were not tried before it. Linux
+- The edge builds were the first runs on GitHub's Windows runners; the
+  Windows installer was not tried on a real machine. Linux
   packages and `install.sh` were tested in Debian 13, Fedora, Arch and Alpine
   containers.
 - The image on ghcr.io is private until it is made public once in the
   package settings.
-- AppImage, Homebrew, winget, F-Droid and signed macOS/Windows builds are
-  *later*. Intel Macs get `life` and `lifed` but no desktop app.
-- The repository has no licence file yet, so the packages declare none.
+- AppImage, Homebrew, winget, F-Droid, a signed Windows build and a macOS
+  desktop build are *later*. Macs get `life` and `lifed`, compiled on Linux
+  and not tested there.
+- The suite is MIT-licensed (`LICENSE`); the archives and packages carry the
+  file and the packages declare MIT.
+
+## Update 2026-12-10: no macOS runners
+
+The first edge builds waited for GitHub's macOS arm64 runners again and again
+("not acquired … even after multiple attempts", capacity warnings): four jobs in
+one day were cancelled after 15 minutes without starting, and each blocked the
+whole build. Releases therefore use no macOS runner: no macOS desktop app, no
+macOS test job, no macOS smoke test. `life` and `lifed` for darwin are still
+built, by GoReleaser on Linux. `scripts/release/desktop.sh` keeps its darwin
+branch for a build by hand on a Mac (docs/setup.md, "Desktop app").

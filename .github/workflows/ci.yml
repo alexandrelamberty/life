@@ -1,4 +1,5 @@
-# GitHub Actions: runs the test suite natively on every release target.
+# GitHub Actions: runs the test suite natively on Linux (amd64, arm64) and
+# Windows. No macOS runner: GitHub often had none free (decision 0050).
 # The main CI is Forgejo (.forgejo/workflows/ci.yml), which only has
 # linux/amd64 runners; this workflow covers the other platforms when the
 # repository is pushed or mirrored to GitHub. See docs/decisions/0006-ci.md.
@@ -27,8 +28,6 @@ jobs:
             os: ubuntu-latest
           - target: linux/arm64
             os: ubuntu-24.04-arm
-          - target: darwin/arm64
-            os: macos-latest
           - target: windows/amd64
             os: windows-latest
     name: test ${{ matrix.target }}

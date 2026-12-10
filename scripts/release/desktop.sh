@@ -4,7 +4,8 @@
 # platform's webview, so release.yml runs it on one runner per platform:
 #
 #   linux   life-desktop_linux_<arch>.deb, .rpm, .tar.gz
-#   darwin  life-desktop_darwin_<arch>.dmg, .zip (the .app, ad-hoc signed)
+#   darwin  life-desktop_darwin_<arch>.dmg, .zip (the .app, ad-hoc signed; on a
+#           Mac by hand: releases have no macOS build, decision 0050)
 #   windows life-desktop_windows_<arch>_setup.exe (per-user NSIS installer)
 #
 # Needs the variables of version.sh, wails3, Node and, on Linux, the GTK 4 and
