@@ -31,7 +31,9 @@ func runApp(t *testing.T, extra, body string) (*App, *recorder, string) {
 // stream.
 func waitDone(t *testing.T, rec *recorder, id string) (RunDone, map[string]string) {
 	t.Helper()
-	deadline := time.Now().Add(10 * time.Second)
+	// A guard against a run that never ends, not a speed check: a Windows
+	// runner took over 10 s to start python3 once.
+	deadline := time.Now().Add(30 * time.Second)
 	for time.Now().Before(deadline) {
 		rec.mu.Lock()
 		out := map[string]string{}
