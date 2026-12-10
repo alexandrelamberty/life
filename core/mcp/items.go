@@ -444,15 +444,16 @@ func (e *StaleError) Error() string {
 	return fmt.Sprintf("the %s changed since you read it (you read updated %s, it is now %s); read it again and redo your change on the new version", e.What, e.Read, e.Now)
 }
 
-// editBody applies the body changes of in to body.
-func editBody(body string, in updateInput) (string, error) {
-	if in.Body != nil {
-		if len(in.Edits) > 0 || in.Append != "" {
+// editBody applies body changes to body: the whole new body, or edits then
+// appended text.
+func editBody(body string, whole *string, edits []textEdit, appendText string) (string, error) {
+	if whole != nil {
+		if len(edits) > 0 || appendText != "" {
 			return "", &model.ValidationError{Field: "body", Msg: "give the whole body, or edits and append, not both"}
 		}
-		return *in.Body, nil
+		return *whole, nil
 	}
-	for i, e := range in.Edits {
+	for i, e := range edits {
 		if e.Old == "" {
 			return "", &model.ValidationError{Field: "edits", Msg: fmt.Sprintf("edit %d: old is empty", i+1)}
 		}
@@ -461,12 +462,12 @@ func editBody(body string, in updateInput) (string, error) {
 		}
 		body = strings.Replace(body, e.Old, e.New, 1)
 	}
-	if in.Append != "" {
+	if appendText != "" {
 		body = strings.TrimRight(body, "\n")
 		if body != "" {
 			body += "\n\n"
 		}
-		body += strings.TrimRight(in.Append, "\n") + "\n"
+		body += strings.TrimRight(appendText, "\n") + "\n"
 	}
 	return body, nil
 }
@@ -515,7 +516,7 @@ func updateTool(k itemKind) Tool {
 				if _, err := items.Apply(cur, exprs); err != nil {
 					return err
 				}
-				if cur.Body, err = editBody(cur.Body, in); err != nil {
+				if cur.Body, err = editBody(cur.Body, in.Body, in.Edits, in.Append); err != nil {
 					return err
 				}
 				it = cur

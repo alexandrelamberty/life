@@ -20,6 +20,7 @@ import (
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"life/core/client"
+	"life/core/dav"
 	"life/core/items"
 	"life/core/model"
 )
@@ -91,6 +92,10 @@ func toolError(err error) error {
 			fmt.Fprintf(&b, "\n… and %d more", n)
 		}
 		return errors.New(b.String())
+	}
+	var damb *dav.AmbiguousError
+	if errors.As(err, &damb) {
+		return davAmbiguous(damb)
 	}
 	var ve *model.ValidationError
 	if errors.As(err, &ve) {

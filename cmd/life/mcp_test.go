@@ -54,6 +54,7 @@ func TestMCPStdio(t *testing.T) {
 	go func() { code := e.run([]string{"mcp"}); outW.Close(); done <- code }()
 
 	lines := bufio.NewScanner(outR)
+	lines.Buffer(nil, 4<<20) // tools/list of every toolset is one long line
 	ask := func(req string) map[string]any {
 		t.Helper()
 		if _, err := io.WriteString(inW, req+"\n"); err != nil {
