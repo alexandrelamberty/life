@@ -345,7 +345,7 @@ func getTool(k itemKind) Tool {
 // --- create
 
 type createInput struct {
-	Title    string            `json:"title" jsonschema:"the title"`
+	Title    string            `json:"title,omitempty" jsonschema:"the title; required except for memos (a memo's title is its first line)"`
 	Body     string            `json:"body,omitempty" jsonschema:"Markdown; [[id]] links to another item"`
 	Notebook string            `json:"notebook,omitempty" jsonschema:"notebook slug; default: the default notebook"`
 	Tags     []string          `json:"tags,omitempty" jsonschema:"lower case; / for levels (dev/go)"`
