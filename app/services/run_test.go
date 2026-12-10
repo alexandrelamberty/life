@@ -4,6 +4,8 @@ import (
 	"errors"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -73,7 +75,12 @@ func TestRunBlock(t *testing.T) {
 
 func mustHome(t *testing.T, _ *App) string {
 	t.Helper()
-	return must[string](t)(os.UserHomeDir())
+	home := must[string](t)(os.UserHomeDir())
+	if runtime.GOOS == "windows" && len(home) > 2 && home[1] == ':' {
+		// bash on Windows (Git Bash) prints C:\Users\x as /c/Users/x.
+		home = "/" + strings.ToLower(home[:1]) + filepath.ToSlash(home[2:])
+	}
+	return home
 }
 
 // saveBody saves a new body through the editor, as the app does.
@@ -182,6 +189,9 @@ func TestRunPython(t *testing.T) {
 	}
 	a, rec, id := runApp(t, "", "```python run\nimport sys\nprint(sum(range(5)))\nprint('oops', file=sys.stderr)\n```\n")
 	done, out := waitDone(t, rec, must[string](t)(a.Run.Start(id, 0)))
+	for k, v := range out { // Python on Windows writes \r\n
+		out[k] = strings.ReplaceAll(v, "\r\n", "\n")
+	}
 	if out["stdout"] != "10\n" || out["stderr"] != "oops\n" || done.Exit != 0 {
 		t.Errorf("done %+v, out %q", done, out)
 	}

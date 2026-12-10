@@ -135,6 +135,9 @@ func (s *RunService) Start(itemID string, block int) (string, error) {
 		done := RunDone{ID: r.id, Exit: r.cmd.ProcessState.ExitCode(), Millis: time.Since(start).Milliseconds(),
 			Cut: r.cut, TimedOut: r.timeout, Stopped: r.stopped}
 		r.mu.Unlock()
+		if done.TimedOut || done.Cut || done.Stopped {
+			done.Exit = -1 // killed: Unix reports a signal, Windows exit code 1
+		}
 		switch {
 		case done.TimedOut:
 			done.Error = "stopped after " + rc.TimeoutDuration().String()
