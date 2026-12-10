@@ -1446,8 +1446,8 @@ The desktop app shows and edits the same local database as `life` on the same
 machine: what one writes, the other shows within a second. It syncs in the
 background with the server `life login` paired, or pair it in its Settings.
 It does not need `life`: install either or both. Linux is the platform it is
-used and tested on; releases also have a Windows build, not yet tried on a real
-machine. Releases have no macOS build (GitHub often had no macOS runner free);
+used and tested on; releases also have a Windows build, being tested on Windows
+now. Releases have no macOS build (GitHub often had no macOS runner free);
 on a Mac, build it from source (*Build* below).
 
 ### Install

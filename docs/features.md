@@ -80,8 +80,8 @@ What Life Suite does today, part by part. Planned features are in the
   books and the defaults; with no default the app asks which collection to use.
 - Tasks is a board with a column per task list (chosen in Settings → Tasks);
   drag a task to another column to move it.
-- Linux is the platform it is used and tested on; there is a Windows build, and
-  on macOS it builds from source.
+- Used and tested on Linux; the Windows build is being tested. On macOS it
+  builds from source.
 
 ## Android app (`life-android`)
 

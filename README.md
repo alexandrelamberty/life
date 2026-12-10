@@ -35,11 +35,11 @@ Everything in detail: [docs/features.md](docs/features.md).
 ## Install
 
 No version is released yet. Until `v0.1.0`, install the `edge` build: the latest
-state of `master`, built for every platform. On Linux and macOS:
+state of `master`, built for Linux, Windows and Android. On Linux:
 
 ```sh
 curl -fsSL https://github.com/alexandrelamberty/life/releases/download/edge/install.sh | sh                   # life, the CLI
-curl -fsSL https://github.com/alexandrelamberty/life/releases/download/edge/install.sh | sh -s -- desktop     # the desktop app (Linux)
+curl -fsSL https://github.com/alexandrelamberty/life/releases/download/edge/install.sh | sh -s -- desktop     # the desktop app
 curl -fsSL https://github.com/alexandrelamberty/life/releases/download/edge/install.sh | sh -s -- lifed       # the server
 ```
 
@@ -88,10 +88,9 @@ any user name and that password.
 
 ## Status
 
-Early and changing fast (0.x): in daily use by its author on Linux and Android.
-The Windows build is not tried on a real machine yet; on macOS, `life` and
-`lifed` are built but not tested, and the desktop app builds from source. Planned
-work is in the [specification](docs/SPEC.md), progress in
+Early and changing fast (0.x): in daily use by its author on Linux and Android,
+and being tested on Windows. Planned work is in the
+[specification](docs/SPEC.md), progress in
 [docs/development.md](docs/development.md#milestones).
 
 ## Documentation
