@@ -219,6 +219,12 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+      # The wails3 CLI itself links GTK on Linux (cgo), even for an
+      # Android build.
+      - name: GTK 4 and WebKitGTK 6
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc pkg-config libgtk-4-dev libwebkitgtk-6.0-dev
       - name: wails3
         run: |
           go install github.com/wailsapp/wails/v3/cmd/wails3@v3.0.0

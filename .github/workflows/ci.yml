@@ -7,7 +7,9 @@ name: ci
 
 on:
   push:
-    branches: ["**"] # tags run it through release.yml
+    # master and tags run it through release.yml (edge.yml, version tags):
+    # once per push, and the build waits for it.
+    branches: ["**", "!master"]
   pull_request:
   workflow_dispatch:
   workflow_call:
