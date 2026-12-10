@@ -4,17 +4,17 @@
         <key>CFBundlePackageType</key>
             <string>APPL</string>
         <key>CFBundleName</key>
-            <string>My Product</string>
+            <string>Life Suite</string>
         <key>CFBundleExecutable</key>
             <string>life-desktop</string>
         <key>CFBundleIdentifier</key>
             <string>link.eevos.lifedesktop</string>
         <key>CFBundleVersion</key>
-            <string>0.1.0</string>
+            <string>0.0.0</string>
         <key>CFBundleGetInfoString</key>
-            <string>This is a comment</string>
+            <string>Life Suite: notes, tasks, calendar and contacts, synced with your own server</string>
         <key>CFBundleShortVersionString</key>
-            <string>0.1.0</string>
+            <string>0.0.0</string>
         <key>CFBundleIconFile</key>
             <string>icons</string>
         <key>CFBundleIconName</key>
@@ -24,6 +24,6 @@
         <key>NSHighResolutionCapable</key>
             <string>true</string>
         <key>NSHumanReadableCopyright</key>
-            <string>© 2026, eevos</string>
+            <string>© 2026 Alexandre Lamberty</string>
     </dict>
 </plist>

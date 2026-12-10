@@ -12,7 +12,8 @@ Group=lifed
 Environment=BACKUP_DIR=/var/backups/lifed
 Environment=EXPORT_DIR=/var/backups/lifed/export
 Environment=KEEP_DAYS=14
-ExecStart=/usr/local/bin/lifed-backup
+# /usr/local/bin or /usr/bin, as for lifed.service.
+ExecStart=lifed-backup
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes

@@ -118,15 +118,33 @@ What works today:
   when the network comes back, and about every 15 minutes while closed (a
   WorkManager job); the token is kept in the Android Keystore.
 
+- Releases (decision 0050): a version tag builds every part on GitHub Actions
+  into one GitHub release with `install.sh` and `install.ps1`, `SHA256SUMS`
+  and build provenance; `lifed` also as `.deb`, `.rpm` and the image
+  `ghcr.io/alexandrelamberty/lifed`. Every push to `master` updates an `edge`
+  pre-release. No release is published yet: the first is `v0.1.0-rc.1`.
+
 Radicale stays in service until
 the cut-over in [docs/cutover.md](docs/cutover.md) is done.
 
 ## Quick start
 
-You need Go 1.26 or newer.
+From a release (Linux, macOS; on Windows `install.ps1`, see
+[docs/setup.md](docs/setup.md#install-from-a-release)):
 
 ```sh
-git clone <repo-url> life && cd life
+curl -fsSL https://github.com/alexandrelamberty/life/releases/latest/download/install.sh | sh                 # life, the CLI
+curl -fsSL https://github.com/alexandrelamberty/life/releases/latest/download/install.sh | sh -s -- desktop   # the desktop app
+curl -fsSL https://github.com/alexandrelamberty/life/releases/latest/download/install.sh | sh -s -- lifed     # the server
+```
+
+The parts do not depend on each other: the desktop app works without the CLI,
+and both work without a server until you pair them with one.
+
+From source, with Go 1.26 or newer:
+
+```sh
+git clone https://github.com/alexandrelamberty/life.git && cd life
 go build -o bin/ ./cmd/life ./cmd/lifed
 
 # Capture something
@@ -136,7 +154,7 @@ go build -o bin/ ./cmd/life ./cmd/lifed
 
 # Create a server database in a scratch directory
 LIFED_DATA_DIR="$PWD/tmp/lifed" ./bin/lifed migrate
-# database …/tmp/lifed/lifed.db: schema version 3, epoch 01…
+# database …/tmp/lifed/lifed.db: schema version 4, epoch 01…
 ```
 
 To sync, run `lifed serve` behind HTTPS, get a code with `lifed pair`, and run
@@ -148,9 +166,9 @@ See [docs/setup.md](docs/setup.md) for every command.
 
 | Document | For |
 | --- | --- |
-| [docs/setup.md](docs/setup.md) | Building, installing and running `life` and `lifed` |
+| [docs/setup.md](docs/setup.md) | Installing (releases, install scripts), building and running every part |
 | [docs/configuration.md](docs/configuration.md) | Every setting in `config.toml` and `lifed.toml`, file locations, environment variables |
-| [docs/development.md](docs/development.md) | Working on the code: layout, rules, tests, migrations, CI |
+| [docs/development.md](docs/development.md) | Working on the code: layout, rules, tests, migrations, CI, releases |
 | [docs/dav-compat.md](docs/dav-compat.md) | Checking DAV clients against `lifed`; recording client sessions |
 | [docs/cutover.md](docs/cutover.md) | Moving every device from Radicale to `lifed`, and the M4 acceptance checks |
 | [docs/SPEC.md](docs/SPEC.md) | The specification: what will be built and why |

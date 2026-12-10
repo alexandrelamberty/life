@@ -1,10 +1,12 @@
 [Desktop Entry]
 Type=Application
-Name=life-desktop
+Name=Life Suite
 Exec=life-desktop
 Icon=life-desktop
-Categories=Development;
+Categories=Office;Calendar;
+Comment=Notes, tasks, calendar and contacts, synced with your own server
 Terminal=false
-Keywords=wails
+Keywords=notes;tasks;calendar;journal;contacts;memo;
 Version=1.0
+GenericName=Notes and calendar
 StartupNotify=false

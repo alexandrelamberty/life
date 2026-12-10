@@ -1,0 +1,162 @@
+# GoReleaser: life and lifed for every target, lifed packages and image
+# (decision 0050). Run by .github/workflows/release.yml with the variables of
+# scripts/release/version.sh in the environment. The desktop and Android apps
+# are built by other jobs of the same workflow and added to the same release.
+#
+# Try it locally (nothing is published):
+#   eval "$(scripts/release/version.sh edge)"; export VERSION
+#   goreleaser release --snapshot --clean
+version: 2
+
+project_name: life
+
+builds:
+  - id: life
+    main: ./cmd/life
+    binary: life
+    env: [CGO_ENABLED=0] # D10: pure Go everywhere
+    flags: [-trimpath]
+    ldflags: ["-s -w -X life/internal/buildinfo.Version={{ .Env.VERSION }}"]
+    goos: [linux, darwin, windows]
+    goarch: [amd64, arm64]
+  - id: lifed
+    main: ./cmd/lifed
+    binary: lifed
+    env: [CGO_ENABLED=0]
+    flags: [-trimpath]
+    ldflags: ["-s -w -X life/internal/buildinfo.Version={{ .Env.VERSION }}"]
+    goos: [linux, darwin, windows]
+    goarch: [amd64, arm64]
+
+# Names without the version, so releases/latest/download/<name> always works
+# (install.sh relies on it).
+archives:
+  - id: life
+    ids: [life]
+    name_template: "life_{{ .Os }}_{{ .Arch }}"
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    files: [README.md]
+  - id: lifed
+    ids: [lifed]
+    name_template: "lifed_{{ .Os }}_{{ .Arch }}"
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    # install.sh sets up a server from these on a distribution without
+    # deb or rpm.
+    files:
+      - README.md
+      - deploy/lifed.service
+      - deploy/lifed-backup.service
+      - deploy/lifed-backup.timer
+      - deploy/lifed-backup.sh
+      - deploy/packaging/*.sh
+
+nfpms:
+  - id: lifed
+    ids: [lifed]
+    package_name: lifed
+    file_name_template: "lifed_{{ .Os }}_{{ .Arch }}"
+    formats: [deb, rpm]
+    vendor: Life Suite
+    homepage: https://github.com/alexandrelamberty/life
+    maintainer: Alexandre Lamberty
+    description: |-
+      Life Suite server: sync for the life CLI and the apps, CalDAV and CardDAV.
+    section: net
+    bindir: /usr/bin
+    recommends: [git] # lifed-backup commits its export with git
+    contents:
+      - src: deploy/lifed.service
+        dst: /usr/lib/systemd/system/lifed.service
+      - src: deploy/lifed-backup.service
+        dst: /usr/lib/systemd/system/lifed-backup.service
+      - src: deploy/lifed-backup.timer
+        dst: /usr/lib/systemd/system/lifed-backup.timer
+      - src: deploy/lifed-backup.sh
+        dst: /usr/bin/lifed-backup
+        file_info:
+          mode: 0755
+    scripts:
+      preinstall: deploy/packaging/preinstall.sh
+      postinstall: deploy/packaging/postinstall.sh
+      preremove: deploy/packaging/preremove.sh
+      postremove: deploy/packaging/postremove.sh
+
+dockers_v2:
+  - id: lifed
+    ids: [lifed]
+    dockerfile: deploy/Dockerfile.release
+    images: [ghcr.io/alexandrelamberty/lifed]
+    tags:
+      - "{{ .Version }}"
+      - "{{ if eq .Env.LIFE_PRERELEASE \"false\" }}latest{{ end }}"
+    platforms: [linux/amd64, linux/arm64]
+    labels:
+      org.opencontainers.image.title: lifed
+      org.opencontainers.image.description: Life Suite server
+      org.opencontainers.image.source: https://github.com/alexandrelamberty/life
+      org.opencontainers.image.version: "{{ .Version }}"
+      org.opencontainers.image.revision: "{{ .FullCommit }}"
+      org.opencontainers.image.created: "{{ .Date }}"
+
+# SHA256SUMS covers every file of the release, the desktop and Android ones
+# too: the publish job of release.yml writes it once all are uploaded.
+checksum:
+  disable: true
+
+snapshot:
+  version_template: "{{ .Env.LIFE_VERSION_NAME }}"
+
+changelog:
+  use: git
+  sort: asc
+  groups:
+    - title: Desktop and Android app
+      regexp: '^app:'
+      order: 0
+    - title: CLI
+      regexp: '^(cli|life):'
+      order: 1
+    - title: Server and sync
+      regexp: '^(server|lifed|sync|dav):'
+      order: 2
+    - title: MCP
+      regexp: '^mcp:'
+      order: 3
+    - title: Website
+      regexp: '^site:'
+      order: 4
+    - title: Other
+      order: 99
+  filters:
+    exclude:
+      - '^Merge '
+
+release:
+  github:
+    owner: alexandrelamberty
+    name: life
+  # A draft until the desktop and Android jobs have added their files; the
+  # publish job makes it public.
+  draft: true
+  replace_existing_draft: true
+  prerelease: auto
+  name_template: "Life Suite {{ .Tag }}"
+  footer: |
+    ## Install
+
+    ```sh
+    curl -fsSL https://github.com/alexandrelamberty/life/releases/latest/download/install.sh | sh                  # life (CLI)
+    curl -fsSL https://github.com/alexandrelamberty/life/releases/latest/download/install.sh | sh -s -- desktop     # life-desktop
+    curl -fsSL https://github.com/alexandrelamberty/life/releases/latest/download/install.sh | sh -s -- lifed       # lifed (server)
+    docker pull ghcr.io/alexandrelamberty/lifed:{{ .Version }}
+    ```
+
+    Windows: `irm https://github.com/alexandrelamberty/life/releases/latest/download/install.ps1 | iex`.
+    Android: `life-android.apk` below. Check files with `SHA256SUMS`; the apps are not signed
+    by Apple or Microsoft yet (see docs/setup.md, "Install").

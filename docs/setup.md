@@ -5,6 +5,68 @@ M4: items, events, tasks, journal entries and contacts in the CLI, synced betwee
 devices through `lifed`, which also serves CalDAV and CardDAV). Sections marked
 *later* describe what the spec plans and are not built yet.
 
+## Install from a release
+
+Each [GitHub release](https://github.com/alexandrelamberty/life/releases)
+has every part of the suite, built by `.github/workflows/release.yml`
+(decision 0050). No release is published yet: until the first one
+(`v0.1.0-rc.1`), build from source (*Build* below).
+
+| Part | Linux (amd64, arm64) | macOS | Windows |
+| --- | --- | --- | --- |
+| `life` | `install.sh` | `install.sh` (Apple silicon, Intel) | `install.ps1` (x64, ARM) |
+| `lifed` | `.deb`, `.rpm`, `install.sh`, image `ghcr.io/alexandrelamberty/lifed` | `install.sh` (binary only) | `.zip` (binary only) |
+| `life-desktop` | `.deb`, `.rpm`, `.tar.gz`, `install.sh` | `.dmg`, `install.sh` (Apple silicon) | `_setup.exe`, `install.ps1` |
+| `life-android` | `life-android.apk` (arm64, Android 6 or newer) | | |
+
+On Linux and macOS, `install.sh` downloads the part you name, checks it
+against the release's `SHA256SUMS` and installs it:
+
+```sh
+curl -fsSL https://github.com/alexandrelamberty/life/releases/latest/download/install.sh | sh                 # life
+curl -fsSL https://github.com/alexandrelamberty/life/releases/latest/download/install.sh | sh -s -- desktop   # life-desktop
+curl -fsSL https://github.com/alexandrelamberty/life/releases/latest/download/install.sh | sh -s -- lifed     # lifed
+```
+
+- `life` goes into `/usr/local/bin` when run as root, else `~/.local/bin`.
+- `desktop` installs the `.deb` with apt or the `.rpm` with dnf (they pull in
+  GTK 4 and WebKitGTK 6: Debian 13, Ubuntu 24.04, Fedora 40 or newer), else the
+  `.tar.gz` into `~/.local`; on macOS the app into `~/Applications`.
+- `lifed` installs the `.deb` or `.rpm`, else the binary, the `lifed` user and
+  the systemd units; the service is not started (see *Server* below). On macOS,
+  or with `--dir` or `--no-service`, only the binary.
+- `--version v0.1.0` installs another release (default: the release the script
+  comes from), `--dir DIR` puts the binaries in `DIR`.
+
+On Windows, in PowerShell (no admin rights needed):
+
+```powershell
+irm https://github.com/alexandrelamberty/life/releases/latest/download/install.ps1 | iex                            # life
+$env:LIFE_COMPONENT = 'desktop'; irm https://github.com/alexandrelamberty/life/releases/latest/download/install.ps1 | iex
+```
+
+`life` and `lifed` go into `%LOCALAPPDATA%\Programs\<name>`, added to your
+`PATH`; `desktop` runs the per-user installer silently (Start menu: Life Suite).
+`$env:LIFE_VERSION` picks another release, `$env:LIFE_INSTALL_DIR` another folder.
+Where each part puts its files: [configuration.md](configuration.md#installed-files).
+
+**The apps are not signed by Apple or Microsoft yet.** Files fetched by the
+install scripts open without a warning. A file downloaded in a browser does not:
+
+- macOS says the app "cannot be opened because Apple cannot check it": open it
+  once with right-click → Open, or System Settings → Privacy & Security → Open
+  Anyway, or run `xattr -dr com.apple.quarantine /Applications/life-desktop.app`.
+- Windows SmartScreen says it "protected your PC": More info → Run anyway.
+
+To check a file by hand: `sha256sum -c SHA256SUMS --ignore-missing`, and its
+build provenance with `gh attestation verify <file> --repo alexandrelamberty/life`.
+
+**Edge builds.** Every push to `master` replaces the `edge` pre-release and the
+`lifed:edge` image, to try a change on every device before a release:
+`curl -fsSL https://github.com/alexandrelamberty/life/releases/download/edge/install.sh | sh`.
+They may break; their Android version code is higher than the release before them,
+so a release installs over an edge build of the same or an earlier commit.
+
 ## Requirements
 
 - Go 1.26 or newer. The `go` command downloads a newer toolchain automatically if
@@ -13,8 +75,11 @@ devices through `lifed`, which also serves CalDAV and CardDAV). Sections marked
 - Optional: [Hugo](https://gohugo.io/installation/) (extended edition) for
   `life site`, and `git` to install themes from a git URL.
 
-Release binaries are built for linux/amd64, linux/arm64, darwin/arm64 and
-windows/amd64. Other platforms that Go supports should work but are not tested.
+Releases have `life` and `lifed` for linux, darwin and windows, each amd64 and
+arm64 (tests run on linux/amd64, linux/arm64, darwin/arm64 and windows/amd64);
+`life-desktop` for linux/amd64, linux/arm64, darwin/arm64 and windows/amd64; and
+the Android app for arm64. Other platforms that Go supports should work but are
+not tested.
 
 ## Build
 
@@ -40,6 +105,23 @@ go install ./cmd/life ./cmd/lifed
 ## Server (`lifed`)
 
 ### Install
+
+From a release, `install.sh lifed` or the package does all of this section's
+steps except the configuration and starting the service:
+
+```sh
+sudo apt install ./lifed_linux_amd64.deb     # or: sudo dnf install ./lifed_linux_amd64.rpm
+```
+
+The package installs `/usr/bin/lifed` and `/usr/bin/lifed-backup`, creates the
+`lifed` user, `/var/lib/lifed` and `/var/backups/lifed` (owned by `lifed`) and
+`/etc/lifed` (group `lifed`), and the units `lifed.service`,
+`lifed-backup.service` and `lifed-backup.timer`. It does not start them: write
+`/etc/lifed/lifed.toml` first (*Configure*), then `sudo systemctl enable --now
+lifed`. An upgrade restarts a running `lifed`; removing the package stops it and
+keeps the data, the backups and `/etc/lifed`.
+
+By hand, from a build:
 
 ```sh
 sudo install -m 0755 bin/lifed /usr/local/bin/lifed
@@ -136,7 +218,7 @@ the addresses listed, since any client can send one.
 
 ```sh
 sudo -u lifed lifed migrate
-# database /var/lib/lifed/lifed.db: schema version 3, epoch 01…
+# database /var/lib/lifed/lifed.db: schema version 4, epoch 01…
 ```
 
 `migrate` is safe to run again. It applies only pending migrations, and it leaves
@@ -179,17 +261,25 @@ journalctl -u lifed -f
 ```
 
 The unit runs `lifed serve` as the `lifed` user and lets it write only to
-`/var/lib/lifed`. To listen on a port below 1024 (443 on a Tailscale address),
-uncomment `AmbientCapabilities=CAP_NET_BIND_SERVICE` in it.
+`/var/lib/lifed`; it finds `lifed` in `/usr/local/bin` or `/usr/bin` (the
+packages install their copy into `/usr/lib/systemd/system`). To listen on a port
+below 1024 (443 on a Tailscale address), uncomment
+`AmbientCapabilities=CAP_NET_BIND_SERVICE` in it
+(`sudo systemctl edit lifed` for an installed package).
 
-**With Docker** instead:
+**With Docker** instead, from the release image (amd64 and arm64):
 
 ```sh
-docker build -f deploy/Dockerfile -t lifed .
 docker run -d --name lifed -p 8443:8443 \
-  -v lifed-data:/var/lib/lifed -v /etc/lifed:/etc/lifed:ro lifed
+  -v lifed-data:/var/lib/lifed -v /etc/lifed:/etc/lifed:ro \
+  ghcr.io/alexandrelamberty/lifed:latest
 docker exec lifed lifed pair
 ```
+
+or with [`deploy/compose.yaml`](../deploy/compose.yaml) (`docker compose up -d`,
+the certificate and key in `./tls`). `latest` is the last release; pin a version
+(`lifed:0.1.0`) to choose when you upgrade, or use `lifed:edge`. To build the
+image from source: `docker build -f deploy/Dockerfile -t lifed .`.
 
 The image runs as uid 65532: a named volume works as is, a bind-mounted data
 directory must be writable by it (`chown 65532:65532 <dir>`), and the key file
@@ -409,7 +499,9 @@ rejected; read the report. `--json` prints the report as JSON.
 
 ### Install
 
-Copy `bin/life` somewhere on your `PATH`, for example `~/.local/bin/`.
+From a release: `install.sh` (Linux, macOS) or `install.ps1` (Windows), see
+*Install from a release*. From a build: copy `bin/life` somewhere on your
+`PATH`, for example `~/.local/bin/`.
 
 ### Configure
 
@@ -1354,7 +1446,24 @@ token, and that the two clocks agree.
 The desktop app shows and edits the same local database as `life` on the same
 machine: what one writes, the other shows within a second. It syncs in the
 background with the server `life login` paired, or pair it in its Settings.
-Linux is the first target; macOS and Windows builds come later.
+It does not need `life`: install either or both. Linux is the platform it is
+used and tested on; releases also have macOS (Apple silicon) and Windows builds,
+not yet tried on a real machine.
+
+### Install
+
+From a release: `install.sh desktop`, `install.ps1` with `LIFE_COMPONENT=desktop`
+(see *Install from a release*), or the files themselves:
+
+- Linux: `sudo apt install ./life-desktop_linux_amd64.deb` (or `dnf install` the
+  `.rpm`) installs `/usr/bin/life-desktop` and a menu entry, Life Suite. Other
+  distributions: unpack `life-desktop_linux_<arch>.tar.gz` and install GTK 4 and
+  WebKitGTK 6.
+- macOS: open `life-desktop_darwin_arm64.dmg` and drag the app to Applications
+  (not signed by Apple: see *Install from a release*).
+- Windows: run `life-desktop_windows_amd64_setup.exe`; it installs for your user
+  into `%LOCALAPPDATA%\Programs\Life Suite` without admin rights. Windows 10 and
+  11 have the WebView2 runtime it needs; the installer adds it when missing.
 
 ### Build
 
@@ -1599,17 +1708,30 @@ its own database in the app's private storage, and syncs with `lifed` (M6, in
 progress). Android 6 (API 23) or newer, for the Keystore; tested on Android 15
 (phone) and Android 16 (tablet).
 
+### Install
+
+Download `life-android.apk` from a release on the phone and open it (allow your
+browser or file manager to install apps when Android asks). Releases are signed
+with the same key as `wails3 task phone:release`, so a release installs over a
+release build and keeps the app's data; over a debug build it is refused:
+uninstall the debug build first, after syncing (uninstalling deletes the app's
+database). An APK only installs over one with a lower or equal version code:
+releases and edge builds count the commits on `master`, so a later build always
+installs over an earlier one.
+
 ### Build
 
 Besides what the desktop app needs (Go, Node.js, the Wails CLI) you need the
 Android SDK with the NDK and the command-line tools (Android Studio → SDK
-Manager), and a full JDK: the system Java runtime is not enough, Android
-Studio's bundled one works. No emulator is needed; install on a phone with USB
-debugging on.
+Manager), and a full JDK 21 (Debian: `openjdk-21-jdk-headless`; the runtime
+alone is not enough). Android Studio's bundled JDK works for debug builds, but
+since it moved to Java 25 the lint check of release builds fails with the
+project's Android Gradle Plugin (8.7.3); the release workflow uses JDK 21 too.
+No emulator is needed; install on a phone with USB debugging on.
 
 ```sh
 export ANDROID_HOME=$HOME/Android/Sdk
-export JAVA_HOME=<android-studio>/jbr
+export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
 cd app/wails
 wails3 task phone           # debug build: bin/life-android.apk (arm64, about 20 MB)
 wails3 task phone:install   # adb install -r (keeps the app's data), then starts it

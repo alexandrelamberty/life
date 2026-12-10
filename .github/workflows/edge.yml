@@ -1,0 +1,31 @@
+# Edge builds: every push to master builds the whole suite and replaces the
+# "edge" pre-release and the lifed:edge image (decision 0050). For trying a
+# change on every device before a release:
+#   curl -fsSL https://github.com/alexandrelamberty/life/releases/download/edge/install.sh | sh
+name: edge
+
+on:
+  push:
+    branches: [master]
+    paths-ignore:
+      - "docs/**"
+      - "**.md"
+
+permissions: {}
+
+# A newer push replaces a build in progress.
+concurrency:
+  group: edge
+  cancel-in-progress: true
+
+jobs:
+  edge:
+    uses: ./.github/workflows/release.yml
+    with:
+      mode: edge
+    secrets: inherit
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
+      attestations: write

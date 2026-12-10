@@ -368,3 +368,31 @@ Set in `lifed-backup.service` (`Environment=`) or the environment:
 
 `LIFED_*` variables and `/etc/lifed/lifed.toml` apply as for `lifed serve`, so
 the script finds the same database.
+
+## Installed files
+
+Where a release puts each part ([setup.md](setup.md#install-from-a-release),
+decision 0050). The configuration and data locations above do not depend on how
+a part was installed.
+
+| Part | Installed by | Files |
+| --- | --- | --- |
+| `life` | `install.sh` | `/usr/local/bin/life` as root, else `~/.local/bin/life`; `--dir DIR` or `LIFE_INSTALL_DIR`: `DIR/life` |
+| `life` | `install.ps1` | `%LOCALAPPDATA%\Programs\life\life.exe` (or `$env:LIFE_INSTALL_DIR`), added to the user's `PATH` |
+| `lifed` | `.deb`, `.rpm` (also through `install.sh`) | `/usr/bin/lifed`, `/usr/bin/lifed-backup`; `/usr/lib/systemd/system/lifed.service`, `lifed-backup.service`, `lifed-backup.timer`; `/var/lib/lifed` and `/var/backups/lifed` (`lifed:lifed`, 0750), `/etc/lifed` (`root:lifed`, 0750) |
+| `lifed` | `install.sh` without apt or dnf | the same with `/usr/local/bin` and `/etc/systemd/system` |
+| `lifed` | `install.sh --no-service`, `--dir`, macOS | the binary only, as for `life` |
+| `lifed` | image `ghcr.io/alexandrelamberty/lifed` | `/usr/local/bin/lifed`; data in the volume at `/var/lib/lifed`; TLS files from `/etc/lifed` |
+| `life-desktop` | `.deb`, `.rpm` | `/usr/bin/life-desktop`, `/usr/share/applications/life-desktop.desktop`, `/usr/share/icons/hicolor/128x128/apps/life-desktop.png` |
+| `life-desktop` | `install.sh` without apt or dnf | `~/.local/bin/life-desktop`, `$XDG_DATA_HOME/applications/life-desktop.desktop` and its icon (as root or with `--dir`: the binary only) |
+| `life-desktop` | `install.sh` on macOS | `~/Applications/life-desktop.app` (or `--dir DIR`) |
+| `life-desktop` | `install.ps1`, `_setup.exe` | `%LOCALAPPDATA%\Programs\Life Suite`, a Start menu entry and an uninstaller in Settings → Apps |
+
+`install.sh` and `install.ps1` read these variables:
+
+| Variable | Meaning |
+| --- | --- |
+| `LIFE_VERSION` | The release to install (`v0.1.0`, `edge`); default: the release the script comes from |
+| `LIFE_INSTALL_DIR` | Where the binaries go (as `--dir`) |
+| `LIFE_COMPONENT` | `install.ps1` only: `life` (default), `lifed` or `desktop` |
+| `LIFE_INSTALL_BASE` | Download from this location instead of GitHub (tests: a folder as `file:///…`) |
