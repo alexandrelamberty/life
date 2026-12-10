@@ -1,8 +1,10 @@
 <script lang="ts">
   // The quick-capture window (decision 0030): opened by `life-desktop
-  // --capture` (bound to a desktop shortcut) or the tray. Enter saves and
-  // closes; Escape closes.
-  import { onMount } from 'svelte'
+  // --capture` (bound to a desktop shortcut) or the tray. It opens on the
+  // kind buttons: Tab or ←/→ move among them, Enter takes one and goes to
+  // the text (opened on a kind, ?kind=task, it opens on the text). In the
+  // text, Enter saves and closes; Escape closes.
+  import { onMount, untrack } from 'svelte'
   import { ItemService, TaskService, UI, message } from '../lib/api'
   import { href, routeFor } from '../lib/route'
   import { tagList } from '../lib/fields'
@@ -15,21 +17,70 @@
   const asKind = (k: string | undefined): Kind => (kinds as readonly string[]).includes(k ?? '') ? (k as Kind) : 'memo'
   let start = $derived(asKind(app.route.query.kind))
   let kind: Kind = $state('memo')
+  // Only start counts: taking another kind must not run this again.
   $effect(() => {
-    kind = start
-    input?.focus()
+    const k = start
+    untrack(() => {
+      kind = k
+      focusStart()
+    })
   })
   let text = $state('')
   let tags = $state('')
   let error = $state('')
   let busy = $state(false)
   let input: HTMLTextAreaElement
+  let kindButtons: HTMLElement
+
+  /** focusStart focuses the button of the kind, or the text when the window was opened on a kind. */
+  function focusStart() {
+    if (app.route.query.kind) input?.focus()
+    else kindButtons?.querySelectorAll('button')[kinds.indexOf(kind)]?.focus()
+  }
+
+  /** take selects kind k and goes to the text. */
+  function take(k: Kind) {
+    kind = k
+    input.focus()
+  }
+
+  /** kindKeys moves among the kind buttons with ←/→ (Tab does too). */
+  function kindKeys(e: KeyboardEvent) {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+    const all = [...kindButtons.querySelectorAll('button')]
+    const i = all.indexOf(document.activeElement as HTMLButtonElement)
+    all[(i + (e.key === 'ArrowRight' ? 1 : all.length - 1)) % all.length]?.focus()
+    e.preventDefault()
+  }
 
   // Shown again (life:shown, quick_desktop.go): an empty form on its kind.
+  // The page gets it while the window is still hidden, and WebKit gives the
+  // focus back to the last element when the window gets it: focus again
+  // then.
+  let refocus = false
   onMount(() => {
-    input.focus()
-    return onShown(() => (reset(), input?.focus()))
+    focusStart()
+    return onShown(() => {
+      reset()
+      focusStart()
+      refocus = true
+    })
   })
+  function windowFocus() {
+    if (refocus) focusStart()
+    refocus = false
+  }
+
+  /**
+   * close hides the window (Go keeps it). It first takes the focus off the
+   * text and lets a frame paint: a hidden window paints nothing, so its next
+   * showing would start on the old picture of a focused text box.
+   */
+  async function close() {
+    ;(document.activeElement as HTMLElement | null)?.blur()
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+    UI.CloseCapture()
+  }
 
   function reset() {
     text = ''
@@ -70,7 +121,7 @@
   async function saveAndClose() {
     if (await save()) {
       reset()
-      UI.CloseCapture()
+      close()
     }
   }
 
@@ -79,13 +130,13 @@
     if (!r) return
     reset()
     await UI.OpenMain(routeFor(r.kind, r.id) ?? href('today'))
-    UI.CloseCapture()
+    close()
   }
 
   function key(e: KeyboardEvent) {
     if (e.key === 'Escape') {
       reset()
-      UI.CloseCapture()
+      close()
     } else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
       e.preventDefault()
       saveAndOpen()
@@ -96,12 +147,13 @@
   }
 </script>
 
-<svelte:window onkeydown={(e) => e.key === 'Escape' && !app.chooser && key(e)} />
+<svelte:window onkeydown={(e) => e.key === 'Escape' && !app.chooser && key(e)} onfocus={windowFocus} />
 
 <div class="capture">
-  <div class="row kinds" role="radiogroup" aria-label="Kind">
+  <!-- svelte-ignore a11y_interactive_supports_focus -->
+  <div class="row kinds" role="radiogroup" aria-label="Kind" bind:this={kindButtons} onkeydown={kindKeys}>
     {#each kinds as k (k)}
-      <button class:active={kind === k} role="radio" aria-checked={kind === k} onclick={() => ((kind = k), input.focus())}>{k}</button>
+      <button class:active={kind === k} role="radio" aria-checked={kind === k} onclick={() => take(k)}>{k}</button>
     {/each}
   </div>
   <textarea
@@ -117,7 +169,7 @@
   {/if}
   {#if error}<p class="error">{error}</p>{/if}
   <div class="row hint muted">
-    <span>Enter saves · Ctrl+Enter saves and opens · Esc closes</span>
+    <span>Tab/←→ kind, Enter to write · Enter saves · Ctrl+Enter saves and opens · Esc closes</span>
     <span class="spacer"></span>
     <button class="primary" onclick={saveAndClose} disabled={busy || !text.trim()}>Save</button>
   </div>
@@ -140,6 +192,11 @@
   .kinds button {
     text-transform: capitalize;
     padding: 0.15em 0.7em;
+  }
+  .kinds button:focus-visible,
+  .kinds button:focus {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
   }
   .kinds button.active {
     background: var(--accent);

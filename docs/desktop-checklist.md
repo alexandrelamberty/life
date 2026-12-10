@@ -37,8 +37,11 @@ Note the date, the commit (`life-desktop --version`) and anything that fails.
       an entry, Escape or a click elsewhere closes it. Restarting the panel
       brings the icon back.
 - [ ] `life-desktop --capture` (and tray → New memo…) opens the small
-      "Quick capture" window. Enter saves and closes, Shift+Enter adds a line,
-      Ctrl+Enter saves and opens the memo, Escape closes without saving.
+      "Quick capture" window with the focus on the memo button; Tab or →
+      moves to task, Enter takes it and goes to the text. In the text, Enter
+      saves and closes, Shift+Enter adds a line, Ctrl+Enter saves and opens
+      the memo, Escape closes without saving. Palette → New → Task opens it
+      on task with the focus in the text.
 - [ ] With two screens, quick capture opens on the screen of the focused
       window (X11), not on the first monitor.
 - [ ] On i3, quick capture, the quick list and the quick viewer float

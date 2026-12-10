@@ -1352,9 +1352,11 @@ starts: restart it after changing panels.
 **Quick capture from a key.** The app does not grab keys itself. Bind the command
 `life-desktop --capture` to a key in your desktop's keyboard shortcut settings
 (GNOME: Settings → Keyboard → Custom Shortcuts; KDE: Shortcuts → Custom
-Shortcuts; sway: `bindsym $mod+n exec life-desktop --capture`). In the window,
-Enter saves and closes, Shift+Enter adds a line, Ctrl+Enter saves and opens what
-you wrote, Escape closes. On X11 the window tells the window manager it is a
+Shortcuts; sway: `bindsym $mod+n exec life-desktop --capture`). The window opens
+on the kind buttons (memo, task, idea, note): Tab or ←/→ move among them, Enter
+takes the one with the focus and goes to the text (Enter at once keeps memo).
+In the text, Enter saves and closes, Shift+Enter adds a line, Ctrl+Enter saves
+and opens what you wrote; Escape closes. On X11 the window tells the window manager it is a
 dialog, so tiling window managers such as i3 float it; on sway, make the window
 titled "Quick capture" float.
 
