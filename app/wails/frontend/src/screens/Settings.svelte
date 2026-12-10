@@ -94,6 +94,12 @@
     applyTheme(t)
   }
 
+  async function keepQuickList(on: boolean) {
+    if (!s) return
+    await attempt(SettingsService.SetPrefs({ ...s.prefs, keep_quick_list: on }))
+    await reload()
+  }
+
   async function fullSync() {
     try {
       const r = await SyncService.SyncNow(true)
@@ -160,6 +166,10 @@
         <label class="radio" hidden={app.mobile}>
           <input type="checkbox" checked={app.sidebarFolded} onchange={(e) => app.foldSidebar(e.currentTarget.checked)} />
           Fold the menu to its icons
+        </label>
+        <label class="radio" hidden={app.mobile}>
+          <input type="checkbox" checked={s.prefs.keep_quick_list ?? false} onchange={(e) => keepQuickList(e.currentTarget.checked)} />
+          Keep the quick list open after opening an item
         </label>
       {:else if current === 'tasks'}
         <h2>Tasks</h2>

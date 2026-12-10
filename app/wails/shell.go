@@ -20,6 +20,8 @@ type shell struct {
 
 	mu      gosync.Mutex
 	capture *application.WebviewWindow // desktop only
+	list    *application.WebviewWindow // the quick list (decision 0047)
+	viewer  *application.WebviewWindow // the quick viewer
 	menu    *application.WebviewWindow // the XEmbed tray's menu (tray_linux.go)
 }
 
@@ -37,8 +39,16 @@ func (s *shell) OpenMain(route string) {
 // CloseCapture closes the quick-capture window (after saving or Escape).
 func (s *shell) CloseCapture() { s.closeCapture() }
 
+// OpenViewer shows an item in the quick viewer window (decision 0047). Not
+// on Android: ErrNotOnPlatform.
+func (s *shell) OpenViewer(id string) error { return s.openViewer(id) }
+
+// CloseQuick closes a quick window: "list" or "viewer". Closing the viewer
+// gives the focus back to the quick list when it is open.
+func (s *shell) CloseQuick(name string) { s.closeQuick(name) }
+
 // TrayMenu runs an entry of the tray menu window and hides the window:
-// capture, open, sync or quit (decision 0046). Not on Android:
+// capture, memos, notes, open, sync or quit (decisions 0046, 0047). Not on Android:
 // ErrNotOnPlatform.
 func (s *shell) TrayMenu(action string) error { return s.trayMenu(action) }
 

@@ -358,3 +358,32 @@ func FocusPoint() (x, y int, ok bool) {
 	}
 	return int(q.RootX), int(q.RootY), true
 }
+
+// Dialog marks the window xid as a dialog (_NET_WM_WINDOW_TYPE_DIALOG),
+// which tiling window managers such as i3 float, on a connection of its
+// own: for small windows of the app that are not the tray's. Call it
+// while the window is unmapped.
+func Dialog(xid uint32) error {
+	conn, err := xgb.NewConn()
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	atom := func(name string) (xproto.Atom, error) {
+		r, err := xproto.InternAtom(conn, false, uint16(len(name)), name).Reply()
+		if err != nil {
+			return 0, err
+		}
+		return r.Atom, nil
+	}
+	typ, err := atom("_NET_WM_WINDOW_TYPE")
+	if err != nil {
+		return err
+	}
+	dialog, err := atom("_NET_WM_WINDOW_TYPE_DIALOG")
+	if err != nil {
+		return err
+	}
+	return xproto.ChangePropertyChecked(conn, xproto.PropModeReplace, xproto.Window(xid), typ, xproto.AtomAtom, 32, 1,
+		le32(uint32(dialog))).Check()
+}

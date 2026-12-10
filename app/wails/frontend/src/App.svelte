@@ -11,6 +11,8 @@
   import Calendar from './screens/Calendar.svelte'
   import Capture from './screens/Capture.svelte'
   import TrayMenu from './screens/TrayMenu.svelte'
+  import QuickList from './screens/QuickList.svelte'
+  import QuickView from './screens/QuickView.svelte'
   import Conflicts from './screens/Conflicts.svelte'
   import Contacts from './screens/Contacts.svelte'
   import Edit from './screens/Edit.svelte'
@@ -55,7 +57,10 @@
   let capture = $derived(r.name === 'capture')
   // The XEmbed tray's menu window (decision 0046): like capture, a window of its own.
   let trayMenu = $derived(r.name === 'tray-menu')
-  let bare = $derived(capture || trayMenu)
+  // The quick list and viewer (decision 0047): windows of their own too.
+  let quickList = $derived(r.name === 'quick-list')
+  let quickView = $derived(r.name === 'quick-view')
+  let bare = $derived(capture || trayMenu || quickList || quickView)
   let mobile = $derived(app.mobile)
 
   // The phone layout: html.mobile for the shared styles, and the room the
@@ -168,6 +173,10 @@
   <TrayMenu />
 {:else if capture}
   <Capture />
+{:else if quickList}
+  <QuickList type={r.params[0] ?? 'memo'} />
+{:else if quickView}
+  <QuickView id={r.params[0] ?? ''} />
 {:else if mobile}
   <div class="phone">
     <ConflictBanner />

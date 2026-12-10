@@ -41,6 +41,23 @@ Note the date, the commit (`life-desktop --version`) and anything that fails.
       Ctrl+Enter saves and opens the memo, Escape closes without saving.
 - [ ] With two screens, quick capture opens on the screen of the focused
       window (X11), not on the first monitor.
+- [ ] On i3, quick capture, the quick list and the quick viewer float
+      without a rule in the i3 config.
+- [ ] `life-desktop --list memo` (and tray → Memos) opens the quick list of
+      memos only, without the main window; tray → Notes, or `--list note`
+      while it is open, shows the notes in the same window. Typing filters
+      (words, `#tag`, accents ignored); ↑/↓ select; Enter or a click opens the
+      quick viewer and closes the list; Escape clears the filter, then closes.
+- [ ] Settings → Appearance → "Keep the quick list open after opening an
+      item": with it on, the list stays open behind the viewer, and Escape in
+      the viewer gives it the focus again; it applies to a list already open.
+- [ ] The quick viewer shows the item read only; Escape closes it; E opens the item in Life's editor, Ctrl+Enter
+      in Life; a wikilink to a note shows it in the viewer.
+      `life-desktop --view <id>` opens it directly.
+- [ ] The window titles say what they show: "Memos — Life", "Notes — Life",
+      and in the viewer the item's title then "— Life" (window manager bar,
+      Alt+Tab).
+- [ ] A memo captured while the quick list is open appears in it.
 
 ## Items and editing
 

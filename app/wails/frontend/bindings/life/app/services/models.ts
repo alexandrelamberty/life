@@ -698,6 +698,12 @@ export interface Prefs {
      * SiteDir is the folder of this device's website (decision 0042).
      */
     "site_dir"?: string;
+
+    /**
+     * KeepQuickList keeps the desktop's quick list open when it opens an
+     * item in the quick viewer; by default it closes (decision 0047).
+     */
+    "keep_quick_list"?: boolean;
 }
 
 /**

@@ -64,6 +64,14 @@ export function CloseCapture(): $CancellablePromise<void> {
 }
 
 /**
+ * CloseQuick closes a quick window: "list" or "viewer". Closing the viewer
+ * gives the focus back to the quick list when it is open.
+ */
+export function CloseQuick(name: string): $CancellablePromise<void> {
+    return $Call.ByID(1480651069, name);
+}
+
+/**
  * OpenMain shows the main window, at a route of the frontend ("" = keep).
  */
 export function OpenMain(route: string): $CancellablePromise<void> {
@@ -76,6 +84,14 @@ export function OpenMain(route: string): $CancellablePromise<void> {
  */
 export function OpenURL(url: string): $CancellablePromise<void> {
     return $Call.ByID(2629489455, url);
+}
+
+/**
+ * OpenViewer shows an item in the quick viewer window (decision 0047). Not
+ * on Android: ErrNotOnPlatform.
+ */
+export function OpenViewer(id: string): $CancellablePromise<void> {
+    return $Call.ByID(2310393460, id);
 }
 
 /**
@@ -97,7 +113,7 @@ export function SaveAttachment(attID: string, filename: string): $CancellablePro
 
 /**
  * TrayMenu runs an entry of the tray menu window and hides the window:
- * capture, open, sync or quit (decision 0046). Not on Android:
+ * capture, memos, notes, open, sync or quit (decisions 0046, 0047). Not on Android:
  * ErrNotOnPlatform.
  */
 export function TrayMenu(action: string): $CancellablePromise<void> {

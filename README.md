@@ -94,8 +94,9 @@ What works today:
   backlinks, an editor with live preview and `[[` completion, tasks, a
   day/week/month calendar, journal, contacts, Ctrl+K search, conflicts, pairing
   and background sync, a tray icon (also in XEmbed trays: polybar, i3bar,
-  tint2) and a quick-capture window
-  (`life-desktop --capture`). Paste or drop files into the editor to attach
+  tint2), a quick-capture window
+  (`life-desktop --capture`), and a quick list of one item type with a quick
+  viewer (`life-desktop --list memo`, `--view <id>`). Paste or drop files into the editor to attach
   them; images show in the text, and `{{< attachment <id> >}}` shortcodes play
   audio and video and show PDFs, CSV/XLSX sheets, text files and STL 3D models. Code blocks marked
   ` ```bash run ` get a Run button, with the output below, once turned on.

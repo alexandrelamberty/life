@@ -104,6 +104,9 @@ type Prefs struct {
 	Theme string `json:"theme"` // system (default), light, dark
 	// SiteDir is the folder of this device's website (decision 0042).
 	SiteDir string `json:"site_dir,omitempty"`
+	// KeepQuickList keeps the desktop's quick list open when it opens an
+	// item in the quick viewer; by default it closes (decision 0047).
+	KeepQuickList bool `json:"keep_quick_list,omitempty"`
 }
 
 // Get returns the settings.
@@ -138,6 +141,9 @@ func (s *SettingsService) Get() (*Settings, error) {
 	out.Prefs = prefs
 	return out, nil
 }
+
+// Prefs returns the app's preferences alone, without the rest of Get.
+func (s *SettingsService) Prefs() (Prefs, error) { return s.prefs() }
 
 func (s *SettingsService) prefsPath() string {
 	return filepath.Join(s.a.c.Cfg.Paths.StateDir, "desktop.json")

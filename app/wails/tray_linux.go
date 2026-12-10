@@ -60,8 +60,8 @@ func (s *shell) xembedTray() bool {
 	return true
 }
 
-// The menu window's size: four entries and a separator (TrayMenu.svelte).
-const trayMenuWidth, trayMenuHeight = 220, 172
+// The menu window's size: six entries and a separator (TrayMenu.svelte).
+const trayMenuWidth, trayMenuHeight = 220, 244
 
 // toggleTrayMenu shows the menu window at (x, y), or hides it when it is
 // open. It is made once and hidden after use; losing the focus or Escape
@@ -111,3 +111,14 @@ func (s *shell) toggleTrayMenu(t *xtray.Tray, x, y int) {
 
 // focusPoint is where the user works on an X11 display (xtray.FocusPoint).
 func focusPoint() (x, y int, ok bool) { return xtray.FocusPoint() }
+
+// floatWindow makes a small window float under a tiling window manager
+// (decision 0047): realized but not yet shown, it is marked a dialog. Call
+// it on a window made with Hidden, then show it.
+func floatWindow(w *application.WebviewWindow) {
+	if xid := xWindowID(w); xid != 0 {
+		if err := xtray.Dialog(xid); err != nil {
+			log.Printf("window %s: %v", w.Name(), err)
+		}
+	}
+}

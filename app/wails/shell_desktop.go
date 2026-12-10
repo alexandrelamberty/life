@@ -20,10 +20,10 @@ func (s *shell) showMain() {
 // showCapture opens the quick-capture window, or focuses it.
 func (s *shell) showCapture() {
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.capture != nil {
-		s.capture.Show()
-		s.capture.Focus()
+	if w := s.capture; w != nil {
+		s.mu.Unlock()
+		w.Show()
+		w.Focus()
 		return
 	}
 	w := s.app.Window.NewWithOptions(application.WebviewWindowOptions{
@@ -34,6 +34,7 @@ func (s *shell) showCapture() {
 		AlwaysOnTop:   true,
 		DisableResize: true,
 		URL:           "/#/capture",
+		Hidden:        true,
 		// Centred on the screen the user works on; Wails would otherwise
 		// centre a new window on the first monitor.
 		Screen: s.workScreen(),
@@ -44,6 +45,11 @@ func (s *shell) showCapture() {
 		s.mu.Unlock()
 	})
 	s.capture = w
+	s.mu.Unlock()
+	// A dialog to the window manager: i3 floats it (decision 0047).
+	floatWindow(w)
+	w.Show()
+	w.Focus()
 }
 
 // workScreen is the screen of the focused window or the pointer; nil when
@@ -154,6 +160,8 @@ func (s *shell) tray() {
 	t.SetTooltip("Life")
 	m := application.NewMenu()
 	m.Add("New memo…").OnClick(func(*application.Context) { s.showCapture() })
+	m.Add("Memos").OnClick(func(*application.Context) { s.showList("memo") })
+	m.Add("Notes").OnClick(func(*application.Context) { s.showList("note") })
 	m.Add("Open Life").OnClick(func(*application.Context) { s.showMain() })
 	m.Add("Sync now").OnClick(func(*application.Context) {
 		go s.svc.Sync.SyncNow(false)
@@ -175,6 +183,10 @@ func (s *shell) trayMenu(action string) error {
 	switch action {
 	case "capture":
 		s.showCapture()
+	case "memos":
+		s.showList("memo")
+	case "notes":
+		s.showList("note")
 	case "open":
 		s.showMain()
 	case "sync":

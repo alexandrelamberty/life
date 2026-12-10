@@ -2,7 +2,7 @@
 // the capture window and wikilinks can open any of them.
 
 export interface Route {
-  name: string // today, items, item (old links: redirects to items), edit, tasks, task, calendar, event, journal, entry, contacts, conflicts, collections, settings, capture, tray-menu
+  name: string // today, items, item (old links: redirects to items), edit, tasks, task, calendar, event, journal, entry, contacts, conflicts, collections, settings, capture, tray-menu, quick-list, quick-view
   params: string[]
   query: Record<string, string>
 }

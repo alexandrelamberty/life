@@ -23,6 +23,7 @@
     embeds = true,
     runItem = '',
     runPreview = false,
+    follow,
   }: {
     html: string
     /** mount viewers into shortcode placeholders (off for a text file shown inside one) */
@@ -31,6 +32,8 @@
     runItem?: string
     /** the editor's preview: run blocks show a Run bar that asks to save first */
     runPreview?: boolean
+    /** opens a wikilink's object instead of going to its page in this window (the quick viewer) */
+    follow?: (kind: string, id: string) => unknown
   } = $props()
   let root: HTMLElement
 
@@ -163,8 +166,9 @@
       if (ref) {
         const lo = await ItemService.Locate(ref)
         const to = lo && routeFor(lo.kind, lo.id)
-        if (to) go(to)
-        else app.notify(`Not found: ${ref}`, true)
+        if (!to) app.notify(`Not found: ${ref}`, true)
+        else if (follow) await follow(lo.kind, lo.id)
+        else go(to)
       } else if (href.startsWith('#')) {
         root.querySelector(`[id="${CSS.escape(href.slice(1))}"]`)?.scrollIntoView({ behavior: 'smooth' })
       } else if (href.startsWith('/attachment/')) {

@@ -8,6 +8,8 @@
 
   const entries = [
     { label: 'New memo…', action: 'capture' },
+    { label: 'Memos', action: 'memos' },
+    { label: 'Notes', action: 'notes' },
     { label: 'Open Life', action: 'open' },
     { label: 'Sync now', action: 'sync' },
     null,

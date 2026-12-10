@@ -1330,12 +1330,14 @@ life-desktop                          # the main window
 life-desktop --open calendar          # a page: today, tasks, calendar, journal, contacts,
                                       #   items/note, item/<id>, settings…
 life-desktop --capture                # the quick-capture window
+life-desktop --list memo              # the quick list of a type: memo, note, project, idea, article
+life-desktop --view <id>              # an item in the quick viewer
 life-desktop --db /path/to/life.db    # another database (as life --db)
 ```
 
 The app runs once per user: a second `life-desktop` hands its request to the
 running app and exits. Closing the main window hides it; the app keeps syncing
-from its tray icon (New memo…, Open Life, Sync now, Quit).
+from its tray icon (New memo…, Memos, Notes, Open Life, Sync now, Quit).
 
 **The tray icon on i3, polybar, tint2…** Desktops with a StatusNotifierItem host
 (KDE, GNOME with the AppIndicator extension, waybar, xfce4-panel) show the
@@ -1351,8 +1353,32 @@ starts: restart it after changing panels.
 (GNOME: Settings → Keyboard → Custom Shortcuts; KDE: Shortcuts → Custom
 Shortcuts; sway: `bindsym $mod+n exec life-desktop --capture`). In the window,
 Enter saves and closes, Shift+Enter adds a line, Ctrl+Enter saves and opens what
-you wrote, Escape closes. On a tiling window manager, make the window titled
-"Quick capture" float.
+you wrote, Escape closes. On X11 the window tells the window manager it is a
+dialog, so tiling window managers such as i3 float it; on sway, make the window
+titled "Quick capture" float.
+
+**Quick list and quick viewer.** `life-desktop --list memo` (or `note`,
+`project`, `idea`, `article`; the tray has Memos and Notes) opens a small
+window with the items of that type, most recently changed first, without the
+main window. Type to filter: every word must be in the title, the excerpt, a
+tag (`#go`) or the category; accents and case do not matter. ↑/↓ and
+PageUp/PageDown select, Enter or a click opens the item in the quick viewer
+and closes the list (Settings → Appearance → "Keep the quick list open after
+opening an item" keeps it), Escape clears the filter and then closes the
+window. The quick viewer shows the item's text read only: Escape closes it
+(back to the list when it stayed open), E opens it in
+Life's editor, Ctrl+Enter opens it in Life; a wikilink to an item shows that
+item in the viewer. `life-desktop --view <id>` opens the viewer directly. Their window titles say
+what they show ("Memos — Life", or the item's title then "— Life"), for the
+window manager's bar and Alt+Tab; i3 rules can match them, for example
+`[class="life-desktop" title="^Memos"]`. Like
+quick capture they open on the screen of the focused window and float on i3.
+Bind them to keys the same way, for example in i3:
+
+```
+bindsym $mod+m exec life-desktop --list memo
+bindsym $mod+Shift+n exec life-desktop --list note
+```
 
 What the app offers (on an item and in the editor the buttons show icons; point
 at one for its name, as used below):

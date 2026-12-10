@@ -37,6 +37,13 @@ export function Pair(serverURL: string, code: string, name: string): $Cancellabl
 }
 
 /**
+ * Prefs returns the app's preferences alone, without the rest of Get.
+ */
+export function Prefs(): $CancellablePromise<$models.Prefs> {
+    return $Call.ByID(214868618);
+}
+
+/**
  * SetConfig changes keys of config.toml, applies them and returns the
  * settings as they are now. A value the rules refuse changes nothing; the
  * error names the key.

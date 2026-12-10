@@ -7,7 +7,8 @@
 // already running, the second process hands the request to it and exits;
 // bind it to a key in your desktop's shortcut settings (decision 0030).
 // `life-desktop --open <page>` opens a page, e.g. calendar, tasks or
-// item/<id>, the same way.
+// item/<id>, the same way; `--list <type>` the quick list of a type and
+// `--view <id>` an item in the quick viewer (decision 0047).
 package main
 
 import (
@@ -23,6 +24,7 @@ import (
 
 	"life/app/services"
 	"life/core/config"
+	"life/core/model"
 )
 
 func main() {
@@ -44,6 +46,8 @@ func main() {
 // arguments to the running app, which reads them with parseLaunch too.
 type launch struct {
 	capture bool
+	list    string // an item type: the quick list of it
+	view    string // an item id: the quick viewer on it
 	open    string // a page: the frontend route without "#/"
 	db      string
 	version bool
@@ -53,6 +57,8 @@ func parseLaunch(args []string) (launch, error) {
 	var l launch
 	fs := flag.NewFlagSet("life-desktop", flag.ContinueOnError)
 	fs.BoolVar(&l.capture, "capture", false, "open the quick-capture window")
+	fs.StringVar(&l.list, "list", "", "open the quick list of a type: memo, note, project, idea, article")
+	fs.StringVar(&l.view, "view", "", "open an item in the quick viewer, by its id")
 	fs.StringVar(&l.open, "open", "", "open a page: today, tasks, calendar, journal, contacts, item/<id>…")
 	fs.StringVar(&l.db, "db", "", "database path (default: as for life)")
 	fs.BoolVar(&l.version, "version", false, "print the version")
@@ -60,7 +66,28 @@ func parseLaunch(args []string) (launch, error) {
 		return l, err
 	}
 	l.open = strings.TrimLeft(strings.TrimPrefix(strings.TrimSpace(l.open), "#"), "/")
+	l.list, l.view = strings.TrimSpace(l.list), strings.TrimSpace(l.view)
+	if l.list != "" && !model.ItemType(l.list).Valid() {
+		return l, fmt.Errorf("--list: unknown item type %q (memo, note, project, idea, article)", l.list)
+	}
 	return l, nil
+}
+
+// quick is whether the launch opens a small window only (capture, quick
+// list or viewer): the main window then starts hidden.
+func (l launch) quick() bool { return l.capture || l.list != "" || l.view != "" }
+
+// showQuick opens the small windows the launch asks for.
+func (l launch) showQuick(ui *shell) {
+	if l.capture {
+		ui.showCapture()
+	}
+	if l.list != "" {
+		ui.showList(l.list)
+	}
+	if l.view != "" {
+		ui.showViewer(l.view)
+	}
 }
 
 // route is the hash route of the page to open ("" = the default page).
@@ -72,7 +99,7 @@ func (l launch) route() string {
 }
 
 func run(l launch) error {
-	capture, dbPath := l.capture, l.db
+	dbPath := l.db
 	ctx := context.Background()
 	em := &emitter{}
 	var app *application.App
@@ -98,8 +125,8 @@ func run(l launch) error {
 				}
 				sl, _ := parseLaunch(args)
 				switch {
-				case sl.capture:
-					ui.showCapture()
+				case sl.quick():
+					sl.showQuick(ui)
 				case sl.open != "":
 					ui.OpenMain(sl.route())
 				default:
@@ -117,7 +144,7 @@ func run(l launch) error {
 		Title:  "Life",
 		Width:  1200,
 		Height: 780,
-		Hidden: capture,
+		Hidden: l.quick(),
 		URL:    "/" + l.route(),
 	})
 	// Closing the main window hides it: the app keeps syncing from the tray,
@@ -127,8 +154,12 @@ func run(l launch) error {
 		ui.main.Hide()
 	})
 	ui.tray()
-	if capture {
-		ui.showCapture()
+	if l.quick() {
+		// Once the app runs: marking a window for the window manager needs
+		// GTK's main loop, and placing it the list of screens.
+		app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
+			l.showQuick(ui)
+		})
 	}
 	if err := svc.Start(ctx); err != nil {
 		return err

@@ -207,6 +207,13 @@ func TestPrefs(t *testing.T) {
 	if s := must[*Settings](t)(a.Settings.Get()); s.Prefs.Theme != "dark" {
 		t.Errorf("theme %q", s.Prefs.Theme)
 	}
+	if p := must[Prefs](t)(a.Settings.Prefs()); p.Theme != "dark" || p.KeepQuickList {
+		t.Errorf("Prefs() = %+v", p)
+	}
+	must[struct{}](t)(struct{}{}, a.Settings.SetPrefs(Prefs{Theme: "dark", KeepQuickList: true}))
+	if p := must[Prefs](t)(a.Settings.Prefs()); !p.KeepQuickList {
+		t.Errorf("keep_quick_list not kept: %+v", p)
+	}
 	a.Settings.SetPrefs(Prefs{Theme: "neon"})
 	if s := must[*Settings](t)(a.Settings.Get()); s.Prefs.Theme != "system" {
 		t.Errorf("unknown theme kept: %q", s.Prefs.Theme)
