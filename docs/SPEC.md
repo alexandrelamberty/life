@@ -111,7 +111,7 @@ One Go module in a monorepo, three binaries (`life`, `lifed`, desktop app) plus 
 | IDs | `oklog/ulid/v2`, `google/uuid` |  |
 | Desktop / mobile | Wails v3 | Shared frontend in `app/wails/frontend` |
 | Frontend | TypeScript + Svelte 5, CodeMirror 6; Vite, Vitest | Decision 0028 |
-| Build | `Taskfile` (as Wails uses), `goreleaser` for CLI/server |  |
+| Build and release | `Taskfile` (as Wails uses), `goreleaser` for CLI/server; desktop and Android apps on native GitHub Actions runners | One GitHub release per version with every part, install scripts and `SHA256SUMS`; `lifed` also as deb/rpm and an image on ghcr.io (decision 0049) |
 
 ### Repository layout
 

@@ -1,0 +1,83 @@
+# 0049 — Releases on GitHub, install scripts
+
+2026-12-10 · Between M5/M6 checks and the suite's multi-device test · Spec section 3
+
+## Context
+
+Every part was built by hand on the main computer: `go build` for `life` and
+`lifed`, `wails3 build` for the desktop app, `wails3 task phone:release` for
+the APK, then copied to each device. Testing the whole suite on several
+machines (server, PC, phone, tablet), and letting other people install it,
+needs builds that come from one commit, one place to download them and a
+one-line install for each part.
+
+The spec named GoReleaser for the CLI and the server (section 3). The desktop
+app needs cgo and the platform's webview, so it cannot be cross-compiled like
+them; the Forgejo CI (decision 0006) has linux/amd64 runners only.
+
+## Decision
+
+**GitHub builds and hosts the releases.** The repository is public on GitHub,
+which has the arm64, macOS and Windows runners and a registry. Forgejo stays the
+main CI. A `vX.Y.Z` tag pushed to GitHub runs `.github/workflows/release.yml`:
+`ci.yml` first, then GoReleaser for `life` and `lifed`, the desktop app on one
+native runner per platform, the Android APK, and a `publish` job that adds the
+install scripts and `SHA256SUMS`, records build provenance (GitHub artifact
+attestations) and publishes the draft release. A smoke test then installs from
+the published release on Linux, macOS and Windows.
+
+**What a release has.** `life` and `lifed` for linux, darwin and windows on
+amd64 and arm64 (pure Go, D10); `lifed` also as `.deb`, `.rpm` (the `lifed`
+user, folders and systemd units, not started) and a multi-arch image
+`ghcr.io/alexandrelamberty/lifed`; `life-desktop` as `.deb`, `.rpm` and
+`.tar.gz` for linux amd64 and arm64, `.dmg` and a zipped `.app` for macOS on
+Apple silicon, a per-user NSIS installer for Windows x64; `life-android.apk`
+for arm64. File names carry no version, so `releases/latest/download/<name>`
+always works.
+
+**One version for the whole suite**, the tag. Server and clients speak one
+sync API, so they are released together. `scripts/release/version.sh` derives
+every version field from the tag; `stamp.sh` writes it into the desktop
+packaging files in CI (the committed files keep `0.0.0`). The Android version
+code is 10 × the commits on `HEAD`, + 2 for a release, + 1 for a pre-release:
+the plan computed it from the semver numbers, but a commit count grows along
+`master` for releases, pre-releases and edge builds alike, so each installs
+over the one before.
+
+**Install scripts.** `install.sh` (Linux, macOS; POSIX `sh`, curl or wget)
+installs `life`, `desktop` or `lifed`: the `.deb` or `.rpm` through apt or dnf
+when present (dependencies come with them), else the `.tar.gz`. `install.ps1`
+does the same on Windows without admin rights. Both check every download
+against `SHA256SUMS`. The release workflow writes the tag into the copy it
+publishes, so a release's script installs that release. openSUSE and other
+distributions take the tarball: the desktop `.rpm` names Fedora's packages.
+
+**Not signed by Apple or Microsoft yet.** Files fetched by the scripts carry no
+quarantine or Mark of the Web, so they open without a warning; setup.md says how
+to open a browser download. The macOS app is ad-hoc signed (needed on Apple
+silicon). The APK is signed with the owner's key from the repository secrets:
+the same key as the installed app, or Android refuses the update.
+
+**Edge builds.** `edge.yml` calls `release.yml` in edge mode on every push to
+`master`: the same files in a moving `edge` pre-release and `lifed:edge`, to
+try a commit on every device before a release.
+
+**Also in this change.** The units start `lifed` and `lifed-backup` by bare
+name (systemd 239 or newer searches `/usr/local/bin`, then `/usr/bin`), so the
+same files serve a manual install and the packages. The desktop packages
+install into `/usr/bin` instead of `/usr/local/bin`, and the Wails template
+placeholders ("My Product", "My Company") are replaced in the packaging files.
+Dependabot keeps the actions, which are pinned by commit, current.
+
+## Consequences
+
+- A release is a tag push; a failed job leaves an unpublished draft.
+- The first release (`v0.1.0-rc.1`) is the first run on GitHub's macOS and
+  Windows runners: those builds and installs were not tried before it. Linux
+  packages and `install.sh` were tested in Debian 13, Fedora, Arch and Alpine
+  containers.
+- The image on ghcr.io is private until it is made public once in the
+  package settings.
+- AppImage, Homebrew, winget, F-Droid and signed macOS/Windows builds are
+  *later*. Intel Macs get `life` and `lifed` but no desktop app.
+- The repository has no licence file yet, so the packages declare none.

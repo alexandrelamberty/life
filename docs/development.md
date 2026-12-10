@@ -127,8 +127,13 @@ spikes/mobile/   M2 mobile spike (decision 0019): Go half, and in app/ the Wails
                  (a separate Go module, outside `./...`; see its README)
 migrations/      SQL migrations per role + embed.go
 testdata/radicale/  a small Radicale storage folder for the importer tests
-scripts/         dav-smoke.sh: DAV checks against a running server (docs/dav-compat.md)
-deploy/          systemd units, Dockerfile, litestream.yml, nightly lifed-backup.sh
+scripts/         dav-smoke.sh: DAV checks against a running server (docs/dav-compat.md);
+                 install.sh, install.ps1 (attached to every release);
+                 release/: version.sh, stamp.sh, desktop.sh for the release builds
+deploy/          systemd units, Dockerfile (from source), Dockerfile.release (GoReleaser),
+                 compose.yaml, litestream.yml, nightly lifed-backup.sh, packaging/
+                 (scripts of the lifed deb and rpm)
+.goreleaser.yaml life and lifed archives, lifed deb/rpm and image (decision 0049)
 docs/            spec, decisions, these docs
 ```
 
@@ -327,10 +332,69 @@ To inspect a database, use any SQLite shell, for example
 | Workflow | Runs |
 | --- | --- |
 | `.forgejo/workflows/ci.yml` (main) | `test` on the `ci` runner: gofmt, tidy check, vet, `go test -race` on linux/amd64. `cross` on the `build` runner: vet, link all tests and build for linux/amd64, linux/arm64, darwin/arm64, windows/amd64 without cgo, and vet and link (no build) for android/arm64. `frontend` on the `ci` runner: `npm ci`, `svelte-check`, Vitest, `vite build` in `app/wails/frontend`. `app` on the `ci` runner: installs gcc, pkg-config and the GTK 4 and WebKitGTK 6 dev packages with `apt-get` (the runner must allow it, as root or with sudo), checks that `frontend/bindings` match what `wails3 generate bindings` makes, builds the frontend, then `go vet`, `go test` and a production build of `app/wails` |
-| `.github/workflows/ci.yml` | `go test -race` natively on all four targets, on GitHub-hosted runners, when the repository is pushed or mirrored to GitHub |
+| `.github/workflows/ci.yml` | On every branch push to GitHub, and called by `release.yml`: `go test -race` natively on linux/amd64, linux/arm64, darwin/arm64 and windows/amd64; `svelte-check` and Vitest; `release-tooling`: shellcheck of the release and install scripts, `scripts/release/version_test.sh`, `goreleaser check` |
+| `.github/workflows/release.yml` | A `v*.*.*` tag: the release (next section). By hand (Actions → release → Run workflow): a dry run whose files stay as workflow artifacts |
+| `.github/workflows/edge.yml` | Every push to `master` (not docs-only): `release.yml` in edge mode, which replaces the `edge` pre-release and `ghcr.io/alexandrelamberty/lifed:edge` |
+| `.github/dependabot.yml` | Weekly updates of the pinned actions, the Go modules (both `go.mod`) and the npm packages, one grouped pull request each |
 | `.forgejo/workflows/nightly.yml` | Every night (and on demand): 10 minutes of fuzzing per fuzz target (`core/merge`, `core/ical`), and the sync simulation at 5 × 10,000 operations |
 
-See [decision 0006](decisions/0006-ci.md).
+See [decision 0006](decisions/0006-ci.md). Actions in `.github/workflows` are
+pinned by commit (the tag is in a comment); Dependabot moves the pins.
+
+## Releases
+
+Releases are built on GitHub, which has the macOS, Windows and arm64 runners the
+desktop app needs ([decision 0049](decisions/0049-releases.md)). One version
+covers the whole suite: server and clients speak one sync API.
+
+```sh
+git tag -a v0.1.0-rc.1 -m "Life Suite v0.1.0-rc.1"
+git push github v0.1.0-rc.1
+```
+
+`release.yml` then runs, each job after `ci.yml` passed:
+
+| Job | Does |
+| --- | --- |
+| `version` | `scripts/release/version.sh <tag>`: the version for every other job (`VERSION`, the Android version code) |
+| `cli-server` | GoReleaser (`.goreleaser.yaml`): `life` and `lifed` archives for linux, darwin, windows × amd64, arm64; the `lifed` `.deb` and `.rpm` (`deploy/packaging/`); the multi-arch image to ghcr.io; a draft GitHub release with the changelog |
+| `desktop` | On ubuntu-24.04, ubuntu-24.04-arm, macos-latest and windows-latest: `scripts/release/desktop.sh`, which writes the version into the packaging files (`stamp.sh`) and runs the Wails package tasks |
+| `android` | `wails3 task phone:release`, signed with the key from the repository secrets; prints the certificate's SHA-256 |
+| `publish` | Adds `install.sh` and `install.ps1` (with the tag as their default version), writes `SHA256SUMS`, records build provenance for every file and the image, uploads everything and publishes the draft |
+| `smoke` | On Linux (amd64, arm64), macOS and Windows: installs `life` and `lifed` (and the desktop app on macOS) with the published scripts and checks their version |
+
+A tag with a suffix (`-rc.1`, `-beta.2`) makes a pre-release: `releases/latest`
+and the image's `latest` tag stay on the last real release. If a job fails, the
+draft stays unpublished: fix, delete the draft and the tag, tag again.
+
+Every file name is free of the version (`life_linux_amd64.tar.gz`), so
+`releases/latest/download/<name>` always works. The Android version code is
+10 × the commits on `HEAD`, + 2 for a release, + 1 for a pre-release, + 0 for an
+edge build: it grows along `master`, so every build installs over the ones
+before it. The checkout must have the full history (`fetch-depth: 0`).
+
+**Secrets** (Settings → Secrets and variables → Actions), for the APK. Use the
+key that signed the app on your devices, or Android refuses the update:
+
+```sh
+base64 -w0 path/to/release.keystore | gh secret set ANDROID_KEYSTORE_BASE64
+gh secret set ANDROID_KEYSTORE_PASSWORD
+gh secret set ANDROID_KEY_ALIAS
+gh secret set ANDROID_KEY_PASSWORD
+```
+
+A dry run without them signs the APK with a throwaway key; a release fails.
+The image goes to ghcr.io with the workflow's own token; after the first
+release, make the package public (the repository's Packages → lifed → Package
+settings) so `docker pull` works without logging in.
+
+**Try it locally.** `goreleaser release --snapshot --clean` (with the variables
+of `version.sh` exported) builds the `life` and `lifed` files and images into
+`dist/` without publishing; `scripts/release/desktop.sh <dir>` builds the
+desktop packages of the machine it runs on (it stamps the packaging files:
+`git checkout -- app/wails/build` afterwards). `scripts/install.sh` installs
+from a folder of such files with `LIFE_INSTALL_BASE=file:///path` (add a
+`SHA256SUMS`: `sha256sum -- * > SHA256SUMS`).
 
 ## Changing the spec
 
