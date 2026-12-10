@@ -1,5 +1,5 @@
 #!/bin/sh
-# lifed deb/rpm (decision 0049): stop the units when the package is removed,
+# lifed deb/rpm (decision 0050): stop the units when the package is removed,
 # not when it is upgraded. deb passes "remove"/"upgrade", rpm the number of
 # versions left (0 = removal).
 set -e

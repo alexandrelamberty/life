@@ -372,7 +372,7 @@ the script finds the same database.
 ## Installed files
 
 Where a release puts each part ([setup.md](setup.md#install-from-a-release),
-decision 0049). The configuration and data locations above do not depend on how
+decision 0050). The configuration and data locations above do not depend on how
 a part was installed.
 
 | Part | Installed by | Files |

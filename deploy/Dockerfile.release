@@ -1,5 +1,5 @@
 # Container image for lifed, built by GoReleaser from the release binaries
-# (.goreleaser.yaml, decision 0049): ghcr.io/alexandrelamberty/lifed.
+# (.goreleaser.yaml, decision 0050): ghcr.io/alexandrelamberty/lifed.
 # Same image as deploy/Dockerfile, which builds from source for local use.
 # GoReleaser puts each binary at <os>/<arch>/lifed in the build context.
 

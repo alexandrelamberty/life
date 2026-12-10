@@ -1,5 +1,5 @@
 # GoReleaser: life and lifed for every target, lifed packages and image
-# (decision 0049). Run by .github/workflows/release.yml with the variables of
+# (decision 0050). Run by .github/workflows/release.yml with the variables of
 # scripts/release/version.sh in the environment. The desktop and Android apps
 # are built by other jobs of the same workflow and added to the same release.
 #

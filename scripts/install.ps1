@@ -1,4 +1,4 @@
-# Life Suite installer for Windows (decision 0049, docs/setup.md "Install").
+# Life Suite installer for Windows (decision 0050, docs/setup.md "Install").
 #
 #   irm https://github.com/alexandrelamberty/life/releases/latest/download/install.ps1 | iex
 #

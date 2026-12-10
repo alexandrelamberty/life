@@ -1,4 +1,4 @@
-# lifed with Docker Compose (decision 0049, docs/setup.md "Server (lifed)").
+# lifed with Docker Compose (decision 0050, docs/setup.md "Server (lifed)").
 #
 #   mkdir lifed && cd lifed
 #   curl -fsSLO https://raw.githubusercontent.com/alexandrelamberty/life/master/deploy/compose.yaml

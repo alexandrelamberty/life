@@ -18,7 +18,7 @@ android {
         targetSdk 35
         // Set by the release build (scripts/release/version.sh): the name is
         // the tag without its "v", the code grows with every release
-        // (decision 0049). Local builds stay 1 / "dev".
+        // (decision 0050). Local builds stay 1 / "dev".
         versionCode((System.getenv("LIFE_VERSION_CODE") ?: "1") as Integer)
         versionName(System.getenv("LIFE_VERSION_NAME") ?: "dev")
 

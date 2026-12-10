@@ -1,4 +1,4 @@
-# 0049 — Releases on GitHub, install scripts
+# 0050 — Releases on GitHub, install scripts
 
 2026-12-10 · Between M5/M6 checks and the suite's multi-device test · Spec section 3
 

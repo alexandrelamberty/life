@@ -9,7 +9,7 @@ devices through `lifed`, which also serves CalDAV and CardDAV). Sections marked
 
 Each [GitHub release](https://github.com/alexandrelamberty/life/releases)
 has every part of the suite, built by `.github/workflows/release.yml`
-(decision 0049). No release is published yet: until the first one
+(decision 0050). No release is published yet: until the first one
 (`v0.1.0-rc.1`), build from source (*Build* below).
 
 | Part | Linux (amd64, arm64) | macOS | Windows |

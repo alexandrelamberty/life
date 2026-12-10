@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds and packages life-desktop for the machine it runs on, into <outdir>,
-# with the release file names (decision 0049). Wails needs cgo and the
+# with the release file names (decision 0050). Wails needs cgo and the
 # platform's webview, so release.yml runs it on one runner per platform:
 #
 #   linux   life-desktop_linux_<arch>.deb, .rpm, .tar.gz

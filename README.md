@@ -115,7 +115,7 @@ What works today:
   when the network comes back, and about every 15 minutes while closed (a
   WorkManager job); the token is kept in the Android Keystore.
 
-- Releases (decision 0049): a version tag builds every part on GitHub Actions
+- Releases (decision 0050): a version tag builds every part on GitHub Actions
   into one GitHub release with `install.sh` and `install.ps1`, `SHA256SUMS`
   and build provenance; `lifed` also as `.deb`, `.rpm` and the image
   `ghcr.io/alexandrelamberty/lifed`. Every push to `master` updates an `edge`

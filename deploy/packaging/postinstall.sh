@@ -1,5 +1,5 @@
 #!/bin/sh
-# lifed deb/rpm (decision 0049): folders and units. The service is not
+# lifed deb/rpm (decision 0050): folders and units. The service is not
 # started: it needs a TLS setup first (docs/setup.md, "Server (lifed)").
 set -e
 install -d -m 0750 -o lifed -g lifed /var/lib/lifed /var/backups/lifed

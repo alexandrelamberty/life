@@ -1,5 +1,5 @@
 # Linux packages of life-desktop (deb, rpm), built by `wails3 task linux:create:deb|rpm`.
-# The release build writes the version (scripts/release/stamp.sh, decision 0049).
+# The release build writes the version (scripts/release/stamp.sh, decision 0050).
 
 name: "life-desktop"
 arch: ${GOARCH}

@@ -1,5 +1,5 @@
 # Edge builds: every push to master builds the whole suite and replaces the
-# "edge" pre-release and the lifed:edge image (decision 0049). For trying a
+# "edge" pre-release and the lifed:edge image (decision 0050). For trying a
 # change on every device before a release:
 #   curl -fsSL https://github.com/alexandrelamberty/life/releases/download/edge/install.sh | sh
 name: edge

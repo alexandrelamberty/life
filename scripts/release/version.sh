@@ -1,6 +1,6 @@
 #!/bin/sh
 # Prints the version variables of a release build, one KEY=VALUE per line
-# (append them to $GITHUB_ENV). Decision 0049.
+# (append them to $GITHUB_ENV). Decision 0050.
 #
 #   scripts/release/version.sh v0.1.0        a release
 #   scripts/release/version.sh v0.1.0-rc.1   a pre-release

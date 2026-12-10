@@ -1,5 +1,5 @@
 #!/bin/sh
-# Life Suite installer for Linux and macOS (decision 0049, docs/setup.md "Install").
+# Life Suite installer for Linux and macOS (decision 0050, docs/setup.md "Install").
 #
 #   curl -fsSL https://github.com/alexandrelamberty/life/releases/latest/download/install.sh | sh
 #   curl -fsSL …/install.sh | sh -s -- desktop

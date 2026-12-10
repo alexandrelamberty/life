@@ -1,7 +1,7 @@
 #!/bin/sh
 # shellcheck disable=SC2016 # the $ENV{…} below are perl, not shell
 # Writes the release version into the desktop app's packaging files, before
-# a release build (decision 0049). Run it in CI only: the committed files keep
+# a release build (decision 0050). Run it in CI only: the committed files keep
 # 0.0.0 so a local build never looks like a release.
 #
 #   eval "$(scripts/release/version.sh v0.1.0)"; scripts/release/stamp.sh

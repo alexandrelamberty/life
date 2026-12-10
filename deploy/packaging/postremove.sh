@@ -1,5 +1,5 @@
 #!/bin/sh
-# lifed deb/rpm (decision 0049). The data in /var/lib/lifed, the backups and
+# lifed deb/rpm (decision 0050). The data in /var/lib/lifed, the backups and
 # /etc/lifed stay: remove them by hand when you no longer need them.
 set -e
 if [ -d /run/systemd/system ]; then

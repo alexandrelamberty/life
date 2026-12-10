@@ -133,7 +133,7 @@ scripts/         dav-smoke.sh: DAV checks against a running server (docs/dav-com
 deploy/          systemd units, Dockerfile (from source), Dockerfile.release (GoReleaser),
                  compose.yaml, litestream.yml, nightly lifed-backup.sh, packaging/
                  (scripts of the lifed deb and rpm)
-.goreleaser.yaml life and lifed archives, lifed deb/rpm and image (decision 0049)
+.goreleaser.yaml life and lifed archives, lifed deb/rpm and image (decision 0050)
 docs/            spec, decisions, these docs
 ```
 
@@ -344,7 +344,7 @@ pinned by commit (the tag is in a comment); Dependabot moves the pins.
 ## Releases
 
 Releases are built on GitHub, which has the macOS, Windows and arm64 runners the
-desktop app needs ([decision 0049](decisions/0049-releases.md)). One version
+desktop app needs ([decision 0050](decisions/0050-releases.md)). One version
 covers the whole suite: server and clients speak one sync API.
 
 ```sh

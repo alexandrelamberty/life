@@ -1,5 +1,5 @@
 # Release: a vX.Y.Z tag builds every part of the suite into one GitHub release
-# (decision 0049, docs/development.md "Releases").
+# (decision 0050, docs/development.md "Releases").
 #
 #   git tag -a v0.1.0 -m "Life Suite v0.1.0" && git push github v0.1.0
 #

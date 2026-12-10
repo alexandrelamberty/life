@@ -1,4 +1,4 @@
-# Keeps the pinned actions and the dependencies current (decision 0049).
+# Keeps the pinned actions and the dependencies current (decision 0050).
 version: 2
 updates:
   - package-ecosystem: github-actions

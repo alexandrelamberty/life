@@ -2,7 +2,7 @@
 # The main CI is Forgejo (.forgejo/workflows/ci.yml), which only has
 # linux/amd64 runners; this workflow covers the other platforms when the
 # repository is pushed or mirrored to GitHub. See docs/decisions/0006-ci.md.
-# release.yml calls it before building a release (decision 0049).
+# release.yml calls it before building a release (decision 0050).
 name: ci
 
 on:
