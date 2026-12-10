@@ -388,14 +388,15 @@ func Dialog(xid uint32) error {
 		le32(uint32(dialog))).Check()
 }
 
-// Move asks the window manager to put the window xid at (x, y), on a
-// connection of its own.
-func Move(xid uint32, x, y int) error {
+// Place asks the window manager to put the window xid at (x, y) with the
+// size w×h, on a connection of its own.
+func Place(xid uint32, x, y, w, h int) error {
 	conn, err := xgb.NewConn()
 	if err != nil {
 		return err
 	}
 	defer conn.Close()
-	return xproto.ConfigureWindowChecked(conn, xproto.Window(xid), xproto.ConfigWindowX|xproto.ConfigWindowY,
-		[]uint32{uint32(int32(x)), uint32(int32(y))}).Check()
+	mask := uint16(xproto.ConfigWindowX | xproto.ConfigWindowY | xproto.ConfigWindowWidth | xproto.ConfigWindowHeight)
+	return xproto.ConfigureWindowChecked(conn, xproto.Window(xid), mask,
+		[]uint32{uint32(int32(x)), uint32(int32(y)), uint32(w), uint32(h)}).Check()
 }

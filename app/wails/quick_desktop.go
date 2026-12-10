@@ -112,13 +112,14 @@ func (s *shell) showQuick(key, route, title string) {
 	// GTK gives a hidden window a new X window each time it shows: mark it
 	// again (a dialog, which i3 floats) and place it.
 	xid := floatWindow(w)
+	w.SetSize(sp.width, sp.height)
 	x, y, ok := s.centre(sp.width, sp.height)
 	if ok {
 		w.SetPosition(x, y)
 	}
 	w.Show()
 	if ok {
-		moveWindow(xid, x, y)
+		placeWindow(xid, x, y, sp.width, sp.height)
 	}
 	w.Focus()
 }

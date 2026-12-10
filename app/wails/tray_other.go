@@ -14,4 +14,4 @@ func focusPoint() (x, y int, ok bool) { return 0, 0, false }
 
 func floatWindow(*application.WebviewWindow) uint32 { return 0 }
 
-func moveWindow(uint32, int, int) {}
+func placeWindow(uint32, int, int, int, int) {}

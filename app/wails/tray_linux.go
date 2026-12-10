@@ -117,7 +117,7 @@ func focusPoint() (x, y int, ok bool) { return xtray.FocusPoint() }
 // floatWindow makes a small window float under a tiling window manager
 // (decision 0047): realized but not yet shown, it is marked a dialog. Call
 // it on a hidden window, then show it. It returns the window's X11 id (0
-// on another display), for moveWindow.
+// on another display), for placeWindow.
 func floatWindow(w *application.WebviewWindow) uint32 {
 	xid := xWindowID(w)
 	if xid != 0 {
@@ -128,12 +128,13 @@ func floatWindow(w *application.WebviewWindow) uint32 {
 	return xid
 }
 
-// moveWindow asks the window manager to put the X11 window xid at (x, y):
-// GTK4 cannot move a window itself.
-func moveWindow(xid uint32, x, y int) {
+// placeWindow asks the window manager to put the X11 window xid at (x, y)
+// with the size w×h: GTK4 cannot move a window itself, and a hidden window
+// shown again does not keep its size.
+func placeWindow(xid uint32, x, y, w, h int) {
 	if xid != 0 {
-		if err := xtray.Move(xid, x, y); err != nil {
-			log.Printf("window move: %v", err)
+		if err := xtray.Place(xid, x, y, w, h); err != nil {
+			log.Printf("window place: %v", err)
 		}
 	}
 }
