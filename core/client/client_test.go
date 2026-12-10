@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"life/core/collections"
@@ -24,8 +25,9 @@ var ctx = context.Background()
 func open(t *testing.T, dir string) *Client {
 	t.Helper()
 	env := map[string]string{"HOME": dir, "XDG_CONFIG_HOME": filepath.Join(dir, "config"),
-		"XDG_DATA_HOME": filepath.Join(dir, "data"), "XDG_STATE_HOME": filepath.Join(dir, "state")}
-	cfg, err := config.Load(config.Options{Getenv: func(k string) string { return env[k] }, GOOS: "linux"})
+		"XDG_DATA_HOME": filepath.Join(dir, "data"), "XDG_STATE_HOME": filepath.Join(dir, "state"),
+		"APPDATA": dir, "LOCALAPPDATA": dir}
+	cfg, err := config.Load(config.Options{Getenv: func(k string) string { return env[k] }, GOOS: runtime.GOOS})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -267,7 +269,7 @@ func TestOpenZone(t *testing.T) {
 func TestSetZone(t *testing.T) {
 	dir := t.TempDir()
 	env := map[string]string{"HOME": dir}
-	cfg, err := config.Load(config.Options{Getenv: func(k string) string { return env[k] }, GOOS: "linux", Root: dir})
+	cfg, err := config.Load(config.Options{Getenv: func(k string) string { return env[k] }, GOOS: runtime.GOOS, Root: dir})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -309,7 +311,7 @@ func TestReconfigure(t *testing.T) {
 	env := map[string]string{"HOME": dir}
 	load := func() *config.Loaded {
 		t.Helper()
-		cfg, err := config.Load(config.Options{Getenv: func(k string) string { return env[k] }, GOOS: "linux", Root: dir})
+		cfg, err := config.Load(config.Options{Getenv: func(k string) string { return env[k] }, GOOS: runtime.GOOS, Root: dir})
 		if err != nil {
 			t.Fatal(err)
 		}

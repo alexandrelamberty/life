@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -37,7 +38,7 @@ func (c *clock) now() model.Timestamp {
 func openClient(t *testing.T) *client.Client {
 	t.Helper()
 	dir := t.TempDir()
-	cfg, err := config.Load(config.Options{Getenv: func(string) string { return "" }, GOOS: "linux", Root: dir})
+	cfg, err := config.Load(config.Options{Getenv: func(string) string { return "" }, GOOS: runtime.GOOS, Root: dir})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -257,7 +257,11 @@ To inspect a database, use any SQLite shell, for example
   `:memory:` is rejected.
 - Code that depends on the platform takes `GOOS` and an environment function as
   parameters, so every platform can be tested on any host (see
-  `core/config/paths.go`).
+  `core/config/paths.go`). A test that loads config over real `t.TempDir()`
+  folders passes `runtime.GOOS`, not a fixed `"linux"`, and sets
+  `APPDATA`/`LOCALAPPDATA` next to the XDG variables: a fixed GOOS refuses
+  the `C:\` folders on Windows. Checks of Unix file modes or symlinks are
+  skipped on Windows. GitHub's `ci` runs the tests on Windows and macOS.
 - Commands are tested in-process. `cmd/life` tests build an `env` with their own
   stdin, stdout, stderr and environment (a temporary `HOME` and XDG directories),
   see `newCLI` in `cmd/life/main_test.go`. `cmd/lifed` uses `run(...)`.

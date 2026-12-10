@@ -3,6 +3,7 @@ package dav
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -33,6 +34,10 @@ func TestLocalZone(t *testing.T) {
 		{"none", "", "", missing, missing, ""},
 		{"UTC", "UTC", "", missing, missing, "UTC"},
 	} {
+		// /etc/localtime is a Unix file: on Windows the link resolves with backslashes.
+		if tc.name == "symlink" && runtime.GOOS == "windows" {
+			continue
+		}
 		if got := localZone(tc.configured, tc.env, tc.localtime, tc.timezone); got != tc.want {
 			t.Errorf("%s: %q, want %q", tc.name, got, tc.want)
 		}

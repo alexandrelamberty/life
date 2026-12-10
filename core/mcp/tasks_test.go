@@ -1,6 +1,7 @@
 package mcp
 
 import (
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -16,7 +17,7 @@ import (
 // starts on Tuesday 2026-12-01 09:00 UTC (10:00 in Brussels).
 func openDavClient(t *testing.T) *client.Client {
 	t.Helper()
-	cfg, err := config.Load(config.Options{Getenv: func(string) string { return "" }, GOOS: "linux", Root: t.TempDir()})
+	cfg, err := config.Load(config.Options{Getenv: func(string) string { return "" }, GOOS: runtime.GOOS, Root: t.TempDir()})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	gosync "sync"
 	"testing"
 	"time"
@@ -66,11 +67,12 @@ func newEnv(t *testing.T) *env {
 	t.Helper()
 	dir := t.TempDir()
 	return &env{dir: dir, vars: map[string]string{"HOME": dir, "XDG_CONFIG_HOME": filepath.Join(dir, "config"),
-		"XDG_DATA_HOME": filepath.Join(dir, "data"), "XDG_STATE_HOME": filepath.Join(dir, "state"), "TZ": "Europe/Brussels"}}
+		"XDG_DATA_HOME": filepath.Join(dir, "data"), "XDG_STATE_HOME": filepath.Join(dir, "state"), "TZ": "Europe/Brussels",
+		"APPDATA": dir, "LOCALAPPDATA": dir}}
 }
 
 func (e *env) options() config.Options {
-	return config.Options{Getenv: func(k string) string { return e.vars[k] }, GOOS: "linux"}
+	return config.Options{Getenv: func(k string) string { return e.vars[k] }, GOOS: runtime.GOOS}
 }
 
 // writeConfig writes config.toml.

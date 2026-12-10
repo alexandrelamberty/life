@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -205,7 +206,7 @@ func TestSetKeys(t *testing.T) {
 	if !strings.HasPrefix(string(b), "# Life Suite client configuration") || !strings.Contains(string(b), `week_start  = "sunday"`) {
 		t.Errorf("new file:\n%s", b)
 	}
-	if st, _ := os.Stat(path); st.Mode().Perm() != 0o600 {
+	if st, _ := os.Stat(path); runtime.GOOS != "windows" && st.Mode().Perm() != 0o600 { // Windows has no Unix modes
 		t.Errorf("mode %v", st.Mode().Perm())
 	}
 

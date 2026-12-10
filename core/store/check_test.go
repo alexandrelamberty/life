@@ -3,6 +3,7 @@ package store
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -92,7 +93,7 @@ func TestBackupAndNewEpoch(t *testing.T) {
 	if err := db.BackupTo(ctx, path); err == nil {
 		t.Error("backup overwrote a file")
 	}
-	if fi, err := os.Stat(path); err != nil || fi.Mode().Perm() != 0o600 {
+	if fi, err := os.Stat(path); err != nil || (runtime.GOOS != "windows" && fi.Mode().Perm() != 0o600) { // Windows has no Unix modes
 		t.Errorf("backup file: %v %v", fi, err)
 	}
 	copyDB := mustOpen(t, path, RoleServer)

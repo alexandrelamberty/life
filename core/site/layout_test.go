@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -396,6 +397,9 @@ func TestHugoDomainsBuild(t *testing.T) {
 // TestHugoPath: hugo runs with its own folder first on PATH, so Dart Sass
 // installed next to it is found by an app whose PATH lacks that folder.
 func TestHugoPath(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the fake hugo is a shell script")
+	}
 	if _, err := exec.LookPath("sh"); err != nil {
 		t.Skip("no sh")
 	}
