@@ -422,4 +422,15 @@ Work happens one milestone at a time (spec section 17). For each one:
    files, order and tests.
 2. Build it.
 3. It is finished when its "Done when" criteria pass.
-4. Then update "Current milestone" in `CLAUDE.md` and the status table in `README.md`.
+4. Then update "Current milestone" in `CLAUDE.md` and the status table below.
+
+| Milestone | Content | State |
+| --- | --- | --- |
+| M0 Foundations | Data model, SQLite store and migrations, config loading, CI | **done** |
+| M1 CLI with local items | Item commands, editor flow, search, links, export/import | **built**; in daily use until the two-week check |
+| M2 Server and item sync | `lifed` sync API, pairing, merging; mobile spike | **done** (mobile spike: go for Wails on Android, [decision 0019](decisions/0019-mobile-spike.md)) |
+| M3 DAV in the server | CalDAV/CardDAV, Radicale importer | **done** (real data imported with no rejects; DAVx⁵ and Thunderbird pass, [decision 0024](decisions/0024-dav-client-matrix.md)) |
+| M4 CLI for calendar, tasks, journal, contacts; cut-over | DAV in `/api/sync`, `life cal/task/journal/contact`, `lifed check/backup/restore/export`, `deploy/` | **built**; cut-over and four-week check pending ([docs/cutover.md](cutover.md)) |
+| M5 Desktop app | `core/client`, `core/render`, `app/services`, `life-desktop` (Wails v3, Svelte 5) | **built**; in daily use until the check (CLI and desktop on one database), see [docs/desktop-checklist.md](desktop-checklist.md) |
+| M6 Android app | `life-android` (same frontend and services), sync that follows the phone's lifecycle | **built**; the week offline on the phone is next, see [docs/android-checklist.md](android-checklist.md) ([decision 0034](decisions/0034-android-app.md)) |
+

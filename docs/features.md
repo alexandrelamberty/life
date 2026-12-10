@@ -1,0 +1,129 @@
+# Features
+
+What Life Suite does today, part by part. Planned features are in the
+[specification](SPEC.md); how to use each one is in [setup.md](setup.md).
+
+## Items: notes, memos, ideas, projects, articles
+
+- `life` manages memos, notes, ideas, projects and articles in a local SQLite
+  database: create, list, show, edit in `$EDITOR`, change fields with `set`,
+  archive, delete, convert between types, promote an idea to a project.
+- Editing is crash-safe: `life recover` finishes edits left behind.
+- Full-text search with filters, tags, links and backlinks.
+- Notes have a `category` (`Software / Go`): `life note list --category`,
+  `life note categories`.
+- Attachments: `life <type> attach` adds files (up to 50 MB) to an item,
+  `life attachment get|open|rm` uses them. Files sync through the server and are
+  downloaded when first needed (or all of them, with `sync.attachments = "all"`);
+  exports include them; `lifed check --blobs` verifies them.
+- `life export` writes everything as Markdown files (optionally committed to git);
+  `life import` reads them back without overwriting anything.
+- `life import --markdown <dir>` brings a folder of Markdown files in as notes:
+  frontmatter fields, a category from the folders, attachments and links between
+  them; the desktop app does it from Settings → Import.
+- `life doctor`, `life config`, shell completion, `--json` output.
+
+## Calendars, tasks, journal and contacts
+
+- `life cal agenda|add|show|edit|rm` (recurrences expanded, offline),
+  `life task add|list|done|…`, `life project tasks`, `life journal today|new|list|…`
+  and `life contact list|find|new|…`. Dates like `fri 2pm` or `+3d`; edits in
+  `$EDITOR` change only the properties you touched.
+- Calendars, task lists, journals and address books sync to `life` too, and
+  merge property by property with what phones write over CalDAV/CardDAV.
+- `life collections default` keeps this device's default collections in the
+  database; with several that fit and none the default, `life` lists them.
+- Search, links, `life collections`, export and import cover events, tasks,
+  journal entries and contacts.
+
+## Server and sync
+
+- `lifed serve` runs the sync server over HTTPS; `lifed pair` and
+  `lifed devices list|revoke` manage devices; `lifed migrate` creates or
+  upgrades the database.
+- `life login` pairs a device (token in the OS keyring); every change syncs right
+  after, offline changes wait in the outbox, and `life sync` syncs on demand.
+  `life sync retry` sends changes the server rejected again, after a server update.
+- Merging never loses data: different fields and different lines merge; the
+  same field changed twice keeps the first and records the other
+  (`life conflicts`); clashing lines go to a conflict copy; an edit beats a
+  delete. Editing an item that a sync changed meanwhile merges too.
+- `lifed serve` also serves CalDAV and CardDAV under `/dav/` (calendars, task
+  lists, journals, address books; time-range queries with recurrence;
+  sync-collection). Objects are stored byte for byte.
+  `lifed devices add-dav <name>` creates an app password for a DAV client.
+  DAVx⁵ and Thunderbird are tested.
+- `lifed import radicale` imports a Radicale user's calendars and address
+  books; it can be run again, and reports every reject with its reason.
+- `lifed collections`, `lifed check` (integrity), `lifed backup` and
+  `lifed restore` (new epoch; clients resend what the backup lacks),
+  `lifed export --git`; a systemd unit, Dockerfile, Compose file, Litestream
+  config and a nightly backup timer in `deploy/`.
+
+## Desktop app (`life-desktop`)
+
+- Shows and edits the same database as `life`: today, items with properties and
+  backlinks, an editor with live preview and `[[` completion, tasks, a
+  day/week/month calendar, journal, contacts, a Ctrl+K palette (commands and
+  search), conflicts, pairing and background sync.
+- A tray icon (also in XEmbed trays: polybar, i3bar, tint2), a quick-capture
+  window (`life-desktop --capture`), a quick list of one item type with a quick
+  viewer (`life-desktop --list memo`, `--view <id>`), and the palette in a
+  window of its own (`life-desktop --palette`).
+- Paste or drop files into the editor to attach them; images show in the text,
+  and `{{< attachment <id> >}}` shortcodes play audio and video and show PDFs,
+  CSV/XLSX sheets, text files and STL 3D models.
+- Code blocks marked ` ```bash run ` get a Run button, with the output below,
+  once turned on.
+- Settings → Configuration changes every `config.toml` setting, keeping the
+  file's comments. A Collections page manages notebooks, calendars and address
+  books and the defaults; with no default the app asks which collection to use.
+- Tasks is a board with a column per task list (chosen in Settings → Tasks);
+  drag a task to another column to move it.
+- Linux is the platform it is used and tested on; there is a Windows build, and
+  on macOS it builds from source.
+
+## Android app (`life-android`)
+
+- Runs on an Android phone or tablet with a touch layout (tabs, sheets, a plain
+  editor with a toolbar, a two-week agenda, swipe to complete) and its own
+  database.
+- Pairs with `lifed` and syncs on start, on return to the app, after changes,
+  when the network comes back, and about every 15 minutes while closed (a
+  WorkManager job); the token is kept in the Android Keystore.
+
+## Website
+
+- `life <type> publish <ref>` (or the globe button in the app) marks items for a
+  website; `life site init|theme|build|serve` makes a Hugo site of them, one
+  section per type (or per notebook), with a theme from git, an archive or a
+  folder (Hugo required), page sections you write yourself, a generated menu,
+  the site's name, slogan and license kept in `site.toml`
+  (`init --title --description --license`), and optionally a Hugo site per
+  section for (sub)domains (`init --domains`).
+- The desktop app does the same from Settings → Website, with a preview in the
+  browser.
+
+## AI assistants (MCP)
+
+- `life mcp` serves MCP tools on stdio for an AI assistant (Claude Code:
+  `claude mcp add life -- life mcp`), on the local database, offline.
+  `[mcp]` in `config.toml` picks the toolsets and read-only mode, and
+  `life mcp tools` lists them.
+- Toolsets for notes, articles, memos, ideas and projects list, search, read,
+  create, change and archive them (mark an article read, promote an idea).
+- Tasks, calendar, journal and contacts are listed (open or overdue tasks, the
+  agenda, entries by day, contacts by name or phone), read, created and changed
+  field by field, keeping the rest of the iCalendar or vCard as it was (complete
+  a task, add to the day's journal entry).
+- An update is refused when the item changed since the assistant read it. There
+  is no delete tool.
+
+## Releases
+
+- A version tag builds every part on GitHub Actions into one GitHub release with
+  `install.sh` and `install.ps1`, `SHA256SUMS` and build provenance; `lifed` also
+  as `.deb`, `.rpm` and the image `ghcr.io/alexandrelamberty/lifed`
+  ([decision 0050](decisions/0050-releases.md)).
+- Every push to `master` updates the `edge` pre-release and the `lifed:edge`
+  image. No version is released yet: the first is `v0.1.0-rc.1`.

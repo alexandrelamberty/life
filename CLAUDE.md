@@ -32,7 +32,7 @@ M3 and M2 are done. M1 is built and in its two-week daily-use check.
 
 - One milestone per session. Start with a plan (files, order, tests) and wait for approval before writing code.
 - A milestone is finished when its "Done when" criteria in section 17 pass. Then update "Current milestone" above
-  and the status table in `README.md`.
+  and the status table in `docs/development.md` (Milestones).
 - If an implementation choice changes the spec, update `docs/SPEC.md` in the same change and add a note in
   `docs/decisions/`. The repository copy of the spec is the master from now on.
 
@@ -43,11 +43,11 @@ as the code; a task is not done while they are stale. Mark planned features *lat
 
 | When you change… | Update |
 | --- | --- |
-| A command, flag, exit code or its output | `docs/setup.md` (usage) and the "What works today" list in `README.md` |
+| A command, flag, exit code or its output | `docs/setup.md` (usage) and `docs/features.md` |
 | A key, default, rule or env var in `config.toml` / `lifed.toml`, or a file location | `docs/configuration.md` |
-| Build steps, install steps, requirements, Go version | `README.md` quick start and `docs/setup.md` |
+| Build steps, install steps, requirements, Go version | `README.md` (Install, Up and running) and `docs/setup.md` |
 | Repository layout, rules, test conventions, migrations, CI, Taskfile | `docs/development.md` |
-| Milestone status | `README.md` status table |
+| Milestone status | `docs/development.md` status table (Milestones) |
 
 Check examples against the real binaries (build and run them) before saying the docs are up to date.
 
