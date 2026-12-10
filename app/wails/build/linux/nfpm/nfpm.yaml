@@ -15,11 +15,17 @@ release: "1"
 
 contents:
   - src: "./bin/life-desktop"
-    dst: "/usr/local/bin/life-desktop"
+    dst: "/usr/bin/life-desktop"
+    file_info:
+      mode: 0755
   - src: "./build/appicon.png"
     dst: "/usr/share/icons/hicolor/128x128/apps/life-desktop.png"
+    file_info:
+      mode: 0644
   - src: "./build/linux/life-desktop.desktop"
     dst: "/usr/share/applications/life-desktop.desktop"
+    file_info:
+      mode: 0644
 
 # Default dependencies for the GTK4 + WebKitGTK 6.0 stack (Ubuntu 24.04+ / Debian 13+)
 depends:
