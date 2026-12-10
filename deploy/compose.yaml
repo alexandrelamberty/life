@@ -1,0 +1,26 @@
+# lifed with Docker Compose (decision 0049, docs/setup.md "Install the server").
+#
+#   mkdir lifed && cd lifed
+#   curl -fsSLO https://raw.githubusercontent.com/alexandrelamberty/life/master/deploy/compose.yaml
+#   mkdir tls && cp /path/to/lifed.crt /path/to/lifed.key tls/   # readable by uid 65532
+#   docker compose up -d
+#   docker compose exec lifed lifed pair
+#
+# lifed serves TLS itself from ./tls (a container address is not loopback, so
+# tls.mode = "off" is refused). Behind a reverse proxy on the same host, see
+# docs/setup.md, "Behind a proxy". Pin a version instead of latest to choose
+# when you upgrade: ghcr.io/alexandrelamberty/lifed:0.1.0.
+services:
+  lifed:
+    image: ghcr.io/alexandrelamberty/lifed:latest
+    restart: unless-stopped
+    ports:
+      - "8443:8443"
+    volumes:
+      - lifed-data:/var/lib/lifed
+      - ./tls:/etc/lifed:ro
+    # environment:
+    #   LIFED_LOG_LEVEL: debug
+
+volumes:
+  lifed-data:
