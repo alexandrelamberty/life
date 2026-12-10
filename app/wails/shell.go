@@ -22,6 +22,7 @@ type shell struct {
 	capture *application.WebviewWindow // desktop only
 	list    *application.WebviewWindow // the quick list (decision 0047)
 	viewer  *application.WebviewWindow // the quick viewer
+	palette *application.WebviewWindow // the command palette window (decision 0048)
 	menu    *application.WebviewWindow // the XEmbed tray's menu (tray_linux.go)
 }
 
@@ -43,12 +44,19 @@ func (s *shell) CloseCapture() { s.closeCapture() }
 // on Android: ErrNotOnPlatform.
 func (s *shell) OpenViewer(id string) error { return s.openViewer(id) }
 
-// CloseQuick closes a quick window: "list" or "viewer". Closing the viewer
-// gives the focus back to the quick list when it is open.
+// Quick opens a small window: "capture" (arg: memo, task, idea, note or ""),
+// "list" (arg: an item type),
+// "viewer" (arg: an item id) or "palette" (decision 0048: the palette's
+// commands). Not on Android: ErrNotOnPlatform.
+func (s *shell) Quick(window, arg string) error { return s.quick(window, arg) }
+
+// CloseQuick closes a quick window: "list", "viewer" or "palette". Closing
+// the viewer gives the focus back to the quick list when it is open.
 func (s *shell) CloseQuick(name string) { s.closeQuick(name) }
 
 // TrayMenu runs an entry of the tray menu window and hides the window:
-// capture, memos, notes, open, sync or quit (decisions 0046, 0047). Not on Android:
+// palette, capture, memos, notes, open, sync or quit (decisions 0046 to
+// 0048). Not on Android:
 // ErrNotOnPlatform.
 func (s *shell) TrayMenu(action string) error { return s.trayMenu(action) }
 

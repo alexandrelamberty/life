@@ -64,8 +64,8 @@ export function CloseCapture(): $CancellablePromise<void> {
 }
 
 /**
- * CloseQuick closes a quick window: "list" or "viewer". Closing the viewer
- * gives the focus back to the quick list when it is open.
+ * CloseQuick closes a quick window: "list", "viewer" or "palette". Closing
+ * the viewer gives the focus back to the quick list when it is open.
  */
 export function CloseQuick(name: string): $CancellablePromise<void> {
     return $Call.ByID(1480651069, name);
@@ -95,6 +95,16 @@ export function OpenViewer(id: string): $CancellablePromise<void> {
 }
 
 /**
+ * Quick opens a small window: "capture" (arg: memo, task, idea, note or ""),
+ * "list" (arg: an item type),
+ * "viewer" (arg: an item id) or "palette" (decision 0048: the palette's
+ * commands). Not on Android: ErrNotOnPlatform.
+ */
+export function Quick(window: string, arg: string): $CancellablePromise<void> {
+    return $Call.ByID(3396531665, window, arg);
+}
+
+/**
  * SafeArea is the room the phone's status and navigation bars take over the
  * app, which Android 15 draws edge to edge; zero on the desktop.
  */
@@ -113,7 +123,8 @@ export function SaveAttachment(attID: string, filename: string): $CancellablePro
 
 /**
  * TrayMenu runs an entry of the tray menu window and hides the window:
- * capture, memos, notes, open, sync or quit (decisions 0046, 0047). Not on Android:
+ * palette, capture, memos, notes, open, sync or quit (decisions 0046 to
+ * 0048). Not on Android:
  * ErrNotOnPlatform.
  */
 export function TrayMenu(action: string): $CancellablePromise<void> {

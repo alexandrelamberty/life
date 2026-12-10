@@ -9,7 +9,15 @@
   import { Cancelled, app, withCollection } from '../lib/state.svelte'
 
   const kinds = ['memo', 'task', 'idea', 'note'] as const
-  let kind: (typeof kinds)[number] = $state('memo')
+  type Kind = (typeof kinds)[number]
+  // ?kind=task (the palette's New task): the kind it starts on.
+  const asKind = (k: string | undefined): Kind => (kinds as readonly string[]).includes(k ?? '') ? (k as Kind) : 'memo'
+  let start = $derived(asKind(app.route.query.kind))
+  let kind: Kind = $state('memo')
+  $effect(() => {
+    kind = start
+    input?.focus()
+  })
   let text = $state('')
   let tags = $state('')
   let error = $state('')
@@ -22,7 +30,7 @@
     text = ''
     tags = ''
     error = ''
-    kind = 'memo'
+    kind = start
   }
 
   async function save(): Promise<{ kind: string; id: string } | null> {

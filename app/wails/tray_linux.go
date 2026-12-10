@@ -60,8 +60,8 @@ func (s *shell) xembedTray() bool {
 	return true
 }
 
-// The menu window's size: six entries and a separator (TrayMenu.svelte).
-const trayMenuWidth, trayMenuHeight = 220, 244
+// The menu window's size: seven entries and a separator (TrayMenu.svelte).
+const trayMenuWidth, trayMenuHeight = 220, 280
 
 // toggleTrayMenu shows the menu window at (x, y), or hides it when it is
 // open. It is made once and hidden after use; losing the focus or Escape

@@ -8,7 +8,8 @@
 // bind it to a key in your desktop's shortcut settings (decision 0030).
 // `life-desktop --open <page>` opens a page, e.g. calendar, tasks or
 // item/<id>, the same way; `--list <type>` the quick list of a type and
-// `--view <id>` an item in the quick viewer (decision 0047).
+// `--view <id>` an item in the quick viewer (decision 0047), `--palette` the
+// command palette (decision 0048).
 package main
 
 import (
@@ -48,6 +49,7 @@ type launch struct {
 	capture bool
 	list    string // an item type: the quick list of it
 	view    string // an item id: the quick viewer on it
+	palette bool   // the quick command palette
 	open    string // a page: the frontend route without "#/"
 	db      string
 	version bool
@@ -59,6 +61,7 @@ func parseLaunch(args []string) (launch, error) {
 	fs.BoolVar(&l.capture, "capture", false, "open the quick-capture window")
 	fs.StringVar(&l.list, "list", "", "open the quick list of a type: memo, note, project, idea, article")
 	fs.StringVar(&l.view, "view", "", "open an item in the quick viewer, by its id")
+	fs.BoolVar(&l.palette, "palette", false, "open the command palette window: commands and search")
 	fs.StringVar(&l.open, "open", "", "open a page: today, tasks, calendar, journal, contacts, item/<id>…")
 	fs.StringVar(&l.db, "db", "", "database path (default: as for life)")
 	fs.BoolVar(&l.version, "version", false, "print the version")
@@ -75,7 +78,7 @@ func parseLaunch(args []string) (launch, error) {
 
 // quick is whether the launch opens a small window only (capture, quick
 // list or viewer): the main window then starts hidden.
-func (l launch) quick() bool { return l.capture || l.list != "" || l.view != "" }
+func (l launch) quick() bool { return l.capture || l.list != "" || l.view != "" || l.palette }
 
 // showQuick opens the small windows the launch asks for.
 func (l launch) showQuick(ui *shell) {
@@ -87,6 +90,9 @@ func (l launch) showQuick(ui *shell) {
 	}
 	if l.view != "" {
 		ui.showViewer(l.view)
+	}
+	if l.palette {
+		ui.showPalette()
 	}
 }
 

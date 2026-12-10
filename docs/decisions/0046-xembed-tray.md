@@ -41,9 +41,9 @@ error, not an exit).
 
 **The menu is a small window of the app.** Without GTK3 there is no native
 menu for an XEmbed icon, so a right click opens a frameless, always-on-top
-220×244 window at the pointer (below it with a bar at the top, above it with
+220×280 window at the pointer (below it with a bar at the top, above it with
 a bar at the bottom), the frontend route `#/tray-menu` (`TrayMenu.svelte`) in
-the app's theme: New memo…, Memos, Notes, Open Life, Sync now, Quit. It hides on Escape,
+the app's theme: Search…, New memo…, Memos, Notes, Open Life, Sync now, Quit. It hides on Escape,
 when it loses the focus and after an entry (`UIService.TrayMenu`). A left
 click opens Life, a middle click quick capture.
 

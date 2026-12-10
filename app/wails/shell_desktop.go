@@ -5,6 +5,7 @@ package main
 import (
 	_ "embed"
 	"fmt"
+	"net/url"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
@@ -18,10 +19,21 @@ func (s *shell) showMain() {
 }
 
 // showCapture opens the quick-capture window, or focuses it.
-func (s *shell) showCapture() {
+func (s *shell) showCapture() { s.showCaptureKind("") }
+
+// showCaptureKind opens quick capture set to a kind: memo, task, idea or
+// note ("" = as it is; a new window starts on memo).
+func (s *shell) showCaptureKind(kind string) {
+	route := "/#/capture"
+	if kind != "" {
+		route += "?kind=" + url.QueryEscape(kind)
+	}
 	s.mu.Lock()
 	if w := s.capture; w != nil {
 		s.mu.Unlock()
+		if kind != "" {
+			w.SetURL(route)
+		}
 		w.Show()
 		w.Focus()
 		return
@@ -33,7 +45,7 @@ func (s *shell) showCapture() {
 		Height:        260,
 		AlwaysOnTop:   true,
 		DisableResize: true,
-		URL:           "/#/capture",
+		URL:           route,
 		Hidden:        true,
 		// Centred on the screen the user works on; Wails would otherwise
 		// centre a new window on the first monitor.
@@ -159,6 +171,7 @@ func (s *shell) tray() {
 	t.SetIcon(trayIcon)
 	t.SetTooltip("Life")
 	m := application.NewMenu()
+	m.Add("Search…").OnClick(func(*application.Context) { s.showPalette() })
 	m.Add("New memo…").OnClick(func(*application.Context) { s.showCapture() })
 	m.Add("Memos").OnClick(func(*application.Context) { s.showList("memo") })
 	m.Add("Notes").OnClick(func(*application.Context) { s.showList("note") })
@@ -181,6 +194,8 @@ func (s *shell) trayMenu(action string) error {
 		menu.Hide()
 	}
 	switch action {
+	case "palette":
+		s.showPalette()
 	case "capture":
 		s.showCapture()
 	case "memos":

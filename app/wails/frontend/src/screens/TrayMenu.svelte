@@ -7,6 +7,7 @@
   import { UI, message } from '../lib/api'
 
   const entries = [
+    { label: 'Search…', action: 'palette' },
     { label: 'New memo…', action: 'capture' },
     { label: 'Memos', action: 'memos' },
     { label: 'Notes', action: 'notes' },

@@ -83,6 +83,15 @@ Note the date, the commit (`life-desktop --version`) and anything that fails.
 - [ ] Properties panel: change tags, notebook, pinned; each change shows at
       once and in `life note show`.
 - [ ] Ctrl+K search finds the note by a word of its body; Enter opens it.
+- [ ] Ctrl+K, empty, lists the commands; "nn" puts New → Note first and Enter
+      opens a new note in the editor; `>` hides the search results; a command
+      used last comes first next time; Theme: dark changes the theme.
+- [ ] `life-desktop --palette` (and tray → Search…) opens "Search — Life"
+      alone, floating, on the focused screen. A command runs and the window
+      closes (Go to Tasks shows Life on Tasks; New → Task opens quick capture
+      on Task; Go to Notes opens the quick list of notes, not Life). Enter on
+      a note opens the quick viewer, Ctrl+Enter Life.
+      Escape clears, then closes; clicking another window closes it.
 - [ ] A wikilink in the rendered text opens its target; an https link opens
       the system browser, never inside the app.
 

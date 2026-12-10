@@ -27,6 +27,7 @@ func TestParseLaunch(t *testing.T) {
 		{args: []string{"--list=note"}, list: "note"},
 		{args: []string{"--list", "task"}, bad: true},
 		{args: []string{"--view", "01ARZ3NDEKTSV4RRFFQ69G5FAV"}, view: "01ARZ3NDEKTSV4RRFFQ69G5FAV"},
+		{args: []string{"--palette"}},
 		{args: []string{"--nonsense"}, bad: true},
 	}
 	for _, c := range cases {
@@ -51,6 +52,7 @@ func TestLaunchQuick(t *testing.T) {
 		{launch{capture: true}, true},
 		{launch{list: "memo"}, true},
 		{launch{view: "x"}, true},
+		{launch{palette: true}, true},
 	} {
 		if got := c.l.quick(); got != c.want {
 			t.Errorf("%+v.quick() = %v, want %v", c.l, got, c.want)

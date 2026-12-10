@@ -1332,12 +1332,13 @@ life-desktop --open calendar          # a page: today, tasks, calendar, journal,
 life-desktop --capture                # the quick-capture window
 life-desktop --list memo              # the quick list of a type: memo, note, project, idea, article
 life-desktop --view <id>              # an item in the quick viewer
+life-desktop --palette                # the command palette window: commands and search
 life-desktop --db /path/to/life.db    # another database (as life --db)
 ```
 
 The app runs once per user: a second `life-desktop` hands its request to the
 running app and exits. Closing the main window hides it; the app keeps syncing
-from its tray icon (New memo…, Memos, Notes, Open Life, Sync now, Quit).
+from its tray icon (Search…, New memo…, Memos, Notes, Open Life, Sync now, Quit).
 
 **The tray icon on i3, polybar, tint2…** Desktops with a StatusNotifierItem host
 (KDE, GNOME with the AppIndicator extension, waybar, xfce4-panel) show the
@@ -1379,6 +1380,15 @@ Bind them to keys the same way, for example in i3:
 bindsym $mod+m exec life-desktop --list memo
 bindsym $mod+Shift+n exec life-desktop --list note
 ```
+
+**The command palette window.** `life-desktop --palette` (or tray → Search…)
+opens the palette of Ctrl+K in a window of its own, without the main window,
+like a launcher: a command runs and the window closes; it also closes when it
+loses the focus. Go to → Memos, Notes, Projects, Ideas or Articles opens the
+quick list of that type instead of Life. Enter on a memo, note, project, idea or article opens it in
+the quick viewer, Ctrl+Enter in Life; tasks, events and contacts open in Life.
+Escape clears the text, then closes. Its window is "Search — Life". For
+example in i3: `bindsym $mod+space exec life-desktop --palette`.
 
 What the app offers (on an item and in the editor the buttons show icons; point
 at one for its name, as used below):
@@ -1456,7 +1466,17 @@ at one for its name, as used below):
   entry, with what it links to and what links to it), **Contacts** (search by name, e-mail or phone). Their forms change only
   the properties you touched; "Edit as text" opens every property as Life
   Markdown, as `life cal edit` does.
-- **Search** with Ctrl+K (there is no search button), using the query syntax of `life search`.
+- **The palette**, Ctrl+K (there is no search button): commands and search in one
+  input. Commands whose name matches come first (up to five; letters in order
+  are enough: "nn" finds New → Note, "cal w" Calendar: week), then the search
+  results with the query syntax of `life search`. `>` first lists commands
+  only; empty, the palette lists every command, the ones you used last first.
+  Commands: go to a page (Today, each item type, Tasks, Calendar day/week/month,
+  Journal, Contacts, Conflicts, each Settings page), new memo, task, note,
+  project, idea, article, event, journal entry for today or contact (a memo and
+  a task in quick capture), Sync now, Full sync, quick capture and the quick
+  lists, the theme, and folding the menu. ↑/↓ select, Enter runs or opens,
+  Escape closes.
 - **Conflicts**: field conflicts with both values, conflict copies, and changes
   the server rejected.
 - **The menu** on the left has an icon per screen and item type; its fold button

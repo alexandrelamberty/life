@@ -92,11 +92,13 @@ What works today:
 - `life-desktop` (build it from `app/wails`, see [docs/setup.md](docs/setup.md)) shows
   and edits the same database as `life`: today, items with properties and
   backlinks, an editor with live preview and `[[` completion, tasks, a
-  day/week/month calendar, journal, contacts, Ctrl+K search, conflicts, pairing
+  day/week/month calendar, journal, contacts, a Ctrl+K palette (commands and
+  search), conflicts, pairing
   and background sync, a tray icon (also in XEmbed trays: polybar, i3bar,
   tint2), a quick-capture window
   (`life-desktop --capture`), and a quick list of one item type with a quick
-  viewer (`life-desktop --list memo`, `--view <id>`). Paste or drop files into the editor to attach
+  viewer (`life-desktop --list memo`, `--view <id>`), and the palette in a
+  window of its own (`life-desktop --palette`). Paste or drop files into the editor to attach
   them; images show in the text, and `{{< attachment <id> >}}` shortcodes play
   audio and video and show PDFs, CSV/XLSX sheets, text files and STL 3D models. Code blocks marked
   ` ```bash run ` get a Run button, with the output below, once turned on.

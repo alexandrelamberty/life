@@ -4,10 +4,13 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"net/url"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
+
+	"life/core/model"
 )
 
 // The quick windows (decision 0047): a list of one item type and a viewer
@@ -30,6 +33,38 @@ func (s *shell) showViewer(id string) {
 	s.showQuick(&s.viewer, "quickview", "Life", 600, 680, "/#/quick-view/"+url.PathEscape(id))
 }
 
+// showPalette opens the command palette window (decision 0048). It closes
+// when it loses the focus, like a launcher.
+func (s *shell) showPalette() {
+	if win, made := s.showQuick(&s.palette, "quickpalette", "Search — Life", 640, 460, "/#/quick-palette"); made {
+		win.OnWindowEvent(events.Common.WindowLostFocus, func(*application.WindowEvent) { s.closeQuick("palette") })
+	}
+}
+
+func (s *shell) quick(window, arg string) error {
+	switch window {
+	case "capture":
+		switch arg {
+		case "", "memo", "task", "idea", "note":
+		default:
+			return fmt.Errorf("quick capture has no kind %q", arg)
+		}
+		s.showCaptureKind(arg)
+	case "list":
+		if !model.ItemType(arg).Valid() {
+			return fmt.Errorf("no quick list of %q", arg)
+		}
+		s.showList(arg)
+	case "viewer":
+		return s.openViewer(arg)
+	case "palette":
+		s.showPalette()
+	default:
+		return fmt.Errorf("unknown quick window %q", window)
+	}
+	return nil
+}
+
 func (s *shell) openViewer(id string) error {
 	if id == "" {
 		return errors.New("no item to view")
@@ -42,10 +77,11 @@ func (s *shell) openViewer(id string) error {
 	return nil
 }
 
-// showQuick shows the window in *slot at route, making it when there is none.
-func (s *shell) showQuick(slot **application.WebviewWindow, name, title string, w, h int, route string) {
+// showQuick shows the window in *slot at route, making it when there is
+// none (made).
+func (s *shell) showQuick(slot **application.WebviewWindow, name, title string, w, h int, route string) (win *application.WebviewWindow, made bool) {
 	s.mu.Lock()
-	win := *slot
+	win = *slot
 	if win == nil {
 		win = s.app.Window.NewWithOptions(application.WebviewWindowOptions{
 			Name:   name,
@@ -69,13 +105,14 @@ func (s *shell) showQuick(slot **application.WebviewWindow, name, title string, 
 		floatWindow(win)
 		win.Show()
 		win.Focus()
-		return
+		return win, true
 	}
 	s.mu.Unlock()
 	win.SetTitle(title)
 	win.SetURL(route)
 	win.Show()
 	win.Focus()
+	return win, false
 }
 
 func (s *shell) closeQuick(name string) {
@@ -87,6 +124,8 @@ func (s *shell) closeQuick(name string) {
 	case "viewer":
 		win, s.viewer = s.viewer, nil
 		back = s.list
+	case "palette":
+		win, s.palette = s.palette, nil
 	}
 	s.mu.Unlock()
 	if win != nil {

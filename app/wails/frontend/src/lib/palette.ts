@@ -1,0 +1,94 @@
+// The command palette (decision 0048): matching and ranking commands, and
+// the list of recently used ones. Plain functions, tested on their own.
+import { fold } from './quicklist'
+
+/**
+ * fuzzy scores how well query matches text: 0 when its letters (spaces
+ * ignored) do not all appear in text in order, else more for letters at
+ * the start of a word, letters in a row, and the whole query as a
+ * substring, most at a word start. "nn" matches "New note", "cal w" "Calendar: week".
+ */
+export function fuzzy(query: string, text: string): number {
+  const q = fold(query).replace(/\s+/g, '')
+  const t = fold(text)
+  if (!q) return 1
+  let score = 0
+  let from = 0
+  let last = -2
+  for (const ch of q) {
+    // The next occurrence, preferring one at a word start before the
+    // following plain occurrence would be taken.
+    let at = -1
+    for (let i = from; i < t.length; i++) {
+      if (t[i] !== ch) continue
+      if (at < 0) at = i
+      if (i === last + 1) {
+        at = i
+        break
+      }
+      if (wordStart(t, i)) {
+        if (at === i || !wordStart(t, at)) at = i
+        break
+      }
+    }
+    if (at < 0) return 0
+    score += 1
+    if (wordStart(t, at)) score += 5
+    if (at === last + 1) score += 2
+    last = at
+    from = at + 1
+  }
+  // The query as written, at a word start (more) or inside a word.
+  const whole = fold(query).trim()
+  const i = t.indexOf(whole)
+  if (i >= 0) score += wordStart(t, i) ? 10 : 4
+  return score
+}
+
+function wordStart(t: string, i: number): boolean {
+  return i === 0 || !/[\p{L}\p{N}]/u.test(t[i - 1])
+}
+
+/** The fields of a command the palette matches and ranks. */
+export interface Rankable {
+  id: string
+  title: string
+  group: string
+  keywords?: string
+}
+
+/** score is a command's best match: its title, its group and title, or (less) its keywords. */
+export function score(query: string, c: Rankable): number {
+  return Math.max(fuzzy(query, c.title), fuzzy(query, `${c.group} ${c.title}`), c.keywords ? 0.8 * fuzzy(query, c.keywords) : 0)
+}
+
+/**
+ * rank orders commands for query: the matching ones, best first, ties by
+ * recent use, then by their order. An empty query lists all of them, the
+ * recently used first.
+ */
+export function rank<T extends Rankable>(commands: T[], query: string, recent: string[]): T[] {
+  const used = (c: T) => {
+    const i = recent.indexOf(c.id)
+    return i < 0 ? Infinity : i
+  }
+  const rows = commands.map((c, order) => ({ c, order, s: query.trim() ? score(query, c) : 1, u: used(c) }))
+  return rows
+    .filter((r) => r.s > 0)
+    .sort((a, b) => b.s - a.s || a.u - b.u || a.order - b.order)
+    .map((r) => r.c)
+}
+
+/** used puts id first in the recent list, at most max long. */
+export function used(recent: string[], id: string, max = 8): string[] {
+  return [id, ...recent.filter((x) => x !== id)].slice(0, max)
+}
+
+/**
+ * parseQuery splits the palette's text: ">" first means commands only
+ * (the rest is the query); otherwise commands and search share it.
+ */
+export function parseQuery(text: string): { commandsOnly: boolean; query: string } {
+  const t = text.trimStart()
+  return t.startsWith('>') ? { commandsOnly: true, query: t.slice(1).trim() } : { commandsOnly: false, query: text.trim() }
+}
