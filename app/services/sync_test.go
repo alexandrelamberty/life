@@ -262,6 +262,7 @@ func TestForegroundLifecycle(t *testing.T) {
 	// Paused: another writer (the background job) is not noticed and
 	// nothing syncs.
 	waitFor(t, "the sync to finish", func() bool { st, _ := a.Sync.Status(); return st.State == StateIdle })
+	waitQuiet(t, rec, 150*time.Millisecond) // slow runners: the write's poke is handled after the sync
 	rec.reset()
 	other := e.cli(t)
 	it, _ := other.Items.NewItem(model.TypeMemo)
@@ -281,6 +282,25 @@ func TestForegroundLifecycle(t *testing.T) {
 	a.Foreground(true)
 	waitFor(t, "the sync on resume", onServer(it.ID))
 	waitFor(t, "data:changed", func() bool { return rec.count(EventDataChanged) >= 1 })
+}
+
+// A change written before the loop starts, by an app paused at once, syncs
+// at once: the sync on start waits for resume, the change does not.
+func TestPausedBeforeStart(t *testing.T) {
+	srv := newServer(t)
+	e := newEnv(t)
+	slow := Schedule{Debounce: time.Hour, Every: time.Hour, Retry: time.Hour}
+	a, _ := newApp(t, e, func(o *Options) {
+		srv.withServer(o)
+		o.Schedule, o.Poll, o.Now, o.Platform = slow, 10*time.Millisecond, time.Now, AndroidPlatform
+	})
+	must[*SyncResult](t)(a.Settings.Pair(srv.srv.URL, srv.code(t), "phone"))
+	memo := must[*Item](t)(a.Items.Create(NewItem{Type: "memo", Title: "written at once"}))
+	a.Foreground(false)
+	if err := a.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the change synced while paused", func() bool { _, err := srv.db.Item(ctx, memo.ID); return err == nil })
 }
 
 // After a failed sync, a network change tries again at once.

@@ -208,3 +208,23 @@ func waitFor(t *testing.T, what string, cond func() bool) {
 		time.Sleep(10 * time.Millisecond)
 	}
 }
+
+// waitQuiet waits until no event has come for quiet: the sync loop has
+// handled what was still queued (a poke after a write is checked once the
+// sync it started has ended, and its check sees that sync's own writes).
+func waitQuiet(t *testing.T, rec *recorder, quiet time.Duration) {
+	t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	n := len(rec.names())
+	for {
+		time.Sleep(quiet)
+		m := len(rec.names())
+		if m == n {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("events kept coming: %v", rec.names())
+		}
+		n = m
+	}
+}

@@ -186,6 +186,12 @@ func (s *SyncService) run(ctx context.Context, w *client.Watcher) {
 	seq, _ := s.a.c.OutboxSeq(ctx)
 	s.mu.Lock()
 	s.p.start(s.a.opts.Now())
+	if seq > 0 {
+		// Changes written before the loop started (a phone app paused at
+		// once) are not seen as new below: plan them, or a paused app,
+		// which skips the sync on start, would keep them until resume.
+		s.p.change(s.a.opts.Now())
+	}
 	s.mu.Unlock()
 	poll := time.NewTicker(s.a.opts.Poll)
 	defer poll.Stop()
