@@ -1,19 +1,16 @@
-# Feel free to remove those if you don't want/need to use them.
-# Make sure to check the documentation at https://nfpm.goreleaser.com
-#
-# The lines below are called `modelines`. See `:help modeline`
+# Linux packages of life-desktop (deb, rpm), built by `wails3 task linux:create:deb|rpm`.
+# The release build writes the version (scripts/release/stamp.sh, decision 0049).
 
 name: "life-desktop"
 arch: ${GOARCH}
 platform: "linux"
-version: "0.1.0"
+version: "0.0.0"
 section: "default"
 priority: "extra"
-maintainer: ${GIT_COMMITTER_NAME} <${GIT_COMMITTER_EMAIL}>
-description: "A life-desktop application"
-vendor: "eevos"
-homepage: "https://wails.io"
-license: "MIT"
+maintainer: "Alexandre Lamberty"
+description: "Life Suite desktop app: notes, tasks, calendar and contacts, synced with your own server"
+vendor: "Life Suite"
+homepage: "https://github.com/alexandrelamberty/life"
 release: "1"
 
 contents:

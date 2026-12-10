@@ -16,8 +16,11 @@ android {
         applicationId "org.lifesuite.android"
         minSdk 23 // the Keystore-backed secure storage needs API 23 (decision 0034)
         targetSdk 35
-        versionCode 1
-        versionName "1.0"
+        // Set by the release build (scripts/release/version.sh): the name is
+        // the tag without its "v", the code grows with every release
+        // (decision 0049). Local builds stay 1 / "dev".
+        versionCode((System.getenv("LIFE_VERSION_CODE") ?: "1") as Integer)
+        versionName(System.getenv("LIFE_VERSION_NAME") ?: "dev")
 
         // Configure supported ABIs
         ndk {
