@@ -18,12 +18,11 @@ type shell struct {
 	app  *application.App
 	main *application.WebviewWindow
 
-	mu      gosync.Mutex
-	capture *application.WebviewWindow // desktop only
-	list    *application.WebviewWindow // the quick list (decision 0047)
-	viewer  *application.WebviewWindow // the quick viewer
-	palette *application.WebviewWindow // the command palette window (decision 0048)
-	menu    *application.WebviewWindow // the XEmbed tray's menu (tray_linux.go)
+	mu gosync.Mutex
+	// The small windows of the desktop, made hidden once and reused:
+	// capture, list, viewer, palette (quick_desktop.go, decision 0047).
+	quickWins map[string]*application.WebviewWindow
+	menu      *application.WebviewWindow // the XEmbed tray's menu (tray_linux.go)
 }
 
 // ServiceName names the service in the bindings.

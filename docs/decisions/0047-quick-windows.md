@@ -57,6 +57,23 @@ i3 and other tiling window managers float. On Wayland neither applies: Wails
 places them and sway needs a rule. Because marking a window needs GTK's main
 loop, windows asked for on the command line open when the app has started.
 
+**Made ahead, hidden, reused** (added the same day). A web view takes a
+while to start: each new window loaded and parsed the whole frontend before
+it showed anything. Quick capture, the list, the viewer and the palette are
+now made hidden two seconds after the app starts (`warmQuick`), and closing
+one only hides it. Showing one changes its route in place and sends its page
+`life:shown`, on which it starts afresh (empty filter or text, focus in the
+input, the viewer emptied until the item loads); it is marked a dialog again
+(GTK gives a hidden window a new X window) and centred on the working screen
+(`xtray.Move`: GTK4 cannot move a window). A second launch (`life-desktop
+--palette` from a key) hands its request to the running app over D-Bus
+before it opens the database or starts Wails (`handoff_linux.go`, Wails'
+single-instance protocol; Wails' own check remains the fallback). The
+windows also open in the theme's colours: the theme is kept in localStorage
+and applied by `index.html` before the app loads, each window's background
+is the theme's (`shell.background`), and a theme change reaches the other
+windows through the storage event.
+
 ## Consequences
 
 - The viewer has no properties panel, backlinks or attachments list: those
@@ -64,3 +81,6 @@ loop, windows asked for on the command line open when the app has started.
 - Tasks, events and contacts have no quick list; they would need their own
   rows (*later*, if wanted).
 - `parseLaunch` rejects an unknown `--list` type with exit code 2.
+- Four hidden web views stay in memory while the app runs.
+- `handoff_linux.go` repeats Wails' D-Bus names; a Wails update that changes
+  them only makes the early hand-off fail, and Wails' check takes over.

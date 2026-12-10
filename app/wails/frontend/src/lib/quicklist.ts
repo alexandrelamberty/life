@@ -52,3 +52,13 @@ export function windowTitle(what: string, max = 60): string {
   }
   return t ? `${t} — Life` : 'Life'
 }
+
+/**
+ * onShown calls fn each time Go shows this small window again (the event
+ * life:shown, quick_desktop.go), so that its page starts afresh. It returns
+ * the function that stops it, for onMount.
+ */
+export function onShown(fn: () => void): () => void {
+  addEventListener('life:shown', fn)
+  return () => removeEventListener('life:shown', fn)
+}

@@ -4,6 +4,15 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Life</title>
+    <script>
+      // The theme before the app loads (lib/theme.ts keeps it), so a window
+      // of the dark theme is not white while it loads.
+      try {
+        var t = localStorage.getItem('life.theme') || 'system'
+        if (t === 'system') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+        document.documentElement.dataset.theme = t
+      } catch (e) {}
+    </script>
     <link rel="stylesheet" href="/highlight.css" />
   </head>
   <body>

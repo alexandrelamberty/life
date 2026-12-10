@@ -47,6 +47,12 @@ describe('rank', () => {
   it('matches the group with the title', () => {
     expect(ids('go tod')).toEqual(['go.today'])
   })
+  it('leaves out letters scattered over a long name', () => {
+    const more = [...cmds, { id: 'sync.full', title: 'Full sync', group: 'Sync', keywords: 'snapshot resync' }, { id: 'win.capture', title: 'Quick capture', group: 'Window' }]
+    expect(rank(more, 'note', []).map((c) => c.id).sort()).toEqual(['go.notes', 'new.note'])
+    expect(rank(more, 'nn', []).map((c) => c.id)[0]).toBe('new.note')
+    expect(rank(more, 'cal w', [])).toEqual([])
+  })
   it('matches keywords', () => {
     expect(ids('create')).toEqual(['new.note'])
   })

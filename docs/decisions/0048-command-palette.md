@@ -19,6 +19,8 @@ lists every command, the eight used last first (`life.palette.recent` in
 localStorage). Matching is by letters in order, spaces ignored, accents and
 case ignored, more for word starts, letters in a row and the query as a
 substring (`lib/palette.ts`): "nn" finds New → Note, "cal w" Calendar: week.
+A match needs two points per letter typed, so letters scattered over a long
+name or its keywords do not count.
 A command also matches its group and some keywords.
 
 **The commands** (`lib/commands.ts`): go to each page and Settings page (the

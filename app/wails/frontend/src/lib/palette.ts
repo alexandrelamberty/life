@@ -64,17 +64,19 @@ export function score(query: string, c: Rankable): number {
 
 /**
  * rank orders commands for query: the matching ones, best first, ties by
- * recent use, then by their order. An empty query lists all of them, the
- * recently used first.
+ * recent use, then by their order. A match needs two points per letter
+ * typed, so letters scattered over a long name do not count. An empty query
+ * lists all of them, the recently used first.
  */
 export function rank<T extends Rankable>(commands: T[], query: string, recent: string[]): T[] {
   const used = (c: T) => {
     const i = recent.indexOf(c.id)
     return i < 0 ? Infinity : i
   }
+  const min = 2 * query.replace(/\s+/g, '').length
   const rows = commands.map((c, order) => ({ c, order, s: query.trim() ? score(query, c) : 1, u: used(c) }))
   return rows
-    .filter((r) => r.s > 0)
+    .filter((r) => r.s > 0 && r.s >= min)
     .sort((a, b) => b.s - a.s || a.u - b.u || a.order - b.order)
     .map((r) => r.c)
 }

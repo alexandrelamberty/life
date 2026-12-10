@@ -102,9 +102,11 @@ app/wails/       Wails v3 program (own Go module), desktop and Android: main.go 
                  bound services), main_desktop.go (flags, windows, single instance),
                  main_android.go (storage, Keystore, zone, lifecycle; services once per
                  process), shell.go (UIService, declared once so both platforms
-                 generate the same bindings) with shell_desktop.go (tray, capture
-                 window, dialogs) and shell_android.go, quick_desktop.go (the quick
-                 list and viewer windows, decision 0047), tray_linux.go (the XEmbed
+                 generate the same bindings) with shell_desktop.go (tray, file
+                 dialogs, window colours) and shell_android.go, quick_desktop.go (the small windows:
+                 capture, quick list and viewer, palette; made hidden at start and
+                 reused, decision 0047), handoff_linux.go (a second launch handed
+                 over on D-Bus before anything starts), tray_linux.go (the XEmbed
                  tray and its menu window where no StatusNotifierItem host runs;
                  floating the small windows), xid_linux.go (cgo: a GTK window's
                  X11 id, to mark it for the window manager),

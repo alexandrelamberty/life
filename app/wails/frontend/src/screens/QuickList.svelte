@@ -4,10 +4,10 @@
   // to filter; ↑/↓ select; Enter or a click opens the item in the quick
   // viewer, and Go closes the list then unless Settings keeps it
   // (keep_quick_list); Escape clears the filter, then closes.
-  import { tick } from 'svelte'
+  import { onMount, tick } from 'svelte'
   import { ItemService, UI, message, type ItemSummary } from '../lib/api'
   import { Window } from '@wailsio/runtime'
-  import { filterItems, step, windowTitle } from '../lib/quicklist'
+  import { filterItems, onShown, step, windowTitle } from '../lib/quicklist'
   import { app } from '../lib/state.svelte'
 
   let { type }: { type: string } = $props()
@@ -48,6 +48,15 @@
     if (index < 0 && shown.length) selected = shown[0].id
   })
 
+  onMount(() => onShown(shown_))
+
+  function shown_() {
+    query = ''
+    selected = shown[0]?.id ?? ''
+    list?.scrollTo(0, 0)
+    input?.focus()
+  }
+
   async function move(delta: number) {
     const i = step(index, delta, shown.length)
     if (i < 0) return
@@ -77,7 +86,8 @@
   }
 </script>
 
-<!-- The filter keeps the focus, also each time the window comes back. -->
+<!-- The filter keeps the focus, also each time the window comes back; shown
+     again (life:shown, quick_desktop.go) the list starts afresh at the top. -->
 <svelte:window onkeydown={keys} onfocus={() => input?.focus()} />
 
 <div class="quick">

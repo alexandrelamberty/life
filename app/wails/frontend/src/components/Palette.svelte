@@ -9,6 +9,7 @@
   import { offered, type Command, type Ctx } from '../lib/commands'
   import { debounce } from '../lib/debounce'
   import { parseQuery, rank, used } from '../lib/palette'
+  import { onShown } from '../lib/quicklist'
   import { itemTypes, routeFor } from '../lib/route'
   import { Cancelled, app, draftHref, go, openDraft } from '../lib/state.svelte'
 
@@ -66,7 +67,20 @@
     ...(parsed.commandsOnly ? [] : results.map((r): Row => ({ kind: 'result', r }))),
   ])
 
-  onMount(() => input?.focus())
+  onMount(() => {
+    input?.focus()
+    return onShown(shown_)
+  })
+
+  // The palette window shown again (life:shown, quick_desktop.go): start afresh.
+  function shown_() {
+    text = ''
+    results = []
+    error = ''
+    selected = 0
+    recent = readRecent()
+    input?.focus()
+  }
 
   const search = debounce(async (q: string) => {
     if (!q || parseQuery(q).commandsOnly) {

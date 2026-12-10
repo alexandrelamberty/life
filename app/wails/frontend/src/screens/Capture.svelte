@@ -6,6 +6,7 @@
   import { ItemService, TaskService, UI, message } from '../lib/api'
   import { href, routeFor } from '../lib/route'
   import { tagList } from '../lib/fields'
+  import { onShown } from '../lib/quicklist'
   import { Cancelled, app, withCollection } from '../lib/state.svelte'
 
   const kinds = ['memo', 'task', 'idea', 'note'] as const
@@ -24,7 +25,11 @@
   let busy = $state(false)
   let input: HTMLTextAreaElement
 
-  onMount(() => input.focus())
+  // Shown again (life:shown, quick_desktop.go): an empty form on its kind.
+  onMount(() => {
+    input.focus()
+    return onShown(() => (reset(), input?.focus()))
+  })
 
   function reset() {
     text = ''

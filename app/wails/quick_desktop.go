@@ -3,9 +3,12 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/url"
+	"strings"
+	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
@@ -13,14 +16,32 @@ import (
 	"life/core/model"
 )
 
-// The quick windows (decision 0047): a list of one item type and a viewer
-// of one item, small windows like quick capture that `--list <type>`,
-// `--view <id>` and the tray open without the main window. Each is made
-// once and reused: another type or item changes its route.
+// The small windows (decisions 0030, 0047, 0048): quick capture, the quick
+// list of one item type, the quick viewer of one item and the command
+// palette, which `--capture`, `--list`, `--view`, `--palette`, the tray and
+// the palette open without the main window.
+//
+// A web view takes a while to start, so each is made once, hidden, soon
+// after the app starts (warmQuick), and then only hidden and shown: showing
+// one changes its route in place and tells its page (the event life:shown,
+// on which it starts afresh), marks it for the window manager and centres
+// it on the screen the user works on.
 
-// showList opens the quick list of an item type, or brings it back on that type.
-func (s *shell) showList(typ string) {
-	s.showQuick(&s.list, "quicklist", listTitles[typ]+" — Life", 440, 560, "/#/quick-list/"+url.PathEscape(typ))
+// quickSpec describes a small window.
+type quickSpec struct {
+	name          string // the Wails window name
+	title         string // its title until the page sets one
+	width, height int
+	route         string // the route it is made on
+	fixed         bool   // quick capture: fixed size, kept on top
+	hideOnBlur    bool   // the palette: hides when it loses the focus, like a launcher
+}
+
+var quickSpecs = map[string]quickSpec{
+	"capture": {name: "capture", title: "Quick capture", width: 520, height: 260, route: "#/capture", fixed: true},
+	"list":    {name: "quicklist", title: "Memos — Life", width: 440, height: 560, route: "#/quick-list/memo"},
+	"viewer":  {name: "quickview", title: "Life", width: 600, height: 680, route: "#/quick-view/"},
+	"palette": {name: "quickpalette", title: "Search — Life", width: 640, height: 460, route: "#/quick-palette", hideOnBlur: true},
 }
 
 // listTitles name the quick list's window by what it lists, for the window
@@ -28,18 +49,136 @@ func (s *shell) showList(typ string) {
 // the viewer the item's title.
 var listTitles = map[string]string{"memo": "Memos", "note": "Notes", "project": "Projects", "idea": "Ideas", "article": "Articles"}
 
-// showViewer opens the quick viewer on an item.
-func (s *shell) showViewer(id string) {
-	s.showQuick(&s.viewer, "quickview", "Life", 600, 680, "/#/quick-view/"+url.PathEscape(id))
+// warmQuick makes the small windows ahead of use, a moment after the app
+// starts so that it does not slow the start.
+func (s *shell) warmQuick() {
+	time.AfterFunc(2*time.Second, func() {
+		for key := range quickSpecs {
+			s.quickWindow(key)
+		}
+	})
 }
 
-// showPalette opens the command palette window (decision 0048). It closes
-// when it loses the focus, like a launcher.
-func (s *shell) showPalette() {
-	if win, made := s.showQuick(&s.palette, "quickpalette", "Search — Life", 640, 460, "/#/quick-palette"); made {
-		win.OnWindowEvent(events.Common.WindowLostFocus, func(*application.WindowEvent) { s.closeQuick("palette") })
+// quickWindow is the small window key, made hidden on first use.
+func (s *shell) quickWindow(key string) *application.WebviewWindow {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if w := s.quickWins[key]; w != nil {
+		return w
+	}
+	sp := quickSpecs[key]
+	w := s.app.Window.NewWithOptions(application.WebviewWindowOptions{
+		Name:             sp.name,
+		Title:            sp.title,
+		Width:            sp.width,
+		Height:           sp.height,
+		AlwaysOnTop:      sp.fixed,
+		DisableResize:    sp.fixed,
+		URL:              "/" + sp.route,
+		Hidden:           true,
+		BackgroundColour: s.background(true),
+	})
+	// Closing it (the window manager's close) hides it: it is reused.
+	w.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {
+		e.Cancel()
+		s.hideQuick(key)
+	})
+	if sp.hideOnBlur {
+		w.OnWindowEvent(events.Common.WindowLostFocus, func(*application.WindowEvent) { s.hideQuick(key) })
+	}
+	if s.quickWins == nil {
+		s.quickWins = map[string]*application.WebviewWindow{}
+	}
+	s.quickWins[key] = w
+	return w
+}
+
+// showQuick shows the small window key at route ("#/…"), with title when
+// not "".
+func (s *shell) showQuick(key, route, title string) {
+	w := s.quickWindow(key)
+	sp := quickSpecs[key]
+	if title != "" {
+		w.SetTitle(title)
+	}
+	// The page moves to the route and starts afresh (life:shown); Wails
+	// keeps the script until the page has loaded.
+	js, _ := json.Marshal(route)
+	w.ExecJS("location.hash=" + string(js) + ";dispatchEvent(new Event('life:shown'))")
+	if w.IsVisible() {
+		w.Focus()
+		return
+	}
+	// GTK gives a hidden window a new X window each time it shows: mark it
+	// again (a dialog, which i3 floats) and place it.
+	xid := floatWindow(w)
+	x, y, ok := s.centre(sp.width, sp.height)
+	if ok {
+		w.SetPosition(x, y)
+	}
+	w.Show()
+	if ok {
+		moveWindow(xid, x, y)
+	}
+	w.Focus()
+}
+
+// centre is where a window of w×h is centred on the screen the user works
+// on; ok is false when that screen is unknown.
+func (s *shell) centre(w, h int) (x, y int, ok bool) {
+	sc := s.workScreen()
+	if sc == nil {
+		return 0, 0, false
+	}
+	a := sc.PhysicalWorkArea
+	if a.Width == 0 {
+		a = sc.PhysicalBounds
+	}
+	return a.X + (a.Width-w)/2, a.Y + (a.Height-h)/2, true
+}
+
+// hideQuick hides a small window. Hiding the viewer gives the focus back to
+// the quick list when it is open.
+func (s *shell) hideQuick(key string) {
+	s.mu.Lock()
+	w, list := s.quickWins[key], s.quickWins["list"]
+	s.mu.Unlock()
+	if w == nil || !w.IsVisible() {
+		return
+	}
+	w.Hide()
+	if key == "viewer" && list != nil && list.IsVisible() {
+		list.Focus()
 	}
 }
+
+func (s *shell) closeQuick(name string) { s.hideQuick(name) }
+
+func (s *shell) closeCapture() { s.hideQuick("capture") }
+
+// showCapture opens quick capture.
+func (s *shell) showCapture() { s.showCaptureKind("") }
+
+// showCaptureKind opens quick capture set to a kind: memo, task, idea or
+// note ("" = memo).
+func (s *shell) showCaptureKind(kind string) {
+	route := "#/capture"
+	if kind != "" {
+		route += "?kind=" + url.QueryEscape(kind)
+	}
+	s.showQuick("capture", route, "")
+}
+
+// showList opens the quick list of an item type.
+func (s *shell) showList(typ string) {
+	s.showQuick("list", "#/quick-list/"+url.PathEscape(typ), listTitles[typ]+" — Life")
+}
+
+// showViewer opens the quick viewer on an item.
+func (s *shell) showViewer(id string) { s.showQuick("viewer", "#/quick-view/"+url.PathEscape(id), "") }
+
+// showPalette opens the command palette window (decision 0048).
+func (s *shell) showPalette() { s.showQuick("palette", "#/quick-palette", "") }
 
 func (s *shell) quick(window, arg string) error {
 	switch window {
@@ -66,72 +205,13 @@ func (s *shell) quick(window, arg string) error {
 }
 
 func (s *shell) openViewer(id string) error {
-	if id == "" {
+	if strings.TrimSpace(id) == "" {
 		return errors.New("no item to view")
 	}
 	s.showViewer(id)
 	// The list closes once it has opened an item, unless Settings keeps it.
 	if p, err := s.svc.Settings.Prefs(); err == nil && !p.KeepQuickList {
-		s.closeQuick("list")
+		s.hideQuick("list")
 	}
 	return nil
-}
-
-// showQuick shows the window in *slot at route, making it when there is
-// none (made).
-func (s *shell) showQuick(slot **application.WebviewWindow, name, title string, w, h int, route string) (win *application.WebviewWindow, made bool) {
-	s.mu.Lock()
-	win = *slot
-	if win == nil {
-		win = s.app.Window.NewWithOptions(application.WebviewWindowOptions{
-			Name:   name,
-			Title:  title,
-			Width:  w,
-			Height: h,
-			URL:    route,
-			Hidden: true,
-			// On the screen the user works on, like quick capture.
-			Screen: s.workScreen(),
-		})
-		win.OnWindowEvent(events.Common.WindowClosing, func(*application.WindowEvent) {
-			s.mu.Lock()
-			if *slot == win {
-				*slot = nil
-			}
-			s.mu.Unlock()
-		})
-		*slot = win
-		s.mu.Unlock()
-		floatWindow(win)
-		win.Show()
-		win.Focus()
-		return win, true
-	}
-	s.mu.Unlock()
-	win.SetTitle(title)
-	win.SetURL(route)
-	win.Show()
-	win.Focus()
-	return win, false
-}
-
-func (s *shell) closeQuick(name string) {
-	s.mu.Lock()
-	var win, back *application.WebviewWindow
-	switch name {
-	case "list":
-		win, s.list = s.list, nil
-	case "viewer":
-		win, s.viewer = s.viewer, nil
-		back = s.list
-	case "palette":
-		win, s.palette = s.palette, nil
-	}
-	s.mu.Unlock()
-	if win != nil {
-		win.Close()
-	}
-	if back != nil {
-		back.Focus()
-	}
 }

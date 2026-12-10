@@ -5,63 +5,36 @@ package main
 import (
 	_ "embed"
 	"fmt"
-	"net/url"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
-	"github.com/wailsapp/wails/v3/pkg/events"
 
 	"life/app/services"
 )
 
+// background is the colour of a window before its page paints, in the
+// theme of the app (Prefs.theme, else the system's): the page's --panel
+// with panel (the small windows), else its --bg. Without it a window of the
+// dark theme is white while it loads.
+func (s *shell) background(panel bool) application.RGBA {
+	theme := "system"
+	if p, err := s.svc.Settings.Prefs(); err == nil {
+		theme = p.Theme
+	}
+	dark := theme == "dark" || theme != "light" && s.app.Env.IsDarkMode()
+	switch {
+	case dark && panel:
+		return application.NewRGB(0x20, 0x21, 0x24)
+	case dark:
+		return application.NewRGB(0x1b, 0x1c, 0x1e)
+	case panel:
+		return application.NewRGB(0xff, 0xff, 0xff)
+	}
+	return application.NewRGB(0xfb, 0xfb, 0xfa)
+}
+
 func (s *shell) showMain() {
 	s.main.Show()
 	s.main.Focus()
-}
-
-// showCapture opens the quick-capture window, or focuses it.
-func (s *shell) showCapture() { s.showCaptureKind("") }
-
-// showCaptureKind opens quick capture set to a kind: memo, task, idea or
-// note ("" = as it is; a new window starts on memo).
-func (s *shell) showCaptureKind(kind string) {
-	route := "/#/capture"
-	if kind != "" {
-		route += "?kind=" + url.QueryEscape(kind)
-	}
-	s.mu.Lock()
-	if w := s.capture; w != nil {
-		s.mu.Unlock()
-		if kind != "" {
-			w.SetURL(route)
-		}
-		w.Show()
-		w.Focus()
-		return
-	}
-	w := s.app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Name:          "capture",
-		Title:         "Quick capture",
-		Width:         520,
-		Height:        260,
-		AlwaysOnTop:   true,
-		DisableResize: true,
-		URL:           route,
-		Hidden:        true,
-		// Centred on the screen the user works on; Wails would otherwise
-		// centre a new window on the first monitor.
-		Screen: s.workScreen(),
-	})
-	w.OnWindowEvent(events.Common.WindowClosing, func(*application.WindowEvent) {
-		s.mu.Lock()
-		s.capture = nil
-		s.mu.Unlock()
-	})
-	s.capture = w
-	s.mu.Unlock()
-	// A dialog to the window manager: i3 floats it (decision 0047).
-	floatWindow(w)
-	w.Show()
-	w.Focus()
 }
 
 // workScreen is the screen of the focused window or the pointer; nil when
@@ -83,16 +56,6 @@ func screenAt(screens []*application.Screen, x, y int) *application.Screen {
 		}
 	}
 	return nil
-}
-
-func (s *shell) closeCapture() {
-	s.mu.Lock()
-	w := s.capture
-	s.capture = nil
-	s.mu.Unlock()
-	if w != nil {
-		w.Close()
-	}
 }
 
 func (s *shell) openURL(url string) error { return s.app.Browser.OpenURL(url) }

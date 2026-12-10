@@ -20,9 +20,13 @@
   let error = $state('')
   let body: HTMLElement | undefined = $state()
 
+  // Another item: its own content only, not the last one's while it loads.
+  let loaded = ''
   $effect(() => {
     void app.version
     const want = id
+    if (want !== loaded) (item = null), (html = ''), (error = '')
+    loaded = want
     Promise.all([ItemService.Get(want), ItemService.Render(want)])
       .then(([it, r]) => {
         if (want !== id) return

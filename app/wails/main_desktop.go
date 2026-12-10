@@ -38,10 +38,19 @@ func main() {
 		fmt.Println("life-desktop", services.Version())
 		return
 	}
+	// A second launch hands its request to the running app at once, before
+	// the database and Wails start (handoff_linux.go); Wails' own check below
+	// is the fallback.
+	if handOff(os.Args) {
+		return
+	}
 	if err := run(l); err != nil {
 		log.Fatal(err)
 	}
 }
+
+// uniqueID names the app for Wails' single instance (a D-Bus name on Linux).
+const uniqueID = "org.lifesuite.desktop"
 
 // launch is what the command line asks for. A second launch passes its
 // arguments to the running app, which reads them with parseLaunch too.
@@ -123,7 +132,7 @@ func run(l launch) error {
 		Services: boundServices(svc, ui),
 		Assets:   application.AssetOptions{Handler: assetHandler(svc)},
 		SingleInstance: &application.SingleInstanceOptions{
-			UniqueID: "org.lifesuite.desktop",
+			UniqueID: uniqueID,
 			OnSecondInstanceLaunch: func(d application.SecondInstanceData) {
 				args := d.Args
 				if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
@@ -151,7 +160,9 @@ func run(l launch) error {
 		Width:  1200,
 		Height: 780,
 		Hidden: l.quick(),
-		URL:    "/" + l.route(),
+		// The theme's colour until the page paints.
+		BackgroundColour: ui.background(false),
+		URL:              "/" + l.route(),
 	})
 	// Closing the main window hides it: the app keeps syncing from the tray,
 	// whose Quit ends it (decision 0030).
@@ -160,13 +171,13 @@ func run(l launch) error {
 		ui.main.Hide()
 	})
 	ui.tray()
-	if l.quick() {
-		// Once the app runs: marking a window for the window manager needs
-		// GTK's main loop, and placing it the list of screens.
-		app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
-			l.showQuick(ui)
-		})
-	}
+	// Once the app runs: marking a window for the window manager needs
+	// GTK's main loop, and placing it the list of screens. The small windows
+	// are then made ahead of use (quick_desktop.go).
+	app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
+		l.showQuick(ui)
+		ui.warmQuick()
+	})
 	if err := svc.Start(ctx); err != nil {
 		return err
 	}

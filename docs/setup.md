@@ -1374,6 +1374,8 @@ what they show ("Memos — Life", or the item's title then "— Life"), for the
 window manager's bar and Alt+Tab; i3 rules can match them, for example
 `[class="life-desktop" title="^Memos"]`. Like
 quick capture they open on the screen of the focused window and float on i3.
+The app makes these small windows (and the palette's) hidden a moment after it
+starts and keeps them, so they show at once; closing one hides it.
 Bind them to keys the same way, for example in i3:
 
 ```

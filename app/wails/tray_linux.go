@@ -83,6 +83,8 @@ func (s *shell) toggleTrayMenu(t *xtray.Tray, x, y int) {
 			HideOnEscape:  true,
 			Hidden:        true,
 			URL:           "/#/tray-menu",
+			// The theme's colour until the page paints.
+			BackgroundColour: s.background(true),
 		})
 		s.menu = w
 		// Wails' HideOnFocusLost is off under i3, sway and Hyprland (focus
@@ -114,11 +116,24 @@ func focusPoint() (x, y int, ok bool) { return xtray.FocusPoint() }
 
 // floatWindow makes a small window float under a tiling window manager
 // (decision 0047): realized but not yet shown, it is marked a dialog. Call
-// it on a window made with Hidden, then show it.
-func floatWindow(w *application.WebviewWindow) {
-	if xid := xWindowID(w); xid != 0 {
+// it on a hidden window, then show it. It returns the window's X11 id (0
+// on another display), for moveWindow.
+func floatWindow(w *application.WebviewWindow) uint32 {
+	xid := xWindowID(w)
+	if xid != 0 {
 		if err := xtray.Dialog(xid); err != nil {
 			log.Printf("window %s: %v", w.Name(), err)
+		}
+	}
+	return xid
+}
+
+// moveWindow asks the window manager to put the X11 window xid at (x, y):
+// GTK4 cannot move a window itself.
+func moveWindow(xid uint32, x, y int) {
+	if xid != 0 {
+		if err := xtray.Move(xid, x, y); err != nil {
+			log.Printf("window move: %v", err)
 		}
 	}
 }
