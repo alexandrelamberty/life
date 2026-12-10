@@ -39,7 +39,7 @@ type quickSpec struct {
 
 var quickSpecs = map[string]quickSpec{
 	"capture": {name: "capture", title: "Quick capture", width: 520, height: 260, route: "#/capture", fixed: true},
-	"list":    {name: "quicklist", title: "Memos — Life", width: 440, height: 560, route: "#/quick-list/memo"},
+	"list":    {name: "quicklist", title: "Memos — Life", width: 640, height: 560, route: "#/quick-list/memo"},
 	"viewer":  {name: "quickview", title: "Life", width: 600, height: 680, route: "#/quick-view/"},
 	"palette": {name: "quickpalette", title: "Search — Life", width: 640, height: 460, route: "#/quick-palette", hideOnBlur: true},
 }
