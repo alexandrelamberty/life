@@ -48,6 +48,10 @@ type Tool struct {
 func NewTool[In, Out any](t Tool, h func(ctx context.Context, env *Env, in In) (Out, error)) Tool {
 	t.add = func(s *sdk.Server, st *sdk.Tool, env *Env) {
 		sdk.AddTool(s, st, func(ctx context.Context, _ *sdk.CallToolRequest, in In) (*sdk.CallToolResult, Out, error) {
+			if t.Access != Read {
+				env.writing.Lock()
+				defer env.writing.Unlock()
+			}
 			out, err := h(ctx, env, in)
 			if err != nil {
 				var zero Out

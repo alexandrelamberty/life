@@ -29,18 +29,26 @@ import (
 // davKind names a DAV kind in tool names and texts.
 type davKind struct {
 	Kind davdoc.Kind
-	One  string // task
+	One  string // task: in tool names
 	Many string // tasks
+	Noun string // in texts when not One: "journal entry"
 	// Fields describes the kind's fields for the model: names, formats and
 	// allowed values.
 	Fields string
 }
 
-func (k davKind) a() string {
-	if strings.ContainsRune("aeiou", rune(k.One[0])) {
-		return "an " + k.One
+func (k davKind) noun() string {
+	if k.Noun != "" {
+		return k.Noun
 	}
-	return "a " + k.One
+	return k.One
+}
+
+func (k davKind) a() string {
+	if strings.ContainsRune("aeiou", rune(k.noun()[0])) {
+		return "an " + k.noun()
+	}
+	return "a " + k.noun()
 }
 
 // collection is the name of the collection the kind lives in.
@@ -190,7 +198,7 @@ type davGetInput struct {
 
 func davGetTool(k davKind) Tool {
 	return NewTool(Tool{Name: k.One + "_get", Title: "Read " + k.a(), Access: Read,
-		Description: "Read one " + k.One + " with every field, its " + k.collection() + " and its text."},
+		Description: "Read one " + k.noun() + " with every field, its " + k.collection() + " and its text."},
 		func(ctx context.Context, env *Env, in davGetInput) (davFull, error) {
 			o, err := env.C.Dav.Resolve(ctx, k.Kind, in.Ref)
 			if err != nil {
@@ -284,7 +292,7 @@ func davUpdate(ctx context.Context, env *Env, k davKind, in davUpdateInput, prep
 			return err
 		}
 		if cur.Updated.String() != in.Updated {
-			return &StaleError{What: k.One, Read: in.Updated, Now: cur.Updated.String()}
+			return &StaleError{What: k.noun(), Read: in.Updated, Now: cur.Updated.String()}
 		}
 		_, old, _, err := davdoc.Extract(cur.Raw)
 		if err != nil {
@@ -316,7 +324,7 @@ func davUpdate(ctx context.Context, env *Env, k davKind, in davUpdateInput, prep
 				return err
 			}
 			if !collections.Takes(c, collections.Of(k.Kind)) {
-				return &model.ValidationError{Field: "collection", Msg: fmt.Sprintf("%s %q does not take %ss", k.collection(), in.Collection, k.One)}
+				return &model.ValidationError{Field: "collection", Msg: fmt.Sprintf("%s %q does not take %s", k.collection(), in.Collection, k.Many)}
 			}
 			moved = c.ID != cur.CollectionID
 			cur.CollectionID = c.ID

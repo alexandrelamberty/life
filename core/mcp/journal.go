@@ -14,7 +14,7 @@ import (
 // The journal toolset: VJOURNAL entries, one per day as `life journal
 // today` keeps them, dated and with a free text.
 
-var journalKind = davKind{Kind: davdoc.Journal, One: "journal", Many: "journal entries",
+var journalKind = davKind{Kind: davdoc.Journal, One: "journal", Many: "journal entries", Noun: "journal entry",
 	Fields: "summary (a title), date (the day it is about), categories (list), status (draft, final or cancelled)"}
 
 type journalListInput struct {

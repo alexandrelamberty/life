@@ -205,15 +205,23 @@ func TestTaskUpdate(t *testing.T) {
 func TestTaskDone(t *testing.T) {
 	c := openDavClient(t)
 	cs := connect(t, c, Options{Toolsets: []string{"tasks"}})
+	seq, _ := c.OutboxSeq(ctx)
 	made := newTask(t, cs, map[string]any{"summary": "Renew passport"})
+	if now, _ := c.OutboxSeq(ctx); now <= seq { // the task, and the calendar "personal" made for it
+		t.Errorf("task_create left no outbox row: seq %d → %d", seq, now)
+	}
 	var out taskDoneOutput
 	decode(t, cs, "task_done", map[string]any{"ref": "Renew passport"}, &out)
 	if !out.Changed || out.Fields["status"] != "completed" || out.Recurring {
 		t.Errorf("done %+v", out)
 	}
+	seq, _ = c.OutboxSeq(ctx)
 	decode(t, cs, "task_done", map[string]any{"ref": made.ID}, &out)
 	if out.Changed {
 		t.Error("second done changed the task")
+	}
+	if now, _ := c.OutboxSeq(ctx); now != seq {
+		t.Errorf("a second task_done wrote to the outbox: %d → %d", seq, now)
 	}
 	var list tasksOutput
 	decode(t, cs, "tasks_list", map[string]any{}, &list)
@@ -242,5 +250,36 @@ func TestCalendarsList(t *testing.T) {
 	decode(t, cs, "calendars_list", map[string]any{}, &out)
 	if len(out.Calendars) != 1 || out.Calendars[0].Slug != "personal" || strings.Join(out.Calendars[0].Takes, ",") != "event,task,journal" {
 		t.Errorf("calendars %+v", out.Calendars)
+	}
+}
+
+// An assistant calls tools in parallel: the first writes of a fresh
+// database must not race to create the default calendar.
+func TestParallelFirstWrites(t *testing.T) {
+	cs := connect(t, openDavClient(t), Options{Toolsets: []string{"tasks", "journal", "calendar"}})
+	calls := []sdk.CallToolParams{
+		{Name: "task_create", Arguments: map[string]any{"fields": map[string]any{"summary": "a"}}},
+		{Name: "journal_write", Arguments: map[string]any{"text": "b"}},
+		{Name: "event_create", Arguments: map[string]any{"fields": map[string]any{"summary": "c", "start": "2026-12-02"}}},
+		{Name: "task_create", Arguments: map[string]any{"fields": map[string]any{"summary": "d"}}},
+	}
+	errs := make(chan string, len(calls))
+	for _, p := range calls {
+		go func() {
+			res, err := cs.CallTool(ctx, &p)
+			switch {
+			case err != nil:
+				errs <- p.Name + ": " + err.Error()
+			case res.IsError:
+				errs <- p.Name + ": " + text(res)
+			default:
+				errs <- ""
+			}
+		}()
+	}
+	for range calls {
+		if e := <-errs; e != "" {
+			t.Error(e)
+		}
 	}
 }
