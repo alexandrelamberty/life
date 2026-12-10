@@ -81,7 +81,7 @@ core/            shared library for every client and the server (no HTTP, no UI)
   client/        opens a client: config, database, services, sync session, login/logout,
                  sync status, conflicts, database change watcher (decision 0029)
   mcp/           MCP tools for `life mcp`: toolset registry, access levels and
-                 annotations, error messages; one file per toolset (decision 0044)
+                 annotations, error messages; one file per toolset (decisions 0044, 0049)
   internal/itemgen/  random valid items for property tests (rapid)
   arch_test.go   enforces the import rules below
 server/          lifed only
@@ -170,7 +170,10 @@ Parts planned for later milestones are listed in spec section 4.
   are named `<domain>_<verb>`. An item type gets list, search, get, create,
   update and archive from `items.go` (`listTool`, `searchTool`, …; its own
   list filters come from an input type that embeds `listCommon`, see
-  `notes.go`); a tool several toolsets offer is marked `Shared`. Test them through an in-memory MCP client
+  `notes.go`); a tool several toolsets offer is marked `Shared`. A DAV kind
+  gets get, create and update from `dav.go` (`davGetTool`, …): fields are
+  read with `davdoc.Parse` and written with `davdoc.Apply`, never by building
+  iCalendar text. Test them through an in-memory MCP client
   (`connect` in `core/mcp/mcp_test.go`), and check that writes leave an outbox
   row.
 - The desktop frontend calls `app/services` only through the generated bindings

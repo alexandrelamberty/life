@@ -812,7 +812,7 @@ Paths follow XDG on Linux and the platform conventions on macOS and Windows (dec
 
 ### MCP server (`life mcp`)
 
-`life mcp` serves MCP tools on stdin/stdout so an AI assistant can read and change the user's data (decision 0044). It is a client: it works on the local database through the core services, offline, and its changes sync like any other. The tools live in `core/mcp`, grouped in toolsets, one per domain (`notes`, `articles`, then the other item types and the DAV domains); each tool declares whether it reads, writes or may remove data, which becomes its MCP annotations. `[mcp]` in `config.toml` (or `--toolsets`, `--read-only`) chooses the toolsets and can leave out every tool that writes. Updates carry the `updated` value the model read and are refused when the item changed since; there is no delete tool. An HTTP transport for remote assistants is *later*.
+`life mcp` serves MCP tools on stdin/stdout so an AI assistant can read and change the user's data (decision 0044). It is a client: it works on the local database through the core services, offline, and its changes sync like any other. The tools live in `core/mcp`, grouped in toolsets, one per domain (`notes`, `articles`, `memos`, `ideas`, `projects`, `tasks`, `calendar`, `journal`, `contacts`; decision 0049); each tool declares whether it reads, writes or may remove data, which becomes its MCP annotations. `[mcp]` in `config.toml` (or `--toolsets`, `--read-only`) chooses the toolsets and can leave out every tool that writes. Events, tasks, journal entries and contacts are read and written with the editor's fields (section 10), through `davdoc`, so only the properties that changed are rewritten. Updates carry the `updated` value the model read and are refused when the item changed since; there is no delete tool. An HTTP transport for remote assistants is *later*.
 
 ### Shell integration
 
@@ -1049,7 +1049,7 @@ Section 2 (Key decisions) applies to every milestone. The table lists what else 
 | M5 Desktop app | 12, 13 | Services and screens; search, links and attachments in the UI |
 | M6 Android app | 8, 12 | Background sync triggers; mobile specifics |
 
-**Later (not in v1):** MCP toolsets beyond notes and articles, and an MCP HTTP transport (decision 0044), server push (SSE), article fetching and readability extraction, share-sheet capture, a TUI, end-to-end encryption, sharing with another person.
+**Later (not in v1):** MCP delete tools and an MCP HTTP transport (decisions 0044, 0049), server push (SSE), article fetching and readability extraction, share-sheet capture, a TUI, end-to-end encryption, sharing with another person.
 
 ## 18. Open questions
 

@@ -1095,6 +1095,33 @@ articles  article_set_status  write   Mark an article read
 articles  article_archive     write   Archive an article
 articles  notebooks_list      read    List notebooks
 articles  tags_list           read    List tags
+calendar  events_agenda       read    Show the agenda
+calendar  event_get           read    Read an event
+calendar  event_create        write   Create an event
+calendar  event_update        write   Change an event
+calendar  calendars_list      read    List calendars
+contacts  contacts_search     read    Find contacts
+contacts  contact_get         read    Read a contact
+contacts  contact_create      write   Create a contact
+contacts  contact_update      write   Change a contact
+contacts  addressbooks_list   read    List address books
+ideas     ideas_list          read    List ideas
+ideas     ideas_search        read    Search ideas
+ideas     idea_get            read    Read an idea
+ideas     idea_create         write   Create an idea
+ideas     idea_update         write   Change an idea
+ideas     idea_promote        write   Turn an idea into a project
+ideas     idea_archive        write   Archive an idea
+journal   journal_list        read    List journal entries
+journal   journal_get         read    Read a journal entry
+journal   journal_write       write   Write in the journal
+journal   journal_update      write   Change a journal entry
+memos     memos_list          read    List memos
+memos     memos_search        read    Search memos
+memos     memo_get            read    Read a memo
+memos     memo_create         write   Create a memo
+memos     memo_update         write   Change a memo
+memos     memo_archive        write   Archive a memo
 notes     notes_list          read    List notes
 notes     notes_search        read    Search notes
 notes     note_get            read    Read a note
@@ -1102,13 +1129,24 @@ notes     note_categories     read    List note categories
 notes     note_create         write   Create a note
 notes     note_update         write   Change a note
 notes     note_archive        write   Archive a note
+projects  projects_list       read    List projects
+projects  projects_search     read    Search projects
+projects  project_get         read    Read a project
+projects  project_create      write   Create a project
+projects  project_update      write   Change a project
+projects  project_archive     write   Archive a project
+tasks     tasks_list          read    List tasks
+tasks     task_get            read    Read a task
+tasks     task_create         write   Create a task
+tasks     task_update         write   Change a task
+tasks     task_done           write   Complete a task
 ```
 
 | Tool | What it does |
 | --- | --- |
 | `notes_list` | Notes without their bodies, newest change first; filters: notebook, tags (a tag matches its children), title part, category (and the ones below it), archived (`exclude`, `only`, `include`), sort, limit (50, at most 200) |
 | `notes_search` | Full-text search in notes with the query syntax of `life search` (`tag:`, `in:`, `is:archived`, `before:`, …) |
-| `note_get` | One note with its body and every field, by ID or title, with the outline of the body (its headings, where each section starts and how long it is). A long body comes in parts of at most 10,000 characters (`max_chars`, up to 50,000), cut after a line; `truncated` and `next_offset` say how to read on, `section` reads the part under one heading. `article_get` does the same. The server tells the assistant to pass IDs in full: notes imported together (`life import --markdown`) share their first 10 characters, the ULID's time part, so a short prefix matches many. A prefix still works; when it matches several items the error lists the first 10 |
+| `note_get` | One note with its body and every field, by ID or title, with the outline of the body (its headings, where each section starts and how long it is). A long body comes in parts of at most 10,000 characters (`max_chars`, up to 50,000), cut after a line; `truncated` and `next_offset` say how to read on, `section` reads the part under one heading. The other item types' `_get` tools do the same. The server tells the assistant to pass IDs in full: notes imported together (`life import --markdown`) share their first 10 characters, the ULID's time part, so a short prefix matches many. A prefix still works; when it matches several items the error lists the first 10 |
 | `note_categories` | The categories with their note counts |
 | `note_create` | A new note: title, body, notebook, tags, `source` and `category`; your note template applies first |
 | `note_update` | Changes title, notebook, tags, pinned, `source`, `category` and the body (the whole body, exact replacements, or text appended). It takes the `updated` value the assistant read and is refused if the note changed since, so nothing written elsewhere is overwritten |
@@ -1117,10 +1155,28 @@ notes     note_archive        write   Archive a note
 | `articles_list`, `articles_search`, `article_get`, `article_update`, `article_archive` | The same for articles; `articles_list` filters by `read_status` (`unread`, `reading`, `read`) instead of category |
 | `article_create` | A new article: title, body (the content or your notes), notebook, tags, `url`, `author`, `site`, `published` (YYYY-MM-DD), `read_status` (default `unread`), `rating` (1–5). Refused when an article with the same URL is already saved (archived ones too; a trailing slash does not count): the message names it |
 | `article_set_status` | Sets `read_status` and optionally `rating` (0 takes it away) without an `updated` value |
+| `memos_…`, `memo_…` | The same tools for memos: no title needed (the first line is the title), field `due` |
+| `ideas_…`, `idea_…` | The same for ideas; `ideas_list` filters by `status` (`seed`, `growing`, `ready`, `done`, `dropped`) |
+| `idea_promote` | Makes a project from an idea, linked both ways, as `life idea promote` |
+| `projects_…`, `project_…` | The same for projects; fields `status`, `start`, `due`, `area`, `task_list`; `projects_list` filters by `status` |
+| `tasks_list` | Open tasks (or `today`, `overdue`, `all`) by due date then priority, with the current local time; filters: task lists, project (ID or title), category |
+| `task_get`, `event_get`, `contact_get` | One object with the fields of the editor (`life task edit` shows the same), its calendar or address book, and its text |
+| `task_create`, `task_update` | Fields `summary`, `due`, `start`, `status`, `priority`, `percent`, `categories`, `parent` (a task's ID, UID or summary), `project` (a project's ID or title), and the description. An update changes only the fields given and keeps every other line of the iCalendar as it was; it takes `updated` like `note_update` |
+| `task_done` | Completes a task (a repeating one as a whole series), as `life task done` |
+| `events_agenda` | Events from one day to another (default: 7 days from today), repeating events expanded |
+| `event_create`, `event_update` | Fields `summary`, `start`, `end`, `all_day`, `location`, `rrule`, `categories`, `status`. A start without an end lasts one hour; a date as start makes an all-day event; moving the start keeps the length. A change to a repeating event changes the series |
+| `journal_list`, `journal_get` | Entries newest first (between two days), one entry by ID or by day |
+| `journal_write` | Adds text to the day's entry (today by default), or starts it |
+| `journal_update` | Changes an entry's fields (`summary`, `date`, `categories`, `status`) and text |
+| `contacts_search` | Contacts by part of the name or e-mail, or by phone number (0470… matches +32 470…) |
+| `contact_create`, `contact_update` | Fields `name`, `given`, `family`, `org`, `title`, `emails`, `phones`, `addresses`, `birthday`, `categories`, and the note. Photos and other properties keep their bytes |
+| `calendars_list`, `addressbooks_list` | Calendars (what each takes, the defaults) and address books |
 
-There is no delete tool. `--read-only` leaves out every tool whose access is
-`write`. Tasks, calendar, journal, contacts, memos, projects and ideas are
-*later*. An unknown toolset name exits with code 2.
+Dates take the document form (`2026-12-01`, `2026-12-01 14:00`, with an
+optional zone) or words (`tomorrow 9:00`, `fri`, `+3d`), in your time zone.
+There is no delete tool: archive an item, cancel a task or an event with its
+status. `--read-only` leaves out every tool whose access is `write`. An
+unknown toolset name exits with code 2.
 
 #### Checks and settings
 
