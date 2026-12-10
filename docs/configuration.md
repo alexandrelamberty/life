@@ -379,11 +379,11 @@ a part was installed.
 | --- | --- | --- |
 | `life` | `install.sh` | `/usr/local/bin/life` as root, else `~/.local/bin/life`; `--dir DIR` or `LIFE_INSTALL_DIR`: `DIR/life` |
 | `life` | `install.ps1` | `%LOCALAPPDATA%\Programs\life\life.exe` (or `$env:LIFE_INSTALL_DIR`), added to the user's `PATH` |
-| `lifed` | `.deb`, `.rpm` (also through `install.sh`) | `/usr/bin/lifed`, `/usr/bin/lifed-backup`; `/usr/lib/systemd/system/lifed.service`, `lifed-backup.service`, `lifed-backup.timer`; `/var/lib/lifed` and `/var/backups/lifed` (`lifed:lifed`, 0750), `/etc/lifed` (`root:lifed`, 0750) |
+| `lifed` | `.deb`, `.rpm` (also through `install.sh`) | `/usr/bin/lifed`, `/usr/bin/lifed-backup`; `/usr/lib/systemd/system/lifed.service`, `lifed-backup.service`, `lifed-backup.timer`; `/usr/share/doc/lifed/LICENSE`; `/var/lib/lifed` and `/var/backups/lifed` (`lifed:lifed`, 0750), `/etc/lifed` (`root:lifed`, 0750) |
 | `lifed` | `install.sh` without apt or dnf | the same with `/usr/local/bin` and `/etc/systemd/system` |
 | `lifed` | `install.sh --no-service`, `--dir`, macOS | the binary only, as for `life` |
 | `lifed` | image `ghcr.io/alexandrelamberty/lifed` | `/usr/local/bin/lifed`; data in the volume at `/var/lib/lifed`; TLS files from `/etc/lifed` |
-| `life-desktop` | `.deb`, `.rpm` | `/usr/bin/life-desktop`, `/usr/share/applications/life-desktop.desktop`, `/usr/share/icons/hicolor/128x128/apps/life-desktop.png` |
+| `life-desktop` | `.deb`, `.rpm` | `/usr/bin/life-desktop`, `/usr/share/applications/life-desktop.desktop`, `/usr/share/icons/hicolor/128x128/apps/life-desktop.png`, `/usr/share/doc/life-desktop/LICENSE` |
 | `life-desktop` | `install.sh` without apt or dnf | `~/.local/bin/life-desktop`, `$XDG_DATA_HOME/applications/life-desktop.desktop` and its icon (as root or with `--dir`: the binary only) |
 | `life-desktop` | `install.sh` on macOS | `~/Applications/life-desktop.app` (or `--dir DIR`) |
 | `life-desktop` | `install.ps1`, `_setup.exe` | `%LOCALAPPDATA%\Programs\Life Suite`, a Start menu entry and an uninstaller in Settings → Apps |

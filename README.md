@@ -173,3 +173,7 @@ See [docs/setup.md](docs/setup.md) for every command.
 | [docs/cutover.md](docs/cutover.md) | Moving every device from Radicale to `lifed`, and the M4 acceptance checks |
 | [docs/SPEC.md](docs/SPEC.md) | The specification: what will be built and why |
 | [docs/decisions/](docs/decisions/) | Choices made during implementation that refine the spec |
+
+## License
+
+MIT, see [LICENSE](LICENSE).

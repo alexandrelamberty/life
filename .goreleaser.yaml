@@ -38,7 +38,7 @@ archives:
     format_overrides:
       - goos: windows
         formats: [zip]
-    files: [README.md]
+    files: [README.md, LICENSE]
   - id: lifed
     ids: [lifed]
     name_template: "lifed_{{ .Os }}_{{ .Arch }}"
@@ -50,6 +50,7 @@ archives:
     # deb or rpm.
     files:
       - README.md
+      - LICENSE
       - deploy/lifed.service
       - deploy/lifed-backup.service
       - deploy/lifed-backup.timer
@@ -65,6 +66,7 @@ nfpms:
     vendor: Life Suite
     homepage: https://github.com/alexandrelamberty/life
     maintainer: Alexandre Lamberty
+    license: MIT
     description: |-
       Life Suite server: sync for the life CLI and the apps, CalDAV and CardDAV.
     section: net
@@ -81,6 +83,10 @@ nfpms:
         dst: /usr/bin/lifed-backup
         file_info:
           mode: 0755
+      - src: LICENSE
+        dst: /usr/share/doc/lifed/LICENSE
+        file_info:
+          mode: 0644
     scripts:
       preinstall: deploy/packaging/preinstall.sh
       postinstall: deploy/packaging/postinstall.sh
@@ -100,6 +106,7 @@ dockers_v2:
       org.opencontainers.image.title: lifed
       org.opencontainers.image.description: Life Suite server
       org.opencontainers.image.source: https://github.com/alexandrelamberty/life
+      org.opencontainers.image.licenses: MIT
       org.opencontainers.image.version: "{{ .Version }}"
       org.opencontainers.image.revision: "{{ .FullCommit }}"
       org.opencontainers.image.created: "{{ .Date }}"

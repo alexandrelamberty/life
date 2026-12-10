@@ -37,7 +37,7 @@ linux)
 	stage=$(mktemp -d)
 	mkdir "$stage/life-desktop"
 	install -m 0755 bin/life-desktop "$stage/life-desktop/life-desktop"
-	install -m 0644 build/linux/life-desktop.desktop build/appicon.png "$stage/life-desktop/"
+	install -m 0644 build/linux/life-desktop.desktop build/appicon.png ../../LICENSE "$stage/life-desktop/"
 	tar --owner=0 --group=0 --numeric-owner -czf "$out/life-desktop_linux_$goarch.tar.gz" -C "$stage" life-desktop
 	rm -rf "$stage"
 	;;
