@@ -175,6 +175,9 @@ func run(l launch) error {
 	// GTK's main loop, and placing it the list of screens. The small windows
 	// are then made ahead of use (quick_desktop.go).
 	app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
+		if !l.quick() && ui.placeMainOnce() {
+			ui.centreMain()
+		}
 		l.showQuick(ui)
 		ui.warmQuick()
 	})

@@ -33,8 +33,37 @@ func (s *shell) background(panel bool) application.RGBA {
 }
 
 func (s *shell) showMain() {
+	first := s.placeMainOnce()
 	s.main.Show()
+	if first {
+		s.centreMain()
+	}
 	s.main.Focus()
+}
+
+// placeMainOnce reports whether the main window has not yet been centred,
+// and marks it centred: it is centred the first time it shows (at start, or
+// later when the app started on a small window), then stays where the user
+// puts it.
+func (s *shell) placeMainOnce() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	first := !s.mainPlaced
+	s.mainPlaced = true
+	return first
+}
+
+// centreMain centres the main window, at its size, on the screen the user
+// works on (Wails would put it on the first monitor). A tiling window
+// manager that tiles it ignores this.
+func (s *shell) centreMain() {
+	w, h := s.main.Size()
+	x, y, ok := s.centre(w, h)
+	if !ok {
+		return
+	}
+	s.main.SetPosition(x, y)
+	placeWindow(xWindowID(s.main), x, y, w, h)
 }
 
 // workScreen is the screen of the focused window or the pointer; nil when

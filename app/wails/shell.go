@@ -21,8 +21,9 @@ type shell struct {
 	mu gosync.Mutex
 	// The small windows of the desktop, made hidden once and reused:
 	// capture, list, viewer, palette (quick_desktop.go, decision 0047).
-	quickWins map[string]*application.WebviewWindow
-	menu      *application.WebviewWindow // the XEmbed tray's menu (tray_linux.go)
+	quickWins  map[string]*application.WebviewWindow
+	menu       *application.WebviewWindow // the XEmbed tray's menu (tray_linux.go)
+	mainPlaced bool                       // the main window was centred once (desktop)
 }
 
 // ServiceName names the service in the bindings.

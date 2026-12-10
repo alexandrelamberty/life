@@ -66,7 +66,8 @@ one only hides it. Showing one changes its route in place and sends its page
 input, the viewer emptied until the item loads); it is marked a dialog again
 (GTK gives a hidden window a new X window) and centred on the working screen
 at its own size (`xtray.Place`: GTK4 cannot move a window, and a hidden
-window shown again does not keep its size). A second launch (`life-desktop
+window shown again does not keep its size). The main window is centred the
+same way the first time it shows. A second launch (`life-desktop
 --palette` from a key) hands its request to the running app over D-Bus
 before it opens the database or starts Wails (`handoff_linux.go`, Wails'
 single-instance protocol; Wails' own check remains the fallback). The
