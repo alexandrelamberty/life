@@ -20,7 +20,7 @@
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.44.2",
     "@lucide/svelte": "^1.88.0",
-    "@wailsio/runtime": "3.0.0",
+    "@wailsio/runtime": "3.1.0",
     "pdfjs-dist": "^6.5.438",
     "three": "^0.187.0"
   },
