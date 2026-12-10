@@ -212,8 +212,11 @@ type davCreateInput struct {
 // as a project title turned into its ID. It runs outside any transaction.
 type prepareFunc func(ctx context.Context, env *Env, fields map[string]any) error
 
+// finishFunc fills defaults into the fields of a new object.
+type finishFunc func(f *davdoc.Fields)
+
 // davCreate creates an object of k's kind.
-func davCreate(ctx context.Context, env *Env, k davKind, in davCreateInput, prepare prepareFunc) (davSummary, error) {
+func davCreate(ctx context.Context, env *Env, k davKind, in davCreateInput, prepare prepareFunc, finish finishFunc) (davSummary, error) {
 	if in.Fields == nil {
 		in.Fields = map[string]any{}
 	}
@@ -227,6 +230,9 @@ func davCreate(ctx context.Context, env *Env, k davKind, in davCreateInput, prep
 		return davSummary{}, err
 	}
 	f.Body = in.Body
+	if finish != nil {
+		finish(&f)
+	}
 	o, err := env.C.Dav.Create(ctx, k.Kind, in.Collection, f)
 	if err != nil {
 		return davSummary{}, err
@@ -234,11 +240,11 @@ func davCreate(ctx context.Context, env *Env, k davKind, in davCreateInput, prep
 	return k.summary(ctx, env, o)
 }
 
-func davCreateTool(k davKind, prepare prepareFunc) Tool {
+func davCreateTool(k davKind, more string, prepare prepareFunc, finish finishFunc) Tool {
 	return NewTool(Tool{Name: k.One + "_create", Title: "Create " + k.a(), Access: Write,
-		Description: "Create " + k.a() + ". Its fields: " + k.Fields + ". " + whenHelp},
+		Description: "Create " + k.a() + " in the default " + k.collection() + " or the one named. Its fields: " + k.Fields + ". " + more + whenHelp},
 		func(ctx context.Context, env *Env, in davCreateInput) (davSummary, error) {
-			return davCreate(ctx, env, k, in, prepare)
+			return davCreate(ctx, env, k, in, prepare, finish)
 		})
 }
 

@@ -164,7 +164,7 @@ func init() {
 		Tools: []Tool{
 			tasksListTool,
 			davGetTool(taskKind),
-			davCreateTool(taskKind, taskRefs),
+			davCreateTool(taskKind, "", taskRefs, nil),
 			davUpdateTool(taskKind, taskRefs),
 			taskDoneTool,
 			calendarsTool,
