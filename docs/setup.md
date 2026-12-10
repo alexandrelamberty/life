@@ -1667,13 +1667,15 @@ installs over an earlier one.
 
 Besides what the desktop app needs (Go, Node.js, the Wails CLI) you need the
 Android SDK with the NDK and the command-line tools (Android Studio → SDK
-Manager), and a full JDK: the system Java runtime is not enough, Android
-Studio's bundled one works. No emulator is needed; install on a phone with USB
-debugging on.
+Manager), and a full JDK 21 (Debian: `openjdk-21-jdk-headless`; the runtime
+alone is not enough). Android Studio's bundled JDK works for debug builds, but
+since it moved to Java 25 the lint check of release builds fails with the
+project's Android Gradle Plugin (8.7.3); the release workflow uses JDK 21 too.
+No emulator is needed; install on a phone with USB debugging on.
 
 ```sh
 export ANDROID_HOME=$HOME/Android/Sdk
-export JAVA_HOME=<android-studio>/jbr
+export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
 cd app/wails
 wails3 task phone           # debug build: bin/life-android.apk (arm64, about 20 MB)
 wails3 task phone:install   # adb install -r (keeps the app's data), then starts it
