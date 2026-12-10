@@ -11,7 +11,9 @@ Wants=network-online.target
 Type=simple
 User=lifed
 Group=lifed
-ExecStart=/usr/local/bin/lifed serve
+# A bare name: systemd finds it in /usr/local/bin (manual install) or
+# /usr/bin (deb, rpm), in that order (systemd 239 or newer).
+ExecStart=lifed serve
 Restart=on-failure
 RestartSec=5s
 # lifed reads /etc/lifed/lifed.toml when it exists; LIFED_* variables override it.

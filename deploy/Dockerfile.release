@@ -1,0 +1,24 @@
+# Container image for lifed, built by GoReleaser from the release binaries
+# (.goreleaser.yaml, decision 0049): ghcr.io/alexandrelamberty/lifed.
+# Same image as deploy/Dockerfile, which builds from source for local use.
+# GoReleaser puts each binary at <os>/<arch>/lifed in the build context.
+
+# An empty data directory owned by the nonroot user (uid 65532), so a new named
+# volume is writable. Runs on the build machine: no emulation needed.
+FROM --platform=$BUILDPLATFORM busybox:stable AS data
+RUN mkdir -p /out/data
+
+FROM gcr.io/distroless/static-debian12:nonroot
+ARG TARGETPLATFORM
+COPY $TARGETPLATFORM/lifed /usr/local/bin/lifed
+COPY --from=data --chown=65532:65532 /out/data /var/lib/lifed
+ENV LIFED_DATA_DIR=/var/lib/lifed \
+    LIFED_LISTEN=0.0.0.0:8443 \
+    LIFED_TLS_MODE=files \
+    LIFED_TLS_CERT_FILE=/etc/lifed/lifed.crt \
+    LIFED_TLS_KEY_FILE=/etc/lifed/lifed.key
+VOLUME /var/lib/lifed
+EXPOSE 8443
+USER nonroot:nonroot
+ENTRYPOINT ["/usr/local/bin/lifed"]
+CMD ["serve"]
