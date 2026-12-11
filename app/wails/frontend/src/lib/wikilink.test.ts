@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { wikiTrigger } from './wikilink'
+import { closedAfter, wikiTrigger } from './wikilink'
 
 describe('wikiTrigger', () => {
   it.each([
@@ -26,5 +26,18 @@ describe('wikiTrigger', () => {
 
   it('allows a link after a closed code span', () => {
     expect(wikiTrigger('`code` [[q')).toEqual({ from: 7, query: 'q' })
+  })
+})
+
+describe('closedAfter', () => {
+  it.each([
+    [']]', ']]', 2], // [[ typed: the editor added ]]
+    [']] and more', ']]', 2],
+    ['', ']]', 0],
+    [' ]]', ']]', 0], // not right after the cursor
+    [']', ']]', 0],
+    ['}}', '}}', 2], // {{< typed: the editor added }}
+  ])('%j %j', (after, close, want) => {
+    expect(closedAfter(after, close)).toBe(want)
   })
 })

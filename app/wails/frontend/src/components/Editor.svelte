@@ -18,7 +18,7 @@
     type CompletionResult,
   } from '@codemirror/autocomplete'
   import { ItemService } from '../lib/api'
-  import { wikiLink, wikiTrigger } from '../lib/wikilink'
+  import { closedAfter, wikiLink, wikiTrigger } from '../lib/wikilink'
   import { placeRefs, refMime } from '../lib/attach'
   import { shortcode, shortcodeTrigger } from '../lib/embeds/embed'
 
@@ -50,10 +50,11 @@
     const t = wikiTrigger(line.text.slice(0, ctx.pos - line.from), line.from)
     if (!t) return null
     const found = await ItemService.Complete(t.query, 20)
-    // Typing ]] after the query is left alone: replace through the cursor only.
+    // The ]] the editor added when [[ was typed is replaced too.
+    const after = line.text.slice(ctx.pos - line.from)
     return {
       from: t.from,
-      to: ctx.pos,
+      to: ctx.pos + closedAfter(after, ']]'),
       filter: false,
       options: (found ?? []).map((s) => ({
         label: s.title || s.id,
@@ -71,9 +72,10 @@
     if (!t) return null
     const q = t.query.toLowerCase()
     const list = (await attachments()).filter((a) => a.filename.toLowerCase().includes(q))
+    const after = line.text.slice(ctx.pos - line.from)
     return {
       from: t.from,
-      to: ctx.pos,
+      to: ctx.pos + closedAfter(after, '}}'),
       filter: false,
       options: list.map((a) => ({ label: a.filename, detail: a.mime, apply: shortcode(a.id) })),
     }

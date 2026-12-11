@@ -25,3 +25,13 @@ export function wikiTrigger(text: string, lineStart = 0): Trigger | null {
 export function wikiLink(id: string): string {
   return `[[${id}]]`
 }
+
+/**
+ * closedAfter is how many characters of after (the line after the cursor)
+ * to replace along with a completion: the editor closes brackets as they
+ * are typed, so `[[` is followed by `]]` and `{{<` by `}}`. Replacing only
+ * up to the cursor would leave them after the inserted link or shortcode.
+ */
+export function closedAfter(after: string, close: string): number {
+  return after.startsWith(close) ? close.length : 0
+}
