@@ -141,7 +141,7 @@ func (s *SyncService) syncOnce(ctx context.Context, full bool, auth client.Auth)
 	s.p.done(s.a.opts.Now(), outcome)
 	s.state, s.last = res.State, res
 	s.mu.Unlock()
-	s.a.emit.Emit(EventSyncFinished, res)
+	s.a.emit.Emit(EventSyncFinished, *res) // a value: the type it is registered with
 	if res.Conflicts+res.ConflictCopies > 0 {
 		if cs, err := s.a.c.Conflicts(ctx, false); err == nil {
 			s.a.emit.Emit(EventSyncConflict, len(cs))

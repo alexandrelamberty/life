@@ -2,9 +2,11 @@ package services
 
 import (
 	"context"
+	"fmt"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	gosync "sync"
 	"testing"
@@ -21,11 +23,25 @@ import (
 
 var ctx = context.Background()
 
-// recorder is an Emitter that keeps every event.
+// eventData is the data type each event is registered with in
+// wails/main.go: Wails drops an event whose data has another type, and the
+// frontend never hears of it.
+var eventData = map[string]reflect.Type{
+	EventSyncFinished:   reflect.TypeFor[SyncResult](),
+	EventSyncConflict:   reflect.TypeFor[int](),
+	EventRunOutput:      reflect.TypeFor[RunOutput](),
+	EventRunDone:        reflect.TypeFor[RunDone](),
+	EventImportProgress: reflect.TypeFor[ImportProgress](),
+	EventSiteServer:     reflect.TypeFor[string](),
+}
+
+// recorder is an Emitter that keeps every event. It notes events whose data
+// does not have the registered type; newApp fails the test on them.
 type recorder struct {
 	mu     gosync.Mutex
 	events []string
 	data   []any
+	wrong  []string
 }
 
 func (r *recorder) Emit(name string, data any) {
@@ -33,6 +49,9 @@ func (r *recorder) Emit(name string, data any) {
 	defer r.mu.Unlock()
 	r.events = append(r.events, name)
 	r.data = append(r.data, data)
+	if typ, ok := eventData[name]; ok && reflect.TypeOf(data) != typ {
+		r.wrong = append(r.wrong, fmt.Sprintf("%s: data %T, registered %v", name, data, typ))
+	}
 }
 
 func (r *recorder) names() []string {
@@ -120,7 +139,14 @@ func newApp(t *testing.T, e *env, mod func(*Options)) (*App, *recorder) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { a.Close() })
+	t.Cleanup(func() {
+		a.Close()
+		rec.mu.Lock()
+		defer rec.mu.Unlock()
+		for _, w := range rec.wrong {
+			t.Errorf("event %s", w)
+		}
+	})
 	return a, rec
 }
 
