@@ -278,7 +278,6 @@ jobs:
       packages: write # the image attestation
     env:
       VERSION: ${{ needs.version.outputs.VERSION }}
-      LIFE_VERSION_NAME: ${{ needs.version.outputs.LIFE_VERSION_NAME }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -296,9 +295,6 @@ jobs:
           sed "s/^.DefaultVersion = 'latest'\$/\$DefaultVersion = '$TAG'/" ../scripts/install.ps1 > install.ps1
           grep -qx "DEFAULT_VERSION=$TAG" install.sh
           grep -qxF "\$DefaultVersion = '$TAG'" install.ps1
-          # A release also has every file with its version in the name; edge
-          # is replaced on every push and keeps the plain names only.
-          if [ "$MODE" != edge ]; then ../scripts/release/versioned.sh . "$LIFE_VERSION_NAME"; fi
           sha256sum -- * > SHA256SUMS
           cat SHA256SUMS
       - if: env.MODE != 'dry-run'

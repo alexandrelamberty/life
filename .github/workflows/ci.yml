@@ -84,8 +84,6 @@ jobs:
         run: shellcheck scripts/release/*.sh scripts/install.sh deploy/packaging/*.sh deploy/lifed-backup.sh
       - name: version.sh
         run: scripts/release/version_test.sh
-      - name: versioned.sh
-        run: scripts/release/versioned_test.sh
       - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
           version: "~> v2"
