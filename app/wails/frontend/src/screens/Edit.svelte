@@ -71,7 +71,9 @@
   let invalid: SubmitResult | null = $state(null)
   let saving = $state(false)
   let dirty = false
-  let editor: { insert(refs: string[]): void; insertLink(ref: string): void; set(text: string): void } | undefined = $state()
+  let editor:
+    | { insert(refs: string[]): void; insertLink(ref: string): void; set(text: string): void; edit(from: number, to: number, text: string): void }
+    | undefined = $state()
   let metaEditor: { set(text: string): void } | undefined = $state()
   let attaching = $state(false)
 
@@ -110,6 +112,12 @@
       // a preview that fails keeps the last one
     }
   }, 250)
+
+  /** tick ticks or unticks box n of the preview in the text being edited (decision 0054). */
+  async function tick(n: number, checked: boolean) {
+    const e = await ItemService.PreviewTask(body, n, checked)
+    if (e) editor?.edit(e.from, e.from + 1, e.insert)
+  }
 
   /** update stores the text after the body, the frontmatter or the title changed. */
   function update() {
@@ -385,7 +393,7 @@
         {/if}
       {/key}
       {#if showPreview}
-        <div class="preview"><Markdown html={preview} runPreview /></div>
+        <div class="preview"><Markdown html={preview} runPreview {tick} /></div>
       {/if}
     </div>
   {/if}

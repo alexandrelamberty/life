@@ -24,6 +24,7 @@
     runItem = '',
     runPreview = false,
     follow,
+    tick,
   }: {
     html: string
     /** mount viewers into shortcode placeholders (off for a text file shown inside one) */
@@ -34,6 +35,8 @@
     runPreview?: boolean
     /** opens a wikilink's object instead of going to its page in this window (the quick viewer) */
     follow?: (kind: string, id: string) => unknown
+    /** ticks (checked) or unticks task-list box n (data-task): the boxes can be clicked (decision 0054) */
+    tick?: (n: number, checked: boolean) => Promise<unknown>
   } = $props()
   let root: HTMLElement
 
@@ -78,6 +81,31 @@
     for (const b of bars.values()) unmount(b.comp)
     bars = next
   })
+
+  // Task-list boxes are rendered disabled; with tick they can be clicked.
+  $effect(() => {
+    void html
+    if (!root || !tick) return
+    for (const box of root.querySelectorAll<HTMLInputElement>('input[type=checkbox][data-task]')) {
+      box.disabled = false
+      box.title = box.checked ? 'Untick' : 'Tick'
+    }
+  })
+
+  async function change(e: Event) {
+    const box = e.target as HTMLInputElement
+    if (!tick || !box.matches('input[type=checkbox][data-task]')) return
+    const checked = box.checked
+    box.disabled = true // until the text is saved and rendered again
+    try {
+      await tick(Number(box.dataset.task), checked)
+    } catch (err) {
+      box.checked = !checked
+      app.notify(message(err), true)
+    } finally {
+      box.disabled = false
+    }
+  }
 
   // Icons mounted into the rendered HTML; unmounted when it is rendered again.
   let marks: ReturnType<typeof mount>[] = []
@@ -183,7 +211,7 @@
 </script>
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-<div class="markdown" bind:this={root} onclick={click}>
+<div class="markdown" bind:this={root} onclick={click} onchange={change}>
   <!-- sanitised by core/render -->
   {@html html}
 </div>

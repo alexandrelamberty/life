@@ -270,6 +270,16 @@ label > textarea {
   list-style: none;
   padding-left: 1em;
 }
+/* Boxes that can be ticked (decision 0054). */
+.markdown input[type='checkbox'][data-task]:not(:disabled) {
+  cursor: pointer;
+  accent-color: var(--accent);
+}
+html.mobile .markdown input[type='checkbox'][data-task] {
+  width: 1.15em;
+  height: 1.15em;
+  vertical-align: -0.15em;
+}
 
 /* The phone (html.mobile, decision 0034): larger text and touch targets;
    16 px inputs so the web view does not zoom in on focus. */

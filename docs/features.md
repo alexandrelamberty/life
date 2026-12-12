@@ -73,6 +73,8 @@ What Life Suite does today, part by part. Planned features are in the
 - Paste or drop files into the editor to attach them; images show in the text,
   and `{{< attachment <id> >}}` shortcodes play audio and video and show PDFs,
   CSV/XLSX sheets, text files and STL 3D models.
+- Checklists (`- [ ] milk`) tick in an item's text and in the editor's
+  preview; only the character between the brackets changes.
 - Code blocks marked ` ```bash run ` get a Run button, with the output below,
   once turned on.
 - Settings → Configuration changes every `config.toml` setting, keeping the

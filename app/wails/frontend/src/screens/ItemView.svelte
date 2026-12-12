@@ -47,6 +47,17 @@
       })
   })
 
+  /** tick ticks or unticks a task-list box of the text (decision 0054); the page reloads with the saved text. */
+  async function tick(n: number, checked: boolean) {
+    if (!item) return
+    try {
+      item = await ItemService.SetTask(item.id, item.updated, n, checked)
+    } catch (e) {
+      app.changed() // read it again: it changed since it was shown
+      throw e
+    }
+  }
+
   async function editExternal() {
     external = true
     try {
@@ -140,7 +151,7 @@
         {#if item.published}<span class="chip">published</span>{/if}
         <h1>{item.title}</h1>
       </div>
-      {#if html.trim()}<Markdown {html} runItem={item.id} />{:else}<p class="muted">No text.</p>{/if}
+      {#if html.trim()}<Markdown {html} runItem={item.id} {tick} />{:else}<p class="muted">No text.</p>{/if}
     </article>
     {/if}
     {#if !app.mobile}

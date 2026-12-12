@@ -66,12 +66,14 @@ func New() *Renderer {
 		goldmark.WithParserOptions(
 			parser.WithInlineParsers(util.Prioritized(wikiParser{}, 199)), // before links (200)
 			parser.WithBlockParsers(util.Prioritized(embedParser{}, 750)), // after fenced code (700)
-			parser.WithASTTransformers(util.Prioritized(attachmentTransformer{}, 100), util.Prioritized(runTransformer{}, 110)),
+			parser.WithASTTransformers(util.Prioritized(attachmentTransformer{}, 100), util.Prioritized(runTransformer{}, 110),
+				util.Prioritized(taskTransformer{}, 120)), // before footnotes (999)
 		),
 		goldmark.WithRendererOptions(
 			html.WithUnsafe(), // raw HTML is kept here and sanitised below
 			renderer.WithNodeRenderers(util.Prioritized(wikiRenderer{}, 100), util.Prioritized(embedRenderer{}, 100),
-				util.Prioritized(fileLinkRenderer{}, 100), util.Prioritized(runRenderer{}, 100)),
+				util.Prioritized(fileLinkRenderer{}, 100), util.Prioritized(runRenderer{}, 100),
+				util.Prioritized(taskRenderer{}, 100)), // before GFM's (500)
 		),
 	)
 	return &Renderer{md: md, policy: policy()}
@@ -346,6 +348,7 @@ func policy() *bluemonday.Policy {
 	p.AllowAttrs("dir").Matching(bluemonday.Direction).OnElements("bdi", "bdo")
 	p.AllowAttrs("type").Matching(regexp.MustCompile(`^checkbox$`)).OnElements("input")
 	p.AllowAttrs("checked", "disabled").Matching(regexp.MustCompile(`^(|checked|disabled)$`)).OnElements("input")
+	p.AllowAttrs("data-task").Matching(regexp.MustCompile(`^[0-9]{1,5}$`)).OnElements("input") // tasks.go
 	// Shortcode placeholders (embed.go): the app reads these, never a URL.
 	p.AllowAttrs("data-kind").Matching(regexp.MustCompile(`^[a-z][a-z0-9-]{0,30}$`)).OnElements("div")
 	p.AllowAttrs("data-id").Matching(regexp.MustCompile(`^[0-9A-Z]{26}$`)).OnElements("div")

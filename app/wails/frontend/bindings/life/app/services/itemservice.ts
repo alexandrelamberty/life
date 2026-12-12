@@ -212,6 +212,15 @@ export function Preview(content: string): $CancellablePromise<$models.Rendered |
 }
 
 /**
+ * PreviewTask finds task-list box n of an editor's Life Markdown text, as
+ * Preview numbers it, and says which character to change to tick it
+ * (checked) or untick it; nil when it is already as asked.
+ */
+export function PreviewTask(content: string, n: number, checked: boolean): $CancellablePromise<$models.TaskEdit | null> {
+    return $Call.ByID(3555485335, content, n, checked);
+}
+
+/**
  * Promote creates a project from an idea and links both, as
  * life idea promote does; it returns the project.
  */
@@ -257,6 +266,17 @@ export function SaveAttachment(attID: string, dest: string): $CancellablePromise
  */
 export function Set(id: string, exprs: string[] | null): $CancellablePromise<$models.Item | null> {
     return $Call.ByID(3801541886, id, exprs);
+}
+
+/**
+ * SetTask ticks (checked) or unticks task-list box n of an item's body, the
+ * data-task number of its rendered HTML (decision 0054). updated is the
+ * Updated value the page shows: when the item changed since, nothing is
+ * saved (ErrItemChanged). Only the character between the brackets changes;
+ * a box already as asked saves nothing.
+ */
+export function SetTask(id: string, updated: string, n: number, checked: boolean): $CancellablePromise<$models.Item | null> {
+    return $Call.ByID(790747779, id, updated, n, checked);
 }
 
 /**

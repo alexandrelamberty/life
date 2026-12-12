@@ -203,6 +203,11 @@
     return () => view?.destroy()
   })
 
+  /** edit replaces from–to with text (a box ticked in the preview), the cursor left where it is. */
+  export function edit(from: number, to: number, text: string) {
+    if (view && to <= view.state.doc.length) view.dispatch({ changes: { from, to, insert: text } })
+  }
+
   /** set replaces the text (after a merge, the saved text is shown). */
   export function set(text: string) {
     if (view && text !== view.state.doc.toString()) {

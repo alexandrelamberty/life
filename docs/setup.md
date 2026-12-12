@@ -1636,6 +1636,13 @@ at one for its name, as used below):
   Ctrl+S saves. A change made elsewhere meanwhile is merged, as in the CLI.
   "Edit in the external editor" uses `app.editor` (else `editor`) from `config.toml`. An edit
   open in the CLI is refused in the app, and the other way round.
+- **Checklists** (decision 0054): the boxes of a task list (`- [ ] milk`)
+  can be ticked in an item's text: the item is saved at once, with only the
+  character between the brackets changed (`x`, or a space to untick). In the
+  editor's preview a tick changes the text being edited instead, saved with
+  it. A box whose item changed elsewhere since it was shown is not saved: the
+  item is shown again and the box can be ticked there. Checklists in events,
+  tasks, journal entries and contacts, and in the quick viewer, stay read only.
 - **Running code blocks** (desktop, off by default; decision 0039): with
   "Run code blocks" on in Settings → Configuration (`enabled = true` under
   `[app.run]` in `config.toml`), a fenced block marked
@@ -1843,7 +1850,8 @@ The app uses a touch layout on Android (a tablet gets the same one):
   (each tap adds a level), bold, italic, list, task, link, `[[` (link to an
   item: a list of matching titles appears as you type) and code, plus 📎 to
   attach a file. While the keyboard is up the tabs hide, so the toolbar sits
-  on it. *Preview* shows the rendered text instead of the editor.
+  on it. *Preview* shows the rendered text instead of the editor; its
+  checklist boxes tick in the text, as on the desktop.
 - **Calendar**: Day, Agenda (the next two weeks, day by day) and Month (dots
   for the days with events; tap a day to open it).
 - **Tasks**: one list of the tasks in the lists chosen in Settings → Tasks

@@ -1182,6 +1182,15 @@ export interface TaskDetail {
 }
 
 /**
+ * TaskEdit is where the editor ticks a box: the character at From (in
+ * UTF-16 code units, as the editor counts) becomes Insert.
+ */
+export interface TaskEdit {
+    "from": number;
+    "insert": string;
+}
+
+/**
  * TaskFilter selects tasks.
  */
 export interface TaskFilter {
