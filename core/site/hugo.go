@@ -20,9 +20,13 @@ const HugoConfigName = "hugo.toml"
 
 // InitOptions are the starting values of a new site.
 type InitOptions struct {
-	Title       string    // site.toml's title; default "My site"
-	Description string    // the slogan
-	License     string    // such as "MIT"
+	// Title, Description (the slogan) and License go into the Hugo config
+	// as title, params.description and params.license. The title of a new
+	// Hugo config defaults to "My site"; an existing one gets only what is
+	// given, where it does not set it yet.
+	Title       string
+	Description string
+	License     string
 	BaseURL     string    // default http://localhost:1313/
 	Sections    []Section // may be empty: add them to site.toml later
 	Layout      string    // LayoutSingle ("") or LayoutDomains
@@ -50,10 +54,15 @@ func Init(dir string, o InitOptions) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
-	if o.Title == "" {
-		o.Title = "My site"
+	id := Identity{strings.TrimSpace(o.Title), strings.TrimSpace(o.Description), strings.TrimSpace(o.License)}
+	if err := (&Config{Title: id.Title, Description: id.Description, License: id.License}).Validate(); err != nil {
+		return err
 	}
-	c := &Config{Title: o.Title, Description: o.Description, License: o.License, Layout: o.Layout, Sections: o.Sections}
+	if id.Title == "" && !hugoSite {
+		id.Title = "My site"
+	}
+	c := &Config{Layout: o.Layout, Sections: o.Sections}
+	c.ensureHome()
 	if err := c.Validate(); err != nil {
 		return err
 	}
@@ -61,13 +70,12 @@ func Init(dir string, o InitOptions) error {
 		if hugoSite {
 			return fmt.Errorf("%s: %w", dir, ErrNotEmpty)
 		}
-		return initDomains(dir, c, o)
+		return initDomains(dir, c, id)
 	}
 	if !hugoSite {
 		if o.BaseURL == "" {
 			o.BaseURL = "http://localhost:1313/"
 		}
-		// The title is site.toml's: hugo.toml would override it.
 		cfg := fmt.Sprintf("baseURL = %s\nlanguageCode = \"en\"\n\n[taxonomies]\ntag = \"tags\"\ncategory = \"categories\"\n",
 			strconv.Quote(o.BaseURL))
 		if err := os.WriteFile(filepath.Join(dir, HugoConfigName), []byte(cfg), 0o644); err != nil {
@@ -82,17 +90,16 @@ func Init(dir string, o InitOptions) error {
 			return err
 		}
 	}
+	if _, _, err := AddIdentity(HugoConfigPath(dir, c), id); err != nil {
+		return err
+	}
 	return SaveConfig(dir, c)
 }
 
 const gitignore = "/public/\n/resources/\n.hugo_build.lock\n/sections/*/resources/\n/sections/*/.hugo_build.lock\n"
 
-func initDomains(dir string, c *Config, o InitOptions) error {
-	cfg := `# Hugo config every section shares: sections/<name>/config.yaml is merged
-# over it (and sets baseURL), so put the theme and common params here. The
-# title, slogan and license are site.toml's (Settings → Website): set here,
-# they would override it.
-languageCode: en
+func initDomains(dir string, c *Config, id Identity) error {
+	cfg := sharedHead + `languageCode: en
 taxonomies:
   tag: tags
   category: categories
@@ -106,6 +113,9 @@ taxonomies:
 	if err := os.WriteFile(filepath.Join(dir, ".gitignore"), []byte(gitignore), 0o644); err != nil {
 		return err
 	}
+	if _, _, err := AddIdentity(filepath.Join(dir, SharedConfigName), id); err != nil {
+		return err
+	}
 	if err := EnsureSectionSites(dir, c); err != nil {
 		return err
 	}
@@ -113,7 +123,7 @@ taxonomies:
 }
 
 func hasHugoConfig(dir string) bool {
-	for _, n := range []string{"hugo.toml", "hugo.yaml", "hugo.json", "config.toml", "config.yaml", "config.json"} {
+	for _, n := range hugoConfigNames {
 		if _, err := os.Stat(filepath.Join(dir, n)); err == nil {
 			return true
 		}
@@ -126,13 +136,14 @@ var (
 	themeLineYAML = regexp.MustCompile(`(?m)^theme\s*:.*$`)
 )
 
-// siteHugoConfig is the Hugo config file the theme line goes in: the
-// shared config.yaml of a domains site, else hugo.toml.
+// siteHugoConfig is the Hugo config file the theme line goes in: the one
+// Hugo reads in the site folder (HugoConfigPath).
 func siteHugoConfig(dir string) string {
-	if c, err := LoadConfig(dir); err == nil && c.Domains() {
-		return filepath.Join(dir, SharedConfigName)
+	c, err := LoadConfig(dir)
+	if c == nil || err != nil {
+		c = &Config{}
 	}
-	return filepath.Join(dir, HugoConfigName)
+	return HugoConfigPath(dir, c)
 }
 
 // SetTheme makes the site's Hugo config use the theme. In hugo.toml it
@@ -148,7 +159,7 @@ func SetTheme(dir, name string) error {
 		return err
 	}
 	s := string(b)
-	if filepath.Ext(p) == ".yaml" {
+	if isYAML(p) {
 		line := "theme: " + strconv.Quote(name)
 		if loc := themeLineYAML.FindStringIndex(s); loc != nil {
 			s = s[:loc[0]] + line + s[loc[1]:]

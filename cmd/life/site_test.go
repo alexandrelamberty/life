@@ -2,7 +2,6 @@ package main
 
 import (
 	"encoding/json"
-	"life/core/site"
 	"os"
 	"path/filepath"
 	"strings"
@@ -29,8 +28,9 @@ func TestSiteCLI(t *testing.T) {
 	c.fails(exitError, "site", "build", dir) // no site yet
 	c.fails(exitNotFound, "site", "init", dir, "--notebook", "nope")
 	c.ok("site", "init", dir, "--title", "Garden", "--description", "Notes that grow.", "--license", "MIT", "--notebook", "garden")
-	if sc, err := site.LoadConfig(dir); err != nil || sc.Title != "Garden" || sc.Description != "Notes that grow." || sc.License != "MIT" {
-		t.Errorf("site.toml %+v %v", sc, err)
+	if b, _ := os.ReadFile(filepath.Join(dir, "hugo.toml")); !strings.Contains(string(b), `title = "Garden"`) ||
+		!strings.Contains(string(b), "[params]\ndescription = \"Notes that grow.\"\nlicense = \"MIT\"\n") {
+		t.Errorf("hugo.toml:\n%s", b)
 	}
 	c.fails(exitError, "site", "init", dir)
 	c.fails(exitUsage, "site", "theme", dir) // no theme yet
@@ -126,5 +126,41 @@ func TestSiteDomainsCLI(t *testing.T) {
 		if _, err := os.Stat(filepath.Join(dir, p)); err != nil {
 			t.Error(err)
 		}
+	}
+}
+
+func TestSiteLayoutCLI(t *testing.T) {
+	c := newCLI(t)
+	dir := filepath.Join(c.home, "site")
+	c.ok("site", "init", dir, "--page", "about")
+	os.MkdirAll(filepath.Join(dir, "content", "about"), 0o755)
+	os.WriteFile(filepath.Join(dir, "content", "about", "_index.md"), []byte("about me"), 0o644)
+	c.fails(exitUsage, "site", "layout", dir, "both")
+
+	out := c.ok("site", "layout", dir, "domains", "--dry-run")
+	if !strings.Contains(out, "move  content/about/_index.md -> sections/about/content/_index.md") {
+		t.Errorf("dry run:\n%s", out)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "sections")); err == nil {
+		t.Error("the dry run moved files")
+	}
+	c.ok("site", "layout", dir, "domains")
+	if b, _ := os.ReadFile(filepath.Join(dir, "sections", "about", "content", "_index.md")); string(b) != "about me" {
+		t.Errorf("about page after the switch: %q", b)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "site.toml")); !strings.Contains(string(b), "layout = 'domains'") {
+		t.Errorf("site.toml:\n%s", b)
+	}
+	c.fails(exitError, "site", "layout", dir, "domains") // already
+
+	var plan struct {
+		To    string
+		Moves []struct{ From, To string }
+	}
+	if err := json.Unmarshal([]byte(c.ok("site", "layout", dir, "single", "--format", "json")), &plan); err != nil || plan.To != "single" || len(plan.Moves) == 0 {
+		t.Errorf("json plan %+v %v", plan, err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "content", "about", "_index.md")); string(b) != "about me" {
+		t.Errorf("about page back: %q", b)
 	}
 }

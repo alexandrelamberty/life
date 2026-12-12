@@ -1069,7 +1069,7 @@ programs a theme needs that you install next to it, such as Dart Sass
 ```sh
 life note publish "Bonsai watering"           # mark items (unpublish takes them off)
 life idea publish read-later
-life site init ~/sites/garden --title Garden --description "Notes that grow." --license MIT   # title, slogan, license → site.toml
+life site init ~/sites/garden --title Garden --description "Notes that grow." --license MIT   # title, slogan, license → hugo.toml
 # created site in ~/sites/garden with 5 sections
 life site theme ~/sites/garden https://github.com/theNewDynamic/gohugo-theme-ananke/archive/refs/tags/v2.11.2.tar.gz
 # installed theme "gohugo-theme-ananke" in ~/sites/garden/themes/gohugo-theme-ananke
@@ -1137,8 +1137,10 @@ life site serve ~/sites/garden                # preview on http://localhost:1313
   yours to edit, and builds never touch it again.
 - **A site per (sub)domain.** `init --domains` makes every section a Hugo site
   of its own, for themes that serve each part of a site on its own domain
-  (`notes.example.org`, `projects.example.org`): a page section `home` comes
-  first, the shared Hugo settings are in `config.yaml`, and each section has
+  (`notes.example.org`, `projects.example.org`): the page section `home` is
+  the site of the main domain (`example.org`), always there and first (a build
+  adds it back to `site.toml` and says so; the app neither removes nor renames
+  it), the shared Hugo settings are in `config.yaml`, and each section has
   its own `sections/<name>/config.yaml` (set its `baseURL` there; it also
   sets `params.content: <name>`, which tells a theme like lunar which kind of
   site it is). `build` writes `public/<name>/` per section; `serve` runs one
@@ -1157,6 +1159,29 @@ life site serve ~/sites/garden                # preview on http://localhost:1313
   # home         http://127.0.0.1:1313/
   # about        http://127.0.0.1:1314/
   # notes        http://127.0.0.1:1316/
+  ```
+
+- **Changing the layout.** `life site layout <dir> single|domains` switches an
+  existing site between one Hugo site and a site per section (Settings →
+  Website → *Change layout…* in the app, which shows the plan first). The
+  Hugo config stays the same file: the one site's, or the one every section
+  shares, so your comments and settings stay; the main domain's `baseURL`
+  moves between it and `sections/home/config.yaml`. Pages and files move
+  between `content/` and `sections/<name>/`: the site's own pages become the
+  `home` section's, and back. The site's `static/`, `layouts/`, `data/` … are
+  copied into every section, and merged back when the copies are the same.
+  Nothing is overwritten: a file in the way stops the switch before anything
+  moves (exit code 1, the files named). `--dry-run` lists what would move;
+  build the site afterwards.
+
+  ```sh
+  life site layout ~/sites/me domains --dry-run
+  # move  content/_index.md -> sections/home/content/_index.md
+  # move  content/about/_index.md -> sections/about/content/_index.md
+  # note: hugo.toml stays the Hugo config every section shares; each section gets sections/<name>/config.yaml for its own baseURL
+  # note: the page section "home" is the main domain's site, first; it takes the site's own pages and its baseURL
+  # 2 files would move or be copied; nothing changed
+  life site layout ~/sites/me domains
   ```
 
 - **Publishing.** `public/` is a static site: copy it anywhere (`--dest <dir>`
@@ -1698,10 +1723,11 @@ at one for its name, as used below):
   categories, merged spellings, files to look at, every note) and Import runs
   it with a progress bar. Website (desktop only) does what `life site` does:
   choose the site folder (an empty one gets "Create site", with a title, an
-  address, and a section per type unless you tick notebooks), set the site's
-  name, slogan and license (`site.toml`'s `title`, `description`, `license`;
-  a running preview reloads with them, and a warning names any key your Hugo
-  config sets that overrides them), write an items section's introduction ("Introduction": Markdown shown
+  address, and a section per type unless you tick notebooks; the title goes
+  into the Hugo config, where you set the slogan and license too, as
+  `title`, `params.description` and `params.license`, with "Edit Hugo config"
+  ("Edit config.yaml" with a site per section);
+  a build lists what it moved there from an old `site.toml`), write an items section's introduction ("Introduction": Markdown shown
   before its list of notes, projects or articles), manage a page section's files ("Pages and files": its page, pages under
   it such as `cv` at `/cv/`, files the pages show with a button that copies
   their shortcode, and data files such as `data/movies.json` for the theme's

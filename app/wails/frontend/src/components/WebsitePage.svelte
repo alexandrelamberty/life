@@ -23,6 +23,7 @@
     type Collection,
     type SiteBuild,
     type SiteConfigFile,
+    type SiteLayoutPlan,
     type SitePageText,
     type SiteSection,
     type SiteState,
@@ -30,7 +31,7 @@
   import { itemHref } from '../lib/route'
   import { app, confirmDialog } from '../lib/state.svelte'
   import { itemTypes } from '../lib/route'
-  import { isPage, newPageSection, newSection, previewPort, sameSections, sectionProblems, toggle } from '../lib/website'
+  import { isHome, isPage, newPageSection, newSection, previewPort, sameSections, sectionProblems, toggle } from '../lib/website'
 
   let st = $state<SiteState | null>(null)
   let notebooks: Collection[] = $state([])
@@ -52,20 +53,16 @@
   // Theme and sections being edited
   let themeSrc = $state('')
   let sections: SiteSection[] = $state([])
-  // The site's name, slogan and license (site.toml), as edited.
-  let ident = $state({ title: '', description: '', license: '' })
 
   async function load() {
     try {
       const s = await SiteService.State()
       // Unsaved section edits survive a reload (data changes reload often).
       const clean = !st || sameSections(sections, st.sections ?? [])
-      const identClean = !identDirty
       st = s
       if (s) {
         if (!dir) dir = s.dir
         if (clean) sections = structuredClone(s.sections ?? [])
-        if (identClean) ident = { title: s.title, description: s.description, license: s.license }
       }
     } catch (e) {
       error = message(e)
@@ -216,13 +213,22 @@
     }
   }
 
-  async function saveIdentity(e: SubmitEvent) {
-    e.preventDefault()
-    const s = await act('identity', () => SiteService.SaveIdentity(ident.title, ident.description, ident.license))
+  // Changing the layout: the plan shown before anything moves.
+  let layoutPlan = $state<SiteLayoutPlan | null>(null)
+
+  async function planLayout() {
+    layoutPlan = (await act('layout', () => SiteService.PlanLayout(domains ? 'single' : 'domains'))) ?? null
+  }
+
+  async function switchLayout() {
+    if (!layoutPlan) return
+    const to = layoutPlan.to
+    const s = await act('layout', () => SiteService.SwitchLayout(to))
     if (s) {
       st = s
-      ident = { title: s.title, description: s.description, license: s.license }
-      app.notify(s.previews?.length ? 'Saved: the preview reloads with it' : 'Saved: the next build uses it')
+      sections = structuredClone(s.sections ?? [])
+      layoutPlan = null
+      app.notify(to === 'domains' ? 'Now a site per section: build it to see the result' : 'Now one site: build it to see the result')
     }
   }
 
@@ -254,9 +260,6 @@
   }
 
   let dirty = $derived(!!st && !sameSections(sections, st.sections ?? []))
-  let identDirty = $derived(
-    !!st && (ident.title !== st.title || ident.description !== st.description || ident.license !== st.license),
-  )
   let domains = $derived(st?.layout === 'domains')
   let problems = $derived(sectionProblems(sections, domains))
 </script>
@@ -347,7 +350,38 @@
       <h3>Site</h3>
       <dl>
         <dt>Layout</dt>
-        <dd>{domains ? 'a site per section (domains)' : 'one site'}</dd>
+        <dd>
+          {domains ? 'a site per section (domains)' : 'one site'}
+          {#if !layoutPlan}
+            <button class="link" onclick={planLayout} disabled={!!busy || dirty}
+              title={dirty ? 'Save the sections first' : 'See what moves before anything changes'}>Change layout…</button>
+          {/if}
+        </dd>
+        {#if layoutPlan}
+          <dt></dt>
+          <dd class="layout-plan">
+            <strong>{layoutPlan.to === 'domains' ? 'To a site per section' : 'To one site'}</strong>
+            {#each layoutPlan.notes ?? [] as n (n)}<p class="muted small">{n}</p>{/each}
+            {#each layoutPlan.conflicts ?? [] as c (c)}<p class="error small">In the way: {c}</p>{/each}
+            {#if layoutPlan.moves?.length}
+              <details>
+                <summary>{layoutPlan.moves.filter((m) => !(m.same && m.copy)).length} files move or are copied</summary>
+                <ul class="small">
+                  {#each layoutPlan.moves.filter((m) => !(m.same && m.copy)) as m (m.from + m.to)}
+                    <li><code>{m.from}</code> {m.copy ? 'copied to' : m.same ? 'already at' : '→'} <code>{m.to}</code></li>
+                  {/each}
+                </ul>
+              </details>
+            {/if}
+            <p class="muted small">The preview stops. Build the site afterwards.</p>
+            <div class="row">
+              <button class="primary" onclick={switchLayout} disabled={!!busy || !!layoutPlan.conflicts?.length}>
+                {busy === 'layout' ? 'Changing…' : 'Change layout'}
+              </button>
+              <button onclick={() => (layoutPlan = null)} disabled={!!busy}>Cancel</button>
+            </div>
+          </dd>
+        {/if}
         <dt>Hugo</dt>
         <dd>{#if st.hugo}<code>{st.hugo}</code>{:else}<span class="error">not found</span>{/if}</dd>
         <dt>Theme</dt>
@@ -390,39 +424,13 @@
             ? `, ${build.missing} attachment files missing on this device`
             : ''}.
         </p>
+        {#each build.notes ?? [] as n (n)}
+          <p class="muted small">{n}</p>
+        {/each}
         {#if build.output.trim()}
           <details><summary>Hugo's output</summary><pre>{build.output}</pre></details>
         {/if}
       {/if}
-    </section>
-
-    <section>
-      <h3>Name, slogan and license</h3>
-      <form class="form" onsubmit={saveIdentity}>
-        <label>
-          Title
-          <input bind:value={ident.title} placeholder="Your name" />
-          <span class="muted small">The site's name, on every page and in the browser tab.</span>
-        </label>
-        <label>
-          Slogan
-          <textarea bind:value={ident.description} rows="2" placeholder="What you do, in a line"></textarea>
-          <span class="muted small">Shown under the name; also the description search engines see. Markdown works.</span>
-        </label>
-        <label>
-          License
-          <input bind:value={ident.license} placeholder="MIT" />
-          <span class="muted small">“MIT” shows as “Released under the MIT License.”; a sentence shows as written.</span>
-        </label>
-        {#each st.overrides ?? [] as o (o)}
-          <p class="warn">{o} is set in your Hugo config and wins over this: remove it there.</p>
-        {/each}
-        <div class="row">
-          <button class="primary" type="submit" disabled={!!busy || !identDirty}>
-            {busy === 'identity' ? 'Saving…' : 'Save'}
-          </button>
-        </div>
-      </form>
     </section>
 
     {#if cfg}
@@ -433,8 +441,10 @@
             : domains
               ? ' — shared by every section; each section’s own config.yaml overrides it.'
               : ''}
-          The menu (params.navigation, menus.main) is generated from the sections at each build; a menu you set here
-          replaces it.</span>
+          The site's name, slogan and license are Hugo's <code>title</code>, <code>params.description</code> and
+          <code>params.license</code>{cfg.section ? ' (set them in the shared config)' : ''}. The menu
+          (params.navigation, menus.main) is generated from the sections at each build; a menu you set here replaces
+          it.</span>
         <textarea class="config" bind:value={cfgText} spellcheck="false" rows="14" aria-label="Config text"></textarea>
         <div class="row">
           <button class="primary" onclick={saveConfig} disabled={!!busy || cfgText === cfg.text}>
@@ -472,9 +482,11 @@
     <section>
       <h3>Sections</h3>
       {#each sections as s, i (i)}
+        {@const home = isHome(s, i, domains)}
         <fieldset class="section">
           <div class="row">
-            <label>{domains ? 'Name' : 'Path'} <input bind:value={s.name} placeholder="notes" /></label>
+            <label>{domains ? 'Name' : 'Path'} <input bind:value={s.name} placeholder="notes" readonly={home}
+                title={home ? 'The main domain’s site: always “home”' : undefined} /></label>
             <label>Title <input bind:value={s.title} placeholder={s.name} /></label>
             {#if domains}
               <label class="port">
@@ -484,12 +496,20 @@
               </label>
             {/if}
             <span class="spacer"></span>
-            <IconButton icon={Trash} kind="danger" label="Remove the section" onclick={() => (sections = sections.filter((_, j) => j !== i))} />
+            {#if !home}
+              <IconButton icon={Trash} kind="danger" label="Remove the section" onclick={() => (sections = sections.filter((_, j) => j !== i))} />
+            {/if}
           </div>
           {#if isPage(s)}
             <div class="row">
               <span class="muted small">
-                Page section: no items, you write its page
+                {#if home}
+                  The main domain’s site (such as <code>example.org</code>), always first: set its address as
+                  <code>baseURL</code> in its config.yaml. A page section:
+                {:else}
+                  Page section:
+                {/if}
+                no items, you write its page
                 (<code>{domains ? `sections/${s.name}/content/_index.md` : `content/${s.name}/_index.md`}</code>); the menu
                 links to it.
               </span>
@@ -712,5 +732,22 @@
   :global(html.mobile) dl {
     grid-template-columns: 1fr;
     gap: 0;
+  }
+  .layout-plan {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+  .layout-plan p {
+    margin: 0;
+  }
+  .layout-plan ul {
+    max-height: 16rem;
+    overflow: auto;
+    margin: 0.3rem 0;
+    padding-left: 1.2rem;
   }
 </style>

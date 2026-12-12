@@ -202,22 +202,10 @@ func TestSiteDomains(t *testing.T) {
 		t.Fatalf("domains site %+v", st)
 	}
 
-	if st.Title != "Me" || len(st.Overrides) != 0 {
-		t.Errorf("identity %q, overrides %v", st.Title, st.Overrides)
+	// The title is the shared Hugo config's (decision 0051).
+	if b, _ := os.ReadFile(filepath.Join(dir, "config.yaml")); !strings.Contains(string(b), "\ntitle: \"Me\"\n") {
+		t.Errorf("config.yaml:\n%s", b)
 	}
-	st = must[*SiteState](t)(a.Site.SaveIdentity(" Ann Lee ", "Builder and reader.", "MIT"))
-	if st.Title != "Ann Lee" || st.Description != "Builder and reader." || st.License != "MIT" {
-		t.Errorf("identity %+v", st)
-	}
-	if _, err := a.Site.SaveIdentity("a\nb", "", ""); err == nil {
-		t.Error("a two-line title saved")
-	}
-	sharedText, _ := os.ReadFile(filepath.Join(dir, "config.yaml"))
-	os.WriteFile(filepath.Join(dir, "config.yaml"), append([]byte("title: Old\n"), sharedText...), 0o644)
-	if st = must[*SiteState](t)(a.Site.State()); len(st.Overrides) != 1 || st.Overrides[0] != "config.yaml: title" {
-		t.Errorf("overrides %v", st.Overrides)
-	}
-	os.WriteFile(filepath.Join(dir, "config.yaml"), sharedText, 0o644)
 
 	// A page section takes no items, whatever the page sends.
 	secs := append(st.Sections, SiteSection{Name: "about", Kind: "page", Types: []string{"note"}, Port: 8090})
@@ -316,5 +304,36 @@ func TestSiteDomains(t *testing.T) {
 	a.Site.StopServe()
 	if st := must[*SiteState](t)(a.Site.State()); len(st.Previews) != 0 || st.Serving != "" {
 		t.Errorf("still serving %+v", st.Previews)
+	}
+}
+
+func TestSiteSwitchLayout(t *testing.T) {
+	a, _ := siteApp(t, nil)
+	dir := filepath.Join(t.TempDir(), "site")
+	must[*SiteState](t)(a.Site.SetDir(dir))
+	must[*SiteState](t)(a.Site.Create("Me", "https://me.org/", nil, "single"))
+	os.MkdirAll(filepath.Join(dir, "content"), 0o755)
+	os.WriteFile(filepath.Join(dir, "content", "_index.md"), []byte("home"), 0o644)
+
+	p := must[*SiteLayoutPlan](t)(a.Site.PlanLayout("domains"))
+	if p.To != "domains" || len(p.Moves) != 1 || p.Moves[0].To != "sections/home/content/_index.md" || len(p.Conflicts) != 0 {
+		t.Fatalf("plan %+v", p)
+	}
+	st := must[*SiteState](t)(a.Site.SwitchLayout("domains"))
+	if st.Layout != "domains" || st.Sections[0].Name != "home" {
+		t.Fatalf("state %+v", st)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "sections", "home", "config.yaml")); !strings.Contains(string(b), `baseURL: "https://me.org/"`) {
+		t.Errorf("home's config.yaml:\n%s", b)
+	}
+	if _, err := a.Site.PlanLayout("domains"); err == nil {
+		t.Error("plan to the layout it has")
+	}
+	st = must[*SiteState](t)(a.Site.SwitchLayout("single"))
+	if st.Layout != "single" {
+		t.Errorf("back: %+v", st)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "content", "_index.md")); string(b) != "home" {
+		t.Errorf("home page back: %q", b)
 	}
 }

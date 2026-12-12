@@ -24,16 +24,17 @@ import (
 // and both over the menu Life generates, so each file overrides the one
 // before it:
 //
-//	.life-site/hugo.yaml         generated: title, params.description,
-//	                             params.license, params.navigation, menus.main
-//	config.yaml                  yours: theme and params of every section
+//	.life-site/hugo.yaml         generated: params.navigation, menus.main,
+//	                             params.build
+//	config.yaml                  yours: theme, title and params of every section
 //	sections/<name>/config.yaml  yours: baseURL, title, params of one section
 //
 // Layout single builds the whole folder as one Hugo site, with the
 // generated menu under hugo.toml.
 
 const (
-	// SharedConfigName is the shared Hugo config of a domains site.
+	// SharedConfigName is the shared Hugo config a new domains site gets;
+	// an existing one may use any name Hugo reads (HugoConfigPath).
 	SharedConfigName = "config.yaml"
 	// SectionConfigName is a section's own Hugo config (domains).
 	SectionConfigName = "config.yaml"
@@ -55,17 +56,22 @@ func contentRoot(c *Config, section string) string {
 	return ""
 }
 
-// HugoConfigPath is the site's own Hugo config: config.yaml for domains,
-// else hugo.toml or the config file Hugo would read in the folder.
+// hugoConfigNames are the config files Hugo reads in a folder, in its order.
+var hugoConfigNames = []string{"hugo.toml", "hugo.yaml", "hugo.json", "config.toml", "config.yaml", "config.json"}
+
+// HugoConfigPath is the site's own Hugo config, the one Hugo would read in
+// the folder: with layout domains the config every section shares
+// (config.yaml when there is none yet), else the site's (hugo.toml when none).
+// Both layouts read the same file, so switching layouts keeps it.
 func HugoConfigPath(dir string, c *Config) string {
-	if c.Domains() {
-		return filepath.Join(dir, SharedConfigName)
-	}
-	for _, n := range []string{"hugo.toml", "hugo.yaml", "hugo.json", "config.toml", "config.yaml", "config.json"} {
+	for _, n := range hugoConfigNames {
 		p := filepath.Join(dir, n)
 		if _, err := os.Stat(p); err == nil {
 			return p
 		}
+	}
+	if c.Domains() {
+		return filepath.Join(dir, SharedConfigName)
 	}
 	return filepath.Join(dir, HugoConfigName)
 }
@@ -159,16 +165,22 @@ func CheckConfigText(file, text string) error {
 // sectionConfig is the config.yaml a new section of a domains site gets.
 // params.content names the section, for themes that show a site by kind
 // (lunar shows its home animation for "home").
-func sectionConfig(c *Config, i int) []byte {
+func sectionConfig(c *Config, i int) []byte { return sectionConfigAt(c, i, "") }
+
+// sectionConfigAt is sectionConfig with baseURL base ("" = the preview's).
+func sectionConfigAt(c *Config, i int, base string) []byte {
 	s := c.Sections[i]
-	return []byte(fmt.Sprintf(`# Hugo config of the section %q, merged over the shared ../../config.yaml.
-# Set baseURL to the (sub)domain this section is published at; the menu
-# links to it.
+	if base == "" {
+		base = fmt.Sprintf("http://localhost:%d/", c.PreviewPort(i))
+	}
+	return []byte(fmt.Sprintf(`# Hugo config of the section %q, merged over the shared Hugo config of
+# the site folder. Set baseURL to the (sub)domain this section is published
+# at; the menu links to it.
 baseURL: %s
 # title: %s
 params:
   content: %s
-`, s.Name, strconv.Quote(fmt.Sprintf("http://localhost:%d/", c.PreviewPort(i))), strconv.Quote(s.DisplayTitle()), s.Name))
+`, s.Name, strconv.Quote(base), strconv.Quote(s.DisplayTitle()), s.Name))
 }
 
 // EnsureSectionSites gives every section of a domains site its folder and
@@ -259,32 +271,22 @@ func navigation(dir string, c *Config, built []Section, preview bool) []navEntry
 	return out
 }
 
-// writeGenerated writes the Hugo config Life generates: site.toml's title,
-// description and license, and the menu. It returns its path.
+// writeGenerated writes the Hugo config Life generates: the menu and the
+// build's version. It returns its path.
 func writeGenerated(dir string, c *Config, built []Section, preview bool) (string, error) {
 	nav := navigation(dir, c, built, preview)
 	navParams := []map[string]string{}
 	for _, n := range nav {
 		navParams = append(navParams, map[string]string{"name": n.Name, "identifier": n.Identifier, "url": n.URL})
 	}
-	params := map[string]any{"navigation": navParams}
-	if c.Description != "" {
-		params["description"] = c.Description
-	}
-	if c.License != "" {
-		params["license"] = c.License
-	}
-	params["build"] = buildInfo(dir, preview)
+	params := map[string]any{"navigation": navParams, "build": buildInfo(dir, preview)}
 	doc := map[string]any{"params": params, "menus": map[string]any{"main": nav}}
-	if c.Title != "" {
-		doc["title"] = c.Title
-	}
 	b, err := yaml.Marshal(doc)
 	if err != nil {
 		return "", err
 	}
 	head := "# Written by life site build from site.toml; rewritten by every build. Your own Hugo\n" +
-		"# config is read after this file: a key you set there (title, params.navigation, …) wins.\n"
+		"# config is read after this file: a key you set there (params.navigation, …) wins.\n"
 	name := generatedName
 	if preview {
 		name = generatedPreview
@@ -327,48 +329,6 @@ func buildInfo(dir string, preview bool) BuildInfo {
 	return b
 }
 
-// Overrides lists the keys of site.toml's title, description and license
-// that a Hugo config you edit sets too, and so overrides: "config.yaml:
-// title", "sections/notes/config.yaml: params.description".
-func Overrides(dir string, c *Config) []string {
-	files := []string{HugoConfigPath(dir, c)}
-	if c.Domains() {
-		for _, s := range c.Sections {
-			files = append(files, filepath.Join(SectionDir(dir, s.Name), SectionConfigName))
-		}
-	}
-	var out []string
-	for _, f := range files {
-		m := readConfigMap(f)
-		if m == nil {
-			continue
-		}
-		rel, _ := filepath.Rel(dir, f)
-		rel = filepath.ToSlash(rel)
-		if has(m, "title") {
-			out = append(out, rel+": title")
-		}
-		if p, ok := m["params"].(map[string]any); ok {
-			for _, k := range []string{"description", "license"} {
-				if has(p, k) {
-					out = append(out, rel+": params."+k)
-				}
-			}
-		}
-	}
-	return out
-}
-
-// has reports whether m has key k, in any letter case (as Hugo reads keys).
-func has(m map[string]any, k string) bool {
-	for key := range m {
-		if strings.EqualFold(key, k) {
-			return true
-		}
-	}
-	return false
-}
-
 // readConfigMap reads a Hugo config file (YAML, JSON or TOML); nil when it
 // is missing or does not parse.
 func readConfigMap(file string) map[string]any {
@@ -376,7 +336,14 @@ func readConfigMap(file string) map[string]any {
 	if err != nil {
 		return nil
 	}
+	return parseConfigMap(file, b)
+}
+
+// parseConfigMap parses a Hugo config file's bytes as its name says; nil
+// when they do not parse.
+func parseConfigMap(file string, b []byte) map[string]any {
 	var m map[string]any
+	var err error
 	if strings.EqualFold(filepath.Ext(file), ".toml") {
 		err = toml.Unmarshal(b, &m)
 	} else {
@@ -412,6 +379,22 @@ func Targets(dir string, c *Config, res *Result, public string, preview bool) ([
 	if public == "" {
 		public = filepath.Join(abs, "public")
 	}
+	notes, err := MoveIdentity(abs, c)
+	if err != nil {
+		return nil, err
+	}
+	res.Notes = append(res.Notes, notes...)
+	if c.homeAdded {
+		if err := SaveConfig(abs, c); err != nil {
+			return nil, err
+		}
+		if err := EnsureSectionSites(abs, c); err != nil {
+			return nil, err
+		}
+		c.homeAdded = false
+		res.Notes = append(res.Notes, fmt.Sprintf("%s now has the page section %q first: with a site per section it is the main domain's site, always there (its page: %s)",
+			ConfigName, HomeSection, filepath.Join(sectionsDir, HomeSection, "content", "_index.md")))
+	}
 	built := c.Built(res)
 	nav, err := writeGenerated(abs, c, built, preview)
 	if err != nil {
@@ -429,7 +412,7 @@ func Targets(dir string, c *Config, res *Result, public string, preview bool) ([
 	for _, s := range built {
 		src := SectionDir(abs, s.Name)
 		out = append(out, Target{Section: s.Name, Title: s.DisplayTitle(), Source: src,
-			Configs:   []string{nav, filepath.Join(abs, SharedConfigName), filepath.Join(src, SectionConfigName)},
+			Configs:   []string{nav, HugoConfigPath(abs, c), filepath.Join(src, SectionConfigName)},
 			ThemesDir: themes, Public: filepath.Join(public, s.Name), Port: c.PreviewPort(index[s.Name])})
 	}
 	return out, nil

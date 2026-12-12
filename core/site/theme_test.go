@@ -192,11 +192,14 @@ func TestInit(t *testing.T) {
 		t.Error("second init succeeded")
 	}
 	b, _ := os.ReadFile(filepath.Join(dir, HugoConfigName))
-	if strings.Contains(string(b), "title") || !strings.Contains(string(b), `baseURL = "http://localhost:1313/"`) {
-		t.Errorf("hugo.toml (the title is site.toml's):\n%s", b)
+	if !strings.Contains(string(b), "languageCode = \"en\"\ntitle = \"My \\\"site\\\"\"\n\n[taxonomies]") || !strings.Contains(string(b), `baseURL = "http://localhost:1313/"`) {
+		t.Errorf("hugo.toml (the title is Hugo's):\n%s", b)
 	}
-	if c, err := LoadConfig(dir); err != nil || len(c.Sections) != 1 || c.Title != `My "site"` {
+	if c, err := LoadConfig(dir); err != nil || len(c.Sections) != 1 || c.Title != "" {
 		t.Errorf("site.toml: %+v %v", c, err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, ConfigName)); strings.Contains(string(b), "\ntitle") {
+		t.Errorf("site.toml has a title:\n%s", b)
 	}
 	other := t.TempDir()
 	os.WriteFile(filepath.Join(other, "x"), nil, 0o644)

@@ -698,8 +698,8 @@ Items marked with the extra key `publish: true` (`life <type> publish <ref>`) ca
 - A page's frontmatter holds the item's title, dates, tags, category and type fields; of its extra keys only `description` (the page's description) and `cover` (`params.cover`) go on the site.
 - `.life-site/generated.json` records what the build wrote: the next build removes pages no longer published and never overwrites a file it did not write.
 - `life site theme <dir> <source>` installs a theme from a git URL, a `.zip`/`.tar.gz` (path or URL) or a folder. `life site serve <dir>` runs `hugo server` locally.
-- A page section (`kind = "page"`) takes no items: its `_index.md` is written once and is the user's; it is always built. Each build generates a Hugo config with the menu (`params.navigation` and `menus.main`) from the sections it builds and `site.toml`'s `title`, `description` (slogan) and `license` (as `title`, `params.description`, `params.license`), read before the user's Hugo config, which can replace them.
-- `layout = "domains"` makes every section a Hugo site of its own (`sections/<name>/`, built into `public/<name>/`, previewed on its own port): its `config.yaml` (`baseURL`, `params.content: <name>`) is merged over the shared `config.yaml`. Links between items of different sections use the target section's `baseURL`.
+- A page section (`kind = "page"`) takes no items: its `_index.md` is written once and is the user's; it is always built. Each build generates a Hugo config with the menu (`params.navigation` and `menus.main`) from the sections it builds, read before the user's Hugo config, which can replace it. The site's name, slogan and license are the user's Hugo config's `title`, `params.description` and `params.license` (decision 0051); `life site init` writes them there, and a build moves them there once from an older `site.toml`.
+- `layout = "domains"` makes every section a Hugo site of its own (`sections/<name>/`, built into `public/<name>/`, previewed on its own port): its `config.yaml` (`baseURL`, `params.content: <name>`) is merged over the shared Hugo config (the folder's, `config.yaml` for a new site). `life site layout <dir> single|domains` switches an existing site between the layouts, moving pages and files and never overwriting (decision 0053). Links between items of different sections use the target section's `baseURL`. The page section `home` is the main domain's site: always present and first (decision 0052).
 
 ## 11. CLI specification (`life`)
 
@@ -759,7 +759,7 @@ The same verbs apply to `memo`, `note`, `project`, `idea` and `article`.
 | `life conflicts [list\|show\|resolve <ref>]` | Field conflicts recorded by merges, and conflict copies |
 | `life recover [list\|apply\|resume\|discard <id>]` | Leftover edit buffers; without a subcommand, asks per buffer on a terminal |
 | `life export <dir> [--git]` / `life import <dir> [--dry-run]` / `life import --markdown <dir> [--notebook n] [--dry-run]` | Section 10 |
-| `life <type> publish\|unpublish <ref>` / `life site init\|theme\|build\|serve <dir>` | Website, section 10 (decision 0042) |
+| `life <type> publish\|unpublish <ref>` / `life site init\|theme\|build\|serve\|layout <dir>` | Website, section 10 (decision 0042) |
 | `life login [<server-url>] [--code] [--name] [--print-token]` | Pairing flow; stores the device token in the OS keyring (or prints it for `LIFE_TOKEN`; decision 0017), then syncs |
 | `life logout` | Forget the server and token; local data and outbox stay |
 | `life config get\|path\|edit` | `set` is *later* (decision 0012) |

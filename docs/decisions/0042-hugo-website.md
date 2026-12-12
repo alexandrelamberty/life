@@ -200,3 +200,20 @@ desktop and CLI feature.
   and stopped with it.
 - Deploying elsewhere than a local folder (`--dest`, rsync, a server) is the
   user's step for now.
+
+## Update 2026-12-12: the name, slogan and license are Hugo's again
+
+*The site's name, slogan and license are Life's* above is reversed by
+decision 0051: they are the Hugo config's `title`, `params.description` and
+`params.license` again, and the generated config no longer carries them.
+
+## Update 2026-12-12: home is always there
+
+With `layout = "domains"`, the page section `home` that `init` adds first is
+now required: decision 0052.
+
+## Update 2026-12-13: the layout can change
+
+A site's layout is no longer fixed at creation: `life site layout` and the
+app switch it (decision 0053), and a site per section reads the folder's
+Hugo config whatever its name.

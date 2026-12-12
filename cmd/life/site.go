@@ -35,7 +35,7 @@ built into public/<name>/ to publish at a (sub)domain.`,
 		Args: noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
 	}
-	cmd.AddCommand(e.siteInitCmd(), e.siteThemeCmd(), e.siteBuildCmd(), e.siteServeCmd())
+	cmd.AddCommand(e.siteInitCmd(), e.siteThemeCmd(), e.siteBuildCmd(), e.siteServeCmd(), e.siteLayoutCmd())
 	return cmd
 }
 
@@ -110,9 +110,9 @@ whole folder is one Hugo site.`,
 			return nil
 		},
 	}
-	cmd.Flags().StringVar(&title, "title", "", "site title, your name (default \"My site\")")
-	cmd.Flags().StringVar(&slogan, "description", "", "slogan shown under the title")
-	cmd.Flags().StringVar(&license, "license", "", "license of the content, such as MIT")
+	cmd.Flags().StringVar(&title, "title", "", "site title, your name, written to the Hugo config (default \"My site\")")
+	cmd.Flags().StringVar(&slogan, "description", "", "slogan shown under the title (the Hugo config's params.description)")
+	cmd.Flags().StringVar(&license, "license", "", "license of the content, such as MIT (the Hugo config's params.license)")
 	cmd.Flags().StringVar(&baseURL, "base-url", "", "the URL the site is served at (default http://localhost:1313/)")
 	cmd.Flags().StringVar(&theme, "theme", "", "theme to install: git URL, .zip/.tar.gz archive or folder")
 	cmd.Flags().StringArrayVar(&notebooks, "notebook", nil, "a section for this notebook instead of one per type (repeatable)")
@@ -218,6 +218,7 @@ built; a section's own config overrides it.`,
 			if err != nil {
 				return err
 			}
+			e.reportNotes(res)
 			if err := site.BuildTargets(ctx, c, ts, e.stderr); err != nil {
 				return site.ExplainFailure(ctx, c, dir, err)
 			}
@@ -262,6 +263,7 @@ ignored); the menu links to them.`,
 			if err != nil {
 				return err
 			}
+			e.reportNotes(res)
 			if len(ts) == 0 {
 				return usagef("nothing to serve: no section has published items or is a page section")
 			}
@@ -390,4 +392,86 @@ func (e *env) publishCmd(t model.ItemType, on bool) *cobra.Command {
 			return e.reportItem(ctx, a, use[:len(use)-len(" <ref>")]+"ed", it)
 		},
 	}
+}
+
+// reportNotes prints what a build changed in the user's files.
+func (e *env) reportNotes(res *site.Result) {
+	for _, n := range res.Notes {
+		fmt.Fprintln(e.stderr, n)
+	}
+}
+
+func (e *env) siteLayoutCmd() *cobra.Command {
+	var dryRun bool
+	cmd := &cobra.Command{
+		Use:   "layout <dir> single|domains",
+		Short: "Switch the site between one Hugo site and a Hugo site per section",
+		Long: `Switch an existing site's layout: single makes the whole folder one Hugo
+site (a section at /<name>/), domains a Hugo site per section, each for a
+(sub)domain of its own, with the page section "home" as the main domain's.
+
+The Hugo config stays where it is: it is the one site's, or the config every
+section shares. Pages and files move between content/ and sections/<name>/;
+the site's static/, layouts/, data/ … are copied into every section (and
+merged back). Nothing is overwritten: when a file is in the way, nothing
+moves. --dry-run lists what would move. Build the site afterwards.`,
+		Args: exactArgs(2, "<dir> single|domains"),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			dir, to := args[0], args[1]
+			if to != site.LayoutSingle && to != site.LayoutDomains {
+				return usagef("layout %q: want single or domains", to)
+			}
+			c, err := site.LoadConfig(dir)
+			if err != nil {
+				return err
+			}
+			var p *site.LayoutPlan
+			if dryRun {
+				p, err = site.PlanLayout(dir, c, to)
+			} else {
+				p, err = site.SwitchLayout(dir, c, to)
+			}
+			if p == nil && err != nil {
+				return err
+			}
+			if e.format == "json" {
+				if werr := writeJSON(e.stdout, p); werr != nil {
+					return werr
+				}
+				return err
+			}
+			for _, mv := range p.Moves {
+				verb := "move"
+				switch {
+				case mv.Same && mv.Copy:
+					continue
+				case mv.Same:
+					verb = "same"
+				case mv.Copy:
+					verb = "copy"
+				}
+				fmt.Fprintf(e.stdout, "%s  %s -> %s\n", verb, mv.From, mv.To)
+			}
+			for _, n := range p.Notes {
+				fmt.Fprintln(e.stderr, "note:", n)
+			}
+			for _, cf := range p.Conflicts {
+				fmt.Fprintln(e.stderr, "in the way:", cf)
+			}
+			if err != nil {
+				return err
+			}
+			if dryRun {
+				if len(p.Conflicts) > 0 {
+					return fmt.Errorf("%w: move or remove them first", site.ErrLayoutConflict)
+				}
+				fmt.Fprintf(e.stderr, "%d files would move or be copied; nothing changed\n", len(p.Moves))
+				return nil
+			}
+			fmt.Fprintf(e.stderr, "site switched to layout %s; build it to see the result\n", to)
+			return nil
+		},
+	}
+	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "list what would move and change nothing")
+	return cmd
 }

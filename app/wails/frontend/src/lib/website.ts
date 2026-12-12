@@ -27,6 +27,14 @@ export function isPage(s: SiteSection): boolean {
   return s.kind === 'page'
 }
 
+/**
+ * isHome is true for the section that, with a site per section, is the
+ * main domain's site: the page section home, always first (decision 0052).
+ */
+export function isHome(s: SiteSection, i: number, domains: boolean): boolean {
+  return domains && i === 0 && s.name === 'home'
+}
+
 /** previewPort is section i's preview server port with layout domains. */
 export function previewPort(secs: SiteSection[], i: number): number {
   return secs[i].port || 1313 + i

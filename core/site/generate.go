@@ -64,6 +64,9 @@ type Result struct {
 	// MissingFiles are attachments not on this device and not
 	// downloadable; their pages link to a file that is not there.
 	MissingFiles []string
+	// Notes are changes to your files to tell you about, such as the
+	// title moved from site.toml into the Hugo config (Targets).
+	Notes []string
 }
 
 // ErrNotOwned means a page would overwrite a file the generator did not write.
