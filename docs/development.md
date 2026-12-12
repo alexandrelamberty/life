@@ -375,8 +375,9 @@ A tag with a suffix (`-rc.1`, `-beta.2`) makes a pre-release: `releases/latest`
 and the image's `latest` tag stay on the last real release. If a job fails, the
 draft stays unpublished: fix, delete the draft and the tag, tag again.
 
-Every file name is free of the version (`life_linux_amd64.tar.gz`), so
-`releases/latest/download/<name>` always works. The Android version code is
+Every file is there with a plain name (`life_linux_amd64.tar.gz`), so
+`releases/latest/download/<name>` always works, and a release (not edge) adds a
+copy with the version in it (`life_0.1.0_linux_amd64.tar.gz`, `versioned.sh`). The Android version code is
 10 × the commits on `HEAD`, + 2 for a release, + 1 for a pre-release, + 0 for an
 edge build: it grows along `master`, so every build installs over the ones
 before it. The checkout must have the full history (`fetch-depth: 0`).

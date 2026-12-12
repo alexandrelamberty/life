@@ -9,10 +9,11 @@ devices through `lifed`, which also serves CalDAV and CardDAV). Sections marked
 
 Each [GitHub release](https://github.com/alexandrelamberty/life/releases)
 has every part of the suite, built by `.github/workflows/release.yml`
-(decision 0050). No version is released yet: until the first one
-(`v0.1.0-rc.1`), the `releases/latest/...` links below do not work. Use the
-`edge` build instead (*Edge builds* below): replace `latest/download` with
-`download/edge` in them, or build from source (*Build* below).
+(decision 0050). Until the first full release, `v0.1.0`, the
+`releases/latest/...` links below do not work: GitHub's "latest" skips
+pre-releases such as `v0.1.0-rc.1`. Replace `latest/download` with
+`download/v0.1.0-rc.1` (a pre-release) or `download/edge` (*Edge builds*
+below) in them, or build from source (*Build* below).
 
 | Part | Linux (amd64, arm64) | macOS | Windows |
 | --- | --- | --- | --- |
