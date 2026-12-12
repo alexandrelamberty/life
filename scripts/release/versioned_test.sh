@@ -9,7 +9,7 @@ for f in life_linux_amd64.tar.gz lifed_windows_arm64.zip lifed_linux_amd64.deb \
 	echo "$f" >"$d/$f"
 done
 "$s" "$d" 0.1.0-rc.1
-got=$(cd "$d" && ls | LC_ALL=C sort)
+got=$(for f in "$d"/*; do echo "${f##*/}"; done | LC_ALL=C sort)
 want=$(LC_ALL=C sort <<'LIST'
 SHA256SUMS
 install.ps1
