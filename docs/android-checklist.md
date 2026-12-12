@@ -22,45 +22,45 @@ and its Android version, and anything that fails.
 
 ## Install and pairing
 
-- [ ] An update installed with `wails3 task phone:install` keeps the
+- [x] An update installed with `wails3 task phone:install` keeps the
       database: the items and the pairing are still there.
-- [ ] Settings → Sync: pair with a new `lifed pair` code. A wrong code says
+- [x] Settings → Sync: pair with a new `lifed pair` code. A wrong code says
       so; an unreachable server says so instead of hanging.
-- [ ] Kill the app (swipe it away in recents) and open it again: still
+- [x] Kill the app (swipe it away in recents) and open it again: still
       paired, and it syncs (the token came back from the Keystore).
-- [ ] Settings → Sync → Unpair, then pair again: the data syncs back.
+- [x] Settings → Sync → Unpair, then pair again: the data syncs back.
 
 ## When it syncs
 
-- [ ] Opening the app syncs (More → Sync shows the time of the last sync).
-- [ ] A change syncs on its own a few seconds later; check it on another
+- [x] Opening the app syncs (More → Sync shows the time of the last sync).
+- [x] A change syncs on its own a few seconds later; check it on another
       device.
-- [ ] A change made just before leaving the app (Home within 3 seconds of
+- [x] A change made just before leaving the app (Home within 3 seconds of
       saving) still reaches the server: it is sent when the app goes to the
       background.
-- [ ] Coming back to the app after a change made elsewhere shows it.
-- [ ] With the app closed and the launcher in front, a change made elsewhere
+- [x] Coming back to the app after a change made elsewhere shows it.
+- [x] With the app closed and the launcher in front, a change made elsewhere
       arrives within about 15 minutes (or longer if Android saves battery):
       `adb shell run-as org.lifesuite.android cat files/state/background.log`
       shows a line per run.
-- [ ] Flight mode on: a change is kept (More → Sync shows it waiting; the
+- [x] Flight mode on: a change is kept (More → Sync shows it waiting; the
       failed sync shows as an error there, not as a dialog); flight mode off:
       it is sent without opening Settings.
-- [ ] Change the phone's time zone (Settings → Date and time) and come back:
+- [x] Change the phone's time zone (Settings → Date and time) and come back:
       times of events and tasks move with it.
 
 ## Screens
 
-- [ ] The tabs at the bottom sit above Android's navigation bar, and the
+- [x] The tabs at the bottom sit above Android's navigation bar, and the
       top of each screen below the status bar.
-- [ ] Today, Items, Calendar and Tasks open from the tabs; Search opens the
+- [x] Today, Items, Calendar and Tasks open from the tabs; Search opens the
       search full screen and Cancel closes it; More opens a sheet with
       Journal, Contacts, the item types, Conflicts, Settings and the sync
       state.
-- [ ] Items: a list, then the item full screen with "‹ Notes" back to the
+- [x] Items: a list, then the item full screen with "‹ Notes" back to the
       list; Details opens a sheet with the properties, attachments, links and
       Delete. Changing a tag or a flag in the sheet saves it.
-- [ ] Android's Back button goes back a page (item → list). With a sheet open,
+- [x] Android's Back button goes back a page (item → list). With a sheet open,
       Back also leaves the page (the sheet does not close on its own first).
 - [ ] Editor: the toolbar stays above the keyboard and every button keeps the
       keyboard up. Bold and italic wrap the selection, and a second tap
@@ -68,35 +68,35 @@ and its Android version, and anything that fails.
       lines. Typing `[[` and a few letters lists matching titles, and a tap
       inserts the link. Preview shows the rendered text, Text goes back to
       the editor. Save and Discard work; Discard of an unchanged
-      text asks nothing.
-- [ ] Attachments: 📎 in the editor and Attach… in Details open the file
+      text asks nothing. -> Toolbar is hidden when the keyboard is up.
+- [x] Attachments: 📎 in the editor and Attach… in Details open the file
       picker; a photo attached shows in the text after saving. There is no
       Open or Save… on the phone.
-- [ ] Calendar: Day, Agenda (today and the next 13 days, days without events
+- [x] Calendar: Day, Agenda (today and the next 13 days, days without events
       left out) and Month (dots on days with events; a tap opens the day);
       ‹ and › move by a day, two weeks or a month. New opens the event form.
-- [ ] Tasks: swiping a task to the right past about a third of its width
+- [x] Tasks: swiping a task to the right past about a third of its width
       completes it, a short swipe springs back, swiping a completed one
       reopens it (filter *All*); a vertical drag scrolls the list. The task
-      opens full screen with "‹ Tasks".
-- [ ] Contacts: a tap on a phone number opens the dialer with the number, on
+      opens full screen with "‹ Tasks". 
+- [x] Contacts: a tap on a phone number opens the dialer with the number, on
       an e-mail address the mail app.
-- [ ] Journal: the day first, the list of entries under it; ‹ › move by a day.
-- [ ] Settings: the sections as tabs at the top; Configuration names the
+- [x] Journal: the day first, the list of entries under it; ‹ › move by a day.
+- [x] Settings: the sections as tabs at the top; Configuration names the
       config file and the database in the app's storage and shows no
       external editor.
-- [ ] Dark and light themes (Settings → Appearance) both read well.
-- [ ] A tablet gets the same layout (side-by-side panes on a tablet are
+- [x] Dark and light themes (Settings → Appearance) both read well.
+- [x] A tablet gets the same layout (side-by-side panes on a tablet are
       *later*).
 
 ## Conflicts
 
-- [ ] Edit the same field of an item on the phone (offline) and on the
+- [x] Edit the same field of an item on the phone (offline) and on the
       desktop, then sync both: a banner at the top of the phone's screens
       says "1 conflict: tap to resolve", and More shows a red dot.
-- [ ] The Conflicts screen shows both values; Resolve removes it and the
+- [x] The Conflicts screen shows both values; Resolve removes it and the
       banner goes away.
-- [ ] Edit the same line of a note on both: a conflict copy appears in the
+- [x] Edit the same line of a note on both: a conflict copy appears in the
       note's list; keep the text you want, delete the copy, and both devices
       end up with one note.
 

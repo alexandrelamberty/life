@@ -19,86 +19,91 @@ Note the date, the commit (`life-desktop --version`) and anything that fails.
 
 ## Start and windows
 
-- [ ] The main window opens on Today. The theme follows the system; Settings →
+- [x] The main window opens on Today. The theme follows the system; Settings →
       Appearance light and dark both switch at once and stay after a restart.
-- [ ] The menu's fold button shows only the icons (each with its name on
+- [x] The menu's fold button shows only the icons (each with its name on
       hover) and back; the choice stays after a restart. A message such as
       "Saved" shows at the bottom right and goes away by itself.
-- [ ] A second `life-desktop` brings the running window to the front and exits.
+- [x] A second `life-desktop` brings the running window to the front and exits.
       `life-desktop --open calendar` and `--open item/<id>` open those pages
       in the running app.
-- [ ] Closing the main window hides it; the tray icon stays. Tray → Open Life
+- [x] Closing the main window hides it; the tray icon stays. Tray → Open Life
       shows it again; tray → Quit ends the process (`pgrep life-desktop` is
       empty).
-- [ ] On a panel with an XEmbed tray only (polybar, i3bar, tint2): the icon
+- [x] On a panel with an XEmbed tray only (polybar, i3bar, tint2): the icon
       shows in the tray at its size, over the bar's background. Left click
       opens Life; middle click quick capture; right click opens the menu
       window under the pointer, in the app's theme; arrows move, Enter runs
       an entry, Escape or a click elsewhere closes it. Restarting the panel
       brings the icon back.
-- [ ] `life-desktop --capture` (and tray → New memo…) opens the small
+- [x] `life-desktop --capture` (and tray → New memo…) opens the small
       "Quick capture" window with the focus on the memo button; Tab or →
       moves to task, Enter takes it and goes to the text. In the text, Enter
       saves and closes, Shift+Enter adds a line, Ctrl+Enter saves and opens
       the memo, Escape closes without saving. Palette → New → Task opens it
       on task with the focus in the text.
-- [ ] With two screens, quick capture opens on the screen of the focused
+- [x] With two screens, quick capture opens on the screen of the focused
       window (X11), not on the first monitor.
-- [ ] The main window opens centred on the screen of the focused window, at
+- [] The main window opens centred on the screen of the focused window, at
       start and when it first shows after `--palette` or `--list`; moved,
       then hidden and shown from the tray, it keeps its place.
-- [ ] On i3, quick capture, the quick list and the quick viewer float
+- [x] On i3, quick capture, the quick list and the quick viewer float
       without a rule in the i3 config.
-- [ ] `life-desktop --list memo` (and tray → Memos) opens the quick list of
+- [x] `life-desktop --list memo` (and tray → Memos) opens the quick list of
       memos only, without the main window; tray → Notes, or `--list note`
       while it is open, shows the notes in the same window. Typing filters
       (words, `#tag`, accents ignored); ↑/↓ select; Enter or a click opens the
       quick viewer and closes the list; Escape clears the filter, then closes.
-- [ ] Settings → Appearance → "Keep the quick list open after opening an
+- [x] Settings → Appearance → "Keep the quick list open after opening an
       item": with it on, the list stays open behind the viewer, and Escape in
       the viewer gives it the focus again; it applies to a list already open.
-- [ ] The quick viewer shows the item read only; Escape closes it; E opens the item in Life's editor, Ctrl+Enter
+- [x] The quick viewer shows the item read only; Escape closes it; E opens the item in Life's editor, Ctrl+Enter
       in Life; a wikilink to a note shows it in the viewer.
       `life-desktop --view <id>` opens it directly.
-- [ ] The window titles say what they show: "Memos — Life", "Notes — Life",
+- [x] The window titles say what they show: "Memos — Life", "Notes — Life",
       and in the viewer the item's title then "— Life" (window manager bar,
       Alt+Tab).
-- [ ] A memo captured while the quick list is open appears in it.
+- [x] A memo captured while the quick list is open appears in it.
 
 ## Items and editing
 
-- [ ] Create a note from the Items screen. Edit: the text shows as Life
+- [x] Create a note from the Items screen. Edit: the text shows as Life
       Markdown, the preview follows as you type, `[[` offers titles and
       inserts an ID.
-- [ ] Links panel of a note: "Add a link…" finds a memo and a task by part
+- [x] Links panel of a note: "Add a link…" finds a memo and a task by part
       of a word; each shows under "Links to" and the note under their
       "Linked from"; × removes it. A `[[…]]` link in the text has no ×.
       `life links <note>` shows the same. A journal entry with `[[…]]` shows
       it under "Links to".
-- [ ] An idea: "Promote to project" creates the project (same title, tags,
+- [x] While a note is edited, "Insert" on a link (either list) puts
+      `[[<id>]]` at the cursor, inside the line, with a space either side
+      where needed; dragging a link onto the text inserts it at the drop
+      position. Not editing, Insert is disabled; on an event there is none.
+- [x] An idea: "Promote to project" creates the project (same title, tags,
       notebook) and opens it; back on the idea, the button reads "Open
       project".
-- [ ] Ctrl+S saves and returns to the item in its list (list, text and
+- [x] Ctrl+S saves and returns to the item in its list (list, text and
       properties panel side by side, filters kept); the rendered text and the
       properties panel show the change. Discard returns there too.
-- [ ] Kill the app (`pkill -9 life-desktop`) during an edit. On restart,
+- [x] Kill the app (`pkill -9 life-desktop`) during an edit. On restart,
       Today lists the edit in progress and Continue editing restores the text.
       `life recover list` shows the buffer as in use while the app has it open.
-- [ ] External editor: opens `app.editor` (or `editor`) on the item; saving
+- [x] External editor: opens `app.editor` (or `editor`) on the item; saving
       there updates the app.
-- [ ] Properties panel: change tags, notebook, pinned; each change shows at
+- [x] Properties panel: change tags, notebook, pinned; each change shows at
       once and in `life note show`.
-- [ ] Ctrl+K search finds the note by a word of its body; Enter opens it.
+- [x] Ctrl+K search finds the note by a word of its body; Enter opens it.
 - [ ] Ctrl+K, empty, lists the commands; "nn" puts New → Note first and Enter
       opens a new note in the editor; `>` hides the search results; a command
-      used last comes first next time; Theme: dark changes the theme.
-- [ ] `life-desktop --palette` (and tray → Search…) opens "Search — Life"
+      used last comes first next time; Theme: dark changes the theme. 
+      - There is no New item command ?
+- [] `life-desktop --palette` (and tray → Search…) opens "Search — Life"
       alone, floating, on the focused screen. A command runs and the window
       closes (Go to Tasks shows Life on Tasks; New → Task opens quick capture
       on Task; Go to Notes opens the quick list of notes, not Life). Enter on
       a note opens the quick viewer, Ctrl+Enter Life.
       Escape clears, then closes; clicking another window closes it.
-- [ ] A wikilink in the rendered text opens its target; an https link opens
+- [x] A wikilink in the rendered text opens its target; an https link opens
       the system browser, never inside the app.
 
 ## Attachments
@@ -107,22 +112,22 @@ Note the date, the commit (`life-desktop --version`) and anything that fails.
       PrtSc to the clipboard): `![pasted.png](attachment:…)` appears on its own
       line where the cursor was, and the preview shows the image.
 - [ ] Drop a PDF and an image from the file manager onto the text: both are
-      attached, at the drop position.
-- [ ] "Attach file…" opens a file dialog with multiple selection; the
-      references are inserted at the cursor. Save.
-- [ ] In a new, unsaved note, "Attach file…" is disabled and pasting a file
+      attached, at the drop position. Drag and drop dont create attachments.
+- [x] "Attach file…" opens a file dialog with multiple selection; the
+      references are inserted at the cursor. Save. 
+- [x] In a new, unsaved note, "Attach file…" is disabled and pasting a file
       shows "Save the new item first…". In "Edit as text" of an event there is
       no attach button.
-- [ ] Item view → Attachments lists the files with their sizes. Clicking a
+- [x] Item view → Attachments lists the files with their sizes. Clicking a
       name opens it in the default program (image viewer, PDF reader). "Save…"
       opens a save dialog with the file name filled in and writes the file.
       "Delete" asks, then removes it from the list; the reference in the text
       now shows a missing image.
-- [ ] "Attach…" in the panel adds the files and their references at the end
+- [x] "Attach…" in the panel adds the files and their references at the end
       of the body.
-- [ ] A file over 50 MB is refused with a message, in the editor and in the
+- [x] A file over 50 MB is refused with a message, in the editor and in the
       dialog.
-- [ ] Attach an `.svg` and an `.html` file: the app never shows them itself
+- [x] Attach an `.svg` and an `.html` file: the app never shows them itself
       (the SVG's `![…]` reference shows as a broken image, the HTML file as a
       link); clicking the link or the name in the panel opens them in the
       default program.
@@ -130,11 +135,11 @@ Note the date, the commit (`life-desktop --version`) and anything that fails.
 
 ## The CLI on the same database
 
-- [ ] With the app open, `life memo "from the CLI"`: the memo shows in the app
-      within a second, without a reload.
-- [ ] Edit a note in the app without saving, then
+- [x] With the app open, `life memo "from the CLI"`: the memo shows in the app
+      within a second, without a reload. Instant !!!
+- [x] Edit a note in the app without saving, then
       `life note set <ref> tags+=x`; saving in the app merges both changes.
-- [ ] `life note edit <ref>` on a note open in the app's editor is refused,
+- [x] `life note edit <ref>` on a note open in the app's editor is refused,
       and the other way round.
 - [ ] `life note attach <ref> file.png --insert`: the app shows the image.
 
@@ -143,40 +148,41 @@ Note the date, the commit (`life-desktop --version`) and anything that fails.
 Pair the app with a test server (Settings → Sync → Pair, or `life login` on the same
 database), and a second device (`life --db /tmp/other.db login …`).
 
-- [ ] The bottom of the menu shows the sync state; clicking it syncs; a change syncs by
+- [x] The bottom of the menu shows the sync state; clicking it syncs; a change syncs by
       itself within a few seconds.
-- [ ] An image attached on the other device shows in the app after a sync:
+- [x] An image attached on the other device shows in the app after a sync:
       first as "not here" in the panel, then downloaded when the item is shown.
-- [ ] Stop the server: the app keeps working, the menu shows "Sync failed",
+- [x] Stop the server: the app keeps working, the menu shows "Sync failed",
       and changes sync once the server is back.
-- [ ] Change the same field of a note on both devices and sync both: Conflicts
+- [x] Change the same field of a note on both devices and sync both: Conflicts
       lists it with both values; Resolve clears it.
 - [ ] Settings → Sync → Unpair: local data stays; opening an attachment whose file is
       not here says the device is not paired.
 
 ## Calendar, tasks, journal, contacts
 
-- [ ] Calendar: day, week and month views; clicking a free slot adds an event;
+- [x] Calendar: day, week and month views; clicking a free slot adds an event;
       a recurring event shows on every day it should.
-- [ ] Tasks: check one off, and it moves to done; due today and overdue
+- [x] Tasks: check one off, and it moves to done; due today and overdue
       filters.
-- [ ] Journal: today's entry opens or is created; Contacts: search by e-mail.
-- [ ] A change from a phone over CalDAV shows after a sync.
+- [x] Journal: today's entry opens or is created; 
+- [x] Contacts: search by e-mail.
+- [x] A change from a phone over CalDAV shows after a sync.
 
 ## Collections and defaults
 
-- [ ] Settings → Collections: create a notebook, a calendar that holds only tasks,
+- [x] Settings → Collections: create a notebook, a calendar that holds only tasks,
       and an address book; edit a name and a colour; the slug shows but
       cannot be changed. `life collections list` shows the same.
-- [ ] Untick "Events" on a calendar that holds events: refused with how many
+- [x] Untick "Events" on a calendar that holds events: refused with how many
       it holds. On an empty kind it works.
-- [ ] Delete is offered only for an empty collection.
-- [ ] With two calendars that take tasks and no default (clear it on the
+- [x] Delete is offered only for an empty collection.
+- [x] With two calendars that take tasks and no default (clear it on the
       page), quick-add a task: the "choose" dialog lists both. Cancel saves
       nothing and keeps the text; pick one with "Use it from now on" ticked:
       the task is saved there, the next one goes there without asking, and
       `life collections default` shows it as "this device".
-- [ ] The same for a journal entry (Journal or Today), an event and a
+- [x] The same for a journal entry (Journal or Today), an event and a
       contact; the forms' pickers mark the default.
-- [ ] Set `task_list` in `config.toml`: the page shows that default as coming
+- [x] Set `task_list` in `config.toml`: the page shows that default as coming
       from config.toml and does not let you change it.
