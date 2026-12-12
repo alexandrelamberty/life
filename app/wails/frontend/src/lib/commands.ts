@@ -94,7 +94,7 @@ export function commands(): Command[] {
       id: 'new.memo',
       title: 'Memo',
       group: 'New',
-      keywords: 'create capture jot',
+      keywords: 'create capture jot item',
       run: (c) => (c.desktop ? UI.Quick('capture', 'memo') : c.draft(ItemService.New('memo', ''))),
     },
     {
@@ -106,7 +106,7 @@ export function commands(): Command[] {
     },
     ...itemTypes
       .filter((t) => t !== 'memo')
-      .map((t): Command => ({ id: `new.${t}`, title: single(t), group: 'New', keywords: 'create write', run: (c) => c.draft(ItemService.New(t, '')) })),
+      .map((t): Command => ({ id: `new.${t}`, title: single(t), group: 'New', keywords: 'create write item', run: (c) => c.draft(ItemService.New(t, '')) })),
     {
       id: 'new.event',
       title: 'Event',

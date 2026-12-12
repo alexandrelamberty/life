@@ -5,10 +5,15 @@ vi.mock('./state.svelte', () => ({ app: {}, withCollection: vi.fn() }))
 vi.mock('./theme', () => ({ applyTheme: vi.fn() }))
 
 const { commands, offered } = await import('./commands')
+const { rank } = await import('./palette')
 
 const ctx = (over: object = {}) => ({ quick: false, desktop: true, settings: null, open: vi.fn(), draft: vi.fn(), ...over })
 
 describe('commands', () => {
+  it('"new item" lists a New command for every item type', () => {
+    const ids = rank(offered(ctx()), 'new item', []).map((c) => c.id)
+    for (const t of ['memo', 'note', 'project', 'idea', 'article']) expect(ids).toContain(`new.${t}`)
+  })
   it('have unique ids', () => {
     const ids = commands().map((c) => c.id)
     expect(new Set(ids).size).toBe(ids.length)

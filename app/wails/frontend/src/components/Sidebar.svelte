@@ -93,48 +93,50 @@
 
   <span class="spacer"></span>
 
-  {#if s}
-    <div class="sync" class:error={s.state === 'error'}>
-      {#if s.state === 'not-paired'}
-        <a class="item" href={href('settings', 'sync')} title={folded ? 'Not paired: set up sync' : undefined}>
-          <CloudOff size={16} />
-          {#if !folded}<span class="label">Not paired: set up sync</span>{/if}
-        </a>
-      {:else}
-        <button
-          class="item"
-          onclick={syncNow}
-          disabled={s.state === 'syncing'}
-          title={[syncLabel(s.state), last && 'last ' + last, s.last_error, 'Sync now'].filter(Boolean).join(' · ')}
-        >
-          <span class="sync-icon" class:spin={s.state === 'syncing'}>
-            {#if s.state === 'syncing'}<RefreshCw size={16} />{:else}<Cloud size={16} />{/if}
-          </span>
-          {#if !folded}
-            <span class="label">
-              {syncLabel(s.state)}
-              {#if s.pending}<span class="muted"> · {s.pending} waiting</span>{/if}
-              {#if last}<span class="muted small">{last}</span>{/if}
+  <div class="bottom">
+    {#if s}
+      <div class="sync" class:error={s.state === 'error'}>
+        {#if s.state === 'not-paired'}
+          <a class="item" href={href('settings', 'sync')} title={folded ? 'Not paired: set up sync' : undefined}>
+            <CloudOff size={16} />
+            {#if !folded}<span class="label">Not paired: set up sync</span>{/if}
+          </a>
+        {:else}
+          <button
+            class="item"
+            onclick={syncNow}
+            disabled={s.state === 'syncing'}
+            title={[syncLabel(s.state), last && 'last ' + last, s.last_error, 'Sync now'].filter(Boolean).join(' · ')}
+          >
+            <span class="sync-icon" class:spin={s.state === 'syncing'}>
+              {#if s.state === 'syncing'}<RefreshCw size={16} />{:else}<Cloud size={16} />{/if}
             </span>
+            {#if !folded}
+              <span class="label">
+                {syncLabel(s.state)}
+                {#if s.pending}<span class="muted"> · {s.pending} waiting</span>{/if}
+                {#if last}<span class="muted small">{last}</span>{/if}
+              </span>
+            {/if}
+            {#if s.pending && folded}<span class="dot"></span>{/if}
+          </button>
+          {#if s.rejected?.length && !folded}
+            <a class="rejected" href={href('conflicts')}>{s.rejected.length} rejected</a>
           {/if}
-          {#if s.pending && folded}<span class="dot"></span>{/if}
-        </button>
-        {#if s.rejected?.length && !folded}
-          <a class="rejected" href={href('conflicts')}>{s.rejected.length} rejected</a>
         {/if}
-      {/if}
-    </div>
-  {/if}
+      </div>
+    {/if}
 
-  <a class="item" href={href('conflicts')} class:active={active('conflicts')} title={folded ? 'Conflicts' : undefined}>
-    <GitCompareArrows size={16} />
-    {#if !folded}<span class="label">Conflicts</span>{/if}
-    {#if conflicts}<span class="badge">{conflicts}</span>{/if}
-  </a>
-  <a class="item" href={href('settings')} class:active={active('settings', ['collections'])} title={folded ? 'Settings' : undefined}>
-    <Settings size={16} />
-    {#if !folded}<span class="label">Settings</span>{/if}
-  </a>
+    <a class="item" href={href('conflicts')} class:active={active('conflicts')} title={folded ? 'Conflicts' : undefined}>
+      <GitCompareArrows size={16} />
+      {#if !folded}<span class="label">Conflicts</span>{/if}
+      {#if conflicts}<span class="badge">{conflicts}</span>{/if}
+    </a>
+    <a class="item" href={href('settings')} class:active={active('settings', ['collections'])} title={folded ? 'Settings' : undefined}>
+      <Settings size={16} />
+      {#if !folded}<span class="label">Settings</span>{/if}
+    </a>
+  </div>
 </nav>
 
 <style>
@@ -236,26 +238,41 @@
     background: var(--bg-hover);
   }
   .with-add {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  /* A square as tall as the row, with the menu's hover colour. */
+  .add {
+    flex: none;
     display: flex;
     align-items: center;
-  }
-  .add {
-    display: flex;
+    justify-content: center;
+    height: 100%;
+    aspect-ratio: 1;
+    margin-left: 1px;
     visibility: hidden;
     border: none;
+    border-radius: var(--radius);
     background: none;
-    padding: 0.2rem 0.4rem;
+    padding: 0;
     color: var(--fg-muted);
+  }
+  .add:hover {
+    background: var(--bg-hover);
+    color: var(--fg);
   }
   .with-add:hover .add,
   .add:focus-visible {
     visibility: visible;
   }
-  .sync {
+  /* Sync, conflicts and settings: one group under a line, at the menu's size. */
+  .bottom {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
     border-top: 1px solid var(--border);
     padding-top: 0.5rem;
     margin-top: 0.5rem;
-    font-size: 0.9em;
   }
   .sync .label {
     white-space: normal;

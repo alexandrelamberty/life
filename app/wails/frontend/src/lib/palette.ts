@@ -57,9 +57,13 @@ export interface Rankable {
   keywords?: string
 }
 
-/** score is a command's best match: its title, its group and title, or (less) its keywords. */
+/**
+ * score is a command's best match: its title, its group and title, or
+ * (less) its keywords, alone or after its group ("new item").
+ */
 export function score(query: string, c: Rankable): number {
-  return Math.max(fuzzy(query, c.title), fuzzy(query, `${c.group} ${c.title}`), c.keywords ? 0.8 * fuzzy(query, c.keywords) : 0)
+  const kw = c.keywords ? 0.8 * Math.max(fuzzy(query, c.keywords), fuzzy(query, `${c.group} ${c.keywords}`)) : 0
+  return Math.max(fuzzy(query, c.title), fuzzy(query, `${c.group} ${c.title}`), kw)
 }
 
 /**
