@@ -1596,7 +1596,9 @@ at one for its name, as used below):
   Preview switch the view; the app remembers the choice. Events, tasks, journal
   entries and contacts open as their whole text on a page of their own. The text
   is kept as you type, so a crash loses nothing (`life recover` sees it too), and
-  choosing another item leaves it under "Edits in progress" on Today;
+  choosing another item leaves it under "Edits in progress" on Today
+  (deleting the item removes it from there; an item deleted elsewhere stays
+  listed only if its edit has changes, so typed text is not lost);
   Ctrl+S saves. A change made elsewhere meanwhile is merged, as in the CLI.
   "Edit in the external editor" uses `app.editor` (else `editor`) from `config.toml`. An edit
   open in the CLI is refused in the app, and the other way round.

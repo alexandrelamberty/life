@@ -143,6 +143,7 @@ func (a *App) deleteDav(kind davdoc.Kind, id string) error {
 	if err := a.c.Dav.Delete(ctx, id); err != nil {
 		return err
 	}
+	a.dropBuffer(id)
 	a.changed()
 	return nil
 }

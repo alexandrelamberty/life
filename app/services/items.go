@@ -338,6 +338,7 @@ func (s *ItemService) Delete(id string) error {
 	if err := s.a.c.Items.Delete(s.ctx(), id); err != nil {
 		return err
 	}
+	s.a.dropBuffer(id)
 	s.a.changed()
 	return nil
 }
@@ -573,12 +574,44 @@ func (a *App) begin(id string, start func() (editflow.Draft, error)) (*editflow.
 
 // Drafts lists edits in progress: buffers this app has open, and leftovers
 // from a crash (life recover lists the same).
+//
+// The buffer of an item or DAV object deleted since (by the CLI, or by a
+// sync) is removed when it holds no change; with changes it stays listed,
+// so typed text is never lost.
 func (s *ItemService) Drafts() ([]editflow.Pending, error) {
 	ps, err := s.a.c.Flow.Buffers.List()
-	if ps == nil {
-		ps = []editflow.Pending{}
+	out := []editflow.Pending{}
+	for _, p := range ps {
+		if !p.Changed && p.InUse == nil && s.a.gone(s.ctx(), p) {
+			s.a.dropBuffer(p.ID)
+			continue
+		}
+		out = append(out, p)
 	}
-	return ps, err
+	return out, err
+}
+
+// gone reports whether the item or DAV object of an edit buffer was deleted.
+func (a *App) gone(ctx context.Context, p editflow.Pending) bool {
+	if p.New {
+		return false
+	}
+	var err error
+	if p.Kind != "" {
+		_, err = a.c.DB.DavByID(ctx, p.ID)
+	} else {
+		_, err = a.c.Items.Get(ctx, p.ID)
+	}
+	return errors.Is(err, store.ErrNotFound)
+}
+
+// dropBuffer removes the edit buffer of a deleted item or DAV object, so it
+// does not stay under "Edits in progress". A buffer another program has
+// open (the CLI's editor) is left to it.
+func (a *App) dropBuffer(id string) {
+	if a.c.Flow.HasBuffer(id) {
+		_ = a.c.Flow.Discard(id)
+	}
 }
 
 // Draft returns the text of an edit in progress.

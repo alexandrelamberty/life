@@ -3,6 +3,7 @@ package services
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -357,5 +358,61 @@ func TestItemPublish(t *testing.T) {
 	a.Items.Discard(d.ID)
 	if _, err := a.Items.Publish("01JD8K2Q7XG4M9T3V5W8Y0ZB1A", true); err == nil {
 		t.Error("unknown item published")
+	}
+}
+
+// An edit buffer of a deleted item or task does not stay under "Edits in
+// progress": deleting in the app drops it, and Drafts drops an unchanged one
+// whose object was deleted elsewhere. One with changes stays, so typed text
+// is not lost.
+func TestDraftsOfDeleted(t *testing.T) {
+	e := newEnv(t)
+	a, _ := newApp(t, e, nil)
+	s := a.Items
+	cli := e.cli(t)
+	list := must[*CollectionInfo](t)(a.Collections.Create(CollectionInput{Kind: "calendar", Name: "Work", Holds: []string{"task"}}))
+	ids := func() []string {
+		out := []string{}
+		for _, p := range must[[]editflow.Pending](t)(s.Drafts()) {
+			out = append(out, p.ID)
+		}
+		return out
+	}
+
+	inApp := must[*Item](t)(s.Create(NewItem{Type: "note", Title: "Deleted in the app"}))
+	byCLI := must[*Item](t)(s.Create(NewItem{Type: "note", Title: "Deleted by the CLI"}))
+	changed := must[*Item](t)(s.Create(NewItem{Type: "note", Title: "Changed, then deleted"}))
+	kept := must[*Item](t)(s.Create(NewItem{Type: "note", Title: "Still here"}))
+	task := must[*TaskDetail](t)(a.Tasks.Save(TaskInput{List: list.Slug, Summary: "Deleted task"}))
+	for _, id := range []string{inApp.ID, byCLI.ID, changed.ID, kept.ID} {
+		must[*editflow.Draft](t)(s.Edit(id))
+	}
+	must[*editflow.Draft](t)(a.Tasks.Edit(task.ID))
+	if err := s.Keep(changed.ID, "---\ntitle: Changed\n---\n\ntyped text\n"); err != nil {
+		t.Fatal(err)
+	}
+	if got := ids(); len(got) != 5 {
+		t.Fatalf("drafts before %v", got)
+	}
+
+	if err := s.Delete(inApp.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.Tasks.Delete(task.ID); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{byCLI.ID, changed.ID} {
+		if err := cli.Items.Delete(ctx, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got := ids()
+	if want := []string{changed.ID, kept.ID}; !slices.Equal(slices.Sorted(slices.Values(got)), slices.Sorted(slices.Values(want))) {
+		t.Errorf("drafts after %v, want %v", got, want)
+	}
+	for _, id := range []string{inApp.ID, byCLI.ID, task.ID} {
+		if a.c.Flow.HasBuffer(id) {
+			t.Errorf("buffer of %s still there", id)
+		}
 	}
 }
