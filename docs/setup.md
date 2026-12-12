@@ -1505,8 +1505,8 @@ life-desktop --db /path/to/life.db    # another database (as life --db)
 ```
 
 The app runs once per user: a second `life-desktop` hands its request to the
-running app and exits. The main window opens centred on the screen of the
-focused window (X11) the first time it shows, then stays where you put it. Closing the main window hides it; the app keeps syncing
+running app and exits. The main window opens where the system places it, as
+any other window. Closing the main window hides it; the app keeps syncing
 from its tray icon (Search…, New memo…, Memos, Notes, Open Life, Sync now, Quit).
 
 **The tray icon on i3, polybar, tint2…** Desktops with a StatusNotifierItem host

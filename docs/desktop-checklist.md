@@ -44,9 +44,9 @@ Note the date, the commit (`life-desktop --version`) and anything that fails.
       on task with the focus in the text.
 - [x] With two screens, quick capture opens on the screen of the focused
       window (X11), not on the first monitor.
-- [] The main window opens centred on the screen of the focused window, at
-      start and when it first shows after `--palette` or `--list`; moved,
-      then hidden and shown from the tray, it keeps its place.
+- [ ] The main window opens where the system places it, as any other
+      window (it is no longer centred by the app); moved, then hidden and
+      shown from the tray, it keeps its place.
 - [x] On i3, quick capture, the quick list and the quick viewer float
       without a rule in the i3 config.
 - [x] `life-desktop --list memo` (and tray → Memos) opens the quick list of
