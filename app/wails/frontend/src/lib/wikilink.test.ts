@@ -1,5 +1,20 @@
 import { describe, expect, it } from 'vitest'
-import { closedAfter, wikiTrigger } from './wikilink'
+import { closedAfter, placeLink, wikiTrigger } from './wikilink'
+
+describe('placeLink', () => {
+  const l = '[[01A]]'
+  it.each([
+    ['empty doc', '', 0, { from: 0, insert: l, cursor: l.length }],
+    ['after a word', 'see', 3, { from: 3, insert: ' ' + l, cursor: 4 + l.length }],
+    ['after a space', 'see ', 4, { from: 4, insert: l, cursor: 4 + l.length }],
+    ['before a word', 'word', 0, { from: 0, insert: l + ' ', cursor: l.length }],
+    ['mid word', 'ab', 1, { from: 1, insert: ' ' + l + ' ', cursor: 2 + l.length }],
+    ['end of a line', 'a\nb', 1, { from: 1, insert: ' ' + l, cursor: 2 + l.length }],
+    ['start of a line', 'a\nb', 2, { from: 2, insert: l + ' ', cursor: 2 + l.length }],
+  ])('%s', (_, doc, pos, want) => {
+    expect(placeLink(doc, pos, l)).toEqual(want)
+  })
+})
 
 describe('wikiTrigger', () => {
   it.each([

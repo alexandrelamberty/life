@@ -1577,6 +1577,9 @@ at one for its name, as used below):
   to"; "Add a link…" searches everything (items, events, tasks, journal entries,
   contacts) and adds the choice to the item's `links`, and × removes such a
   link. Links written in the text (`[[…]]`) are changed by editing the text.
+  While the item is edited, "Insert" (text cursor) on a link puts a `[[…]]`
+  link to it into the text at the cursor, inside the line; dragging a link
+  onto the text puts it where it is dropped.
   An idea has "Promote to project" (as `life idea promote`), then "Open
   project". The globe button publishes the item on the website and, pressed,
   takes it off (as `life <type> publish|unpublish`); a published item shows a

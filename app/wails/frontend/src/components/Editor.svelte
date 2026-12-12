@@ -18,7 +18,7 @@
     type CompletionResult,
   } from '@codemirror/autocomplete'
   import { ItemService } from '../lib/api'
-  import { closedAfter, wikiLink, wikiTrigger } from '../lib/wikilink'
+  import { closedAfter, linkMime, placeLink, wikiLink, wikiTrigger } from '../lib/wikilink'
   import { placeRefs, refMime } from '../lib/attach'
   import { shortcode, shortcodeTrigger } from '../lib/embeds/embed'
 
@@ -103,6 +103,19 @@
     if (view && refs.length) insertAt(view.state.selection.main.head, refs)
   }
 
+  function linkAt(pos: number, ref: string) {
+    if (!view) return
+    pos = Math.min(pos, view.state.doc.length)
+    const ins = placeLink(view.state.doc.toString(), pos, wikiLink(ref))
+    view.dispatch({ changes: { from: ins.from, insert: ins.insert }, selection: { anchor: ins.cursor } })
+    view.focus()
+  }
+
+  /** insertLink adds a wikilink to ref where the cursor is, inside the line. */
+  export function insertLink(ref: string) {
+    if (view && ref) linkAt(view.state.selection.main.head, ref)
+  }
+
   onMount(() => {
     view = new EditorView({
       parent: host,
@@ -146,6 +159,13 @@
               if (ref) {
                 e.preventDefault()
                 insertAt(pos(), [ref])
+                return true
+              }
+              // A link dragged from the Links panel: a wikilink where it is dropped.
+              const link = e.dataTransfer?.getData(linkMime)
+              if (link) {
+                e.preventDefault()
+                linkAt(pos(), link)
                 return true
               }
               if (!files(e.dataTransfer?.files, pos)) return false

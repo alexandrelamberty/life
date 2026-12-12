@@ -26,6 +26,20 @@ export function wikiLink(id: string): string {
   return `[[${id}]]`
 }
 
+/** linkMime carries a wikilink dragged from the Links panel to the editor. */
+export const linkMime = 'application/x-life-link'
+
+/**
+ * placeLink inserts a wikilink at pos in doc, inside the line: a space is
+ * added before when the character there is not a space, and after likewise.
+ * The cursor ends after the link.
+ */
+export function placeLink(doc: string, pos: number, link: string): { from: number; insert: string; cursor: number } {
+  const before = pos > 0 && !/\s/.test(doc[pos - 1]) ? ' ' : ''
+  const after = pos < doc.length && !/\s/.test(doc[pos]) ? ' ' : ''
+  return { from: pos, insert: before + link + after, cursor: pos + before.length + link.length }
+}
+
 /**
  * closedAfter is how many characters of after (the line after the cursor)
  * to replace along with a completion: the editor closes brackets as they

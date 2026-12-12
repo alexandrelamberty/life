@@ -16,7 +16,7 @@
   import { ItemService, type ItemSummary } from '../lib/api'
   import { placeRefs } from '../lib/attach'
   import { apply, type Action } from '../lib/mdtoolbar'
-  import { wikiLink, wikiTrigger, type Trigger } from '../lib/wikilink'
+  import { placeLink, wikiLink, wikiTrigger, type Trigger } from '../lib/wikilink'
 
   let {
     value,
@@ -125,6 +125,13 @@
   export function insert(refs: string[]) {
     if (!refs.length) return
     const ins = placeRefs(area.value, area.selectionStart, refs)
+    replace(ins.from, ins.from, ins.insert, ins.cursor)
+  }
+
+  /** insertLink adds a wikilink to ref where the cursor is, inside the line. */
+  export function insertLink(ref: string) {
+    if (!ref) return
+    const ins = placeLink(area.value, area.selectionStart, wikiLink(ref))
     replace(ins.from, ins.from, ins.insert, ins.cursor)
   }
 

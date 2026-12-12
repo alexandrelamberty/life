@@ -2,11 +2,16 @@
   // Backlinks and outgoing links of an object (section 13). On an item
   // (editable) the links field can be changed here: × removes a link, "Add a
   // link" searches everything. Links written in the text ([[id]]) are
-  // changed by editing the text.
+  // changed by editing the text. While the item is edited, Insert and
+  // dragging a link onto the text put a wikilink to it in the text, as the
+  // Attachments panel does with files.
+  import TextCursorInput from '@lucide/svelte/icons/text-cursor-input'
   import X from '@lucide/svelte/icons/x'
+  import IconButton from './IconButton.svelte'
   import { ItemService, SearchService, type LinkedObject, type SearchResult } from '../lib/api'
   import { debounce } from '../lib/debounce'
   import { linkQuery, viaLabel } from '../lib/links'
+  import { linkMime, wikiLink } from '../lib/wikilink'
   import { routeFor } from '../lib/route'
   import { app, attempt } from '../lib/state.svelte'
 
@@ -21,6 +26,16 @@
   let query = $state('')
   let found: SearchResult[] = $state([])
   let selected = $state(0)
+  /** The editor of this item, when it is being edited beside this panel. */
+  let ed = $derived(editable && app.editor?.id === refId ? app.editor : null)
+  const notEditing = 'Edit the item to insert links into the text'
+
+  function drag(e: DragEvent, l: LinkedObject) {
+    if (!e.dataTransfer) return
+    e.dataTransfer.setData(linkMime, l.ref)
+    e.dataTransfer.setData('text/plain', wikiLink(l.ref))
+    e.dataTransfer.effectAllowed = 'copy'
+  }
 
   $effect(() => {
     void app.version
@@ -75,13 +90,24 @@
         {#each list as l (l.ref + l.via)}
           {@const to = routeFor(l.kind, l.id)}
           {@const via = viaLabel(l.via)}
-          <li>
+          {@const canDrag = !!ed && !!to}
+          <li draggable={canDrag} ondragstart={(e) => drag(e, l)} title={canDrag ? 'Drag onto the text to insert a link there' : undefined}>
             <span class="what">
               {#if to}<a href={to}>{l.title || l.ref}</a>{:else}<span class="error" title="not found">{l.ref}</span>{/if}
               <span class="muted">· {l.kind || 'missing'}{via ? ` · ${via}` : ''}</span>
             </span>
             {#if removable && l.via === 'explicit'}
               <button class="remove" title="Remove this link" onclick={() => remove(l)}><X size={13} /></button>
+            {/if}
+            {#if editable && !app.mobile && to}
+              <IconButton
+                flat
+                icon={TextCursorInput}
+                size={15}
+                label={ed ? 'Insert a link to it at the cursor' : notEditing}
+                onclick={() => ed?.insertLink(l.ref)}
+                disabled={!ed}
+              />
             {/if}
           </li>
         {/each}
@@ -128,6 +154,9 @@
     display: flex;
     align-items: flex-start;
     gap: 0.25rem;
+  }
+  li[draggable='true'] {
+    cursor: grab;
   }
   .what {
     flex: 1;

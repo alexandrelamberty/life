@@ -71,7 +71,7 @@
   let invalid: SubmitResult | null = $state(null)
   let saving = $state(false)
   let dirty = false
-  let editor: { insert(refs: string[]): void; set(text: string): void } | undefined = $state()
+  let editor: { insert(refs: string[]): void; insertLink(ref: string): void; set(text: string): void } | undefined = $state()
   let metaEditor: { set(text: string): void } | undefined = $state()
   let attaching = $state(false)
 
@@ -268,12 +268,12 @@
     }
   }
 
-  // While an item is edited, the Attachments panel beside it can insert at the cursor.
+  // While an item is edited, the Attachments and Links panels beside it can insert at the cursor.
   $effect(() => {
     const d = draft
     const ed = editor
     if (!embedded || !d || d.kind || d.new || !ed) return
-    const target = { id: d.id, insert: (refs: string[]) => ed.insert(refs) }
+    const target = { id: d.id, insert: (refs: string[]) => ed.insert(refs), insertLink: (ref: string) => ed.insertLink(ref) }
     app.editor = target
     return () => {
       if (app.editor === target) app.editor = null
