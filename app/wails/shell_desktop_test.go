@@ -3,6 +3,7 @@
 package main
 
 import (
+	"reflect"
 	"testing"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -29,6 +30,27 @@ func TestScreenAt(t *testing.T) {
 		}
 		if got != c.want {
 			t.Errorf("screenAt(%d, %d) = %q, want %q", c.x, c.y, got, c.want)
+		}
+	}
+}
+
+func TestFilesDropped(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		paths []string
+		d     *application.DropTargetDetails
+		want  fileDrop
+	}{
+		{"no target", nil, nil, fileDrop{Paths: []string{}}},
+		{"on the editor", []string{"/a.png", "/b.pdf"},
+			&application.DropTargetDetails{X: 10, Y: 20, Attributes: map[string]string{"data-file-drop-target": "editor"}},
+			fileDrop{Paths: []string{"/a.png", "/b.pdf"}, X: 10, Y: 20, Target: "editor"}},
+		{"no attributes", []string{"/a"}, &application.DropTargetDetails{X: 1, Y: 2},
+			fileDrop{Paths: []string{"/a"}, X: 1, Y: 2}},
+	} {
+		got := filesDropped(c.paths, c.d)
+		if !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s: got %+v, want %+v", c.name, got, c.want)
 		}
 	}
 }

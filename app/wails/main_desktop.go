@@ -163,6 +163,12 @@ func run(l launch) error {
 		// The theme's colour until the page paints.
 		BackgroundColour: ui.background(false),
 		URL:              "/" + l.route(),
+		// Files dropped from the file manager come as paths (the webview's
+		// own drop gives no files on Linux); see filesDropped.
+		EnableFileDrop: true,
+	})
+	ui.main.OnWindowEvent(events.Common.WindowFilesDropped, func(e *application.WindowEvent) {
+		app.Event.Emit("files:dropped", filesDropped(e.Context().DroppedFiles(), e.Context().DropTargetDetails()))
 	})
 	// Closing the main window hides it: the app keeps syncing from the tray,
 	// whose Quit ends it (decision 0030).

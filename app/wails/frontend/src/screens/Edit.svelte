@@ -250,6 +250,30 @@
     return refs
   }
 
+  /** attachPaths attaches files dropped from the file manager (desktop), by path. */
+  async function attachPaths(paths: string[]): Promise<string[]> {
+    if (!draft) return []
+    const why = noAttach(draft)
+    if (why) {
+      app.notify(why, true)
+      return []
+    }
+    attaching = true
+    const refs: string[] = []
+    try {
+      for (const p of paths) {
+        const a = await ItemService.Attach(draft.id, p, false)
+        if (a) refs.push(a.reference)
+      }
+    } catch (e) {
+      app.notify(message(e), true)
+    } finally {
+      attaching = false
+    }
+    if (refs.length) app.changed()
+    return refs
+  }
+
   async function attachFromDialog() {
     if (!draft) return
     const why = noAttach(draft)
@@ -355,6 +379,7 @@
             onchange={change}
             onsave={save}
             {attach}
+            {attachPaths}
             attachments={draft.kind || draft.new ? undefined : () => ItemService.Attachments(draft!.id).then((v) => v ?? [])}
           />
         {/if}

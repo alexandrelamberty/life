@@ -17,7 +17,7 @@
     type CompletionContext,
     type CompletionResult,
   } from '@codemirror/autocomplete'
-  import { ItemService } from '../lib/api'
+  import { ItemService, events, on } from '../lib/api'
   import { closedAfter, linkMime, placeLink, wikiLink, wikiTrigger } from '../lib/wikilink'
   import { placeRefs, refMime } from '../lib/attach'
   import { shortcode, shortcodeTrigger } from '../lib/embeds/embed'
@@ -29,6 +29,7 @@
     placeholder = '',
     autofocus = true,
     attach,
+    attachPaths,
     attachments,
   }: {
     value: string
@@ -38,6 +39,12 @@
     autofocus?: boolean
     /** attach stores files and returns a reference for each; without it files are not taken. */
     attach?: (files: File[]) => Promise<string[]>
+    /**
+     * attachPaths stores files dropped from the file manager, given as paths
+     * (desktop: the webview's own drop has no files there), and returns a
+     * reference for each; without it such drops are not taken.
+     */
+    attachPaths?: (paths: string[]) => Promise<string[]>
     /** attachments lists the files `{{<` offers to embed; without it there is no such completion. */
     attachments?: () => Promise<{ id: string; filename: string; mime: string }[]>
   } = $props()
@@ -116,6 +123,19 @@
     if (view && ref) linkAt(view.state.selection.main.head, ref)
   }
 
+  // Files dropped from the file manager arrive from the backend as paths,
+  // with the drop point: attached and referenced at that point in the text.
+  $effect(() => {
+    const take = attachPaths
+    if (!take) return
+    return on(events.filesDropped, (d: { paths: string[]; x: number; y: number }) => {
+      const el = document.elementFromPoint(d.x, d.y)
+      if (!view || !el || !host.contains(el) || !d.paths?.length) return
+      const at = view.posAtCoords({ x: d.x, y: d.y }) ?? view.state.selection.main.head
+      take(d.paths).then((refs) => refs.length && insertAt(at, refs))
+    })
+  })
+
   onMount(() => {
     view = new EditorView({
       parent: host,
@@ -191,7 +211,7 @@
   }
 </script>
 
-<div class="editor" bind:this={host}></div>
+<div class="editor" bind:this={host} data-file-drop-target={attachPaths ? 'editor' : undefined}></div>
 
 <style>
   .editor {

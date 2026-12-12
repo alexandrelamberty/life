@@ -36,6 +36,8 @@ export const events = {
   runDone: 'run:done',
   importProgress: 'import:progress',
   siteServer: 'site:server',
+  /** files dropped from the file manager on the editor (desktop): { paths, x, y, target } */
+  filesDropped: 'files:dropped',
 } as const
 
 /** on subscribes to a backend event; it returns the unsubscribe function. */

@@ -207,3 +207,26 @@ func (s *shell) trayMenu(action string) error {
 }
 
 func (s *shell) safeArea() Insets { return Insets{} }
+
+// fileDrop is the files:dropped event: files dropped from the file manager
+// on an element marked data-file-drop-target (the editor), with the drop
+// point in CSS pixels of the page, so the editor attaches them there.
+type fileDrop struct {
+	Paths  []string `json:"paths"`
+	X      int      `json:"x"`
+	Y      int      `json:"y"`
+	Target string   `json:"target"`
+}
+
+// filesDropped makes the event from what Wails reports of a drop.
+func filesDropped(paths []string, d *application.DropTargetDetails) fileDrop {
+	ev := fileDrop{Paths: paths}
+	if ev.Paths == nil {
+		ev.Paths = []string{}
+	}
+	if d != nil {
+		ev.X, ev.Y = d.X, d.Y
+		ev.Target = d.Attributes["data-file-drop-target"]
+	}
+	return ev
+}

@@ -1611,9 +1611,10 @@ at one for its name, as used below):
   disabled until the item is saved. `bash`, `sh` and `python` work out of the
   box; the same page (or `[app.run.languages]`) adds others and turns them off. A plain
   ` ```bash ` block only shows its code.
-- **Attachments**: paste or drop files (a screenshot, a PDF) into the editor, or
-  use "Attach files" (the paper clip): each file is attached and its reference
-  inserted where the cursor is. A new item takes attachments once it is saved;
+- **Attachments**: paste files (a screenshot) into the editor, drop them from
+  the file manager onto the text, or use "Attach files" (the paper clip): each
+  file is attached and its reference inserted where the cursor is (a dropped
+  file: where it was dropped). A new item takes attachments once it is saved;
   events, tasks, journal entries and contacts take none. The item view's
   Attachments panel lists the files: click one to open it in its default
   program; per file, "Save a copy…" (download arrow) copies it elsewhere and
@@ -1627,7 +1628,9 @@ at one for its name, as used below):
   STL models are inserted as shortcodes and show with a player or viewer in the rendered
   text (see "Shortcodes" above); typing `{{<` at the start of a line in the
   editor offers the item's attachments. Images show in the text; clicking any
-  attachment link opens the file. A file attached on another device is
+  attachment link opens the file. Links to websites, mail addresses and phone
+  numbers open in the system's browser or program, with a middle click too;
+  the app's window never loads another page. A file attached on another device is
   downloaded the first time it is shown or opened.
 - **Tasks**: a board with one column per task list (a calendar that takes
   tasks): each column has its colour, its name, a count and an "Add a task"
