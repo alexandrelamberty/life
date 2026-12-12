@@ -123,13 +123,15 @@ func testPragmas(t *testing.T, role Role, wantBusy int) {
 	}
 	for i, c := range conns {
 		var mode string
-		var fk, busy, syncMode int
+		var fk, busy, syncMode, temp int
 		c.QueryRowContext(context.Background(), `PRAGMA journal_mode`).Scan(&mode)
 		c.QueryRowContext(context.Background(), `PRAGMA foreign_keys`).Scan(&fk)
 		c.QueryRowContext(context.Background(), `PRAGMA busy_timeout`).Scan(&busy)
 		c.QueryRowContext(context.Background(), `PRAGMA synchronous`).Scan(&syncMode)
-		if mode != "wal" || fk != 1 || busy != wantBusy || syncMode != 1 {
-			t.Errorf("conn %d: journal_mode=%s foreign_keys=%d busy_timeout=%d synchronous=%d", i, mode, fk, busy, syncMode)
+		c.QueryRowContext(context.Background(), `PRAGMA temp_store`).Scan(&temp)
+		if mode != "wal" || fk != 1 || busy != wantBusy || syncMode != 1 || temp != 2 {
+			t.Errorf("conn %d: journal_mode=%s foreign_keys=%d busy_timeout=%d synchronous=%d temp_store=%d",
+				i, mode, fk, busy, syncMode, temp)
 		}
 	}
 }

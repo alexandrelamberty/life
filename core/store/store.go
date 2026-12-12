@@ -110,6 +110,11 @@ func open(ctx context.Context, path string, role Role, migs fs.FS) (*DB, error) 
 		fmt.Sprintf("_pragma=busy_timeout(%d)", role.busyWait().Milliseconds()),
 		"_pragma=foreign_keys(1)",
 		"_pragma=synchronous(NORMAL)",
+		// Temporary tables, sorts and statement journals stay in memory:
+		// Android has no writable temporary directory, and a statement
+		// journal over 64 KiB (a large DAV object) would fail there with
+		// SQLITE_IOERR_GETTEMPPATH (6410).
+		"_pragma=temp_store(MEMORY)",
 		"_txlock=immediate", // writers queue on BEGIN, not on first write
 	}, "&")
 	sqldb, err := sql.Open("sqlite", dsn)
