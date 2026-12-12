@@ -92,3 +92,14 @@ whole build. Releases therefore use no macOS runner: no macOS desktop app, no
 macOS test job, no macOS smoke test. `life` and `lifed` for darwin are still
 built, by GoReleaser on Linux. `scripts/release/desktop.sh` keeps its darwin
 branch for a build by hand on a Mac (docs/setup.md, "Desktop app").
+
+## Update 2026-12-12: versioned copies
+
+A release also carries every file a second time with its version in the name,
+so a downloaded file says which release it is from: `life_0.1.0_linux_amd64.tar.gz`
+beside `life_linux_amd64.tar.gz`, `life-android_0.1.0.apk` beside
+`life-android.apk` (`scripts/release/versioned.sh`, in the publish job). The
+plain names stay, so `releases/latest/download/<name>` and the install scripts
+are unchanged. `SHA256SUMS` lists both. Edge builds keep the plain names only:
+they are replaced on every push and their title carries the build number. The
+workflow's own artifacts (between jobs) carry the version too.

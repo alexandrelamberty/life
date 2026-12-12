@@ -21,6 +21,11 @@ has every part of the suite, built by `.github/workflows/release.yml`
 | `life-desktop` | `.deb`, `.rpm`, `.tar.gz`, `install.sh` | build from source (*Desktop app*) | `_setup.exe`, `install.ps1` |
 | `life-android` | `life-android.apk` (arm64, Android 6 or newer) | | |
 
+Every file is there twice: with a plain name, which the `releases/latest/download/`
+links and the install scripts use, and with the version in it
+(`life_0.1.0_linux_amd64.tar.gz`, `life-android_0.1.0.apk`), the same bytes.
+Edge builds have the plain names only.
+
 On Linux and macOS, `install.sh` downloads the part you name, checks it
 against the release's `SHA256SUMS` and installs it:
 

@@ -126,7 +126,7 @@ jobs:
             "$ctx"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: release-cli-server
+          name: release-cli-server-${{ needs.version.outputs.VERSION }}
           path: |
             dist/*.tar.gz
             dist/*.zip
@@ -186,7 +186,7 @@ jobs:
         run: scripts/release/desktop.sh "$RUNNER_TEMP/out"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: release-desktop-${{ matrix.id }}
+          name: release-desktop-${{ matrix.id }}-${{ needs.version.outputs.VERSION }}
           path: ${{ runner.temp }}/out/*
           if-no-files-found: error
 
@@ -262,7 +262,7 @@ jobs:
           rm -f "$RUNNER_TEMP/release.keystore"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: release-android
+          name: release-android-${{ needs.version.outputs.VERSION }}
           path: ${{ runner.temp }}/out/life-android.apk
           if-no-files-found: error
 
@@ -278,6 +278,7 @@ jobs:
       packages: write # the image attestation
     env:
       VERSION: ${{ needs.version.outputs.VERSION }}
+      LIFE_VERSION_NAME: ${{ needs.version.outputs.LIFE_VERSION_NAME }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -295,6 +296,9 @@ jobs:
           sed "s/^.DefaultVersion = 'latest'\$/\$DefaultVersion = '$TAG'/" ../scripts/install.ps1 > install.ps1
           grep -qx "DEFAULT_VERSION=$TAG" install.sh
           grep -qxF "\$DefaultVersion = '$TAG'" install.ps1
+          # A release also has every file with its version in the name; edge
+          # is replaced on every push and keeps the plain names only.
+          if [ "$MODE" != edge ]; then ../scripts/release/versioned.sh . "$LIFE_VERSION_NAME"; fi
           sha256sum -- * > SHA256SUMS
           cat SHA256SUMS
       - if: env.MODE != 'dry-run'
@@ -331,7 +335,7 @@ jobs:
         if: env.MODE == 'dry-run'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: dry-run-release
+          name: dry-run-release-${{ needs.version.outputs.VERSION }}
           path: release/*
 
   # The published install scripts, on each platform, must install this version.
