@@ -23,6 +23,7 @@
     type Collection,
     type SiteBuild,
     type SiteConfigFile,
+    type SiteLayoutPlan,
     type SitePageText,
     type SiteSection,
     type SiteState,
@@ -212,6 +213,25 @@
     }
   }
 
+  // Changing the layout: the plan shown before anything moves.
+  let layoutPlan = $state<SiteLayoutPlan | null>(null)
+
+  async function planLayout() {
+    layoutPlan = (await act('layout', () => SiteService.PlanLayout(domains ? 'single' : 'domains'))) ?? null
+  }
+
+  async function switchLayout() {
+    if (!layoutPlan) return
+    const to = layoutPlan.to
+    const s = await act('layout', () => SiteService.SwitchLayout(to))
+    if (s) {
+      st = s
+      sections = structuredClone(s.sections ?? [])
+      layoutPlan = null
+      app.notify(to === 'domains' ? 'Now a site per section: build it to see the result' : 'Now one site: build it to see the result')
+    }
+  }
+
   async function runBuild() {
     const b = await act('build', () => SiteService.Build())
     if (b) {
@@ -330,7 +350,38 @@
       <h3>Site</h3>
       <dl>
         <dt>Layout</dt>
-        <dd>{domains ? 'a site per section (domains)' : 'one site'}</dd>
+        <dd>
+          {domains ? 'a site per section (domains)' : 'one site'}
+          {#if !layoutPlan}
+            <button class="link" onclick={planLayout} disabled={!!busy || dirty}
+              title={dirty ? 'Save the sections first' : 'See what moves before anything changes'}>Change layout…</button>
+          {/if}
+        </dd>
+        {#if layoutPlan}
+          <dt></dt>
+          <dd class="layout-plan">
+            <strong>{layoutPlan.to === 'domains' ? 'To a site per section' : 'To one site'}</strong>
+            {#each layoutPlan.notes ?? [] as n (n)}<p class="muted small">{n}</p>{/each}
+            {#each layoutPlan.conflicts ?? [] as c (c)}<p class="error small">In the way: {c}</p>{/each}
+            {#if layoutPlan.moves?.length}
+              <details>
+                <summary>{layoutPlan.moves.filter((m) => !(m.same && m.copy)).length} files move or are copied</summary>
+                <ul class="small">
+                  {#each layoutPlan.moves.filter((m) => !(m.same && m.copy)) as m (m.from + m.to)}
+                    <li><code>{m.from}</code> {m.copy ? 'copied to' : m.same ? 'already at' : '→'} <code>{m.to}</code></li>
+                  {/each}
+                </ul>
+              </details>
+            {/if}
+            <p class="muted small">The preview stops. Build the site afterwards.</p>
+            <div class="row">
+              <button class="primary" onclick={switchLayout} disabled={!!busy || !!layoutPlan.conflicts?.length}>
+                {busy === 'layout' ? 'Changing…' : 'Change layout'}
+              </button>
+              <button onclick={() => (layoutPlan = null)} disabled={!!busy}>Cancel</button>
+            </div>
+          </dd>
+        {/if}
         <dt>Hugo</dt>
         <dd>{#if st.hugo}<code>{st.hugo}</code>{:else}<span class="error">not found</span>{/if}</dd>
         <dt>Theme</dt>
@@ -681,5 +732,22 @@
   :global(html.mobile) dl {
     grid-template-columns: 1fr;
     gap: 0;
+  }
+  .layout-plan {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+  .layout-plan p {
+    margin: 0;
+  }
+  .layout-plan ul {
+    max-height: 16rem;
+    overflow: auto;
+    margin: 0.3rem 0;
+    padding-left: 1.2rem;
   }
 </style>

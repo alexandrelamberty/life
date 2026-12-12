@@ -33,7 +33,8 @@ import (
 // generated menu under hugo.toml.
 
 const (
-	// SharedConfigName is the shared Hugo config of a domains site.
+	// SharedConfigName is the shared Hugo config a new domains site gets;
+	// an existing one may use any name Hugo reads (HugoConfigPath).
 	SharedConfigName = "config.yaml"
 	// SectionConfigName is a section's own Hugo config (domains).
 	SectionConfigName = "config.yaml"
@@ -55,17 +56,22 @@ func contentRoot(c *Config, section string) string {
 	return ""
 }
 
-// HugoConfigPath is the site's own Hugo config: config.yaml for domains,
-// else hugo.toml or the config file Hugo would read in the folder.
+// hugoConfigNames are the config files Hugo reads in a folder, in its order.
+var hugoConfigNames = []string{"hugo.toml", "hugo.yaml", "hugo.json", "config.toml", "config.yaml", "config.json"}
+
+// HugoConfigPath is the site's own Hugo config, the one Hugo would read in
+// the folder: with layout domains the config every section shares
+// (config.yaml when there is none yet), else the site's (hugo.toml when none).
+// Both layouts read the same file, so switching layouts keeps it.
 func HugoConfigPath(dir string, c *Config) string {
-	if c.Domains() {
-		return filepath.Join(dir, SharedConfigName)
-	}
-	for _, n := range []string{"hugo.toml", "hugo.yaml", "hugo.json", "config.toml", "config.yaml", "config.json"} {
+	for _, n := range hugoConfigNames {
 		p := filepath.Join(dir, n)
 		if _, err := os.Stat(p); err == nil {
 			return p
 		}
+	}
+	if c.Domains() {
+		return filepath.Join(dir, SharedConfigName)
 	}
 	return filepath.Join(dir, HugoConfigName)
 }
@@ -159,16 +165,22 @@ func CheckConfigText(file, text string) error {
 // sectionConfig is the config.yaml a new section of a domains site gets.
 // params.content names the section, for themes that show a site by kind
 // (lunar shows its home animation for "home").
-func sectionConfig(c *Config, i int) []byte {
+func sectionConfig(c *Config, i int) []byte { return sectionConfigAt(c, i, "") }
+
+// sectionConfigAt is sectionConfig with baseURL base ("" = the preview's).
+func sectionConfigAt(c *Config, i int, base string) []byte {
 	s := c.Sections[i]
-	return []byte(fmt.Sprintf(`# Hugo config of the section %q, merged over the shared ../../config.yaml.
-# Set baseURL to the (sub)domain this section is published at; the menu
-# links to it.
+	if base == "" {
+		base = fmt.Sprintf("http://localhost:%d/", c.PreviewPort(i))
+	}
+	return []byte(fmt.Sprintf(`# Hugo config of the section %q, merged over the shared Hugo config of
+# the site folder. Set baseURL to the (sub)domain this section is published
+# at; the menu links to it.
 baseURL: %s
 # title: %s
 params:
   content: %s
-`, s.Name, strconv.Quote(fmt.Sprintf("http://localhost:%d/", c.PreviewPort(i))), strconv.Quote(s.DisplayTitle()), s.Name))
+`, s.Name, strconv.Quote(base), strconv.Quote(s.DisplayTitle()), s.Name))
 }
 
 // EnsureSectionSites gives every section of a domains site its folder and
@@ -400,7 +412,7 @@ func Targets(dir string, c *Config, res *Result, public string, preview bool) ([
 	for _, s := range built {
 		src := SectionDir(abs, s.Name)
 		out = append(out, Target{Section: s.Name, Title: s.DisplayTitle(), Source: src,
-			Configs:   []string{nav, filepath.Join(abs, SharedConfigName), filepath.Join(src, SectionConfigName)},
+			Configs:   []string{nav, HugoConfigPath(abs, c), filepath.Join(src, SectionConfigName)},
 			ThemesDir: themes, Public: filepath.Join(public, s.Name), Port: c.PreviewPort(index[s.Name])})
 	}
 	return out, nil

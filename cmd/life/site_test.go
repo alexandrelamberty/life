@@ -128,3 +128,39 @@ func TestSiteDomainsCLI(t *testing.T) {
 		}
 	}
 }
+
+func TestSiteLayoutCLI(t *testing.T) {
+	c := newCLI(t)
+	dir := filepath.Join(c.home, "site")
+	c.ok("site", "init", dir, "--page", "about")
+	os.MkdirAll(filepath.Join(dir, "content", "about"), 0o755)
+	os.WriteFile(filepath.Join(dir, "content", "about", "_index.md"), []byte("about me"), 0o644)
+	c.fails(exitUsage, "site", "layout", dir, "both")
+
+	out := c.ok("site", "layout", dir, "domains", "--dry-run")
+	if !strings.Contains(out, "move  content/about/_index.md -> sections/about/content/_index.md") {
+		t.Errorf("dry run:\n%s", out)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "sections")); err == nil {
+		t.Error("the dry run moved files")
+	}
+	c.ok("site", "layout", dir, "domains")
+	if b, _ := os.ReadFile(filepath.Join(dir, "sections", "about", "content", "_index.md")); string(b) != "about me" {
+		t.Errorf("about page after the switch: %q", b)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "site.toml")); !strings.Contains(string(b), "layout = 'domains'") {
+		t.Errorf("site.toml:\n%s", b)
+	}
+	c.fails(exitError, "site", "layout", dir, "domains") // already
+
+	var plan struct {
+		To    string
+		Moves []struct{ From, To string }
+	}
+	if err := json.Unmarshal([]byte(c.ok("site", "layout", dir, "single", "--format", "json")), &plan); err != nil || plan.To != "single" || len(plan.Moves) == 0 {
+		t.Errorf("json plan %+v %v", plan, err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "content", "about", "_index.md")); string(b) != "about me" {
+		t.Errorf("about page back: %q", b)
+	}
+}

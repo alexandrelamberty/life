@@ -66,6 +66,7 @@ export type {
     Settings,
     SiteBuild,
     SiteConfigFile,
+    SiteLayoutPlan,
     SitePage,
     SitePageFile,
     SitePageText,

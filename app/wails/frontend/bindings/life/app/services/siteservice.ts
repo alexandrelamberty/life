@@ -79,6 +79,14 @@ export function PageFiles(section: string): $CancellablePromise<$models.SitePage
 }
 
 /**
+ * PlanLayout lists what changing the site to layout to ("single" or
+ * "domains") would move, changing nothing.
+ */
+export function PlanLayout(to: string): $CancellablePromise<$models.SiteLayoutPlan | null> {
+    return $Call.ByID(3713513079, to);
+}
+
+/**
  * ReadPageFile reads a page section's text file; content/_index.md before
  * you write it is the starter a build would write.
  */
@@ -175,4 +183,13 @@ export function State(): $CancellablePromise<$models.SiteState | null> {
  */
 export function StopServe(): $CancellablePromise<void> {
     return $Call.ByID(3975043009);
+}
+
+/**
+ * SwitchLayout changes the site to layout to (life site layout): it stops
+ * the preview, moves the files and saves site.toml. With files in the way
+ * it changes nothing and returns the error.
+ */
+export function SwitchLayout(to: string): $CancellablePromise<$models.SiteState | null> {
+    return $Call.ByID(1323681112, to);
 }

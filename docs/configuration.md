@@ -275,7 +275,10 @@ except the first `_index.md`.
 
 With `layout = "domains"` every section is a Hugo site of its own, for a
 (sub)domain each; Hugo merges three configs for it, each over the one before:
-the generated config, the shared `config.yaml`, the section's own `config.yaml`.
+the generated config, the shared Hugo config (`config.yaml` for a new site;
+a site switched from one site keeps its `hugo.toml`), the section's own
+`config.yaml`. `life site layout` switches an existing site between the two
+layouts (decision 0053).
 
 | Path in a domains site folder | Content |
 | --- | --- |

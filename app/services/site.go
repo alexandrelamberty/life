@@ -309,6 +309,52 @@ func (s *SiteService) SaveSections(secs []SiteSection) (*SiteState, error) {
 	return s.State()
 }
 
+// SiteLayoutPlan is what changing the site's layout moves (site.PlanLayout).
+type SiteLayoutPlan struct {
+	To        string      `json:"to"` // "single" or "domains"
+	Moves     []site.Move `json:"moves"`
+	Conflicts []string    `json:"conflicts"` // files in the way: the change is refused
+	Notes     []string    `json:"notes"`
+}
+
+// PlanLayout lists what changing the site to layout to ("single" or
+// "domains") would move, changing nothing.
+func (s *SiteService) PlanLayout(to string) (*SiteLayoutPlan, error) {
+	dir, c, err := s.config()
+	if err != nil {
+		return nil, err
+	}
+	p, err := site.PlanLayout(dir, c, to)
+	if err != nil {
+		return nil, err
+	}
+	return layoutPlan(p), nil
+}
+
+// SwitchLayout changes the site to layout to (life site layout): it stops
+// the preview, moves the files and saves site.toml. With files in the way
+// it changes nothing and returns the error.
+func (s *SiteService) SwitchLayout(to string) (*SiteState, error) {
+	s.StopServe() // its folders are about to move
+	end, err := s.begin()
+	if err != nil {
+		return nil, err
+	}
+	dir, c, err := s.config()
+	if err == nil {
+		_, err = site.SwitchLayout(dir, c, to)
+	}
+	end()
+	if err != nil {
+		return nil, err
+	}
+	return s.State()
+}
+
+func layoutPlan(p *site.LayoutPlan) *SiteLayoutPlan {
+	return &SiteLayoutPlan{To: p.To, Moves: p.Moves, Conflicts: p.Conflicts, Notes: p.Notes}
+}
+
 // config loads site.toml of the chosen folder, which must be a site. A
 // site.toml that does not validate is still returned, so it can be fixed.
 func (s *SiteService) config() (string, *site.Config, error) {

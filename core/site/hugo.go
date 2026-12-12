@@ -123,7 +123,7 @@ taxonomies:
 }
 
 func hasHugoConfig(dir string) bool {
-	for _, n := range []string{"hugo.toml", "hugo.yaml", "hugo.json", "config.toml", "config.yaml", "config.json"} {
+	for _, n := range hugoConfigNames {
 		if _, err := os.Stat(filepath.Join(dir, n)); err == nil {
 			return true
 		}
@@ -136,13 +136,14 @@ var (
 	themeLineYAML = regexp.MustCompile(`(?m)^theme\s*:.*$`)
 )
 
-// siteHugoConfig is the Hugo config file the theme line goes in: the
-// shared config.yaml of a domains site, else hugo.toml.
+// siteHugoConfig is the Hugo config file the theme line goes in: the one
+// Hugo reads in the site folder (HugoConfigPath).
 func siteHugoConfig(dir string) string {
-	if c, err := LoadConfig(dir); err == nil && c.Domains() {
-		return filepath.Join(dir, SharedConfigName)
+	c, err := LoadConfig(dir)
+	if c == nil || err != nil {
+		c = &Config{}
 	}
-	return filepath.Join(dir, HugoConfigName)
+	return HugoConfigPath(dir, c)
 }
 
 // SetTheme makes the site's Hugo config use the theme. In hugo.toml it
@@ -158,7 +159,7 @@ func SetTheme(dir, name string) error {
 		return err
 	}
 	s := string(b)
-	if filepath.Ext(p) == ".yaml" {
+	if isYAML(p) {
 		line := "theme: " + strconv.Quote(name)
 		if loc := themeLineYAML.FindStringIndex(s); loc != nil {
 			s = s[:loc[0]] + line + s[loc[1]:]

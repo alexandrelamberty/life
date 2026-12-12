@@ -1166,6 +1166,29 @@ life site serve ~/sites/garden                # preview on http://localhost:1313
   # notes        http://127.0.0.1:1316/
   ```
 
+- **Changing the layout.** `life site layout <dir> single|domains` switches an
+  existing site between one Hugo site and a site per section (Settings →
+  Website → *Change layout…* in the app, which shows the plan first). The
+  Hugo config stays the same file: the one site's, or the one every section
+  shares, so your comments and settings stay; the main domain's `baseURL`
+  moves between it and `sections/home/config.yaml`. Pages and files move
+  between `content/` and `sections/<name>/`: the site's own pages become the
+  `home` section's, and back. The site's `static/`, `layouts/`, `data/` … are
+  copied into every section, and merged back when the copies are the same.
+  Nothing is overwritten: a file in the way stops the switch before anything
+  moves (exit code 1, the files named). `--dry-run` lists what would move;
+  build the site afterwards.
+
+  ```sh
+  life site layout ~/sites/me domains --dry-run
+  # move  content/_index.md -> sections/home/content/_index.md
+  # move  content/about/_index.md -> sections/about/content/_index.md
+  # note: hugo.toml stays the Hugo config every section shares; each section gets sections/<name>/config.yaml for its own baseURL
+  # note: the page section "home" is the main domain's site, first; it takes the site's own pages and its baseURL
+  # 2 files would move or be copied; nothing changed
+  life site layout ~/sites/me domains
+  ```
+
 - **Publishing.** `public/` is a static site: copy it anywhere (`--dest <dir>`
   writes it elsewhere). Set `baseURL` in `hugo.toml` to the address it will be
   served from. `build --no-hugo` writes `content/` only; run it while `life

@@ -7,6 +7,9 @@ import * as client$0 from "../../core/client/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as davdoc$0 from "../../core/davdoc/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as site$0 from "../../core/site/models.js";
 
 /**
  * About is Settings → About: what was built, where it runs and what this
@@ -855,6 +858,23 @@ export interface SiteConfigFile {
     "section": string;
     "path": string;
     "text": string;
+}
+
+/**
+ * SiteLayoutPlan is what changing the site's layout moves (site.PlanLayout).
+ */
+export interface SiteLayoutPlan {
+    /**
+     * "single" or "domains"
+     */
+    "to": string;
+    "moves": site$0.Move[] | null;
+
+    /**
+     * files in the way: the change is refused
+     */
+    "conflicts": string[] | null;
+    "notes": string[] | null;
 }
 
 /**

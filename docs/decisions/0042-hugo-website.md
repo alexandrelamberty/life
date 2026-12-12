@@ -211,3 +211,9 @@ decision 0051: they are the Hugo config's `title`, `params.description` and
 
 With `layout = "domains"`, the page section `home` that `init` adds first is
 now required: decision 0052.
+
+## Update 2026-12-13: the layout can change
+
+A site's layout is no longer fixed at creation: `life site layout` and the
+app switch it (decision 0053), and a site per section reads the folder's
+Hugo config whatever its name.

@@ -306,3 +306,34 @@ func TestSiteDomains(t *testing.T) {
 		t.Errorf("still serving %+v", st.Previews)
 	}
 }
+
+func TestSiteSwitchLayout(t *testing.T) {
+	a, _ := siteApp(t, nil)
+	dir := filepath.Join(t.TempDir(), "site")
+	must[*SiteState](t)(a.Site.SetDir(dir))
+	must[*SiteState](t)(a.Site.Create("Me", "https://me.org/", nil, "single"))
+	os.MkdirAll(filepath.Join(dir, "content"), 0o755)
+	os.WriteFile(filepath.Join(dir, "content", "_index.md"), []byte("home"), 0o644)
+
+	p := must[*SiteLayoutPlan](t)(a.Site.PlanLayout("domains"))
+	if p.To != "domains" || len(p.Moves) != 1 || p.Moves[0].To != "sections/home/content/_index.md" || len(p.Conflicts) != 0 {
+		t.Fatalf("plan %+v", p)
+	}
+	st := must[*SiteState](t)(a.Site.SwitchLayout("domains"))
+	if st.Layout != "domains" || st.Sections[0].Name != "home" {
+		t.Fatalf("state %+v", st)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "sections", "home", "config.yaml")); !strings.Contains(string(b), `baseURL: "https://me.org/"`) {
+		t.Errorf("home's config.yaml:\n%s", b)
+	}
+	if _, err := a.Site.PlanLayout("domains"); err == nil {
+		t.Error("plan to the layout it has")
+	}
+	st = must[*SiteState](t)(a.Site.SwitchLayout("single"))
+	if st.Layout != "single" {
+		t.Errorf("back: %+v", st)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "content", "_index.md")); string(b) != "home" {
+		t.Errorf("home page back: %q", b)
+	}
+}
