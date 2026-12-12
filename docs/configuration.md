@@ -219,7 +219,11 @@ A section with no published item is left out of the site (no page, no folder).
 `life site init` writes one section per type (`memos`, `notes`, `projects`,
 `ideas`, `articles`); with `--notebook` it writes one per notebook instead;
 each `--page <name>` adds a page section, and `--domains` sets
-`layout = "domains"` with a page section `home` first.
+`layout = "domains"` with a page section `home` first. With `layout =
+"domains"` the page section `home` is the site of the main domain (decision
+0052): it is always first, may only be a page section, and a `site.toml`
+without it, or with it elsewhere, gets it first again (the next build saves
+that and says so; an existing `sections/home/` is kept as it is).
 
 The site's name, slogan and license are Hugo settings in your Hugo config
 (decision 0051), where each theme reads them its own way: `title`,

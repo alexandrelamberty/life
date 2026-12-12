@@ -1142,8 +1142,10 @@ life site serve ~/sites/garden                # preview on http://localhost:1313
   yours to edit, and builds never touch it again.
 - **A site per (sub)domain.** `init --domains` makes every section a Hugo site
   of its own, for themes that serve each part of a site on its own domain
-  (`notes.example.org`, `projects.example.org`): a page section `home` comes
-  first, the shared Hugo settings are in `config.yaml`, and each section has
+  (`notes.example.org`, `projects.example.org`): the page section `home` is
+  the site of the main domain (`example.org`), always there and first (a build
+  adds it back to `site.toml` and says so; the app neither removes nor renames
+  it), the shared Hugo settings are in `config.yaml`, and each section has
   its own `sections/<name>/config.yaml` (set its `baseURL` there; it also
   sets `params.content: <name>`, which tells a theme like lunar which kind of
   site it is). `build` writes `public/<name>/` per section; `serve` runs one

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { newPageSection, newSection, pageFolders, pageURL, previewPort, sameSections, sectionProblems, shortcodeFor, toggle } from './website'
+import { isHome, newPageSection, newSection, pageFolders, pageURL, previewPort, sameSections, sectionProblems, shortcodeFor, toggle } from './website'
 
 const sec = (name: string, notebooks: string[], title = '', include_archived = false, types: string[] = [], kind = 'items', port = 0) => ({
   name,
@@ -97,4 +97,12 @@ it('pageFolders and shortcodeFor follow the page bundles', () => {
   expect(sc('content/cv/index.md')).toBeNull()
   expect(sc('data/movies.json')).toBe('{{< favorites type="movies" >}}')
   expect(sc('data/links.yaml')).toBeNull()
+})
+
+it('isHome: the first page section home of a site per section', () => {
+  const home = sec('home', [], 'Home', false, [], 'page')
+  expect(isHome(home, 0, true)).toBe(true)
+  expect(isHome(home, 0, false)).toBe(false) // one site: home is a section like any other
+  expect(isHome(home, 1, true)).toBe(false)
+  expect(isHome(sec('about', [], '', false, [], 'page'), 0, true)).toBe(false)
 })

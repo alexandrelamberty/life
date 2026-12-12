@@ -46,6 +46,37 @@ type Config struct {
 	// own config.yaml, for a (sub)domain each (decision 0042).
 	Layout   string    `toml:"layout,omitempty"`
 	Sections []Section `toml:"section"`
+
+	// homeAdded: LoadConfig added the home section (layout domains), which
+	// the file lacked; the next build saves it (Targets).
+	homeAdded bool
+}
+
+// HomeSection is the page section that, with layout domains, is the site
+// of the main domain (the apex, such as example.org): always there and
+// first, built into public/home/ (decision 0052). Themes show their home
+// page for it (lunar its animation, through params.content: home).
+const HomeSection = "home"
+
+// ensureHome makes a domains site's home section the first one: it adds
+// a page section home when there is none, and moves it first when it is
+// elsewhere. It reports whether it changed the sections.
+func (c *Config) ensureHome() bool {
+	if !c.Domains() {
+		return false
+	}
+	for i, s := range c.Sections {
+		if s.Name != HomeSection {
+			continue
+		}
+		if i == 0 {
+			return false
+		}
+		c.Sections = append([]Section{s}, append(c.Sections[:i:i], c.Sections[i+1:]...)...)
+		return true
+	}
+	c.Sections = append([]Section{{Name: HomeSection, Title: "Home", Kind: KindPage}}, c.Sections...)
+	return true
 }
 
 // Layouts of a site.
@@ -132,6 +163,7 @@ func LoadConfig(dir string) (*Config, error) {
 	if err := d.Decode(&c); err != nil {
 		return nil, &model.ValidationError{Field: ConfigName, Msg: err.Error()}
 	}
+	c.homeAdded = c.ensureHome()
 	return &c, c.Validate()
 }
 
@@ -162,6 +194,9 @@ func (c *Config) Validate() error {
 			return &model.ValidationError{Field: field, Msg: fmt.Sprintf("name %q is used twice", s.Name)}
 		}
 		names[s.Name] = true
+		if c.Domains() && s.Name == HomeSection && !s.IsPage() {
+			return &model.ValidationError{Field: field, Msg: `"home" is the main domain's site with a site per section: kind = "page"`}
+		}
 		switch s.Kind {
 		case "", KindItems:
 			if len(s.Types) == 0 && len(s.Notebooks) == 0 {
@@ -201,6 +236,7 @@ func (c *Config) PreviewPort(i int) int {
 
 // SaveConfig writes dir/site.toml.
 func SaveConfig(dir string, c *Config) error {
+	c.ensureHome()
 	if err := c.Validate(); err != nil {
 		return err
 	}
@@ -214,7 +250,8 @@ func SaveConfig(dir string, c *Config) error {
 		"# (memo, note, idea, project, article) and notebooks; an empty list takes all. An item goes to\n" +
 		"# the first section it matches; a section with no published item is left out. A section with\n" +
 		"# kind = \"page\" takes no items: you write its pages. layout = \"domains\" makes each section a\n" +
-		"# Hugo site of its own, in sections/<name>/ with its own config.yaml.\n\n"
+		"# Hugo site of its own, in sections/<name>/ with its own config.yaml; the page section \"home\",\n" +
+		"# always first, is then the site of the main domain.\n\n"
 	return os.WriteFile(filepath.Join(dir, ConfigName), append([]byte(head), b...), 0o644)
 }
 

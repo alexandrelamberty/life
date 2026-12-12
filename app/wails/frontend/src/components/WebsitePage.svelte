@@ -30,7 +30,7 @@
   import { itemHref } from '../lib/route'
   import { app, confirmDialog } from '../lib/state.svelte'
   import { itemTypes } from '../lib/route'
-  import { isPage, newPageSection, newSection, previewPort, sameSections, sectionProblems, toggle } from '../lib/website'
+  import { isHome, isPage, newPageSection, newSection, previewPort, sameSections, sectionProblems, toggle } from '../lib/website'
 
   let st = $state<SiteState | null>(null)
   let notebooks: Collection[] = $state([])
@@ -431,9 +431,11 @@
     <section>
       <h3>Sections</h3>
       {#each sections as s, i (i)}
+        {@const home = isHome(s, i, domains)}
         <fieldset class="section">
           <div class="row">
-            <label>{domains ? 'Name' : 'Path'} <input bind:value={s.name} placeholder="notes" /></label>
+            <label>{domains ? 'Name' : 'Path'} <input bind:value={s.name} placeholder="notes" readonly={home}
+                title={home ? 'The main domain’s site: always “home”' : undefined} /></label>
             <label>Title <input bind:value={s.title} placeholder={s.name} /></label>
             {#if domains}
               <label class="port">
@@ -443,12 +445,20 @@
               </label>
             {/if}
             <span class="spacer"></span>
-            <IconButton icon={Trash} kind="danger" label="Remove the section" onclick={() => (sections = sections.filter((_, j) => j !== i))} />
+            {#if !home}
+              <IconButton icon={Trash} kind="danger" label="Remove the section" onclick={() => (sections = sections.filter((_, j) => j !== i))} />
+            {/if}
           </div>
           {#if isPage(s)}
             <div class="row">
               <span class="muted small">
-                Page section: no items, you write its page
+                {#if home}
+                  The main domain’s site (such as <code>example.org</code>), always first: set its address as
+                  <code>baseURL</code> in its config.yaml. A page section:
+                {:else}
+                  Page section:
+                {/if}
+                no items, you write its page
                 (<code>{domains ? `sections/${s.name}/content/_index.md` : `content/${s.name}/_index.md`}</code>); the menu
                 links to it.
               </span>

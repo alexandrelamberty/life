@@ -372,6 +372,17 @@ func Targets(dir string, c *Config, res *Result, public string, preview bool) ([
 		return nil, err
 	}
 	res.Notes = append(res.Notes, notes...)
+	if c.homeAdded {
+		if err := SaveConfig(abs, c); err != nil {
+			return nil, err
+		}
+		if err := EnsureSectionSites(abs, c); err != nil {
+			return nil, err
+		}
+		c.homeAdded = false
+		res.Notes = append(res.Notes, fmt.Sprintf("%s now has the page section %q first: with a site per section it is the main domain's site, always there (its page: %s)",
+			ConfigName, HomeSection, filepath.Join(sectionsDir, HomeSection, "content", "_index.md")))
+	}
 	built := c.Built(res)
 	nav, err := writeGenerated(abs, c, built, preview)
 	if err != nil {

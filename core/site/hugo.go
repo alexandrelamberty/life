@@ -62,6 +62,7 @@ func Init(dir string, o InitOptions) error {
 		id.Title = "My site"
 	}
 	c := &Config{Layout: o.Layout, Sections: o.Sections}
+	c.ensureHome()
 	if err := c.Validate(); err != nil {
 		return err
 	}

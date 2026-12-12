@@ -206,3 +206,8 @@ desktop and CLI feature.
 *The site's name, slogan and license are Life's* above is reversed by
 decision 0051: they are the Hugo config's `title`, `params.description` and
 `params.license` again, and the generated config no longer carries them.
+
+## Update 2026-12-12: home is always there
+
+With `layout = "domains"`, the page section `home` that `init` adds first is
+now required: decision 0052.
