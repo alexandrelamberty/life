@@ -62,6 +62,14 @@ Where each part puts its files: [configuration.md](configuration.md#installed-fi
 install scripts open without a warning. A file downloaded in a browser does
 not: Windows SmartScreen says it "protected your PC": More info → Run anyway.
 
+**Updating.** Nothing updates on its own: releases have no apt or dnf
+repository, so `apt upgrade` and `dnf upgrade` never offer a new version of a
+package installed from a release (a repository is *later*). To update, run the
+same `install.sh` or `install.ps1` command again: it installs the latest
+release over the old one (the `.deb` or `.rpm` through apt or dnf as an
+upgrade, which keeps your data and configuration). On Android, install the new
+`life-android.apk` over the app; for the image, pull the new tag.
+
 To check a file by hand: `sha256sum -c SHA256SUMS --ignore-missing`, and its
 build provenance with `gh attestation verify <file> --repo alexandrelamberty/life`.
 
