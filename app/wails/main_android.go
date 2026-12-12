@@ -120,6 +120,10 @@ func run() error {
 	app.Event.OnApplicationEvent(events.Android.ActivityResumed, func(*application.ApplicationEvent) {
 		svc.SetZone(deviceZone()) // a phone that travels
 		svc.Foreground(true)
+		// The app draws edge to edge (Android 15), so the keyboard no longer
+		// resizes the page: "common:keyboard" gives its height to the
+		// frontend, which keeps the editor's toolbar above it. Once only.
+		application.Mobile.SetKeyboardWatch(true)
 	})
 	app.Event.OnApplicationEvent(events.Android.ActivityPaused, func(*application.ApplicationEvent) {
 		svc.Foreground(false)

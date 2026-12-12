@@ -29,7 +29,7 @@
   import { app, go } from './lib/state.svelte'
   import { href, itemHref } from './lib/route'
   import { applyTheme } from './lib/theme'
-  import { safeAreaVars } from './lib/platform'
+  import { keyboardHeight, safeAreaVars } from './lib/platform'
 
   let r = $derived(app.route)
 
@@ -80,6 +80,19 @@
     fit()
     addEventListener('resize', fit)
     return () => removeEventListener('resize', fit)
+  })
+
+  // The keyboard covers the bottom of the page (edge to edge, the page is not
+  // resized): while it is up, the layout ends above it and the tabs hide, so
+  // the editor's toolbar sits on the keyboard.
+  let keyboard = $state(0)
+  $effect(() => {
+    if (!mobile) return
+    const off = on('common:keyboard', (k) => (keyboard = keyboardHeight(k, devicePixelRatio, window.screen.height - innerHeight)))
+    return () => {
+      off()
+      keyboard = 0
+    }
   })
 
   // A new route closes the phone's More sheet and the search.
@@ -183,7 +196,7 @@
 {:else if quickPalette}
   <QuickPalette />
 {:else if mobile}
-  <div class="phone">
+  <div class="phone" class:keyboard={keyboard > 0} style:--keyboard="{keyboard}px">
     <ConflictBanner />
     <main>{@render screen()}</main>
     <TabBar />
@@ -225,6 +238,12 @@
   }
   .phone > :global(nav.tabs) {
     grid-row: 3;
+  }
+  .phone.keyboard {
+    padding-bottom: var(--keyboard);
+  }
+  .phone.keyboard > :global(nav.tabs) {
+    display: none;
   }
   main {
     min-width: 0;

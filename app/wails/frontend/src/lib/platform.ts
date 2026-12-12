@@ -24,3 +24,15 @@ export function safeAreaVars(i: Insets | null | undefined, ratio: number): Recor
   const px = (n: number | undefined) => `${Math.max(0, Math.round((n ?? 0) / r))}px`
   return { '--safe-top': px(i?.top), '--safe-bottom': px(i?.bottom), '--safe-left': px(i?.left), '--safe-right': px(i?.right) }
 }
+
+/**
+ * keyboardHeight is how much of the page the phone's keyboard covers at the
+ * bottom, in CSS pixels, from the "common:keyboard" event ({visible, height}
+ * in device pixels); 0 when it is hidden. shrunk is how much shorter than
+ * the screen the page already is: where the system still resizes the page
+ * for the keyboard, that part is not covered.
+ */
+export function keyboardHeight(k: { visible?: boolean; height?: number } | null | undefined, ratio: number, shrunk = 0): number {
+  if (!k?.visible || !k.height || k.height <= 0) return 0
+  return Math.max(0, Math.round(k.height / (ratio > 0 ? ratio : 1) - Math.max(0, shrunk)))
+}

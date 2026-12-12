@@ -6,6 +6,7 @@
   // swiped right is completed (or reopened).
   import ChevronLeft from '@lucide/svelte/icons/chevron-left'
   import Columns3 from '@lucide/svelte/icons/columns-3'
+  import Plus from '@lucide/svelte/icons/plus'
   import Markdown from '../components/Markdown.svelte'
   import { ItemService, TaskService, message, type Collection, type ItemSummary, type Task, type TaskDetail } from '../lib/api'
   import { columns, dragData, dropped, taskDragType } from '../lib/board'
@@ -259,13 +260,20 @@
       </div>
     {:else}
       <form class="quick" onsubmit={add}>
-        <input bind:value={quick} placeholder="Add a task — Enter to save" aria-label="New task" />
+        <input
+          bind:value={quick}
+          placeholder={app.mobile ? 'Add a task' : 'Add a task — Enter to save'}
+          aria-label="New task"
+          enterkeyhint="send"
+        />
         {#if shown.length > 1}
           <select bind:value={quickList} aria-label="List for new tasks">
             <option value="">{lists.find((l) => l.default)?.name ?? 'Ask'} (default)</option>
             {#each shown as l (l.id)}<option value={l.slug}>{l.name}</option>{/each}
           </select>
         {/if}
+        <!-- The phone's keyboard may keep Enter for a word suggestion: a button always adds. -->
+        {#if app.mobile}<button type="submit" class="primary add" aria-label="Add the task" disabled={!quick.trim()}><Plus size={18} /></button>{/if}
       </form>
       <ul class="list">
         {#each tasks as t (t.id)}
@@ -352,6 +360,13 @@
   }
   form.quick select {
     flex: none;
+  }
+  form.quick .add {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 0.7rem;
   }
   .split {
     display: grid;

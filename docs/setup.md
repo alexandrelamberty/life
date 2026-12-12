@@ -1807,12 +1807,14 @@ The app uses a touch layout on Android (a tablet gets the same one):
 - **Editor**: a plain text area with a toolbar above the keyboard: heading
   (each tap adds a level), bold, italic, list, task, link, `[[` (link to an
   item: a list of matching titles appears as you type) and code, plus 📎 to
-  attach a file. *Preview* shows the rendered text instead of the editor.
+  attach a file. While the keyboard is up the tabs hide, so the toolbar sits
+  on it. *Preview* shows the rendered text instead of the editor.
 - **Calendar**: Day, Agenda (the next two weeks, day by day) and Month (dots
   for the days with events; tap a day to open it).
 - **Tasks**: one list of the tasks in the lists chosen in Settings → Tasks
   (every list by default; no board on the phone). Swipe a task to the right
   to complete it (or to reopen a completed one); the checkbox works as well.
+  The field at the top adds a task with + (or the keyboard's send key).
 - **Contacts**: tap a phone number to open the dialer, an e-mail address to
   write a mail.
 - **Conflicts**: a banner at the top of every screen while there are open
