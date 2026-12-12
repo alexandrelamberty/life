@@ -108,6 +108,10 @@ export function Draft(id: string): $CancellablePromise<editflow$0.Draft | null> 
 /**
  * Drafts lists edits in progress: buffers this app has open, and leftovers
  * from a crash (life recover lists the same).
+ * 
+ * The buffer of an item or DAV object deleted since (by the CLI, or by a
+ * sync) is removed when it holds no change; with changes it stays listed,
+ * so typed text is never lost.
  */
 export function Drafts(): $CancellablePromise<editflow$0.Pending[] | null> {
     return $Call.ByID(2349279170);
