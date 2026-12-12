@@ -29,10 +29,10 @@ const ConfigName = "site.toml"
 
 // Config is site.toml.
 type Config struct {
-	// Title is the site's name; Description its slogan, a line under the
-	// name; License the license of its content ("MIT", "CC BY 4.0"). Each
-	// build gives them to Hugo as title, params.description and
-	// params.license, under your own Hugo config, which can override them.
+	// Title, Description and License are read from a site.toml of before
+	// decision 0051 only, which kept the site's name, slogan and license
+	// here: the next build moves them into the Hugo config (MoveIdentity)
+	// and they are not written again.
 	Title       string `toml:"title,omitempty"`
 	Description string `toml:"description,omitempty"`
 	License     string `toml:"license,omitempty"`
@@ -208,8 +208,8 @@ func SaveConfig(dir string, c *Config) error {
 	if err != nil {
 		return err
 	}
-	head := "# Life site settings (life site build). Hugo's own settings are in hugo.toml.\n" +
-		"# title, description (a slogan) and license name the site; your Hugo config can override them.\n" +
+	head := "# Life site settings (life site build). Hugo's own settings, the site's title, slogan\n" +
+		"# (params.description) and license (params.license) among them, are in hugo.toml.\n" +
 		"# Each [[section]] publishes at /<name>/ the marked items (life <type> publish) of its types\n" +
 		"# (memo, note, idea, project, article) and notebooks; an empty list takes all. An item goes to\n" +
 		"# the first section it matches; a section with no published item is left out. A section with\n" +

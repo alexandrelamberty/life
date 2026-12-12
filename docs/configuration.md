@@ -193,9 +193,6 @@ settings for it (decision 0042); Hugo's own settings are in `hugo.toml` next to
 it (`config.yaml` with `layout = "domains"`). An unknown key is an error.
 
 ```toml
-title        = "Ann Lee"               # the site's name: every page and the browser tab; init's --title
-description  = "Builder and reader."   # the slogan under the name, one line of Markdown (params.description)
-license      = "MIT"                   # the content's license (params.license); lunar shows "Released under the MIT License."
 hugo         = "/usr/local/bin/hugo"   # optional: the hugo to run; default hugo on PATH
 theme_source = "https://github.com/…"  # written by life site theme; used to reinstall
 layout       = "single"                # single (default): one Hugo site; domains: a Hugo site per section
@@ -224,25 +221,29 @@ A section with no published item is left out of the site (no page, no folder).
 each `--page <name>` adds a page section, and `--domains` sets
 `layout = "domains"` with a page section `home` first.
 
-`title`, `description` and `license` are one line each, at most 200, 500 and
-100 bytes; Settings → Website edits them (*Name, slogan and license*).
+The site's name, slogan and license are Hugo settings in your Hugo config
+(decision 0051), where each theme reads them its own way: `title`,
+`params.description` and `params.license` (lunar shows "Released under the MIT
+License." for `MIT`). `life site init --title --description --license` and the
+app's "Create site" write them there. A `site.toml` of before still holding
+`title`, `description` and `license` has them moved into the Hugo config by
+the next build or preview, which says so; a key your Hugo config sets already
+keeps its value there.
 
-Each build writes a Hugo config, `.life-site/hugo.yaml`, with `title`,
-`params.description` and `params.license` from `site.toml` (each only when
-set) and the menu: `params.navigation` (a list of `name`, `identifier`,
+Each build writes a Hugo config, `.life-site/hugo.yaml`, with the menu:
+`params.navigation` (a list of `name`, `identifier`,
 `url`, as the lunar theme reads it) and `menus.main`, from the sections it
 builds in `site.toml` order, and `params.build`: `type` (`dev` for a
 preview, `release` for a build), `number` (counts the builds, in
 `.life-site/build-number`; a preview shows the last one's) and `commit` (the
 site folder's short git commit, when the folder is a git repository), which
 lunar shows with `params.showBuildVersion: true`. Hugo reads it before your config, so a key of
-yours replaces it: the app warns when your Hugo config sets `title`,
-`params.description` or `params.license`.
+yours replaces it.
 
 | Path in the site folder | Content |
 | --- | --- |
 | `site.toml` | The settings above |
-| `hugo.toml` | Hugo's settings: written by `init` (base URL, taxonomies), yours afterwards. `life site theme` changes only its `theme` line |
+| `hugo.toml` | Hugo's settings: written by `init` (base URL, taxonomies, title, slogan, license), yours afterwards. `life site theme` changes only its `theme` line; a build adds the title, slogan and license of an old `site.toml` once |
 | `themes/<name>/` | Installed themes |
 | `content/<section>/<slug>/` | Generated page bundles: `index.md` and the attachments it uses |
 | `layouts/shortcodes/<kind>.html`, `layouts/partials/life-embed.html` | The app's attachment shortcodes (`image`, `audio`, `video`, `pdf`, `sheet`, `text`, `model`, `file`) and the partial they share. Rewritten by each build; a file of yours with one of these names stops the build |
@@ -250,7 +251,7 @@ yours replaces it: the app warns when your Hugo config sets `title`,
 | `.life-site/generated.json` | Every file the last build wrote, with its SHA-256. Delete it and the next build treats those files as yours |
 | `public/` | Hugo's output (`life site build`) |
 | `.life-site/build-number` | How many builds the site has had (`params.build.number`) |
-| `.life-site/hugo.yaml` | The generated Hugo config: title, slogan, license, build and menu (`hugo-preview.yaml` for `life site serve` and the app's preview). Rewritten by each build |
+| `.life-site/hugo.yaml` | The generated Hugo config: build and menu (`hugo-preview.yaml` for `life site serve` and the app's preview). Rewritten by each build |
 
 An items section's page, `content/<name>/_index.md` (under
 `sections/<name>/` with a site per section), is its introduction: the first

@@ -52,20 +52,16 @@
   // Theme and sections being edited
   let themeSrc = $state('')
   let sections: SiteSection[] = $state([])
-  // The site's name, slogan and license (site.toml), as edited.
-  let ident = $state({ title: '', description: '', license: '' })
 
   async function load() {
     try {
       const s = await SiteService.State()
       // Unsaved section edits survive a reload (data changes reload often).
       const clean = !st || sameSections(sections, st.sections ?? [])
-      const identClean = !identDirty
       st = s
       if (s) {
         if (!dir) dir = s.dir
         if (clean) sections = structuredClone(s.sections ?? [])
-        if (identClean) ident = { title: s.title, description: s.description, license: s.license }
       }
     } catch (e) {
       error = message(e)
@@ -216,16 +212,6 @@
     }
   }
 
-  async function saveIdentity(e: SubmitEvent) {
-    e.preventDefault()
-    const s = await act('identity', () => SiteService.SaveIdentity(ident.title, ident.description, ident.license))
-    if (s) {
-      st = s
-      ident = { title: s.title, description: s.description, license: s.license }
-      app.notify(s.previews?.length ? 'Saved: the preview reloads with it' : 'Saved: the next build uses it')
-    }
-  }
-
   async function runBuild() {
     const b = await act('build', () => SiteService.Build())
     if (b) {
@@ -254,9 +240,6 @@
   }
 
   let dirty = $derived(!!st && !sameSections(sections, st.sections ?? []))
-  let identDirty = $derived(
-    !!st && (ident.title !== st.title || ident.description !== st.description || ident.license !== st.license),
-  )
   let domains = $derived(st?.layout === 'domains')
   let problems = $derived(sectionProblems(sections, domains))
 </script>
@@ -390,39 +373,13 @@
             ? `, ${build.missing} attachment files missing on this device`
             : ''}.
         </p>
+        {#each build.notes ?? [] as n (n)}
+          <p class="muted small">{n}</p>
+        {/each}
         {#if build.output.trim()}
           <details><summary>Hugo's output</summary><pre>{build.output}</pre></details>
         {/if}
       {/if}
-    </section>
-
-    <section>
-      <h3>Name, slogan and license</h3>
-      <form class="form" onsubmit={saveIdentity}>
-        <label>
-          Title
-          <input bind:value={ident.title} placeholder="Your name" />
-          <span class="muted small">The site's name, on every page and in the browser tab.</span>
-        </label>
-        <label>
-          Slogan
-          <textarea bind:value={ident.description} rows="2" placeholder="What you do, in a line"></textarea>
-          <span class="muted small">Shown under the name; also the description search engines see. Markdown works.</span>
-        </label>
-        <label>
-          License
-          <input bind:value={ident.license} placeholder="MIT" />
-          <span class="muted small">“MIT” shows as “Released under the MIT License.”; a sentence shows as written.</span>
-        </label>
-        {#each st.overrides ?? [] as o (o)}
-          <p class="warn">{o} is set in your Hugo config and wins over this: remove it there.</p>
-        {/each}
-        <div class="row">
-          <button class="primary" type="submit" disabled={!!busy || !identDirty}>
-            {busy === 'identity' ? 'Saving…' : 'Save'}
-          </button>
-        </div>
-      </form>
     </section>
 
     {#if cfg}
@@ -433,8 +390,10 @@
             : domains
               ? ' — shared by every section; each section’s own config.yaml overrides it.'
               : ''}
-          The menu (params.navigation, menus.main) is generated from the sections at each build; a menu you set here
-          replaces it.</span>
+          The site's name, slogan and license are Hugo's <code>title</code>, <code>params.description</code> and
+          <code>params.license</code>{cfg.section ? ' (set them in the shared config)' : ''}. The menu
+          (params.navigation, menus.main) is generated from the sections at each build; a menu you set here replaces
+          it.</span>
         <textarea class="config" bind:value={cfgText} spellcheck="false" rows="14" aria-label="Config text"></textarea>
         <div class="row">
           <button class="primary" onclick={saveConfig} disabled={!!busy || cfgText === cfg.text}>

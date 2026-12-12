@@ -416,11 +416,11 @@ func TestHugoPath(t *testing.T) {
 	}
 }
 
-func TestGeneratedIdentity(t *testing.T) {
+func TestGeneratedConfig(t *testing.T) {
 	dir := t.TempDir()
-	c := &Config{Title: "Ann Lee", Description: "Builder and reader.", License: "MIT", Layout: LayoutDomains,
+	c := &Config{Layout: LayoutDomains,
 		Sections: []Section{{Name: "home", Kind: KindPage}, {Name: "notes", Types: []string{"note"}}}}
-	if err := Init(dir, InitOptions{Title: c.Title, Layout: c.Layout, Sections: c.Sections}); err != nil {
+	if err := Init(dir, InitOptions{Title: "Ann Lee", Layout: c.Layout, Sections: c.Sections}); err != nil {
 		t.Fatal(err)
 	}
 	p, err := writeGenerated(dir, c, c.Sections, true)
@@ -428,24 +428,14 @@ func TestGeneratedIdentity(t *testing.T) {
 		t.Fatal(err)
 	}
 	b, _ := os.ReadFile(p)
-	var m struct {
-		Title  string
-		Params struct{ Description, License string }
-	}
+	var m map[string]any
 	if err := yaml.Unmarshal(b, &m); err != nil {
 		t.Fatal(err)
 	}
-	if m.Title != c.Title || m.Params.Description != c.Description || m.Params.License != "MIT" {
+	params, _ := m["params"].(map[string]any)
+	// The name, slogan and license are the Hugo config's (decision 0051).
+	if m["title"] != nil || params["description"] != nil || params["license"] != nil || params["navigation"] == nil {
 		t.Errorf("generated config:\n%s", b)
-	}
-	if got := Overrides(dir, c); len(got) != 0 {
-		t.Errorf("fresh site overrides %v", got)
-	}
-	os.WriteFile(filepath.Join(dir, SharedConfigName), []byte("Title: x\nparams:\n  license: GPL\n  socials: []\n"), 0o644)
-	os.WriteFile(filepath.Join(SectionDir(dir, "notes"), SectionConfigName), []byte("params:\n  description: y\n"), 0o644)
-	want := []string{"config.yaml: title", "config.yaml: params.license", "sections/notes/config.yaml: params.description"}
-	if got := Overrides(dir, c); !slices.Equal(got, want) {
-		t.Errorf("overrides\n got %v\nwant %v", got, want)
 	}
 	// params.build: a build counts, a preview shows the last count as dev.
 	readBuild := func(preview bool) BuildInfo {

@@ -2,7 +2,6 @@ package main
 
 import (
 	"encoding/json"
-	"life/core/site"
 	"os"
 	"path/filepath"
 	"strings"
@@ -29,8 +28,9 @@ func TestSiteCLI(t *testing.T) {
 	c.fails(exitError, "site", "build", dir) // no site yet
 	c.fails(exitNotFound, "site", "init", dir, "--notebook", "nope")
 	c.ok("site", "init", dir, "--title", "Garden", "--description", "Notes that grow.", "--license", "MIT", "--notebook", "garden")
-	if sc, err := site.LoadConfig(dir); err != nil || sc.Title != "Garden" || sc.Description != "Notes that grow." || sc.License != "MIT" {
-		t.Errorf("site.toml %+v %v", sc, err)
+	if b, _ := os.ReadFile(filepath.Join(dir, "hugo.toml")); !strings.Contains(string(b), `title = "Garden"`) ||
+		!strings.Contains(string(b), "[params]\ndescription = \"Notes that grow.\"\nlicense = \"MIT\"\n") {
+		t.Errorf("hugo.toml:\n%s", b)
 	}
 	c.fails(exitError, "site", "init", dir)
 	c.fails(exitUsage, "site", "theme", dir) // no theme yet

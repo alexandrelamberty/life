@@ -111,15 +111,6 @@ export function SaveConfigFile(section: string, text: string): $CancellablePromi
 }
 
 /**
- * SaveIdentity sets site.toml's title, slogan (description) and license, the
- * site's name, the text under it and the license line every page shows. A
- * running preview gets them at once.
- */
-export function SaveIdentity(title: string, description: string, license: string): $CancellablePromise<$models.SiteState | null> {
-    return $Call.ByID(1146727789, title, description, license);
-}
-
-/**
  * SavePageFile writes a page section's text file (a page, or a data file,
  * which must parse). From then on it is yours: builds never change it, and
  * a running preview shows it at once.

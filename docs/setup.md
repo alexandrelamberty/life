@@ -1074,7 +1074,7 @@ programs a theme needs that you install next to it, such as Dart Sass
 ```sh
 life note publish "Bonsai watering"           # mark items (unpublish takes them off)
 life idea publish read-later
-life site init ~/sites/garden --title Garden --description "Notes that grow." --license MIT   # title, slogan, license → site.toml
+life site init ~/sites/garden --title Garden --description "Notes that grow." --license MIT   # title, slogan, license → hugo.toml
 # created site in ~/sites/garden with 5 sections
 life site theme ~/sites/garden https://github.com/theNewDynamic/gohugo-theme-ananke/archive/refs/tags/v2.11.2.tar.gz
 # installed theme "gohugo-theme-ananke" in ~/sites/garden/themes/gohugo-theme-ananke
@@ -1703,10 +1703,11 @@ at one for its name, as used below):
   categories, merged spellings, files to look at, every note) and Import runs
   it with a progress bar. Website (desktop only) does what `life site` does:
   choose the site folder (an empty one gets "Create site", with a title, an
-  address, and a section per type unless you tick notebooks), set the site's
-  name, slogan and license (`site.toml`'s `title`, `description`, `license`;
-  a running preview reloads with them, and a warning names any key your Hugo
-  config sets that overrides them), write an items section's introduction ("Introduction": Markdown shown
+  address, and a section per type unless you tick notebooks; the title goes
+  into the Hugo config, where you set the slogan and license too, as
+  `title`, `params.description` and `params.license`, with "Edit Hugo config"
+  ("Edit config.yaml" with a site per section);
+  a build lists what it moved there from an old `site.toml`), write an items section's introduction ("Introduction": Markdown shown
   before its list of notes, projects or articles), manage a page section's files ("Pages and files": its page, pages under
   it such as `cv` at `/cv/`, files the pages show with a button that copies
   their shortcode, and data files such as `data/movies.json` for the theme's

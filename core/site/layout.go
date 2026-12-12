@@ -24,9 +24,9 @@ import (
 // and both over the menu Life generates, so each file overrides the one
 // before it:
 //
-//	.life-site/hugo.yaml         generated: title, params.description,
-//	                             params.license, params.navigation, menus.main
-//	config.yaml                  yours: theme and params of every section
+//	.life-site/hugo.yaml         generated: params.navigation, menus.main,
+//	                             params.build
+//	config.yaml                  yours: theme, title and params of every section
 //	sections/<name>/config.yaml  yours: baseURL, title, params of one section
 //
 // Layout single builds the whole folder as one Hugo site, with the
@@ -259,32 +259,22 @@ func navigation(dir string, c *Config, built []Section, preview bool) []navEntry
 	return out
 }
 
-// writeGenerated writes the Hugo config Life generates: site.toml's title,
-// description and license, and the menu. It returns its path.
+// writeGenerated writes the Hugo config Life generates: the menu and the
+// build's version. It returns its path.
 func writeGenerated(dir string, c *Config, built []Section, preview bool) (string, error) {
 	nav := navigation(dir, c, built, preview)
 	navParams := []map[string]string{}
 	for _, n := range nav {
 		navParams = append(navParams, map[string]string{"name": n.Name, "identifier": n.Identifier, "url": n.URL})
 	}
-	params := map[string]any{"navigation": navParams}
-	if c.Description != "" {
-		params["description"] = c.Description
-	}
-	if c.License != "" {
-		params["license"] = c.License
-	}
-	params["build"] = buildInfo(dir, preview)
+	params := map[string]any{"navigation": navParams, "build": buildInfo(dir, preview)}
 	doc := map[string]any{"params": params, "menus": map[string]any{"main": nav}}
-	if c.Title != "" {
-		doc["title"] = c.Title
-	}
 	b, err := yaml.Marshal(doc)
 	if err != nil {
 		return "", err
 	}
 	head := "# Written by life site build from site.toml; rewritten by every build. Your own Hugo\n" +
-		"# config is read after this file: a key you set there (title, params.navigation, …) wins.\n"
+		"# config is read after this file: a key you set there (params.navigation, …) wins.\n"
 	name := generatedName
 	if preview {
 		name = generatedPreview
@@ -327,48 +317,6 @@ func buildInfo(dir string, preview bool) BuildInfo {
 	return b
 }
 
-// Overrides lists the keys of site.toml's title, description and license
-// that a Hugo config you edit sets too, and so overrides: "config.yaml:
-// title", "sections/notes/config.yaml: params.description".
-func Overrides(dir string, c *Config) []string {
-	files := []string{HugoConfigPath(dir, c)}
-	if c.Domains() {
-		for _, s := range c.Sections {
-			files = append(files, filepath.Join(SectionDir(dir, s.Name), SectionConfigName))
-		}
-	}
-	var out []string
-	for _, f := range files {
-		m := readConfigMap(f)
-		if m == nil {
-			continue
-		}
-		rel, _ := filepath.Rel(dir, f)
-		rel = filepath.ToSlash(rel)
-		if has(m, "title") {
-			out = append(out, rel+": title")
-		}
-		if p, ok := m["params"].(map[string]any); ok {
-			for _, k := range []string{"description", "license"} {
-				if has(p, k) {
-					out = append(out, rel+": params."+k)
-				}
-			}
-		}
-	}
-	return out
-}
-
-// has reports whether m has key k, in any letter case (as Hugo reads keys).
-func has(m map[string]any, k string) bool {
-	for key := range m {
-		if strings.EqualFold(key, k) {
-			return true
-		}
-	}
-	return false
-}
-
 // readConfigMap reads a Hugo config file (YAML, JSON or TOML); nil when it
 // is missing or does not parse.
 func readConfigMap(file string) map[string]any {
@@ -376,7 +324,14 @@ func readConfigMap(file string) map[string]any {
 	if err != nil {
 		return nil
 	}
+	return parseConfigMap(file, b)
+}
+
+// parseConfigMap parses a Hugo config file's bytes as its name says; nil
+// when they do not parse.
+func parseConfigMap(file string, b []byte) map[string]any {
 	var m map[string]any
+	var err error
 	if strings.EqualFold(filepath.Ext(file), ".toml") {
 		err = toml.Unmarshal(b, &m)
 	} else {
@@ -412,6 +367,11 @@ func Targets(dir string, c *Config, res *Result, public string, preview bool) ([
 	if public == "" {
 		public = filepath.Join(abs, "public")
 	}
+	notes, err := MoveIdentity(abs, c)
+	if err != nil {
+		return nil, err
+	}
+	res.Notes = append(res.Notes, notes...)
 	built := c.Built(res)
 	nav, err := writeGenerated(abs, c, built, preview)
 	if err != nil {

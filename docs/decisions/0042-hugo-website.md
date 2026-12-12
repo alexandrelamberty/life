@@ -200,3 +200,9 @@ desktop and CLI feature.
   and stopped with it.
 - Deploying elsewhere than a local folder (`--dest`, rsync, a server) is the
   user's step for now.
+
+## Update 2026-12-12: the name, slogan and license are Hugo's again
+
+*The site's name, slogan and license are Life's* above is reversed by
+decision 0051: they are the Hugo config's `title`, `params.description` and
+`params.license` again, and the generated config no longer carries them.

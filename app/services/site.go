@@ -61,13 +61,9 @@ type SitePage struct {
 
 // SiteState is what the Website page shows.
 type SiteState struct {
-	Dir         string        `json:"dir"`         // "" = no site chosen yet
-	Exists      bool          `json:"exists"`      // the folder has a site.toml
-	Layout      string        `json:"layout"`      // "single" or "domains"
-	Title       string        `json:"title"`       // site.toml's: the name shown on every page
-	Description string        `json:"description"` // the slogan under the title
-	License     string        `json:"license"`     // such as "MIT"
-	Overrides   []string      `json:"overrides"`   // Hugo config keys that override these three
+	Dir         string        `json:"dir"`    // "" = no site chosen yet
+	Exists      bool          `json:"exists"` // the folder has a site.toml
+	Layout      string        `json:"layout"` // "single" or "domains"
 	Theme       string        `json:"theme"`
 	ThemeSource string        `json:"theme_source"`
 	Hugo        string        `json:"hugo"` // the hugo found, with its version; "" = none
@@ -88,6 +84,9 @@ type SiteBuild struct {
 	Missing int    `json:"missing"` // attachment files not available
 	Public  string `json:"public"`  // the built site
 	Output  string `json:"output"`  // hugo's messages
+	// Notes are changes the build made to your files, such as the title
+	// moved from site.toml into the Hugo config.
+	Notes []string `json:"notes"`
 }
 
 // ErrSiteBusy: another site action runs.
@@ -133,7 +132,7 @@ func (s *SiteService) State() (*SiteState, error) {
 		return nil, err
 	}
 	st := &SiteState{Dir: dir, Layout: site.LayoutSingle, Sections: []SiteSection{}, Pages: []SitePage{}, Elsewhere: []SitePage{},
-		Warnings: []string{}, Previews: []SitePreview{}, Overrides: []string{}}
+		Warnings: []string{}, Previews: []SitePreview{}}
 	s.mu.Lock()
 	st.Previews = append(st.Previews, s.previews...)
 	s.mu.Unlock()
@@ -156,8 +155,6 @@ func (s *SiteService) State() (*SiteState, error) {
 		st.Error = err.Error()
 	}
 	st.ThemeSource = c.ThemeSource
-	st.Title, st.Description, st.License = c.Title, c.Description, c.License
-	st.Overrides = append(st.Overrides, site.Overrides(dir, c)...)
 	st.Theme = site.CurrentTheme(dir)
 	if c.Domains() {
 		st.Layout = site.LayoutDomains
@@ -312,48 +309,6 @@ func (s *SiteService) SaveSections(secs []SiteSection) (*SiteState, error) {
 	return s.State()
 }
 
-// SaveIdentity sets site.toml's title, slogan (description) and license, the
-// site's name, the text under it and the license line every page shows. A
-// running preview gets them at once.
-func (s *SiteService) SaveIdentity(title, description, license string) (*SiteState, error) {
-	end, err := s.begin()
-	if err != nil {
-		return nil, err
-	}
-	dir, c, err := s.config()
-	if err != nil {
-		end()
-		return nil, err
-	}
-	c.Title, c.Description, c.License = strings.TrimSpace(title), strings.TrimSpace(description), strings.TrimSpace(license)
-	err = site.SaveConfig(dir, c)
-	if err == nil {
-		err = s.rewritePreviewConfig(dir, c)
-	}
-	end()
-	if err != nil {
-		return nil, err
-	}
-	return s.State()
-}
-
-// rewritePreviewConfig writes the generated Hugo config the preview servers
-// read again (identity and menu), so they reload it; nothing when none runs.
-func (s *SiteService) rewritePreviewConfig(dir string, c *site.Config) error {
-	s.mu.Lock()
-	running := len(s.previews) > 0
-	s.mu.Unlock()
-	if !running || c.Validate() != nil {
-		return nil
-	}
-	res, err := site.Generate(context.Background(), s.a.c.DB, dir, c, s.files(), true)
-	if err != nil {
-		return err
-	}
-	_, err = site.Targets(dir, c, res, "", true)
-	return err
-}
-
 // config loads site.toml of the chosen folder, which must be a site. A
 // site.toml that does not validate is still returned, so it can be fixed.
 func (s *SiteService) config() (string, *site.Config, error) {
@@ -448,6 +403,7 @@ func (s *SiteService) Build() (*SiteBuild, error) {
 	var log bytes.Buffer
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
 	defer cancel()
+	out.Notes = append([]string{}, res.Notes...)
 	err = site.BuildTargets(ctx, c, ts, &log)
 	out.Output = tail(log.String(), 8000)
 	if err != nil {

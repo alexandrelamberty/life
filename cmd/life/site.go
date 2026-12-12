@@ -110,9 +110,9 @@ whole folder is one Hugo site.`,
 			return nil
 		},
 	}
-	cmd.Flags().StringVar(&title, "title", "", "site title, your name (default \"My site\")")
-	cmd.Flags().StringVar(&slogan, "description", "", "slogan shown under the title")
-	cmd.Flags().StringVar(&license, "license", "", "license of the content, such as MIT")
+	cmd.Flags().StringVar(&title, "title", "", "site title, your name, written to the Hugo config (default \"My site\")")
+	cmd.Flags().StringVar(&slogan, "description", "", "slogan shown under the title (the Hugo config's params.description)")
+	cmd.Flags().StringVar(&license, "license", "", "license of the content, such as MIT (the Hugo config's params.license)")
 	cmd.Flags().StringVar(&baseURL, "base-url", "", "the URL the site is served at (default http://localhost:1313/)")
 	cmd.Flags().StringVar(&theme, "theme", "", "theme to install: git URL, .zip/.tar.gz archive or folder")
 	cmd.Flags().StringArrayVar(&notebooks, "notebook", nil, "a section for this notebook instead of one per type (repeatable)")
@@ -218,6 +218,7 @@ built; a section's own config overrides it.`,
 			if err != nil {
 				return err
 			}
+			e.reportNotes(res)
 			if err := site.BuildTargets(ctx, c, ts, e.stderr); err != nil {
 				return site.ExplainFailure(ctx, c, dir, err)
 			}
@@ -262,6 +263,7 @@ ignored); the menu links to them.`,
 			if err != nil {
 				return err
 			}
+			e.reportNotes(res)
 			if len(ts) == 0 {
 				return usagef("nothing to serve: no section has published items or is a page section")
 			}
@@ -389,5 +391,12 @@ func (e *env) publishCmd(t model.ItemType, on bool) *cobra.Command {
 			}
 			return e.reportItem(ctx, a, use[:len(use)-len(" <ref>")]+"ed", it)
 		},
+	}
+}
+
+// reportNotes prints what a build changed in the user's files.
+func (e *env) reportNotes(res *site.Result) {
+	for _, n := range res.Notes {
+		fmt.Fprintln(e.stderr, n)
 	}
 }

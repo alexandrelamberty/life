@@ -837,6 +837,12 @@ export interface SiteBuild {
      * hugo's messages
      */
     "output": string;
+
+    /**
+     * Notes are changes the build made to your files, such as the title
+     * moved from site.toml into the Hugo config.
+     */
+    "notes": string[] | null;
 }
 
 /**
@@ -961,26 +967,6 @@ export interface SiteState {
      * "single" or "domains"
      */
     "layout": string;
-
-    /**
-     * site.toml's: the name shown on every page
-     */
-    "title": string;
-
-    /**
-     * the slogan under the title
-     */
-    "description": string;
-
-    /**
-     * such as "MIT"
-     */
-    "license": string;
-
-    /**
-     * Hugo config keys that override these three
-     */
-    "overrides": string[] | null;
     "theme": string;
     "theme_source": string;
 
