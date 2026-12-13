@@ -159,13 +159,14 @@ type FileView struct {
 }
 
 // FileView renders an attachment as the shortcode {{< attachment <id> >}}
-// would in a body, so the viewer is the one the text shows.
+// would in a body, so the viewer is the one the text shows; height=100% lets
+// the viewer fill the window rather than keep its height in the text.
 func (s *ItemService) FileView(attID string) (*FileView, error) {
 	m, err := s.a.c.DB.Attachment(s.ctx(), attID)
 	if err != nil {
 		return nil, err
 	}
-	html, err := s.a.renderBody("{{< attachment " + m.ID + " >}}\n")
+	html, err := s.a.renderBody("{{< attachment " + m.ID + " height=100% >}}\n")
 	if err != nil {
 		return nil, err
 	}

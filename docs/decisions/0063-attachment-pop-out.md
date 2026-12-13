@@ -26,8 +26,12 @@ not inside a popped-out window. Missing attachments get neither.
 opens `#/quick-file/<id>`, whose page asks `ItemService.FileView(attID)`:
 Go renders the shortcode `{{< attachment <id> >}}`, so the viewer is the
 one `core/render` picks for the file's type, in the same frame (name, size,
-the viewer's tools, Open). A file with no viewer shows its name, a note and
-Open. Escape closes the window. Its title is the file's name and "— Life",
+the viewer's tools, Open). The viewer fills the window: the shortcode is
+rendered with `height=100%` and every box between the window and the
+viewer stretches, so a PDF, a sheet, a document or a text file takes the
+window's height (and scrolls inside it), and a picture or a video scales
+to fit the window both ways. A file with no viewer shows its name, a note
+and Open. Escape closes the window. Its title is the file's name and "— Life",
 for the window manager's bar and Alt+Tab.
 
 **One window per file, made when asked.** Unlike the quick windows

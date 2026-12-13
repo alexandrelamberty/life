@@ -96,8 +96,40 @@
   }
   .body {
     flex: 1;
-    overflow: auto;
     min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  /* The viewer fills the window: every box between the window and the
+     viewer stretches, so the viewer's height=100% (FileView) is the
+     window's, and the frame's body scrolls what is longer. */
+  .body > :global(.markdown),
+  .body :global(.life-embed),
+  .body :global(.life-embed > div),
+  .body :global(figure.frame) {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+  }
+  .body :global(figure.frame > .body) {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+  }
+  /* Pictures and videos take no height: they fit the window both ways. */
+  .body :global(figure.frame > .body > .pic),
+  .body :global(figure.frame > .body > div:has(> video)) {
+    height: 100%;
+  }
+  .body :global(.pic img),
+  .body :global(video) {
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    object-fit: contain;
   }
   .spacer {
     flex: 1;

@@ -206,7 +206,8 @@ func TestFileView(t *testing.T) {
 			t.Errorf("%s: %+v, want viewer %s", c.name, v, c.viewer)
 		}
 		// The same placeholder a body shows, with the file's link inside.
-		if !strings.Contains(v.HTML, att.ID) || (c.viewer != "file" && !strings.Contains(v.HTML, `data-kind="`+c.viewer+`"`)) {
+		if !strings.Contains(v.HTML, att.ID) || (c.viewer != "file" && (!strings.Contains(v.HTML, `data-kind="`+c.viewer+`"`) ||
+			!strings.Contains(v.HTML, `data-args="height=100%25"`))) {
 			t.Errorf("%s: html %s", c.name, v.HTML)
 		}
 	}
