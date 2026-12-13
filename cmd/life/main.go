@@ -16,6 +16,7 @@ import (
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
 
+	"life/core/backups"
 	"life/core/client"
 	"life/core/collections"
 	"life/core/config"
@@ -157,7 +158,7 @@ func (e *env) run(args []string) int {
 		return exitUsage
 	case errors.As(err, new(ambiguousError)):
 		return exitAmbiguous
-	case errors.As(err, &ve), errors.As(err, new(*items.TooLargeError)):
+	case errors.As(err, &ve), errors.As(err, new(*items.TooLargeError)), errors.Is(err, backups.ErrSettings):
 		return exitInvalid
 	case errors.Is(err, store.ErrNotFound):
 		return exitNotFound
@@ -220,7 +221,8 @@ func (e *env) newRoot() *cobra.Command {
 	root.AddCommand(e.searchCommand(), e.linksCommand(), e.tagsCommand(), e.collectionsCommand(),
 		e.recoverCommand(), e.exportCommand(), e.importCommand(), e.doctorCommand(), e.configCommand(),
 		e.loginCommand(), e.logoutCommand(), e.syncCommand(), e.conflictsCommand(), e.attachmentCommand(),
-		e.siteCommand(), e.mcpCommand(), e.devicesCommand(), e.serverCommand())
+		e.siteCommand(), e.mcpCommand(), e.devicesCommand(), e.serverCommand(),
+		e.backupsCommand(), e.restoreCommand())
 	return root
 }
 

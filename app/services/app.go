@@ -103,6 +103,8 @@ type App struct {
 	Devices *DeviceService
 	// Server: the server's backups, for an admin device (decision 0073).
 	Server *ServerService
+	// Backup: this device's own backups (decision 0074).
+	Backup *BackupService
 
 	log     *slog.Logger
 	logFile *logFile
@@ -174,6 +176,7 @@ func New(ctx context.Context, o Options) (*App, error) {
 	a.Logs = &LogService{a: a}
 	a.Devices = &DeviceService{a: a}
 	a.Server = &ServerService{a: a}
+	a.Backup = &BackupService{a: a}
 	a.log.Info("opened", "program", o.Program, "version", Version())
 	return a, nil
 }
@@ -191,8 +194,8 @@ func (a *App) Services() []any {
 func (a *App) Client() *client.Client { return a.c }
 
 // Start begins the background work: watching the database for writes by
-// other processes, and syncing on start, after changes and periodically
-// (section 8, "When clients sync").
+// other processes, syncing on start, after changes and periodically
+// (section 8, "When clients sync"), and the daily backup (decision 0074).
 func (a *App) Start(ctx context.Context) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -207,7 +210,13 @@ func (a *App) Start(ctx context.Context) error {
 	a.watcher, a.cancel, a.done = w, cancel, make(chan struct{})
 	go func() {
 		defer close(a.done)
+		bdone := make(chan struct{})
+		go func() {
+			defer close(bdone)
+			a.Backup.run(ctx)
+		}()
 		a.Sync.run(ctx, w)
+		<-bdone
 	}()
 	return nil
 }

@@ -14,6 +14,7 @@ import (
 // Sync states shown in the status bar.
 const (
 	StateNotPaired = "not-paired"
+	StateLocal     = "local" // not paired on purpose: "This device only" (decision 0074)
 	StateIdle      = "idle"
 	StateSyncing   = "syncing"
 	StateLocked    = "locked" // another process (the CLI) was syncing
@@ -75,6 +76,9 @@ func (s *SyncService) Status() (*SyncStatus, error) {
 	out := &SyncStatus{Status: *st, State: s.state, Last: s.last}
 	if st.Server == "" {
 		out.State = StateNotPaired
+		if on, _ := s.a.c.LocalOnly(context.Background()); on {
+			out.State = StateLocal
+		}
 	}
 	return out, nil
 }
@@ -87,7 +91,7 @@ func (s *SyncService) SyncNow(full bool) (*SyncResult, error) {
 		why = "full"
 	}
 	res := s.syncOnce(context.Background(), full, s.a.auth, why)
-	if res.State == StateError || res.State == StateLocked || res.State == StateNotPaired {
+	if res.State == StateError || res.State == StateLocked || res.State == StateNotPaired || res.State == StateLocal {
 		return res, errors.New(res.Error)
 	}
 	return res, nil
@@ -170,7 +174,7 @@ func (s *SyncService) logRun(why string, res *SyncResult, took time.Duration) {
 		level = slog.LevelError
 	case res.State == StateLocked || res.Conflicts+res.ConflictCopies+res.Rejected > 0:
 		level = slog.LevelWarn
-	case res.State == StateNotPaired,
+	case res.State == StateNotPaired, res.State == StateLocal,
 		res.Pulled+res.Pushed+res.Merged == 0 && len(res.Notices) == 0 && res.Resync == "":
 		level = slog.LevelDebug
 	}
@@ -195,6 +199,9 @@ func (s *SyncService) attempt(ctx context.Context, full bool, auth client.Auth) 
 	sess, err := s.a.c.Session(ctx, auth)
 	if notPaired(err) {
 		res.State, res.Error = StateNotPaired, "not paired with a server: pair this device in Settings"
+		if on, _ := s.a.c.LocalOnly(ctx); on {
+			res.State, res.Error = StateLocal, "this device is used without a server: pair it in Settings → Sync to sync"
+		}
 		return res, OutcomeNotPaired
 	}
 	if err != nil {

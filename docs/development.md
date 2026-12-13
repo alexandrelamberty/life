@@ -68,6 +68,9 @@ core/            shared library for every client and the server (no HTTP, no UI)
                  (decision 0057); sanitised by render.SanitizeDocument
   blobs/         content-addressed file store for attachments (blobs/ab/cd/<sha256>), used
                  by clients and the server (decision 0032)
+  backups/       backup folders shared by lifed and the clients: make, list, prune,
+                 look up, stage and check a backup, copy attachment files back
+                 (decisions 0072, 0074)
   exportfmt/     export archive, import, git commit of an export
   mdimport/      a folder of plain Markdown files as notes: frontmatter (lenient when not
                  YAML), categories from folders, attachments, links, git dates (decision 0041)
@@ -83,7 +86,8 @@ core/            shared library for every client and the server (no HTTP, no UI)
   collections/   default collections (precedence, the device's settings, ChooseError),
                  create/update/delete rules shared by the CLI and the app (decision 0033)
   client/        opens a client: config, database, services, sync session, login/logout,
-                 sync status, conflicts, database change watcher (decision 0029)
+                 sync status, conflicts, database change watcher (decision 0029), this
+                 device's backups and restore (backup.go, decision 0074)
   mcp/           MCP tools for `life mcp`: toolset registry, access levels and
                  annotations, error messages; one file per toolset (decisions 0044, 0049)
   internal/itemgen/  random valid items for property tests (rapid)
@@ -92,7 +96,8 @@ server/          lifed only
   api/           /api/v1: health, pairing, pull, push, snapshot, blobs (attachment files),
                  the admin API: devices, pair codes, backups (decisions 0070, 0071, 0073)
   auth/          device tokens, DAV app passwords, pairing codes, auth-failure rate limiter
-  backup/        the server's own backups and the steps of a restore (decisions 0072, 0073)
+  backup/        the server's own backups and the steps of a restore, on core/backups
+                 (decisions 0072, 0073)
   config/        lifed.toml and LIFED_* variables
   dav/           CalDAV/CardDAV handler: one file per method group, xml.go, props.go,
                  trace.go (decision 0021)

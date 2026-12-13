@@ -54,6 +54,15 @@ export function SetConfig(changes: $models.ConfigChange[] | null): $CancellableP
 }
 
 /**
+ * SetLocalOnly says this device is used without a server ("This device
+ * only", decision 0074), or not: the app then shows no "Not paired"
+ * warnings. A paired device refuses; pairing clears it.
+ */
+export function SetLocalOnly(on: boolean): $CancellablePromise<void> {
+    return $Call.ByID(4148663445, on);
+}
+
+/**
  * SetPrefs saves the app's preferences.
  * The site folder is kept as stored: only SiteService.SetDir changes it, so
  * a page holding older settings cannot clear it.

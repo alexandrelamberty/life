@@ -182,7 +182,7 @@ func (c *Client) Login(ctx context.Context, l Login, a Auth) (*syncapi.PairRespo
 				return err
 			}
 		}
-		return nil
+		return tx.SetSetting(SettingLocalOnly, "") // paired: no longer this device only
 	})
 	if err != nil {
 		return nil, err

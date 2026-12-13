@@ -1,6 +1,7 @@
 <script lang="ts">
   // Settings, one kind per page, chosen in the left column (#/settings/<section>).
   import Cloud from '@lucide/svelte/icons/cloud'
+  import DatabaseBackup from '@lucide/svelte/icons/database-backup'
   import FileCog from '@lucide/svelte/icons/file-cog'
   import FileInput from '@lucide/svelte/icons/file-input'
   import Info from '@lucide/svelte/icons/info'
@@ -21,6 +22,7 @@
   import LogsPage from '../components/LogsPage.svelte'
   import DevicesPage from '../components/DevicesPage.svelte'
   import ServerPage from '../components/ServerPage.svelte'
+  import BackupPage from '../components/BackupPage.svelte'
   import QrScanner from '../components/QrScanner.svelte'
   import { SettingsService, SyncService, message } from '../lib/api'
   import { href } from '../lib/route'
@@ -37,6 +39,7 @@
       { id: 'sync', label: 'Sync', icon: Cloud },
       { id: 'devices', label: 'Devices', icon: MonitorSmartphone, show: !!app.settings?.server },
       { id: 'server', label: 'Server', icon: Server, show: !!app.settings?.server },
+      { id: 'backup', label: 'Backup', icon: DatabaseBackup },
       { id: 'appearance', label: 'Appearance', icon: Palette },
       { id: 'collections', label: 'Collections', icon: Library },
       { id: 'tasks', label: 'Tasks', icon: SquareCheck },
@@ -108,6 +111,13 @@
     }
   }
 
+  // "This device only" (decision 0074): used without a server on purpose.
+  async function localOnly(on: boolean) {
+    await attempt(SettingsService.SetLocalOnly(on))
+    await reload()
+    app.status = (await SyncService.Status()) ?? app.status
+  }
+
   async function theme(t: string) {
     if (!s) return
     await attempt(SettingsService.SetPrefs({ ...s.prefs, theme: t }))
@@ -177,6 +187,12 @@
             <button onclick={fullSync} title="Replace the incremental pull with a full snapshot (life sync --full)">Full sync</button>
             <button class="danger" onclick={unpair}>Unpair</button>
           </div>
+        {:else if s.local_only}
+          <p>
+            This device is used without a server: its data stays here. Back it up in
+            <a href={href('settings', 'backup')}>Backup</a>.
+          </p>
+          <div><button onclick={() => localOnly(false)}>Pair with a server…</button></div>
         {:else}
           <p class="muted">
             Scan the pairing code that a paired admin device shows (Settings → Devices), or run <code>lifed pair</code> on
@@ -193,11 +209,19 @@
             <div><button class="primary" type="submit" disabled={busy}>{busy ? 'Pairing…' : 'Pair'}</button></div>
           </form>
           {#if scanning}<QrScanner onfound={scanned} onclose={() => (scanning = false)} />{/if}
+          <h3>No server</h3>
+          <p class="muted">
+            Use this device alone: its data stays here, nothing syncs and the app stops asking to pair. Back it up in
+            <a href={href('settings', 'backup')}>Backup</a>. You can pair later.
+          </p>
+          <div><button onclick={() => localOnly(true)}>Use this device only</button></div>
         {/if}
       {:else if current === 'devices'}
         <DevicesPage />
       {:else if current === 'server'}
         <ServerPage />
+      {:else if current === 'backup'}
+        <BackupPage />
       {:else if current === 'appearance'}
         <h2>Appearance</h2>
         <div class="row">
@@ -299,6 +323,9 @@
   }
   h2 {
     margin-top: 0;
+  }
+  h3 {
+    margin: 1.75rem 0 0.25rem;
   }
   dl {
     display: grid;

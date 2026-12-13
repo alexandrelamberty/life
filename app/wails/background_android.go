@@ -53,7 +53,7 @@ func Java_com_wails_app_SyncWorker_nativeBackgroundSync(env *C.JNIEnv, _ C.jclas
 	return C.lifeNewString(env, cs)
 }
 
-// backgroundSync syncs once and returns a line for the log. entriesJSON is
+// backgroundSync makes the daily backup when due, syncs once and returns a line for the log. entriesJSON is
 // the secure storage's entries, {"life-token:<url>": "<token>", …}.
 func backgroundSync(root, entriesJSON string) (line string) {
 	start := time.Now()
@@ -99,11 +99,19 @@ func backgroundSync(root, entriesJSON string) (line string) {
 		defer svc.Close()
 		how = "headless"
 	}
+	// The daily backup of this device (decision 0074) when due; it logs
+	// itself.
+	backup := ""
+	if info, err := svc.BackupIfDue(ctx); err != nil {
+		backup = "; backup failed: " + err.Error()
+	} else if info != nil {
+		backup = "; backed up as " + info.Name
+	}
 	res := svc.SyncInBackground(ctx, auth, "background, "+how)
 	ran = true
 	if res.Error != "" {
-		return fmt.Sprintf("%s, %s: %s", res.State, how, res.Error)
+		return fmt.Sprintf("%s, %s: %s%s", res.State, how, res.Error, backup)
 	}
-	return fmt.Sprintf("%s, %s: pulled %d, pushed %d, merged %d, conflicts %d, pending %d",
-		res.State, how, res.Pulled, res.Pushed, res.Merged, res.Conflicts+res.ConflictCopies, res.Pending)
+	return fmt.Sprintf("%s, %s: pulled %d, pushed %d, merged %d, conflicts %d, pending %d%s",
+		res.State, how, res.Pulled, res.Pushed, res.Merged, res.Conflicts+res.ConflictCopies, res.Pending, backup)
 }

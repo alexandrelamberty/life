@@ -103,7 +103,7 @@ type BackupSettings struct {
 	LastError  string `json:"last_error,omitempty"` // why the last scheduled backup failed
 }
 
-// BackupInfo describes one backup: its manifest.json (decision 0072).
+// BackupInfo describes one backup: its manifest.json (decisions 0072, 0074).
 type BackupInfo struct {
 	Name        string    `json:"name"` // its folder: 20261213T030000Z
 	Created     time.Time `json:"created"`
@@ -113,8 +113,9 @@ type BackupInfo struct {
 	Blobs       int       `json:"blobs"`      // attachment files it names
 	BlobBytes   int64     `json:"blob_bytes"` // their size
 	MissingBlob int       `json:"missing_blobs,omitempty"`
-	Config      bool      `json:"config"` // lifed.toml is in it
+	Config      bool      `json:"config"` // the configuration file is in it (lifed.toml, config.toml)
 	Schedule    bool      `json:"scheduled,omitempty"`
+	Device      string    `json:"device,omitempty"` // a client backup: the device's name (decision 0074)
 }
 
 // Backups is the answer to GET /api/v1/admin/backups.

@@ -63,6 +63,7 @@ func boundServices(svc *services.App, ui *shell) []application.Service {
 		application.NewService(svc.Logs),
 		application.NewService(svc.Devices),
 		application.NewService(svc.Server),
+		application.NewService(svc.Backup),
 		// Bound everywhere so both platforms generate the same bindings;
 		// Start refuses where Platform.RunCode is false (decision 0039).
 		application.NewService(svc.Run),

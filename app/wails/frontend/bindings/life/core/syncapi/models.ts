@@ -6,7 +6,7 @@
 import * as model$0 from "../model/models.js";
 
 /**
- * BackupInfo describes one backup: its manifest.json (decision 0072).
+ * BackupInfo describes one backup: its manifest.json (decisions 0072, 0074).
  */
 export interface BackupInfo {
     /**
@@ -34,10 +34,15 @@ export interface BackupInfo {
     "missing_blobs"?: number;
 
     /**
-     * lifed.toml is in it
+     * the configuration file is in it (lifed.toml, config.toml)
      */
     "config": boolean;
     "scheduled"?: boolean;
+
+    /**
+     * a client backup: the device's name (decision 0074)
+     */
+    "device"?: string;
 }
 
 /**

@@ -1589,6 +1589,77 @@ updated to a version that accepts them).
 `life doctor` checks that the server answers, that it accepts this device's
 token, and that the two clocks agree.
 
+### Back up this device
+
+A device used without a server (Settings → Sync → Use this device only in the
+app) keeps its only copy of your data: back it up. A paired device can back
+itself up too, as a copy of your own; the server holds its data.
+
+```sh
+life backups schedule --at 12:30 --keep 14 --dir /mnt/nas/life-laptop
+# Directory:  /mnt/nas/life-laptop
+# Schedule:   every day at 12:30 (while the app runs, or life backups now --due)
+# Keep:       14 days
+life backups now
+# Backed up as 20261213T211148Z in /mnt/nas/life-laptop: database 152.0 KB, 3 attachment files.
+life backups
+# NAME              CREATED           DATABASE  FILES       DEVICE  VERSION
+# 20261213T211148Z  2026-12-13 22:11  152.0 KB  3 (2.1 MB)  laptop  v0.5.0
+# In /mnt/nas/life-laptop.
+```
+
+A backup is a folder named by its UTC time with `life.db`, `config.toml`,
+`blobs.txt` and `manifest.json`; the attachment files are in `blobs/` next to
+the folders, each copied once, as in the server's backups. The directory
+defaults to `backups/` next to the database. The settings are kept in the
+database, so the CLI and the app share them.
+
+The app makes the daily backup while it runs, once the time has passed; the
+Android app also from its background job, when the phone has a network. On a
+computer where the app is not always open, run `life backups now --due` from a
+timer: it backs up only when today's backup is due and not made yet.
+
+```ini
+# ~/.config/systemd/user/life-backup.service
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/life backups now --due
+
+# ~/.config/systemd/user/life-backup.timer
+[Timer]
+OnCalendar=hourly
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+```
+
+```sh
+systemctl --user enable --now life-backup.timer
+```
+
+**Restore** on a device that is not paired (a paired one refuses: restore the
+server's backup instead, or `life logout` first):
+
+```sh
+life restore 20261213T211148Z
+# Replace this device's data with backup 20261213T211148Z? [y/N] y
+# Restored 20261213T211148Z.
+# The previous database is kept as /home/me/.local/share/life/life.db.before-restore-20261213T211150Z.
+```
+
+The backup is checked first (`--force` restores one that fails the check). The
+restore keeps this device's pairing identity and its backup settings, and copies
+back the attachment files the backup has and this device lacks. It works while
+the app runs: the app shows the restored data at once.
+
+| Command | Does |
+| --- | --- |
+| `life backups [list] [--json]` | This device's backups, newest first |
+| `life backups now [--due] [--json]` | Back up now, then remove the backups older than the days kept. `--due`: only when the daily backup is due (prints `No backup due.` otherwise) |
+| `life backups schedule [--at HH:MM \| --off] [--keep N] [--dir path]` | Show or change the daily time, the days kept and the directory (exit 5 for a bad value) |
+| `life restore <backup> [--yes] [--force]` | Restore a backup (its name, its folder or a `life.db` file); asks first unless `--yes` (needed when not on a terminal); `--force` restores one that fails its check |
+
 ## Desktop app (`life-desktop`)
 
 The desktop app shows and edits the same local database as `life` on the same

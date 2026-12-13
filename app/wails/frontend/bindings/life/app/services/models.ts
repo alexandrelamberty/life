@@ -115,6 +115,18 @@ export interface Attachment {
 }
 
 /**
+ * BackupState is the page: the settings, the backups (newest first),
+ * whether this device may restore (not paired) and whether it is used
+ * without a server.
+ */
+export interface BackupState {
+    "settings": client$0.BackupSettings;
+    "backups": client$0.BackupInfo[] | null;
+    "can_restore": boolean;
+    "local_only": boolean;
+}
+
+/**
  * Category is a note category and how many notes it has.
  */
 export interface Category {
@@ -929,6 +941,12 @@ export interface Settings {
      * Platform: what works on this device (decision 0034).
      */
     "platform": Platform;
+
+    /**
+     * LocalOnly: used without a server on purpose, "This device only"
+     * (decision 0074).
+     */
+    "local_only": boolean;
 
     /**
      * Config: config.toml's keys, for the form that changes them (decision 0040).

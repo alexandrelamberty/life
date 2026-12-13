@@ -111,6 +111,9 @@ func TestLoginLogout(t *testing.T) {
 	// A stale epoch and cursor from an earlier server are cleared.
 	c.DB.SetSyncState(ctx, store.StateEpoch, "OLD")
 	c.DB.SetSyncState(ctx, store.StateCursor, "42")
+	if err := c.SetLocalOnly(ctx, true); err != nil {
+		t.Fatal(err)
+	}
 	resp, err := c.Login(ctx, Login{ServerURL: srv.URL, Code: "GOOD", Name: "desk", KeepToken: true}, auth)
 	if err != nil || resp.DeviceID != "DEV-desk" {
 		t.Fatalf("login: %+v %v", resp, err)
@@ -124,6 +127,13 @@ func TestLoginLogout(t *testing.T) {
 	}
 	if c.Flow.DeviceID != "DEV-desk" {
 		t.Error("flow device not updated")
+	}
+	// Pairing ends "This device only"; a paired device cannot take it up.
+	if on, _ := c.LocalOnly(ctx); on {
+		t.Error("local-only kept after pairing")
+	}
+	if err := c.SetLocalOnly(ctx, true); err == nil {
+		t.Error("local-only accepted on a paired device")
 	}
 	// $LIFE_TOKEN wins over the keyring.
 	if s, _ := c.Session(ctx, Auth{Token: "env-token"}); s.Transport.Token != "env-token" {

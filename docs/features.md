@@ -75,6 +75,13 @@ What Life Suite does today, part by part. Planned features are in the
 - An admin device lists, makes, schedules, downloads and restores the
   server's backups (`life server backups`); a restore runs while the server
   does, keeps the devices as they are and copies back attachment files.
+- A device used without a server ("This device only") backs itself up:
+  `life backups` and Settings → Backup list, make and schedule backups of the
+  database, `config.toml` and the attachment files (a daily time, days kept,
+  any folder: another disk, a mounted NAS share); `life backups now --due` from
+  a timer, the app while it runs, and the Android background job make the daily
+  one; `life restore` and Settings → Backup → Restore… put one back while the
+  app runs. A paired device backs up too, but restores the server's backup.
 - `lifed collections`, `lifed check` (integrity), `lifed backup` and
   `lifed restore` (new epoch; clients resend what the backup lacks),
   `lifed export --git`; a systemd unit, Dockerfile, Compose file, Litestream
@@ -91,6 +98,9 @@ What Life Suite does today, part by part. Planned features are in the
 - Ctrl+K opens a found item in the window or in the floating quick viewer
   (your choice; Shift+Enter the other way); pin the viewers to keep several
   notes open side by side, each in its own small window.
+- Settings → Backup: this device's backups, made daily while the app runs or
+  on demand, and restored after typing the backup's name; Settings → Sync →
+  Use this device only, for a device without a server.
 - Settings → Logs shows what the app reports about itself (sync runs that
   changed something or failed, errors), kept in a capped `app.log`.
 - Shopping lists on Today: task lists you add to at home and tick off in the

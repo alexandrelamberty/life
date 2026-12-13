@@ -2,6 +2,7 @@
 
 const labels: Record<string, string> = {
   'not-paired': 'Not paired',
+  local: 'This device only',
   idle: 'Synced',
   syncing: 'Syncing…',
   locked: 'Waiting: the CLI is syncing',

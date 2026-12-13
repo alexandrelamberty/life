@@ -220,30 +220,6 @@ func TestSetSettings(t *testing.T) {
 	}
 }
 
-func TestDue(t *testing.T) {
-	loc := time.UTC
-	at := func(h, m int) time.Time { return time.Date(2026, 12, 13, h, m, 0, 0, loc) }
-	for _, tc := range []struct {
-		name     string
-		schedule string
-		last     time.Time
-		now      time.Time
-		want     bool
-	}{
-		{"no schedule", "", time.Time{}, at(4, 0), false},
-		{"before the time", "03:00", time.Time{}, at(2, 59), false},
-		{"at the time, never tried", "03:00", time.Time{}, at(3, 0), true},
-		{"later that day, tried yesterday", "03:00", at(3, 0).AddDate(0, 0, -1), at(9, 0), true},
-		{"tried today", "03:00", at(3, 0), at(9, 0), false},
-		{"tried before the time today", "03:00", at(2, 0), at(3, 1), true},
-		{"bad time", "3am", time.Time{}, at(9, 0), false},
-	} {
-		if got := Due(tc.schedule, tc.last, tc.now); got != tc.want {
-			t.Errorf("%s: Due = %v", tc.name, got)
-		}
-	}
-}
-
 // The schedule runs one backup a day, and records a failure.
 func TestTick(t *testing.T) {
 	e := newEnv(t)

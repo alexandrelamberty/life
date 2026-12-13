@@ -5,6 +5,7 @@
   import CalendarDays from '@lucide/svelte/icons/calendar-days'
   import Cloud from '@lucide/svelte/icons/cloud'
   import CloudOff from '@lucide/svelte/icons/cloud-off'
+  import HardDrive from '@lucide/svelte/icons/hard-drive'
   import Contact from '@lucide/svelte/icons/contact'
   import FileText from '@lucide/svelte/icons/file-text'
   import FolderKanban from '@lucide/svelte/icons/folder-kanban'
@@ -100,6 +101,11 @@
           <a class="item" href={href('settings', 'sync')} title={folded ? 'Not paired: set up sync' : undefined}>
             <CloudOff size={16} />
             {#if !folded}<span class="label">Not paired: set up sync</span>{/if}
+          </a>
+        {:else if s.state === 'local'}
+          <a class="item" href={href('settings', 'backup')} title={folded ? 'This device only: backup' : undefined}>
+            <HardDrive size={16} />
+            {#if !folded}<span class="label">This device only</span>{/if}
           </a>
         {:else}
           <button

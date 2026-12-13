@@ -4,6 +4,19 @@
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as merge$0 from "../merge/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as syncapi$0 from "../syncapi/models.js";
+
+/**
+ * BackupInfo describes one backup.
+ */
+export type BackupInfo = syncapi$0.BackupInfo;
+
+/**
+ * BackupSettings say where and when this device backs itself up.
+ */
+export type BackupSettings = syncapi$0.BackupSettings;
 
 /**
  * Conflict is a field conflict, a calendar or contact conflict, or a
@@ -38,4 +51,24 @@ export interface RejectedChange {
     "entity": string;
     "id": string;
     "error": string;
+}
+
+/**
+ * RestoreResult says what a restore did.
+ */
+export interface RestoreResult {
+    /**
+     * the backup's name, "" for a database file
+     */
+    "name": string;
+
+    /**
+     * attachment files copied back
+     */
+    "files": number;
+
+    /**
+     * where the replaced database was kept
+     */
+    "kept": string;
 }

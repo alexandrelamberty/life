@@ -1,17 +1,12 @@
 package backup
 
 import (
-	"archive/tar"
 	"context"
 	"errors"
 	"fmt"
 	"io"
-	"os"
-	"path/filepath"
-	"sort"
-	"strings"
 
-	"life/core/blobs"
+	"life/core/backups"
 	"life/core/store"
 	"life/core/syncapi"
 )
@@ -39,7 +34,7 @@ func (m *Manager) Backups(ctx context.Context) (syncapi.Backups, error) {
 	if err != nil {
 		return syncapi.Backups{}, err
 	}
-	all, err := list(s.Dir)
+	all, err := backups.List(s.Dir)
 	if err != nil {
 		return syncapi.Backups{}, err
 	}
@@ -170,54 +165,9 @@ func (m *Manager) restoreLive(ctx context.Context, name string, sw Swap) (string
 // directory, so that the unpacked folder <name> can be restored with
 // `lifed restore`.
 func (m *Manager) WriteTar(ctx context.Context, name string, w io.Writer) error {
-	dir, _, err := m.Find(ctx, name)
+	s, err := m.Settings(ctx)
 	if err != nil {
 		return err
 	}
-	tw := tar.NewWriter(w)
-	for _, f := range []string{"manifest.json", "lifed.db", "lifed.toml", "blobs.txt"} {
-		if err := addFile(tw, filepath.Join(dir, f), name+"/"+f); err != nil && !errors.Is(err, os.ErrNotExist) {
-			return err
-		}
-	}
-	want := map[string]bool{}
-	if err := readList(filepath.Join(dir, "blobs.txt"), want); err != nil {
-		return err
-	}
-	sums := make([]string, 0, len(want))
-	for sum := range want {
-		sums = append(sums, sum)
-	}
-	sort.Strings(sums)
-	bdir := filepath.Join(filepath.Dir(dir), "blobs")
-	bs := blobs.New(bdir, 0)
-	for _, sum := range sums {
-		p := bs.Path(sum)
-		rel, err := filepath.Rel(bdir, p)
-		if err != nil || strings.HasPrefix(rel, "..") {
-			continue
-		}
-		if err := addFile(tw, p, "blobs/"+filepath.ToSlash(rel)); err != nil && !errors.Is(err, os.ErrNotExist) {
-			return err
-		}
-	}
-	return tw.Close()
-}
-
-func addFile(tw *tar.Writer, path, name string) error {
-	f, err := os.Open(path)
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-	fi, err := f.Stat()
-	if err != nil {
-		return err
-	}
-	if err := tw.WriteHeader(&tar.Header{Name: name, Mode: 0o600, Size: fi.Size(), ModTime: fi.ModTime(),
-		Typeflag: tar.TypeReg}); err != nil {
-		return err
-	}
-	_, err = io.CopyN(tw, f, fi.Size())
-	return err
+	return backups.WriteTar(s.Dir, name, backups.ServerLayout, w)
 }
