@@ -19,6 +19,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"sort"
 	"strings"
 	"time"
@@ -97,6 +98,15 @@ type Target struct {
 	User   string // from the URL, when it names one
 }
 
+// fileURLPath is the folder of a file:// URL's path: on Windows,
+// file:///C:/Users/me names C:/Users/me, not /C:/Users/me.
+func fileURLPath(p string, windows bool) string {
+	if windows && len(p) >= 3 && p[0] == '/' && p[2] == ':' {
+		return p[1:]
+	}
+	return p
+}
+
 // Parse checks a share's URL.
 func Parse(raw string) (Target, error) {
 	raw = strings.TrimSpace(raw)
@@ -128,7 +138,7 @@ func Parse(raw string) (Target, error) {
 		if u.Host != "" && u.Host != "localhost" {
 			return bad("file:// URLs name a local folder: file:///mnt/nas")
 		}
-		return Target{Kind: Local, Folder: filepath.Clean(filepath.FromSlash(u.Path))}, nil
+		return Target{Kind: Local, Folder: filepath.Clean(filepath.FromSlash(fileURLPath(u.Path, runtime.GOOS == "windows")))}, nil
 	case "smb":
 		if u.Hostname() == "" {
 			return bad("smb://host/share: no host")

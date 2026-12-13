@@ -11,6 +11,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -22,13 +24,18 @@ import (
 var ctx = context.Background()
 
 func TestParse(t *testing.T) {
+	// A local folder is written as the system writes one.
+	folder, fileURL, folderPath := "/mnt/nas", "file:///mnt/nas/", "/mnt/nas"
+	if runtime.GOOS == "windows" {
+		folder, fileURL, folderPath = `D:\nas`, "file:///D:/nas/", `D:\nas`
+	}
 	for _, c := range []struct {
 		in   string
 		want Target
 		err  bool
 	}{
-		{in: "/mnt/nas", want: Target{Kind: Local, Folder: "/mnt/nas"}},
-		{in: "file:///mnt/nas/", want: Target{Kind: Local, Folder: "/mnt/nas"}},
+		{in: folder, want: Target{Kind: Local, Folder: folderPath}},
+		{in: fileURL, want: Target{Kind: Local, Folder: folderPath}},
 		{in: "smb://nas.local/backup", want: Target{Kind: SMB, Host: "nas.local:445", Share: "backup"}},
 		{in: "smb://WORK;me@nas:1445/backup/life/laptop/", want: Target{Kind: SMB, Host: "nas:1445", Share: "backup",
 			Folder: "life/laptop", Domain: "WORK", User: "me"}},
@@ -187,7 +194,7 @@ func TestWebDAV(t *testing.T) {
 			w.WriteHeader(http.StatusUnauthorized)
 			return
 		}
-		h.ServeHTTP(w, r)
+		h.ServeHTTP(plainWriter{w}, r)
 	}))
 	defer srv.Close()
 	os.Mkdir(dir+"/life", 0o700)
@@ -275,7 +282,8 @@ func sftpServer(t *testing.T) (string, ssh.Signer) {
 func TestSFTP(t *testing.T) {
 	addr, signer := sftpServer(t)
 	dir := t.TempDir()
-	s := Share{Name: "box", URL: "sftp://" + addr + dir, User: "me"}
+	// The server reads a Windows folder as /C:/Users/….
+	s := Share{Name: "box", URL: "sftp://" + addr + "/" + strings.TrimPrefix(filepath.ToSlash(dir), "/"), User: "me"}
 
 	// Not trusted yet: the error carries the key to trust.
 	_, err := Open(ctx, s, "secret")
@@ -339,3 +347,25 @@ func TestMemorySecrets(t *testing.T) {
 		t.Error("not deleted")
 	}
 }
+
+func TestFileURLPath(t *testing.T) {
+	for _, c := range []struct {
+		in      string
+		windows bool
+		want    string
+	}{
+		{"/mnt/nas", false, "/mnt/nas"},
+		{"/C:/Users/me", true, "C:/Users/me"},
+		{"/C:/Users/me", false, "/C:/Users/me"},
+		{"/mnt/nas", true, "/mnt/nas"},
+	} {
+		if got := fileURLPath(c.in, c.windows); got != c.want {
+			t.Errorf("%q (windows %v): %q, want %q", c.in, c.windows, got, c.want)
+		}
+	}
+}
+
+// plainWriter hides the response's ReadFrom, so the test server writes a
+// file with Write rather than sendfile: on Windows Go's sendfile races with
+// the connection's background read (the race detector stops the test).
+type plainWriter struct{ http.ResponseWriter }

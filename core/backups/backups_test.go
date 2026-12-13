@@ -135,26 +135,27 @@ func TestMakeClient(t *testing.T) {
 
 func TestCheckSettings(t *testing.T) {
 	data := t.TempDir()
+	nas := filepath.Join(t.TempDir(), "nas") // absolute on every system
 	for _, tc := range []struct {
 		name, dir, at string
 		keep          int
 		ok            bool
 	}{
-		{"good", "/mnt/nas/life", "03:30", 14, true},
-		{"no schedule", "/mnt/nas/life", "", 1, true},
+		{"good", filepath.Join(nas, "life"), "03:30", 14, true},
+		{"no schedule", filepath.Join(nas, "life"), "", 1, true},
 		{"relative", "backups", "03:30", 14, false},
 		{"inside the data", filepath.Join(data, "blobs", "x"), "", 14, false},
 		{"the data itself", data, "", 14, false},
-		{"bad time", "/mnt/nas", "3am", 14, false},
-		{"keep 0", "/mnt/nas", "", 0, false},
-		{"keep too long", "/mnt/nas", "", 3651, false},
+		{"bad time", nas, "3am", 14, false},
+		{"keep 0", nas, "", 0, false},
+		{"keep too long", nas, "", 3651, false},
 	} {
 		_, _, err := CheckSettings(tc.dir, tc.at, tc.keep, data+"/blobs", data)
 		if (err == nil) != tc.ok || (err != nil && !errors.Is(err, ErrSettings)) {
 			t.Errorf("%s: %v", tc.name, err)
 		}
 	}
-	if dir, at, _ := CheckSettings(" /mnt/nas/./life/ ", " 03:30 ", 7); dir != "/mnt/nas/life" || at != "03:30" {
+	if dir, at, _ := CheckSettings(" "+nas+"/./life/ ", " 03:30 ", 7); dir != filepath.Join(nas, "life") || at != "03:30" {
 		t.Errorf("cleaned: %q %q", dir, at)
 	}
 }

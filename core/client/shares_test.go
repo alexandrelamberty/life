@@ -27,7 +27,7 @@ func davServer(t *testing.T) string {
 			w.WriteHeader(http.StatusUnauthorized)
 			return
 		}
-		h.ServeHTTP(w, r)
+		h.ServeHTTP(plainWriter{w}, r)
 	}))
 	t.Cleanup(srv.Close)
 	return srv.URL + "/life"
@@ -148,3 +148,8 @@ func TestShares(t *testing.T) {
 		t.Errorf("removed twice: %v", err)
 	}
 }
+
+// plainWriter hides the response's ReadFrom, so the test server writes a
+// file with Write rather than sendfile: on Windows Go's sendfile races with
+// the connection's background read (the race detector stops the test).
+type plainWriter struct{ http.ResponseWriter }
