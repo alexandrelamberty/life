@@ -74,6 +74,8 @@ What Life Suite does today, part by part. Planned features are in the
   window of their own with Life's viewer (sheets, PDFs, documents, text…).
 - Ctrl+K opens a found item in the window or in the floating quick viewer
   (your choice; Shift+Enter the other way).
+- Shopping lists on Today: task lists you add to at home and tick off in the
+  shop, several of them, synced like any tasks.
 - The calendar's day and week views can show only your hours (`06:00-22:00`),
   fitted to the window, with the events outside counted at the edges.
 - Side columns you resize by dragging their edge, and hide: Ctrl+B the list,

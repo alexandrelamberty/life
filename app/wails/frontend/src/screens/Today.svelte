@@ -10,6 +10,7 @@
     type Pending,
     type Task,
   } from '../lib/api'
+  import ShoppingList from '../components/ShoppingList.svelte'
   import { addDays, isoDate, timeOf } from '../lib/dates'
   import { href, itemHref } from '../lib/route'
   import { app, attempt, draftHref, go, openDraft, withCollection } from '../lib/state.svelte'
@@ -114,6 +115,8 @@
         {/each}
       </ul>
     </section>
+
+    <ShoppingList />
 
     <section>
       <h2>Journal</h2>

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -320,10 +321,22 @@ func (s *TaskService) Lists() ([]Collection, error) {
 	return s.a.collectionsFor(collections.Task)
 }
 
-// List lists tasks by deadline, then priority, then summary.
+// List lists tasks by deadline, then priority, then summary. Without
+// lists it lists every task list's tasks but the shopping lists' (decision
+// 0066): Today's tasks and the phone's list are not for groceries.
 func (s *TaskService) List(f TaskFilter) ([]Task, error) {
 	ctx := context.Background()
-	ts, err := s.a.c.Dav.Tasks(ctx, dav.TaskFilter{Show: f.Show, Project: f.Project, Lists: f.Lists, Category: f.Category})
+	lists := f.Lists
+	if len(lists) == 0 {
+		var err error
+		if lists, err = s.notShopping(ctx); err != nil {
+			return nil, err
+		}
+		if lists != nil && len(lists) == 0 {
+			return []Task{}, nil // every task list is a shopping list
+		}
+	}
+	ts, err := s.a.c.Dav.Tasks(ctx, dav.TaskFilter{Show: f.Show, Project: f.Project, Lists: lists, Category: f.Category})
 	if err != nil {
 		return nil, err
 	}
@@ -485,6 +498,74 @@ func (s *TaskService) Move(id, slug string) (*TaskDetail, error) {
 		s.a.changed()
 	}
 	return s.Get(id)
+}
+
+// notShopping lists the slugs of the task lists that are not shopping
+// lists; nil when there are no shopping lists (every list, as before).
+func (s *TaskService) notShopping(ctx context.Context) ([]string, error) {
+	shop, err := s.a.c.Collections.ShoppingLists(ctx)
+	if err != nil || len(shop) == 0 {
+		return nil, err
+	}
+	all, err := s.a.c.DB.Collections(ctx, model.KindCalendar)
+	if err != nil {
+		return nil, err
+	}
+	out := []string{}
+	for _, c := range all {
+		if collections.Takes(c, collections.Task) && !slices.ContainsFunc(shop, func(x *model.Collection) bool { return x.ID == c.ID }) {
+			out = append(out, c.Slug)
+		}
+	}
+	return out, nil
+}
+
+// ShoppingLists are the task lists this device shows on Today as shopping
+// lists, in order (decision 0066); none when it has chosen none.
+func (s *TaskService) ShoppingLists() ([]Collection, error) {
+	cs, err := s.a.c.Collections.ShoppingLists(context.Background())
+	if err != nil {
+		return nil, err
+	}
+	out := []Collection{}
+	for _, c := range cs {
+		out = append(out, collectionOf(c))
+	}
+	return out, nil
+}
+
+// SetShoppingLists chooses this device's shopping lists, in order, by
+// collection ID; none clears them.
+func (s *TaskService) SetShoppingLists(ids []string) ([]Collection, error) {
+	if err := s.a.c.Collections.SetShoppingLists(context.Background(), ids); err != nil {
+		return nil, err
+	}
+	s.a.changed()
+	return s.ShoppingLists()
+}
+
+// NewShoppingList creates a task list called name and adds it to this
+// device's shopping lists, last. It syncs like any calendar, so another
+// device may show it as a shopping list too, or as a list of tasks.
+func (s *TaskService) NewShoppingList(name string) ([]Collection, error) {
+	ctx := context.Background()
+	if strings.TrimSpace(name) == "" {
+		return nil, &model.ValidationError{Field: "name", Msg: "a shopping list needs a name"}
+	}
+	c, err := s.a.c.Collections.Create(ctx, collections.New{Kind: model.KindCalendar, Name: strings.TrimSpace(name),
+		Components: []model.Component{collections.Task.Component()}})
+	if err != nil {
+		return nil, err
+	}
+	cur, err := s.a.c.Collections.ShoppingLists(ctx)
+	if err != nil {
+		return nil, err
+	}
+	ids := []string{}
+	for _, x := range cur {
+		ids = append(ids, x.ID)
+	}
+	return s.SetShoppingLists(append(ids, c.ID))
 }
 
 // TaskColumns are the task board's columns (decision 0043).

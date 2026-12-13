@@ -1625,7 +1625,14 @@ What the app offers (on an item and in the editor the buttons show icons; point
 at one for its name, as used below):
 
 - **Today**: a quick memo field, today's agenda, tasks due today or overdue,
-  today's journal entry, pinned items, and edits in progress.
+  shopping lists, today's journal entry, pinned items, and edits in progress.
+- **Shopping lists** (decision 0066): task lists this device uses as shopping
+  lists, a tab each on Today. Type what to buy and press Enter; tick it off in
+  the shop and it leaves the list (the task is completed). "+" creates a list;
+  Settings → Tasks → Shopping lists on Today chooses lists you already have,
+  and their order. Each entry is a task, so they sync like tasks and other
+  CalDAV apps see them; the app leaves these lists out of Today's tasks and of
+  the board's default columns.
 - **Items** per type, in three panes: the list with filters (notebook, tag,
   archived, category for notes, status for ideas and projects, read status for
   articles; a category includes those under it) and its order (a Sort menu:
@@ -1770,8 +1777,8 @@ at one for its name, as used below):
   menu filter every column. Drag a task onto another column to move it to that
   list; a click opens its form beside the board, where List moves it too.
   **Columns** (or Settings → Tasks) chooses the lists shown and their order,
-  on this device only; with none chosen the board shows every task list, by
-  name.
+  on this device only; with none chosen the board shows every task list but
+  the shopping lists, by name.
 - **Calendar** (day, week,
   month; click a free slot to add an event; with `app.calendar.hours` set,
   Settings → Configuration → Calendar hours, the day and week views show those
