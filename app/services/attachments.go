@@ -19,6 +19,7 @@ import (
 
 	"life/core/items"
 	"life/core/model"
+	"life/core/render"
 	"life/core/store"
 	lsync "life/core/sync"
 )
@@ -141,6 +142,35 @@ func (s *ItemService) RemoveAttachment(attID string) error {
 	}
 	s.a.changed()
 	return nil
+}
+
+// FileView is one attachment shown on its own, in the window an attachment
+// pops out into (decision 0063).
+type FileView struct {
+	ID       string `json:"id"`
+	Filename string `json:"filename"`
+	MIME     string `json:"mime"`
+	// Viewer is the kind of viewer that shows it (core/render's Kinds), or
+	// "file" when the app has none: then only its default program shows it.
+	Viewer string `json:"viewer"`
+	// HTML is the file's shortcode rendered as in a body: the viewer's
+	// placeholder, which the page mounts the viewer into.
+	HTML string `json:"html"`
+}
+
+// FileView renders an attachment as the shortcode {{< attachment <id> >}}
+// would in a body, so the viewer is the one the text shows; height=100% lets
+// the viewer fill the window rather than keep its height in the text.
+func (s *ItemService) FileView(attID string) (*FileView, error) {
+	m, err := s.a.c.DB.Attachment(s.ctx(), attID)
+	if err != nil {
+		return nil, err
+	}
+	html, err := s.a.renderBody("{{< attachment " + m.ID + " height=100% >}}\n")
+	if err != nil {
+		return nil, err
+	}
+	return &FileView{ID: m.ID, Filename: m.Filename, MIME: m.MIME, Viewer: render.KindOfFile(m.MIME, m.Filename), HTML: html}, nil
 }
 
 // OpenAttachment opens the file in its default program, downloading it

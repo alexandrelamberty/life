@@ -9,7 +9,11 @@ What Life Suite does today, part by part. Planned features are in the
   database: create, list, show, edit in `$EDITOR`, change fields with `set`,
   archive, delete, convert between types, promote an idea to a project.
 - Editing is crash-safe: `life recover` finishes edits left behind.
+- Lists sort by change, creation or title, either way round (`--sort title-desc`),
+  with pinned items first if asked (`--pinned-first`).
 - Full-text search with filters, tags, links and backlinks.
+- Projects list where their source code is and their websites
+  (`sources`, `websites`), shown as links in the app and on the website.
 - Notes have a `category` (`Software / Go`): `life note list --category`,
   `life note categories`.
 - Attachments: `life <type> attach` adds files (up to 50 MB) to an item,
@@ -66,6 +70,22 @@ What Life Suite does today, part by part. Planned features are in the
   backlinks, an editor with live preview and `[[` completion, tasks, a
   day/week/month calendar, journal, contacts, a Ctrl+K palette (commands and
   search), conflicts, pairing and background sync.
+- Attachments in the text open in their program, or pop out into a floating
+  window of their own with Life's viewer (sheets, PDFs, documents, text…).
+- Ctrl+K opens a found item in the window or in the floating quick viewer
+  (your choice; Shift+Enter the other way); pin the viewers to keep several
+  notes open side by side, each in its own small window.
+- Settings → Logs shows what the app reports about itself (sync runs that
+  changed something or failed, errors), kept in a capped `app.log`.
+- Shopping lists on Today: task lists you add to at home and tick off in the
+  shop, several of them, synced like any tasks.
+- The calendar's day and week views can show only your hours (`06:00-22:00`),
+  fitted to the window, with the events outside counted at the edges.
+- Side columns you resize by dragging their edge, and hide: Ctrl+B the list,
+  Ctrl+Alt+B an item's details.
+- Item lists sorted by change, creation or title, either way round, with
+  pinned items on top if you like, and filtered by status for ideas, projects
+  and articles; each type remembers its order.
 - A tray icon (also in XEmbed trays: polybar, i3bar, tint2), a quick-capture
   window (`life-desktop --capture`), a quick list of one item type with a quick
   viewer (`life-desktop --list memo`, `--view <id>`), and the palette in a

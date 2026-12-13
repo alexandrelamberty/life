@@ -1,6 +1,9 @@
 <script lang="ts">
   import Links from '../components/Links.svelte'
   import Markdown from '../components/Markdown.svelte'
+  import PanelToggles from '../components/PanelToggles.svelte'
+  import Splitter from '../components/Splitter.svelte'
+  import { showList } from '../lib/columns'
   import { JournalService, message, type Journal, type JournalSummary } from '../lib/api'
   import { addDays, dayLabel, isoDate, parseDate } from '../lib/dates'
   import { href } from '../lib/route'
@@ -12,6 +15,9 @@
   let entries: JournalSummary[] = $state([])
   let entry: Journal | null = $state(null)
   let error = $state('')
+  // A day is always shown beside the list, so Ctrl+B hides it (decision 0060).
+  let listShown = $derived(showList(app.hiddenPanels.list, true, app.mobile))
+  let listWidth = $derived(app.columnWidths['journal.list'])
 
   $effect(() => {
     void app.version
@@ -34,8 +40,10 @@
   const shift = (n: number) => href('journal', isoDate(addDays(parseDate(day), n)))
 </script>
 
-<div class="split">
+<div class="split" class:nolist={!listShown} style:--list-w={listWidth ? `${listWidth}px` : null}>
+  {#if listShown}
   <nav>
+    {#if !app.mobile}<Splitter column="journal.list" label="Resize the list" />{/if}
     <input type="date" value={day} aria-label="Go to date" onchange={(e) => e.currentTarget.value && (location.hash = href('journal', e.currentTarget.value))} />
     <ul class="list">
       {#each entries as j (j.id)}
@@ -51,6 +59,7 @@
       {/each}
     </ul>
   </nav>
+  {/if}
   <article class="screen">
     <div class="toolbar">
       <a href={shift(-1)} aria-label="Previous day">‹</a>
@@ -61,6 +70,7 @@
         <button class="primary" onclick={() => openDraft(JournalService.Edit(entry!.id))}>Edit</button>
         <button class="danger" onclick={remove}>Delete</button>
       {/if}
+      <PanelToggles panels={['list']} />
     </div>
     {#if error}
       <p class="error">{error}</p>
@@ -81,17 +91,24 @@
 <style>
   .split {
     display: grid;
-    grid-template-columns: 22rem 1fr;
+    grid-template-columns: var(--list-w, 22rem) 1fr;
     height: 100%;
+  }
+  .split.nolist {
+    grid-template-columns: 1fr;
   }
 
   /* Wide screens (1920×1080): a wider list. */
   @media (min-width: 1600px) {
     .split {
-      grid-template-columns: 28rem 1fr;
+      grid-template-columns: var(--list-w, 28rem) 1fr;
+    }
+    .split.nolist {
+      grid-template-columns: 1fr;
     }
   }
   nav {
+    position: relative;
     border-right: 1px solid var(--border);
     display: flex;
     flex-direction: column;

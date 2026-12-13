@@ -86,11 +86,17 @@ func Render(it *model.Item, collection string, opt Options) ([]byte, error) {
 	for _, f := range model.MetaFields(it.Meta) {
 		switch v := f.Value().(type) {
 		case nil:
+			if f.Kind == model.FieldList {
+				add(f.Name, strSeq(nil)) // [] as tags and links
+				break
+			}
 			add(f.Name, nullNode())
 		case int:
 			add(f.Name, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!int", Value: strconv.Itoa(v)})
 		case string:
 			add(f.Name, strNode(v))
+		case []any: // a list field (decision 0065)
+			add(f.Name, strSeq(f.List()))
 		}
 	}
 

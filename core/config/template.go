@@ -23,8 +23,11 @@ const Template = `# Life Suite client configuration. Every key is optional.
 # journal     = "personal"
 # addressbook = "contacts"
 
-[app]                  # the desktop app
+[app]                  # the desktop and Android apps
 # editor = "foot -e nvim"                        # for "Edit in $EDITOR"; default: editor above
+
+[app.calendar]         # the calendar's day and week views (decision 0064)
+# hours = "06:00-22:00"                          # the part of the day they show; default: all of it
 
 [app.run]              # code blocks marked "<language> run" in the desktop app (decision 0039)
 # enabled = false

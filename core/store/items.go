@@ -83,10 +83,35 @@ type ItemFilter struct {
 	Archived     Archived
 	IDPrefix     string // upper-cased before matching
 	TitleLike    string // case-insensitive substring of the title (or memo first line)
-	Sort         string // "updated" (default, newest first), "created" (newest first), "title"
+	Pinned       bool   // only pinned items
+	PinnedFirst  bool   // pinned items before the others, each part in Sort's order (decision 0061)
+	Sort         string // one of ItemSorts; "" = "updated"
 	Limit        int
 
 	withDeleted bool // include tombstones (internal: moving a notebook's items)
+}
+
+// ItemSorts are the orders of an item list (ItemFilter.Sort), the default
+// first: updated and created newest first, title A to Z (a memo by its
+// first line), and each the other way round with -asc or -desc.
+var ItemSorts = []string{"updated", "updated-asc", "created", "created-asc", "title", "title-desc"}
+
+var itemOrders = map[string]string{
+	"":            "updated DESC, id",
+	"updated":     "updated DESC, id",
+	"updated-asc": "updated, id",
+	"created":     "created DESC, id",
+	"created-asc": "created, id",
+	"title":       "lower(CASE WHEN title != '' THEN title ELSE body END), id",
+	"title-desc":  "lower(CASE WHEN title != '' THEN title ELSE body END) DESC, id",
+}
+
+// ValidItemSort checks a sort order ("" is the default).
+func ValidItemSort(s string) error {
+	if _, ok := itemOrders[s]; !ok {
+		return &model.ValidationError{Field: "sort", Msg: fmt.Sprintf("%q: want %s", s, strings.Join(ItemSorts, ", "))}
+	}
+	return nil
 }
 
 // Items lists live items.
@@ -135,15 +160,15 @@ func listItems(ctx context.Context, q querier, f ItemFilter) ([]*model.Item, err
 		where = append(where, `instr(lower(CASE WHEN title != '' THEN title ELSE body END), lower(?)) > 0`)
 		args = append(args, f.TitleLike)
 	}
-	order := "updated DESC, id"
-	switch f.Sort {
-	case "", "updated":
-	case "created":
-		order = "created DESC, id"
-	case "title":
-		order = "lower(CASE WHEN title != '' THEN title ELSE body END), id"
-	default:
-		return nil, &model.ValidationError{Field: "sort", Msg: fmt.Sprintf("%q: want updated, created or title", f.Sort)}
+	if f.Pinned {
+		where = append(where, "pinned = 1")
+	}
+	if err := ValidItemSort(f.Sort); err != nil {
+		return nil, err
+	}
+	order := itemOrders[f.Sort]
+	if f.PinnedFirst {
+		order = "pinned DESC, " + order
 	}
 	if len(where) == 0 {
 		where = append(where, "1")

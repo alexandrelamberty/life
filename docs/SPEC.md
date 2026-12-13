@@ -189,7 +189,7 @@ Any other frontmatter key is kept in `extra` and written back unchanged.
 | memo | `due` (date, optional) | Quick capture; short; usually no title |
 | note | `source` (URL, optional); `category` (levels joined by ` / `, e.g. `Software / Go`; optional; decision 0041) | Long-lived reference material |
 | idea | `status`: seed · growing · ready · done · dropped; `promoted_to` (project ID) | Ideas with a lifecycle; `life idea promote` creates a project |
-| project | `status`: planned · active · paused · done · cancelled; `start`, `due` (dates); `area` (string); `task_list` (calendar collection, optional) | Groups notes, ideas and CalDAV tasks |
+| project | `status`: planned · active · paused · done · cancelled; `start`, `due` (dates); `area` (string); `task_list` (calendar collection, optional); `sources`, `websites` (lists of http(s) URLs: source code and sites, decision 0065) | Groups notes, ideas and CalDAV tasks |
 | article | `url`, `author`, `site`, `published` (date), `read_status`: unread · reading · read; `rating` (1–5) | Saved or written articles; body holds the content or your notes |
 
 Schemas live in code (`core/model`) with a version number so a client can validate and migrate frontmatter.
@@ -712,11 +712,11 @@ The same verbs apply to `memo`, `note`, `project`, `idea` and `article`.
 | Command | Behaviour |
 | --- | --- |
 | `life <type> new [title] [--tag t] [--collection c] [--no-edit]` | Create; opens the editor unless `--no-edit` or text is piped on stdin |
-| `life <type> list [--tag] [--status] [--archived\|--all] [--sort updated\|created\|title] [--limit n] [--collection c]` | Table output. `--archived` lists only archived items, `--all` both (decision 0012). Notes also take `--category c`, which includes its lower levels (decision 0041) |
+| `life <type> list [--tag] [--status] [--archived\|--all] [--sort updated\|updated-asc\|created\|created-asc\|title\|title-desc] [--pinned-first] [--limit n] [--collection c]` | Table output. `--archived` lists only archived items, `--all` both (decision 0012). `--pinned-first` lists pinned items first (decision 0061). Notes also take `--category c`, which includes its lower levels (decision 0041) |
 | `life note categories` | Categories of notes with counts |
 | `life <type> show <ref> [--raw\|--render]` | Life Markdown to stdout; `--raw` = body only; `--render` = formatted for the terminal |
 | `life <type> edit <ref>` | Editor flow (section 10) |
-| `life <type> set <ref> key=value…` | Change fields without opening the editor (`status=active`, `tags+=go`) |
+| `life <type> set <ref> key=value…` | Change fields without opening the editor (`status=active`, `tags+=go`, `sources+=https://…`; `+=`/`-=` on tags, links and list fields) |
 | `life <type> rm <ref> [--yes]` | Soft delete |
 | `life <type> archive <ref>` / `unarchive` |  |
 | `life <type> convert <ref> <new-type>` | Change type; fields not valid for the new type move to `extra` (as `<oldtype>_<field>` when the new type has a field of that name), so converting back restores them (decision 0012) |
@@ -808,7 +808,7 @@ Paths follow XDG on Linux and the platform conventions on macOS and Windows (dec
 
 `XDG_*_HOME`, when set to an absolute path, wins on every platform. The database path is `--db`, else `LIFE_DB`, else the default. The editor is `editor` in `config.toml`, else `$VISUAL`, else `$EDITOR`, else `vi` (`notepad` on Windows).
 
-`config.toml` keys: `server_url` (https only), `editor`, `date_format` (Go layout, default `2006-01-02`), `week_start` (`monday`…`sunday`), `timezone` (IANA name; default: detected, decision 0026), `[sync] auto` (default true), `attachments` (`lazy`, the default: download a file when it is needed; `all`: after each sync), `[defaults] notebook` (default `inbox`), `calendar`, `task_list`, `journal`, `addressbook`: a key set here wins over the device's defaults (`life collections default`, decision 0033). Without either, the only collection that fits is used, and with several the command asks for one. Unknown keys produce a warning, not an error, so an older `life` can read a newer file. `[app] editor` and `[app.run]` are for the desktop app (decision 0039). The app's Configuration page changes the keys in the file, one at a time, keeping its comments (decision 0040). `[mcp] toolsets` (empty = all) and `read_only` choose what `life mcp` offers (decision 0044).
+`config.toml` keys: `server_url` (https only), `editor`, `date_format` (Go layout, default `2006-01-02`), `week_start` (`monday`…`sunday`), `timezone` (IANA name; default: detected, decision 0026), `[sync] auto` (default true), `attachments` (`lazy`, the default: download a file when it is needed; `all`: after each sync), `[defaults] notebook` (default `inbox`), `calendar`, `task_list`, `journal`, `addressbook`: a key set here wins over the device's defaults (`life collections default`, decision 0033). Without either, the only collection that fits is used, and with several the command asks for one. Unknown keys produce a warning, not an error, so an older `life` can read a newer file. `[app] editor` and `[app.run]` are for the desktop app (decision 0039); `[app.calendar] hours` (`06:00-22:00`, default the whole day) is the part of the day the apps' day and week views show (decision 0064). The app's Configuration page changes the keys in the file, one at a time, keeping its comments (decision 0040). `[mcp] toolsets` (empty = all) and `read_only` choose what `life mcp` offers (decision 0044).
 
 ### MCP server (`life mcp`)
 
@@ -847,22 +847,25 @@ Bindings are generated by Wails into TypeScript. Every method works offline.
 
 | Screen | Desktop | Mobile |
 | --- | --- | --- |
-| Home / Today | Agenda, due tasks, today's journal, pinned items | Same, single column |
-| Item list per type | Three panes: list (filters by notebook/tag/archived, and category for notes), the selected item's view, its properties; every item link opens here | List; tap to open |
+| Home / Today | Agenda, due tasks, shopping lists (task lists chosen per device, a tab each; decision 0066), today's journal, pinned items | Same, single column |
+| Item list per type | Three panes: list (filters by notebook/tag/archived, category for notes, status for ideas, projects and articles; a Sort menu and "pinned on top", remembered per type on the device, decision 0061), the selected item's view, its properties; every item link opens here | List with the same filters and order; tap to open |
 | Item view | Rendered Markdown with type, notebook and status above it; properties panel from the rest of the frontmatter, backlinks; publish toggle (decision 0042) | Rendered view; properties in a sheet; publish toggle |
 | Item editor | In the item list, in place of the item's text, properties column kept; the body in a Markdown editor (CodeMirror 6), title field above it, frontmatter behind "Metadata"; Markdown, Split or Preview view; optional "open in external editor" (decision 0036) | Plain Markdown editor with toolbar; Text/Preview |
-| Calendar | Day / week / month | Day / agenda; month overview |
-| Tasks | A board: one column per task list chosen in Settings → Tasks (all by default), filtered by show and project; drag a task to another column to move it to that list (decision 0043) | One list of the chosen lists' tasks; swipe to complete |
+| Calendar | Day / week / month; day and week show the hours of `app.calendar.hours` fitted to the window, with the events outside counted at the edges and "Whole day" for the rest (decision 0064) | Day / agenda; month overview; Day as on the desktop |
+| Tasks | A board: one column per task list chosen in Settings → Tasks (all by default), filtered by show and project; drag a task to another column to move it to that list (decision 0043) | One list of the chosen lists' tasks, each naming its list when there are several (decision 0064); swipe to complete |
 | Journal | Calendar strip + entry | Same |
 | Contacts | List + detail | List + detail; tap to call/email |
-| Search | Global, `Ctrl/Cmd+K`: the palette, commands and search (decision 0048); `life-desktop --palette` in a window of its own | Search tab |
+| Search | Global, `Ctrl/Cmd+K`: the palette, commands and search (decision 0048); a found item opens in this window or in the quick viewer, as Settings → Appearance says, Shift+Enter the other way (decision 0062); `life-desktop --palette` in a window of its own | Search tab |
 | Sync & conflicts | Sync state at the bottom of the menu, conflicts view | Status in settings, conflict banner |
+| Logs | Settings → Logs: the app's log (`app.log` in the state directory, capped), newest first, with a level filter, Copy and Open the file (decision 0067) | Same, without Open |
 | Collections | A page of Settings (Sync, Appearance, Collections, Import and Website on the desktop, Configuration, About): create, edit, delete notebooks, calendars, address books; defaults of this device; "choose a collection" dialog when a new object has no default | Same |
 
 ### Desktop specifics
 
 - System tray: quick capture, open, sync now, quit. Where no StatusNotifierItem host runs (polybar, i3bar, tint2), the app docks its own XEmbed icon and shows the menu in a small window (decision 0046). Quick capture is also `life-desktop --capture`, which the user binds to a key in the desktop's shortcut settings; when the app runs, the second launch hands the request over and exits. `life-desktop --open <page>` (e.g. `calendar`, `item/<id>`) opens a page the same way (decision 0030).
-- Quick list and quick viewer: `life-desktop --list <type>` opens a small window with the items of one type (filter, keyboard selection), `--view <id>` a read-only viewer of one item; Enter in the list opens the viewer. The tray has Memos and Notes. Quick capture, the quick list and the viewer open on the screen of the focused window and, on X11, are dialogs to the window manager, so tiling window managers float them (decision 0047).
+- Attachments pop out: beside each attachment link of the rendered text, Open (the default program) and Pop out; a viewer's frame has Pop out too. Pop out shows the file with the app's viewer (Go renders its `{{< attachment <id> >}}` shortcode, `ItemService.FileView`) in a floating window of its own, one per file, made when asked and closed for good (`UIService.OpenFile`, decision 0063).
+- Quick list and quick viewer: `life-desktop --list <type>` opens a small window with the items of one type (filter, keyboard selection), `--view <id>` a read-only viewer of one item; Enter in the list opens the viewer. The viewers' pin keeps them open: while it is on, each item opens in a viewer of its own instead of replacing one (decision 0068). The tray has Memos and Notes. Quick capture, the quick list and the viewer open on the screen of the focused window and, on X11, are dialogs to the window manager, so tiling window managers float them (decision 0047).
+- Side columns: the list of Items, Journal and Contacts, an item's details column and the task form are resized by dragging their inner edge (arrow keys on a focused edge, double-click for the default); Ctrl+B hides or shows the list column, Ctrl+Alt+B the details column, also from buttons in the toolbars and the palette. A list hides only while something is open beside it. Widths and hidden sides are kept on the device (localStorage), not synced (decision 0060).
 - "Edit in $EDITOR" uses the same edit-buffer code as the CLI; so does the app's own editor (decision 0031).
 - The app notices writes by the CLI (SQLite `PRAGMA data_version`), refreshes what it shows and schedules a sync (decision 0029).
 - The CLI and desktop app share the **same local database** on one machine. SQLite WAL mode plus short write transactions make that safe; both run sync with a lock file so only one syncs at a time.

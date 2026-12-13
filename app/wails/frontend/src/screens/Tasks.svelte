@@ -8,6 +8,7 @@
   import Columns3 from '@lucide/svelte/icons/columns-3'
   import Plus from '@lucide/svelte/icons/plus'
   import Markdown from '../components/Markdown.svelte'
+  import Splitter from '../components/Splitter.svelte'
   import { ItemService, TaskService, message, type Collection, type ItemSummary, type Task, type TaskDetail } from '../lib/api'
   import { columns, dragData, dropped, taskDragType } from '../lib/board'
   import { href } from '../lib/route'
@@ -29,6 +30,7 @@
   /** The list quick add puts tasks in; "" = the default (asks when there is none). */
   let quickList = $state('')
   let detail: TaskDetail | null = $state(null)
+  let aside: HTMLElement | undefined = $state()
   let error = $state('')
   let quick = $state('')
 
@@ -41,7 +43,7 @@
   $effect(() => {
     void app.version
     load(show, project)
-    ItemService.List({ type: 'project', tags: [], status: '', category: '', notebook: '', archived: '', pinned: false, sort: 'title', limit: 500 }).then(
+    ItemService.List({ type: 'project', tags: [], status: '', category: '', notebook: '', archived: '', pinned: false, pinned_first: false, sort: 'title', limit: 500 }).then(
       (v) => (projects = v ?? []),
     )
     TaskService.Lists().then((v) => (lists = v ?? []))
@@ -191,7 +193,7 @@
   ]
 </script>
 
-<div class="split" class:with-detail={!!detail}>
+<div class="split" class:with-detail={!!detail} style:--details-w={app.columnWidths['task.details'] ? `${app.columnWidths['task.details']}px` : null}>
   <section class="screen list-pane" class:board-pane={!app.mobile}>
     <div class="toolbar">
       <h1>Tasks</h1>
@@ -285,6 +287,11 @@
                 <span class:done={t.done}>{t.summary}</span>
                 {#if t.priority}<span class="chip">P{t.priority}</span>{/if}
                 {#if t.project_title}<span class="muted">· {t.project_title}</span>{/if}
+                <!-- The task's list, when the phone's one list mixes several (decision 0064). -->
+                {#if shown.length > 1}
+                  {@const l = lists.find((x) => x.slug === t.list)}
+                  {#if l}<span class="list-name"><span class="dot" style={dot(l)}></span>{l.name}</span>{/if}
+                {/if}
                 {#if t.due.date}<span class="due" class:overdue={t.overdue}>{t.due.date}{t.due.time ? ' ' + t.due.time : ''}</span>{/if}
               </a>
             </div>
@@ -296,7 +303,9 @@
     {/if}
   </section>
   {#if detail}
-    <aside class="screen">
+    <!-- in the grid, not the form: the form scrolls -->
+    {#if !app.mobile}<Splitter column="task.details" label="Resize the task form" gridColumn="2" target={aside} />{/if}
+    <aside class="screen" bind:this={aside}>
       {#if app.mobile}<a class="back" href={query('', '')}><ChevronLeft size={20} />Tasks</a>{/if}
       <form class="form" onsubmit={save}>
         <label>Summary <input bind:value={form.summary} required /></label>
@@ -508,14 +517,17 @@
     gap: 0.35rem;
   }
   .split.with-detail {
-    grid-template-columns: 1fr minmax(20rem, 28rem);
+    grid-template-columns: 1fr var(--details-w, minmax(20rem, 28rem));
   }
 
   /* Wide screens (1920×1080): a wider detail pane. */
   @media (min-width: 1600px) {
     .split.with-detail {
-      grid-template-columns: 1fr minmax(28rem, 36rem);
+      grid-template-columns: 1fr var(--details-w, minmax(28rem, 36rem));
     }
+  }
+  .split {
+    position: relative;
   }
   aside {
     border-left: 1px solid var(--border);
@@ -589,6 +601,20 @@
   }
   :global(html.mobile) .task a {
     padding: 0.75rem 0.6rem;
+    flex-wrap: wrap; /* a long summary leaves the list's name and the date on a line below */
+    row-gap: 0.15rem;
+  }
+  .list-name {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3em;
+    color: var(--fg-muted);
+    font-size: 0.85em;
+    white-space: nowrap;
+  }
+  .list-name .dot {
+    width: 0.55rem;
+    height: 0.55rem;
   }
   .due {
     margin-left: auto;

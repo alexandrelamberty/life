@@ -14,8 +14,9 @@ import (
 // an App whose background work was never started (opened only for the
 // job) as well as on the running one, whose screens then refresh as after
 // any sync.
-func (a *App) SyncInBackground(ctx context.Context, auth client.Auth) *SyncResult {
-	return a.Sync.syncOnce(ctx, false, auth)
+// why says how the job ran, for the log.
+func (a *App) SyncInBackground(ctx context.Context, auth client.Auth, why string) *SyncResult {
+	return a.Sync.syncOnce(ctx, false, auth, why)
 }
 
 // StaticTokens are device tokens handed over by the platform, by server

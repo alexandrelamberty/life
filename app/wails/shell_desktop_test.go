@@ -4,6 +4,7 @@ package main
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -51,6 +52,41 @@ func TestFilesDropped(t *testing.T) {
 		got := filesDropped(c.paths, c.d)
 		if !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: got %+v, want %+v", c.name, got, c.want)
+		}
+	}
+}
+
+func TestFileWindowTitle(t *testing.T) {
+	cases := []struct{ in, want string }{
+		{"plan.pdf", "plan.pdf — Life"},
+		{strings.Repeat("é", 70) + ".pdf", strings.Repeat("é", 59) + "… — Life"},
+	}
+	for _, c := range cases {
+		if got := fileWindowTitle(c.in); got != c.want {
+			t.Errorf("%q: %q, want %q", c.in, got, c.want)
+		}
+	}
+}
+
+func TestChooseViewer(t *testing.T) {
+	cases := []struct {
+		name              string
+		keep, mainVisible bool
+		mainItem, id      string
+		ownOpen           bool
+		want              viewerPlace
+	}{
+		{"not kept: the reusable viewer", false, true, "A", "B", false, inMainViewer},
+		{"not kept, hidden", false, false, "A", "B", false, inMainViewer},
+		{"its own viewer is open: to the front", false, true, "A", "B", true, inOwnViewer},
+		{"kept, the reusable one hidden: it shows it", true, false, "A", "B", false, inMainViewer},
+		{"kept, the reusable one on this item", true, true, "B", "B", false, inMainViewer},
+		{"kept, the reusable one shows another: a new viewer", true, true, "A", "B", false, inNewViewer},
+		{"kept, its own already open", true, true, "A", "B", true, inOwnViewer},
+	}
+	for _, c := range cases {
+		if got := chooseViewer(c.keep, c.mainVisible, c.mainItem, c.id, c.ownOpen); got != c.want {
+			t.Errorf("%s: %v, want %v", c.name, got, c.want)
 		}
 	}
 }

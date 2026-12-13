@@ -223,6 +223,8 @@ func TestLoadInvalid(t *testing.T) {
 		{"run timeout", "[app.run]\ntimeout = \"soon\"", "app.run.timeout"},
 		{"negative run timeout", "[app.run]\ntimeout = \"-5s\"", "app.run.timeout"},
 		{"empty run program", "[app.run.languages]\nnode = [\"\", \"-e\"]", "app.run.languages.node"},
+		{"calendar hours", "[app.calendar]\nhours = \"morning\"", "app.calendar.hours"},
+		{"calendar hours backwards", "[app.calendar]\nhours = \"22:00-06:00\"", "app.calendar.hours"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -339,5 +341,34 @@ func TestLoadUnreadableFile(t *testing.T) {
 	_, err := Load(Options{GOOS: "linux", Getenv: env(map[string]string{"HOME": dir}), ConfigFile: dir})
 	if err == nil {
 		t.Fatal("want error")
+	}
+}
+
+func TestParseHours(t *testing.T) {
+	cases := []struct {
+		in       string
+		from, to int
+		ok       bool
+	}{
+		{"", 0, 1440, true},
+		{"06:00-22:00", 360, 1320, true},
+		{"6-22", 360, 1320, true},
+		{" 7:30 - 19 ", 450, 1140, true},
+		{"0-24", 0, 1440, true},
+		{"00:00-24:00", 0, 1440, true},
+		{"08:00-09:00", 480, 540, true},
+		{"08:00-08:59", 0, 0, false}, // less than an hour
+		{"22:00-06:00", 0, 0, false}, // backwards
+		{"06:00-24:30", 0, 0, false},
+		{"25-26", 0, 0, false},
+		{"06:60-22:00", 0, 0, false},
+		{"6am-10pm", 0, 0, false},
+		{"06:00", 0, 0, false},
+	}
+	for _, c := range cases {
+		from, to, err := ParseHours(c.in)
+		if (err == nil) != c.ok || (c.ok && (from != c.from || to != c.to)) {
+			t.Errorf("%q: %d, %d, %v; want %d, %d, ok %v", c.in, from, to, err, c.from, c.to, c.ok)
+		}
 	}
 }

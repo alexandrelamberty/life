@@ -14,6 +14,7 @@
   import TrayMenu from './screens/TrayMenu.svelte'
   import QuickList from './screens/QuickList.svelte'
   import QuickView from './screens/QuickView.svelte'
+  import QuickFile from './screens/QuickFile.svelte'
   import QuickPalette from './screens/QuickPalette.svelte'
   import Conflicts from './screens/Conflicts.svelte'
   import Contacts from './screens/Contacts.svelte'
@@ -63,9 +64,11 @@
   // The quick list and viewer (decision 0047): windows of their own too.
   let quickList = $derived(r.name === 'quick-list')
   let quickView = $derived(r.name === 'quick-view')
+  // An attachment popped out of the text (decision 0063).
+  let quickFile = $derived(r.name === 'quick-file')
   // The command palette window (decision 0048).
   let quickPalette = $derived(r.name === 'quick-palette')
-  let bare = $derived(capture || trayMenu || quickList || quickView || quickPalette)
+  let bare = $derived(capture || trayMenu || quickList || quickView || quickFile || quickPalette)
   let mobile = $derived(app.mobile)
 
   // The phone layout: html.mobile for the shared styles, and the room the
@@ -148,6 +151,11 @@
       e.preventDefault()
       app.searchOpen = !app.searchOpen
     }
+    // Ctrl+B: the list column, Ctrl+Alt+B: the details column (decision 0060).
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'b' && !app.mobile) {
+      e.preventDefault()
+      app.togglePanel(e.altKey ? 'details' : 'list')
+    }
   }
 </script>
 
@@ -195,6 +203,8 @@
   <QuickList type={r.params[0] ?? 'memo'} />
 {:else if quickView}
   <QuickView id={r.params[0] ?? ''} />
+{:else if quickFile}
+  <QuickFile id={r.params[0] ?? ''} />
 {:else if quickPalette}
   <QuickPalette />
 {:else if mobile}

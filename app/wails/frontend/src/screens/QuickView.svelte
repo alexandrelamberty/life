@@ -2,18 +2,61 @@
   // The quick viewer window (decision 0047): one item, read only, opened
   // from the quick list or by `life-desktop --view <id>`. Escape closes it
   // (back to the list); Ctrl+Enter opens the item in Life, E edits it there.
-  // A wikilink to an item shows that item here; to anything else, in Life.
+  // A wikilink to an item shows that item in a quick viewer; to anything
+  // else, in Life. The pin (P) keeps viewers open: while it is on, every
+  // item opens in a viewer of its own and none is replaced (decision 0068),
+  // for every viewer at once. A viewer of its own (?own=1) closes its own
+  // window; the reusable one hides.
   import ExternalLink from '@lucide/svelte/icons/external-link'
   import Pencil from '@lucide/svelte/icons/pencil'
+  import Pin from '@lucide/svelte/icons/pin'
+  import PinOff from '@lucide/svelte/icons/pin-off'
   import IconButton from '../components/IconButton.svelte'
   import Markdown from '../components/Markdown.svelte'
-  import { ItemService, UI, message, type Item } from '../lib/api'
+  import { ItemService, SettingsService, UI, message, type Item } from '../lib/api'
   import { itemHref, itemTypes, routeFor } from '../lib/route'
   import { Cancelled, app, draftHref } from '../lib/state.svelte'
-  import { windowTitle } from '../lib/quicklist'
+  import { onShown, windowTitle } from '../lib/quicklist'
   import { Window } from '@wailsio/runtime'
 
   let { id }: { id: string } = $props()
+
+  /** This window is a viewer of its own, not the reusable one. */
+  let own = $derived(app.route.query.own === '1')
+  /** Viewers are kept open (the pin, the same in every viewer). */
+  let keep = $state(false)
+
+  async function readKeep() {
+    try {
+      keep = !!(await SettingsService.Prefs())?.keep_viewers
+    } catch {
+      // keeps what it shows
+    }
+  }
+  // Another viewer may have changed it: read it again when this one shows or gets the focus.
+  $effect(() => {
+    readKeep()
+    const off = onShown(readKeep)
+    addEventListener('focus', readKeep)
+    return () => (off(), removeEventListener('focus', readKeep))
+  })
+
+  async function togglePin() {
+    try {
+      const p = await SettingsService.Prefs()
+      if (!p) return
+      await SettingsService.SetPrefs({ ...p, keep_viewers: !keep })
+      keep = !keep
+    } catch (e) {
+      error = message(e)
+    }
+  }
+
+  /** close closes this viewer: its own window, or hides the reusable one. */
+  function close() {
+    if (own) Window.Close().catch(() => {})
+    else UI.CloseQuick('viewer')
+  }
 
   let item: Item | null = $state(null)
   let html = $state('')
@@ -54,7 +97,7 @@
       const d = edit ? await ItemService.Edit(item.id) : null
       if (edit && !d) return
       await UI.OpenMain(d ? draftHref(d) : itemHref(item.type, item.id))
-      UI.CloseQuick('viewer')
+      close()
     } catch (e) {
       if (!(e instanceof Cancelled)) error = message(e)
     }
@@ -68,8 +111,9 @@
   function keys(e: KeyboardEvent) {
     if (app.confirm || app.chooser) return
     const typing = (e.target as HTMLElement)?.closest?.('input, textarea, select, [contenteditable]')
-    if (e.key === 'Escape') UI.CloseQuick('viewer')
+    if (e.key === 'Escape') close()
     else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) openInLife()
+    else if (!typing && !e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === 'p') togglePin()
     else if (!typing && !e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === 'e') openInLife(true)
     else return
     e.preventDefault()
@@ -90,13 +134,19 @@
         </div>
       </div>
       <span class="spacer"></span>
+      <IconButton
+        icon={keep ? Pin : PinOff}
+        label={keep ? 'Viewers kept open: each item opens in a viewer of its own (P to turn off)' : 'Keep viewers open: the next item opens in a new viewer (P)'}
+        pressed={keep}
+        onclick={togglePin}
+      />
       <IconButton icon={Pencil} label="Edit in Life (E)" onclick={() => openInLife(true)} />
       <IconButton icon={ExternalLink} label="Open in Life (Ctrl+Enter)" onclick={() => openInLife()} />
     </header>
     <div class="body" bind:this={body}>
       {#if html.trim()}<Markdown {html} runItem={item.id} {follow} />{:else if item.type !== 'memo'}<p class="muted">No text.</p>{/if}
     </div>
-    <footer class="muted small">Esc closes · E edits in Life · Ctrl+Enter opens in Life</footer>
+    <footer class="muted small">Esc closes · E edits in Life · Ctrl+Enter opens in Life · P {keep ? 'lets the next item replace a viewer' : 'keeps viewers open'}</footer>
   {/if}
 </div>
 

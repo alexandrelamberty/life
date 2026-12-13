@@ -245,6 +245,8 @@ func TestListFilters(t *testing.T) {
 		{[]string{"note", "list", "--archived"}, []string{z}},
 		{[]string{"note", "list", "--all", "--sort", "title"}, []string{a, b, z}},
 		{[]string{"note", "list", "--all", "--sort", "title", "--limit", "1"}, []string{a}},
+		{[]string{"note", "list", "--all", "--sort", "title-desc"}, []string{z, b, a}},
+		{[]string{"note", "list", "--all", "--sort", "title-desc", "--pinned-first"}, []string{b, z, a}},
 	}
 	for _, cs := range cases {
 		if got := plain(cs.args...); !reflect.DeepEqual(got, cs.want) {
@@ -515,4 +517,24 @@ func TestRecoverKilledEdit(t *testing.T) {
 	if out := c.ok("recover", "list", "--format", "plain"); out != "" {
 		t.Errorf("buffer left after apply: %q", out)
 	}
+}
+
+func TestProjectURLs(t *testing.T) {
+	c := newCLI(t)
+	p := id(c.ok("project", "new", "Life", "--no-edit"))
+	c.ok("project", "set", p, "sources=https://git.example.org/life https://github.com/x/life", "websites+=https://life.example.org")
+	c.ok("project", "set", p, "sources-=https://github.com/x/life")
+	show := c.ok("project", "show", p)
+	if !strings.Contains(show, "sources: ['https://git.example.org/life']\n") || !strings.Contains(show, "websites: ['https://life.example.org']\n") {
+		t.Errorf("show:\n%s", show)
+	}
+	var js struct {
+		Meta map[string]any `json:"meta"`
+	}
+	json.Unmarshal([]byte(c.ok("project", "show", p, "--format", "json")), &js)
+	if s, ok := js.Meta["sources"].([]any); !ok || len(s) != 1 || s[0] != "https://git.example.org/life" {
+		t.Errorf("json meta %v", js.Meta)
+	}
+	c.fails(exitInvalid, "project", "set", p, "websites=life.example.org")
+	c.fails(exitInvalid, "project", "set", p, "area+=x")
 }

@@ -157,6 +157,24 @@
         </p>
         {@render problem('timezone')}
       </div>
+      <div class="field">
+        <label for="cfg-hours">Calendar hours</label>
+        <div class="row">
+          <input
+            id="cfg-hours"
+            value={v.calendar_hours ?? ''}
+            placeholder="the whole day"
+            onchange={text('app.calendar.hours')}
+            spellcheck="false"
+          />
+          {@render reset('app.calendar.hours')}
+        </div>
+        <p class="hint">
+          The part of the day the day and week views show, such as <code>06:00-22:00</code>; events outside it are counted at
+          the edges, and “Whole day” shows the rest. Empty: the whole day.
+        </p>
+        {@render problem('app.calendar.hours')}
+      </div>
     </section>
 
     {#if desktop}

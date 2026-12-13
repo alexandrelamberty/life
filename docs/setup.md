@@ -64,7 +64,10 @@ package installed from a release (a repository is *later*). To update, run the
 same `install.sh` or `install.ps1` command again: it installs the latest
 release over the old one (the `.deb` or `.rpm` through apt or dnf as an
 upgrade, which keeps your data and configuration). On Android, install the new
-`life-android.apk` over the app; for the image, pull the new tag.
+`life-android.apk` over the app; for the image, pull the new tag. Update the
+server first, then every device: a newer client may write fields an older one
+cannot read (a project's `sources` and `websites`, from v0.4.0), and an older
+server rejects such a change.
 
 To check a file by hand: `sha256sum -c SHA256SUMS --ignore-missing`, and its
 build provenance with `gh attestation verify <file> --repo alexandrelamberty/life`.
@@ -544,7 +547,7 @@ type has the same verbs.
 | Command | Does |
 | --- | --- |
 | `life <type> new [title] [--tag t]… [--collection c] [--no-edit]` | Create an item. Opens the editor, unless `--no-edit` is given or text is piped on stdin (it becomes the body) |
-| `life <type> list [--tag t]… [--status s] [--archived\|--all] [--sort updated\|created\|title] [--limit n] [--collection c]` | List items, newest change first. Pinned items are marked `*`. Archived items are hidden unless `--archived` (only archived) or `--all`. For notes, `--category c` lists that category and those under it (case ignored), and the fourth column is the category |
+| `life <type> list [--tag t]… [--status s] [--archived\|--all] [--sort order] [--pinned-first] [--limit n] [--collection c]` | List items, newest change first. `--sort` takes `updated` or `created` (newest first), `title` (A to Z), or `updated-asc`, `created-asc`, `title-desc` the other way round; `--pinned-first` lists pinned items before the others. Pinned items are marked `*`. Archived items are hidden unless `--archived` (only archived) or `--all`. For notes, `--category c` lists that category and those under it (case ignored), and the fourth column is the category |
 | `life note categories` | The categories of notes, with how many notes each has |
 | `life <type> show <ref> [--raw\|--render]` | Print the item as Life Markdown. `--raw` prints only the body; `--render` formats it for the terminal |
 | `life <type> edit <ref>` | Edit the item in your editor (see below) |
@@ -621,7 +624,7 @@ Fields per type:
 | memo | `due` (date) |
 | note | `source` (URL); `category` (levels joined by ` / `) |
 | idea | `status`: seed, growing, ready, done, dropped; `promoted_to` (project ID) |
-| project | `status`: planned, active, paused, done, cancelled; `start`, `due` (dates); `area`; `task_list` (calendar slug) |
+| project | `status`: planned, active, paused, done, cancelled; `start`, `due` (dates); `area`; `task_list` (calendar slug); `sources`, `websites` (lists of `http(s)://` URLs: where its source code is, its sites; at most 20 each) |
 | article | `url`, `author`, `site`, `published` (date), `read_status`: unread, reading, read; `rating` (1–5) |
 
 Dates are written `YYYY-MM-DD`.
@@ -672,9 +675,12 @@ life note set "Go tips" source=             # clear a field
 life note set "Go tips" category="Software / Go"
 life note set "Go tips" collection=work     # move to another notebook
 life note set "Go tips" reviewed=true       # an extra field (value read as YAML)
+life project set "Life Suite" sources+=https://github.com/me/life-suite   # add a URL
+life project set "Life Suite" websites="https://a.org https://b.org"     # replace the list
 ```
 
-`+=` and `-=` work on `tags` and `links`. `type` and the read-only fields cannot be
+`+=` and `-=` work on `tags` and `links` (values separated by commas) and on the
+list fields `sources` and `websites` of projects (URLs separated by spaces). `type` and the read-only fields cannot be
 set.
 
 #### Templates
@@ -1287,7 +1293,7 @@ tasks     task_done           write   Complete a task
 
 | Tool | What it does |
 | --- | --- |
-| `notes_list` | Notes without their bodies, newest change first; filters: notebook, tags (a tag matches its children), title part, category (and the ones below it), archived (`exclude`, `only`, `include`), sort, limit (50, at most 200) |
+| `notes_list` | Notes without their bodies, newest change first; filters: notebook, tags (a tag matches its children), title part, category (and the ones below it), archived (`exclude`, `only`, `include`), sort (`updated`, `created`, `title`, or `updated-asc`, `created-asc`, `title-desc`), limit (50, at most 200) |
 | `notes_search` | Full-text search in notes with the query syntax of `life search` (`tag:`, `in:`, `is:archived`, `before:`, …) |
 | `note_get` | One note with its body and every field, by ID or title, with the outline of the body (its headings, where each section starts and how long it is). A long body comes in parts of at most 10,000 characters (`max_chars`, up to 50,000), cut after a line; `truncated` and `next_offset` say how to read on, `section` reads the part under one heading. The other item types' `_get` tools do the same. The server tells the assistant to pass IDs in full: notes imported together (`life import --markdown`) share their first 10 characters, the ULID's time part, so a short prefix matches many. A prefix still works; when it matches several items the error lists the first 10 |
 | `note_categories` | The categories with their note counts |
@@ -1301,7 +1307,7 @@ tasks     task_done           write   Complete a task
 | `memos_…`, `memo_…` | The same tools for memos: no title needed (the first line is the title), field `due` |
 | `ideas_…`, `idea_…` | The same for ideas; `ideas_list` filters by `status` (`seed`, `growing`, `ready`, `done`, `dropped`) |
 | `idea_promote` | Makes a project from an idea, linked both ways, as `life idea promote` |
-| `projects_…`, `project_…` | The same for projects; fields `status`, `start`, `due`, `area`, `task_list`; `projects_list` filters by `status` |
+| `projects_…`, `project_…` | The same for projects; fields `status`, `start`, `due`, `area`, `task_list`, `sources` and `websites` (URLs separated by spaces; setting one replaces its list); `projects_list` filters by `status` |
 | `tasks_list` | Open tasks (or `today`, `overdue`, `all`) by due date then priority, with the current local time; filters: task lists, project (ID or title), category |
 | `task_get`, `event_get`, `contact_get` | One object with the fields of the editor (`life task edit` shows the same), its calendar or address book, and its text |
 | `task_create`, `task_update` | Fields `summary`, `due`, `start`, `status`, `priority`, `percent`, `categories`, `parent` (a task's ID, UID or summary), `project` (a project's ID or title), and the description. An update changes only the fields given and keeps every other line of the iCalendar as it was; it takes `updated` like `note_update` |
@@ -1592,7 +1598,13 @@ opening an item" keeps it), Escape clears the filter and then closes the
 window. The quick viewer shows the item's text read only: Escape closes it
 (back to the list when it stayed open), E opens it in
 Life's editor, Ctrl+Enter opens it in Life; a wikilink to an item shows that
-item in the viewer. `life-desktop --view <id>` opens the viewer directly. Their window titles say
+item in a viewer. The pin (or P) keeps viewers open, in every viewer at once
+(decision 0068): while it is on, an item never replaces the one a viewer shows,
+it opens in a viewer of its own, a little below and to the right of the last,
+so you can read several notes side by side; opening an item already shown
+brings its viewer to the front. Off, the next item replaces the viewer's again;
+Settings → Appearance → "Keep quick viewers open" is the same switch.
+`life-desktop --view <id>` opens the viewer directly. Their window titles say
 what they show ("Memos — Life", or the item's title then "— Life"), for the
 window manager's bar and Alt+Tab; i3 rules can match them, for example
 `[class="life-desktop" title="^Memos"]`. Like
@@ -1619,12 +1631,24 @@ What the app offers (on an item and in the editor the buttons show icons; point
 at one for its name, as used below):
 
 - **Today**: a quick memo field, today's agenda, tasks due today or overdue,
-  today's journal entry, pinned items, and edits in progress.
+  shopping lists, today's journal entry, pinned items, and edits in progress.
+- **Shopping lists** (decision 0066): task lists this device uses as shopping
+  lists, a tab each on Today. Type what to buy and press Enter; tick it off in
+  the shop and it leaves the list (the task is completed). "+" creates a list;
+  Settings → Tasks → Shopping lists on Today chooses lists you already have,
+  and their order. Each entry is a task, so they sync like tasks and other
+  CalDAV apps see them; the app leaves these lists out of Today's tasks and of
+  the board's default columns.
 - **Items** per type, in three panes: the list with filters (notebook, tag,
-  archived, and category for notes; a category includes those under it) on the left, the selected item in the middle (type, notebook and
+  archived, category for notes, status for ideas and projects, read status for
+  articles; a category includes those under it) and its order (a Sort menu:
+  updated or created, newest or oldest first, title A to Z or Z to A; the pin
+  button puts pinned items on top; each item type remembers its order on this
+  device) on the left, the selected item in the middle (type, notebook and
   status in a row above its rendered Markdown, each editable there), and the
   properties panel (the other fields, tags, pinned, archived, dates; a note's
-  category suggests the ones in use as you type),
+  category suggests the ones in use as you type; a project's sources and
+  websites are links, each with × to remove it and a field to add one),
   attachments and links on the right. Links shows "Linked from" and "Links
   to"; "Add a link…" searches everything (items, events, tasks, journal entries,
   contacts) and adds the choice to the item's `links`, and × removes such a
@@ -1744,7 +1768,12 @@ at one for its name, as used below):
   documents, text files and STL models are inserted as shortcodes and show with a player or viewer in the rendered
   text (see "Shortcodes" above); typing `{{<` at the start of a line in the
   editor offers the item's attachments. Images show in the text; clicking any
-  attachment link opens the file. Links to websites, mail addresses and phone
+  attachment link opens the file. Beside each attachment link, *Open* opens it
+  in its default program and *Pop out* shows it with Life's own viewer in a
+  floating window of its own, the viewer filling the window (960×760, resize it
+  as you like; Escape closes it; popping out the same
+  file again brings its window back); a viewer's frame has *Pop out* beside its
+  Open button. Pop out is offered for files Life can show, not for archives. Links to websites, mail addresses and phone
   numbers open in the system's browser or program, with a middle click too;
   the app's window never loads another page. A file attached on another device is
   downloaded the first time it is shown or opened.
@@ -1754,10 +1783,13 @@ at one for its name, as used below):
   menu filter every column. Drag a task onto another column to move it to that
   list; a click opens its form beside the board, where List moves it too.
   **Columns** (or Settings → Tasks) chooses the lists shown and their order,
-  on this device only; with none chosen the board shows every task list, by
-  name.
+  on this device only; with none chosen the board shows every task list but
+  the shopping lists, by name.
 - **Calendar** (day, week,
-  month; click a free slot to add an event), **Journal** (a list of days and the
+  month; click a free slot to add an event; with `app.calendar.hours` set,
+  Settings → Configuration → Calendar hours, the day and week views show those
+  hours fitted to the window, count the events before and after them at the
+  column's edges, and "Whole day" shows the rest), **Journal** (a list of days and the
   entry, with what it links to and what links to it), **Contacts** (search by name, e-mail or phone). Their forms change only
   the properties you touched; "Edit as text" opens every property as Life
   Markdown, as `life cal edit` does.
@@ -1770,8 +1802,19 @@ at one for its name, as used below):
   Journal, Contacts, Conflicts, each Settings page), new memo, task, note,
   project, idea, article, event, journal entry for today or contact (a memo and
   a task in quick capture), Sync now, Full sync, quick capture and the quick
-  lists, the theme, and folding the menu. ↑/↓ select, Enter runs or opens,
-  Escape closes.
+  lists, the theme, folding the menu, and hiding the list or details column.
+  ↑/↓ select, Enter runs or opens, Escape closes. A found item opens in this
+  window, or in the quick viewer if Settings → Appearance → "Ctrl+K opens
+  items" says so; Shift+Enter (or Shift+click) opens it the other way. Other
+  results (events, tasks, journal entries, contacts) open in this window.
+- **Side columns** (decision 0060): drag the inner edge of the list column
+  (Items, Journal, Contacts), of an item's details column or of the task form
+  to resize it; a focused edge also moves with ←/→ (Shift: further), Home and
+  End, and a double-click puts the default width back. Ctrl+B hides or shows
+  the list column while something is open beside it, Ctrl+Alt+B the details
+  column (properties, attachments, links); the two buttons at the end of an
+  item's or the editor's toolbar do the same. Widths and hidden columns are
+  kept on this computer.
 - **Conflicts**: field conflicts with both values, conflict copies, and changes
   the server rejected.
 - **The menu** on the left has an icon per screen and item type; its fold button
@@ -1788,8 +1831,11 @@ at one for its name, as used below):
   the app asks which one; "Use it from now on" makes it the default. The task,
   event, journal and contact forms let you pick the collection.
 - **Settings**, one page per kind in a left column: Sync (pair or unpair, a full
-  sync, the sync state), Appearance (theme: system, light, dark; folded menu),
-  Collections, and Configuration: every setting of `config.toml` as a form
+  sync, the sync state), Appearance (theme: system, light, dark; folded menu;
+  keeping the quick list open; keeping quick viewers open; where Ctrl+K opens items),
+  Collections, Logs (the app's log, newest first: sync runs that changed
+  something or failed, errors; a level filter, Copy for a bug report, and Open
+  the log file; decision 0067), and Configuration: every setting of `config.toml` as a form
   (date format with a preview, week start, time zone, the editors, attachment
   downloads, the server URL for `life login`, running code blocks and their
   languages). A field saves when you leave it and applies at once; only that
@@ -1895,13 +1941,9 @@ While the app is closed, a background job syncs about every 15 minutes when
 there is a network; Android decides the exact moment and may wait longer to
 save battery. On phones that limit background work hard (Xiaomi, for
 example), setting Life's battery use to "No restrictions" in its app info lets
-the job run more regularly. The last runs are logged in
-`files/state/background.log` in the app's storage:
-
-```sh
-adb shell run-as org.lifesuite.android cat files/state/background.log   # debug builds
-# 2026-12-07T17:04:18Z idle, headless: pulled 1, pushed 0, merged 0, conflicts 0, pending 0 (242ms)
-```
+the job run more regularly. Its runs that changed something or failed are
+in the app's log, Settings → Logs (`files/state/app.log` in the app's storage),
+marked `why="background, headless"` when the app was closed.
 Times and dates follow the phone's time zone, also after travelling, unless
 `timezone` is set in its `config.toml`.
 
@@ -1927,9 +1969,11 @@ The app uses a touch layout on Android (a tablet gets the same one):
   *Preview* shows the rendered text instead of the editor; its
   checklist boxes tick in the text, as on the desktop.
 - **Calendar**: Day, Agenda (the next two weeks, day by day) and Month (dots
-  for the days with events; tap a day to open it).
+  for the days with events; tap a day to open it). The Day view shows the
+  hours of `app.calendar.hours` when set; "24h" shows the whole day.
 - **Tasks**: one list of the tasks in the lists chosen in Settings → Tasks
-  (every list by default; no board on the phone). Swipe a task to the right
+  (every list by default; no board on the phone); with several lists, each
+  task shows its list's colour and name. Swipe a task to the right
   to complete it (or to reopen a completed one); the checkbox works as well.
   The field at the top adds a task with + (or the keyboard's send key).
 - **Contacts**: tap a phone number to open the dialer, an e-mail address to

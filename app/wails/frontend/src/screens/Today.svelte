@@ -10,6 +10,7 @@
     type Pending,
     type Task,
   } from '../lib/api'
+  import ShoppingList from '../components/ShoppingList.svelte'
   import { addDays, isoDate, timeOf } from '../lib/dates'
   import { href, itemHref } from '../lib/route'
   import { app, attempt, draftHref, go, openDraft, withCollection } from '../lib/state.svelte'
@@ -33,7 +34,7 @@
     CalendarService.Agenda(d, isoDate(addDays(today, 1)), []).then((v) => (agenda = v ?? []))
     TaskService.List({ show: 'today', project: '', lists: [], category: '' }).then((v) => (tasks = v ?? []))
     JournalService.ForDate(d).then((v) => (journal = v))
-    ItemService.List({ type: '', tags: [], status: '', category: '', notebook: '', archived: '', pinned: true, sort: '', limit: 20 }).then(
+    ItemService.List({ type: '', tags: [], status: '', category: '', notebook: '', archived: '', pinned: true, pinned_first: false, sort: '', limit: 20 }).then(
       (v) => (pinned = v ?? []),
     )
     ItemService.Drafts().then((v) => (drafts = v ?? []))
@@ -114,6 +115,8 @@
         {/each}
       </ul>
     </section>
+
+    <ShoppingList />
 
     <section>
       <h2>Journal</h2>

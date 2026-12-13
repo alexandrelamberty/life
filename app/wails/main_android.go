@@ -8,6 +8,7 @@ package main
 import (
 	"context"
 	"log"
+	"log/slog"
 	"os/exec"
 	"strings"
 	gosync "sync"
@@ -69,6 +70,7 @@ func process(root string) (*services.App, error) {
 		svc.Close()
 		return nil, err
 	}
+	slog.SetDefault(svc.Logger()) // app.log (decision 0067)
 	procSvc = svc
 	return svc, nil
 }

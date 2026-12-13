@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"life/core/client"
+	"life/core/config"
 	"life/core/search"
 	"life/core/store"
 )
@@ -92,6 +93,11 @@ type Settings struct {
 	Prefs      Prefs  `json:"prefs"`
 	// RunEnabled: [app.run] enabled in config.toml (decision 0039).
 	RunEnabled bool `json:"run_enabled"`
+	// DayFrom and DayTo are the part of the day the calendar's day and week
+	// views show, in minutes from midnight (app.calendar.hours, decision
+	// 0064); 0 and 1440 when the whole day.
+	DayFrom int `json:"day_from"`
+	DayTo   int `json:"day_to"`
 	// Platform: what works on this device (decision 0034).
 	Platform Platform `json:"platform"`
 	// Config: config.toml's keys, for the form that changes them (decision 0040).
@@ -107,6 +113,14 @@ type Prefs struct {
 	// KeepQuickList keeps the desktop's quick list open when it opens an
 	// item in the quick viewer; by default it closes (decision 0047).
 	KeepQuickList bool `json:"keep_quick_list,omitempty"`
+	// KeepViewers keeps quick viewers open: each item opens in a viewer of
+	// its own instead of replacing the one shown (the viewer's pin,
+	// decision 0068).
+	KeepViewers bool `json:"keep_viewers,omitempty"`
+	// PaletteOpen is where Ctrl+K in the main window opens an item: "here"
+	// (the default, also written "") or "viewer", the quick viewer; Shift
+	// opens it the other way (decision 0062).
+	PaletteOpen string `json:"palette_open,omitempty"`
 }
 
 // Get returns the settings.
@@ -117,6 +131,10 @@ func (s *SettingsService) Get() (*Settings, error) {
 	out := &Settings{ServerURL: cfg.Config.ServerURL, Editor: cfg.AppEditor, Timezone: s.a.c.Dav.ZoneName(),
 		WeekStart: cfg.Config.WeekStart, DateFormat: cfg.Config.DateFormat, ConfigFile: cfg.File, Database: cfg.DBPath,
 		Platform: s.a.opts.Platform, RunEnabled: cfg.Config.App.Run.Enabled}
+	out.DayFrom, out.DayTo, _ = config.ParseHours(cfg.Config.App.Calendar.Hours) // checked when loaded
+	if out.DayTo == 0 {
+		out.DayFrom, out.DayTo = 0, 24*60
+	}
 	getenv := s.a.opts.Config.Getenv
 	if getenv == nil {
 		getenv = os.Getenv
@@ -162,6 +180,7 @@ func (s *SettingsService) prefs() (Prefs, error) {
 	if p.Theme == "" {
 		p.Theme = "system"
 	}
+	p.PaletteOpen = paletteOpen(p.PaletteOpen)
 	return p, nil
 }
 
@@ -177,11 +196,22 @@ func (s *SettingsService) SetPrefs(p Prefs) error {
 	return s.savePrefs(p)
 }
 
+// paletteOpen keeps a known palette_open value; anything else is the default.
+func paletteOpen(v string) string {
+	if v == "viewer" {
+		return v
+	}
+	return "here"
+}
+
 func (s *SettingsService) savePrefs(p Prefs) error {
 	switch p.Theme {
 	case "system", "light", "dark":
 	default:
 		p.Theme = "system"
+	}
+	if p.PaletteOpen = paletteOpen(p.PaletteOpen); p.PaletteOpen == "here" {
+		p.PaletteOpen = "" // the default is not written
 	}
 	b, err := json.MarshalIndent(p, "", "  ")
 	if err != nil {

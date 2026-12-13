@@ -227,6 +227,11 @@ export interface ConfigView {
     "run_timeout": string;
 
     /**
+     * CalendarHours is app.calendar.hours as written ("" = the whole day).
+     */
+    "calendar_hours": string;
+
+    /**
      * Languages are the [app.run.languages] the file sets; an empty list
      * turns a language off. DefaultLanguages run without a setting.
      */
@@ -400,10 +405,38 @@ export interface Field {
     "name": string;
 
     /**
-     * text | date | int
+     * text | date | int | list
      */
     "kind": string;
     "value": string;
+
+    /**
+     * Values are a list field's values (decision 0065); Value holds them
+     * separated by spaces, as Set takes them.
+     */
+    "values"?: string[] | null;
+}
+
+/**
+ * FileView is one attachment shown on its own, in the window an attachment
+ * pops out into (decision 0063).
+ */
+export interface FileView {
+    "id": string;
+    "filename": string;
+    "mime": string;
+
+    /**
+     * Viewer is the kind of viewer that shows it (core/render's Kinds), or
+     * "file" when the app has none: then only its default program shows it.
+     */
+    "viewer": string;
+
+    /**
+     * HTML is the file's shortcode rendered as in a body: the viewer's
+     * placeholder, which the page mounts the viewer into.
+     */
+    "html": string;
 }
 
 /**
@@ -492,7 +525,12 @@ export interface ItemFilter {
     "pinned": boolean;
 
     /**
-     * updated (default), created, title
+     * PinnedFirst lists pinned items before the others (decision 0061).
+     */
+    "pinned_first": boolean;
+
+    /**
+     * store.ItemSorts: updated (default), updated-asc, created, created-asc, title, title-desc
      */
     "sort": string;
     "limit": number;
@@ -603,6 +641,27 @@ export interface LinkedObject {
 }
 
 /**
+ * LogEntry is a line of the log for Settings → Logs.
+ */
+export interface LogEntry {
+    /**
+     * RFC 3339 with milliseconds
+     */
+    "time": string;
+
+    /**
+     * DEBUG, INFO, WARN, ERROR
+     */
+    "level": string;
+    "message": string;
+
+    /**
+     * the key=value part, as written
+     */
+    "attrs": string;
+}
+
+/**
  * NewItem is a quick-capture request.
  */
 export interface NewItem {
@@ -707,6 +766,20 @@ export interface Prefs {
      * item in the quick viewer; by default it closes (decision 0047).
      */
     "keep_quick_list"?: boolean;
+
+    /**
+     * KeepViewers keeps quick viewers open: each item opens in a viewer of
+     * its own instead of replacing the one shown (the viewer's pin,
+     * decision 0068).
+     */
+    "keep_viewers"?: boolean;
+
+    /**
+     * PaletteOpen is where Ctrl+K in the main window opens an item: "here"
+     * (the default, also written "") or "viewer", the quick viewer; Shift
+     * opens it the other way (decision 0062).
+     */
+    "palette_open"?: string;
 }
 
 /**
@@ -806,6 +879,14 @@ export interface Settings {
      * RunEnabled: [app.run] enabled in config.toml (decision 0039).
      */
     "run_enabled": boolean;
+
+    /**
+     * DayFrom and DayTo are the part of the day the calendar's day and week
+     * views show, in minutes from midnight (app.calendar.hours, decision
+     * 0064); 0 and 1440 when the whole day.
+     */
+    "day_from": number;
+    "day_to": number;
 
     /**
      * Platform: what works on this device (decision 0034).

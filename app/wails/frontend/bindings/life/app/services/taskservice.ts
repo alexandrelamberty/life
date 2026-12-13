@@ -55,7 +55,9 @@ export function Get(id: string): $CancellablePromise<$models.TaskDetail | null> 
 }
 
 /**
- * List lists tasks by deadline, then priority, then summary.
+ * List lists tasks by deadline, then priority, then summary. Without
+ * lists it lists every task list's tasks but the shopping lists' (decision
+ * 0066): Today's tasks and the phone's list are not for groceries.
  */
 export function List(f: $models.TaskFilter): $CancellablePromise<$models.Task[] | null> {
     return $Call.ByID(1975693808, f);
@@ -74,6 +76,15 @@ export function Lists(): $CancellablePromise<$models.Collection[] | null> {
  */
 export function Move(id: string, slug: string): $CancellablePromise<$models.TaskDetail | null> {
     return $Call.ByID(3731789909, id, slug);
+}
+
+/**
+ * NewShoppingList creates a task list called name and adds it to this
+ * device's shopping lists, last. It syncs like any calendar, so another
+ * device may show it as a shopping list too, or as a list of tasks.
+ */
+export function NewShoppingList(name: string): $CancellablePromise<$models.Collection[] | null> {
+    return $Call.ByID(1845060222, name);
 }
 
 /**
@@ -96,4 +107,20 @@ export function Save($in: $models.TaskInput): $CancellablePromise<$models.TaskDe
  */
 export function SetColumns(ids: string[] | null): $CancellablePromise<$models.TaskColumns | null> {
     return $Call.ByID(1381566995, ids);
+}
+
+/**
+ * SetShoppingLists chooses this device's shopping lists, in order, by
+ * collection ID; none clears them.
+ */
+export function SetShoppingLists(ids: string[] | null): $CancellablePromise<$models.Collection[] | null> {
+    return $Call.ByID(1092725093, ids);
+}
+
+/**
+ * ShoppingLists are the task lists this device shows on Today as shopping
+ * lists, in order (decision 0066); none when it has chosen none.
+ */
+export function ShoppingLists(): $CancellablePromise<$models.Collection[] | null> {
+    return $Call.ByID(912935781);
 }

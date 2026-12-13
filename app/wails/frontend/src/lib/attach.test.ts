@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { humanSize, MAX_ATTACHMENT, placeRefs, toBase64, tooLarge } from './attach'
+import { canPopOut, humanSize, MAX_ATTACHMENT, placeRefs, toBase64, tooLarge } from './attach'
 
 describe('placeRefs', () => {
   const r = '![a.png](attachment:01A)'
@@ -45,4 +45,20 @@ describe('tooLarge', () => {
     ]
     expect(tooLarge(files)).toEqual(['big'])
   })
+})
+
+describe('canPopOut', () => {
+  const base = { mobile: false, route: 'items', mime: 'application/pdf', name: 'plan.pdf' }
+  const cases: [string, Partial<typeof base>, boolean][] = [
+    ['a PDF on the desktop', {}, true],
+    ['an image', { mime: 'image/png', name: 'a.png' }, true],
+    ['a sheet by its extension', { mime: 'application/octet-stream', name: 'budget.xls' }, true],
+    ['a text file', { mime: 'text/plain', name: 'notes.txt' }, true],
+    ['not on the phone', { mobile: true }, false],
+    ['not in the popped-out window', { route: 'quick-file' }, false],
+    ['in the quick viewer', { route: 'quick-view' }, true],
+    ['not an archive', { mime: 'application/zip', name: 'b.zip' }, false],
+    ['not a file the app cannot show', { mime: 'application/octet-stream', name: 'disk.img' }, false],
+  ]
+  for (const [name, over, want] of cases) it(name, () => expect(canPopOut({ ...base, ...over })).toBe(want))
 })

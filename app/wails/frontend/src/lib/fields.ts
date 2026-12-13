@@ -35,3 +35,24 @@ export function tagList(text: string): string[] {
     .map((t) => t.replace(/^#/, '').trim())
     .filter(Boolean)
 }
+
+/**
+ * shortURL is a URL as a list field shows it (decision 0065): host and path,
+ * without the scheme, "www." or a trailing slash; the whole text if it is
+ * not a URL.
+ */
+export function shortURL(u: string): string {
+  try {
+    const x = new URL(u)
+    const path = (x.pathname + x.search + x.hash).replace(/\/$/, '')
+    return x.host.replace(/^www\./, '') + path
+  } catch {
+    return u
+  }
+}
+
+/** Labels of the list fields, which the properties column edits one URL at a time. */
+export const listLabels: Record<string, { add: string; placeholder: string }> = {
+  sources: { add: 'Add a source code URL', placeholder: 'https://git.example.org/me/project' },
+  websites: { add: 'Add a website', placeholder: 'https://example.org' },
+}

@@ -210,6 +210,13 @@ func TestApply(t *testing.T) {
 				reflect.DeepEqual(it.Extra["list"], []any{"a", "b"}) && it.Extra["word"] == "hello"
 		}, false},
 		{[]string{"keep="}, func(it *model.Item, _ SetResult) bool { _, ok := it.Extra["keep"]; return !ok }, false},
+		{[]string{"sources=https://a.org https://b.org", "sources+=https://c.org, https://a.org", "sources-=https://b.org"},
+			func(it *model.Item, _ SetResult) bool {
+				return reflect.DeepEqual(it.Meta.(*model.ProjectMeta).Sources, []string{"https://a.org", "https://c.org"})
+			}, false},
+		{[]string{"websites+=https://w.org", "websites="}, func(it *model.Item, _ SetResult) bool {
+			return it.Meta.(*model.ProjectMeta).Websites == nil
+		}, false},
 		{[]string{"type=note"}, nil, true},
 		{[]string{"id=x"}, nil, true},
 		{[]string{"rev=3"}, nil, true},

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { CalendarService, message, type Occurrence } from '../lib/api'
-  import { asView, days, mobileViews, range, slotTime, step, title, views, type View } from '../lib/calendar'
+  import { asView, beyond, clip, days, fullDay, hourHeight, mobileViews, range, slotTime, step, title, views, type View } from '../lib/calendar'
+  import { tick } from 'svelte'
   import { isoDate, parseDate, sameDay, timeOf, weekdayNames, type WeekStart } from '../lib/dates'
   import { allDayOn, layoutDay } from '../lib/layout'
   import { href } from '../lib/route'
@@ -19,7 +20,17 @@
   let occ: Occurrence[] = $state([])
   let error = $state('')
   let scroller: HTMLElement | undefined = $state()
-  const hour = 48 // px
+  let scrollHeight = $state(0)
+
+  // The part of the day the day and week views show (app.calendar.hours,
+  // decision 0064), unless "Whole day" is on for now. The hours shown fit
+  // the window; the whole day scrolls, 48 px an hour.
+  let wholeDay = $state(false)
+  let hours = $derived({ from: app.settings?.day_from ?? fullDay.from, to: app.settings?.day_to ?? fullDay.to })
+  let ranged = $derived(hours.from > fullDay.from || hours.to < fullDay.to)
+  let win = $derived(ranged && !wholeDay && (view === 'day' || view === 'week') ? hours : null)
+  let hour = $derived(win ? hourHeight(scrollHeight, win.from, win.to) : 48) // px
+  const hhmm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`
 
   $effect(() => {
     void app.version
@@ -29,10 +40,13 @@
       .catch((e) => (error = message(e)))
   })
 
-  // Start the day and week views at 07:00, once laid out.
+  // Start the day and week views at 07:00, once laid out; the hours shown
+  // from their start.
   $effect(() => {
     const el = scroller
-    if (el) requestAnimationFrame(() => (el.scrollTop = 7 * hour))
+    const top = win ? 0 : 7 * hour
+    // After the grid took its new height, or the scroll would be cut short.
+    if (el) tick().then(() => requestAnimationFrame(() => (el.scrollTop = top)))
   })
 
   let allDay = $derived(occ.filter((o) => o.all_day))
@@ -72,6 +86,15 @@
     <a class="btn" href={to(view, step(view, day, -1))} aria-label="Previous">‹</a>
     <a class="btn" href={to(view, today)}>Today</a>
     <a class="btn" href={to(view, step(view, day, 1))} aria-label="Next">›</a>
+    {#if ranged && (view === 'day' || view === 'week')}
+      <button
+        class="btn"
+        class:active={wholeDay}
+        aria-pressed={wholeDay}
+        onclick={() => (wholeDay = !wholeDay)}
+        title={wholeDay ? `Show ${hhmm(hours.from)}–${hhmm(hours.to)} only (app.calendar.hours)` : 'Show the whole day'}
+      >{app.mobile ? '24h' : 'Whole day'}</button>
+    {/if}
     <div class="seg">
       {#each offered as vw (vw)}<a class="btn" class:active={vw === view} href={to(vw, day)}>{vw}</a>{/each}
     </div>
@@ -146,22 +169,47 @@
         </div>
       {/each}
     </div>
-    <div class="scroll" bind:this={scroller}>
-      <div class="days grid" style:--n={shown.length} style:height="{24 * hour}px">
+    <div class="scroll" bind:this={scroller} bind:clientHeight={scrollHeight}>
+      <!-- With a range of hours, a window on the day's grid: the rest is cut off. -->
+      <div class="window" class:ranged={!!win} style:height={win ? `${((win.to - win.from) / 60) * hour}px` : null}>
+      <div
+        class="days grid"
+        style:--n={shown.length}
+        style:--hour="{hour}px"
+        style:height="{24 * hour}px"
+        style:margin-top={win ? `-${(win.from / 60) * hour}px` : null}
+      >
         <div class="hours">
           {#each Array.from({ length: 24 }, (_, i) => i) as h (h)}
-            <div style:top="{h * hour}px">{String(h).padStart(2, '0')}:00</div>
+            {#if !win || (h * 60 >= win.from && h * 60 < win.to)}
+              <div style:top="{h * hour}px" class:first={!!win && h * 60 <= win.from}>{String(h).padStart(2, '0')}:00</div>
+            {/if}
           {/each}
         </div>
         {#each shown as d (d.getTime())}
           <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
           <div class="col" class:today={sameDay(d, today)} onclick={(e) => slotClick(e, d)}>
+            {#if win}
+              {@const out = beyond(d, timed, win.from, win.to)}
+              {#if out.before}
+                <button class="beyond before" style:top="{(win.from / 60) * hour}px" onclick={() => (wholeDay = true)} title="Show the whole day">
+                  ▲ {out.before} earlier
+                </button>
+              {/if}
+              {#if out.after}
+                <button class="beyond after" style:top="{(win.to / 60) * hour}px" onclick={() => (wholeDay = true)} title="Show the whole day">
+                  ▼ {out.after} later
+                </button>
+              {/if}
+            {/if}
             {#each layoutDay(d, timed) as p (p.event.id + p.event.start)}
+              {@const box = win ? clip(p.top, p.height, win.from, win.to) : p}
+              {#if box.height > 0}
               <a
                 class="ev timed"
                 style:--c={color(p.event)}
-                style:top="{p.top * 100}%"
-                style:height="{p.height * 100}%"
+                style:top="{box.top * 100}%"
+                style:height="{box.height * 100}%"
                 style:left="{(p.column / p.columns) * 100}%"
                 style:width="{100 / p.columns}%"
                 href={href('event', p.event.id)}
@@ -171,9 +219,11 @@
                 <span>{p.startsBefore ? '…' : timeOf(p.event.start)}–{p.endsAfter ? '…' : timeOf(p.event.end)}</span>
                 {#if p.event.location}<span class="muted">{p.event.location}</span>{/if}
               </a>
+              {/if}
             {/each}
           </div>
         {/each}
+      </div>
       </div>
     </div>
   {/if}
@@ -317,11 +367,43 @@
     color: var(--fg-muted);
     transform: translateY(-0.6em);
   }
+  /* The first hour shown sits at the window's top edge: its label goes below the line. */
+  .hours > div.first {
+    transform: translateY(0.1em);
+  }
+  .window.ranged {
+    overflow: hidden;
+  }
+  /* Events before or after the hours shown (decision 0064): a click shows the whole day. */
+  .beyond {
+    position: absolute;
+    right: 3px;
+    z-index: 2;
+    padding: 0 0.5em;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--panel);
+    color: var(--fg-muted);
+    font-size: 0.72em;
+    line-height: 1.5;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .beyond.before {
+    transform: translateY(2px);
+  }
+  .beyond.after {
+    transform: translateY(calc(-100% - 2px));
+  }
+  .beyond:hover {
+    color: var(--fg);
+    background: var(--bg-hover);
+  }
   .col {
     position: relative;
     border-left: 1px solid var(--border);
     background-image: linear-gradient(var(--border) 1px, transparent 1px);
-    background-size: 100% 48px;
+    background-size: 100% var(--hour, 48px);
     cursor: copy;
   }
   .col.today {

@@ -18,7 +18,9 @@
   import Links from '../components/Links.svelte'
   import Markdown from '../components/Markdown.svelte'
   import Properties from '../components/Properties.svelte'
+  import PanelToggles from '../components/PanelToggles.svelte'
   import Sheet from '../components/Sheet.svelte'
+  import Splitter from '../components/Splitter.svelte'
   import { ItemService, message, type Item } from '../lib/api'
   import { href, itemHref } from '../lib/route'
   import { app, attempt, confirmDialog, go, openDraft } from '../lib/state.svelte'
@@ -30,6 +32,10 @@
   let error = $state('')
   let external = $state(false)
   let details = $state(false)
+  // The column beside the text on the desktop, unless hidden (decision 0060).
+  let detailsShown = $derived(!app.mobile && !app.hiddenPanels.details)
+  let detailsWidth = $derived(app.columnWidths['item.details'])
+  let aside: HTMLElement | undefined = $state()
   let canExternal = $derived(app.settings?.platform?.external_editor ?? true)
 
   $effect(() => {
@@ -103,9 +109,9 @@
 {#if error}
   <div class="screen"><p class="error">{error}</p></div>
 {:else if item}
-  <div class="view">
+  <div class="view" class:nodetails={!detailsShown} style:--details-w={detailsWidth ? `${detailsWidth}px` : null}>
     {#if edit}
-      {#key edit}<Edit id={edit} embedded />{/key}
+      {#key edit}<Edit id={edit} embedded panels={['list', 'details']} />{/key}
     {:else}
     <article class="screen">
       <div class="toolbar">
@@ -141,6 +147,7 @@
           onclick={() => openDraft(ItemService.Edit(id))}
         />
         {#if !app.mobile}<IconButton kind="danger" icon={Trash} label="Delete" onclick={remove} />{/if}
+        <PanelToggles panels={['list', 'details']} />
       </div>
       {#if item.editing}
         <p class="muted">An edit of this item is in progress; its text is kept until it is saved or discarded.</p>
@@ -154,8 +161,10 @@
       {#if html.trim()}<Markdown {html} runItem={item.id} {tick} />{:else}<p class="muted">No text.</p>{/if}
     </article>
     {/if}
-    {#if !app.mobile}
-      <aside>
+    {#if detailsShown}
+      <!-- in the grid, not the column: the column scrolls -->
+      <Splitter column="item.details" label="Resize the details" gridColumn="2" target={aside} />
+      <aside bind:this={aside}>
         <Properties {item} onchange={(it) => (item = it)} />
         <hr />
         <Attachments itemId={item.id} />
@@ -179,11 +188,15 @@
 
 <style>
   .view {
+    position: relative;
     display: grid;
-    grid-template-columns: 1fr 17rem;
+    grid-template-columns: 1fr var(--details-w, 17rem);
     /* One row the height of the pane: the text, the editor and the column scroll inside it. */
     grid-template-rows: minmax(0, 1fr);
     height: 100%;
+  }
+  .view.nodetails {
+    grid-template-columns: 1fr;
   }
   aside {
     border-left: 1px solid var(--border);
@@ -219,7 +232,10 @@
   /* Wide screens (1920×1080): the text takes the full width, the properties pane grows. */
   @media (min-width: 1600px) {
     .view {
-      grid-template-columns: 1fr 22rem;
+      grid-template-columns: 1fr var(--details-w, 22rem);
+    }
+    .view.nodetails {
+      grid-template-columns: 1fr;
     }
     article {
       max-width: none;

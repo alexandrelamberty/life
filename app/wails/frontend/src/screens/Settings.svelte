@@ -5,6 +5,7 @@
   import FileInput from '@lucide/svelte/icons/file-input'
   import Info from '@lucide/svelte/icons/info'
   import Library from '@lucide/svelte/icons/library'
+  import ScrollText from '@lucide/svelte/icons/scroll-text'
   import Palette from '@lucide/svelte/icons/palette'
   import Globe from '@lucide/svelte/icons/globe'
   import SquareCheck from '@lucide/svelte/icons/square-check'
@@ -14,6 +15,7 @@
   import ImportPage from '../components/ImportPage.svelte'
   import WebsitePage from '../components/WebsitePage.svelte'
   import TasksSettings from '../components/TasksSettings.svelte'
+  import LogsPage from '../components/LogsPage.svelte'
   import { SettingsService, SyncService, message } from '../lib/api'
   import { href } from '../lib/route'
   import { app, attempt, confirmDialog } from '../lib/state.svelte'
@@ -33,6 +35,7 @@
       { id: 'import', label: 'Import', icon: FileInput, show: !!app.settings?.platform?.import_folder },
       { id: 'website', label: 'Website', icon: Globe, show: !!app.settings?.platform?.website },
       { id: 'config', label: 'Configuration', icon: FileCog },
+      { id: 'logs', label: 'Logs', icon: ScrollText },
       { id: 'about', label: 'About', icon: Info },
     ].filter((x) => x.show !== false),
   )
@@ -92,6 +95,18 @@
     await attempt(SettingsService.SetPrefs({ ...s.prefs, theme: t }))
     await reload()
     applyTheme(t)
+  }
+
+  async function paletteOpen(v: string) {
+    if (!s) return
+    await attempt(SettingsService.SetPrefs({ ...s.prefs, palette_open: v }))
+    await reload()
+  }
+
+  async function keepViewers(on: boolean) {
+    if (!s) return
+    await attempt(SettingsService.SetPrefs({ ...s.prefs, keep_viewers: on }))
+    await reload()
   }
 
   async function keepQuickList(on: boolean) {
@@ -171,9 +186,23 @@
           <input type="checkbox" checked={s.prefs.keep_quick_list ?? false} onchange={(e) => keepQuickList(e.currentTarget.checked)} />
           Keep the quick list open after opening an item
         </label>
+        <label class="radio" hidden={app.mobile}>
+          <input type="checkbox" checked={s.prefs.keep_viewers ?? false} onchange={(e) => keepViewers(e.currentTarget.checked)} />
+          Keep quick viewers open: each item opens in a viewer of its own (the pin in a viewer)
+        </label>
+        <label class="radio" hidden={app.mobile}>
+          Ctrl+K opens items
+          <select value={s.prefs.palette_open || 'here'} onchange={(e) => paletteOpen(e.currentTarget.value)}>
+            <option value="here">in this window</option>
+            <option value="viewer">in the quick viewer</option>
+          </select>
+          <span class="muted">(Shift+Enter the other way)</span>
+        </label>
       {:else if current === 'tasks'}
         <h2>Tasks</h2>
         <TasksSettings />
+      {:else if current === 'logs'}
+        <LogsPage />
       {:else if current === 'config'}
         <h2>Configuration</h2>
         <ConfigForm {s} />

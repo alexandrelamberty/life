@@ -181,3 +181,37 @@ func sumOf(a *App, id string) (string, error) {
 	}
 	return m.SHA256, nil
 }
+
+func TestFileView(t *testing.T) {
+	a, _ := newApp(t, newEnv(t), nil)
+	it := must[*Item](t)(a.Items.Create(NewItem{Type: "note", Title: "Trip"}))
+	dir := t.TempDir()
+	write := func(name, data string) string {
+		p := filepath.Join(dir, name)
+		os.WriteFile(p, []byte(data), 0o600)
+		return p
+	}
+	cases := []struct {
+		name, data, viewer string
+	}{
+		{"plan.pdf", "%PDF-1.7 plan", "pdf"},
+		{"budget.csv", "a,b\n1,2\n", "sheet"},
+		{"notes.txt", "hello", "text"},
+		{"backup.zip", "PK\x03\x04zip", "file"},
+	}
+	for _, c := range cases {
+		att := must[*Attachment](t)(a.Items.Attach(it.ID, write(c.name, c.data), false))
+		v := must[*FileView](t)(a.Items.FileView(att.ID))
+		if v.ID != att.ID || v.Filename != c.name || v.Viewer != c.viewer {
+			t.Errorf("%s: %+v, want viewer %s", c.name, v, c.viewer)
+		}
+		// The same placeholder a body shows, with the file's link inside.
+		if !strings.Contains(v.HTML, att.ID) || (c.viewer != "file" && (!strings.Contains(v.HTML, `data-kind="`+c.viewer+`"`) ||
+			!strings.Contains(v.HTML, `data-args="height=100%25"`))) {
+			t.Errorf("%s: html %s", c.name, v.HTML)
+		}
+	}
+	if _, err := a.Items.FileView("01ARZ3NDEKTSV4RRFFQ69G5FAV"); err == nil {
+		t.Error("unknown attachment shown")
+	}
+}

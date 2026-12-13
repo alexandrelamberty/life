@@ -9,6 +9,7 @@ import (
 	"os"
 	"regexp"
 	"runtime"
+	"strconv"
 	"strings"
 	"time"
 
@@ -43,8 +44,50 @@ type MCP struct {
 type App struct {
 	// Editor is the external editor of "Edit in $EDITOR". A terminal editor
 	// needs a terminal around it ("foot -e nvim"); "" = the editor setting.
-	Editor string `toml:"editor"`
-	Run    Run    `toml:"run"`
+	Editor   string   `toml:"editor"`
+	Run      Run      `toml:"run"`
+	Calendar Calendar `toml:"calendar"`
+}
+
+// Calendar is the app's calendar (decision 0064).
+type Calendar struct {
+	// Hours is the part of the day the day and week views show, such as
+	// "06:00-22:00" (ParseHours); "" = the whole day.
+	Hours string `toml:"hours"`
+}
+
+var hoursPattern = regexp.MustCompile(`^(\d{1,2})(?::(\d{2}))?\s*-\s*(\d{1,2})(?::(\d{2}))?$`)
+
+// ParseHours reads a range of hours, "06:00-22:00" (or "6-22", "7:30-19"),
+// as minutes from midnight: from is 00:00 to 23:00, to is up to 24:00, and
+// the range is at least an hour. "" is the whole day (0, 1440).
+func ParseHours(s string) (from, to int, err error) {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return 0, 24 * 60, nil
+	}
+	m := hoursPattern.FindStringSubmatch(s)
+	bad := fmt.Errorf("%q: want a range of hours such as 06:00-22:00", s)
+	if m == nil {
+		return 0, 0, bad
+	}
+	minutes := func(h, mm string) (int, bool) {
+		hv, _ := strconv.Atoi(h)
+		mv := 0
+		if mm != "" {
+			mv, _ = strconv.Atoi(mm)
+		}
+		return hv*60 + mv, hv <= 24 && mv < 60
+	}
+	from, ok1 := minutes(m[1], m[2])
+	to, ok2 := minutes(m[3], m[4])
+	if !ok1 || !ok2 || to > 24*60 {
+		return 0, 0, bad
+	}
+	if to-from < 60 {
+		return 0, 0, fmt.Errorf("%q: the end must come at least an hour after the start", s)
+	}
+	return from, to, nil
 }
 
 // Run is the running of code blocks in the desktop app (decision 0039): a
@@ -262,6 +305,9 @@ func (c *Config) Validate() error {
 		if len(cmd) > 0 && strings.TrimSpace(cmd[0]) == "" {
 			return &model.ValidationError{Field: "app.run.languages." + lang, Msg: "the program is empty; use [] to turn the language off"}
 		}
+	}
+	if _, _, err := ParseHours(c.App.Calendar.Hours); err != nil {
+		return &model.ValidationError{Field: "app.calendar.hours", Msg: err.Error()}
 	}
 	if c.Timezone != "" {
 		if _, err := time.LoadLocation(c.Timezone); err != nil || c.Timezone == "Local" {

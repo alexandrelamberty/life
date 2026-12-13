@@ -37,6 +37,8 @@ type ConfigView struct {
 	AppEditor  string            `json:"app_editor"`
 	RunEnabled bool              `json:"run_enabled"`
 	RunTimeout string            `json:"run_timeout"` // "" = the default
+	// CalendarHours is app.calendar.hours as written ("" = the whole day).
+	CalendarHours string `json:"calendar_hours"`
 	// Languages are the [app.run.languages] the file sets; an empty list
 	// turns a language off. DefaultLanguages run without a setting.
 	Languages        map[string][]string `json:"languages"`
@@ -64,6 +66,7 @@ var configKeys = map[string]string{
 	"defaults.notebook": "string", "defaults.calendar": "string", "defaults.task_list": "string",
 	"defaults.journal": "string", "defaults.addressbook": "string",
 	"app.editor": "string", "app.run.enabled": "bool", "app.run.timeout": "string",
+	"app.calendar.hours": "string",
 }
 
 const languagePrefix = "app.run.languages."
@@ -199,7 +202,7 @@ func configView(cfg *config.Loaded, getenv func(string) string) ConfigView {
 	c := cfg.Config
 	v := ConfigView{ServerURL: c.ServerURL, Editor: c.Editor, DateFormat: c.DateFormat, WeekStart: c.WeekStart,
 		Timezone: c.Timezone, SystemZone: dav.LocalZone(""), SyncAuto: c.Sync.Auto, SyncAttachments: c.Sync.Attachments,
-		Defaults: map[string]string{}, AppEditor: c.App.Editor, RunEnabled: c.App.Run.Enabled, RunTimeout: c.App.Run.Timeout,
+		Defaults: map[string]string{}, AppEditor: c.App.Editor, RunEnabled: c.App.Run.Enabled, RunTimeout: c.App.Run.Timeout, CalendarHours: c.App.Calendar.Hours,
 		Languages: map[string][]string{}, DefaultLanguages: maps.Clone(config.DefaultRunLanguages),
 		DefaultTimeout: fmt.Sprintf("%gs", config.DefaultRunTimeout.Seconds()), EnvEditor: firstSet(getenv("VISUAL"), getenv("EDITOR"))}
 	for k, x := range map[string]string{"notebook": cfg.FileDefaults.Notebook, "calendar": cfg.FileDefaults.Calendar,

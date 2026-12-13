@@ -19,9 +19,11 @@
   import Editor from '../components/Editor.svelte'
   import IconButton from '../components/IconButton.svelte'
   import Markdown from '../components/Markdown.svelte'
+  import PanelToggles from '../components/PanelToggles.svelte'
   import PlainEditor from '../components/PlainEditor.svelte'
   import { ItemService, UI, message, type Draft, type SubmitResult } from '../lib/api'
   import { humanSize, MAX_ATTACHMENT, toBase64, tooLarge } from '../lib/attach'
+  import type { Panel } from '../lib/columns'
   import { debounce } from '../lib/debounce'
   import { join, setTitle, split, titleOf } from '../lib/frontmatter'
   import { itemHref, itemTypes, routeFor } from '../lib/route'
@@ -29,7 +31,7 @@
   import { sketchName } from '../lib/sketch'
   import { openSketch, utf8Base64 } from '../lib/sketchpad.svelte'
 
-  let { id, embedded = false }: { id: string; embedded?: boolean } = $props()
+  let { id, embedded = false, panels = [] }: { id: string; embedded?: boolean; panels?: Panel[] } = $props()
 
   let draft: Draft | null = $state(null)
   let loadError = $state('')
@@ -382,6 +384,7 @@
     {/if}
     <IconButton kind="danger" icon={X} label="Discard the changes" onclick={discard} disabled={!draft} />
     <IconButton kind="primary" icon={Save} label="Save (Ctrl+S)" onclick={save} disabled={!draft || saving} />
+    <PanelToggles {panels} />
   </div>
   {#if loadError}
     <p class="error">{loadError}</p>

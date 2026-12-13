@@ -149,7 +149,7 @@ type listCommon struct {
 	Tags     []string `json:"tags,omitempty" jsonschema:"items with every one of these tags; a tag also matches its children (dev matches dev/go)"`
 	Title    string   `json:"title,omitempty" jsonschema:"case-insensitive part of the title"`
 	Archived string   `json:"archived,omitempty" jsonschema:"exclude (default), only or include"`
-	Sort     string   `json:"sort,omitempty" jsonschema:"updated (default, newest first), created (newest first) or title"`
+	Sort     string   `json:"sort,omitempty" jsonschema:"updated (default, newest first), created (newest first), title (A to Z), or updated-asc, created-asc, title-desc for the other way round"`
 	Limit    int      `json:"limit,omitempty" jsonschema:"at most this many items; default 50, at most 200"`
 }
 
@@ -183,12 +183,10 @@ func (l listCommon) filter(ctx context.Context, env *Env, t model.ItemType) (sto
 	default:
 		return f, &model.ValidationError{Field: "archived", Msg: fmt.Sprintf("%q: want exclude, only or include", l.Archived)}
 	}
-	switch l.Sort {
-	case "", "updated", "created", "title":
-		f.Sort = l.Sort
-	default:
-		return f, &model.ValidationError{Field: "sort", Msg: fmt.Sprintf("%q: want updated, created or title", l.Sort)}
+	if err := store.ValidItemSort(l.Sort); err != nil {
+		return f, err
 	}
+	f.Sort = l.Sort
 	if l.Notebook != "" {
 		c, err := env.C.DB.CollectionBySlug(ctx, model.KindNotebook, l.Notebook)
 		if errors.Is(err, store.ErrNotFound) {

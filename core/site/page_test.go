@@ -160,6 +160,27 @@ params:
 ---
 Text
 `},
+		// A project's source code URLs and websites are lists in params (decision 0065).
+		{"project with URLs", &model.Item{ID: idA, Type: model.TypeProject, Title: "Life Suite",
+			Meta: &model.ProjectMeta{Status: model.ProjectActive, Sources: []string{"https://git.example.org/life", "https://github.com/x/life"},
+				Websites: []string{"https://life.example.org"}}, Body: "Text",
+			Created: ts("2026-01-02T03:04:05Z"), Updated: ts("2026-01-02T03:04:05Z")},
+			`---
+title: Life Suite
+date: "2026-01-02T03:04:05Z"
+lastmod: "2026-01-02T03:04:05Z"
+params:
+    life_id: 01JD8K2Q7XG4M9T3V5W8Y0ZB1A
+    life_type: project
+    sources:
+        - https://git.example.org/life
+        - https://github.com/x/life
+    status: active
+    websites:
+        - https://life.example.org
+---
+Text
+`},
 		{"untitled memo", &model.Item{ID: idA, Type: model.TypeMemo, Meta: &model.MemoMeta{}, Body: "# Buy milk\nsoon\n",
 			Created: ts("2026-01-02T03:04:05Z"), Updated: ts("2026-01-02T03:04:05Z")},
 			`---

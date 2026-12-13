@@ -624,6 +624,24 @@ a.life-file.missing {
   color: var(--fg-muted);
   font-size: 0.9em;
 }
+/* Open and Pop out beside an attachment link (decision 0063): small, and
+   faint until the link or they are hovered. */
+.life-file-actions {
+  display: inline-flex;
+  gap: 0.1rem;
+  margin-left: 0.2rem;
+  vertical-align: middle;
+  opacity: 0.55;
+  transition: opacity 0.12s;
+}
+a.life-file:hover + .life-file-actions,
+.life-file-actions:hover,
+.life-file-actions:focus-within {
+  opacity: 1;
+}
+.life-file-actions .icon-btn {
+  padding: 0.15rem;
+}
 
 /* Diagrams (div.life-diagram, decision 0056): the drawing in place of the
    source once drawn; the code button shows the source instead. Graphviz

@@ -207,12 +207,18 @@ func TestPrefs(t *testing.T) {
 	if s := must[*Settings](t)(a.Settings.Get()); s.Prefs.Theme != "dark" {
 		t.Errorf("theme %q", s.Prefs.Theme)
 	}
-	if p := must[Prefs](t)(a.Settings.Prefs()); p.Theme != "dark" || p.KeepQuickList {
+	if p := must[Prefs](t)(a.Settings.Prefs()); p.Theme != "dark" || p.KeepQuickList || p.PaletteOpen != "here" {
 		t.Errorf("Prefs() = %+v", p)
 	}
-	must[struct{}](t)(struct{}{}, a.Settings.SetPrefs(Prefs{Theme: "dark", KeepQuickList: true}))
-	if p := must[Prefs](t)(a.Settings.Prefs()); !p.KeepQuickList {
-		t.Errorf("keep_quick_list not kept: %+v", p)
+	for _, c := range []struct{ in, want string }{{"viewer", "viewer"}, {"here", "here"}, {"", "here"}, {"window", "here"}} {
+		must[struct{}](t)(struct{}{}, a.Settings.SetPrefs(Prefs{Theme: "dark", PaletteOpen: c.in}))
+		if p := must[Prefs](t)(a.Settings.Prefs()); p.PaletteOpen != c.want {
+			t.Errorf("palette_open %q: %q, want %q", c.in, p.PaletteOpen, c.want)
+		}
+	}
+	must[struct{}](t)(struct{}{}, a.Settings.SetPrefs(Prefs{Theme: "dark", KeepQuickList: true, KeepViewers: true}))
+	if p := must[Prefs](t)(a.Settings.Prefs()); !p.KeepQuickList || !p.KeepViewers {
+		t.Errorf("keep_quick_list or keep_viewers not kept: %+v", p)
 	}
 	a.Settings.SetPrefs(Prefs{Theme: "neon"})
 	if s := must[*Settings](t)(a.Settings.Get()); s.Prefs.Theme != "system" {

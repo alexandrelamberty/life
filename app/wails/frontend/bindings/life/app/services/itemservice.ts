@@ -138,6 +138,15 @@ export function Edit(id: string): $CancellablePromise<editflow$0.Draft | null> {
 }
 
 /**
+ * FileView renders an attachment as the shortcode {{< attachment <id> >}}
+ * would in a body, so the viewer is the one the text shows; height=100% lets
+ * the viewer fill the window rather than keep its height in the text.
+ */
+export function FileView(attID: string): $CancellablePromise<$models.FileView | null> {
+    return $Call.ByID(2864277201, attID);
+}
+
+/**
  * Get returns an item.
  */
 export function Get(id: string): $CancellablePromise<$models.Item | null> {

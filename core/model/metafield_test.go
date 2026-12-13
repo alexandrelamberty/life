@@ -2,7 +2,9 @@ package model
 
 import (
 	"encoding/json"
+	"errors"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -12,7 +14,7 @@ func TestMetaFieldNames(t *testing.T) {
 		TypeMemo:    {"due"},
 		TypeNote:    {"source", "category"},
 		TypeIdea:    {"status", "promoted_to"},
-		TypeProject: {"status", "start", "due", "area", "task_list"},
+		TypeProject: {"status", "start", "due", "area", "task_list", "sources", "websites"},
 		TypeArticle: {"url", "author", "site", "published", "read_status", "rating"},
 	}
 	for typ, names := range want {
@@ -129,5 +131,78 @@ func TestCategory(t *testing.T) {
 		if got := CategoryUnder(c.c, c.under); got != c.want {
 			t.Errorf("CategoryUnder(%q, %q) = %v", c.c, c.under, got)
 		}
+	}
+}
+
+func TestMetaFieldList(t *testing.T) {
+	m := &ProjectMeta{Status: ProjectActive}
+	f, ok := MetaFieldByName(m, "sources")
+	if !ok || f.Kind != FieldList || !f.IsZero() || f.Value() != nil || f.String() != "" {
+		t.Fatalf("unset list: %+v %v", f, f.Value())
+	}
+	cases := []struct {
+		name string
+		set  func() error
+		want []string
+	}{
+		{"text: spaces, new lines, trailing commas", func() error {
+			return f.Set("https://a.org/x, https://b.org\n https://a.org/x  ")
+		}, []string{"https://a.org/x", "https://b.org"}},
+		{"empty text clears", func() error { return f.Set("") }, nil},
+		{"[]string", func() error { return f.SetValue([]string{"https://c.org", " ", "https://c.org"}) }, []string{"https://c.org"}},
+		{"[]any from JSON or YAML", func() error { return f.SetValue([]any{"https://d.org", "https://e.org"}) }, []string{"https://d.org", "https://e.org"}},
+		{"one string", func() error { return f.SetValue("https://f.org") }, []string{"https://f.org"}},
+		{"nil clears", func() error { return f.SetValue(nil) }, nil},
+	}
+	for _, c := range cases {
+		if err := c.set(); err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		if got := f.List(); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s: %v, want %v", c.name, got, c.want)
+		}
+	}
+	if err := f.SetValue([]any{"https://a.org", 3}); err == nil {
+		t.Error("a number in a list accepted")
+	}
+	f.SetList([]string{"https://a.org", "https://b.org"})
+	if v, ok := f.Value().([]any); !ok || len(v) != 2 || v[1] != "https://b.org" || f.String() != "https://a.org https://b.org" {
+		t.Errorf("value %v, string %q", f.Value(), f.String())
+	}
+	area, _ := MetaFieldByName(m, "area")
+	if err := area.SetValue([]any{"x"}); err == nil {
+		t.Error("a list set on a text field")
+	}
+}
+
+func TestProjectURLs(t *testing.T) {
+	cases := []struct {
+		name     string
+		m        ProjectMeta
+		badField string
+	}{
+		{"none", ProjectMeta{Status: ProjectActive}, ""},
+		{"good", ProjectMeta{Status: ProjectActive, Sources: []string{"https://git.example.org/me/life", "http://lan.box:3000/r"},
+			Websites: []string{"https://life.example.org"}}, ""},
+		{"no scheme", ProjectMeta{Status: ProjectActive, Sources: []string{"git.example.org/me/life"}}, "sources"},
+		{"ssh is not a web URL", ProjectMeta{Status: ProjectActive, Sources: []string{"ssh://git@example.org/r"}}, "sources"},
+		{"website", ProjectMeta{Status: ProjectActive, Websites: []string{"mailto:me@example.org"}}, "websites"},
+		{"too many", ProjectMeta{Status: ProjectActive, Websites: slices.Repeat([]string{"https://a.org"}, MaxURLs+1)}, "websites"},
+	}
+	for _, c := range cases {
+		err := c.m.Validate()
+		var ve *ValidationError
+		if c.badField == "" && err != nil || c.badField != "" && (!errors.As(err, &ve) || ve.Field != c.badField) {
+			t.Errorf("%s: %v, want error on %q", c.name, err, c.badField)
+		}
+	}
+	// Meta JSON: omitted when empty, so older readers see nothing new.
+	b, _ := json.Marshal(&ProjectMeta{Status: ProjectActive})
+	if strings.Contains(string(b), "sources") {
+		t.Errorf("empty lists written: %s", b)
+	}
+	m, err := DecodeMeta(TypeProject, []byte(`{"status":"active","sources":["https://a.org"],"websites":["https://b.org"]}`))
+	if err != nil || len(m.(*ProjectMeta).Sources) != 1 || m.(*ProjectMeta).Websites[0] != "https://b.org" {
+		t.Errorf("decode: %+v %v", m, err)
 	}
 }

@@ -24,11 +24,9 @@ static jstring lifeNewString(JNIEnv* env, const char* c) {
 import "C"
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
-	"os"
 	"path/filepath"
 	"time"
 	"unsafe"
@@ -59,12 +57,18 @@ func Java_com_wails_app_SyncWorker_nativeBackgroundSync(env *C.JNIEnv, _ C.jclas
 // the secure storage's entries, {"life-token:<url>": "<token>", …}.
 func backgroundSync(root, entriesJSON string) (line string) {
 	start := time.Now()
+	ran := false // a sync that ran wrote its own line to app.log
 	defer func() {
 		if r := recover(); r != nil {
-			line = fmt.Sprintf("panic: %v", r)
+			line, ran = fmt.Sprintf("panic: %v", r), false
+		}
+		if !ran {
+			// Failed before the sync: the log of the app (decision 0067).
+			log, closer := services.LogTo(filepath.Join(root, "state"))
+			log.Error("background sync", "error", line)
+			closer.Close()
 		}
 		line = fmt.Sprintf("%s %s (%v)", start.UTC().Format(time.RFC3339), line, time.Since(start).Round(time.Millisecond))
-		appendLog(root, line)
 	}()
 	var entries map[string]string
 	if err := json.Unmarshal([]byte(entriesJSON), &entries); err != nil {
@@ -95,28 +99,11 @@ func backgroundSync(root, entriesJSON string) (line string) {
 		defer svc.Close()
 		how = "headless"
 	}
-	res := svc.SyncInBackground(ctx, auth)
+	res := svc.SyncInBackground(ctx, auth, "background, "+how)
+	ran = true
 	if res.Error != "" {
 		return fmt.Sprintf("%s, %s: %s", res.State, how, res.Error)
 	}
 	return fmt.Sprintf("%s, %s: pulled %d, pushed %d, merged %d, conflicts %d, pending %d",
 		res.State, how, res.Pulled, res.Pushed, res.Merged, res.Conflicts+res.ConflictCopies, res.Pending)
-}
-
-// appendLog keeps the last background runs in state/background.log, for
-// checking the job on a phone (adb shell run-as … cat).
-func appendLog(root, line string) {
-	path := filepath.Join(root, "state", "background.log")
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return
-	}
-	b, _ := os.ReadFile(path)
-	if len(b) > 32<<10 { // keep the newest half
-		b = b[len(b)/2:]
-		if i := bytes.IndexByte(b, '\n'); i >= 0 {
-			b = b[i+1:]
-		}
-	}
-	b = append(b, line+"\n"...)
-	os.WriteFile(path, b, 0o600)
 }

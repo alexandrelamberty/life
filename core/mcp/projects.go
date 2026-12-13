@@ -12,7 +12,7 @@ import (
 // (tasks_list with project).
 
 var projectKind = itemKind{Type: model.TypeProject, One: "project", Many: "projects",
-	Fields: "status (planned, active, paused, done or cancelled; new projects are planned), start and due (YYYY-MM-DD), area, task_list (slug of the calendar its tasks go in)"}
+	Fields: "status (planned, active, paused, done or cancelled; new projects are planned), start and due (YYYY-MM-DD), area, task_list (slug of the calendar its tasks go in), sources (where its source code is) and websites, each one or more http(s) URLs separated by spaces; setting one replaces its list"}
 
 type projectsListInput struct {
 	listCommon
@@ -30,7 +30,7 @@ func projectStatus(s string) error {
 func init() {
 	register(Toolset{
 		Name:        "projects",
-		Description: "Projects: work with a status, start and due dates, an area and a task list; ideas become projects.",
+		Description: "Projects: work with a status, start and due dates, an area, a task list, source code URLs and websites; ideas become projects.",
 		Tools: []Tool{
 			listTool(projectKind, "Filter by notebook, tags, title, status or archive state.",
 				func(in projectsListInput, f *store.ItemFilter) error {

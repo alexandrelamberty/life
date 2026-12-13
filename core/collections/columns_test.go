@@ -107,3 +107,57 @@ func TestSetTaskColumnsRefuses(t *testing.T) {
 		t.Error("choice not cleared")
 	}
 }
+
+func TestShoppingLists(t *testing.T) {
+	s := newService(t)
+	work := create(t, s, model.KindCalendar, "work", all...)
+	food := create(t, s, model.KindCalendar, "groceries", all...)
+	diy := create(t, s, model.KindCalendar, "diy", all...)
+	trips := create(t, s, model.KindCalendar, "trips", events...)
+
+	if got := shopping(t, s); len(got) != 0 {
+		t.Fatalf("none chosen: %v", slugs(got))
+	}
+	if err := s.SetShoppingLists(ctx, []string{food.ID, diy.ID}); err != nil {
+		t.Fatal(err)
+	}
+	if got := shopping(t, s); !slices.Equal(slugs(got), []string{"groceries", "diy"}) {
+		t.Errorf("shopping lists %v", slugs(got))
+	}
+	// The board's default leaves the shopping lists out; a choice does not.
+	if got, chosen, _ := s.TaskColumns(ctx); chosen || !slices.Equal(slugs(got), []string{"work"}) {
+		t.Errorf("default columns %v, %v", slugs(got), chosen)
+	}
+	if err := s.SetTaskColumns(ctx, []string{food.ID, work.ID}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _, _ := s.TaskColumns(ctx); !slices.Equal(slugs(got), []string{"groceries", "work"}) {
+		t.Errorf("chosen columns %v", slugs(got))
+	}
+	// Deleted lists are skipped; the rules are the columns'.
+	if err := s.Delete(ctx, diy.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got := shopping(t, s); !slices.Equal(slugs(got), []string{"groceries"}) {
+		t.Errorf("after delete %v", slugs(got))
+	}
+	var ve *model.ValidationError
+	if err := s.SetShoppingLists(ctx, []string{trips.ID}); !errors.As(err, &ve) {
+		t.Errorf("an events calendar: %v", err)
+	}
+	if err := s.SetShoppingLists(ctx, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := shopping(t, s); len(got) != 0 {
+		t.Errorf("not cleared: %v", slugs(got))
+	}
+}
+
+func shopping(t *testing.T, s *Service) []*model.Collection {
+	t.Helper()
+	cs, err := s.ShoppingLists(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return cs
+}

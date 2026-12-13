@@ -151,14 +151,15 @@ func (e *env) reportItem(ctx context.Context, a *app, verb string, it *model.Ite
 }
 
 type listOpts struct {
-	tags       []string
-	status     string
-	archived   bool
-	all        bool
-	sort       string
-	limit      int
-	collection string
-	category   string
+	tags        []string
+	status      string
+	archived    bool
+	all         bool
+	sort        string
+	limit       int
+	collection  string
+	category    string
+	pinnedFirst bool
 }
 
 func (e *env) listCmd(t model.ItemType) *cobra.Command {
@@ -177,7 +178,8 @@ func (e *env) listCmd(t model.ItemType) *cobra.Command {
 	f.StringVar(&o.status, "status", "", "only this status (ideas, projects) or read status (articles)")
 	f.BoolVar(&o.archived, "archived", false, "list archived items instead of active ones")
 	f.BoolVar(&o.all, "all", false, "list active and archived items")
-	f.StringVar(&o.sort, "sort", "updated", "updated, created or title")
+	f.StringVar(&o.sort, "sort", "updated", "updated or created (newest first), title (A to Z); updated-asc, created-asc or title-desc the other way round")
+	f.BoolVar(&o.pinnedFirst, "pinned-first", false, "list pinned items before the others")
 	f.IntVar(&o.limit, "limit", 0, "show at most n items")
 	f.StringVar(&o.collection, "collection", "", "only items in this notebook")
 	if t == model.TypeNote {
@@ -186,7 +188,7 @@ func (e *env) listCmd(t model.ItemType) *cobra.Command {
 	}
 	e.completeTags(cmd)
 	e.completeNotebooks(cmd, "collection")
-	cmd.RegisterFlagCompletionFunc("sort", cobra.FixedCompletions([]string{"updated", "created", "title"}, cobra.ShellCompDirectiveNoFileComp))
+	cmd.RegisterFlagCompletionFunc("sort", cobra.FixedCompletions(store.ItemSorts, cobra.ShellCompDirectiveNoFileComp))
 	return cmd
 }
 
@@ -195,7 +197,7 @@ func (e *env) listItems(ctx context.Context, t model.ItemType, o listOpts) error
 	if err != nil {
 		return err
 	}
-	f := store.ItemFilter{Type: t, Status: o.status, Sort: o.sort, Limit: o.limit, Category: o.category}
+	f := store.ItemFilter{Type: t, Status: o.status, Sort: o.sort, PinnedFirst: o.pinnedFirst, Limit: o.limit, Category: o.category}
 	for _, tag := range o.tags {
 		f.Tags = append(f.Tags, model.NormalizeTag(tag))
 	}

@@ -74,3 +74,54 @@ func TestTaskColumns(t *testing.T) {
 		t.Errorf("cleared %+v", c)
 	}
 }
+
+// Shopping lists (decision 0066): task lists shown on Today, left out of
+// the lists of every task.
+func TestShoppingLists(t *testing.T) {
+	a, rec := newApp(t, newEnv(t), nil)
+	work := must[*CollectionInfo](t)(a.Collections.Create(CollectionInput{Kind: "calendar", Name: "Work", Holds: []string{"task"}}))
+	must[*TaskDetail](t)(a.Tasks.Save(TaskInput{List: work.Slug, Summary: "Report"}))
+	if got := must[[]Collection](t)(a.Tasks.ShoppingLists()); len(got) != 0 {
+		t.Fatalf("none yet: %v", taskLists(got))
+	}
+
+	rec.reset()
+	lists := must[[]Collection](t)(a.Tasks.NewShoppingList("Groceries"))
+	if !slices.Equal(taskLists(lists), []string{"groceries"}) || rec.count(EventDataChanged) == 0 {
+		t.Fatalf("new: %v, events %v", taskLists(lists), rec.names())
+	}
+	lists = must[[]Collection](t)(a.Tasks.NewShoppingList("DIY store"))
+	if len(lists) != 2 || lists[1].Name != "DIY store" {
+		t.Fatalf("second: %+v", lists)
+	}
+	milk := must[*TaskDetail](t)(a.Tasks.Save(TaskInput{List: "groceries", Summary: "Milk"}))
+	must[*TaskDetail](t)(a.Tasks.Save(TaskInput{List: "groceries", Summary: "Bread"}))
+
+	// Every task: the shopping lists' are left out; a list asked for by name is not.
+	if got := must[[]Task](t)(a.Tasks.List(TaskFilter{})); len(got) != 1 || got[0].Summary != "Report" {
+		t.Errorf("every task: %+v", got)
+	}
+	if got := must[[]Task](t)(a.Tasks.List(TaskFilter{Lists: []string{"groceries"}})); len(got) != 2 {
+		t.Errorf("groceries: %+v", got)
+	}
+	// Ticked off: no longer open.
+	must[bool](t)(a.Tasks.Complete(milk.ID))
+	if got := must[[]Task](t)(a.Tasks.List(TaskFilter{Lists: []string{"groceries"}})); len(got) != 1 || got[0].Summary != "Bread" {
+		t.Errorf("after milk: %+v", got)
+	}
+	// The board's default columns leave them out.
+	if c := must[*TaskColumns](t)(a.Tasks.Columns()); !slices.Equal(taskLists(c.Columns), []string{"work"}) {
+		t.Errorf("columns %v", taskLists(c.Columns))
+	}
+	// Every list a shopping list: no task is listed, rather than all of them.
+	must[[]Collection](t)(a.Tasks.SetShoppingLists([]string{lists[0].ID, lists[1].ID, work.ID}))
+	if got := must[[]Task](t)(a.Tasks.List(TaskFilter{})); len(got) != 0 {
+		t.Errorf("all shopping: %+v", got)
+	}
+	if _, err := a.Tasks.NewShoppingList("  "); err == nil {
+		t.Error("a shopping list without a name")
+	}
+	if got := must[[]Collection](t)(a.Tasks.SetShoppingLists(nil)); len(got) != 0 {
+		t.Errorf("cleared: %v", taskLists(got))
+	}
+}

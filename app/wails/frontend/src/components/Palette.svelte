@@ -8,7 +8,7 @@
   import { ItemService, SearchService, UI, message, type SearchResult } from '../lib/api'
   import { offered, type Command, type Ctx } from '../lib/commands'
   import { debounce } from '../lib/debounce'
-  import { parseQuery, rank, used } from '../lib/palette'
+  import { parseQuery, rank, target, used } from '../lib/palette'
   import { onShown } from '../lib/quicklist'
   import { itemTypes, routeFor } from '../lib/route'
   import { Cancelled, app, draftHref, go, openDraft } from '../lib/state.svelte'
@@ -117,8 +117,11 @@
     if (quick) onclose()
   }
 
-  /** openResult opens a search result; in the palette window an item opens in the quick viewer (inLife: in Life). */
-  async function openResult(r: SearchResult, inLife: boolean) {
+  /** Where Ctrl+K in the main window opens an item; Shift the other way (decision 0062). */
+  let prefer = $derived(app.settings?.prefs?.palette_open ?? 'here')
+
+  /** openResult opens a search result where target says, given the keys held (Ctrl, Shift). */
+  async function openResult(r: SearchResult, mods: { ctrl: boolean; shift: boolean }) {
     if (!quick) onclose()
     try {
       const lo = await ItemService.Locate(r.ref)
@@ -127,9 +130,11 @@
         app.notify(`Cannot open ${r.ref}`, true)
         return
       }
-      if (!quick) go(to)
-      else if (!inLife && (itemTypes as readonly string[]).includes(lo.kind)) await UI.OpenViewer(lo.id)
-      else await UI.OpenMain(to)
+      const item = (itemTypes as readonly string[]).includes(lo.kind)
+      const where = target({ quick, desktop: !app.mobile, item, prefer, ...mods })
+      if (where === 'viewer') await UI.OpenViewer(lo.id)
+      else if (where === 'main') await UI.OpenMain(to)
+      else go(to)
     } catch (e) {
       app.notify(message(e), true)
       if (quick) error = message(e)
@@ -138,9 +143,9 @@
     if (quick) onclose()
   }
 
-  function run(row: Row, inLife = false) {
+  function run(row: Row, e: KeyboardEvent | MouseEvent) {
     if (row.kind === 'command') runCommand(row.c)
-    else openResult(row.r, inLife)
+    else openResult(row.r, { ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey })
   }
 
   function move(to: number) {
@@ -156,7 +161,7 @@
     else if (e.key === 'ArrowUp') move(selected - 1)
     else if (e.key === 'PageDown') move(selected + 8)
     else if (e.key === 'PageUp') move(selected - 8)
-    else if (e.key === 'Enter' && rows[selected]) run(rows[selected], e.ctrlKey || e.metaKey)
+    else if (e.key === 'Enter' && rows[selected]) run(rows[selected], e)
     else return
     e.preventDefault()
   }
@@ -184,7 +189,7 @@
 <ul class="list" bind:this={list}>
   {#each rows as row, i (row.kind === 'command' ? 'c:' + row.c.id : 'r:' + row.r.ref)}
     <li class:selected={i === selected} class:first-result={row.kind === 'result' && i > 0 && rows[i - 1].kind === 'command'}>
-      <button class="entry" onclick={(e) => run(row, e.ctrlKey || e.metaKey)} onmouseenter={() => (selected = i)}>
+      <button class="entry" onclick={(e) => run(row, e)} onmouseenter={() => (selected = i)}>
         {#if row.kind === 'command'}
           <span class="chip group">{row.c.group}</span>
           <strong>{row.c.title}</strong>
@@ -199,7 +204,11 @@
 </ul>
 {#if !app.mobile}
   <footer class="muted">
-    ↑↓ select · Enter {quick ? 'opens (items in the viewer) · Ctrl+Enter in Life' : 'opens'} · &gt; commands only · Esc {quick && text ? 'clears' : 'closes'}
+    ↑↓ select · Enter {quick
+      ? 'opens (items in the viewer) · Ctrl+Enter in Life'
+      : prefer === 'viewer'
+        ? 'opens (items in the quick viewer) · Shift+Enter here'
+        : 'opens · Shift+Enter in the quick viewer'} · &gt; commands only · Esc {quick && text ? 'clears' : 'closes'}
   </footer>
 {/if}
 

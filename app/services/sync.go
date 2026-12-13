@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"errors"
+	"log/slog"
 	gosync "sync"
 	"time"
 
@@ -81,7 +82,11 @@ func (s *SyncService) Status() (*SyncStatus, error) {
 // SyncNow syncs at once. full replaces the incremental pull with a snapshot
 // (life sync --full).
 func (s *SyncService) SyncNow(full bool) (*SyncResult, error) {
-	res := s.syncOnce(context.Background(), full, s.a.auth)
+	why := "now"
+	if full {
+		why = "full"
+	}
+	res := s.syncOnce(context.Background(), full, s.a.auth, why)
 	if res.State == StateError || res.State == StateLocked || res.State == StateNotPaired {
 		return res, errors.New(res.Error)
 	}
@@ -125,8 +130,9 @@ func (s *SyncService) localChange() {
 	}
 }
 
-// syncOnce runs one sync cycle with auth and reports it.
-func (s *SyncService) syncOnce(ctx context.Context, full bool, auth client.Auth) *SyncResult {
+// syncOnce runs one sync cycle with auth and reports it, and writes it to
+// the log with why it ran (decision 0067).
+func (s *SyncService) syncOnce(ctx context.Context, full bool, auth client.Auth, why string) *SyncResult {
 	s.run1.Lock()
 	defer s.run1.Unlock()
 	s.mu.Lock()
@@ -135,7 +141,9 @@ func (s *SyncService) syncOnce(ctx context.Context, full bool, auth client.Auth)
 	s.mu.Unlock()
 	s.a.emit.Emit(EventSyncStarted, nil)
 
+	start := s.a.opts.Now()
 	res, outcome := s.attempt(ctx, full, auth)
+	s.logRun(why, res, s.a.opts.Now().Sub(start))
 
 	s.mu.Lock()
 	s.p.done(s.a.opts.Now(), outcome)
@@ -148,6 +156,38 @@ func (s *SyncService) syncOnce(ctx context.Context, full bool, auth client.Auth)
 		}
 	}
 	return res
+}
+
+// logRun writes a sync run to the log: an error as an error; conflicts,
+// rejected changes and a locked database as warnings; a run that changed
+// something as information. A run that changed nothing, and one without a
+// server ("not paired"), are debug lines, which the log leaves out, so a
+// sync every few minutes does not fill it.
+func (s *SyncService) logRun(why string, res *SyncResult, took time.Duration) {
+	level := slog.LevelInfo
+	switch {
+	case res.State == StateError:
+		level = slog.LevelError
+	case res.State == StateLocked || res.Conflicts+res.ConflictCopies+res.Rejected > 0:
+		level = slog.LevelWarn
+	case res.State == StateNotPaired,
+		res.Pulled+res.Pushed+res.Merged == 0 && len(res.Notices) == 0 && res.Resync == "":
+		level = slog.LevelDebug
+	}
+	attrs := []any{"why", why, "state", res.State, "took", took.Round(time.Millisecond).String()}
+	if res.Error != "" {
+		attrs = append(attrs, "error", res.Error)
+	} else {
+		attrs = append(attrs, "pulled", res.Pulled, "pushed", res.Pushed, "merged", res.Merged,
+			"conflicts", res.Conflicts+res.ConflictCopies, "rejected", res.Rejected, "pending", res.Pending)
+	}
+	if res.Resync != "" {
+		attrs = append(attrs, "resync", res.Resync)
+	}
+	for _, n := range res.Notices {
+		attrs = append(attrs, "notice", n)
+	}
+	s.a.log.Log(context.Background(), level, "sync", attrs...)
 }
 
 func (s *SyncService) attempt(ctx context.Context, full bool, auth client.Auth) (*SyncResult, Outcome) {
@@ -216,7 +256,7 @@ func (s *SyncService) run(ctx context.Context, w *client.Watcher) {
 		paused := s.p.paused
 		s.mu.Unlock()
 		if due {
-			s.syncOnce(ctx, false, s.a.auth)
+			s.syncOnce(ctx, false, s.a.auth, "auto")
 			if ctx.Err() != nil {
 				return
 			}

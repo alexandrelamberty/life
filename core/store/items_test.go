@@ -247,6 +247,7 @@ func TestItemsFilter(t *testing.T) {
 	memo := mk(model.TypeMemo, "", 6)
 	memo.Body = "Buy MILK"
 	memo.CollectionID = other.ID
+	idea.Pinned = true
 	put(t, db, goNote, devNote, archived, idea, art, memo)
 
 	ids := func(items []*model.Item) []string {
@@ -274,6 +275,12 @@ func TestItemsFilter(t *testing.T) {
 		{"id prefix lower case", ItemFilter{IDPrefix: strings.ToLower(uniquePrefix(goNote.ID,
 			[]string{goNote.ID, devNote.ID, archived.ID, idea.ID, art.ID, memo.ID}))}, []*model.Item{goNote}},
 		{"sort title, limit", ItemFilter{Sort: "title", Limit: 2}, []*model.Item{memo, goNote}},
+		{"title Z to A", ItemFilter{Sort: "title-desc", Limit: 2}, []*model.Item{devNote, art}},
+		{"oldest updated first", ItemFilter{Type: model.TypeNote, Sort: "updated-asc"}, []*model.Item{devNote, goNote}},
+		{"oldest created first", ItemFilter{Type: model.TypeNote, Archived: ArchivedInclude, Sort: "created-asc"}, []*model.Item{goNote, devNote, archived}},
+		{"pinned first", ItemFilter{PinnedFirst: true}, []*model.Item{idea, goNote, devNote, art, memo}},
+		{"pinned first, then by title", ItemFilter{PinnedFirst: true, Sort: "title", Limit: 3}, []*model.Item{idea, memo, goNote}},
+		{"pinned only, before the limit", ItemFilter{Pinned: true, Limit: 1}, []*model.Item{idea}},
 		{"category and its levels, case ignored", ItemFilter{Category: "SOFTWARE"}, []*model.Item{goNote, devNote}},
 		{"lower level", ItemFilter{Category: "software/go"}, []*model.Item{goNote}},
 		{"a prefix is not a level", ItemFilter{Category: "soft"}, nil},

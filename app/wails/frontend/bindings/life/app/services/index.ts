@@ -8,6 +8,7 @@ import * as ContactService from "./contactservice.js";
 import * as ImportService from "./importservice.js";
 import * as ItemService from "./itemservice.js";
 import * as JournalService from "./journalservice.js";
+import * as LogService from "./logservice.js";
 import * as RunService from "./runservice.js";
 import * as SearchService from "./searchservice.js";
 import * as SettingsService from "./settingsservice.js";
@@ -22,6 +23,7 @@ export {
     ImportService,
     ItemService,
     JournalService,
+    LogService,
     RunService,
     SearchService,
     SettingsService,
@@ -46,6 +48,7 @@ export type {
     Event,
     EventInput,
     Field,
+    FileView,
     Holding,
     ImportProgress,
     Item,
@@ -55,6 +58,7 @@ export type {
     JournalInput,
     JournalSummary,
     LinkedObject,
+    LogEntry,
     NewItem,
     Occurrence,
     Platform,
