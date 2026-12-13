@@ -908,7 +908,7 @@ Search runs locally on every client with SQLite FTS5, so it works offline. The s
 
 ### Attachments
 
-- Files attached to items (images, PDFs, any file). Referenced in Markdown as `![name](attachment:<id>)` for images, `{{< attachment <id> >}}` for files the apps show (audio, video, PDF, CSV/XLSX, text) and `[name](attachment:<id>)` for other files.
+- Files attached to items (images, PDFs, any file). Referenced in Markdown as `![name](attachment:<id>)` for images, `{{< attachment <id> >}}` for files the apps show (audio, video, PDF, CSV/XLSX/ODS, DOCX/ODT, text, STL) and `[name](attachment:<id>)` for other files.
 - Shortcodes `{{< kind <id> key=value… >}}` (kinds: attachment, image, audio, video, pdf, sheet, text, model; `stl` = model), alone on a line, embed an attachment with a viewer; `core/render` emits a placeholder the app mounts the viewer into (decision 0037).
 - An attachment never changes: it is attached, then deleted. Deleting an item keeps its attachments (`life doctor` lists them). Deleting an attachment leaves references in bodies, which show it as missing (`life doctor` lists those items).
 - Bytes stored content-addressed by SHA-256 in `blobs/ab/cd/<sha256>`, on disk next to the database; the `attachments` row syncs like any object, the bytes go through `/api/v1/blobs`, uploaded before the row is pushed.

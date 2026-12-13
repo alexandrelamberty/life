@@ -1,12 +1,15 @@
 package services
 
 import (
+	"archive/zip"
+	"bytes"
 	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"life/core/office"
 	"life/core/sheet"
 )
 
@@ -58,5 +61,39 @@ func TestSheet(t *testing.T) {
 	z := must[*Attachment](t)(a.Items.Attach(it.ID, zipPath, false))
 	if _, err := a.Items.Sheet(z.ID, ""); !errors.Is(err, sheet.ErrNotSheet) {
 		t.Fatalf("zip as sheet: %v", err)
+	}
+}
+
+// A DOCX attachment reads as sanitised HTML and is inserted as a shortcode
+// (decision 0057); another file is refused.
+func TestDocument(t *testing.T) {
+	a, _ := newApp(t, newEnv(t), nil)
+	it := must[*Item](t)(a.Items.Create(NewItem{Type: "note", Title: "Report"}))
+	dir := t.TempDir()
+	var buf bytes.Buffer
+	z := zip.NewWriter(&buf)
+	w, _ := z.Create("word/document.xml")
+	w.Write([]byte(`<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>` +
+		`<w:p><w:r><w:t>Hello &lt;script&gt;</w:t></w:r></w:p></w:body></w:document>`))
+	z.Close()
+	p := filepath.Join(dir, "report.docx")
+	os.WriteFile(p, buf.Bytes(), 0o600)
+	att := must[*Attachment](t)(a.Items.Attach(it.ID, p, false))
+	if att.Reference != "{{< attachment "+att.ID+" >}}" {
+		t.Errorf("reference %q", att.Reference)
+	}
+	d := must[*office.Document](t)(a.Items.Document(att.ID))
+	if d.HTML != "<p>Hello &lt;script&gt;</p>\n" || d.Words != 2 {
+		t.Errorf("document %+v", d)
+	}
+	html := must[*Rendered](t)(a.Items.Preview(att.Reference)).HTML
+	if !strings.Contains(html, `data-kind="doc"`) {
+		t.Errorf("preview: %s", html)
+	}
+	txt := filepath.Join(dir, "a.txt")
+	os.WriteFile(txt, []byte("x"), 0o600)
+	tx := must[*Attachment](t)(a.Items.Attach(it.ID, txt, false))
+	if _, err := a.Items.Document(tx.ID); !errors.Is(err, office.ErrNotDocument) {
+		t.Errorf("text as document: %v", err)
 	}
 }

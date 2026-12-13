@@ -187,7 +187,8 @@ func TestReference(t *testing.T) {
 		"text/csv; charset=utf-8":                 "{{< attachment 01ABC >}}",
 		"text/plain; charset=utf-8":               "{{< attachment 01ABC >}}",
 		"application/zip":                         "[x](attachment:01ABC)",
-		"application/vnd.oasis.opendocument.text": "[x](attachment:01ABC)",
+		"application/vnd.oasis.opendocument.text": "{{< attachment 01ABC >}}", // decision 0057
+		"application/msword":                      "[x](attachment:01ABC)",    // .doc: not read
 	} {
 		if got := Reference(&model.Attachment{ID: "01ABC", Filename: "x", MIME: mt}); got != want {
 			t.Errorf("Reference(%s) = %q, want %q", mt, got, want)

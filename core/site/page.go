@@ -38,6 +38,15 @@ type File struct {
 	Name   string // file name in the bundle
 	SHA256 string
 	Sheet  *SheetSource
+	Doc    *DocSource
+}
+
+// DocSource is the DOCX or ODT document a doc shortcode shows (decision
+// 0057): the build writes its HTML, sanitised, into a JSON file.
+type DocSource struct {
+	SHA256   string
+	MIME     string
+	Filename string
 }
 
 // SheetSource is the spreadsheet a sheet shortcode shows: the attachment
@@ -489,6 +498,16 @@ func (bf *bundleFiles) sheet(file string, a *model.Attachment, name string) stri
 	return data
 }
 
+// doc adds the JSON of a document attachment's HTML to the bundle, next to
+// the file; it returns its name.
+func (bf *bundleFiles) doc(file string, a *model.Attachment) string {
+	data := file + ".json"
+	if !slices.ContainsFunc(bf.files, func(f File) bool { return f.Name == data }) {
+		bf.files = append(bf.files, File{Name: data, Doc: &DocSource{SHA256: a.SHA256, MIME: a.MIME, Filename: a.Filename}})
+	}
+	return data
+}
+
 // lifeShortcode turns a Life shortcode into the same shortcode, with named
 // arguments only (Hugo does not mix positional and named ones). ok=false:
 // not a Life shortcode, leave the line to the inline rules.
@@ -573,6 +592,8 @@ func lifeShortcode(indent, name, rawArgs string, bf *bundleFiles) (string, bool)
 			out["sheet"] = v
 		}
 		out["data"] = bf.sheet(file, a, vals.Get("sheet"))
+	case "doc":
+		out["data"] = bf.doc(file, a)
 	case "text":
 		if l := strings.ToLower(vals.Get("lang")); langArg.MatchString(l) {
 			out["lang"] = l

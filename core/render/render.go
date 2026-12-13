@@ -55,8 +55,9 @@ type AttachmentMeta struct {
 
 // Renderer renders Markdown. It is safe for concurrent use.
 type Renderer struct {
-	md     goldmark.Markdown
-	policy *bluemonday.Policy
+	md        goldmark.Markdown
+	policy    *bluemonday.Policy
+	docPolicy *bluemonday.Policy // policy, plus data: images
 }
 
 // New returns a renderer.
@@ -81,7 +82,16 @@ func New() *Renderer {
 				util.Prioritized(taskRenderer{}, 100), util.Prioritized(blockRenderer{}, 100), util.Prioritized(mathRenderer{}, 100)), // before GFM's (500)
 		),
 	)
-	return &Renderer{md: md, policy: policy()}
+	doc := policy()
+	doc.AllowDataURIImages()
+	return &Renderer{md: md, policy: policy(), docPolicy: doc}
+}
+
+// SanitizeDocument sanitises the HTML of a word-processing document
+// (core/office, decision 0057) with the policy of bodies, plus images from
+// data: URLs, which that HTML uses for the document's own pictures.
+func (r *Renderer) SanitizeDocument(html string) string {
+	return r.docPolicy.Sanitize(html)
 }
 
 // HTML renders src to sanitised HTML.

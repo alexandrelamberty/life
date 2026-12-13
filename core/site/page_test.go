@@ -18,6 +18,7 @@ const (
 	attV  = "01JD8K2Q7XG4M9T3V5W8Y0ZBA2" // video
 	attM  = "01JD8K2Q7XG4M9T3V5W8Y0ZBA3" // markdown file
 	attI2 = "01JD8K2Q7XG4M9T3V5W8Y0ZBA4" // another image named like attI
+	attD  = "01JD8K2Q7XG4M9T3V5W8Y0ZBA5" // a DOCX document
 	attX  = "01JD8K2Q7XG4M9T3V5W8Y0ZBA9" // no such attachment
 )
 
@@ -27,6 +28,7 @@ func testLookup() Lookup {
 		attV:  {ID: attV, Filename: "clip.mp4", MIME: "video/mp4", SHA256: "bb"},
 		attM:  {ID: attM, Filename: "readme.md", MIME: "text/markdown", SHA256: "cc"},
 		attI2: {ID: attI2, Filename: "Photo 1.png", MIME: "image/png", SHA256: "dd"},
+		attD:  {ID: attD, Filename: "Report.docx", MIME: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", SHA256: "ee"},
 	}
 	pages := map[string]Page{
 		idB: {Item: &model.Item{ID: idB, Title: "Bee [x]"}, Section: "notes", Slug: "bee"},
@@ -74,6 +76,9 @@ func TestTransformBody(t *testing.T) {
 			"{{< model color=`#e0a040` name=`clip.mp4` src=`clip.mp4` view=`top` wireframe=`true` >}}", []File{{Name: "clip.mp4", SHA256: "bb"}}},
 		{"shortcode missing attachment", "{{< audio " + attX + " >}}", "*(attachment not available)*", nil},
 		{"shortcode without id", "{{< pdf >}}", "*(attachment not available)*", nil},
+		{"document gets its HTML (decision 0057)", "{{< attachment " + attD + " height=20rem >}}",
+			"{{< doc data=`Report.docx.json` height=`20rem` name=`Report.docx` src=`Report.docx` >}}",
+			[]File{{Name: "Report.docx", SHA256: "ee"}, {Name: "Report.docx.json", Doc: &DocSource{SHA256: "ee", MIME: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", Filename: "Report.docx"}}}},
 		{"unknown shortcode escaped", "{{< youtube abc >}}", "{{</* youtube abc */>}}", nil},
 		{"inline shortcode escaped", "a {{< b >}} c {{% d %}}", "a {{</* b */>}} c {{%/* d */%}}", nil},
 		{"fenced shortcode escaped", "```\n{{< audio " + attV + " >}}\n```", "```\n{{</* audio " + attV + " */>}}\n```", nil},

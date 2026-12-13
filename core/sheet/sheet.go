@@ -1,5 +1,5 @@
 // Package sheet reads spreadsheets for the app's sheet viewer (decision
-// 0037): CSV and XLSX, as text cells. Formulas are not evaluated; an XLSX
+// 0037): CSV, XLSX and ODS (decision 0057), as text cells. Formulas are not evaluated; an XLSX
 // cell shows the value the program that saved it computed, formatted as
 // there. Large files are cut to a number of rows and columns.
 package sheet
@@ -36,7 +36,7 @@ type Limits struct {
 var DefaultLimits = Limits{Rows: 500, Cols: 50}
 
 // ErrNotSheet is returned for a media type this package does not read.
-var ErrNotSheet = errors.New("not a spreadsheet this app can show (CSV or XLSX)")
+var ErrNotSheet = errors.New("not a spreadsheet this app can show (CSV, XLSX or ODS)")
 
 // Read reads sheet name ("" = the first) of data, a file of mediaType.
 func Read(data []byte, mediaType, name string, lim Limits) (*Book, error) {
@@ -52,6 +52,8 @@ func Read(data []byte, mediaType, name string, lim Limits) (*Book, error) {
 		return readCSV(data, lim)
 	case XLSX:
 		return readXLSX(data, name, lim)
+	case ODS:
+		return readODS(data, name, lim)
 	}
 	return nil, ErrNotSheet
 }

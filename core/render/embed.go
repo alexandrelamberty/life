@@ -32,7 +32,7 @@ import (
 
 // Kinds are the viewers a shortcode can name. "attachment" picks one from
 // the file's media type (KindOf).
-var Kinds = []string{"image", "audio", "video", "pdf", "sheet", "text", "model"}
+var Kinds = []string{"image", "audio", "video", "pdf", "sheet", "text", "model", "doc"}
 
 // aliases are other names for a kind: {{< stl … >}} is {{< model … >}}.
 var aliases = map[string]string{"stl": "model"}
@@ -58,8 +58,12 @@ func KindOf(mediaType string) string {
 		return "video"
 	case mt == "application/pdf":
 		return "pdf"
-	case mt == "text/csv", mt == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":
+	case mt == "text/csv", mt == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+		mt == "application/vnd.oasis.opendocument.spreadsheet":
 		return "sheet"
+	case mt == "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+		mt == "application/vnd.oasis.opendocument.text":
+		return "doc" // decision 0057
 	case mt == "text/html":
 		return KindFile
 	case strings.HasPrefix(mt, "text/"), mt == "application/json", mt == "application/xml", mt == "application/yaml",

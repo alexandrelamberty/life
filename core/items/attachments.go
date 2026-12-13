@@ -145,8 +145,8 @@ func (s *Service) RemoveAttachment(ctx context.Context, id string) error {
 
 // Reference is the Markdown that shows an attachment in a body: an image
 // for images, a shortcode for a file the app has a viewer for (audio,
-// video, PDF, spreadsheet, text; decision 0037), else a link. A shortcode
-// must stand on a line of its own.
+// video, PDF, spreadsheet, text, document; decisions 0037, 0057), else a
+// link. A shortcode must stand on a line of its own.
 func Reference(a *model.Attachment) string {
 	label := escapeLabel(a.Filename)
 	link := "(" + render.AttachmentScheme + a.ID + ")"

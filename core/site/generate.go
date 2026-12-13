@@ -17,10 +17,13 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 
 	"life/core/blobs"
 	"life/core/exportfmt"
 	"life/core/model"
+	"life/core/office"
+	"life/core/render"
 	"life/core/sheet"
 	"life/core/store"
 )
@@ -199,6 +202,12 @@ func Generate(ctx context.Context, db *store.DB, dir string, c *Config, files ex
 				}
 				continue
 			}
+			if f.Doc != nil { // likewise, the document's HTML (decision 0057)
+				if b := docJSON(ctx, files, f.Doc, dry); b != nil {
+					outs[path.Join(base, f.Name)] = output{data: b}
+				}
+				continue
+			}
 			outs[path.Join(base, f.Name)] = output{sum: f.SHA256}
 		}
 	}
@@ -308,22 +317,54 @@ func Generate(ctx context.Context, db *store.DB, dir string, c *Config, files ex
 // its limits) and returns the table as JSON: {sheets, sheet, rows, cut}.
 // nil when the file is not here (dry runs do not download it) or is not a
 // sheet.
-func sheetJSON(ctx context.Context, files exportfmt.Files, src *SheetSource, dry bool) []byte {
+// blob reads an attachment's file, fetching it when this device lacks it
+// (never in a dry run); nil when it cannot.
+func blob(ctx context.Context, files exportfmt.Files, sum string, dry bool) []byte {
 	if files.Blobs == nil {
 		return nil
 	}
-	if has, _ := files.Blobs.Has(src.SHA256); !has {
-		if dry || files.Fetch == nil || files.Fetch(ctx, src.SHA256) != nil {
+	if has, _ := files.Blobs.Has(sum); !has {
+		if dry || files.Fetch == nil || files.Fetch(ctx, sum) != nil {
 			return nil
 		}
 	}
-	f, err := files.Blobs.Open(src.SHA256)
+	f, err := files.Blobs.Open(sum)
 	if err != nil {
 		return nil
 	}
 	defer f.Close()
 	data, err := io.ReadAll(f)
 	if err != nil {
+		return nil
+	}
+	return data
+}
+
+// docJSON is a document's sanitised HTML as the doc shortcode reads it:
+// {"html", "words", "cut"}; nil when it cannot be read.
+func docJSON(ctx context.Context, files exportfmt.Files, src *DocSource, dry bool) []byte {
+	data := blob(ctx, files, src.SHA256, dry)
+	if data == nil {
+		return nil
+	}
+	d, err := office.Read(data, src.MIME, src.Filename)
+	if err != nil {
+		return nil
+	}
+	d.HTML = docRenderer().SanitizeDocument(d.HTML)
+	b, err := json.Marshal(d)
+	if err != nil {
+		return nil
+	}
+	return append(b, '\n')
+}
+
+// docRenderer is made once: it is only needed for its sanitiser.
+var docRenderer = sync.OnceValue(render.New)
+
+func sheetJSON(ctx context.Context, files exportfmt.Files, src *SheetSource, dry bool) []byte {
+	data := blob(ctx, files, src.SHA256, dry)
+	if data == nil {
 		return nil
 	}
 	mt := src.MIME

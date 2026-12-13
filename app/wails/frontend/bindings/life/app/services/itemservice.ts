@@ -15,6 +15,9 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as editflow$0 from "../../core/editflow/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as office$0 from "../../core/office/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as sheet$0 from "../../core/sheet/models.js";
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
@@ -96,6 +99,14 @@ export function Delete(id: string): $CancellablePromise<void> {
  */
 export function Discard(id: string): $CancellablePromise<void> {
     return $Call.ByID(1233686496, id);
+}
+
+/**
+ * Document reads a DOCX or ODT attachment as sanitised HTML (decision
+ * 0057), downloading the file first when needed.
+ */
+export function Document(attID: string): $CancellablePromise<office$0.Document | null> {
+    return $Call.ByID(2813292955, attID);
 }
 
 /**
@@ -280,7 +291,7 @@ export function SetTask(id: string, updated: string, n: number, checked: boolean
 }
 
 /**
- * Sheet reads one sheet (name "" = the first) of a CSV or XLSX attachment,
+ * Sheet reads one sheet (name "" = the first) of a CSV, XLSX or ODS attachment,
  * at most 500 rows of 50 columns, downloading the file first when needed.
  */
 export function Sheet(attID: string, name: string): $CancellablePromise<sheet$0.Book | null> {
