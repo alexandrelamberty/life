@@ -25,6 +25,7 @@
     "katex": "^0.18.10",
     "mermaid": "^12.4.1",
     "pdfjs-dist": "^6.5.438",
+    "perfect-freehand": "^1.2.3",
     "three": "^0.187.0"
   },
   "devDependencies": {

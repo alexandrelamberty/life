@@ -104,6 +104,15 @@ export function commands(): Command[] {
       keywords: 'create todo add',
       run: (c) => (c.desktop ? UI.Quick('capture', 'task') : c.open(href('tasks'))),
     },
+    // While an item is edited in this window: a drawing at the cursor (decision 0059).
+    {
+      id: 'new.sketch',
+      title: 'Sketch',
+      group: 'New',
+      keywords: 'draw drawing pen paint',
+      when: (c) => !c.quick && !!app.editor,
+      run: () => app.editor?.sketch(),
+    },
     ...itemTypes
       .filter((t) => t !== 'memo')
       .map((t): Command => ({ id: `new.${t}`, title: single(t), group: 'New', keywords: 'create write item', run: (c) => c.draft(ItemService.New(t, '')) })),

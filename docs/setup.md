@@ -1667,6 +1667,19 @@ at one for its name, as used below):
   pointer is over it (always on the phone). Headings get a `#` on hover, and a
   link to a heading of the same text, `[see](#set-up)` for `## Set up`,
   scrolls to it.
+- **Sketches** (decision 0059): the pen button in the editor's toolbar (or
+  "New → Sketch" in the Ctrl+K palette while an item is edited) opens a
+  sheet to draw on with a pen, a finger or the mouse: pen and marker, seven
+  colours, four widths, an eraser that removes whole strokes, undo and redo
+  (Ctrl+Z, Ctrl+Shift+Z), Clear; P, M and E pick the tool, Ctrl+S saves,
+  Escape cancels. A pen's pressure makes its line thinner or thicker; once a
+  pen has touched the sheet, touches are ignored (a resting hand draws
+  nothing), and the pen's eraser end erases whatever tool is chosen. Saving
+  attaches the drawing as an SVG image and inserts it at the cursor. The
+  SVG keeps the strokes, so the pen button over a sketch in the rendered
+  text opens it again; saving puts the edited drawing in the old one's
+  place (a new attachment, the old one removed). The website and exports
+  show sketches as images.
 - **Rendering code** (decision 0058): a fenced block marked
   ` ```html render `, ` ```markdown render ` (or `md`) or ` ```svg render `
   shows its code and, under it, what it renders to: HTML sanitised as a
@@ -1909,7 +1922,8 @@ The app uses a touch layout on Android (a tablet gets the same one):
   (each tap adds a level), bold, italic, list, task, link, `[[` (link to an
   item: a list of matching titles appears as you type) and code, plus 📎 to
   attach a file. While the keyboard is up the tabs hide, so the toolbar sits
-  on it. *Preview* shows the rendered text instead of the editor; its
+  on it. The pen button above it opens the sketch pad (see Sketches).
+  *Preview* shows the rendered text instead of the editor; its
   checklist boxes tick in the text, as on the desktop.
 - **Calendar**: Day, Agenda (the next two weeks, day by day) and Month (dots
   for the days with events; tap a day to open it).

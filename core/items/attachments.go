@@ -89,6 +89,57 @@ func (s *Service) Attach(ctx context.Context, itemID, name string, r io.Reader, 
 	return a, nil
 }
 
+// ReplaceAttachment stores the bytes read from r as a new attachment of the
+// item that owns attachment oldID, named name, and in the same transaction
+// puts its ID in place of oldID in the item's body and deletes the old
+// attachment: attachments never change (their files are addressed by
+// content), so an edited sketch (decision 0059) is a new one in the old
+// one's place. An edit buffer of the item still holds oldID; it is merged
+// on save as any change made meanwhile is.
+func (s *Service) ReplaceAttachment(ctx context.Context, oldID, name string, r io.Reader) (*model.Attachment, error) {
+	if s.Blobs == nil {
+		return nil, ErrNoBlobStore
+	}
+	name = filepath.Base(strings.TrimSpace(name))
+	if err := model.ValidateFilename(name); err != nil {
+		return nil, err
+	}
+	old, err := s.DB.Attachment(ctx, oldID)
+	if err != nil {
+		return nil, err
+	}
+	head := &headBuffer{max: 512}
+	sum, size, err := s.Blobs.Put(io.TeeReader(r, head), "")
+	if errors.Is(err, blobs.ErrTooLarge) {
+		return nil, &TooLargeError{Name: name, Limit: s.Blobs.Limit()}
+	}
+	if err != nil {
+		return nil, err
+	}
+	a := &model.Attachment{ID: model.NewID(), OwnerID: old.OwnerID, Filename: name, MIME: DetectMIME(name, head.Bytes()),
+		Size: size, SHA256: sum, Created: s.now()}
+	err = s.DB.Update(ctx, func(tx *store.Tx) error {
+		if err := tx.PutAttachment(a); err != nil {
+			return err
+		}
+		it, err := tx.Item(old.OwnerID)
+		if err != nil {
+			return err
+		}
+		if body := strings.ReplaceAll(it.Body, old.ID, a.ID); body != it.Body {
+			it.Body = body
+			if err := s.save(tx, it, ""); err != nil {
+				return err
+			}
+		}
+		return tx.DeleteAttachment(old.ID)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return a, nil
+}
+
 // AttachFile attaches the file at path, under its base name.
 func (s *Service) AttachFile(ctx context.Context, itemID, path string, insert bool) (*model.Attachment, error) {
 	f, err := os.Open(path)

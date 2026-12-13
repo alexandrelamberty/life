@@ -273,6 +273,16 @@ export function RenderFile(attID: string): $CancellablePromise<$models.Rendered 
 }
 
 /**
+ * ReplaceAttachment puts a new file, data in base64, named name, in place of
+ * attachment attID: in its item's body and its attachments (an edited
+ * sketch, decision 0059). It returns the new attachment; a page editing the
+ * item replaces the old ID in its text too.
+ */
+export function ReplaceAttachment(attID: string, name: string, data: string): $CancellablePromise<$models.Attachment | null> {
+    return $Call.ByID(2831418063, attID, name, data);
+}
+
+/**
  * SaveAttachment copies the file to dest (from a save dialog).
  */
 export function SaveAttachment(attID: string, dest: string): $CancellablePromise<void> {

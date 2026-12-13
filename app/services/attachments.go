@@ -96,6 +96,24 @@ func (s *ItemService) AttachData(id, name, data string, insert bool) (*Attachmen
 	return &at, nil
 }
 
+// ReplaceAttachment puts a new file, data in base64, named name, in place of
+// attachment attID: in its item's body and its attachments (an edited
+// sketch, decision 0059). It returns the new attachment; a page editing the
+// item replaces the old ID in its text too.
+func (s *ItemService) ReplaceAttachment(attID, name, data string) (*Attachment, error) {
+	b, err := base64.StdEncoding.DecodeString(data)
+	if err != nil {
+		return nil, &model.ValidationError{Field: "data", Msg: "not base64"}
+	}
+	m, err := s.a.c.Items.ReplaceAttachment(s.ctx(), attID, name, strings.NewReader(string(b)))
+	if err != nil {
+		return nil, err
+	}
+	s.a.changed()
+	at := s.a.attachment(m)
+	return &at, nil
+}
+
 // extFor is a file extension for a sniffed media type.
 func extFor(mt string) string {
 	switch strings.SplitN(mt, ";", 2)[0] {

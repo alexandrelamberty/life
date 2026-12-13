@@ -144,6 +144,15 @@
     onchange?.(area.value)
   }
 
+  /** replaceText replaces every from with to (an attachment ID, decision 0059). */
+  export function replaceText(from: string, to: string) {
+    if (!area || !from || !area.value.includes(from)) return
+    const [s, e] = [area.selectionStart, area.selectionEnd]
+    area.value = area.value.replaceAll(from, to)
+    area.setSelectionRange(s, e)
+    onchange?.(area.value)
+  }
+
   /** set replaces the text (after a merge, the saved text is shown). */
   export function set(text: string) {
     if (area && text !== area.value) area.value = text

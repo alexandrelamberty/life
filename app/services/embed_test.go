@@ -3,6 +3,7 @@ package services
 import (
 	"archive/zip"
 	"bytes"
+	"encoding/base64"
 	"errors"
 	"os"
 	"path/filepath"
@@ -129,5 +130,27 @@ func TestRenderFile(t *testing.T) {
 	txt := attach("a.txt", "x")
 	if _, err := a.Items.RenderFile(txt.ID); err == nil {
 		t.Error("text file rendered")
+	}
+}
+
+// An edited sketch replaces the old attachment in the body (decision 0059).
+func TestReplaceAttachment(t *testing.T) {
+	a, rec := newApp(t, newEnv(t), nil)
+	it := must[*Item](t)(a.Items.Create(NewItem{Type: "note", Title: "Drawings"}))
+	b64 := func(s string) string { return base64.StdEncoding.EncodeToString([]byte(s)) }
+	old := must[*Attachment](t)(a.Items.AttachData(it.ID, "sketch.svg", b64(`<svg xmlns="http://www.w3.org/2000/svg"/>`), true))
+	if old.Reference != "{{< attachment "+old.ID+" >}}" {
+		t.Fatalf("reference %q", old.Reference)
+	}
+	before := rec.count(EventDataChanged)
+	n := must[*Attachment](t)(a.Items.ReplaceAttachment(old.ID, "sketch.svg", b64(`<svg xmlns="http://www.w3.org/2000/svg"><path/></svg>`)))
+	if n.ID == old.ID || n.OwnerID != it.ID || rec.count(EventDataChanged) != before+1 {
+		t.Fatalf("new %+v", n)
+	}
+	if body := must[*Item](t)(a.Items.Get(it.ID)).Body; body != n.Reference {
+		t.Errorf("body %q", body)
+	}
+	if _, err := a.Items.ReplaceAttachment(n.ID, "x.svg", "%%%"); err == nil {
+		t.Error("bad base64 accepted")
 	}
 }
