@@ -27,9 +27,7 @@ func TestParse(t *testing.T) {
 	// A local folder is written as the system writes one.
 	folder, fileURL, folderPath := "/mnt/nas", "file:///mnt/nas/", "/mnt/nas"
 	if runtime.GOOS == "windows" {
-		folder, fileURL, folderPath = `D:
-as`, "file:///D:/nas/", `D:
-as`
+		folder, fileURL, folderPath = `D:\nas`, "file:///D:/nas/", `D:\nas`
 	}
 	for _, c := range []struct {
 		in   string
