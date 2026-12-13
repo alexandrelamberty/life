@@ -56,6 +56,9 @@ addressbook = ""
 [app]                  # the desktop app only
 editor = "foot -e nvim"  # "Edit in $EDITOR"; a terminal editor needs a terminal around it
 
+[app.calendar]         # the desktop and Android apps
+hours = "06:00-22:00"  # the part of the day the day and week views show; "" = all of it
+
 [app.run]              # code blocks marked "<language> run" (desktop app only)
 enabled = false
 timeout = "60s"
@@ -81,6 +84,7 @@ read_only = false
 | `app.editor` | empty | The command the desktop app runs for "Edit in $EDITOR", with the file appended as for `editor`. The app has no terminal, so a terminal editor needs one around it (`foot -e nvim`, `kitty nvim`, `gnome-terminal --wait -- nvim`); a GUI editor needs its wait flag. Empty: the editor of *Overrides* |
 | `app.run.enabled` | `false` | Shows a Run button on code blocks marked `<language> run` (` ```bash run `) in the desktop app; the output shows under the block and is not saved (decision 0039). Per device: a synced note cannot turn it on. The block runs in the home directory without input, and stops after the timeout or 1 MB of output. Settings → Configuration changes it at once; a change made in the file shows the next time the settings are opened |
 | `app.run.timeout` | `60s` | A Go duration, more than 0 and at most `24h` |
+| `app.calendar.hours` | empty (the whole day) | The part of the day the calendar's day and week views show in the desktop and Android apps, `HH:MM-HH:MM` (`06:00-22:00`; also `6-22`, `7:30-19`): the start from `00:00`, the end up to `24:00`, at least an hour later. Those hours fit the window; events outside them are counted at the column's edges, and "Whole day" shows the rest (decision 0064) |
 | `app.run.languages.<lang>` | `bash = ["bash", "-c"]`, `sh = ["sh", "-c"]`, `python = ["python3", "-c"]` | The program and its first arguments; the block's code is appended as the last argument. A key here adds a language or replaces a default; `[]` turns one off. A language is `[a-z0-9_+-]`, 1–32 characters; the first word may not be empty |
 | `mcp.toolsets` | `[]` (all) | The toolsets `life mcp` offers, by name; an unknown name makes `life mcp` exit with code 2. `--toolsets` overrides it. Toolsets: `articles`, `calendar`, `contacts`, `ideas`, `journal`, `memos`, `notes`, `projects`, `tasks`; `life mcp tools` lists what is offered |
 | `mcp.read_only` | `false` | Offer only the tools that change nothing; `--read-only` turns it on for one run |

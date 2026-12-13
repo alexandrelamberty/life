@@ -95,3 +95,57 @@ export const repeats: [string, string][] = [
   ['FREQ=MONTHLY', 'Every month'],
   ['FREQ=YEARLY', 'Every year'],
 ]
+
+/** The whole day in minutes, the default of app.calendar.hours (decision 0064). */
+export const fullDay = { from: 0, to: 24 * 60 }
+
+/**
+ * beyond counts the timed events of the local day `day` that lie wholly
+ * before `from` or wholly after `to` (minutes from midnight), which a day
+ * column showing only those hours does not show. An event that overlaps
+ * the hours shown, even by a minute, is not counted: it shows, cut.
+ */
+export function beyond(day: Date, events: { start: string; end: string }[], from: number, to: number): { before: number; after: number } {
+  const y = day.getFullYear()
+  const m = day.getMonth()
+  const d = day.getDate()
+  const dayStart = new Date(y, m, d).getTime()
+  const dayEnd = new Date(y, m, d + 1).getTime()
+  // Wall-clock times, so a 23- or 25-hour day keeps 06:00 at 06:00.
+  const winStart = new Date(y, m, d, 0, from).getTime()
+  const winEnd = new Date(y, m, d, 0, to).getTime()
+  let before = 0
+  let after = 0
+  for (const ev of events) {
+    const s = Date.parse(ev.start)
+    const e = Math.max(Date.parse(ev.end), s)
+    if (s >= dayEnd || e < dayStart || (e === dayStart && s < dayStart)) continue // not on this day
+    if (e <= winStart && s < winStart) before++
+    else if (s >= winEnd) after++
+  }
+  return { before, after }
+}
+
+/**
+ * hourHeight is the height of an hour (px) that fits the hours from–to
+ * (minutes) in `available` px, at least `min` so that short events stay
+ * readable; with too little room the column scrolls instead.
+ */
+export function hourHeight(available: number, from: number, to: number, min = 28): number {
+  const hours = (to - from) / 60
+  if (hours <= 0 || available <= 0) return min
+  return Math.max(min, Math.floor(available / hours))
+}
+
+/**
+ * clip cuts an event's box (top and height as fractions of the day) to the
+ * hours shown, from–to in minutes, so an event that starts before them
+ * shows its title at the top edge rather than above it, out of sight.
+ */
+export function clip(top: number, height: number, from: number, to: number): { top: number; height: number } {
+  const lo = from / (24 * 60)
+  const hi = to / (24 * 60)
+  const t = Math.max(top, lo)
+  const b = Math.min(top + height, hi)
+  return { top: t, height: Math.max(b - t, 0) }
+}

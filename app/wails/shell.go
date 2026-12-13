@@ -25,7 +25,7 @@ type shell struct {
 	// Attachments popped out of the text, one window each, by attachment
 	// ID (decision 0063); closed for real, not reused.
 	fileWins map[string]*application.WebviewWindow
-	menu      *application.WebviewWindow // the XEmbed tray's menu (tray_linux.go)
+	menu     *application.WebviewWindow // the XEmbed tray's menu (tray_linux.go)
 }
 
 // ServiceName names the service in the bindings.

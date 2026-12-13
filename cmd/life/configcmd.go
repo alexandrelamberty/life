@@ -36,6 +36,7 @@ func configKeys(c config.Config) map[string]string {
 		"app.editor":           c.App.Editor,
 		"app.run.enabled":      strconv.FormatBool(c.App.Run.Enabled),
 		"app.run.timeout":      c.App.Run.TimeoutDuration().String(),
+		"app.calendar.hours":   c.App.Calendar.Hours,              // "" = the whole day
 		"mcp.toolsets":         strings.Join(c.MCP.Toolsets, ","), // "" = all
 		"mcp.read_only":        strconv.FormatBool(c.MCP.ReadOnly),
 	}

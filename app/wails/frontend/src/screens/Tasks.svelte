@@ -287,6 +287,11 @@
                 <span class:done={t.done}>{t.summary}</span>
                 {#if t.priority}<span class="chip">P{t.priority}</span>{/if}
                 {#if t.project_title}<span class="muted">· {t.project_title}</span>{/if}
+                <!-- The task's list, when the phone's one list mixes several (decision 0064). -->
+                {#if shown.length > 1}
+                  {@const l = lists.find((x) => x.slug === t.list)}
+                  {#if l}<span class="list-name"><span class="dot" style={dot(l)}></span>{l.name}</span>{/if}
+                {/if}
                 {#if t.due.date}<span class="due" class:overdue={t.overdue}>{t.due.date}{t.due.time ? ' ' + t.due.time : ''}</span>{/if}
               </a>
             </div>
@@ -596,6 +601,20 @@
   }
   :global(html.mobile) .task a {
     padding: 0.75rem 0.6rem;
+    flex-wrap: wrap; /* a long summary leaves the list's name and the date on a line below */
+    row-gap: 0.15rem;
+  }
+  .list-name {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3em;
+    color: var(--fg-muted);
+    font-size: 0.85em;
+    white-space: nowrap;
+  }
+  .list-name .dot {
+    width: 0.55rem;
+    height: 0.55rem;
   }
   .due {
     margin-left: auto;

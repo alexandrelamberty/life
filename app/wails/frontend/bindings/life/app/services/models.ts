@@ -227,6 +227,11 @@ export interface ConfigView {
     "run_timeout": string;
 
     /**
+     * CalendarHours is app.calendar.hours as written ("" = the whole day).
+     */
+    "calendar_hours": string;
+
+    /**
      * Languages are the [app.run.languages] the file sets; an empty list
      * turns a language off. DefaultLanguages run without a setting.
      */
@@ -840,6 +845,14 @@ export interface Settings {
      * RunEnabled: [app.run] enabled in config.toml (decision 0039).
      */
     "run_enabled": boolean;
+
+    /**
+     * DayFrom and DayTo are the part of the day the calendar's day and week
+     * views show, in minutes from midnight (app.calendar.hours, decision
+     * 0064); 0 and 1440 when the whole day.
+     */
+    "day_from": number;
+    "day_to": number;
 
     /**
      * Platform: what works on this device (decision 0034).

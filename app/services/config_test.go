@@ -25,9 +25,13 @@ func TestSetConfig(t *testing.T) {
 		{Key: "app.run.languages.node", Value: []any{"node", "-e"}},
 		{Key: "app.run.languages.c++", Value: []any{"sh", "-c"}},
 		{Key: "app.run.languages.sh", Value: []any{}},
+		{Key: "app.calendar.hours", Value: "6-22"},
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+	if s.DayFrom != 360 || s.DayTo != 1320 || s.Config.CalendarHours != "6-22" {
+		t.Fatalf("calendar hours: %d-%d, %q", s.DayFrom, s.DayTo, s.Config.CalendarHours)
 	}
 	if s.WeekStart != "sunday" || s.DateFormat != "02.01.2006" || s.Editor != "foot -e kak" || !s.RunEnabled ||
 		s.Timezone != "Asia/Tokyo" || s.Config.Timezone != "Asia/Tokyo" {
@@ -73,6 +77,7 @@ func TestSetConfigRefuses(t *testing.T) {
 		{ConfigChange{Key: "week_start", Value: "funday"}, "week_start"},
 		{ConfigChange{Key: "date_format", Value: "15:04"}, "date_format"},
 		{ConfigChange{Key: "app.run.timeout", Value: "48h"}, "app.run.timeout"},
+		{ConfigChange{Key: "app.calendar.hours", Value: "night"}, "app.calendar.hours"},
 		{ConfigChange{Key: "server_url", Value: "http://x"}, "https"},
 		{ConfigChange{Key: "colour", Value: "red"}, "cannot be set"},
 		{ConfigChange{Key: "app.run.languages.C#", Value: []any{"x"}}, "a language is"},

@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"life/core/client"
+	"life/core/config"
 	"life/core/search"
 	"life/core/store"
 )
@@ -92,6 +93,11 @@ type Settings struct {
 	Prefs      Prefs  `json:"prefs"`
 	// RunEnabled: [app.run] enabled in config.toml (decision 0039).
 	RunEnabled bool `json:"run_enabled"`
+	// DayFrom and DayTo are the part of the day the calendar's day and week
+	// views show, in minutes from midnight (app.calendar.hours, decision
+	// 0064); 0 and 1440 when the whole day.
+	DayFrom int `json:"day_from"`
+	DayTo   int `json:"day_to"`
 	// Platform: what works on this device (decision 0034).
 	Platform Platform `json:"platform"`
 	// Config: config.toml's keys, for the form that changes them (decision 0040).
@@ -121,6 +127,10 @@ func (s *SettingsService) Get() (*Settings, error) {
 	out := &Settings{ServerURL: cfg.Config.ServerURL, Editor: cfg.AppEditor, Timezone: s.a.c.Dav.ZoneName(),
 		WeekStart: cfg.Config.WeekStart, DateFormat: cfg.Config.DateFormat, ConfigFile: cfg.File, Database: cfg.DBPath,
 		Platform: s.a.opts.Platform, RunEnabled: cfg.Config.App.Run.Enabled}
+	out.DayFrom, out.DayTo, _ = config.ParseHours(cfg.Config.App.Calendar.Hours) // checked when loaded
+	if out.DayTo == 0 {
+		out.DayFrom, out.DayTo = 0, 24*60
+	}
 	getenv := s.a.opts.Config.Getenv
 	if getenv == nil {
 		getenv = os.Getenv

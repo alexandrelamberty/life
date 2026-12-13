@@ -1766,7 +1766,10 @@ at one for its name, as used below):
   on this device only; with none chosen the board shows every task list, by
   name.
 - **Calendar** (day, week,
-  month; click a free slot to add an event), **Journal** (a list of days and the
+  month; click a free slot to add an event; with `app.calendar.hours` set,
+  Settings → Configuration → Calendar hours, the day and week views show those
+  hours fitted to the window, count the events before and after them at the
+  column's edges, and "Whole day" shows the rest), **Journal** (a list of days and the
   entry, with what it links to and what links to it), **Contacts** (search by name, e-mail or phone). Their forms change only
   the properties you touched; "Edit as text" opens every property as Life
   Markdown, as `life cal edit` does.
@@ -1948,9 +1951,11 @@ The app uses a touch layout on Android (a tablet gets the same one):
   *Preview* shows the rendered text instead of the editor; its
   checklist boxes tick in the text, as on the desktop.
 - **Calendar**: Day, Agenda (the next two weeks, day by day) and Month (dots
-  for the days with events; tap a day to open it).
+  for the days with events; tap a day to open it). The Day view shows the
+  hours of `app.calendar.hours` when set; "24h" shows the whole day.
 - **Tasks**: one list of the tasks in the lists chosen in Settings → Tasks
-  (every list by default; no board on the phone). Swipe a task to the right
+  (every list by default; no board on the phone); with several lists, each
+  task shows its list's colour and name. Swipe a task to the right
   to complete it (or to reopen a completed one); the checkbox works as well.
   The field at the top adds a task with + (or the keyboard's send key).
 - **Contacts**: tap a phone number to open the dialer, an e-mail address to
