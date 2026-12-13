@@ -98,3 +98,20 @@ export function parseQuery(text: string): { commandsOnly: boolean; query: string
   const t = text.trimStart()
   return t.startsWith('>') ? { commandsOnly: true, query: t.slice(1).trim() } : { commandsOnly: false, query: text.trim() }
 }
+
+/** Where a search result opens: this window, the quick viewer, or Life's main window. */
+export type Target = 'here' | 'viewer' | 'main'
+
+/**
+ * target says where the palette opens a search result (decisions 0048,
+ * 0062). In the palette window an item opens in the quick viewer, Ctrl in
+ * Life, and everything else in Life. In the main window an item opens
+ * where palette_open says ("here" or "viewer"), Shift the other way;
+ * everything else here, and on the phone everything here (no viewer).
+ */
+export function target(o: { quick: boolean; desktop: boolean; item: boolean; prefer: string; shift: boolean; ctrl: boolean }): Target {
+  if (o.quick) return o.item && !o.ctrl ? 'viewer' : 'main'
+  if (!o.desktop || !o.item) return 'here'
+  const viewer = (o.prefer === 'viewer') !== o.shift
+  return viewer ? 'viewer' : 'here'
+}

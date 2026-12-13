@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fuzzy, parseQuery, rank, score, used } from './palette'
+import { fuzzy, parseQuery, rank, score, target, used } from './palette'
 
 describe('fuzzy', () => {
   it.each([
@@ -86,4 +86,22 @@ describe('parseQuery', () => {
   ])('%j', (t, only, q) => {
     expect(parseQuery(t)).toEqual({ commandsOnly: only, query: q })
   })
+})
+
+describe('target', () => {
+  const base = { quick: false, desktop: true, item: true, prefer: 'here', shift: false, ctrl: false }
+  const cases: [string, Partial<typeof base>, string][] = [
+    ['main window: an item here by default', {}, 'here'],
+    ['main window: Shift opens the viewer', { shift: true }, 'viewer'],
+    ['main window: viewer preferred', { prefer: 'viewer' }, 'viewer'],
+    ['main window: viewer preferred, Shift here', { prefer: 'viewer', shift: true }, 'here'],
+    ['main window: an unknown preference is here', { prefer: 'window' }, 'here'],
+    ['main window: not an item, always here', { item: false, prefer: 'viewer', shift: true }, 'here'],
+    ['phone: always here', { desktop: false, prefer: 'viewer', shift: true }, 'here'],
+    ['palette window: an item in the viewer', { quick: true }, 'viewer'],
+    ['palette window: Ctrl in Life', { quick: true, ctrl: true }, 'main'],
+    ['palette window: the preference does not apply', { quick: true, prefer: 'here', shift: true }, 'viewer'],
+    ['palette window: not an item, in Life', { quick: true, item: false }, 'main'],
+  ]
+  for (const [name, over, want] of cases) it(name, () => expect(target({ ...base, ...over })).toBe(want))
 })

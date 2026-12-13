@@ -1775,7 +1775,10 @@ at one for its name, as used below):
   project, idea, article, event, journal entry for today or contact (a memo and
   a task in quick capture), Sync now, Full sync, quick capture and the quick
   lists, the theme, folding the menu, and hiding the list or details column.
-  ↑/↓ select, Enter runs or opens, Escape closes.
+  ↑/↓ select, Enter runs or opens, Escape closes. A found item opens in this
+  window, or in the quick viewer if Settings → Appearance → "Ctrl+K opens
+  items" says so; Shift+Enter (or Shift+click) opens it the other way. Other
+  results (events, tasks, journal entries, contacts) open in this window.
 - **Side columns** (decision 0060): drag the inner edge of the list column
   (Items, Journal, Contacts), of an item's details column or of the task form
   to resize it; a focused edge also moves with ←/→ (Shift: further), Home and
@@ -1800,7 +1803,8 @@ at one for its name, as used below):
   the app asks which one; "Use it from now on" makes it the default. The task,
   event, journal and contact forms let you pick the collection.
 - **Settings**, one page per kind in a left column: Sync (pair or unpair, a full
-  sync, the sync state), Appearance (theme: system, light, dark; folded menu),
+  sync, the sync state), Appearance (theme: system, light, dark; folded menu;
+  keeping the quick list open; where Ctrl+K opens items),
   Collections, and Configuration: every setting of `config.toml` as a form
   (date format with a preview, week start, time zone, the editors, attachment
   downloads, the server URL for `life login`, running code blocks and their

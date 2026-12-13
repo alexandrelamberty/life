@@ -107,6 +107,10 @@ type Prefs struct {
 	// KeepQuickList keeps the desktop's quick list open when it opens an
 	// item in the quick viewer; by default it closes (decision 0047).
 	KeepQuickList bool `json:"keep_quick_list,omitempty"`
+	// PaletteOpen is where Ctrl+K in the main window opens an item: "here"
+	// (the default, also written "") or "viewer", the quick viewer; Shift
+	// opens it the other way (decision 0062).
+	PaletteOpen string `json:"palette_open,omitempty"`
 }
 
 // Get returns the settings.
@@ -162,6 +166,7 @@ func (s *SettingsService) prefs() (Prefs, error) {
 	if p.Theme == "" {
 		p.Theme = "system"
 	}
+	p.PaletteOpen = paletteOpen(p.PaletteOpen)
 	return p, nil
 }
 
@@ -177,11 +182,22 @@ func (s *SettingsService) SetPrefs(p Prefs) error {
 	return s.savePrefs(p)
 }
 
+// paletteOpen keeps a known palette_open value; anything else is the default.
+func paletteOpen(v string) string {
+	if v == "viewer" {
+		return v
+	}
+	return "here"
+}
+
 func (s *SettingsService) savePrefs(p Prefs) error {
 	switch p.Theme {
 	case "system", "light", "dark":
 	default:
 		p.Theme = "system"
+	}
+	if p.PaletteOpen = paletteOpen(p.PaletteOpen); p.PaletteOpen == "here" {
+		p.PaletteOpen = "" // the default is not written
 	}
 	b, err := json.MarshalIndent(p, "", "  ")
 	if err != nil {

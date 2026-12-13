@@ -94,6 +94,12 @@
     applyTheme(t)
   }
 
+  async function paletteOpen(v: string) {
+    if (!s) return
+    await attempt(SettingsService.SetPrefs({ ...s.prefs, palette_open: v }))
+    await reload()
+  }
+
   async function keepQuickList(on: boolean) {
     if (!s) return
     await attempt(SettingsService.SetPrefs({ ...s.prefs, keep_quick_list: on }))
@@ -170,6 +176,14 @@
         <label class="radio" hidden={app.mobile}>
           <input type="checkbox" checked={s.prefs.keep_quick_list ?? false} onchange={(e) => keepQuickList(e.currentTarget.checked)} />
           Keep the quick list open after opening an item
+        </label>
+        <label class="radio" hidden={app.mobile}>
+          Ctrl+K opens items
+          <select value={s.prefs.palette_open || 'here'} onchange={(e) => paletteOpen(e.currentTarget.value)}>
+            <option value="here">in this window</option>
+            <option value="viewer">in the quick viewer</option>
+          </select>
+          <span class="muted">(Shift+Enter the other way)</span>
         </label>
       {:else if current === 'tasks'}
         <h2>Tasks</h2>

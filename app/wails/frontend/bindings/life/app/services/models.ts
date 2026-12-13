@@ -712,6 +712,13 @@ export interface Prefs {
      * item in the quick viewer; by default it closes (decision 0047).
      */
     "keep_quick_list"?: boolean;
+
+    /**
+     * PaletteOpen is where Ctrl+K in the main window opens an item: "here"
+     * (the default, also written "") or "viewer", the quick viewer; Shift
+     * opens it the other way (decision 0062).
+     */
+    "palette_open"?: string;
 }
 
 /**
