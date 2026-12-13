@@ -19,10 +19,10 @@
     "@codemirror/search": "^6.7.3",
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.44.2",
-    "@lucide/svelte": "^1.88.0",
+    "@lucide/svelte": "^1.89.0",
     "@viz-js/viz": "^3.32.0",
-    "@wailsio/runtime": "3.0.0",
-    "katex": "^0.18.10",
+    "@wailsio/runtime": "3.1.0",
+    "katex": "^0.19.1",
     "mermaid": "^12.4.1",
     "pdfjs-dist": "^6.5.438",
     "perfect-freehand": "^1.2.3",
@@ -36,7 +36,7 @@
     "svelte-check": "^4.4.8",
     "tslib": "^2.6.2",
     "typescript": "^5.2.2",
-    "vite": "^8.2.4",
+    "vite": "^8.4.2",
     "vitest": "^5.1.2"
   }
 }
