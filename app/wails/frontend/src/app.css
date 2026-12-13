@@ -224,41 +224,269 @@ label > textarea {
   }
 }
 
-/* Rendered Markdown (core/render). */
+/* Rendered Markdown (core/render), decision 0055: a reading rhythm of
+   its own, apart from the app's compact UI type. */
 .markdown {
+  --md-gap: 0.85em;
   overflow-wrap: anywhere;
+  font-size: 1.05em;
+  line-height: 1.65;
 }
-.markdown pre {
-  background: var(--code-bg);
-  padding: 0.75rem;
-  border-radius: var(--radius);
-  overflow: auto;
+.markdown > :first-child {
+  margin-top: 0;
+}
+.markdown > :last-child {
+  margin-bottom: 0;
+}
+.markdown p,
+.markdown ul,
+.markdown ol,
+.markdown dl,
+.markdown table,
+.markdown pre,
+.markdown blockquote,
+.markdown details,
+.markdown figure {
+  margin: 0 0 var(--md-gap);
+}
+.markdown h1,
+.markdown h2,
+.markdown h3,
+.markdown h4,
+.markdown h5,
+.markdown h6 {
+  position: relative;
+  margin: 1.6em 0 0.55em;
+  line-height: 1.3;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+.markdown h1 {
+  font-size: 1.75em;
+  padding-bottom: 0.25em;
+  border-bottom: 1px solid var(--border);
+}
+.markdown h2 {
+  font-size: 1.4em;
+  padding-bottom: 0.2em;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+}
+.markdown h3 {
+  font-size: 1.18em;
+}
+.markdown h4 {
+  font-size: 1.05em;
+}
+.markdown h5,
+.markdown h6 {
+  font-size: 0.95em;
+  color: var(--fg-muted);
+}
+.markdown h6 {
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+/* A heading's # link (Markdown.svelte), shown on hover. */
+.markdown .heading-anchor {
+  margin-left: 0.4em;
+  color: var(--fg-muted);
+  font-weight: 400;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.markdown :is(h1, h2, h3, h4, h5, h6):hover .heading-anchor {
+  opacity: 0.7;
+}
+.markdown .heading-anchor:hover {
+  opacity: 1;
+  text-decoration: none;
+}
+.markdown ul,
+.markdown ol {
+  padding-left: 1.6em;
+}
+.markdown li + li,
+.markdown li > ul,
+.markdown li > ol {
+  margin-top: 0.25em;
+}
+.markdown li > ul,
+.markdown li > ol {
+  margin-bottom: 0;
+}
+.markdown li::marker {
+  color: var(--fg-muted);
+}
+.markdown hr {
+  height: 0;
+  margin: 1.8em 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+.markdown strong {
+  font-weight: 650;
+}
+.markdown mark {
+  padding: 0 0.15em;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--warn) 28%, transparent);
+  color: inherit;
+}
+.markdown kbd {
+  display: inline-block;
+  padding: 0.05em 0.4em;
+  border: 1px solid var(--border);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: var(--bg-alt);
+  font: 0.82em var(--mono);
+  line-height: 1.4;
 }
 .markdown code {
   font-family: var(--mono);
-  font-size: 0.9em;
+  font-size: 0.88em;
 }
 .markdown :not(pre) > code {
   background: var(--code-bg);
-  padding: 0.1em 0.3em;
-  border-radius: 3px;
+  padding: 0.12em 0.35em;
+  border-radius: 4px;
+}
+.markdown pre {
+  background: var(--code-bg);
+  tab-size: 4;
+  padding: 0.8rem 1rem;
+  border-radius: var(--radius);
+  overflow: auto;
+  line-height: 1.5;
+}
+/* Code blocks (div.life-code): the language and Copy over the top right
+   corner, shown on hover (always on the phone, which has none). */
+.markdown .life-code,
+.markdown .life-run {
+  position: relative;
+  margin: 0 0 var(--md-gap);
+}
+.markdown .life-code > pre {
+  margin: 0;
+}
+.markdown .life-code-tools {
+  position: absolute;
+  top: 0.3rem;
+  right: 0.3rem;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.1rem 0.15rem 0.1rem 0.45rem;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--code-bg) 85%, transparent);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.markdown :is(.life-code, .life-run):hover > .life-code-tools,
+.markdown .life-code-tools:focus-within,
+html.mobile .markdown .life-code-tools {
+  opacity: 1;
+}
+.markdown .life-code-lang {
+  color: var(--fg-muted);
+  font: 0.75rem var(--mono);
 }
 .markdown img {
   max-width: 100%;
+  border-radius: var(--radius);
 }
 .markdown table {
+  display: block;
+  max-width: 100%;
+  width: max-content;
+  overflow: auto;
   border-collapse: collapse;
+  font-size: 0.95em;
 }
 .markdown th,
 .markdown td {
   border: 1px solid var(--border);
-  padding: 0.25em 0.6em;
+  padding: 0.35em 0.75em;
+}
+.markdown th {
+  background: var(--bg-alt);
+  font-weight: 600;
+  text-align: left;
+}
+.markdown tbody tr:nth-child(even) {
+  background: color-mix(in srgb, var(--bg-alt) 45%, transparent);
 }
 .markdown blockquote {
-  margin: 0;
-  padding-left: 1em;
+  padding: 0.1em 1em;
   border-left: 3px solid var(--border);
   color: var(--fg-muted);
+}
+.markdown blockquote > :last-child {
+  margin-bottom: 0;
+}
+.markdown details {
+  padding: 0.4em 0.8em;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.markdown summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.markdown details[open] > summary {
+  margin-bottom: 0.4em;
+}
+/* Alerts (> [!NOTE] …): a tinted frame per type; other words look like a note. */
+.markdown .markdown-alert {
+  --alert: var(--link);
+  margin: 0 0 var(--md-gap);
+  padding: 0.6em 1em;
+  border-left: 4px solid var(--alert);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  background: color-mix(in srgb, var(--alert) 8%, transparent);
+}
+.markdown .markdown-alert > :last-child {
+  margin-bottom: 0;
+}
+.markdown .markdown-alert-title {
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+  margin-bottom: 0.3em;
+  color: var(--alert);
+  font-weight: 650;
+}
+.markdown .markdown-alert-title::before {
+  content: '';
+  width: 1em;
+  height: 1em;
+  flex: none;
+  background: currentColor;
+  -webkit-mask: var(--alert-icon) center / contain no-repeat;
+  mask: var(--alert-icon) center / contain no-repeat;
+}
+.markdown .markdown-alert {
+  --alert-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 16v-4M12 8h.01'/%3E%3C/svg%3E");
+}
+.markdown .markdown-alert-tip {
+  --alert: var(--accent);
+  --alert-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5M9 18h6M10 22h4'/%3E%3C/svg%3E");
+}
+.markdown .markdown-alert-important {
+  --alert: #8250df;
+  --alert-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z'/%3E%3Cpath d='M12 7v4M12 15h.01'/%3E%3C/svg%3E");
+}
+:root[data-theme='dark'] .markdown .markdown-alert-important {
+  --alert: #b392f0;
+}
+.markdown .markdown-alert-warning {
+  --alert: var(--warn);
+  --alert-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m21.7 18-8-14a2 2 0 0 0-3.4 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3'/%3E%3Cpath d='M12 9v4M12 17h.01'/%3E%3C/svg%3E");
+}
+.markdown .markdown-alert-caution {
+  --alert: var(--danger);
+  --alert-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9z'/%3E%3Cpath d='M12 8v4M12 16h.01'/%3E%3C/svg%3E");
 }
 .markdown a.wikilink {
   border-bottom: 1px dashed currentColor;
@@ -266,9 +494,32 @@ label > textarea {
 .markdown a.wikilink.broken {
   color: var(--danger);
 }
-.markdown ul.contains-task-list {
+.markdown .footnotes {
+  margin-top: 2em;
+  color: var(--fg-muted);
+  font-size: 0.9em;
+}
+.markdown .footnotes hr {
+  margin: 0 0 1em;
+}
+/* Checklists: goldmark adds no class, so the boxes mark their items. */
+.markdown li:has(> input[type='checkbox'][data-task]),
+.markdown li:has(> p:first-child > input[type='checkbox'][data-task]) {
   list-style: none;
-  padding-left: 1em;
+}
+.markdown ul:has(> li > input[type='checkbox'][data-task]),
+.markdown ul:has(> li > p:first-child > input[type='checkbox'][data-task]) {
+  padding-left: 0.3em;
+}
+.markdown li ul:has(> li > input[type='checkbox'][data-task]) {
+  padding-left: 1.5em;
+}
+.markdown input[type='checkbox'][data-task] {
+  margin: 0 0.45em 0 0;
+  vertical-align: -0.1em;
+}
+.markdown li:has(> input[type='checkbox'][data-task]:checked) {
+  color: var(--fg-muted);
 }
 /* Boxes that can be ticked (decision 0054). */
 .markdown input[type='checkbox'][data-task]:not(:disabled) {

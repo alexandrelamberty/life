@@ -1106,6 +1106,10 @@ life site serve ~/sites/garden                # preview on http://localhost:1313
   audio, video and PDF are shown, a sheet (CSV or XLSX) is a table (the
   first 500 rows and 50 columns at most, or `rows=`), a text file is
   highlighted, and a 3D model is a download link (the site has no 3D viewer).
+  Alerts (`> [!NOTE]`) get the classes `markdown-alert` and
+  `markdown-alert-<type>`, as GitHub's: the theme styles them, from
+  `layouts/_default/_markup/render-blockquote-alert.html`, which the build writes;
+  other block quotes stay the theme's.
 - **Your files are safe.** The build records what it writes in
   `.life-site/generated.json`. It removes pages you unpublished, and never
   overwrites a file it did not write (nor one it wrote that you changed since): a page that would stops the build with an
@@ -1636,6 +1640,20 @@ at one for its name, as used below):
   Ctrl+S saves. A change made elsewhere meanwhile is merged, as in the CLI.
   "Edit in the external editor" uses `app.editor` (else `editor`) from `config.toml`. An edit
   open in the CLI is refused in the app, and the other way round.
+- **Reading the text** (decision 0055): alerts written as on GitHub, a
+  block quote whose first line is `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`,
+  `[!WARNING]` or `[!CAUTION]` (any word works; text after it is the title),
+  show in a coloured frame with an icon:
+
+  ```markdown
+  > [!WARNING] Before you leave
+  > Check the gas.
+  ```
+
+  A code block shows its language and a Copy button at its top right when the
+  pointer is over it (always on the phone). Headings get a `#` on hover, and a
+  link to a heading of the same text, `[see](#set-up)` for `## Set up`,
+  scrolls to it.
 - **Checklists** (decision 0054): the boxes of a task list (`- [ ] milk`)
   can be ticked in an item's text: the item is saved at once, with only the
   character between the brackets changed (`x`, or a space to untick). In the

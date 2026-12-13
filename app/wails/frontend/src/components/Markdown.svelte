@@ -8,8 +8,10 @@
   // shortcodes a warning icon. Code blocks marked "<language> run"
   // (div.life-run) get a Run bar on the desktop (decision 0039).
   import { mount, onDestroy, unmount } from 'svelte'
+  import Copy from '@lucide/svelte/icons/copy'
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert'
   import FileIcon from './FileIcon.svelte'
+  import IconButton from './IconButton.svelte'
   import RunPanel from './RunPanel.svelte'
   import { ItemService, UI, message } from '../lib/api'
   import { humanSize } from '../lib/attach'
@@ -131,6 +133,41 @@
       }
       if (a.classList.contains('missing')) a.title = 'This attachment no longer exists'
     }
+    // Code blocks (div.life-code, decision 0055) and runnable ones: the
+    // language and a Copy button, over the block's top right corner.
+    for (const box of root.querySelectorAll<HTMLElement>('div.life-code, div.life-run')) {
+      const pre = box.querySelector('pre')
+      if (!pre || box.closest('.life-embed')) continue
+      const tools = document.createElement('div')
+      tools.className = 'life-code-tools'
+      const lang = box.classList.contains('life-code') ? box.dataset.lang : ''
+      if (lang) {
+        const l = document.createElement('span')
+        l.className = 'life-code-lang'
+        l.textContent = lang
+        tools.append(l)
+      }
+      const copy = async () => {
+        try {
+          await navigator.clipboard.writeText(pre.textContent ?? '')
+          app.notify('Code copied')
+        } catch (e) {
+          app.notify(message(e), true)
+        }
+      }
+      marks.push(mount(IconButton, { target: tools, props: { icon: Copy, label: 'Copy the code', size: 14, flat: true, onclick: copy } }))
+      box.prepend(tools)
+    }
+    // Headings with an id (h-<slug>): a # link to themselves, shown on hover.
+    for (const h of root.querySelectorAll<HTMLElement>('h1[id], h2[id], h3[id], h4[id], h5[id], h6[id]')) {
+      const a = document.createElement('a')
+      a.className = 'heading-anchor'
+      a.href = '#' + h.id.replace(/^h-/, '')
+      a.textContent = '#'
+      a.setAttribute('aria-hidden', 'true')
+      a.tabIndex = -1
+      h.append(a)
+    }
     for (const p of root.querySelectorAll<HTMLElement>('.life-embed-error')) {
       const icon = document.createElement('span')
       icon.className = 'life-file-icon'
@@ -198,7 +235,10 @@
         else if (follow) await follow(lo.kind, lo.id)
         else go(to)
       } else if (href.startsWith('#')) {
-        root.querySelector(`[id="${CSS.escape(href.slice(1))}"]`)?.scrollIntoView({ behavior: 'smooth' })
+        // Footnotes by their id; headings by their slug (ids are h-<slug>).
+        const frag = decodeURIComponent(href.slice(1))
+        const el = root.querySelector(`[id="${CSS.escape(frag)}"]`) ?? root.querySelector(`[id="${CSS.escape('h-' + frag)}"]`)
+        el?.scrollIntoView({ behavior: 'smooth' })
       } else if (href.startsWith('/attachment/')) {
         await ItemService.OpenAttachment(href.slice('/attachment/'.length))
       } else if (/^(https?|mailto|tel):/i.test(href)) {

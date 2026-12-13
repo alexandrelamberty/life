@@ -25,9 +25,11 @@ import (
 )
 
 // hugoFiles are the layouts every items section gets: the app's
-// shortcodes (layouts/shortcodes/<kind>.html) and the partial they share.
+// shortcodes (layouts/shortcodes/<kind>.html), the partial they share and
+// the alert render hook (layouts/_default/_markup, decision 0055). all: because
+// go:embed leaves out names that start with _ otherwise.
 //
-//go:embed hugofiles
+//go:embed all:hugofiles
 var hugoFiles embed.FS
 
 // layoutFiles maps each of hugoFiles to its path under layouts/.

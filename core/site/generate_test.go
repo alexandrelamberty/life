@@ -212,6 +212,10 @@ func TestGenerate(t *testing.T) {
 	for rel := range layoutFiles() {
 		want = append(want, rel)
 	}
+	// Alerts render as in the app (decision 0055).
+	if !slices.Contains(want, "layouts/_default/_markup/render-blockquote-alert.html") {
+		t.Errorf("no alert render hook in %v", want)
+	}
 	slices.Sort(want)
 	if got := files(t, site); !slices.Equal(got, want) {
 		t.Fatalf("files\n got %v\nwant %v", got, want)
