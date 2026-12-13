@@ -9,6 +9,8 @@ What Life Suite does today, part by part. Planned features are in the
   database: create, list, show, edit in `$EDITOR`, change fields with `set`,
   archive, delete, convert between types, promote an idea to a project.
 - Editing is crash-safe: `life recover` finishes edits left behind.
+- Lists sort by change, creation or title, either way round (`--sort title-desc`),
+  with pinned items first if asked (`--pinned-first`).
 - Full-text search with filters, tags, links and backlinks.
 - Notes have a `category` (`Software / Go`): `life note list --category`,
   `life note categories`.
@@ -68,6 +70,9 @@ What Life Suite does today, part by part. Planned features are in the
   search), conflicts, pairing and background sync.
 - Side columns you resize by dragging their edge, and hide: Ctrl+B the list,
   Ctrl+Alt+B an item's details.
+- Item lists sorted by change, creation or title, either way round, with
+  pinned items on top if you like, and filtered by status for ideas, projects
+  and articles; each type remembers its order.
 - A tray icon (also in XEmbed trays: polybar, i3bar, tint2), a quick-capture
   window (`life-desktop --capture`), a quick list of one item type with a quick
   viewer (`life-desktop --list memo`, `--view <id>`), and the palette in a

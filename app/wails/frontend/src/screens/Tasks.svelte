@@ -43,7 +43,7 @@
   $effect(() => {
     void app.version
     load(show, project)
-    ItemService.List({ type: 'project', tags: [], status: '', category: '', notebook: '', archived: '', pinned: false, sort: 'title', limit: 500 }).then(
+    ItemService.List({ type: 'project', tags: [], status: '', category: '', notebook: '', archived: '', pinned: false, pinned_first: false, sort: 'title', limit: 500 }).then(
       (v) => (projects = v ?? []),
     )
     TaskService.Lists().then((v) => (lists = v ?? []))

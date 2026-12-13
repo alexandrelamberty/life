@@ -245,6 +245,8 @@ func TestListFilters(t *testing.T) {
 		{[]string{"note", "list", "--archived"}, []string{z}},
 		{[]string{"note", "list", "--all", "--sort", "title"}, []string{a, b, z}},
 		{[]string{"note", "list", "--all", "--sort", "title", "--limit", "1"}, []string{a}},
+		{[]string{"note", "list", "--all", "--sort", "title-desc"}, []string{z, b, a}},
+		{[]string{"note", "list", "--all", "--sort", "title-desc", "--pinned-first"}, []string{b, z, a}},
 	}
 	for _, cs := range cases {
 		if got := plain(cs.args...); !reflect.DeepEqual(got, cs.want) {

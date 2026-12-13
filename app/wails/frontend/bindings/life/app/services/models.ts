@@ -492,7 +492,12 @@ export interface ItemFilter {
     "pinned": boolean;
 
     /**
-     * updated (default), created, title
+     * PinnedFirst lists pinned items before the others (decision 0061).
+     */
+    "pinned_first": boolean;
+
+    /**
+     * store.ItemSorts: updated (default), updated-asc, created, created-asc, title, title-desc
      */
     "sort": string;
     "limit": number;

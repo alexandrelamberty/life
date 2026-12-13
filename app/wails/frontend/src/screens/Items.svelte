@@ -5,6 +5,7 @@
   import ChevronLeft from '@lucide/svelte/icons/chevron-left'
   import Globe from '@lucide/svelte/icons/globe'
   import Pin from '@lucide/svelte/icons/pin'
+  import PinOff from '@lucide/svelte/icons/pin-off'
   import Plus from '@lucide/svelte/icons/plus'
   import IconButton from '../components/IconButton.svelte'
   import Splitter from '../components/Splitter.svelte'
@@ -13,6 +14,8 @@
   import { ItemService, message, type Category, type Collection, type ItemSummary, type Tag } from '../lib/api'
   import { categoryOptions } from '../lib/categories'
   import { showList } from '../lib/columns'
+  import { choices } from '../lib/fields'
+  import { orderOf, parseStored, sorts, storageKey, type Order } from '../lib/listsort'
   import { href } from '../lib/route'
   import { app, go, openDraft } from '../lib/state.svelte'
 
@@ -36,12 +39,20 @@
   let status = $derived(q.status ?? '')
   let notebook = $derived(q.notebook ?? '')
   let archived = $derived(q.archived ?? '')
-  let sort = $derived(q.sort ?? '')
   let category = $derived(q.category ?? '')
+  // The order: the address's, else the one last chosen for this type (decision 0061).
+  let saved = $state(0)
+  let order = $derived.by(() => {
+    void saved
+    return orderOf(q, parseStored(readStored(storageKey(type))))
+  })
+  let sort = $derived(order.sort)
+  let pinnedFirst = $derived(order.pinnedFirst)
+  let statusChoices = $derived(type ? choices(type, 'status') : null)
 
   $effect(() => {
     void app.version
-    const f = { type, tags: tag ? [tag] : [], status, category, notebook, archived, pinned: false, sort, limit: 500 }
+    const f = { type, tags: tag ? [tag] : [], status, category, notebook, archived, pinned: false, pinned_first: pinnedFirst, sort, limit: 500 }
     ItemService.List(f)
       .then((v) => ((items = v ?? []), (error = '')))
       .catch((e) => (error = message(e)))
@@ -52,6 +63,28 @@
     ItemService.Tags().then((v) => (tags = v ?? []))
     if (type === 'note') ItemService.Categories().then((v) => (categories = v ?? []))
   })
+
+  function readStored(k: string): string | null {
+    try {
+      return localStorage.getItem(k)
+    } catch {
+      return null
+    }
+  }
+
+  /** setOrder remembers the order for this type and shows it; the selected item stays. */
+  function setOrder(o: Order) {
+    try {
+      localStorage.setItem(storageKey(type), JSON.stringify(o))
+    } catch {
+      // storage unavailable: the address keeps the order until the list is left
+    }
+    saved++
+    const p = new URLSearchParams(q)
+    p.set('sort', o.sort)
+    p.set('pinned', o.pinnedFirst ? 'top' : 'off')
+    go(href('items', type || undefined) + '?' + p.toString())
+  }
 
   /** with sets (or clears) a query parameter of this list. */
   function withQuery(key: string, value: string): string {
@@ -86,7 +119,7 @@
         <IconButton kind="primary" icon={Plus} label="New {type}" onclick={() => openDraft(ItemService.New(type, q.notebook ?? ''))} />
       {/if}
     </div>
-    <div class="row filters" class:grid={type === 'note'}>
+    <div class="row filters" class:grid={type === 'note' || !!statusChoices}>
       <select value={q.notebook ?? ''} onchange={(e) => go(withQuery('notebook', e.currentTarget.value))} aria-label="Notebook">
         <option value="">All notebooks</option>
         {#each notebooks as n (n.slug)}<option value={n.slug}>{n.name || n.slug}</option>{/each}
@@ -107,11 +140,28 @@
           {/if}
         </select>
       {/if}
+      {#if statusChoices}
+        <select value={status} onchange={(e) => go(withQuery('status', e.currentTarget.value))} aria-label={type === 'article' ? 'Read status' : 'Status'}>
+          <option value="">{type === 'article' ? 'Any read status' : 'Any status'}</option>
+          {#each statusChoices as s (s)}<option value={s}>{s}</option>{/each}
+        </select>
+      {/if}
       <select value={q.archived ?? ''} onchange={(e) => go(withQuery('archived', e.currentTarget.value))} aria-label="Archived">
         <option value="">Not archived</option>
         <option value="only">Archived</option>
         <option value="include">Both</option>
       </select>
+    </div>
+    <div class="row order">
+      <select value={sort} onchange={(e) => setOrder({ sort: e.currentTarget.value as Order['sort'], pinnedFirst })} aria-label="Sort">
+        {#each sorts as [v, label] (v)}<option value={v}>{label}</option>{/each}
+      </select>
+      <IconButton
+        icon={pinnedFirst ? Pin : PinOff}
+        label={pinnedFirst ? 'Pinned items on top: click to sort them with the others' : 'Put pinned items on top'}
+        pressed={pinnedFirst}
+        onclick={() => setOrder({ sort, pinnedFirst: !pinnedFirst })}
+      />
     </div>
     {#if error}<p class="error">{error}</p>{/if}
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
@@ -178,8 +228,17 @@
   .pane > p {
     padding: 0 1rem;
   }
-  .filters {
+  .filters,
+  .order {
     margin-bottom: 0.75rem;
+  }
+  .pane > .order {
+    padding: 0 1rem;
+    flex-wrap: nowrap;
+  }
+  .order select {
+    flex: 1;
+    min-width: 0;
   }
   /* Side by side while each keeps its words; one under another in a narrow list (decision 0060). */
   .filters select {
@@ -244,6 +303,7 @@
     padding-top: 0.75rem;
   }
   :global(html.mobile) .pane > .toolbar,
+  :global(html.mobile) .pane > .order,
   :global(html.mobile) .filters {
     padding: 0 0.9rem;
   }

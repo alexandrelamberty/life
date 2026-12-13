@@ -469,3 +469,38 @@ func TestItemPreviewTask(t *testing.T) {
 		t.Errorf("missing box: err %v", err)
 	}
 }
+
+func TestItemListSortPinned(t *testing.T) {
+	a, _ := newApp(t, newEnv(t), nil)
+	s := a.Items
+	b := must[*Item](t)(s.Create(NewItem{Type: "note", Title: "Banana"}))
+	must[*Item](t)(s.Create(NewItem{Type: "note", Title: "apple"}))
+	must[*Item](t)(s.Create(NewItem{Type: "note", Title: "Cherry"}))
+	must[*Item](t)(s.Set(b.ID, []string{"pinned=true"}))
+	titles := func(f ItemFilter) string {
+		var out []string
+		for _, it := range must[[]ItemSummary](t)(s.List(f)) {
+			out = append(out, it.Title)
+		}
+		return strings.Join(out, ",")
+	}
+	cases := []struct {
+		name string
+		f    ItemFilter
+		want string
+	}{
+		{"A to Z, case ignored", ItemFilter{Type: "note", Sort: "title"}, "apple,Banana,Cherry"},
+		{"Z to A", ItemFilter{Type: "note", Sort: "title-desc"}, "Cherry,Banana,apple"},
+		{"pinned on top", ItemFilter{Type: "note", Sort: "title-desc", PinnedFirst: true}, "Banana,Cherry,apple"},
+		// The limit counts pinned items only, so an older pinned item is not cut off.
+		{"pinned only, limit", ItemFilter{Type: "note", Pinned: true, Sort: "title-desc", Limit: 1}, "Banana"},
+	}
+	for _, c := range cases {
+		if got := titles(c.f); got != c.want {
+			t.Errorf("%s: %s, want %s", c.name, got, c.want)
+		}
+	}
+	if _, err := s.List(ItemFilter{Sort: "size"}); err == nil {
+		t.Error("bad sort accepted")
+	}
+}

@@ -544,7 +544,7 @@ type has the same verbs.
 | Command | Does |
 | --- | --- |
 | `life <type> new [title] [--tag t]… [--collection c] [--no-edit]` | Create an item. Opens the editor, unless `--no-edit` is given or text is piped on stdin (it becomes the body) |
-| `life <type> list [--tag t]… [--status s] [--archived\|--all] [--sort updated\|created\|title] [--limit n] [--collection c]` | List items, newest change first. Pinned items are marked `*`. Archived items are hidden unless `--archived` (only archived) or `--all`. For notes, `--category c` lists that category and those under it (case ignored), and the fourth column is the category |
+| `life <type> list [--tag t]… [--status s] [--archived\|--all] [--sort order] [--pinned-first] [--limit n] [--collection c]` | List items, newest change first. `--sort` takes `updated` or `created` (newest first), `title` (A to Z), or `updated-asc`, `created-asc`, `title-desc` the other way round; `--pinned-first` lists pinned items before the others. Pinned items are marked `*`. Archived items are hidden unless `--archived` (only archived) or `--all`. For notes, `--category c` lists that category and those under it (case ignored), and the fourth column is the category |
 | `life note categories` | The categories of notes, with how many notes each has |
 | `life <type> show <ref> [--raw\|--render]` | Print the item as Life Markdown. `--raw` prints only the body; `--render` formats it for the terminal |
 | `life <type> edit <ref>` | Edit the item in your editor (see below) |
@@ -1287,7 +1287,7 @@ tasks     task_done           write   Complete a task
 
 | Tool | What it does |
 | --- | --- |
-| `notes_list` | Notes without their bodies, newest change first; filters: notebook, tags (a tag matches its children), title part, category (and the ones below it), archived (`exclude`, `only`, `include`), sort, limit (50, at most 200) |
+| `notes_list` | Notes without their bodies, newest change first; filters: notebook, tags (a tag matches its children), title part, category (and the ones below it), archived (`exclude`, `only`, `include`), sort (`updated`, `created`, `title`, or `updated-asc`, `created-asc`, `title-desc`), limit (50, at most 200) |
 | `notes_search` | Full-text search in notes with the query syntax of `life search` (`tag:`, `in:`, `is:archived`, `before:`, …) |
 | `note_get` | One note with its body and every field, by ID or title, with the outline of the body (its headings, where each section starts and how long it is). A long body comes in parts of at most 10,000 characters (`max_chars`, up to 50,000), cut after a line; `truncated` and `next_offset` say how to read on, `section` reads the part under one heading. The other item types' `_get` tools do the same. The server tells the assistant to pass IDs in full: notes imported together (`life import --markdown`) share their first 10 characters, the ULID's time part, so a short prefix matches many. A prefix still works; when it matches several items the error lists the first 10 |
 | `note_categories` | The categories with their note counts |
@@ -1621,7 +1621,11 @@ at one for its name, as used below):
 - **Today**: a quick memo field, today's agenda, tasks due today or overdue,
   today's journal entry, pinned items, and edits in progress.
 - **Items** per type, in three panes: the list with filters (notebook, tag,
-  archived, and category for notes; a category includes those under it) on the left, the selected item in the middle (type, notebook and
+  archived, category for notes, status for ideas and projects, read status for
+  articles; a category includes those under it) and its order (a Sort menu:
+  updated or created, newest or oldest first, title A to Z or Z to A; the pin
+  button puts pinned items on top; each item type remembers its order on this
+  device) on the left, the selected item in the middle (type, notebook and
   status in a row above its rendered Markdown, each editable there), and the
   properties panel (the other fields, tags, pinned, archived, dates; a note's
   category suggests the ones in use as you type),

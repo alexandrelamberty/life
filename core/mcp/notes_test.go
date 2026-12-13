@@ -89,6 +89,7 @@ func TestNotesList(t *testing.T) {
 		{"archived only", map[string]any{"archived": "only"}, "Bonsai watering", false, ""},
 		{"include, by title", map[string]any{"archived": "include", "sort": "title"}, "Bonsai watering, Go tips", false, ""},
 		{"limit", map[string]any{"archived": "include", "sort": "title", "limit": 1}, "Bonsai watering", true, ""},
+		{"title Z to A", map[string]any{"archived": "include", "sort": "title-desc"}, "Go tips, Bonsai watering", false, ""},
 		{"tag matches its children", map[string]any{"tags": []string{"dev"}}, "Go tips", false, ""},
 		{"category matches lower levels", map[string]any{"category": "software"}, "Go tips", false, ""},
 		{"other category", map[string]any{"category": "Garden"}, "", false, ""},
@@ -96,7 +97,7 @@ func TestNotesList(t *testing.T) {
 		{"title part", map[string]any{"title": "TIPS"}, "Go tips", false, ""},
 		{"unknown notebook", map[string]any{"notebook": "nope"}, "", false, `no notebook "nope"; notebooks_list`},
 		{"bad archived", map[string]any{"archived": "yes"}, "", false, "want exclude, only or include"},
-		{"bad sort", map[string]any{"sort": "size"}, "", false, "want updated, created or title"},
+		{"bad sort", map[string]any{"sort": "size"}, "", false, "want updated, updated-asc, created"},
 		{"limit too big", map[string]any{"limit": 500}, "", false, "want 1 to 200"},
 	}
 	for _, tt := range tests {

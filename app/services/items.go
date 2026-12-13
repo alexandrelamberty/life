@@ -72,8 +72,10 @@ type ItemFilter struct {
 	Notebook string   `json:"notebook"`
 	Archived string   `json:"archived"` // "" = hide archived, "include", "only"
 	Pinned   bool     `json:"pinned"`   // only pinned items
-	Sort     string   `json:"sort"`     // updated (default), created, title
-	Limit    int      `json:"limit"`
+	// PinnedFirst lists pinned items before the others (decision 0061).
+	PinnedFirst bool   `json:"pinned_first"`
+	Sort        string `json:"sort"` // store.ItemSorts: updated (default), updated-asc, created, created-asc, title, title-desc
+	Limit       int    `json:"limit"`
 }
 
 func (s *ItemService) ctx() context.Context { return context.Background() }
@@ -90,7 +92,8 @@ func (s *ItemService) notebooks(ctx context.Context) map[string]string {
 // List lists items, newest first unless sorted otherwise.
 func (s *ItemService) List(f ItemFilter) ([]ItemSummary, error) {
 	ctx := s.ctx()
-	sf := store.ItemFilter{Tags: f.Tags, Status: f.Status, Category: f.Category, Sort: f.Sort, Limit: f.Limit}
+	sf := store.ItemFilter{Tags: f.Tags, Status: f.Status, Category: f.Category, Pinned: f.Pinned, PinnedFirst: f.PinnedFirst,
+		Sort: f.Sort, Limit: f.Limit}
 	if f.Type != "" {
 		t, err := model.ParseItemType(f.Type)
 		if err != nil {
@@ -118,9 +121,6 @@ func (s *ItemService) List(f ItemFilter) ([]ItemSummary, error) {
 	nb := s.notebooks(ctx)
 	out := []ItemSummary{}
 	for _, it := range list {
-		if f.Pinned && !it.Pinned {
-			continue
-		}
 		out = append(out, s.summary(it, nb))
 	}
 	return out, nil
