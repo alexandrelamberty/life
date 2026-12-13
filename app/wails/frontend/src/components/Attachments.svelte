@@ -131,7 +131,8 @@
   {#if list.length === 0}
     <p class="muted">None</p>
   {:else}
-    <ul>
+    <!-- A long list scrolls in place, under its heading, so Links stay in view. -->
+    <ul class:long={list.length > 8}>
       {#each list as a (a.id)}
         <li draggable={!!ed} ondragstart={(e) => drag(e, a)} title={ed ? 'Drag onto the text to insert it there' : undefined}>
           <FileIcon mime={a.mime} name={a.filename} size={15} />
@@ -186,6 +187,13 @@
     margin: 0;
     padding: 0;
     list-style: none;
+    max-height: 14rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  ul.long {
+    border-block: 1px solid var(--border);
+    padding-inline-end: 0.25rem;
   }
   li {
     padding: 0.25rem 0;
