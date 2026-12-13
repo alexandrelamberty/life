@@ -46,7 +46,8 @@
 
   onMount(() => {
     const r = area.getBoundingClientRect()
-    sketch = request.sketch ? structuredClone(request.sketch) : newSketch(Math.max(320, r.width - 32), Math.max(240, r.height - 32))
+    // A plain copy: the request may hold the sketch in Svelte state, a proxy structuredClone refuses.
+    sketch = request.sketch ? $state.snapshot(request.sketch) : newSketch(Math.max(320, r.width - 32), Math.max(240, r.height - 32))
     history = new History(sketch.strokes)
     const ro = new ResizeObserver(fit)
     ro.observe(area)
@@ -272,6 +273,8 @@
     z-index: 15; /* above the app and search, under dialogs (20) and notices */
     display: flex;
     flex-direction: column;
+    /* clear of the phone's system bars, as the app's other overlays */
+    padding: var(--safe-top, 0px) var(--safe-right, 0px) var(--safe-bottom, 0px) var(--safe-left, 0px);
     background: var(--bg-alt);
   }
   .bar {
@@ -280,7 +283,6 @@
     align-items: center;
     gap: 0.6rem;
     padding: 0.5rem 0.75rem;
-    padding-top: max(0.5rem, env(safe-area-inset-top));
     border-bottom: 1px solid var(--border);
     background: var(--panel);
   }

@@ -18,7 +18,7 @@
   let html = $state('')
   let note = $state('')
   let loaded = $state(false)
-  let sketch = $state<Sketch | null>(null)
+  let sketch = $state.raw<Sketch | null>(null) // plain data, handed to the pad
 
   $effect(() => {
     const e = embed
