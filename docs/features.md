@@ -73,7 +73,8 @@ What Life Suite does today, part by part. Planned features are in the
 - Attachments in the text open in their program, or pop out into a floating
   window of their own with Life's viewer (sheets, PDFs, documents, text…).
 - Ctrl+K opens a found item in the window or in the floating quick viewer
-  (your choice; Shift+Enter the other way).
+  (your choice; Shift+Enter the other way); pin the viewers to keep several
+  notes open side by side, each in its own small window.
 - Settings → Logs shows what the app reports about itself (sync runs that
   changed something or failed, errors), kept in a capped `app.log`.
 - Shopping lists on Today: task lists you add to at home and tick off in the

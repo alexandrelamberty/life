@@ -40,7 +40,7 @@ type quickSpec struct {
 var quickSpecs = map[string]quickSpec{
 	"capture": {name: "capture", title: "Quick capture", width: 520, height: 260, route: "#/capture", fixed: true},
 	"list":    {name: "quicklist", title: "Memos — Life", width: 640, height: 560, route: "#/quick-list/memo"},
-	"viewer":  {name: "quickview", title: "Life", width: 600, height: 680, route: "#/quick-view/"},
+	"viewer":  {name: "quickview", title: "Life", width: viewerWidth, height: viewerHeight, route: "#/quick-view/"},
 	"palette": {name: "quickpalette", title: "Search — Life", width: 640, height: 460, route: "#/quick-palette", hideOnBlur: true},
 }
 
@@ -175,8 +175,13 @@ func (s *shell) showList(typ string) {
 	s.showQuick("list", "#/quick-list/"+url.PathEscape(typ), listTitles[typ]+" — Life")
 }
 
-// showViewer opens the quick viewer on an item.
-func (s *shell) showViewer(id string) { s.showQuick("viewer", "#/quick-view/"+url.PathEscape(id), "") }
+// showViewer opens the reusable quick viewer on an item.
+func (s *shell) showViewer(id string) {
+	s.mu.Lock()
+	s.viewerItem = id
+	s.mu.Unlock()
+	s.showQuick("viewer", "#/quick-view/"+url.PathEscape(id), "")
+}
 
 // showPalette opens the command palette window (decision 0048).
 func (s *shell) showPalette() { s.showQuick("palette", "#/quick-palette", "") }
@@ -205,11 +210,53 @@ func (s *shell) quick(window, arg string) error {
 	return nil
 }
 
+// viewerPlace is where an item opens in the quick viewers (decision 0068).
+type viewerPlace int
+
+const (
+	inMainViewer viewerPlace = iota // the reusable viewer, made ahead
+	inOwnViewer                     // the viewer of its own that already shows it
+	inNewViewer                     // a new viewer of its own
+)
+
+// chooseViewer says where item id opens. A viewer of its own that shows it
+// comes to the front. Otherwise, unless viewers are kept, the reusable
+// viewer shows it. Kept, nothing shown is replaced: the reusable viewer
+// shows it when hidden or already on it, else a new viewer does.
+func chooseViewer(keep, mainVisible bool, mainItem, id string, ownOpen bool) viewerPlace {
+	switch {
+	case ownOpen:
+		return inOwnViewer
+	case !keep, !mainVisible, mainItem == id:
+		return inMainViewer
+	}
+	return inNewViewer
+}
+
+// viewerWidth and viewerHeight are a quick viewer's size; viewerStep moves
+// each new viewer of its own down and right, so they do not cover each other.
+const viewerWidth, viewerHeight, viewerStep = 600, 680, 32
+
 func (s *shell) openViewer(id string) error {
 	if strings.TrimSpace(id) == "" {
 		return errors.New("no item to view")
 	}
-	s.showViewer(id)
+	keep := false
+	if p, err := s.svc.Settings.Prefs(); err == nil {
+		keep = p.KeepViewers
+	}
+	s.mu.Lock()
+	own, main, mainItem := s.viewerWins[id], s.quickWins["viewer"], s.viewerItem
+	s.mu.Unlock()
+	switch chooseViewer(keep, main != nil && main.IsVisible(), mainItem, id, own != nil) {
+	case inOwnViewer:
+		own.Show()
+		own.Focus()
+	case inMainViewer:
+		s.showViewer(id)
+	case inNewViewer:
+		s.newViewer(id)
+	}
 	// The list closes once it has opened an item, unless Settings keeps it.
 	if p, err := s.svc.Settings.Prefs(); err == nil && !p.KeepQuickList {
 		s.hideQuick("list")
@@ -277,4 +324,43 @@ func fileWindowTitle(name string) string {
 		name = string(r[:59]) + "…"
 	}
 	return name + " — Life"
+}
+
+// newViewer opens a quick viewer of its own on item id (decision 0068):
+// made when asked, floating like the reusable one, a step below and right
+// of the last, and closed for good. Its page knows it by ?own=1 and closes
+// its own window on Escape.
+func (s *shell) newViewer(id string) {
+	w := s.app.Window.NewWithOptions(application.WebviewWindowOptions{
+		Name:             "view-" + id,
+		Title:            "Life",
+		Width:            viewerWidth,
+		Height:           viewerHeight,
+		URL:              "/#/quick-view/" + url.PathEscape(id) + "?own=1",
+		Hidden:           true,
+		BackgroundColour: s.background(true),
+	})
+	w.OnWindowEvent(events.Common.WindowClosing, func(*application.WindowEvent) {
+		s.mu.Lock()
+		delete(s.viewerWins, id)
+		s.mu.Unlock()
+	})
+	s.mu.Lock()
+	if s.viewerWins == nil {
+		s.viewerWins = map[string]*application.WebviewWindow{}
+	}
+	s.viewerWins[id] = w
+	n := len(s.viewerWins)
+	s.mu.Unlock()
+	xid := floatWindow(w)
+	x, y, ok := s.centre(viewerWidth, viewerHeight)
+	if ok {
+		x, y = x+n*viewerStep, y+n*viewerStep
+		w.SetPosition(x, y)
+	}
+	w.Show()
+	if ok {
+		placeWindow(xid, x, y, viewerWidth, viewerHeight)
+	}
+	w.Focus()
 }

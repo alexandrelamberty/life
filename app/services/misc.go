@@ -113,6 +113,10 @@ type Prefs struct {
 	// KeepQuickList keeps the desktop's quick list open when it opens an
 	// item in the quick viewer; by default it closes (decision 0047).
 	KeepQuickList bool `json:"keep_quick_list,omitempty"`
+	// KeepViewers keeps quick viewers open: each item opens in a viewer of
+	// its own instead of replacing the one shown (the viewer's pin,
+	// decision 0068).
+	KeepViewers bool `json:"keep_viewers,omitempty"`
 	// PaletteOpen is where Ctrl+K in the main window opens an item: "here"
 	// (the default, also written "") or "viewer", the quick viewer; Shift
 	// opens it the other way (decision 0062).

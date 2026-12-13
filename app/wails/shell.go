@@ -25,7 +25,12 @@ type shell struct {
 	// Attachments popped out of the text, one window each, by attachment
 	// ID (decision 0063); closed for real, not reused.
 	fileWins map[string]*application.WebviewWindow
-	menu     *application.WebviewWindow // the XEmbed tray's menu (tray_linux.go)
+	// Quick viewers beyond the reusable one, by item ID, while viewers are
+	// kept open (decision 0068); closed for real. viewerItem is the item the
+	// reusable viewer shows.
+	viewerWins map[string]*application.WebviewWindow
+	viewerItem string
+	menu       *application.WebviewWindow // the XEmbed tray's menu (tray_linux.go)
 }
 
 // ServiceName names the service in the bindings.

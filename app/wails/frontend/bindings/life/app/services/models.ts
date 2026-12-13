@@ -768,6 +768,13 @@ export interface Prefs {
     "keep_quick_list"?: boolean;
 
     /**
+     * KeepViewers keeps quick viewers open: each item opens in a viewer of
+     * its own instead of replacing the one shown (the viewer's pin,
+     * decision 0068).
+     */
+    "keep_viewers"?: boolean;
+
+    /**
      * PaletteOpen is where Ctrl+K in the main window opens an item: "here"
      * (the default, also written "") or "viewer", the quick viewer; Shift
      * opens it the other way (decision 0062).

@@ -103,6 +103,12 @@
     await reload()
   }
 
+  async function keepViewers(on: boolean) {
+    if (!s) return
+    await attempt(SettingsService.SetPrefs({ ...s.prefs, keep_viewers: on }))
+    await reload()
+  }
+
   async function keepQuickList(on: boolean) {
     if (!s) return
     await attempt(SettingsService.SetPrefs({ ...s.prefs, keep_quick_list: on }))
@@ -179,6 +185,10 @@
         <label class="radio" hidden={app.mobile}>
           <input type="checkbox" checked={s.prefs.keep_quick_list ?? false} onchange={(e) => keepQuickList(e.currentTarget.checked)} />
           Keep the quick list open after opening an item
+        </label>
+        <label class="radio" hidden={app.mobile}>
+          <input type="checkbox" checked={s.prefs.keep_viewers ?? false} onchange={(e) => keepViewers(e.currentTarget.checked)} />
+          Keep quick viewers open: each item opens in a viewer of its own (the pin in a viewer)
         </label>
         <label class="radio" hidden={app.mobile}>
           Ctrl+K opens items

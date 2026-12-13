@@ -67,3 +67,26 @@ func TestFileWindowTitle(t *testing.T) {
 		}
 	}
 }
+
+func TestChooseViewer(t *testing.T) {
+	cases := []struct {
+		name              string
+		keep, mainVisible bool
+		mainItem, id      string
+		ownOpen           bool
+		want              viewerPlace
+	}{
+		{"not kept: the reusable viewer", false, true, "A", "B", false, inMainViewer},
+		{"not kept, hidden", false, false, "A", "B", false, inMainViewer},
+		{"its own viewer is open: to the front", false, true, "A", "B", true, inOwnViewer},
+		{"kept, the reusable one hidden: it shows it", true, false, "A", "B", false, inMainViewer},
+		{"kept, the reusable one on this item", true, true, "B", "B", false, inMainViewer},
+		{"kept, the reusable one shows another: a new viewer", true, true, "A", "B", false, inNewViewer},
+		{"kept, its own already open", true, true, "A", "B", true, inOwnViewer},
+	}
+	for _, c := range cases {
+		if got := chooseViewer(c.keep, c.mainVisible, c.mainItem, c.id, c.ownOpen); got != c.want {
+			t.Errorf("%s: %v, want %v", c.name, got, c.want)
+		}
+	}
+}

@@ -1598,7 +1598,13 @@ opening an item" keeps it), Escape clears the filter and then closes the
 window. The quick viewer shows the item's text read only: Escape closes it
 (back to the list when it stayed open), E opens it in
 Life's editor, Ctrl+Enter opens it in Life; a wikilink to an item shows that
-item in the viewer. `life-desktop --view <id>` opens the viewer directly. Their window titles say
+item in a viewer. The pin (or P) keeps viewers open, in every viewer at once
+(decision 0068): while it is on, an item never replaces the one a viewer shows,
+it opens in a viewer of its own, a little below and to the right of the last,
+so you can read several notes side by side; opening an item already shown
+brings its viewer to the front. Off, the next item replaces the viewer's again;
+Settings → Appearance → "Keep quick viewers open" is the same switch.
+`life-desktop --view <id>` opens the viewer directly. Their window titles say
 what they show ("Memos — Life", or the item's title then "— Life"), for the
 window manager's bar and Alt+Tab; i3 rules can match them, for example
 `[class="life-desktop" title="^Memos"]`. Like
@@ -1826,7 +1832,7 @@ at one for its name, as used below):
   event, journal and contact forms let you pick the collection.
 - **Settings**, one page per kind in a left column: Sync (pair or unpair, a full
   sync, the sync state), Appearance (theme: system, light, dark; folded menu;
-  keeping the quick list open; where Ctrl+K opens items),
+  keeping the quick list open; keeping quick viewers open; where Ctrl+K opens items),
   Collections, Logs (the app's log, newest first: sync runs that changed
   something or failed, errors; a level filter, Copy for a bug report, and Open
   the log file; decision 0067), and Configuration: every setting of `config.toml` as a form
