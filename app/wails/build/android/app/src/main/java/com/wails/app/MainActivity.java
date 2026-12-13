@@ -23,6 +23,7 @@ import android.provider.OpenableColumns;
 import android.util.Base64;
 import android.util.Log;
 import android.webkit.ConsoleMessage;
+import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebChromeClient.FileChooserParams;
@@ -72,6 +73,10 @@ public class MainActivity extends AppCompatActivity {
     private static final int PHOTO_CAPTURE_REQUEST = 7002;
     private static final int VIDEO_CAPTURE_REQUEST = 7003;
     private static final int CAMERA_PERMISSION_REQUEST = 7010;
+    // The page's own camera (getUserMedia), for scanning a pairing QR code
+    // (decision 0071): the web view asks, the app asks the user once.
+    private static final int WEBVIEW_CAMERA_REQUEST = 7011;
+    private PermissionRequest pendingWebCamera;
 
     // In-flight callback for an HTML <input type="file"> chooser opened by the
     // WebView's WebChromeClient (null when idle).
@@ -227,11 +232,36 @@ public class MainActivity extends AppCompatActivity {
         // A WebChromeClient is required for HTML <input type="file"> elements to
         // work; without onShowFileChooser the WebView silently ignores clicks on
         // file inputs. It also forwards JS console messages to logcat for
-        // debugging. Note: in-page permission prompts (geolocation, getUserMedia)
-        // require an onPermissionRequest override which is not provided here;
-        // those requests will be denied by the default implementation until a
-        // scoped permissions handler is added.
+        // debugging. onPermissionRequest grants the page the camera only
+        // (getUserMedia video, for the pairing QR scanner, decision 0071),
+        // after the user allowed the app the camera; everything else is denied.
         webView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onPermissionRequest(final PermissionRequest request) {
+                runOnUiThread(() -> {
+                    boolean videoOnly = true;
+                    for (String r : request.getResources()) {
+                        if (!PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(r)) videoOnly = false;
+                    }
+                    if (!videoOnly) {
+                        request.deny();
+                        return;
+                    }
+                    if (checkSelfPermission("android.permission.CAMERA") == PackageManager.PERMISSION_GRANTED) {
+                        request.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+                        return;
+                    }
+                    if (pendingWebCamera != null) pendingWebCamera.deny();
+                    pendingWebCamera = request;
+                    requestPermissions(new String[]{"android.permission.CAMERA"}, WEBVIEW_CAMERA_REQUEST);
+                });
+            }
+
+            @Override
+            public void onPermissionRequestCanceled(PermissionRequest request) {
+                if (request == pendingWebCamera) pendingWebCamera = null;
+            }
+
             @Override
             public boolean onConsoleMessage(ConsoleMessage msg) {
                 if (DEBUG) {
@@ -305,6 +335,18 @@ public class MainActivity extends AppCompatActivity {
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == WEBVIEW_CAMERA_REQUEST) {
+            PermissionRequest r = pendingWebCamera;
+            pendingWebCamera = null;
+            if (r != null) {
+                if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                    r.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+                } else {
+                    r.deny();
+                }
+            }
+            return;
+        }
         if (requestCode == CAMERA_PERMISSION_REQUEST) {
             if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
                 launchCameraCapture(pendingCaptureIsVideo);

@@ -5,6 +5,7 @@ export {
   CollectionService,
   ConflictService,
   ContactService,
+  DeviceService,
   ImportService,
   ItemService,
   JournalService,
@@ -21,6 +22,7 @@ export type { Insets } from '../../bindings/lifedesktop/models'
 export type * from '../../bindings/life/app/services/models'
 export type { Draft, Pending } from '../../bindings/life/core/editflow/models'
 export type { Conflict } from '../../bindings/life/core/client/models'
+export type { Device } from '../../bindings/life/core/syncapi/models'
 export type { Book } from '../../bindings/life/core/sheet/models'
 export type { Document as OfficeDocument } from '../../bindings/life/core/office/models'
 export type { Report as ImportReport, Note as ImportNote } from '../../bindings/life/core/mdimport/models'

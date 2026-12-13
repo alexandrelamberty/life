@@ -218,6 +218,17 @@ func TestAdminDevicesCommands(t *testing.T) {
 	if !regexp.MustCompile(`phone\s+app\s+\S+\s+never\s+0\s+active\s+yes`).MatchString(out) {
 		t.Errorf("list: %q", out)
 	}
+	out, _, code = lifed(t, vars, "pair", "--qr", "--url", "https://life.example.ts.net/")
+	if code != 0 || !strings.Contains(out, "▀") || !strings.Contains(out, "life login 'life://pair?code=") ||
+		!strings.Contains(out, "server=https%3A%2F%2Flife.example.ts.net'") {
+		t.Errorf("pair --qr: %d %q", code, out)
+	}
+	if _, errOut, code := lifed(t, vars, "pair", "--qr"); code != 1 || !strings.Contains(errOut, "--qr needs --url") {
+		t.Errorf("pair --qr without --url: %d %q", code, errOut)
+	}
+	if _, errOut, code := lifed(t, vars, "pair", "--qr", "--url", "http://life.example"); code != 1 || !strings.Contains(errOut, "https") {
+		t.Errorf("pair --qr --url http: %d %q", code, errOut)
+	}
 	if out, _, code := lifed(t, vars, "devices", "unadmin", dev.ID); code != 0 || !strings.Contains(out, "no longer an admin") {
 		t.Errorf("unadmin: %d %q", code, out)
 	}

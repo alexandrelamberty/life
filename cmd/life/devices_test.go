@@ -68,3 +68,36 @@ func TestDevicesCommands(t *testing.T) {
 	}
 	admin.fails(exitNotFound, "devices", "revoke", "ZZZZ")
 }
+
+func TestDevicesPairAndLoginWithLink(t *testing.T) {
+	s := newTestServer(t)
+	admin, phone, plain := s.machine(t), s.machine(t), s.machine(t)
+	out, errOut, exit := admin.runIn("", "login", s.srv.URL, "--code", s.adminCode(), "--name", "desktop", "--print-token", "--no-sync")
+	if exit != exitOK {
+		t.Fatalf("admin login: %d %q", exit, errOut)
+	}
+	admin.vars["LIFE_TOKEN"] = strings.TrimSpace(out)
+
+	var pc struct {
+		Code, Link string
+		Admin      bool
+	}
+	if err := json.Unmarshal([]byte(admin.ok("devices", "pair", "--json")), &pc); err != nil || pc.Admin {
+		t.Fatalf("devices pair --json: %v %+v", err, pc)
+	}
+	if !strings.HasPrefix(pc.Link, "life://pair?") || !strings.Contains(pc.Link, pc.Code) {
+		t.Fatalf("link %q", pc.Link)
+	}
+	if out := admin.ok("devices", "pair", "--qr", "--admin"); !strings.Contains(out, "▀") || !strings.Contains(out, "(an admin device)") ||
+		!strings.Contains(out, "life login 'life://pair?") {
+		t.Errorf("devices pair --qr: %q", out)
+	}
+
+	// The link alone pairs a device; a different --code is refused.
+	plain.fails(exitUsage, "login", pc.Link, "--code", "AAAAA-BBBBB")
+	plain.fails(exitUsage, "login", "life://pair?server=http://example.org&code=X")
+	_, errOut, exit = phone.runIn("", "login", pc.Link, "--name", "phone", "--no-sync")
+	if exit != exitOK || !strings.Contains(errOut, `Paired with `+s.srv.URL+` as "phone"`) {
+		t.Errorf("login with link: %d %q", exit, errOut)
+	}
+}

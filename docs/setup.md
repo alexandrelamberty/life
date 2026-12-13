@@ -412,6 +412,21 @@ sudo -u lifed lifed pair
 Then run `life login` on the device (see *Sync* below) and type the code. The
 server may keep running while you pair.
 
+**With a QR code.** For the app, print a QR code instead and scan it with
+Settings → Sync → Scan the code. `--url` is the server's address as the
+devices reach it:
+
+```sh
+sudo -u lifed lifed pair --qr --url https://lifed.example.ts.net
+# (the QR code)
+# Pairing code: 7KQ2M-X9D4F
+# Valid once, until 14:32. Scan the QR code in the app, or run:
+#   life login 'life://pair?code=7KQ2M-X9D4F&server=https%3A%2F%2Flifed.example.ts.net'
+```
+
+Once one device is an admin (below), pair the others from it: Settings →
+Devices → Pair a device in the app, or `life devices pair --qr`.
+
 **Admin devices.** `lifed pair --admin` pairs a device that may also manage
 the server from the device: list and revoke devices, make another device an
 admin (`life devices`), and later pair devices and back up the server from
@@ -420,7 +435,7 @@ the app. A device paired before v0.5.0 is not an admin: make one with
 
 | Command | Does |
 | --- | --- |
-| `lifed pair [--admin]` | Print a one-time pairing code, valid for 10 minutes; `--admin`: the device it pairs is an admin |
+| `lifed pair [--admin] [--qr --url <url>]` | Print a one-time pairing code, valid for 10 minutes; `--admin`: the device it pairs is an admin; `--qr`: also its QR code, a pairing link to the server at `--url` |
 | `lifed devices list [--json]` | Paired devices and DAV app passwords: ID, name, scope (`app` or `dav`), when added, last seen, last cursor (`-` for DAV), active or revoked, admin |
 | `lifed devices add-dav <name>` | Create an app password for a CalDAV/CardDAV client and print it once |
 | `lifed devices revoke <id>` | Revoke a device or app password (ID or a unique prefix); it stops working at once |
@@ -1473,7 +1488,7 @@ before this version reloads the server state once (`full resync: dav`).
 
 | Command | Does |
 | --- | --- |
-| `life login [<url>] [--code c] [--name n] [--print-token]` | Pair this device and sync. `--name` defaults to the host name |
+| `life login [<url> \| <link>] [--code c] [--name n] [--print-token]` | Pair this device and sync. `--name` defaults to the host name; a pairing link (`life://pair?…`) gives the URL and the code |
 | `life sync [--full] [--json]` | Sync now. `--full` reloads the whole server state (local changes are kept) |
 | `life sync status [--json]` | Server, device, last sync, last error, waiting and rejected changes, open conflicts |
 | `life sync retry` | Mark the changes the server rejected to be sent again at the next sync (after the server was updated); run `life sync` to send them now |
@@ -1482,6 +1497,7 @@ before this version reloads the server state once (`full resync: dav`).
 | `life conflicts resolve <id>` | Mark a field conflict handled |
 | `life logout` | Forget the server and token. Local data and waiting changes stay |
 | `life devices [list] [--json]` | The server's devices and DAV app passwords, this device marked; for an admin device |
+| `life devices pair [--admin] [--qr] [--json]` | A one-time code to pair another device, with its pairing link; `--qr` prints its QR code |
 | `life devices revoke\|admin\|unadmin <id>` | Revoke another device, or give or take its admin right (ID or a unique prefix); exit 6 when the server cannot be reached |
 
 Conflicts never overwrite your data silently:
@@ -1843,8 +1859,11 @@ at one for its name, as used below):
   journal entry or contact, several collections fit and none is the default,
   the app asks which one; "Use it from now on" makes it the default. The task,
   event, journal and contact forms let you pick the collection.
-- **Settings**, one page per kind in a left column: Sync (pair or unpair, a full
-  sync, the sync state), Appearance (theme: system, light, dark; folded menu;
+- **Settings**, one page per kind in a left column: Sync (pair by scanning a QR
+  code or with a code, unpair, a full sync, the sync state), Devices (when
+  paired: whether this device is an admin; on an admin device the server's
+  devices, revoke one, make one an admin, and Pair a device, which shows a QR
+  code for the new device to scan; decisions 0070, 0071), Appearance (theme: system, light, dark; folded menu;
   keeping the quick list open; keeping quick viewers open; where Ctrl+K opens items),
   Collections, Logs (the app's log, newest first: sync runs that changed
   something or failed, errors; a level filter, Copy for a bug report, and Open
@@ -1937,10 +1956,13 @@ phone asks to confirm each install: keep it unlocked and tap Install.
 
 ### Pair and use
 
-1. On the server, `lifed pair` prints a pairing code.
-2. In the app, tap "Not paired: set up sync" (or Settings → Sync), enter the
-   server URL and the code. Leave the device name empty to use the phone's
-   name (for example "Redmi Note 14 Pro+ 5G").
+1. On a paired admin device, open Settings → Devices → Pair a device: it shows
+   a QR code. (Or on the server: `lifed pair --qr --url https://…`, or plain
+   `lifed pair` for a code to type.)
+2. In the app, tap "Not paired: set up sync" (or Settings → Sync), then Scan
+   the code and hold the phone over the QR code; allow the camera the first
+   time. Or enter the server URL and the code. Leave the device name empty to
+   use the phone's name (for example "Redmi Note 14 Pro+ 5G").
 
 The phone must reach the server by name over HTTPS. A name that only your home
 DNS knows may not resolve on the phone, which can prefer another DNS server;

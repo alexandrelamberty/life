@@ -77,6 +77,7 @@ func New(db *store.DB, opts Options) *Server {
 	s.mux.Handle("GET "+syncapi.PathAdminDevices, s.protocol(s.admin(s.listDevices)))
 	s.mux.Handle("POST "+syncapi.PathAdminDevices+"/{id}/revoke", s.protocol(s.admin(s.revokeDevice)))
 	s.mux.Handle("PUT "+syncapi.PathAdminDevices+"/{id}/admin", s.protocol(s.admin(s.setDeviceAdmin)))
+	s.mux.Handle("POST "+syncapi.PathPairCodes, s.protocol(s.admin(s.pairCode)))
 	return s
 }
 

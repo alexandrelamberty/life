@@ -5,6 +5,8 @@
   import FileInput from '@lucide/svelte/icons/file-input'
   import Info from '@lucide/svelte/icons/info'
   import Library from '@lucide/svelte/icons/library'
+  import MonitorSmartphone from '@lucide/svelte/icons/monitor-smartphone'
+  import ScanQrCode from '@lucide/svelte/icons/scan-qr-code'
   import ScrollText from '@lucide/svelte/icons/scroll-text'
   import Palette from '@lucide/svelte/icons/palette'
   import Globe from '@lucide/svelte/icons/globe'
@@ -16,6 +18,8 @@
   import WebsitePage from '../components/WebsitePage.svelte'
   import TasksSettings from '../components/TasksSettings.svelte'
   import LogsPage from '../components/LogsPage.svelte'
+  import DevicesPage from '../components/DevicesPage.svelte'
+  import QrScanner from '../components/QrScanner.svelte'
   import { SettingsService, SyncService, message } from '../lib/api'
   import { href } from '../lib/route'
   import { app, attempt, confirmDialog } from '../lib/state.svelte'
@@ -29,6 +33,7 @@
   let sections = $derived(
     [
       { id: 'sync', label: 'Sync', icon: Cloud },
+      { id: 'devices', label: 'Devices', icon: MonitorSmartphone, show: !!app.settings?.server },
       { id: 'appearance', label: 'Appearance', icon: Palette },
       { id: 'collections', label: 'Collections', icon: Library },
       { id: 'tasks', label: 'Tasks', icon: SquareCheck },
@@ -47,6 +52,9 @@
   let name = $state('')
   let busy = $state(false)
   let error = $state('')
+  let scanning = $state(false)
+  // A pairing link (life://pair?…, from a QR code) in the URL field carries the code.
+  let isLink = $derived(/^\s*life:\/\/pair/i.test(server))
 
   let s = $derived(app.settings)
 
@@ -58,8 +66,8 @@
     app.settings = await SettingsService.Get()
   }
 
-  async function pair(e: SubmitEvent) {
-    e.preventDefault()
+  async function pair(e?: SubmitEvent) {
+    e?.preventDefault()
     busy = true
     error = ''
     try {
@@ -73,6 +81,13 @@
     } finally {
       busy = false
     }
+  }
+
+  function scanned(link: string) {
+    scanning = false
+    server = link
+    code = ''
+    pair()
   }
 
   async function unpair() {
@@ -160,17 +175,24 @@
             <button class="danger" onclick={unpair}>Unpair</button>
           </div>
         {:else}
-          <p class="muted">Run <code>lifed pair</code> on the server, then enter the code here.</p>
+          <p class="muted">
+            Scan the pairing code that a paired admin device shows (Settings → Devices), or run <code>lifed pair</code> on
+            the server and enter its code here. A pairing link pasted as the server URL carries the code too.
+          </p>
+          <div><button class="primary" onclick={() => (scanning = true)} disabled={busy}><ScanQrCode size={16} /> Scan the code</button></div>
           <form class="form" onsubmit={pair}>
             <label>Server URL <input bind:value={server} placeholder="https://life.example.org" required /></label>
             <div class="row">
-              <label>Pairing code <input bind:value={code} required autocomplete="off" /></label>
+              <label hidden={isLink}>Pairing code <input bind:value={code} required={!isLink} autocomplete="off" /></label>
               <label>Device name <input bind:value={name} placeholder="this computer's name" /></label>
             </div>
             {#if error}<p class="error">{error}</p>{/if}
             <div><button class="primary" type="submit" disabled={busy}>{busy ? 'Pairing…' : 'Pair'}</button></div>
           </form>
+          {#if scanning}<QrScanner onfound={scanned} onclose={() => (scanning = false)} />{/if}
         {/if}
+      {:else if current === 'devices'}
+        <DevicesPage />
       {:else if current === 'appearance'}
         <h2>Appearance</h2>
         <div class="row">
@@ -299,6 +321,9 @@
   }
   label[hidden] {
     display: none;
+  }
+  button :global(svg) {
+    vertical-align: -3px;
   }
 
   /* The phone: the sections as a row of tabs above the page. */

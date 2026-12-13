@@ -9,6 +9,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"life/core/client"
+	"life/core/pairing"
 	"life/core/store"
 	lsync "life/core/sync"
 	"life/core/syncapi"
@@ -88,6 +89,48 @@ func (e *env) devicesCommand() *cobra.Command {
 		RunE: list,
 	}
 	cmd.AddCommand(&cobra.Command{Use: "list", Short: "List the server's devices", Args: noArgs, RunE: list})
+
+	var pairAdmin, qr bool
+	pair := &cobra.Command{
+		Use:   "pair",
+		Short: "Make a one-time code to pair another device, with its QR code",
+		Long: "Make a one-time pairing code, valid for 10 minutes, as lifed pair does. With --qr,\n" +
+			"also print its QR code: the app scans it to pair (Settings → Sync → Scan).",
+		Args: noArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			ctx := cmd.Context()
+			s, err := e.adminSession(ctx)
+			if err != nil {
+				return err
+			}
+			pc, err := s.Transport.NewPairCode(ctx, pairAdmin)
+			if err != nil {
+				return adminError(err)
+			}
+			link := pairing.Link{Server: s.URL, Code: pc.Code}
+			if e.format == "json" {
+				return writeJSON(e.stdout, map[string]any{"code": pc.Code, "link": link.String(),
+					"expires": pc.Expires, "admin": pc.Admin})
+			}
+			if qr {
+				q, err := pairing.Terminal(link.String())
+				if err != nil {
+					return err
+				}
+				fmt.Fprint(e.stdout, q)
+			}
+			what := ""
+			if pc.Admin {
+				what = " (an admin device)"
+			}
+			fmt.Fprintf(e.stdout, "Pairing code%s: %s\nValid once, until %s. Scan the QR code in the app, or run:\n  life login '%s'\n",
+				what, pc.Code, pc.Expires.Local().Format("15:04"), link)
+			return nil
+		},
+	}
+	pair.Flags().BoolVar(&pairAdmin, "admin", false, "the device paired with this code is an admin")
+	pair.Flags().BoolVar(&qr, "qr", false, "also print the QR code")
+	cmd.AddCommand(pair)
 
 	change := func(use, short string, do func(ctx context.Context, h *lsync.HTTP, id string) (*syncapi.Device, error),
 		done func(d *syncapi.Device) string) *cobra.Command {

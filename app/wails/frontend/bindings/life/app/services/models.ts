@@ -9,6 +9,9 @@ import * as client$0 from "../../core/client/models.js";
 import * as davdoc$0 from "../../core/davdoc/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as model$0 from "../../core/model/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as site$0 from "../../core/site/models.js";
 
 /**
@@ -701,6 +704,25 @@ export interface Occurrence {
     "end": string;
     "all_day": boolean;
     "recurring": boolean;
+}
+
+/**
+ * PairCode is a one-time code with its link and QR code, to show once.
+ */
+export interface PairCode {
+    "code": string;
+
+    /**
+     * life://pair?server=…&code=…
+     */
+    "link": string;
+
+    /**
+     * the QR code of Link
+     */
+    "svg": string;
+    "expires": model$0.Timestamp;
+    "admin": boolean;
 }
 
 /**

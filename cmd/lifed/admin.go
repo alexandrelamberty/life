@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -10,21 +11,35 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"life/core/pairing"
 	"life/core/store"
 	"life/server/auth"
 	"life/server/config"
 )
 
 func pairCmd(loadConfig func() (*config.Config, error)) *cobra.Command {
-	var admin bool
+	var admin, qr bool
+	var serverURL string
 	cmd := &cobra.Command{
 		Use:   "pair",
 		Short: "Print a one-time code for pairing a device with `life login`",
 		Long: "Print a one-time pairing code, valid for 10 minutes. The server may be running:\n" +
 			"the code is stored in its database. With --admin, the device it pairs is an admin:\n" +
-			"it may pair other devices, manage devices and the server's backups from the app.",
+			"it may pair other devices, manage devices and the server's backups from the app.\n" +
+			"With --qr, also print the QR code of a pairing link for the app to scan; --url is\n" +
+			"the server's address as the devices reach it.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			var link pairing.Link
+			if qr {
+				if serverURL == "" {
+					return errors.New("--qr needs --url, the server's address as the devices reach it (https://…)")
+				}
+				link.Server = strings.TrimRight(strings.TrimSpace(serverURL), "/")
+				if _, err := pairing.Parse(pairing.Link{Server: link.Server, Code: "-"}.String()); err != nil {
+					return fmt.Errorf("--url %s: %w", serverURL, err)
+				}
+			}
 			cfg, err := loadConfig()
 			if err != nil {
 				return err
@@ -43,12 +58,25 @@ func pairCmd(loadConfig func() (*config.Config, error)) *cobra.Command {
 				return err
 			}
 			until := time.Now().Add(auth.PairingTTL).Local().Format("15:04")
+			if qr {
+				link.Code = code
+				q, err := pairing.Terminal(link.String())
+				if err != nil {
+					return err
+				}
+				fmt.Fprint(cmd.OutOrStdout(), q)
+				fmt.Fprintf(cmd.OutOrStdout(), "Pairing code%s: %s\nValid once, until %s. Scan the QR code in the app, or run:\n  life login '%s'\n",
+					what, code, until, link)
+				return nil
+			}
 			fmt.Fprintf(cmd.OutOrStdout(), "Pairing code%s: %s\nValid once, until %s. On the device, run:\n  life login <server-url>\n",
 				what, code, until)
 			return nil
 		},
 	}
 	cmd.Flags().BoolVar(&admin, "admin", false, "the device paired with this code is an admin")
+	cmd.Flags().BoolVar(&qr, "qr", false, "also print the QR code of a pairing link (needs --url)")
+	cmd.Flags().StringVar(&serverURL, "url", "", "the server's address as the devices reach it, for --qr")
 	return cmd
 }
 

@@ -5,9 +5,12 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"time"
 
+	"life/core/model"
 	"life/core/store"
 	"life/core/syncapi"
+	"life/server/auth"
 )
 
 // The admin API (decision 0070): for devices marked admin only. A device can
@@ -96,4 +99,33 @@ func (s *Server) changeDevice(w http.ResponseWriter, r *http.Request, verb strin
 	}
 	s.log.Info("device changed", "device", d.ID, "by", me.ID, "change", verb, "revoked", d.Revoked, "admin", d.Admin)
 	writeJSON(w, r, http.StatusOK, wireDevice(d, me.ID))
+}
+
+// pairCode makes a one-time pairing code, as `lifed pair [--admin]` does;
+// the app shows it with its QR code (decision 0071).
+func (s *Server) pairCode(w http.ResponseWriter, r *http.Request) {
+	var req syncapi.PairCodeRequest
+	if r.ContentLength != 0 {
+		in, err := body(r)
+		if err != nil {
+			writeError(w, r, http.StatusBadRequest, err.Error())
+			return
+		}
+		if err := json.NewDecoder(io.LimitReader(in, 4096)).Decode(&req); err != nil && !errors.Is(err, io.EOF) {
+			writeError(w, r, http.StatusBadRequest, "bad request body: "+err.Error())
+			return
+		}
+	}
+	code, hash := auth.NewPairingCode()
+	add := s.db.AddPairingCode
+	if req.Admin {
+		add = s.db.AddAdminPairingCode
+	}
+	if err := add(r.Context(), hash, auth.PairingTTL); err != nil {
+		s.internal(w, r, err)
+		return
+	}
+	s.log.Info("pairing code made", "by", device(r.Context()).ID, "admin", req.Admin)
+	writeJSON(w, r, http.StatusOK, syncapi.PairCodeResponse{Code: code, Admin: req.Admin,
+		Expires: model.Timestamp{Time: time.Now().Add(auth.PairingTTL)}})
 }

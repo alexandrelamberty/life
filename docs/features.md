@@ -48,6 +48,10 @@ What Life Suite does today, part by part. Planned features are in the
 - Admin devices (`lifed pair --admin`, `lifed devices admin <id>`) manage the
   server's devices from the device: `life devices` lists them, revokes one, or
   makes another an admin.
+- Pairing with a QR code: an admin device shows one (Settings → Devices → Pair
+  a device, `life devices pair --qr`), or the server does (`lifed pair --qr
+  --url …`); the app scans it in Settings → Sync, and `life login` takes its
+  link.
 - `life login` pairs a device (token in the OS keyring); every change syncs right
   after, offline changes wait in the outbox, and `life sync` syncs on demand.
   `life sync retry` sends changes the server rejected again, after a server update.

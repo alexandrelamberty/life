@@ -11,6 +11,7 @@ import (
 
 	"life/core/client"
 	"life/core/config"
+	"life/core/pairing"
 	"life/core/search"
 	"life/core/store"
 )
@@ -228,9 +229,17 @@ func (s *SettingsService) savePrefs(p Prefs) error {
 }
 
 // Pair pairs this device with a server (life login) using a code from
-// lifed pair, then syncs.
+// lifed pair, then syncs. serverURL may be a pairing link (the QR code's
+// text, decision 0071), which carries the code too.
 func (s *SettingsService) Pair(serverURL, code, name string) (*SyncResult, error) {
 	ctx := context.Background()
+	if pairing.IsLink(serverURL) {
+		l, err := pairing.Parse(serverURL)
+		if err != nil {
+			return nil, err
+		}
+		serverURL, code = l.Server, l.Code
+	}
 	u, err := client.ServerURL(serverURL)
 	if err != nil {
 		return nil, err

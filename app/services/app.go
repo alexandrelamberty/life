@@ -99,6 +99,8 @@ type App struct {
 	Site *SiteService
 	// Logs shows the app's log (decision 0067).
 	Logs *LogService
+	// Devices: the server's devices and QR pairing (decisions 0070, 0071).
+	Devices *DeviceService
 
 	log     *slog.Logger
 	logFile *logFile
@@ -168,6 +170,7 @@ func New(ctx context.Context, o Options) (*App, error) {
 	a.Import = &ImportService{a: a}
 	a.Site = &SiteService{a: a}
 	a.Logs = &LogService{a: a}
+	a.Devices = &DeviceService{a: a}
 	a.log.Info("opened", "program", o.Program, "version", Version())
 	return a, nil
 }

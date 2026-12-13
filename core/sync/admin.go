@@ -29,6 +29,13 @@ func (h *HTTP) RevokeDevice(ctx context.Context, id string) (*syncapi.Device, er
 	return &out, h.getJSON(ctx, http.MethodPost, syncapi.PathAdminDevices+"/"+url.PathEscape(id)+"/revoke", nil, &out, true)
 }
 
+// NewPairCode makes a one-time pairing code (decision 0071); admin: the
+// device it pairs becomes an admin.
+func (h *HTTP) NewPairCode(ctx context.Context, admin bool) (*syncapi.PairCodeResponse, error) {
+	var out syncapi.PairCodeResponse
+	return &out, h.getJSON(ctx, http.MethodPost, syncapi.PathPairCodes, syncapi.PairCodeRequest{Admin: admin}, &out, true)
+}
+
 // SetDeviceAdmin gives another device the admin right or takes it away.
 func (h *HTTP) SetDeviceAdmin(ctx context.Context, id string, admin bool) (*syncapi.Device, error) {
 	var out syncapi.Device

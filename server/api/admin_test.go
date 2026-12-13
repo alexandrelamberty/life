@@ -2,6 +2,7 @@ package api
 
 import (
 	"testing"
+	"time"
 
 	"life/core/store"
 	"life/core/syncapi"
@@ -102,5 +103,38 @@ func TestAdminDevices(t *testing.T) {
 	e.token = plainTok
 	if c := e.do("GET", devices, nil, nil); c != 200 {
 		t.Errorf("promoted device: HTTP %d", c)
+	}
+}
+
+func TestAdminPairCodes(t *testing.T) {
+	e := newEnv(t)
+	adminTok, admin := e.addDevice("desktop")
+	if _, err := e.db.SetDeviceAdmin(ctx, admin.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	if c := e.do("POST", syncapi.PathPairCodes, syncapi.PairCodeRequest{}, nil); c != 403 {
+		t.Errorf("not admin: HTTP %d", c)
+	}
+	e.token = adminTok
+	for _, tc := range []struct {
+		name  string
+		admin bool
+	}{{"phone", false}, {"tablet", true}} {
+		var pc syncapi.PairCodeResponse
+		if c := e.do("POST", syncapi.PathPairCodes, syncapi.PairCodeRequest{Admin: tc.admin}, &pc); c != 200 || pc.Code == "" || pc.Admin != tc.admin {
+			t.Fatalf("%s: code HTTP %d %+v", tc.name, c, pc)
+		}
+		if pc.Expires.Before(time.Now().Add(auth.PairingTTL - time.Minute)) {
+			t.Errorf("%s: expires %v", tc.name, pc.Expires)
+		}
+		var resp syncapi.PairResponse
+		if c := e.do("POST", syncapi.PathPair, syncapi.PairRequest{Code: pc.Code, Name: tc.name}, &resp, "Authorization", ""); c != 200 || resp.Admin != tc.admin {
+			t.Errorf("%s: pair HTTP %d admin %v", tc.name, c, resp.Admin)
+		}
+	}
+	// No body: a plain code.
+	var pc syncapi.PairCodeResponse
+	if c := e.do("POST", syncapi.PathPairCodes, nil, &pc); c != 200 || pc.Admin {
+		t.Errorf("no body: HTTP %d %+v", c, pc)
 	}
 }

@@ -35,7 +35,8 @@ const (
 	PathSelf     = "/api/v1/devices/self"
 
 	// Admin devices only (decision 0070); 403 for the others.
-	PathAdminDevices = "/api/v1/admin/devices" // GET: list; + "/{id}/revoke" POST, + "/{id}/admin" PUT
+	PathAdminDevices = "/api/v1/admin/devices"    // GET: list; + "/{id}/revoke" POST, + "/{id}/admin" PUT
+	PathPairCodes    = "/api/v1/admin/pair-codes" // POST: a one-time pairing code (decision 0071)
 )
 
 // Health is the answer to GET /api/v1/health. It needs no token.
@@ -72,6 +73,18 @@ type Device struct {
 	Revoked    bool             `json:"revoked"`
 	Admin      bool             `json:"admin"`
 	Self       bool             `json:"self,omitempty"` // the device asking
+}
+
+// PairCodeRequest asks an admin device for a pairing code, as `lifed pair`.
+type PairCodeRequest struct {
+	Admin bool `json:"admin,omitempty"` // the device it pairs becomes an admin
+}
+
+// PairCodeResponse is the new code, shown once.
+type PairCodeResponse struct {
+	Code    string          `json:"code"`
+	Expires model.Timestamp `json:"expires"`
+	Admin   bool            `json:"admin,omitempty"`
 }
 
 // SetAdmin is the body of PUT /api/v1/admin/devices/{id}/admin.
