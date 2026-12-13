@@ -1748,7 +1748,11 @@ at one for its name, as used below):
   documents, text files and STL models are inserted as shortcodes and show with a player or viewer in the rendered
   text (see "Shortcodes" above); typing `{{<` at the start of a line in the
   editor offers the item's attachments. Images show in the text; clicking any
-  attachment link opens the file. Links to websites, mail addresses and phone
+  attachment link opens the file. Beside each attachment link, *Open* opens it
+  in its default program and *Pop out* shows it with Life's own viewer in a
+  floating window of its own (960×760, Escape closes it; popping out the same
+  file again brings its window back); a viewer's frame has *Pop out* beside its
+  Open button. Pop out is offered for files Life can show, not for archives. Links to websites, mail addresses and phone
   numbers open in the system's browser or program, with a middle click too;
   the app's window never loads another page. A file attached on another device is
   downloaded the first time it is shown or opened.

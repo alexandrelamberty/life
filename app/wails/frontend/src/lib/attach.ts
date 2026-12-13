@@ -1,6 +1,8 @@
 // Attachments in the editor and the item view (section 13, decision 0032):
 // helpers that do not touch the editor or the backend.
 
+import { fileKind } from './embeds/filekind'
+
 /** MAX_ATTACHMENT is the size limit of one attached file (model.MaxBlobSize). */
 export const MAX_ATTACHMENT = 50 << 20
 
@@ -45,4 +47,16 @@ export function humanSize(n: number): string {
 /** tooLarge lists the names of files over the limit. */
 export function tooLarge(files: { name: string; size: number }[], limit = MAX_ATTACHMENT): string[] {
   return files.filter((f) => f.size > limit).map((f) => f.name)
+}
+
+/**
+ * canPopOut says whether an attachment in the text gets a "pop out" button
+ * (decision 0063): on the desktop only (the phone has one window), not in
+ * the window a file popped out into, and only for files the app has a
+ * viewer for (not archives and other files only their program shows).
+ */
+export function canPopOut(o: { mobile: boolean; route: string; mime: string; name: string }): boolean {
+  if (o.mobile || o.route === 'quick-file') return false
+  const k = fileKind(o.mime, o.name)
+  return k !== 'archive' && k !== 'file'
 }

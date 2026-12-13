@@ -22,6 +22,9 @@ type shell struct {
 	// The small windows of the desktop, made hidden once and reused:
 	// capture, list, viewer, palette (quick_desktop.go, decision 0047).
 	quickWins map[string]*application.WebviewWindow
+	// Attachments popped out of the text, one window each, by attachment
+	// ID (decision 0063); closed for real, not reused.
+	fileWins map[string]*application.WebviewWindow
 	menu      *application.WebviewWindow // the XEmbed tray's menu (tray_linux.go)
 }
 
@@ -48,6 +51,12 @@ func (s *shell) OpenViewer(id string) error { return s.openViewer(id) }
 // "viewer" (arg: an item id) or "palette" (decision 0048: the palette's
 // commands). Not on Android: ErrNotOnPlatform.
 func (s *shell) Quick(window, arg string) error { return s.quick(window, arg) }
+
+// OpenFile pops an attachment out of the text into a floating window of
+// its own that shows it with the app's viewer (decision 0063); the window
+// of a file already open comes to the front. Not on Android:
+// ErrNotOnPlatform.
+func (s *shell) OpenFile(attID string) error { return s.openFile(attID) }
 
 // CloseQuick closes a quick window: "list", "viewer" or "palette". Closing
 // the viewer gives the focus back to the quick list when it is open.

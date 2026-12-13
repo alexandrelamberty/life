@@ -407,6 +407,28 @@ export interface Field {
 }
 
 /**
+ * FileView is one attachment shown on its own, in the window an attachment
+ * pops out into (decision 0063).
+ */
+export interface FileView {
+    "id": string;
+    "filename": string;
+    "mime": string;
+
+    /**
+     * Viewer is the kind of viewer that shows it (core/render's Kinds), or
+     * "file" when the app has none: then only its default program shows it.
+     */
+    "viewer": string;
+
+    /**
+     * HTML is the file's shortcode rendered as in a body: the viewer's
+     * placeholder, which the page mounts the viewer into.
+     */
+    "html": string;
+}
+
+/**
  * Holding is one kind of object in a calendar.
  */
 export interface Holding {

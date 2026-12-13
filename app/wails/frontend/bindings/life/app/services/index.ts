@@ -46,6 +46,7 @@ export type {
     Event,
     EventInput,
     Field,
+    FileView,
     Holding,
     ImportProgress,
     Item,

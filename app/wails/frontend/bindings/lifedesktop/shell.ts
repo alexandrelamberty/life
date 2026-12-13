@@ -72,6 +72,16 @@ export function CloseQuick(name: string): $CancellablePromise<void> {
 }
 
 /**
+ * OpenFile pops an attachment out of the text into a floating window of
+ * its own that shows it with the app's viewer (decision 0063); the window
+ * of a file already open comes to the front. Not on Android:
+ * ErrNotOnPlatform.
+ */
+export function OpenFile(attID: string): $CancellablePromise<void> {
+    return $Call.ByID(169468408, attID);
+}
+
+/**
  * OpenMain shows the main window, at a route of the frontend ("" = keep).
  */
 export function OpenMain(route: string): $CancellablePromise<void> {

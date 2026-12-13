@@ -4,6 +4,7 @@ package main
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -51,6 +52,18 @@ func TestFilesDropped(t *testing.T) {
 		got := filesDropped(c.paths, c.d)
 		if !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: got %+v, want %+v", c.name, got, c.want)
+		}
+	}
+}
+
+func TestFileWindowTitle(t *testing.T) {
+	cases := []struct{ in, want string }{
+		{"plan.pdf", "plan.pdf — Life"},
+		{strings.Repeat("é", 70) + ".pdf", strings.Repeat("é", 59) + "… — Life"},
+	}
+	for _, c := range cases {
+		if got := fileWindowTitle(c.in); got != c.want {
+			t.Errorf("%q: %q, want %q", c.in, got, c.want)
 		}
 	}
 }

@@ -4,18 +4,21 @@
   // in its default program, anything else goes to the system browser. The webview itself never navigates away.
   // Attachment shortcodes arrive as placeholders (div.life-embed); the viewer
   // of each kind is mounted into them (decision 0037). Links to attachments
-  // (a.life-file) get their file's icon and size, and the error lines of
+  // (a.life-file) get their file's icon and size and, beside them, Open (in
+  // the default program) and Pop out (decision 0063); the error lines of
   // shortcodes a warning icon. Code blocks marked "<language> run"
   // (div.life-run) get a Run bar on the desktop (decision 0039).
   import { mount, onDestroy, unmount } from 'svelte'
   import Code from '@lucide/svelte/icons/code'
   import Copy from '@lucide/svelte/icons/copy'
+  import ExternalLink from '@lucide/svelte/icons/external-link'
+  import PictureInPicture2 from '@lucide/svelte/icons/picture-in-picture-2'
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert'
   import FileIcon from './FileIcon.svelte'
   import IconButton from './IconButton.svelte'
   import RunPanel from './RunPanel.svelte'
   import { ItemService, UI, message } from '../lib/api'
-  import { humanSize } from '../lib/attach'
+  import { canPopOut, humanSize } from '../lib/attach'
   import { draw, typesetMath, type DiagramKind } from '../lib/diagrams'
   import { embedKey, readEmbed } from '../lib/embeds/embed'
   import { viewers } from '../lib/embeds/viewers'
@@ -179,7 +182,28 @@
         s.textContent = humanSize(size)
         a.append(s)
       }
-      if (a.classList.contains('missing')) a.title = 'This attachment no longer exists'
+      if (a.classList.contains('missing')) {
+        a.title = 'This attachment no longer exists'
+        continue
+      }
+      // Beside the link: open it in its program, or pop the app's viewer out.
+      const id = (a.getAttribute('href') ?? '').replace(/^\/attachment\//, '')
+      const name = a.textContent ?? ''
+      const pop = canPopOut({ mobile: app.mobile, route: app.route.name, mime: a.dataset.mime ?? '', name })
+      const open = app.settings?.platform?.open_files ?? true
+      if (!id || (!pop && !open)) continue
+      const actions = document.createElement('span')
+      actions.className = 'life-file-actions'
+      const act = (f: () => Promise<unknown>) => () => f().catch((err) => app.notify(message(err), true))
+      if (open) {
+        const props = { icon: ExternalLink, label: `Open ${name} in its default program`, size: 14, flat: true, onclick: act(() => ItemService.OpenAttachment(id)) }
+        marks.push(mount(IconButton, { target: actions, props }))
+      }
+      if (pop) {
+        const props = { icon: PictureInPicture2, label: `Pop ${name} out into a window of its own`, size: 14, flat: true, onclick: act(() => UI.OpenFile(id)) }
+        marks.push(mount(IconButton, { target: actions, props }))
+      }
+      a.after(actions)
     }
     // Code blocks (div.life-code, decision 0055) and runnable ones: the
     // language and a Copy button, over the block's top right corner.

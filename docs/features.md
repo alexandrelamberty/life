@@ -68,6 +68,8 @@ What Life Suite does today, part by part. Planned features are in the
   backlinks, an editor with live preview and `[[` completion, tasks, a
   day/week/month calendar, journal, contacts, a Ctrl+K palette (commands and
   search), conflicts, pairing and background sync.
+- Attachments in the text open in their program, or pop out into a floating
+  window of their own with Life's viewer (sheets, PDFs, documents, text…).
 - Ctrl+K opens a found item in the window or in the floating quick viewer
   (your choice; Shift+Enter the other way).
 - Side columns you resize by dragging their edge, and hide: Ctrl+B the list,

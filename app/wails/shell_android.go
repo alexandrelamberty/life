@@ -18,6 +18,7 @@ func (s *shell) closeCapture() {}
 func (s *shell) trayMenu(string) error { return services.ErrNotOnPlatform }
 
 func (s *shell) openViewer(string) error    { return services.ErrNotOnPlatform }
+func (s *shell) openFile(string) error      { return services.ErrNotOnPlatform }
 func (s *shell) quick(string, string) error { return services.ErrNotOnPlatform }
 func (s *shell) closeQuick(string)          {}
 

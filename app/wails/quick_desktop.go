@@ -216,3 +216,65 @@ func (s *shell) openViewer(id string) error {
 	}
 	return nil
 }
+
+// The window an attachment pops out into (decision 0063): one per file, made
+// when asked (a file is opened now and then, unlike the quick windows), a
+// floating dialog like them, at a size that suits most viewers. Closing it
+// closes it for good.
+const fileWinWidth, fileWinHeight = 960, 760
+
+func (s *shell) openFile(attID string) error {
+	v, err := s.svc.Items.FileView(attID)
+	if err != nil {
+		return err
+	}
+	s.mu.Lock()
+	w := s.fileWins[v.ID]
+	s.mu.Unlock()
+	if w != nil {
+		w.Show()
+		w.Focus()
+		return nil
+	}
+	w = s.app.Window.NewWithOptions(application.WebviewWindowOptions{
+		Name:             "file-" + v.ID,
+		Title:            fileWindowTitle(v.Filename),
+		Width:            fileWinWidth,
+		Height:           fileWinHeight,
+		URL:              "/#/quick-file/" + url.PathEscape(v.ID),
+		Hidden:           true,
+		BackgroundColour: s.background(false),
+	})
+	id := v.ID
+	w.OnWindowEvent(events.Common.WindowClosing, func(*application.WindowEvent) {
+		s.mu.Lock()
+		delete(s.fileWins, id)
+		s.mu.Unlock()
+	})
+	s.mu.Lock()
+	if s.fileWins == nil {
+		s.fileWins = map[string]*application.WebviewWindow{}
+	}
+	s.fileWins[id] = w
+	s.mu.Unlock()
+	xid := floatWindow(w)
+	x, y, ok := s.centre(fileWinWidth, fileWinHeight)
+	if ok {
+		w.SetPosition(x, y)
+	}
+	w.Show()
+	if ok {
+		placeWindow(xid, x, y, fileWinWidth, fileWinHeight)
+	}
+	w.Focus()
+	return nil
+}
+
+// fileWindowTitle names a popped-out file's window by the file, for the
+// window manager's bar and Alt+Tab.
+func fileWindowTitle(name string) string {
+	if r := []rune(name); len(r) > 60 {
+		name = string(r[:59]) + "…"
+	}
+	return name + " — Life"
+}
