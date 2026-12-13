@@ -3,6 +3,7 @@ package services
 import (
 	"errors"
 	"maps"
+	"strings"
 	"testing"
 
 	"life/core/client"
@@ -60,7 +61,7 @@ func TestSyncInBackgroundHeadless(t *testing.T) {
 	memo := must[*Item](t)(job.Items.Create(NewItem{Type: "memo", Title: "written offline"}))
 
 	auth := client.Auth{Tokens: TokensFromStore(map[string]string{TokenKeyPrefix + srv.srv.URL: token}), HTTP: srv.srv.Client()}
-	res := job.SyncInBackground(ctx, auth)
+	res := job.SyncInBackground(ctx, auth, "background")
 	if res.State != StateIdle || res.Pushed == 0 {
 		t.Fatalf("background sync %+v", res)
 	}
@@ -72,8 +73,22 @@ func TestSyncInBackgroundHeadless(t *testing.T) {
 	}
 
 	// Without a token from Java the job reports the problem; nothing waits.
-	res = job.SyncInBackground(ctx, client.Auth{Tokens: StaticTokens{}, HTTP: srv.srv.Client()})
+	res = job.SyncInBackground(ctx, client.Auth{Tokens: StaticTokens{}, HTTP: srv.srv.Client()}, "background")
 	if res.State != StateError {
 		t.Errorf("no token: %+v", res)
+	}
+
+	// Both runs are in the app's log (decision 0067), newest first; the
+	// opening of the app was logged too.
+	es := must[[]LogEntry](t)(job.Logs.Entries("info", 0))
+	if len(es) < 3 || es[0].Level != "ERROR" || es[0].Message != "sync" || !strings.Contains(es[0].Attrs, "why=background") ||
+		!strings.Contains(es[0].Attrs, "error=") || es[1].Level != "INFO" || strings.Contains(es[1].Attrs, "pushed=0") {
+		t.Errorf("log %+v", es)
+	}
+	if errs := must[[]LogEntry](t)(job.Logs.Entries("error", 0)); len(errs) != 1 {
+		t.Errorf("errors %+v", errs)
+	}
+	if _, err := job.Logs.Entries("loud", 0); err == nil {
+		t.Error("an unknown level accepted")
 	}
 }

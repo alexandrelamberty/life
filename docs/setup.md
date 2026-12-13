@@ -1827,7 +1827,9 @@ at one for its name, as used below):
 - **Settings**, one page per kind in a left column: Sync (pair or unpair, a full
   sync, the sync state), Appearance (theme: system, light, dark; folded menu;
   keeping the quick list open; where Ctrl+K opens items),
-  Collections, and Configuration: every setting of `config.toml` as a form
+  Collections, Logs (the app's log, newest first: sync runs that changed
+  something or failed, errors; a level filter, Copy for a bug report, and Open
+  the log file; decision 0067), and Configuration: every setting of `config.toml` as a form
   (date format with a preview, week start, time zone, the editors, attachment
   downloads, the server URL for `life login`, running code blocks and their
   languages). A field saves when you leave it and applies at once; only that
@@ -1933,13 +1935,9 @@ While the app is closed, a background job syncs about every 15 minutes when
 there is a network; Android decides the exact moment and may wait longer to
 save battery. On phones that limit background work hard (Xiaomi, for
 example), setting Life's battery use to "No restrictions" in its app info lets
-the job run more regularly. The last runs are logged in
-`files/state/background.log` in the app's storage:
-
-```sh
-adb shell run-as org.lifesuite.android cat files/state/background.log   # debug builds
-# 2026-12-07T17:04:18Z idle, headless: pulled 1, pushed 0, merged 0, conflicts 0, pending 0 (242ms)
-```
+the job run more regularly. Its runs that changed something or failed are
+in the app's log, Settings → Logs (`files/state/app.log` in the app's storage),
+marked `why="background, headless"` when the app was closed.
 Times and dates follow the phone's time zone, also after travelling, unless
 `timezone` is set in its `config.toml`.
 

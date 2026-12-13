@@ -17,6 +17,7 @@ import (
 	"flag"
 	"fmt"
 	"log"
+	"log/slog"
 	"os"
 	"strings"
 
@@ -120,10 +121,12 @@ func run(l launch) error {
 	var app *application.App
 	openFile := func(path string) error { return app.Browser.OpenFile(path) }
 	svc, err := services.New(ctx, services.Options{Emitter: em, Config: config.Options{DBFlag: dbPath, Getenv: os.Getenv},
-		OpenFile: openFile})
+		OpenFile: openFile, LogStderr: true})
 	if err != nil {
 		return err
 	}
+	// The tray's and the windows' log.Printf go to app.log too (decision 0067).
+	slog.SetDefault(svc.Logger())
 	ui := &shell{svc: svc}
 	app = application.New(application.Options{
 		Name:        "life-desktop",

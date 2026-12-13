@@ -138,6 +138,7 @@ Keystore (encrypted app preferences `wails_secure`, key `life-token:<server URL>
 | `~/.local/share/life/life.db.lock` | Lock file next to the database: only one process syncs it at a time. Safe to delete when no `life` runs |
 | `~/.local/share/life/blobs/` | Attachment files, named by SHA-256 (`blobs/ab/cd/<sha256>`). Always in the folder of the database, so `--db` and `LIFE_DB` move it too. Files are never removed from it automatically |
 | `~/.local/state/life/desktop.json` | The desktop app's own preferences (theme, `site_dir`: the folder of Settings → Website, `keep_quick_list`: Settings → Appearance → Keep the quick list open after opening an item, `palette_open`: `viewer` when Ctrl+K opens items in the quick viewer, absent for this window). Written by the app |
+| `~/.local/state/life/app.log`, `app.log.1` | The app's log (decision 0067): what the desktop or Android app reports about itself, sync runs that changed something or failed, and errors, one line each, shown in Settings → Logs. Past 256 KiB it becomes `app.log.1` and a new one starts. Written by the app; the CLI writes nothing to it. Safe to delete |
 | `~/.local/state/life/edits/` | Edit buffers in progress: `<id>.md` and `<id>.json`. Kept after a crash until `life recover` handles them |
 | `~/.local/state/life/open/<id>/<name>` | Copies of attachments opened in another program (`life attachment open`, the app's open), under their own names. Safe to delete |
 

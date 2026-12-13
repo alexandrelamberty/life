@@ -56,6 +56,7 @@ export function commands(): Command[] {
     ['import', 'Import', (c) => !!c.settings?.platform?.import_folder],
     ['website', 'Website', (c) => !!c.settings?.platform?.website],
     ['config', 'Configuration'],
+    ['logs', 'Logs'],
     ['about', 'About'],
   ]
   return [

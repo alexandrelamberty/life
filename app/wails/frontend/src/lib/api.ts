@@ -8,6 +8,7 @@ export {
   ImportService,
   ItemService,
   JournalService,
+  LogService,
   RunService,
   SearchService,
   SettingsService,

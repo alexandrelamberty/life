@@ -13,7 +13,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
+	"log/slog"
 	"os"
+	"path/filepath"
 	gosync "sync"
 	"time"
 
@@ -65,6 +68,8 @@ type Options struct {
 	// host name (on Android that is "localhost", so the app passes the
 	// phone's model).
 	DeviceName string
+	// LogStderr writes the log (app.log, decision 0067) to stderr as well.
+	LogStderr bool
 }
 
 // App owns the client and every service.
@@ -92,6 +97,11 @@ type App struct {
 	Import *ImportService
 	// Site builds the website of published items (decision 0042), on the desktop.
 	Site *SiteService
+	// Logs shows the app's log (decision 0067).
+	Logs *LogService
+
+	log     *slog.Logger
+	logFile *logFile
 
 	mu      gosync.Mutex
 	cancel  context.CancelFunc
@@ -137,6 +147,12 @@ func New(ctx context.Context, o Options) (*App, error) {
 	}
 	c.Flow.Editor = cfg.AppEditor
 	a := &App{c: c, opts: o, render: render.New(), emit: o.Emitter, auth: o.Auth}
+	a.logFile = &logFile{path: filepath.Join(cfg.Paths.StateDir, LogFileName), max: LogMaxBytes}
+	var w io.Writer = a.logFile
+	if o.LogStderr {
+		w = io.MultiWriter(a.logFile, os.Stderr)
+	}
+	a.log = slog.New(newLineHandler(w, slog.LevelInfo))
 	a.noteConfig()
 	a.Items = &ItemService{a: a}
 	a.Calendar = &CalendarService{a: a}
@@ -151,8 +167,14 @@ func New(ctx context.Context, o Options) (*App, error) {
 	a.Run = newRunService(a)
 	a.Import = &ImportService{a: a}
 	a.Site = &SiteService{a: a}
+	a.Logs = &LogService{a: a}
+	a.log.Info("opened", "program", o.Program, "version", Version())
 	return a, nil
 }
+
+// Logger is the app's log (app.log in the state directory, decision 0067).
+// The program makes it slog's default, so the log package writes there too.
+func (a *App) Logger() *slog.Logger { return a.log }
 
 // Services lists what the Wails program registers.
 func (a *App) Services() []any {
@@ -196,7 +218,9 @@ func (a *App) Close() error {
 		<-done
 		w.Close()
 	}
-	return a.c.Close()
+	err := a.c.Close()
+	a.logFile.Close()
+	return err
 }
 
 // Foreground tells the app it came back to the screen (true) or left it

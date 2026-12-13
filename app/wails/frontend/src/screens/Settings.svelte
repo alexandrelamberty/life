@@ -5,6 +5,7 @@
   import FileInput from '@lucide/svelte/icons/file-input'
   import Info from '@lucide/svelte/icons/info'
   import Library from '@lucide/svelte/icons/library'
+  import ScrollText from '@lucide/svelte/icons/scroll-text'
   import Palette from '@lucide/svelte/icons/palette'
   import Globe from '@lucide/svelte/icons/globe'
   import SquareCheck from '@lucide/svelte/icons/square-check'
@@ -14,6 +15,7 @@
   import ImportPage from '../components/ImportPage.svelte'
   import WebsitePage from '../components/WebsitePage.svelte'
   import TasksSettings from '../components/TasksSettings.svelte'
+  import LogsPage from '../components/LogsPage.svelte'
   import { SettingsService, SyncService, message } from '../lib/api'
   import { href } from '../lib/route'
   import { app, attempt, confirmDialog } from '../lib/state.svelte'
@@ -33,6 +35,7 @@
       { id: 'import', label: 'Import', icon: FileInput, show: !!app.settings?.platform?.import_folder },
       { id: 'website', label: 'Website', icon: Globe, show: !!app.settings?.platform?.website },
       { id: 'config', label: 'Configuration', icon: FileCog },
+      { id: 'logs', label: 'Logs', icon: ScrollText },
       { id: 'about', label: 'About', icon: Info },
     ].filter((x) => x.show !== false),
   )
@@ -188,6 +191,8 @@
       {:else if current === 'tasks'}
         <h2>Tasks</h2>
         <TasksSettings />
+      {:else if current === 'logs'}
+        <LogsPage />
       {:else if current === 'config'}
         <h2>Configuration</h2>
         <ConfigForm {s} />

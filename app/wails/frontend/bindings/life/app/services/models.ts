@@ -641,6 +641,27 @@ export interface LinkedObject {
 }
 
 /**
+ * LogEntry is a line of the log for Settings → Logs.
+ */
+export interface LogEntry {
+    /**
+     * RFC 3339 with milliseconds
+     */
+    "time": string;
+
+    /**
+     * DEBUG, INFO, WARN, ERROR
+     */
+    "level": string;
+    "message": string;
+
+    /**
+     * the key=value part, as written
+     */
+    "attrs": string;
+}
+
+/**
  * NewItem is a quick-capture request.
  */
 export interface NewItem {
