@@ -47,3 +47,8 @@ QR codes are made with `rsc.io/qr` (level M, 4-module quiet zone).
   Show it only to the device you pair.
 - The desktop app can scan too, with a webcam; the expected use is the
   desktop showing, the phone scanning.
+
+**Update (2026-12-13, phase G).** gozxing's reader misses about 4% of
+valid pairing codes in one orientation (zbar reads them): `Decode` now tries
+the picture turned a quarter when the first read fails, which reads all of
+them in the tests. The phone's camera check with rc.1 still stands.

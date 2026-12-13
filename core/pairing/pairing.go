@@ -135,9 +135,30 @@ func Decode(img image.Image) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	res, err := gqr.NewQRCodeReader().Decode(bmp, map[gozxing.DecodeHintType]interface{}{gozxing.DecodeHintType_TRY_HARDER: true})
+	hints := map[gozxing.DecodeHintType]interface{}{gozxing.DecodeHintType_TRY_HARDER: true}
+	res, err := gqr.NewQRCodeReader().Decode(bmp, hints)
+	if err != nil {
+		// gozxing misses some valid codes in one orientation (about 4% of
+		// pairing links, which zbar reads); turned a quarter, it reads them.
+		if bmp, err = gozxing.NewBinaryBitmapFromImage(quarter(img)); err != nil {
+			return "", err
+		}
+		res, err = gqr.NewQRCodeReader().Decode(bmp, hints)
+	}
 	if err != nil {
 		return "", ErrNoCode
 	}
 	return res.GetText(), nil
+}
+
+// quarter turns a picture a quarter clockwise, in grey.
+func quarter(img image.Image) image.Image {
+	b := img.Bounds()
+	out := image.NewGray(image.Rect(0, 0, b.Dy(), b.Dx()))
+	for y := 0; y < b.Dy(); y++ {
+		for x := 0; x < b.Dx(); x++ {
+			out.Set(b.Dy()-1-y, x, img.At(b.Min.X+x, b.Min.Y+y))
+		}
+	}
+	return out
 }

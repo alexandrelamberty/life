@@ -2,9 +2,11 @@ package pairing
 
 import (
 	"errors"
+	"fmt"
 	"image"
 	"image/color"
 	"image/draw"
+	"math/rand/v2"
 	"strings"
 	"testing"
 )
@@ -77,6 +79,20 @@ func TestDecode(t *testing.T) {
 		got, err := Decode(picture(t, text, scale))
 		if err != nil || got != text {
 			t.Errorf("scale %d: Decode = %q, %v", scale, got, err)
+		}
+	}
+	// Many links, as lifed makes them: gozxing alone misses about 4%.
+	rng := rand.New(rand.NewPCG(1, 2))
+	const alpha = "23456789ABCDEFGHJKMNPQRSTVWXYZ"
+	for i := 0; i < 100; i++ {
+		code := make([]byte, 11)
+		for j := range code {
+			code[j] = alpha[rng.IntN(len(alpha))]
+		}
+		code[5] = '-'
+		text := Link{Server: fmt.Sprintf("https://127.0.0.1:%d", 30000+rng.IntN(30000)), Code: string(code)}.String()
+		if got, err := Decode(picture(t, text, 6)); err != nil || got != text {
+			t.Fatalf("%s: Decode = %q, %v", text, got, err)
 		}
 	}
 	blank := image.NewGray(image.Rect(0, 0, 200, 200))
