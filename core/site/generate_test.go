@@ -1,7 +1,10 @@
 package site
 
 import (
+	"archive/zip"
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -212,6 +215,10 @@ func TestGenerate(t *testing.T) {
 	for rel := range layoutFiles() {
 		want = append(want, rel)
 	}
+	// Alerts render as in the app (decision 0055).
+	if !slices.Contains(want, "layouts/_default/_markup/render-blockquote-alert.html") {
+		t.Errorf("no alert render hook in %v", want)
+	}
 	slices.Sort(want)
 	if got := files(t, site); !slices.Equal(got, want) {
 		t.Fatalf("files\n got %v\nwant %v", got, want)
@@ -391,5 +398,98 @@ func TestGenerateByType(t *testing.T) {
 		if _, err := os.Stat(filepath.Join(site, "content", empty)); !errors.Is(err, os.ErrNotExist) {
 			t.Errorf("empty section %s written: %v", empty, err)
 		}
+	}
+}
+
+// A section with a diagram gets the script that draws it and the libraries
+// (decision 0056), uncompressed; they go when the last diagram does.
+func TestGenerateDiagrams(t *testing.T) {
+	f := newFixture(t)
+	site := t.TempDir()
+	cfg := &Config{Sections: []Section{{Name: "notes", Title: "Notes", Notebooks: []string{"garden"}}}}
+	a := f.item(t, "garden", "Plan", "", true)
+	fs := exportfmt.Files{Blobs: f.bs}
+
+	if _, err := Generate(ctx, f.db, site, cfg, fs, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(site, "static/life/diagrams.js")); !os.IsNotExist(err) {
+		t.Fatalf("diagram files without a diagram: %v", err)
+	}
+
+	a.Body = "```mermaid\ngraph TD; A-->B\n```\n"
+	f.save(t, a)
+	if _, err := Generate(ctx, f.db, site, cfg, fs, false); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"diagrams.js", "mermaid.min.js", "viz-global.js"} {
+		b, err := os.ReadFile(filepath.Join(site, "static/life", name))
+		if err != nil || len(b) < 1000 || b[0] == 0x1f { // 0x1f: still gzipped
+			t.Errorf("%s: %d bytes, %v", name, len(b), err)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(site, "static/life/VERSIONS")); !os.IsNotExist(err) {
+		t.Errorf("VERSIONS written: %v", err)
+	}
+
+	a, _ = f.svc.Get(ctx, a.ID)
+	a.Body = "No diagram now."
+	f.save(t, a)
+	if _, err := Generate(ctx, f.db, site, cfg, fs, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(site, "static/life/mermaid.min.js")); !os.IsNotExist(err) {
+		t.Errorf("diagram files left after the last diagram: %v", err)
+	}
+}
+
+// A DOCX attachment's shortcode gets the document's sanitised HTML, and an
+// ODS one its table (decision 0057).
+func TestGenerateOffice(t *testing.T) {
+	f := newFixture(t)
+	site := t.TempDir()
+	cfg := &Config{Sections: []Section{{Name: "notes", Title: "Notes", Notebooks: []string{"garden"}}}}
+	a := f.item(t, "garden", "Report", "", true)
+	zipOf := func(parts map[string]string) *bytes.Reader {
+		var buf bytes.Buffer
+		z := zip.NewWriter(&buf)
+		for n, b := range parts {
+			w, _ := z.Create(n)
+			w.Write([]byte(b))
+		}
+		z.Close()
+		return bytes.NewReader(buf.Bytes())
+	}
+	docx, err := f.svc.Attach(ctx, a.ID, "report.docx", zipOf(map[string]string{"word/document.xml": `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>` +
+		`<w:p><w:r><w:t>Hello &lt;img src=x onerror=alert(1)&gt;</w:t></w:r></w:p></w:body></w:document>`}), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ods, err := f.svc.Attach(ctx, a.ID, "budget.ods", zipOf(map[string]string{"content.xml": `<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"><office:body><office:spreadsheet>` +
+		`<table:table table:name="S"><table:table-row><table:table-cell><text:p>rent</text:p></table:table-cell></table:table-row></table:table></office:spreadsheet></office:body></office:document-content>`}), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, _ = f.svc.Get(ctx, a.ID)
+	a.Body = "{{< attachment " + docx.ID + " >}}\n\n{{< attachment " + ods.ID + " >}}\n"
+	f.save(t, a)
+	if _, err := Generate(ctx, f.db, site, cfg, exportfmt.Files{Blobs: f.bs}, false); err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(site, "content/notes/report")
+	page, _ := os.ReadFile(filepath.Join(dir, "index.md"))
+	if !strings.Contains(string(page), "{{< doc data=`report.docx.json`") || !strings.Contains(string(page), "{{< sheet data=`budget.ods.json`") {
+		t.Errorf("page:\n%s", page)
+	}
+	b, _ := os.ReadFile(filepath.Join(dir, "report.docx.json"))
+	var d struct {
+		HTML  string `json:"html"`
+		Words int    `json:"words"`
+	}
+	if err := json.Unmarshal(b, &d); err != nil || d.HTML != "<p>Hello &lt;img src=x onerror=alert(1)&gt;</p>\n" || d.Words != 4 {
+		t.Errorf("doc JSON %s (%v)", b, err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "budget.ods.json")); !strings.Contains(string(b), `"rows":[["rent"]]`) {
+		t.Errorf("sheet JSON %s", b)
 	}
 }

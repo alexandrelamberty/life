@@ -80,6 +80,7 @@ export type {
     Task,
     TaskColumns,
     TaskDetail,
+    TaskEdit,
     TaskFilter,
     TaskInput,
     When

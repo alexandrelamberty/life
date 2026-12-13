@@ -8,11 +8,15 @@
   // shortcodes a warning icon. Code blocks marked "<language> run"
   // (div.life-run) get a Run bar on the desktop (decision 0039).
   import { mount, onDestroy, unmount } from 'svelte'
+  import Code from '@lucide/svelte/icons/code'
+  import Copy from '@lucide/svelte/icons/copy'
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert'
   import FileIcon from './FileIcon.svelte'
+  import IconButton from './IconButton.svelte'
   import RunPanel from './RunPanel.svelte'
   import { ItemService, UI, message } from '../lib/api'
   import { humanSize } from '../lib/attach'
+  import { draw, typesetMath, type DiagramKind } from '../lib/diagrams'
   import { embedKey, readEmbed } from '../lib/embeds/embed'
   import { viewers } from '../lib/embeds/viewers'
   import { routeFor } from '../lib/route'
@@ -24,6 +28,7 @@
     runItem = '',
     runPreview = false,
     follow,
+    tick,
   }: {
     html: string
     /** mount viewers into shortcode placeholders (off for a text file shown inside one) */
@@ -34,6 +39,8 @@
     runPreview?: boolean
     /** opens a wikilink's object instead of going to its page in this window (the quick viewer) */
     follow?: (kind: string, id: string) => unknown
+    /** ticks (checked) or unticks task-list box n (data-task): the boxes can be clicked (decision 0054) */
+    tick?: (n: number, checked: boolean) => Promise<unknown>
   } = $props()
   let root: HTMLElement
 
@@ -79,6 +86,77 @@
     bars = next
   })
 
+  // Task-list boxes are rendered disabled; with tick they can be clicked.
+  $effect(() => {
+    void html
+    if (!root || !tick) return
+    for (const box of root.querySelectorAll<HTMLInputElement>('input[type=checkbox][data-task]')) {
+      box.disabled = false
+      box.title = box.checked ? 'Untick' : 'Tick'
+    }
+  })
+
+  // Diagrams and math (decision 0056): drawn after each render. Work for an
+  // element the HTML no longer holds (rendered again meanwhile) is dropped.
+  // The theme, watched: diagrams are drawn for it, so a change redraws them.
+  let dark = $state(document.documentElement.dataset.theme === 'dark')
+  const themeWatch = new MutationObserver(() => (dark = document.documentElement.dataset.theme === 'dark'))
+  themeWatch.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+  onDestroy(() => themeWatch.disconnect())
+
+  $effect(() => {
+    void html
+    if (!root) return
+    typesetMath(root).catch(() => {}) // the TeX stays as text
+  })
+
+  $effect(() => {
+    void html
+    const isDark = dark
+    if (!root) return
+    for (const box of root.querySelectorAll<HTMLElement>('div.life-diagram')) {
+      box.querySelectorAll('.life-diagram-image, .life-diagram-error').forEach((el) => el.remove())
+      box.classList.remove('drawn')
+      const kind = box.dataset.kind as DiagramKind
+      const src = box.querySelector('pre')?.textContent ?? ''
+      if ((kind !== 'mermaid' && kind !== 'dot') || !src.trim()) continue
+      box.classList.add('drawing')
+      draw(kind, src, isDark)
+        .then((url) => {
+          if (!box.isConnected) return
+          const img = document.createElement('img')
+          img.className = 'life-diagram-image'
+          img.alt = `${kind === 'dot' ? 'Graphviz' : 'Mermaid'} diagram`
+          img.src = url
+          box.append(img)
+          box.classList.add('drawn')
+        })
+        .catch((err) => {
+          if (!box.isConnected) return
+          const p = document.createElement('p')
+          p.className = 'life-diagram-error'
+          p.textContent = message(err).split('\n').slice(0, 6).join('\n')
+          box.append(p)
+        })
+        .finally(() => box.classList.remove('drawing'))
+    }
+  })
+
+  async function change(e: Event) {
+    const box = e.target as HTMLInputElement
+    if (!tick || !box.matches('input[type=checkbox][data-task]')) return
+    const checked = box.checked
+    box.disabled = true // until the text is saved and rendered again
+    try {
+      await tick(Number(box.dataset.task), checked)
+    } catch (err) {
+      box.checked = !checked
+      app.notify(message(err), true)
+    } finally {
+      box.disabled = false
+    }
+  }
+
   // Icons mounted into the rendered HTML; unmounted when it is rendered again.
   let marks: ReturnType<typeof mount>[] = []
 
@@ -102,6 +180,46 @@
         a.append(s)
       }
       if (a.classList.contains('missing')) a.title = 'This attachment no longer exists'
+    }
+    // Code blocks (div.life-code, decision 0055) and runnable ones: the
+    // language and a Copy button, over the block's top right corner.
+    for (const box of root.querySelectorAll<HTMLElement>('div.life-code, div.life-run, div.life-diagram')) {
+      const pre = box.querySelector('pre')
+      if (!pre || box.closest('.life-embed')) continue
+      const tools = document.createElement('div')
+      tools.className = 'life-code-tools'
+      const lang = box.classList.contains('life-run') ? '' : box.dataset.lang
+      if (lang) {
+        const l = document.createElement('span')
+        l.className = 'life-code-lang'
+        l.textContent = lang
+        tools.append(l)
+      }
+      const copy = async () => {
+        try {
+          await navigator.clipboard.writeText(pre.textContent ?? '')
+          app.notify('Code copied')
+        } catch (e) {
+          app.notify(message(e), true)
+        }
+      }
+      if (box.classList.contains('life-diagram')) {
+        // The diagram or its source: Markdown.svelte draws it (drawDiagrams).
+        const source = () => box.classList.toggle('show-source')
+        marks.push(mount(IconButton, { target: tools, props: { icon: Code, label: 'Show the source', size: 14, flat: true, onclick: source } }))
+      }
+      marks.push(mount(IconButton, { target: tools, props: { icon: Copy, label: 'Copy the code', size: 14, flat: true, onclick: copy } }))
+      box.prepend(tools)
+    }
+    // Headings with an id (h-<slug>): a # link to themselves, shown on hover.
+    for (const h of root.querySelectorAll<HTMLElement>('h1[id], h2[id], h3[id], h4[id], h5[id], h6[id]')) {
+      const a = document.createElement('a')
+      a.className = 'heading-anchor'
+      a.href = '#' + h.id.replace(/^h-/, '')
+      a.textContent = '#'
+      a.setAttribute('aria-hidden', 'true')
+      a.tabIndex = -1
+      h.append(a)
     }
     for (const p of root.querySelectorAll<HTMLElement>('.life-embed-error')) {
       const icon = document.createElement('span')
@@ -170,7 +288,10 @@
         else if (follow) await follow(lo.kind, lo.id)
         else go(to)
       } else if (href.startsWith('#')) {
-        root.querySelector(`[id="${CSS.escape(href.slice(1))}"]`)?.scrollIntoView({ behavior: 'smooth' })
+        // Footnotes by their id; headings by their slug (ids are h-<slug>).
+        const frag = decodeURIComponent(href.slice(1))
+        const el = root.querySelector(`[id="${CSS.escape(frag)}"]`) ?? root.querySelector(`[id="${CSS.escape('h-' + frag)}"]`)
+        el?.scrollIntoView({ behavior: 'smooth' })
       } else if (href.startsWith('/attachment/')) {
         await ItemService.OpenAttachment(href.slice('/attachment/'.length))
       } else if (/^(https?|mailto|tel):/i.test(href)) {
@@ -183,7 +304,7 @@
 </script>
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-<div class="markdown" bind:this={root} onclick={click}>
+<div class="markdown" bind:this={root} onclick={click} onchange={change}>
   <!-- sanitised by core/render -->
   {@html html}
 </div>

@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"life/core/editflow"
+	"life/core/render"
 )
 
 func TestItemCreateListGet(t *testing.T) {
@@ -414,5 +415,57 @@ func TestDraftsOfDeleted(t *testing.T) {
 		if a.c.Flow.HasBuffer(id) {
 			t.Errorf("buffer of %s still there", id)
 		}
+	}
+}
+
+func TestItemSetTask(t *testing.T) {
+	a, rec := newApp(t, newEnv(t), nil)
+	s := a.Items
+	it := must[*Item](t)(s.Create(NewItem{Type: "note", Title: "List", Body: "Été\r\n\r\n- [ ] a\r\n- [X] b\r\n"}))
+	before := outboxSeq(t, a)
+
+	got := must[*Item](t)(s.SetTask(it.ID, it.Updated, 0, true))
+	if got.Body != "Été\r\n\r\n- [x] a\r\n- [X] b\r\n" {
+		t.Errorf("tick: %q", got.Body)
+	}
+	if outboxSeq(t, a) <= before || rec.count(EventDataChanged) != 2 {
+		t.Errorf("tick not recorded: outbox %d, events %v", outboxSeq(t, a), rec.names())
+	}
+	// A box already as asked saves nothing.
+	seq := outboxSeq(t, a)
+	same := must[*Item](t)(s.SetTask(it.ID, got.Updated, 1, true))
+	if same.Body != got.Body || outboxSeq(t, a) != seq {
+		t.Errorf("no-op saved: %q, outbox %d → %d", same.Body, seq, outboxSeq(t, a))
+	}
+	// The page's copy is stale: refused, nothing saved.
+	if _, err := s.SetTask(it.ID, "2000-01-01T00:00:00Z", 1, false); err != ErrItemChanged {
+		t.Errorf("stale: err %v", err)
+	}
+	if _, err := s.SetTask(it.ID, got.Updated, 5, true); err != render.ErrNoTask {
+		t.Errorf("missing box: err %v", err)
+	}
+	if b := must[*Item](t)(s.Get(it.ID)).Body; b != got.Body {
+		t.Errorf("changed after refusals: %q", b)
+	}
+}
+
+func TestItemPreviewTask(t *testing.T) {
+	a, _ := newApp(t, newEnv(t), nil)
+	s := a.Items
+	text := "---\ntitle: 🌞 Sun\n---\n\n- [x] a\n- [ ] b\n"
+	e := must[*TaskEdit](t)(s.PreviewTask(text, 1, true))
+	// The offset is in UTF-16 units: the emoji is 4 bytes but 2 units.
+	want := strings.Index(text, "[ ]") + 1 - 2 // 4 bytes, 2 units
+	if e == nil || e.From != want || e.Insert != "x" {
+		t.Errorf("edit %+v, want from %d", e, want)
+	}
+	if e := must[*TaskEdit](t)(s.PreviewTask(text, 0, true)); e != nil {
+		t.Errorf("already ticked: %+v", e)
+	}
+	if e := must[*TaskEdit](t)(s.PreviewTask(text, 0, false)); e == nil || e.Insert != " " {
+		t.Errorf("untick: %+v", e)
+	}
+	if _, err := s.PreviewTask(text, 2, true); err != render.ErrNoTask {
+		t.Errorf("missing box: err %v", err)
 	}
 }

@@ -204,4 +204,13 @@ func TestThemedCSS(t *testing.T) {
 	if light == 0 || scoped == 0 {
 		t.Errorf("light %d, dark %d rules", light, scoped)
 	}
+	// github sets punctuation's colour, github-dark does not: reset in dark.
+	if !strings.Contains(css, ".chroma .p { color: #1f2328 }") ||
+		!strings.Contains(css, dark+" .chroma .p { color: inherit;") {
+		t.Errorf("punctuation not reset in the dark theme:\n%s", css)
+	}
+	// A class both styles set keeps the dark style's rule, unreset.
+	if strings.Contains(css, dark+" .chroma .k { color: inherit") {
+		t.Errorf("keyword reset in the dark theme")
+	}
 }

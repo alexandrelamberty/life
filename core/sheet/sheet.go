@@ -1,5 +1,5 @@
 // Package sheet reads spreadsheets for the app's sheet viewer (decision
-// 0037): CSV and XLSX, as text cells. Formulas are not evaluated; an XLSX
+// 0037): CSV, XLSX, ODS and XLS (decision 0057), as text cells. Formulas are not evaluated; an XLSX
 // cell shows the value the program that saved it computed, formatted as
 // there. Large files are cut to a number of rows and columns.
 package sheet
@@ -11,6 +11,8 @@ import (
 	"fmt"
 	"io"
 	"mime"
+	"path"
+	"strings"
 
 	"github.com/xuri/excelize/v2"
 )
@@ -36,7 +38,28 @@ type Limits struct {
 var DefaultLimits = Limits{Rows: 500, Cols: 50}
 
 // ErrNotSheet is returned for a media type this package does not read.
-var ErrNotSheet = errors.New("not a spreadsheet this app can show (CSV or XLSX)")
+var ErrNotSheet = errors.New("not a spreadsheet this app can show (CSV, XLSX, ODS or XLS)")
+
+// MediaType is the type to read a file as: mediaType, or, for a file stored
+// with a generic type (attached before Life knew its extension), the type
+// of its extension.
+func MediaType(mediaType, filename string) string {
+	mt, _, _ := mime.ParseMediaType(mediaType)
+	if mt != "" && mt != "application/octet-stream" && mt != "text/plain" && mt != "application/zip" {
+		return mediaType
+	}
+	switch strings.ToLower(path.Ext(filename)) {
+	case ".csv":
+		return "text/csv"
+	case ".xlsx":
+		return XLSX
+	case ".ods":
+		return ODS
+	case ".xls":
+		return XLS
+	}
+	return mediaType
+}
 
 // Read reads sheet name ("" = the first) of data, a file of mediaType.
 func Read(data []byte, mediaType, name string, lim Limits) (*Book, error) {
@@ -52,6 +75,10 @@ func Read(data []byte, mediaType, name string, lim Limits) (*Book, error) {
 		return readCSV(data, lim)
 	case XLSX:
 		return readXLSX(data, name, lim)
+	case ODS:
+		return readODS(data, name, lim)
+	case XLS:
+		return readXLS(data, name, lim)
 	}
 	return nil, ErrNotSheet
 }
@@ -131,9 +158,18 @@ func readXLSX(data []byte, name string, lim Limits) (*Book, error) {
 		}
 		b.Sheet = name
 	}
-	rows, err := f.Rows(b.Sheet)
-	if err != nil {
+	if err := readRows(f, b.Sheet, b, lim); err != nil {
 		return nil, fmt.Errorf("XLSX: %w", err)
+	}
+	return b, nil
+}
+
+// readRows reads sheet of f into b.Rows, each cell formatted by excelize
+// as its number format says, cut at the limits.
+func readRows(f *excelize.File, sheet string, b *Book, lim Limits) error {
+	rows, err := f.Rows(sheet)
+	if err != nil {
+		return err
 	}
 	defer rows.Close()
 	for rows.Next() {
@@ -143,11 +179,11 @@ func readXLSX(data []byte, name string, lim Limits) (*Book, error) {
 		}
 		cols, err := rows.Columns()
 		if err != nil {
-			return nil, fmt.Errorf("XLSX: %w", err)
+			return err
 		}
 		b.Rows = append(b.Rows, cut(cols, lim.Cols, &b.Cut))
 	}
-	return b, rows.Error()
+	return rows.Error()
 }
 
 // cut returns at most n cells of row, never nil.

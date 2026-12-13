@@ -1,0 +1,10 @@
+{{- /*
+  Written by life site build (decision 0056); rebuilds replace this file.
+  Math from a Life body ($…$, $$…$$): the build turns it into this
+  shortcode, and Hugo typesets the TeX as MathML when it builds the site
+  (transform.ToMath): browsers show it without script or stylesheet. An
+  error shows the TeX in red. display=true: a displayed formula.
+*/ -}}
+{{- $display := eq (printf "%v" (.Get "display")) "true" -}}
+{{- $m := transform.ToMath (trim .Inner "\n") (dict "displayMode" $display "output" "mathml" "throwOnError" false) -}}
+{{- if $display }}<div class="life-math life-math-display">{{ $m }}</div>{{ else }}<span class="life-math">{{ $m }}</span>{{ end -}}

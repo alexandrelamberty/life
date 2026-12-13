@@ -89,6 +89,57 @@ func (s *Service) Attach(ctx context.Context, itemID, name string, r io.Reader, 
 	return a, nil
 }
 
+// ReplaceAttachment stores the bytes read from r as a new attachment of the
+// item that owns attachment oldID, named name, and in the same transaction
+// puts its ID in place of oldID in the item's body and deletes the old
+// attachment: attachments never change (their files are addressed by
+// content), so an edited sketch (decision 0059) is a new one in the old
+// one's place. An edit buffer of the item still holds oldID; it is merged
+// on save as any change made meanwhile is.
+func (s *Service) ReplaceAttachment(ctx context.Context, oldID, name string, r io.Reader) (*model.Attachment, error) {
+	if s.Blobs == nil {
+		return nil, ErrNoBlobStore
+	}
+	name = filepath.Base(strings.TrimSpace(name))
+	if err := model.ValidateFilename(name); err != nil {
+		return nil, err
+	}
+	old, err := s.DB.Attachment(ctx, oldID)
+	if err != nil {
+		return nil, err
+	}
+	head := &headBuffer{max: 512}
+	sum, size, err := s.Blobs.Put(io.TeeReader(r, head), "")
+	if errors.Is(err, blobs.ErrTooLarge) {
+		return nil, &TooLargeError{Name: name, Limit: s.Blobs.Limit()}
+	}
+	if err != nil {
+		return nil, err
+	}
+	a := &model.Attachment{ID: model.NewID(), OwnerID: old.OwnerID, Filename: name, MIME: DetectMIME(name, head.Bytes()),
+		Size: size, SHA256: sum, Created: s.now()}
+	err = s.DB.Update(ctx, func(tx *store.Tx) error {
+		if err := tx.PutAttachment(a); err != nil {
+			return err
+		}
+		it, err := tx.Item(old.OwnerID)
+		if err != nil {
+			return err
+		}
+		if body := strings.ReplaceAll(it.Body, old.ID, a.ID); body != it.Body {
+			it.Body = body
+			if err := s.save(tx, it, ""); err != nil {
+				return err
+			}
+		}
+		return tx.DeleteAttachment(old.ID)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return a, nil
+}
+
 // AttachFile attaches the file at path, under its base name.
 func (s *Service) AttachFile(ctx context.Context, itemID, path string, insert bool) (*model.Attachment, error) {
 	f, err := os.Open(path)
@@ -145,12 +196,12 @@ func (s *Service) RemoveAttachment(ctx context.Context, id string) error {
 
 // Reference is the Markdown that shows an attachment in a body: an image
 // for images, a shortcode for a file the app has a viewer for (audio,
-// video, PDF, spreadsheet, text; decision 0037), else a link. A shortcode
-// must stand on a line of its own.
+// video, PDF, spreadsheet, text, document; decisions 0037, 0057), else a
+// link. A shortcode must stand on a line of its own.
 func Reference(a *model.Attachment) string {
 	label := escapeLabel(a.Filename)
 	link := "(" + render.AttachmentScheme + a.ID + ")"
-	if strings.HasPrefix(a.MIME, "image/") {
+	if strings.HasPrefix(a.MIME, "image/") && render.KindOfFile(a.MIME, a.Filename) == "image" { // SVG renders (decision 0058)
 		return "![" + label + "]" + link
 	}
 	if render.KindOfFile(a.MIME, a.Filename) != render.KindFile {
@@ -182,12 +233,14 @@ var mimeByExt = map[string]string{
 	".svg": "image/svg+xml", ".heic": "image/heic", ".avif": "image/avif", ".bmp": "image/bmp",
 	".pdf": "application/pdf", ".txt": "text/plain; charset=utf-8", ".md": "text/markdown; charset=utf-8",
 	".csv": "text/csv; charset=utf-8", ".json": "application/json", ".zip": "application/zip",
+	".html": "text/html; charset=utf-8", ".htm": "text/html; charset=utf-8",
 	".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".ogg": "audio/ogg", ".mp4": "video/mp4", ".webm": "video/webm",
 	".oga": "audio/ogg", ".opus": "audio/ogg", ".wav": "audio/wav", ".flac": "audio/flac", ".aac": "audio/aac",
 	".ogv": "video/ogg", ".m4v": "video/mp4", ".mov": "video/quicktime", ".stl": "model/stl",
 	".odt": "application/vnd.oasis.opendocument.text", ".ods": "application/vnd.oasis.opendocument.spreadsheet",
 	".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 	".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+	".xls":  "application/vnd.ms-excel",
 }
 
 // DetectMIME names a file's media type from its extension, else from its

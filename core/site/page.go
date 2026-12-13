@@ -38,6 +38,18 @@ type File struct {
 	Name   string // file name in the bundle
 	SHA256 string
 	Sheet  *SheetSource
+	Doc    *DocSource
+}
+
+// DocSource is the DOCX or ODT document a doc shortcode shows (decision
+// 0057): the build writes its HTML, sanitised, into a JSON file.
+type DocSource struct {
+	SHA256   string
+	MIME     string
+	Filename string
+	// Render: an HTML or SVG file a render shortcode shows (decision
+	// 0058), rendered as in the app, not read as a document.
+	Render bool
 }
 
 // SheetSource is the spreadsheet a sheet shortcode shows: the attachment
@@ -204,19 +216,51 @@ var (
 //   - attachment:<id> links and images point at the bundle's copy;
 //   - [[id]] links to a published item become links to its page, other
 //     wikilinks become their label (an unpublished title is not shown).
+//   - math ($…$, $$…$$ and $$ blocks, decision 0056) becomes the life-math
+//     shortcode, which Hugo typesets; render.MathAt finds it, as for the app.
 func transformBody(body string, p Page, l Lookup, bf *bundleFiles) string {
 	lines := strings.Split(body, "\n")
 	fence := ""
+	inMath := false
+	renderKind := "" // the open fence is "<lang> render" (decision 0058)
+	var renderSrc []string
 	for i, line := range lines {
+		if inMath {
+			if strings.TrimSpace(line) == "$$" {
+				lines[i] = mathClose
+				inMath = false
+			}
+			continue // TeX, as written
+		}
+		if strings.HasPrefix(line, "    ") || strings.HasPrefix(line, "\t") {
+			// indented code (or a list's continuation): no math block opens here
+		} else if fence == "" {
+			if tex, oneLine, ok := render.MathBlockLine(line); ok {
+				if oneLine {
+					lines[i] = mathOpen(true) + tex + mathClose
+				} else {
+					lines[i] = mathOpen(true)
+					inMath = true
+				}
+				continue
+			}
+		}
 		switch {
 		case fence != "":
+			lines[i] = escapeShortcodes(line)
 			if doc.ClosesFence(fence, line) {
 				fence = ""
+				if renderKind != "" {
+					lines[i] += "\n\n" + renderedShortcode(renderKind, strings.Join(renderSrc, "\n"))
+					renderKind, renderSrc = "", nil
+				}
+			} else if renderKind != "" {
+				renderSrc = append(renderSrc, line)
 			}
-			lines[i] = escapeShortcodes(line)
 			continue
 		case doc.FenceMarker(line) != "":
 			fence = doc.FenceMarker(line)
+			renderKind = render.RenderKind(strings.TrimLeft(strings.TrimSpace(line), fence[:1]))
 			lines[i] = escapeShortcodes(line)
 			continue
 		}
@@ -228,7 +272,84 @@ func transformBody(body string, p Page, l Lookup, bf *bundleFiles) string {
 		}
 		lines[i] = transformInline(line, p, l, bf)
 	}
+	if inMath { // left open: it ends with the text, as in the app
+		lines = append(lines, mathClose)
+	}
 	return strings.Join(lines, "\n")
+}
+
+// renderedShortcode is what a render block renders to on the site (decision
+// 0058): Markdown for Hugo to render, HTML and SVG rendered and sanitised
+// here, as in the app. Shortcode syntax inside is escaped: it is text.
+func renderedShortcode(kind, src string) string {
+	if kind == "markdown" {
+		return "{{< life-rendered kind=markdown >}}\n" + escapeShortcodes(src) + "\n{{< /life-rendered >}}"
+	}
+	out, err := docRenderer().Rendered(kind, src, render.Options{})
+	if err != nil {
+		return "*(" + err.Error() + ")*"
+	}
+	return "{{< life-rendered >}}" + escapeShortcodes(out) + "{{< /life-rendered >}}"
+}
+
+// The life-math shortcode around TeX: Hugo passes its inner text as is.
+const mathClose = "{{< /life-math >}}"
+
+func mathOpen(display bool) string {
+	if display {
+		return "{{< life-math display=true >}}"
+	}
+	return "{{< life-math >}}"
+}
+
+// splitMath cuts text (outside code spans) into math and the rest.
+func splitMath(s string) []segment {
+	var out []segment
+	start := 0
+	for i := 0; i < len(s); i++ {
+		if s[i] != '$' {
+			continue
+		}
+		m, ok := render.MathAt(s, i)
+		if !ok {
+			if i+1 < len(s) && s[i+1] == '$' {
+				i++ // "$$" that is not math: not an inline opener either
+			}
+			continue
+		}
+		if i > start {
+			out = append(out, segment{text: s[start:i]})
+		}
+		out = append(out, segment{text: mathOpen(m.Display) + s[m.From:m.To] + mathClose, code: true})
+		i = m.End - 1
+		start = m.End
+	}
+	if start < len(s) || len(out) == 0 {
+		out = append(out, segment{text: s[start:]})
+	}
+	return out
+}
+
+// HasDiagrams says whether a body has a fenced block the site draws as a
+// diagram (render.Diagrams: mermaid, dot, graphviz).
+func HasDiagrams(body string) bool {
+	fence := ""
+	for _, line := range strings.Split(body, "\n") {
+		if fence != "" {
+			if doc.ClosesFence(fence, line) {
+				fence = ""
+			}
+			continue
+		}
+		if f := doc.FenceMarker(line); f != "" {
+			fence = f
+			info := strings.Fields(strings.TrimLeft(strings.TrimSpace(line), f[:1]))
+			if len(info) > 0 && render.Diagrams[strings.ToLower(info[0])] != "" {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func escapeShortcodes(s string) string {
@@ -244,9 +365,17 @@ func escapeShortcodes(s string) string {
 // transformInline rewrites one line outside code blocks, skipping code spans.
 func transformInline(line string, p Page, l Lookup, bf *bundleFiles) string {
 	var b strings.Builder
+	var segs []segment
 	for _, seg := range splitCodeSpans(line) {
 		if seg.code {
-			b.WriteString(escapeShortcodes(seg.text))
+			segs = append(segs, segment{text: escapeShortcodes(seg.text), code: true})
+			continue
+		}
+		segs = append(segs, splitMath(seg.text)...) // math comes out ready
+	}
+	for _, seg := range segs {
+		if seg.code {
+			b.WriteString(seg.text)
 			continue
 		}
 		t := escapeShortcodes(seg.text)
@@ -395,6 +524,16 @@ func (bf *bundleFiles) sheet(file string, a *model.Attachment, name string) stri
 	return data
 }
 
+// doc adds the JSON of a document attachment's HTML to the bundle, next to
+// the file; it returns its name.
+func (bf *bundleFiles) doc(file string, a *model.Attachment, rendered bool) string {
+	data := file + ".json"
+	if !slices.ContainsFunc(bf.files, func(f File) bool { return f.Name == data }) {
+		bf.files = append(bf.files, File{Name: data, Doc: &DocSource{SHA256: a.SHA256, MIME: a.MIME, Filename: a.Filename, Render: rendered}})
+	}
+	return data
+}
+
 // lifeShortcode turns a Life shortcode into the same shortcode, with named
 // arguments only (Hugo does not mix positional and named ones). ok=false:
 // not a Life shortcode, leave the line to the inline rules.
@@ -479,6 +618,13 @@ func lifeShortcode(indent, name, rawArgs string, bf *bundleFiles) (string, bool)
 			out["sheet"] = v
 		}
 		out["data"] = bf.sheet(file, a, vals.Get("sheet"))
+	case "doc":
+		out["data"] = bf.doc(file, a, false)
+	case "render":
+		// Markdown: Hugo renders the file; HTML and SVG: rendered here.
+		if render.RenderFileKind(a.MIME, a.Filename) != "markdown" {
+			out["data"] = bf.doc(file, a, true)
+		}
 	case "text":
 		if l := strings.ToLower(vals.Get("lang")); langArg.MatchString(l) {
 			out["lang"] = l

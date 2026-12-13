@@ -187,7 +187,11 @@ func TestReference(t *testing.T) {
 		"text/csv; charset=utf-8":                 "{{< attachment 01ABC >}}",
 		"text/plain; charset=utf-8":               "{{< attachment 01ABC >}}",
 		"application/zip":                         "[x](attachment:01ABC)",
-		"application/vnd.oasis.opendocument.text": "[x](attachment:01ABC)",
+		"application/vnd.oasis.opendocument.text": "{{< attachment 01ABC >}}", // decision 0057
+		"application/msword":                      "[x](attachment:01ABC)",    // .doc: not read
+		"application/vnd.ms-excel":                "{{< attachment 01ABC >}}", // .xls: a sheet
+		"image/svg+xml":                           "{{< attachment 01ABC >}}", // rendered as an image (decision 0058)
+		"text/html":                               "{{< attachment 01ABC >}}",
 	} {
 		if got := Reference(&model.Attachment{ID: "01ABC", Filename: "x", MIME: mt}); got != want {
 			t.Errorf("Reference(%s) = %q, want %q", mt, got, want)
@@ -211,5 +215,54 @@ func TestReference(t *testing.T) {
 		if got != c.want {
 			t.Errorf("AppendReference(%q) = %q, want %q", c.body, got, c.want)
 		}
+	}
+}
+
+// An edited sketch takes the old one's place (decision 0059): a new
+// attachment, its ID in the body where the old one was, the old one gone,
+// in one transaction.
+func TestReplaceAttachment(t *testing.T) {
+	s := withBlobs(t, newService(t), 0)
+	it := create(t, s, model.TypeNote, "Drawings")
+	old, err := s.Attach(ctx, it.ID, "sketch.svg", strings.NewReader("<svg>1</svg>"), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, _ := s.Attach(ctx, it.ID, "other.svg", strings.NewReader("<svg>2</svg>"), true)
+	n, err := s.ReplaceAttachment(ctx, old.ID, "sketch.svg", strings.NewReader("<svg>1b</svg>"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n.ID == old.ID || n.OwnerID != it.ID || n.MIME != "image/svg+xml" || n.SHA256 != blobs.Sum([]byte("<svg>1b</svg>")) {
+		t.Fatalf("new %+v", n)
+	}
+	got, _ := s.Get(ctx, it.ID)
+	want := "{{< attachment " + n.ID + " >}}\n\n{{< attachment " + other.ID + " >}}"
+	if got.Body != want {
+		t.Fatalf("body %q, want %q", got.Body, want)
+	}
+	if _, err := s.DB.Attachment(ctx, old.ID); err == nil {
+		t.Error("old attachment still there")
+	}
+	list, _ := s.Attachments(ctx, it.ID)
+	if len(list) != 2 {
+		t.Errorf("attachments %d", len(list))
+	}
+
+	// Not referenced in the body: replaced all the same, body unchanged.
+	loose, _ := s.Attach(ctx, it.ID, "loose.svg", strings.NewReader("<svg>3</svg>"), false)
+	before, _ := s.Get(ctx, it.ID)
+	if _, err := s.ReplaceAttachment(ctx, loose.ID, "loose.svg", strings.NewReader("<svg>3b</svg>")); err != nil {
+		t.Fatal(err)
+	}
+	if after, _ := s.Get(ctx, it.ID); after.Body != before.Body {
+		t.Errorf("body changed: %q", after.Body)
+	}
+
+	if _, err := s.ReplaceAttachment(ctx, old.ID, "x.svg", strings.NewReader("x")); err == nil {
+		t.Error("replaced a deleted attachment")
+	}
+	if _, err := s.ReplaceAttachment(ctx, n.ID, " ", strings.NewReader("x")); err == nil {
+		t.Error("empty name accepted")
 	}
 }

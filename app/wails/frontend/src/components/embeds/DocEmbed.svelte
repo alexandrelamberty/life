@@ -1,0 +1,53 @@
+<script lang="ts">
+  // {{< doc <id> height=30rem >}}: a DOCX or ODT document, read by Go
+  // (core/office, decision 0057) into simple HTML, sanitised there: its
+  // headings, paragraphs, lists, tables, links and pictures, not its
+  // layout. The Open button opens it in the program that edits it.
+  import EmbedFrame from './EmbedFrame.svelte'
+  import Markdown from '../Markdown.svelte'
+  import { ItemService, message, type OfficeDocument } from '../../lib/api'
+  import { cssLength, type Embed } from '../../lib/embeds/embed'
+
+  let { embed }: { embed: Embed } = $props()
+  let doc = $state<OfficeDocument | null>(null)
+  let note = $state('')
+  let info = $derived.by(() => {
+    if (!doc) return ''
+    const words = doc.words === 1 ? '1 word' : `${doc.words.toLocaleString('en-US')} words`
+    return doc.cut ? `${words}, the first part` : words
+  })
+
+  $effect(() => {
+    const e = embed
+    note = ''
+    ItemService.Document(e.id)
+      .then((d) => (doc = d))
+      .catch((err) => (note = 'cannot show it: ' + message(err)))
+  })
+</script>
+
+<EmbedFrame {embed} {info} {note} flush>
+  {#if doc}
+    <div class="doc" style:max-height={cssLength(embed.args.height) ?? '32rem'}>
+      {#if doc.html.trim()}<Markdown html={doc.html} embeds={false} />{:else}<p class="muted">No text.</p>{/if}
+    </div>
+  {/if}
+</EmbedFrame>
+
+<style>
+  .doc {
+    overflow: auto;
+    padding: 0.75rem 1rem;
+  }
+  .doc :global(table) {
+    display: table;
+    width: auto;
+  }
+  .doc :global(td > p:last-child) {
+    margin-bottom: 0;
+  }
+  .doc :global(.life-doc-note) {
+    color: var(--fg-muted);
+    font-style: italic;
+  }
+</style>

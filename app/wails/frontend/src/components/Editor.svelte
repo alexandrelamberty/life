@@ -203,6 +203,20 @@
     return () => view?.destroy()
   })
 
+  /** edit replaces from–to with text (a box ticked in the preview), the cursor left where it is. */
+  export function edit(from: number, to: number, text: string) {
+    if (view && to <= view.state.doc.length) view.dispatch({ changes: { from, to, insert: text } })
+  }
+
+  /** replaceText replaces every from with to (an attachment ID, decision 0059), one undoable change. */
+  export function replaceText(from: string, to: string) {
+    if (!view || !from) return
+    const text = view.state.doc.toString()
+    const changes = []
+    for (let i = text.indexOf(from); i >= 0; i = text.indexOf(from, i + from.length)) changes.push({ from: i, to: i + from.length, insert: to })
+    if (changes.length) view.dispatch({ changes })
+  }
+
   /** set replaces the text (after a merge, the saved text is shown). */
   export function set(text: string) {
     if (view && text !== view.state.doc.toString()) {

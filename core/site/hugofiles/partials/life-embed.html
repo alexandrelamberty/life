@@ -1,7 +1,7 @@
 {{- /*
   Written by life site build (decision 0042); rebuilds replace this file.
   Shows an attachment as Life's app does, for the shortcodes image, audio,
-  video, pdf, sheet, text, model and file: .kind is the shortcode, .sc its
+  video, pdf, sheet, text, model, doc, render and file: .kind is the shortcode, .sc its
   context. Arguments are named and checked by Life; src is the file in the
   page bundle, name its original name. Styles: the theme's, on the classes
   life-embed and life-embed--<kind>.
@@ -32,7 +32,7 @@
     {{- $header := ne ($sc.Get "header") "false" }}
     {{- $rows := $all }}{{ with $sc.Get "rows" }}{{ $rows = first (int .) $all }}{{ end }}
     {{- $width := 0 }}{{ range $rows }}{{ if gt (len .) $width }}{{ $width = len . }}{{ end }}{{ end }}
-  <div class="life-embed__scroll" style="max-height: {{ $height | default "24rem" | safeCSS }}">
+  <div class="life-embed__scroll" style="overflow: auto; max-height: {{ $height | default "24rem" | safeCSS }}">
     <table>
       {{- if and $header $rows }}
       <thead><tr>{{ $first := index $rows 0 }}{{ range $i, $_ := seq $width }}<th>{{ index $first $i | default "" }}</th>{{ end }}</tr></thead>
@@ -54,12 +54,36 @@
 {{- else if eq $kind "text" }}
   {{- if and $res (lt (len $res.Content) 200000) }}
     {{- $lang := $sc.Get "lang" }}
-  <div class="life-embed__scroll" style="max-height: {{ $height | default "24rem" | safeCSS }}">
+  <div class="life-embed__scroll" style="overflow: auto; max-height: {{ $height | default "24rem" | safeCSS }}">
     {{- if eq $lang "markdown" }}
     <div class="life-embed__markdown">{{ $page.RenderString (dict "display" "block") $res.Content }}</div>
     {{- else }}
     {{ transform.Highlight $res.Content ($lang | default "text") }}
     {{- end }}
+  </div>
+  <p class="life-embed__note">{{ $download }}</p>
+  {{- else }}
+  <p class="life-embed__file">{{ $download }}</p>
+  {{- end }}
+{{- else if eq $kind "doc" }}
+  {{- $doc := false }}{{ with $sc.Get "data" }}{{ with $page.Resources.Get . }}{{ $doc = transform.Unmarshal . }}{{ end }}{{ end }}
+  {{- if and $doc $doc.html }}
+  <div class="life-embed__scroll life-embed__doc" style="overflow: auto; max-height: {{ $height | default "32rem" | safeCSS }}">
+    {{ $doc.html | safeHTML }}
+  </div>
+  <p class="life-embed__note">
+    {{- $w := int $doc.words }}{{ $w }} {{ cond (eq $w 1) "word" "words" }}{{ if $doc.cut }}, the first part{{ end }} · {{ $download }}</p>
+  {{- else }}
+  <p class="life-embed__file">{{ $download }}</p>
+  {{- end }}
+{{- else if eq $kind "render" }}
+  {{- /* HTML or SVG: rendered and sanitised by the build (data); Markdown: rendered by Hugo. */}}
+  {{- $out := "" }}
+  {{- with $sc.Get "data" }}{{ with $page.Resources.Get . }}{{ with transform.Unmarshal . }}{{ $out = .html | safeHTML }}{{ end }}{{ end }}
+  {{- else }}{{ if and $res (lt (len $res.Content) 1000000) }}{{ $out = $page.RenderString (dict "display" "block") $res.Content }}{{ end }}{{ end }}
+  {{- if $out }}
+  <div class="life-embed__scroll life-embed__rendered" style="overflow: auto; max-height: {{ $height | default "32rem" | safeCSS }}">
+    {{ $out }}
   </div>
   <p class="life-embed__note">{{ $download }}</p>
   {{- else }}

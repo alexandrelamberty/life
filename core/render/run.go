@@ -58,7 +58,10 @@ func runLanguage(info string) string {
 // runTransformer wraps runnable fenced blocks in RunBlocks.
 type runTransformer struct{}
 
-func (runTransformer) Transform(doc *ast.Document, reader text.Reader, _ parser.Context) {
+func (runTransformer) Transform(doc *ast.Document, reader text.Reader, pc parser.Context) {
+	if nested(pc) { // rendered Markdown (decision 0058): its blocks stay code
+		return
+	}
 	src := reader.Source()
 	var blocks []*ast.FencedCodeBlock
 	ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {

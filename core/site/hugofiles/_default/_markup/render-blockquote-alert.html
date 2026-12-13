@@ -1,0 +1,12 @@
+{{- /*
+  Written by life site build (decision 0055); rebuilds replace this file.
+  GitHub-style alerts (> [!NOTE] …), as Life's app shows them: the classes
+  markdown-alert and markdown-alert-<type>, the title in
+  markdown-alert-title. Other block quotes are the theme's.
+*/ -}}
+{{- $type := lower .AlertType -}}
+{{- $title := .AlertTitle | default (printf "%s%s" (substr $type 0 1 | upper) (substr $type 1)) -}}
+<div class="markdown-alert markdown-alert-{{ $type }}">
+<p class="markdown-alert-title">{{ $title }}</p>
+{{ .Text }}
+</div>

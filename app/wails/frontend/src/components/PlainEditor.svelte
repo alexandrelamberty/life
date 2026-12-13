@@ -135,6 +135,24 @@
     replace(ins.from, ins.from, ins.insert, ins.cursor)
   }
 
+  /** edit replaces from–to with text (a box ticked in the preview), the cursor left where it is. */
+  export function edit(from: number, to: number, text: string) {
+    if (!area || to > area.value.length) return
+    const [s, e] = [area.selectionStart, area.selectionEnd]
+    area.value = area.value.slice(0, from) + text + area.value.slice(to)
+    area.setSelectionRange(s, e)
+    onchange?.(area.value)
+  }
+
+  /** replaceText replaces every from with to (an attachment ID, decision 0059). */
+  export function replaceText(from: string, to: string) {
+    if (!area || !from || !area.value.includes(from)) return
+    const [s, e] = [area.selectionStart, area.selectionEnd]
+    area.value = area.value.replaceAll(from, to)
+    area.setSelectionRange(s, e)
+    onchange?.(area.value)
+  }
+
   /** set replaces the text (after a merge, the saved text is shown). */
   export function set(text: string) {
     if (area && text !== area.value) area.value = text

@@ -43,7 +43,15 @@ class AppState {
   /** The hash an edit was opened from: the editor goes back to it (see itemHref). */
   editFrom = ''
   /** The item being edited in the list and a way to insert at its cursor (the Insert of the Attachments and Links panels). */
-  editor: { id: string; insert(refs: string[]): void; insertLink(ref: string): void } | null = $state.raw(null)
+  editor: {
+    id: string
+    insert(refs: string[]): void
+    insertLink(ref: string): void
+    /** opens the sketch pad; the sketch is attached and inserted at the cursor (decision 0059) */
+    sketch(): void
+    /** replaces text, such as an attachment ID after a sketch was edited */
+    replace(from: string, to: string): void
+  } | null = $state.raw(null)
 
   private timer: ReturnType<typeof setTimeout> | undefined
 

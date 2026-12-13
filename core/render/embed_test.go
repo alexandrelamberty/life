@@ -159,11 +159,15 @@ func TestSplitArgs(t *testing.T) {
 
 func TestKindOf(t *testing.T) {
 	for mt, want := range map[string]string{
-		"image/png": "image", "image/svg+xml": KindFile, "audio/ogg": "audio", "video/mp4": "video",
+		"image/png": "image", "image/svg+xml": "render", "audio/ogg": "audio", "video/mp4": "video",
 		"application/pdf": "pdf", "text/csv; charset=utf-8": "sheet",
-		"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "sheet",
-		"application/vnd.oasis.opendocument.spreadsheet":                    KindFile, // later
-		"text/plain; charset=utf-8":                                         "text", "text/markdown": "text", "application/json": "text", "text/html": KindFile,
+		"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":       "sheet",
+		"application/vnd.oasis.opendocument.spreadsheet":                          "sheet",
+		"application/vnd.openxmlformats-officedocument.wordprocessingml.document": "doc",
+		"application/vnd.oasis.opendocument.text":                                 "doc",
+		"application/msword":        KindFile, // .doc: not read
+		"application/vnd.ms-excel":  "sheet",
+		"text/plain; charset=utf-8": "text", "text/markdown": "text", "application/json": "text", "text/html": "render",
 		"application/zip": KindFile, "": KindFile, "nonsense": KindFile,
 		"model/stl": "model", "application/sla": "model", "model/x.stl-binary": "model", "model/obj": KindFile, // later
 	} {

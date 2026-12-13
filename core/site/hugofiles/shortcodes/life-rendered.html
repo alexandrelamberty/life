@@ -1,0 +1,13 @@
+{{- /*
+  Written by life site build (decision 0058); rebuilds replace this file.
+  What a ```<language> render block renders to, after its code: Markdown
+  (kind=markdown) rendered by Hugo, else HTML the build already rendered
+  and sanitised, as Life's app shows it.
+*/ -}}
+<div class="life-rendered-output">
+{{- if eq (.Get "kind") "markdown" }}
+{{ .Inner | .Page.RenderString (dict "display" "block") }}
+{{- else }}
+{{ .Inner | safeHTML }}
+{{- end }}
+</div>

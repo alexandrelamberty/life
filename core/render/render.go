@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"mime"
 	"regexp"
+	"slices"
 	"strings"
 
 	chromahtml "github.com/alecthomas/chroma/v2/formatters/html"
@@ -60,21 +61,36 @@ type Renderer struct {
 
 // New returns a renderer.
 func New() *Renderer {
-	md := goldmark.New(
+	r := &Renderer{policy: policy()}
+	r.md = goldmark.New(
 		goldmark.WithExtensions(extension.GFM, extension.Footnote,
 			highlighting.NewHighlighting(highlighting.WithFormatOptions(chromahtml.WithClasses(true)))),
 		goldmark.WithParserOptions(
-			parser.WithInlineParsers(util.Prioritized(wikiParser{}, 199)), // before links (200)
-			parser.WithBlockParsers(util.Prioritized(embedParser{}, 750)), // after fenced code (700)
-			parser.WithASTTransformers(util.Prioritized(attachmentTransformer{}, 100), util.Prioritized(runTransformer{}, 110)),
+			parser.WithInlineParsers(util.Prioritized(wikiParser{}, 199), // before links (200)
+				util.Prioritized(mathParser{}, 500)),
+			parser.WithBlockParsers(util.Prioritized(embedParser{}, 750), // after fenced code (700)
+				util.Prioritized(mathBlockParser{}, 760)),
+			parser.WithAutoHeadingID(),
+			parser.WithASTTransformers(util.Prioritized(attachmentTransformer{}, 100), util.Prioritized(alertTransformer{}, 105),
+				util.Prioritized(runTransformer{}, 110), util.Prioritized(&renderTransformer{r: r}, 111), util.Prioritized(mathFenceTransformer{}, 112), util.Prioritized(codeTransformer{}, 115), util.Prioritized(headingTransformer{}, 116),
+				util.Prioritized(taskTransformer{}, 120)), // before footnotes (999)
 		),
 		goldmark.WithRendererOptions(
 			html.WithUnsafe(), // raw HTML is kept here and sanitised below
 			renderer.WithNodeRenderers(util.Prioritized(wikiRenderer{}, 100), util.Prioritized(embedRenderer{}, 100),
-				util.Prioritized(fileLinkRenderer{}, 100), util.Prioritized(runRenderer{}, 100)),
+				util.Prioritized(fileLinkRenderer{}, 100), util.Prioritized(runRenderer{}, 100),
+				util.Prioritized(taskRenderer{}, 100), util.Prioritized(blockRenderer{}, 100), util.Prioritized(mathRenderer{}, 100),
+				util.Prioritized(renderBlockRenderer{}, 100)), // before GFM's (500)
 		),
 	)
-	return &Renderer{md: md, policy: policy()}
+	return r
+}
+
+// SanitizeDocument sanitises the HTML of a word-processing document
+// (core/office, decision 0057) with the policy of bodies, which allows the
+// data: images it uses for the document's own pictures.
+func (r *Renderer) SanitizeDocument(html string) string {
+	return r.policy.Sanitize(html)
 }
 
 // HTML renders src to sanitised HTML.
@@ -340,12 +356,14 @@ func policy() *bluemonday.Policy {
 	p.AllowAttrs("data-ref").Matching(regexp.MustCompile(`^[A-Za-z0-9:/._@+-]+$`)).OnElements("a")
 	p.AllowAttrs("role").Matching(regexp.MustCompile(`^doc-(noteref|backlink|endnotes)$`)).OnElements("a", "div", "section")
 	p.AllowAttrs("id").Matching(regexp.MustCompile(`^fn(ref)?:[0-9]+(:[0-9]+)?$`)).OnElements("li", "sup")
+	p.AllowAttrs("id").Matching(regexp.MustCompile(`^h-[A-Za-z0-9_-]{1,200}$`)).OnElements("h1", "h2", "h3", "h4", "h5", "h6") // blocks.go
 	p.AllowAttrs("datetime").Matching(bluemonday.ISO8601).OnElements("time", "del", "ins")
 	p.AllowAttrs("cite").Matching(bluemonday.Paragraph).OnElements("del", "ins")
 	p.AllowElements("time", "del", "ins")
 	p.AllowAttrs("dir").Matching(bluemonday.Direction).OnElements("bdi", "bdo")
 	p.AllowAttrs("type").Matching(regexp.MustCompile(`^checkbox$`)).OnElements("input")
 	p.AllowAttrs("checked", "disabled").Matching(regexp.MustCompile(`^(|checked|disabled)$`)).OnElements("input")
+	p.AllowAttrs("data-task").Matching(regexp.MustCompile(`^[0-9]{1,5}$`)).OnElements("input") // tasks.go
 	// Shortcode placeholders (embed.go): the app reads these, never a URL.
 	p.AllowAttrs("data-kind").Matching(regexp.MustCompile(`^[a-z][a-z0-9-]{0,30}$`)).OnElements("div")
 	p.AllowAttrs("data-id").Matching(regexp.MustCompile(`^[0-9A-Z]{26}$`)).OnElements("div")
@@ -358,6 +376,11 @@ func policy() *bluemonday.Policy {
 	p.AllowLists()
 	p.AllowTables()
 	p.AllowImages()
+	// Images from data: URLs (only image types, base64): pictures of office
+	// documents (decision 0057) and rendered SVG (0058); an <img> runs no
+	// script. bluemonday applies it to every URL attribute: a data: link
+	// leads nowhere in the app, which opens only http, mailto and tel.
+	p.AllowDataURIImages()
 	// After AllowImages, which calls AllowStandardURLs and so turns
 	// rel="nofollow" on (it means nothing in the app).
 	p.AllowStandardURLs()
@@ -378,9 +401,13 @@ func CSS(style string) (string, error) {
 // ThemedCSS returns the highlighting stylesheet for an app with two themes:
 // the light style applies by default and the dark one under darkScope, a
 // selector such as `:root[data-theme="dark"]`. Chroma's .bg rule is left
-// out: its selector is not limited to code blocks.
+// out: its selector is not limited to code blocks. A token class the light
+// style sets and the dark one does not (github-dark leaves punctuation and
+// names to the block's colour) is reset under darkScope, so the light
+// style's dark text does not show on the dark background.
 func ThemedCSS(light, dark, darkScope string) (string, error) {
 	var b strings.Builder
+	sel := map[string][]string{} // style → its selectors, in order
 	for _, s := range []struct{ style, scope string }{{light, ""}, {dark, darkScope}} {
 		css, err := CSS(s.style)
 		if err != nil {
@@ -391,11 +418,21 @@ func ThemedCSS(light, dark, darkScope string) (string, error) {
 			if !ok || strings.HasPrefix(rule, ".bg ") {
 				continue
 			}
+			if selector, _, ok := strings.Cut(rule, " {"); ok {
+				sel[s.scope] = append(sel[s.scope], selector)
+			}
 			if s.scope != "" {
 				rule = s.scope + " " + rule
 			}
 			b.WriteString(comment + "*/ " + rule + "\n")
 		}
+	}
+	for _, selector := range sel[""] {
+		if selector == ".chroma" || !strings.HasPrefix(selector, ".chroma .") || slices.Contains(sel[darkScope], selector) {
+			continue
+		}
+		b.WriteString("/* reset */ " + darkScope + " " + selector +
+			" { color: inherit; background-color: transparent; font-weight: inherit; font-style: inherit; text-decoration: inherit }\n")
 	}
 	return b.String(), nil
 }

@@ -6,6 +6,7 @@
   import MoreSheet from './components/MoreSheet.svelte'
   import Notice from './components/Notice.svelte'
   import SearchPalette from './components/SearchPalette.svelte'
+  import SketchPad from './components/SketchPad.svelte'
   import Sidebar from './components/Sidebar.svelte'
   import TabBar from './components/TabBar.svelte'
   import Calendar from './screens/Calendar.svelte'
@@ -27,6 +28,7 @@
   import { ItemService, SettingsService, SyncService, UI, events, message, on } from './lib/api'
   import { debounce } from './lib/debounce'
   import { app, go } from './lib/state.svelte'
+  import { sketchpad } from './lib/sketchpad.svelte'
   import { href, itemHref } from './lib/route'
   import { applyTheme } from './lib/theme'
   import { keyboardHeight, safeAreaVars } from './lib/platform'
@@ -210,6 +212,7 @@
   </div>
   {#if app.searchOpen}<SearchPalette />{/if}
 {/if}
+{#if sketchpad.request}{#key sketchpad.request}<SketchPad request={sketchpad.request} onclose={() => (sketchpad.request = null)} />{/key}{/if}
 {#if app.chooser}<ChooseCollection chooser={app.chooser} />{/if}
 {#if app.confirm}{#key app.confirm}<ConfirmDialog request={app.confirm} />{/key}{/if}
 <Notice />

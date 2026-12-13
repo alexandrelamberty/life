@@ -61,7 +61,11 @@ core/            shared library for every client and the server (no HTTP, no UI)
   render/        Markdown → sanitised HTML for the apps: wikilinks, attachment URLs,
                  shortcode placeholders (embed.go, decision 0037), highlighting, the
                  sanitiser policy
-  sheet/         CSV and XLSX sheets as text cells for the apps' sheet viewer (excelize)
+  sheet/         CSV, XLSX, ODS and XLS sheets as text cells for the apps' sheet viewer
+                 (excelize; ODS, and XLS's compound file and BIFF8 records, by hand,
+                 decision 0057); testdata/*.xls with their .xlsx twins
+  office/        DOCX and ODT documents as simple HTML for the doc viewer and the website
+                 (decision 0057); sanitised by render.SanitizeDocument
   blobs/         content-addressed file store for attachments (blobs/ab/cd/<sha256>), used
                  by clients and the server (decision 0032)
   exportfmt/     export archive, import, git commit of an export
@@ -128,6 +132,9 @@ spikes/mobile/   M2 mobile spike (decision 0019): Go half, and in app/ the Wails
 migrations/      SQL migrations per role + embed.go
 testdata/radicale/  a small Radicale storage folder for the importer tests
 scripts/         dav-smoke.sh: DAV checks against a running server (docs/dav-compat.md);
+                 vendor-site-js.sh: copies mermaid and viz.js from the app's node_modules
+                 into core/site/sitestatic/life, gzipped, for the website (decision 0056):
+                 run it after `npm install` changes either, and commit the result;
                  install.sh, install.ps1 (attached to every release);
                  release/: version.sh, stamp.sh, desktop.sh for the release builds
 deploy/          systemd units, Dockerfile (from source), Dockerfile.release (GoReleaser),

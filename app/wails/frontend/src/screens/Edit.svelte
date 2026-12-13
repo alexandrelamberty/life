@@ -13,6 +13,7 @@
   import Eye from '@lucide/svelte/icons/eye'
   import LoaderCircle from '@lucide/svelte/icons/loader-circle'
   import Paperclip from '@lucide/svelte/icons/paperclip'
+  import PenLine from '@lucide/svelte/icons/pen-line'
   import Save from '@lucide/svelte/icons/save'
   import X from '@lucide/svelte/icons/x'
   import Editor from '../components/Editor.svelte'
@@ -25,6 +26,8 @@
   import { join, setTitle, split, titleOf } from '../lib/frontmatter'
   import { itemHref, itemTypes, routeFor } from '../lib/route'
   import { app, confirmDialog, draftHref, go } from '../lib/state.svelte'
+  import { sketchName } from '../lib/sketch'
+  import { openSketch, utf8Base64 } from '../lib/sketchpad.svelte'
 
   let { id, embedded = false }: { id: string; embedded?: boolean } = $props()
 
@@ -71,7 +74,15 @@
   let invalid: SubmitResult | null = $state(null)
   let saving = $state(false)
   let dirty = false
-  let editor: { insert(refs: string[]): void; insertLink(ref: string): void; set(text: string): void } | undefined = $state()
+  let editor:
+    | {
+        insert(refs: string[]): void
+        insertLink(ref: string): void
+        set(text: string): void
+        edit(from: number, to: number, text: string): void
+        replaceText(from: string, to: string): void
+      }
+    | undefined = $state()
   let metaEditor: { set(text: string): void } | undefined = $state()
   let attaching = $state(false)
 
@@ -110,6 +121,12 @@
       // a preview that fails keeps the last one
     }
   }, 250)
+
+  /** tick ticks or unticks box n of the preview in the text being edited (decision 0054). */
+  async function tick(n: number, checked: boolean) {
+    const e = await ItemService.PreviewTask(body, n, checked)
+    if (e) editor?.edit(e.from, e.from + 1, e.insert)
+  }
 
   /** update stores the text after the body, the frontmatter or the title changed. */
   function update() {
@@ -292,12 +309,31 @@
     }
   }
 
+  /** sketch opens the sketch pad; the drawing is attached and inserted at the cursor (decision 0059). */
+  function sketch() {
+    const d = draft
+    if (!d || d.new || d.kind) return
+    openSketch({
+      save: async (svg) => {
+        const a = await ItemService.AttachData(d.id, sketchName(), utf8Base64(svg), false)
+        if (a) editor?.insert([a.reference])
+        app.changed()
+      },
+    })
+  }
+
   // While an item is edited, the Attachments and Links panels beside it can insert at the cursor.
   $effect(() => {
     const d = draft
     const ed = editor
     if (!embedded || !d || d.kind || d.new || !ed) return
-    const target = { id: d.id, insert: (refs: string[]) => ed.insert(refs), insertLink: (ref: string) => ed.insertLink(ref) }
+    const target = {
+      id: d.id,
+      insert: (refs: string[]) => ed.insert(refs),
+      insertLink: (ref: string) => ed.insertLink(ref),
+      sketch,
+      replace: (from: string, to: string) => ed.replaceText(from, to),
+    }
     app.editor = target
     return () => {
       if (app.editor === target) app.editor = null
@@ -324,6 +360,9 @@
         disabled={attaching || draft.new}
         busy={attaching}
       />
+    {/if}
+    {#if draft && !draft.kind}
+      <IconButton icon={PenLine} label={draft.new ? noAttach(draft) : 'Draw a sketch, inserted at the cursor'} onclick={sketch} disabled={draft.new} />
     {/if}
     {#if hidden}
       <IconButton icon={Braces} label="Metadata: the frontmatter (YAML) of the item" onclick={() => (showMeta = !showMeta)} pressed={showMeta} />
@@ -385,7 +424,7 @@
         {/if}
       {/key}
       {#if showPreview}
-        <div class="preview"><Markdown html={preview} runPreview /></div>
+        <div class="preview"><Markdown html={preview} runPreview {tick} /></div>
       {/if}
     </div>
   {/if}

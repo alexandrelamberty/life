@@ -2,6 +2,7 @@ package site
 
 import (
 	"bytes"
+	"compress/gzip"
 	"context"
 	"crypto/sha256"
 	"embed"
@@ -16,19 +17,58 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 
 	"life/core/blobs"
 	"life/core/exportfmt"
 	"life/core/model"
+	"life/core/office"
+	"life/core/render"
 	"life/core/sheet"
 	"life/core/store"
 )
 
 // hugoFiles are the layouts every items section gets: the app's
-// shortcodes (layouts/shortcodes/<kind>.html) and the partial they share.
+// shortcodes (layouts/shortcodes/<kind>.html), the partial they share and
+// the alert render hook (layouts/_default/_markup, decision 0055). all: because
+// go:embed leaves out names that start with _ otherwise.
 //
-//go:embed hugofiles
+//go:embed all:hugofiles
 var hugoFiles embed.FS
+
+// siteStatic is what a section with diagrams gets under static/life/
+// (decision 0056): the script that draws them and the libraries it loads,
+// kept gzipped here (scripts/vendor-site-js.sh) and written out whole.
+//
+//go:embed sitestatic
+var siteStatic embed.FS
+
+// diagramFiles maps each of siteStatic's files to its path under static/.
+func diagramFiles() (map[string][]byte, error) {
+	out := map[string][]byte{}
+	err := fs.WalkDir(siteStatic, "sitestatic", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || path.Base(p) == "VERSIONS" {
+			return err
+		}
+		b, err := siteStatic.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		if strings.HasSuffix(p, ".gz") {
+			zr, err := gzip.NewReader(bytes.NewReader(b))
+			if err != nil {
+				return err
+			}
+			if b, err = io.ReadAll(zr); err != nil {
+				return err
+			}
+			p = strings.TrimSuffix(p, ".gz")
+		}
+		out[path.Join("static", strings.TrimPrefix(p, "sitestatic/"))] = b
+		return nil
+	})
+	return out, err
+}
 
 // layoutFiles maps each of hugoFiles to its path under layouts/.
 func layoutFiles() map[string][]byte {
@@ -109,8 +149,23 @@ func Generate(ctx context.Context, db *store.DB, dir string, c *Config, files ex
 
 	outs := map[string]output{}
 	used := map[string]bool{}
+	diagrams := map[string]bool{} // content roots with a diagram
 	for _, p := range sel.Pages {
 		used[p.Section] = true
+		if HasDiagrams(p.Item.Body) {
+			diagrams[contentRoot(c, p.Section)] = true
+		}
+	}
+	if len(diagrams) > 0 {
+		files, err := diagramFiles()
+		if err != nil {
+			return nil, err
+		}
+		for root := range diagrams {
+			for rel, b := range files {
+				outs[path.Join(root, rel)] = output{data: b}
+			}
+		}
 	}
 	for _, s := range c.Sections {
 		root := contentRoot(c, s.Name)
@@ -143,6 +198,12 @@ func Generate(ctx context.Context, db *store.DB, dir string, c *Config, files ex
 				// The table, read now; a file not on this device has none,
 				// and the shortcode shows a download link instead.
 				if b := sheetJSON(ctx, files, f.Sheet, dry); b != nil {
+					outs[path.Join(base, f.Name)] = output{data: b}
+				}
+				continue
+			}
+			if f.Doc != nil { // likewise, the document's HTML (decision 0057)
+				if b := docJSON(ctx, files, f.Doc, dry); b != nil {
 					outs[path.Join(base, f.Name)] = output{data: b}
 				}
 				continue
@@ -256,16 +317,18 @@ func Generate(ctx context.Context, db *store.DB, dir string, c *Config, files ex
 // its limits) and returns the table as JSON: {sheets, sheet, rows, cut}.
 // nil when the file is not here (dry runs do not download it) or is not a
 // sheet.
-func sheetJSON(ctx context.Context, files exportfmt.Files, src *SheetSource, dry bool) []byte {
+// blob reads an attachment's file, fetching it when this device lacks it
+// (never in a dry run); nil when it cannot.
+func blob(ctx context.Context, files exportfmt.Files, sum string, dry bool) []byte {
 	if files.Blobs == nil {
 		return nil
 	}
-	if has, _ := files.Blobs.Has(src.SHA256); !has {
-		if dry || files.Fetch == nil || files.Fetch(ctx, src.SHA256) != nil {
+	if has, _ := files.Blobs.Has(sum); !has {
+		if dry || files.Fetch == nil || files.Fetch(ctx, sum) != nil {
 			return nil
 		}
 	}
-	f, err := files.Blobs.Open(src.SHA256)
+	f, err := files.Blobs.Open(sum)
 	if err != nil {
 		return nil
 	}
@@ -274,11 +337,46 @@ func sheetJSON(ctx context.Context, files exportfmt.Files, src *SheetSource, dry
 	if err != nil {
 		return nil
 	}
-	mt := src.MIME
-	if strings.EqualFold(path.Ext(src.Filename), ".csv") {
-		mt = "text/csv" // a CSV stored as text/plain
+	return data
+}
+
+// docJSON is a document's sanitised HTML as the doc shortcode reads it:
+// {"html", "words", "cut"}; nil when it cannot be read.
+func docJSON(ctx context.Context, files exportfmt.Files, src *DocSource, dry bool) []byte {
+	data := blob(ctx, files, src.SHA256, dry)
+	if data == nil {
+		return nil
 	}
-	book, err := sheet.Read(data, mt, src.Sheet, sheet.DefaultLimits)
+	var d *office.Document
+	if src.Render {
+		html, err := docRenderer().Rendered(render.RenderFileKind(src.MIME, src.Filename), string(data), render.Options{})
+		if err != nil {
+			return nil
+		}
+		d = &office.Document{HTML: html}
+	} else {
+		var err error
+		if d, err = office.Read(data, src.MIME, src.Filename); err != nil {
+			return nil
+		}
+		d.HTML = docRenderer().SanitizeDocument(d.HTML)
+	}
+	b, err := json.Marshal(d)
+	if err != nil {
+		return nil
+	}
+	return append(b, '\n')
+}
+
+// docRenderer is made once: it is only needed for its sanitiser.
+var docRenderer = sync.OnceValue(render.New)
+
+func sheetJSON(ctx context.Context, files exportfmt.Files, src *SheetSource, dry bool) []byte {
+	data := blob(ctx, files, src.SHA256, dry)
+	if data == nil {
+		return nil
+	}
+	book, err := sheet.Read(data, sheet.MediaType(src.MIME, src.Filename), src.Sheet, sheet.DefaultLimits)
 	if err != nil {
 		return nil
 	}

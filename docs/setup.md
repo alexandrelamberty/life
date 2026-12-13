@@ -844,7 +844,8 @@ is shown as missing, never as an error.
 
 Any file, up to 50 MB, can be attached to an item. Attaching prints the Markdown
 that shows it in the body: an image with `![name](attachment:<id>)`; audio,
-video, a PDF, a CSV or XLSX sheet, a text file or an STL 3D model with a shortcode,
+video, a PDF, a CSV, XLSX, ODS or XLS sheet, a DOCX or ODT document, a text file or an
+STL 3D model with a shortcode,
 `{{< attachment <id> >}}`, which the apps show with a player or viewer (see
 "Shortcodes" below); any other file as a link `[name](attachment:<id>)`. Paste
 those lines where you want them, or use `--insert` to add them at the end of
@@ -886,6 +887,8 @@ the viewer picks it yourself, and arguments set it up:
 {{< video 01M96CZ5MK… width=60% muted poster=01M96CZ5KY… >}}
 {{< pdf 01M96CZ5MK… page=3 height=50rem >}}
 {{< sheet 01M96CZ5MK… sheet="Budget 2026" rows=50 header=false >}}
+{{< doc 01M96CZ5MK… height=40rem >}}
+{{< render 01M96CZ5MK… height=20rem >}}
 {{< text 01M96CZ5MK… lang=go height=20rem >}}
 {{< model 01M96CZ5MK… view=top color=#e0a040 wireframe >}}
 ```
@@ -896,7 +899,9 @@ the viewer picks it yourself, and arguments set it up:
 | `audio` | a player | `start` (`90`, `1:30`, `1m30s`), `loop`, `caption` |
 | `video` | a player as wide as the note (`width` makes it narrower) | `width`, `start`, `loop`, `muted`, `poster` (an image attachment's ID), `caption` |
 | `pdf` | the pages (the first 200) | `page`, `height`, `caption` |
-| `sheet` | a CSV (comma, semicolon or tab) or XLSX sheet as a table, with a tab per sheet; the values saved in the file, formulas are not computed again; the first 500 rows and 50 columns | `sheet`, `rows`, `header=false`, `height`, `caption` |
+| `sheet` | a CSV (comma, semicolon or tab), XLSX, ODS or XLS (Excel 97–2003) sheet as a table, with a tab per sheet; the values saved in the file, formulas are not computed again; the first 500 rows and 50 columns | `sheet`, `rows`, `header=false`, `height`, `caption` |
+| `doc` | a DOCX (Word) or ODT (LibreOffice Writer) document as text: headings, paragraphs, bold, italic, underline, strike-through, links, lists, tables and pictures (PNG, JPEG, GIF, WebP, BMP), with its number of words; not its layout, fonts, headers, footers, footnotes or comments. A long document shows its first part (decision 0057) | `height`, `caption` |
+| `render` | an HTML, Markdown or SVG file rendered: HTML sanitised, Markdown as a text of its own, SVG as an image (the first MB; decision 0058). HTML and SVG files get it by type | `height`, `caption` |
 | `text` | a text file highlighted as code, or a Markdown file rendered (the first MB) | `lang`, `height`, `caption` |
 | `model` (or `stl`) | an STL file in 3D, with its size in mm and its number of triangles: drag to turn it, right-drag or two fingers to pan, pinch or click then wheel to zoom | `view` (`iso`, `front`, `top`, `side`), `color` (`#rgb` or `#rrggbb`), `wireframe`, `height`, `caption` |
 
@@ -909,7 +914,8 @@ shortcode without an ID and a deleted attachment show a framed warning line
 instead. A plain link to an attachment, `[name](attachment:<id>)`, shows as a
 chip with the file's icon and size, struck through when the attachment was
 deleted; the Attachments panel shows the same icons. In the CLI and in exports a
-shortcode is plain text. ODS, DOCX and ODT files are links for now.
+shortcode is plain text. Old Word `.doc` files and Excel 95 or older `.xls` files are
+links.
 
 An attachment `<id>` is a full ID or a unique prefix of 4 or more characters;
 `life <type> attachments` lists them. Several matches exit with code 4. A file
@@ -1103,9 +1109,21 @@ life site serve ~/sites/garden                # preview on http://localhost:1313
   their pages; a link to an item that is not published shows only its label,
   never the item's title. Images, files and shortcodes (`{{< video … >}}`)
   work on the site as in the app, with the same shortcode names: image,
-  audio, video and PDF are shown, a sheet (CSV or XLSX) is a table (the
+  audio, video and PDF are shown, a sheet (CSV, XLSX, ODS or XLS) is a table (the
   first 500 rows and 50 columns at most, or `rows=`), a text file is
-  highlighted, and a 3D model is a download link (the site has no 3D viewer).
+  highlighted, a document (DOCX or ODT) is its text as in the app, read
+  when the site is built, an HTML or SVG file and a `render` block's output
+  are rendered by the build as in the app (Markdown ones by Hugo), and a 3D
+  model is a download link (the site has no 3D viewer).
+  Alerts (`> [!NOTE]`) get the classes `markdown-alert` and
+  `markdown-alert-<type>`, as GitHub's: the theme styles them, from
+  `layouts/_default/_markup/render-blockquote-alert.html`, which the build writes;
+  other block quotes stay the theme's. Math is typeset by Hugo when it
+  builds (MathML, no script; Hugo 0.132 or newer), through the `life-math`
+  shortcode the build writes. Diagrams are drawn in the visitor's browser:
+  a section with one gets `static/life/diagrams.js`, `mermaid.min.js` and
+  `viz-global.js` (about 7 MB, served from the site itself); a page loads
+  them only when it has a diagram, and shows the source without script.
 - **Your files are safe.** The build records what it writes in
   `.life-site/generated.json`. It removes pages you unpublished, and never
   overwrites a file it did not write (nor one it wrote that you changed since): a page that would stops the build with an
@@ -1636,6 +1654,68 @@ at one for its name, as used below):
   Ctrl+S saves. A change made elsewhere meanwhile is merged, as in the CLI.
   "Edit in the external editor" uses `app.editor` (else `editor`) from `config.toml`. An edit
   open in the CLI is refused in the app, and the other way round.
+- **Reading the text** (decision 0055): alerts written as on GitHub, a
+  block quote whose first line is `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`,
+  `[!WARNING]` or `[!CAUTION]` (any word works; text after it is the title),
+  show in a coloured frame with an icon:
+
+  ```markdown
+  > [!WARNING] Before you leave
+  > Check the gas.
+  ```
+
+  A code block shows its language and a Copy button at its top right when the
+  pointer is over it (always on the phone). Headings get a `#` on hover, and a
+  link to a heading of the same text, `[see](#set-up)` for `## Set up`,
+  scrolls to it.
+- **Sketches** (decision 0059): the pen button in the editor's toolbar (or
+  "New → Sketch" in the Ctrl+K palette while an item is edited) opens a
+  sheet to draw on with a pen, a finger or the mouse: pen and marker, seven
+  colours, four widths, an eraser that removes whole strokes, undo and redo
+  (Ctrl+Z, Ctrl+Shift+Z), Clear; P, M and E pick the tool, Ctrl+S saves,
+  Escape cancels. A pen's pressure makes its line thinner or thicker; once a
+  pen has touched the sheet, touches are ignored (a resting hand draws
+  nothing), and the pen's eraser end erases whatever tool is chosen. Saving
+  attaches the drawing as an SVG image and inserts it at the cursor. The
+  SVG keeps the strokes, so the pen button over a sketch in the rendered
+  text opens it again; saving puts the edited drawing in the old one's
+  place (a new attachment, the old one removed). The website and exports
+  show sketches as images.
+- **Rendering code** (decision 0058): a fenced block marked
+  ` ```html render `, ` ```markdown render ` (or `md`) or ` ```svg render `
+  shows its code and, under it, what it renders to: HTML sanitised as a
+  body is (no scripts, no event handlers, kept inside its box), Markdown
+  as a text of its own (its checklists do not tick and its run blocks do
+  not run), SVG as an image. A plain ` ```html ` block only shows its code.
+  `{{< render <id> >}}` does the same for an attached `.html`, `.md` or
+  `.svg` file; HTML and SVG attachments get it by themselves.
+- **Diagrams and math** (decision 0056): a fenced block in ` ```mermaid `
+  or ` ```dot ` (also ` ```graphviz `) is drawn as a diagram, in the
+  theme's colours; the code button over it shows its source, and a diagram
+  with an error shows its source and the message. Math is TeX between
+  dollars: `$e^{i\pi}+1=0$` in a line, `$$…$$` displayed in a line, or a
+  block from a `$$` line to the next (a ` ```math ` block too). A `$` opens
+  math only before a character that is not a space and closes only after
+  one, not before a digit, so "$5 and $10" stays text; `\$` is a dollar.
+  Everything is drawn on the device, without a network.
+
+  ````markdown
+  ```mermaid
+  flowchart LR
+    Phone --> Server --> Desktop
+  ```
+
+  $$
+  \int_0^1 x^2\,dx = \tfrac13
+  $$
+  ````
+- **Checklists** (decision 0054): the boxes of a task list (`- [ ] milk`)
+  can be ticked in an item's text: the item is saved at once, with only the
+  character between the brackets changed (`x`, or a space to untick). In the
+  editor's preview a tick changes the text being edited instead, saved with
+  it. A box whose item changed elsewhere since it was shown is not saved: the
+  item is shown again and the box can be ticked there. Checklists in events,
+  tasks, journal entries and contacts, and in the quick viewer, stay read only.
 - **Running code blocks** (desktop, off by default; decision 0039): with
   "Run code blocks" on in Settings → Configuration (`enabled = true` under
   `[app.run]` in `config.toml`), a fenced block marked
@@ -1660,8 +1740,8 @@ at one for its name, as used below):
   reference into the text at the cursor ("Insert all" at the top, every
   file's), and dragging a file from the panel onto the text puts it where you
   drop it; a reference removed from the text leaves the file attached, so it
-  can be inserted again. Audio, video, PDFs, CSV and XLSX sheets, text files and
-  STL models are inserted as shortcodes and show with a player or viewer in the rendered
+  can be inserted again. Audio, video, PDFs, CSV, XLSX, ODS and XLS sheets, DOCX and ODT
+  documents, text files and STL models are inserted as shortcodes and show with a player or viewer in the rendered
   text (see "Shortcodes" above); typing `{{<` at the start of a line in the
   editor offers the item's attachments. Images show in the text; clicking any
   attachment link opens the file. Links to websites, mail addresses and phone
@@ -1843,7 +1923,9 @@ The app uses a touch layout on Android (a tablet gets the same one):
   (each tap adds a level), bold, italic, list, task, link, `[[` (link to an
   item: a list of matching titles appears as you type) and code, plus 📎 to
   attach a file. While the keyboard is up the tabs hide, so the toolbar sits
-  on it. *Preview* shows the rendered text instead of the editor.
+  on it. The pen button above it opens the sketch pad (see Sketches).
+  *Preview* shows the rendered text instead of the editor; its
+  checklist boxes tick in the text, as on the desktop.
 - **Calendar**: Day, Agenda (the next two weeks, day by day) and Month (dots
   for the days with events; tap a day to open it).
 - **Tasks**: one list of the tasks in the lists chosen in Settings → Tasks

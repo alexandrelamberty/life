@@ -32,7 +32,7 @@ import (
 
 // Kinds are the viewers a shortcode can name. "attachment" picks one from
 // the file's media type (KindOf).
-var Kinds = []string{"image", "audio", "video", "pdf", "sheet", "text", "model"}
+var Kinds = []string{"image", "audio", "video", "pdf", "sheet", "text", "model", "doc", "render"}
 
 // aliases are other names for a kind: {{< stl … >}} is {{< model … >}}.
 var aliases = map[string]string{"stl": "model"}
@@ -49,7 +49,7 @@ func KindOf(mediaType string) string {
 	}
 	switch {
 	case mt == "image/svg+xml":
-		return KindFile // can hold script: never shown by the app
+		return "render" // as an <img> from a data: URL, never inline (decision 0058)
 	case strings.HasPrefix(mt, "image/"):
 		return "image"
 	case strings.HasPrefix(mt, "audio/"):
@@ -58,10 +58,14 @@ func KindOf(mediaType string) string {
 		return "video"
 	case mt == "application/pdf":
 		return "pdf"
-	case mt == "text/csv", mt == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":
+	case mt == "text/csv", mt == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+		mt == "application/vnd.oasis.opendocument.spreadsheet", mt == "application/vnd.ms-excel":
 		return "sheet"
+	case mt == "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+		mt == "application/vnd.oasis.opendocument.text":
+		return "doc" // decision 0057
 	case mt == "text/html":
-		return KindFile
+		return "render" // sanitised (decision 0058)
 	case strings.HasPrefix(mt, "text/"), mt == "application/json", mt == "application/xml", mt == "application/yaml",
 		mt == "application/toml", mt == "application/x-yaml":
 		return "text"
@@ -72,6 +76,9 @@ func KindOf(mediaType string) string {
 	return KindFile
 }
 
+// sheetExt are the extensions of the sheets core/sheet reads.
+var sheetExt = map[string]bool{".csv": true, ".xlsx": true, ".ods": true, ".xls": true}
+
 // KindOfFile is KindOf, but a file stored with a generic type is known by
 // its extension: an STL attached before Life knew the extension is
 // application/octet-stream, and an ASCII one may be text/plain.
@@ -80,6 +87,12 @@ func KindOfFile(mediaType, filename string) string {
 	generic := mt == "" || mt == "application/octet-stream" || mt == "text/plain" // an ASCII STL sniffs as text
 	if generic && strings.EqualFold(path.Ext(filename), ".stl") {
 		return "model"
+	}
+	if generic && sheetExt[strings.ToLower(path.Ext(filename))] {
+		return "sheet" // an XLS or other sheet attached before Life knew the extension
+	}
+	if generic && RenderFileKind("", filename) != "" && RenderFileKind("", filename) != "markdown" {
+		return "render" // HTML or SVG attached before Life knew them (decision 0058)
 	}
 	return KindOf(mediaType)
 }

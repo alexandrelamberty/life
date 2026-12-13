@@ -15,6 +15,9 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as editflow$0 from "../../core/editflow/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as office$0 from "../../core/office/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as sheet$0 from "../../core/sheet/models.js";
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
@@ -96,6 +99,14 @@ export function Delete(id: string): $CancellablePromise<void> {
  */
 export function Discard(id: string): $CancellablePromise<void> {
     return $Call.ByID(1233686496, id);
+}
+
+/**
+ * Document reads a DOCX or ODT attachment as sanitised HTML (decision
+ * 0057), downloading the file first when needed.
+ */
+export function Document(attID: string): $CancellablePromise<office$0.Document | null> {
+    return $Call.ByID(2813292955, attID);
 }
 
 /**
@@ -212,6 +223,15 @@ export function Preview(content: string): $CancellablePromise<$models.Rendered |
 }
 
 /**
+ * PreviewTask finds task-list box n of an editor's Life Markdown text, as
+ * Preview numbers it, and says which character to change to tick it
+ * (checked) or untick it; nil when it is already as asked.
+ */
+export function PreviewTask(content: string, n: number, checked: boolean): $CancellablePromise<$models.TaskEdit | null> {
+    return $Call.ByID(3555485335, content, n, checked);
+}
+
+/**
  * Promote creates a project from an idea and links both, as
  * life idea promote does; it returns the project.
  */
@@ -244,6 +264,25 @@ export function Render(id: string): $CancellablePromise<$models.Rendered | null>
 }
 
 /**
+ * RenderFile renders an attached Markdown, HTML or SVG file (decision 0058)
+ * to sanitised HTML: Markdown as a body of its own, HTML sanitised, SVG as
+ * an image. The file is downloaded first when needed; at most 1 MB.
+ */
+export function RenderFile(attID: string): $CancellablePromise<$models.Rendered | null> {
+    return $Call.ByID(294265324, attID);
+}
+
+/**
+ * ReplaceAttachment puts a new file, data in base64, named name, in place of
+ * attachment attID: in its item's body and its attachments (an edited
+ * sketch, decision 0059). It returns the new attachment; a page editing the
+ * item replaces the old ID in its text too.
+ */
+export function ReplaceAttachment(attID: string, name: string, data: string): $CancellablePromise<$models.Attachment | null> {
+    return $Call.ByID(2831418063, attID, name, data);
+}
+
+/**
  * SaveAttachment copies the file to dest (from a save dialog).
  */
 export function SaveAttachment(attID: string, dest: string): $CancellablePromise<void> {
@@ -260,7 +299,18 @@ export function Set(id: string, exprs: string[] | null): $CancellablePromise<$mo
 }
 
 /**
- * Sheet reads one sheet (name "" = the first) of a CSV or XLSX attachment,
+ * SetTask ticks (checked) or unticks task-list box n of an item's body, the
+ * data-task number of its rendered HTML (decision 0054). updated is the
+ * Updated value the page shows: when the item changed since, nothing is
+ * saved (ErrItemChanged). Only the character between the brackets changes;
+ * a box already as asked saves nothing.
+ */
+export function SetTask(id: string, updated: string, n: number, checked: boolean): $CancellablePromise<$models.Item | null> {
+    return $Call.ByID(790747779, id, updated, n, checked);
+}
+
+/**
+ * Sheet reads one sheet (name "" = the first) of a CSV, XLSX or ODS attachment,
  * at most 500 rows of 50 columns, downloading the file first when needed.
  */
 export function Sheet(attID: string, name: string): $CancellablePromise<sheet$0.Book | null> {

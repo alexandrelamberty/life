@@ -361,14 +361,91 @@ func (s *ItemService) Render(id string) (*Rendered, error) {
 // Preview renders the body of an editor's Life Markdown text (live
 // preview). Text that does not parse yet is rendered after its frontmatter.
 func (s *ItemService) Preview(content string) (*Rendered, error) {
-	body := content
-	if p, err := doc.Parse([]byte(content), model.TypeNote); err == nil {
-		body = p.Item.Body
-	} else {
-		body = stripFrontmatter(content)
-	}
-	html, err := s.a.renderBody(body)
+	html, err := s.a.renderBody(previewBody(content))
 	return &Rendered{HTML: html}, err
+}
+
+// ErrItemChanged says an item changed after the page that asked for a
+// change read it; the page reads it again.
+var ErrItemChanged = errors.New("the item changed since it was shown; it has been reloaded, tick the box again")
+
+// SetTask ticks (checked) or unticks task-list box n of an item's body, the
+// data-task number of its rendered HTML (decision 0054). updated is the
+// Updated value the page shows: when the item changed since, nothing is
+// saved (ErrItemChanged). Only the character between the brackets changes;
+// a box already as asked saves nothing.
+func (s *ItemService) SetTask(id, updated string, n int, checked bool) (*Item, error) {
+	ctx := s.ctx()
+	it, err := s.a.c.Items.Get(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if s.a.ts(it.Updated.Time) != updated {
+		return nil, ErrItemChanged
+	}
+	body, err := s.a.render.ToggleTask(it.Body, n, checked)
+	if err != nil {
+		return nil, err
+	}
+	if body != it.Body {
+		it.Body = body
+		if err := s.a.c.Items.Save(ctx, it, ""); err != nil {
+			return nil, err
+		}
+		s.a.changed()
+	}
+	return s.item(ctx, it), nil
+}
+
+// TaskEdit is where the editor ticks a box: the character at From (in
+// UTF-16 code units, as the editor counts) becomes Insert.
+type TaskEdit struct {
+	From   int    `json:"from"`
+	Insert string `json:"insert"`
+}
+
+// PreviewTask finds task-list box n of an editor's Life Markdown text, as
+// Preview numbers it, and says which character to change to tick it
+// (checked) or untick it; nil when it is already as asked.
+func (s *ItemService) PreviewTask(content string, n int, checked bool) (*TaskEdit, error) {
+	body := previewBody(content)
+	off := strings.LastIndex(content, body) // the body is the text's last part
+	if body == "" || off < 0 {
+		return nil, render.ErrNoTask
+	}
+	boxes := s.a.render.TaskBoxes(body)
+	if n < 0 || n >= len(boxes) {
+		return nil, render.ErrNoTask
+	}
+	if boxes[n].Checked == checked {
+		return nil, nil
+	}
+	in := " "
+	if checked {
+		in = "x"
+	}
+	return &TaskEdit{From: utf16Len(content[:off+boxes[n].Offset]), Insert: in}, nil
+}
+
+// utf16Len is the length of s in UTF-16 code units.
+func utf16Len(s string) int {
+	n := 0
+	for _, r := range s {
+		if r >= 0x10000 {
+			n += 2
+		} else {
+			n++
+		}
+	}
+	return n
+}
+
+// previewBody is the body Preview renders.
+func previewBody(content string) string {
+	if p, err := doc.Parse([]byte(content), model.TypeNote); err == nil {
+		return p.Item.Body
+	}
+	return stripFrontmatter(content)
 }
 
 func stripFrontmatter(s string) string {
@@ -665,8 +742,13 @@ func (a *App) submitResult(id string, res editflow.Result, err error) (*SubmitRe
 // renderBody renders Markdown with wikilinks resolved against the database
 // and shortcodes' attachments looked up there (decision 0037).
 func (a *App) renderBody(body string) (string, error) {
+	return a.render.HTML(body, a.renderOptions())
+}
+
+// renderOptions resolve wikilinks and describe attachments for the renderer.
+func (a *App) renderOptions() render.Options {
 	ctx := context.Background()
-	return a.render.HTML(body, render.Options{
+	return render.Options{
 		Resolve: func(r model.Ref) (string, bool) {
 			_, _, title, ok := a.resolveRef(ctx, r)
 			return title, ok
@@ -678,7 +760,7 @@ func (a *App) renderBody(body string) (string, error) {
 			}
 			return render.AttachmentMeta{Filename: m.Filename, MIME: m.MIME, Size: m.Size}, true
 		},
-	})
+	}
 }
 
 // resolveRef finds a link target: its ID, kind and title.
