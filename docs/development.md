@@ -136,12 +136,13 @@ scripts/         dav-smoke.sh: DAV checks against a running server (docs/dav-com
                  into core/site/sitestatic/life, gzipped, for the website (decision 0056):
                  run it after `npm install` changes either, and commit the result;
                  install.sh, install.ps1 (attached to every release);
-                 release/: version.sh, stamp.sh, desktop.sh for the release builds
+                 release/: version.sh, notes.sh, stamp.sh, desktop.sh for the release builds
 deploy/          systemd units, Dockerfile (from source), Dockerfile.release (GoReleaser),
                  compose.yaml, litestream.yml, nightly lifed-backup.sh, packaging/
                  (scripts of the lifed deb and rpm)
 .goreleaser.yaml life and lifed archives, lifed deb/rpm and image (decision 0050)
 docs/            spec, decisions, these docs
+CHANGELOG.md     what each release changed; its section is the release's text (decision 0069)
 ```
 
 Parts planned for later milestones are listed in spec section 4.
@@ -347,7 +348,7 @@ To inspect a database, use any SQLite shell, for example
 | Workflow | Runs |
 | --- | --- |
 | `.forgejo/workflows/ci.yml` (main) | `test` on the `ci` runner: gofmt, tidy check, vet, `go test -race` on linux/amd64. `cross` on the `build` runner: vet, link all tests and build for linux/amd64, linux/arm64, darwin/arm64, windows/amd64 without cgo, and vet and link (no build) for android/arm64. `frontend` on the `ci` runner: `npm ci`, `svelte-check`, Vitest, `vite build` in `app/wails/frontend`. `app` on the `ci` runner: installs gcc, pkg-config and the GTK 4 and WebKitGTK 6 dev packages with `apt-get` (the runner must allow it, as root or with sudo), checks that `frontend/bindings` match what `wails3 generate bindings` makes, builds the frontend, then `go vet`, `go test` and a production build of `app/wails` |
-| `.github/workflows/ci.yml` | On every push of a branch other than `master` to GitHub, and called by `release.yml` (so on `master` it runs once, inside the edge build, which waits for it): `go test -race` natively on linux/amd64, linux/arm64 and windows/amd64; `svelte-check` and Vitest; `release-tooling`: shellcheck of the release and install scripts, `scripts/release/version_test.sh`, `goreleaser check` |
+| `.github/workflows/ci.yml` | On every push of a branch other than `master` to GitHub, and called by `release.yml` (so on `master` it runs once, inside the edge build, which waits for it): `go test -race` natively on linux/amd64, linux/arm64 and windows/amd64; `svelte-check` and Vitest; `release-tooling`: shellcheck of the release and install scripts, `scripts/release/version_test.sh`, `scripts/release/notes_test.sh`, `goreleaser check` |
 | `.github/workflows/release.yml` | A `v*.*.*` tag: the release (next section). By hand (Actions → release → Run workflow): a dry run whose files stay as workflow artifacts |
 | `.github/workflows/edge.yml` | Every push to `master` (not docs-only): `release.yml` in edge mode, which replaces the `edge` pre-release and `ghcr.io/alexandrelamberty/lifed:edge` |
 | `.github/dependabot.yml` | Weekly updates of the pinned actions, the Go modules (both `go.mod`) and the npm packages, one grouped pull request each |
@@ -362,9 +363,32 @@ Releases are built on GitHub, which has the Windows and arm64 runners the
 desktop app needs (no macOS build: GitHub often had no macOS runner free) ([decision 0050](decisions/0050-releases.md)). One version
 covers the whole suite: server and clients speak one sync API.
 
+**Versions follow the roadmap** (the Life Suite project, [decision
+0069](decisions/0069-release-process.md)). For each version:
+
+1. Build it on a branch `vX.Y-name` and merge it into `master`; every push to
+   `master` makes an edge build.
+2. Write its section, `## vX.Y.0 — <theme>`, in `CHANGELOG.md`, for users: it
+   becomes the text of the GitHub release (`scripts/release/notes.sh`), and the
+   release fails without it.
+3. Tag a pre-release, install it on the server, desktop, tablet and phone, and go
+   through the version's checks; fixes go into `master` and `rc.2`:
+
+   ```sh
+   git tag -a v0.4.0-rc.1 -m "Life Suite v0.4.0-rc.1"
+   git push github v0.4.0-rc.1
+   ```
+
+4. Tag `vX.Y.0` the same way. A fix between versions is `vX.Y.1`, with its own
+   section.
+
+Edge builds are named after the next version: `0.5.0-edge.N` after `v0.4.0`,
+`0.5.0-rc.1.edge.N` after `v0.5.0-rc.1`, so they sort between the tags (semver,
+dpkg, rpm). For a build outside CI (a device, a local package), take the same
+fields with `dev` in place of `edge`:
+
 ```sh
-git tag -a v0.1.0-rc.1 -m "Life Suite v0.1.0-rc.1"
-git push github v0.1.0-rc.1
+set -a; eval "$(scripts/release/version.sh dev)"; set +a   # VERSION, LIFE_VERSION_* for the build
 ```
 
 `release.yml` then runs, each job after `ci.yml` passed:
@@ -372,7 +396,7 @@ git push github v0.1.0-rc.1
 | Job | Does |
 | --- | --- |
 | `version` | `scripts/release/version.sh <tag>`: the version for every other job (`VERSION`, the Android version code) |
-| `cli-server` | GoReleaser (`.goreleaser.yaml`): `life` and `lifed` archives for linux, darwin, windows × amd64, arm64; the `lifed` `.deb` and `.rpm` (`deploy/packaging/`); the multi-arch image to ghcr.io; a draft GitHub release with the changelog |
+| `cli-server` | GoReleaser (`.goreleaser.yaml`): `life` and `lifed` archives for linux, darwin, windows × amd64, arm64; the `lifed` `.deb` and `.rpm` (`deploy/packaging/`); the multi-arch image to ghcr.io; a draft GitHub release whose text is the version's section of `CHANGELOG.md` |
 | `desktop` | On ubuntu-24.04, ubuntu-24.04-arm and windows-latest: `scripts/release/desktop.sh`, which writes the version into the packaging files (`stamp.sh`) and runs the Wails package tasks |
 | `android` | `wails3 task phone:release`, signed with the key from the repository secrets; prints the certificate's SHA-256 |
 | `publish` | Adds `install.sh` and `install.ps1` (with the tag as their default version), writes `SHA256SUMS`, records build provenance for every file and the image, uploads everything and publishes the draft |

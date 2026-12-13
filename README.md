@@ -35,8 +35,8 @@ Everything in detail: [docs/features.md](docs/features.md).
 ## Install
 
 No final version is released yet: `v0.1.0-rc.1` is a pre-release (replace
-`edge` with `v0.1.0-rc.1` below to install it). Until `v0.1.0`, install the
-`edge` build: the latest state of `master`, built for Linux, Windows and
+`edge` with `v0.1.0-rc.1` below to install it). Until the first release,
+`v0.4.0`, install the `edge` build: the latest state of `master`, built for Linux, Windows and
 Android. On Linux:
 
 ```sh

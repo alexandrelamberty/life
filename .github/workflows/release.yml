@@ -93,11 +93,16 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      # The release's text is its section of CHANGELOG.md (decision 0069),
+      # outside the checkout: GoReleaser refuses a tree with untracked files.
+      - name: release notes
+        if: env.MODE == 'release'
+        run: scripts/release/notes.sh "$TAG" | tee "$RUNNER_TEMP/notes.md"
       - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
           version: "~> v2"
           # edge: the image is pushed below, as lifed:edge.
-          args: release --clean ${{ env.MODE == 'dry-run' && '--snapshot' || '' }}${{ env.MODE == 'edge' && '--snapshot --skip=docker' || '' }}
+          args: release --clean ${{ env.MODE == 'dry-run' && '--snapshot' || '' }}${{ env.MODE == 'edge' && '--snapshot --skip=docker' || '' }}${{ env.MODE == 'release' && format('--release-notes={0}/notes.md', runner.temp) || '' }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: image digest

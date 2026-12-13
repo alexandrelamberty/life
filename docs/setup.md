@@ -9,7 +9,7 @@ devices through `lifed`, which also serves CalDAV and CardDAV). Sections marked
 
 Each [GitHub release](https://github.com/alexandrelamberty/life/releases)
 has every part of the suite, built by `.github/workflows/release.yml`
-(decision 0050). Until the first full release, `v0.1.0`, the
+(decision 0050). Until the first full release, `v0.4.0`, the
 `releases/latest/...` links below do not work: GitHub's "latest" skips
 pre-releases such as `v0.1.0-rc.1`. Replace `latest/download` with
 `download/v0.1.0-rc.1` (a pre-release) or `download/edge` (*Edge builds*
@@ -75,8 +75,12 @@ build provenance with `gh attestation verify <file> --repo alexandrelamberty/lif
 **Edge builds.** Every push to `master` replaces the `edge` pre-release and the
 `lifed:edge` image, to try a change on every device before a release:
 `curl -fsSL https://github.com/alexandrelamberty/life/releases/download/edge/install.sh | sh`.
-They may break; their Android version code is higher than the release before them,
-so a release installs over an edge build of the same or an earlier commit.
+They may break. An edge build is named after the version being worked on
+(`0.5.0-edge.N` after `v0.4.0`, `0.5.0-rc.1.edge.N` after `v0.5.0-rc.1`), so its
+package is newer than the last release and older than the next one; its Android
+version code is higher than the release before it, so a release installs over an
+edge build of the same or an earlier commit. What each release changed:
+[CHANGELOG.md](../CHANGELOG.md).
 
 ## Requirements
 
