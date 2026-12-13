@@ -192,6 +192,8 @@
   dl {
     margin: 0;
     display: grid;
+    /* One column as wide as the panel: a long value (a URL) is cut, not widening it. */
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.2rem;
   }
   dt {
@@ -202,6 +204,7 @@
   }
   dd {
     margin: 0;
+    min-width: 0;
   }
   dd > select,
   dd > input,
