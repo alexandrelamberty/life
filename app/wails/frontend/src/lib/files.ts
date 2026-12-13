@@ -27,6 +27,11 @@ export function quickShareFile(params: string[]): { share: string; path: string 
   return { share: params[0] ?? '', path: params.slice(1).join('/') }
 }
 
+/** treeKey names a folder of a share in the folder tree. */
+export function treeKey(share: string, path: string): string {
+  return share + '\0' + path
+}
+
 /** joinPath is a path in a folder. */
 export function joinPath(dir: string, name: string): string {
   return dir ? `${dir}/${name}` : name
@@ -65,9 +70,16 @@ export function validFileName(name: string): boolean {
   return n !== '' && n !== '.' && n !== '..' && !/[/\\\0]/.test(n)
 }
 
-/** fileEmbed is a viewer's embed for a file of a share: the viewers read it from its URL. */
-export function fileEmbed(f: { name: string; mime: string; size: number; viewer: string; url: string }, args: Record<string, string> = {}): Embed {
-  return { kind: f.viewer, id: '', mime: f.mime, args, name: f.name, size: f.size, src: f.url }
+/**
+ * fileEmbed is a viewer's embed for a file of a share: the viewers read it
+ * from its URL, or through FileService by its share and path.
+ */
+export function fileEmbed(
+  share: string,
+  f: { name: string; path: string; mime: string; size: number; viewer: string; url: string },
+  args: Record<string, string> = {},
+): Embed {
+  return { kind: f.viewer, id: '', mime: f.mime, args, name: f.name, size: f.size, src: f.url, share: { share, path: f.path } }
 }
 
 /** countText is "2 folders, 1 file"; "Empty" for none. */

@@ -12,6 +12,13 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as office$0 from "../../core/office/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as sheet$0 from "../../core/sheet/models.js";
+
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as $models from "./models.js";
 
 /**
@@ -20,6 +27,13 @@ import * as $models from "./models.js";
  */
 export function AttachTo(itemID: string, share: string, p: string): $CancellablePromise<$models.Attachment | null> {
     return $Call.ByID(325769503, itemID, share, p);
+}
+
+/**
+ * Document reads a DOCX or ODT file of the share as sanitised HTML.
+ */
+export function Document(share: string, p: string): $CancellablePromise<office$0.Document | null> {
+    return $Call.ByID(3023548538, share, p);
 }
 
 /**
@@ -60,10 +74,27 @@ export function Rename(share: string, p: string, name: string): $CancellableProm
 }
 
 /**
+ * RenderFile renders a Markdown, HTML or SVG file of the share to
+ * sanitised HTML: Markdown as an item's text, HTML sanitised, SVG as an
+ * image (decision 0058).
+ */
+export function RenderFile(share: string, p: string): $CancellablePromise<$models.Rendered | null> {
+    return $Call.ByID(2544292221, share, p);
+}
+
+/**
  * Save copies a file of the share to dest on this device (a save dialog).
  */
 export function Save(share: string, p: string, dest: string): $CancellablePromise<void> {
     return $Call.ByID(172424858, share, p, dest);
+}
+
+/**
+ * Sheet reads one sheet (name "" = the first) of a CSV, XLSX, ODS or XLS
+ * file of the share, as ItemService.Sheet an attachment.
+ */
+export function Sheet(share: string, p: string, name: string): $CancellablePromise<sheet$0.Book | null> {
+    return $Call.ByID(2604738002, share, p, name);
 }
 
 /**

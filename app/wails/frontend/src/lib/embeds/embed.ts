@@ -24,6 +24,8 @@ export interface Embed {
    */
   open?: () => void
   popOut?: () => void
+  /** a file of a share: the viewers that need Go read it there (lib/embeds/source.ts) */
+  share?: { share: string; path: string }
 }
 
 const idPattern = /^[0-9A-Z]{26}$/

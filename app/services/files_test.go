@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"life/core/shares"
+	"life/core/sheet"
 )
 
 // filesApp is an app with a folder share "disk".
@@ -63,10 +64,10 @@ func TestFileService(t *testing.T) {
 	if e := byName["b.txt"]; e.Viewer != "text" || e.Size != 5 || e.Modified == "" {
 		t.Errorf("b.txt %+v", e)
 	}
-	if e := byName["z.xlsx"]; e.Viewer != "file" { // a sheet's viewer reads an attachment
+	if e := byName["z.xlsx"]; e.Viewer != "sheet" {
 		t.Errorf("z.xlsx %+v", e)
 	}
-	if e := byName["C.csv"]; e.Viewer != "text" {
+	if e := byName["C.csv"]; e.Viewer != "sheet" || e.MIME != "text/csv" {
 		t.Errorf("C.csv %+v", e)
 	}
 	if e := byName["photos"]; !e.Dir || e.URL != "" || e.Viewer != "" {
@@ -227,5 +228,46 @@ func TestShareFileHandler(t *testing.T) {
 	h.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/sharefile/disk/page.html", io.NopCloser(strings.NewReader(""))))
 	if w.Code != http.StatusMethodNotAllowed {
 		t.Errorf("post: %d", w.Code)
+	}
+}
+
+func TestFileServiceViewers(t *testing.T) {
+	app, disk := filesApp(t, nil)
+	os.WriteFile(filepath.Join(disk, "plan.md"), []byte("# Plan\n\nSome **notes**.\n"), 0o644)
+	os.WriteFile(filepath.Join(disk, "data.csv"), []byte("a,b\n1,2\n"), 0o644)
+	os.WriteFile(filepath.Join(disk, "page.html"), []byte("<p>hi</p><script>alert(1)</script>"), 0o644)
+	os.WriteFile(filepath.Join(disk, "notes.txt"), []byte("x"), 0o644)
+	os.WriteFile(filepath.Join(disk, "a.zip"), []byte("PK"), 0o644)
+
+	byName := map[string]FileEntry{}
+	for _, e := range must[*FileListing](t)(app.Files.List("disk", "")).Entries {
+		byName[e.Name] = e
+	}
+	for name, want := range map[string]string{"plan.md": "render", "data.csv": "sheet", "page.html": "render", "notes.txt": "text", "a.zip": "file"} {
+		if got := byName[name].Viewer; got != want {
+			t.Errorf("%s: viewer %q, want %q", name, got, want)
+		}
+	}
+
+	r := must[*Rendered](t)(app.Files.RenderFile("disk", "plan.md"))
+	if !strings.Contains(r.HTML, "<strong>notes</strong>") || !strings.Contains(r.HTML, "Plan") {
+		t.Errorf("markdown %q", r.HTML)
+	}
+	r = must[*Rendered](t)(app.Files.RenderFile("disk", "page.html"))
+	if strings.Contains(r.HTML, "<script") || !strings.Contains(r.HTML, "hi") {
+		t.Errorf("html %q", r.HTML)
+	}
+	if _, err := app.Files.RenderFile("disk", "notes.txt"); err == nil {
+		t.Error("rendered a text file")
+	}
+	b := must[*sheet.Book](t)(app.Files.Sheet("disk", "data.csv", ""))
+	if len(b.Rows) != 2 || b.Rows[1][1] != "2" {
+		t.Errorf("sheet %+v", b.Rows)
+	}
+	if _, err := app.Files.Document("disk", "notes.txt"); err == nil {
+		t.Error("read a text file as a document")
+	}
+	if _, err := app.Files.Sheet("disk", "nothing.csv", ""); err == nil {
+		t.Error("read a file that is not there")
 	}
 }

@@ -23,8 +23,10 @@ import (
 
 	"life/core/client"
 	"life/core/model"
+	"life/core/office"
 	"life/core/render"
 	"life/core/shares"
+	"life/core/sheet"
 )
 
 // Files (decision 0076): a file manager over the device's network shares
@@ -59,8 +61,10 @@ type FileEntry struct {
 	Size     int64  `json:"size"`
 	Modified string `json:"modified"` // RFC 3339 in the user's zone; "" when the share does not say
 	MIME     string `json:"mime"`     // from the extension; "" for a folder
-	// Viewer: the kind of viewer the app shows the file with (image, pdf,
-	// audio, video, text, model), or "file" when it has none.
+	// Viewer: the kind of viewer the app shows the file with, as an
+	// attachment's (image, pdf, audio, video, text, sheet, doc, render,
+	// model), or "file" when it has none. Markdown is "render": shown as an
+	// item's text is.
 	Viewer string `json:"viewer"`
 	URL    string `json:"url"` // /sharefile/<share>/<path>
 }
@@ -72,29 +76,44 @@ type FileListing struct {
 	Entries []FileEntry `json:"entries"`
 }
 
-// shareViewers are the viewers a share's file can use: those that read the
-// file from its URL. Sheets, office documents and rendered files are read
-// through the attachment's ID; they open in their program instead.
-var shareViewers = map[string]bool{"image": true, "pdf": true, "audio": true, "video": true, "text": true, "model": true}
+// fileTypes are the types of the files Life has a viewer for, by extension:
+// the system's table may lack them (Android and Windows have none of their
+// own for most), and a share's file has no type but its name.
+var fileTypes = map[string]string{
+	".md": "text/markdown", ".markdown": "text/markdown", ".txt": "text/plain", ".csv": "text/csv",
+	".html": "text/html", ".htm": "text/html", ".svg": "image/svg+xml",
+	".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp",
+	".pdf": "application/pdf",
+	".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".aac": "audio/aac", ".ogg": "audio/ogg", ".opus": "audio/opus",
+	".wav": "audio/wav", ".flac": "audio/flac",
+	".mp4": "video/mp4", ".webm": "video/webm", ".mov": "video/quicktime", ".ogv": "video/ogg",
+	".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+	".ods":  "application/vnd.oasis.opendocument.spreadsheet", ".xls": "application/vnd.ms-excel",
+	".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+	".odt":  "application/vnd.oasis.opendocument.text",
+	".json": "application/json", ".xml": "application/xml", ".yaml": "application/yaml", ".yml": "application/yaml",
+	".toml": "application/toml",
+}
 
 // fileMIME is a file's media type by its extension.
 func fileMIME(name string) string {
-	if t := mime.TypeByExtension(strings.ToLower(path.Ext(name))); t != "" {
+	ext := strings.ToLower(path.Ext(name))
+	if t := fileTypes[ext]; t != "" {
+		return t
+	}
+	if t := mime.TypeByExtension(ext); t != "" {
 		return t
 	}
 	return "application/octet-stream"
 }
 
-// fileViewer is the viewer for a file of a share.
+// fileViewer is the viewer for a file of a share: an attachment's, but a
+// Markdown file is rendered as an item's text rather than shown as code.
 func fileViewer(mt, name string) string {
-	k := render.KindOfFile(mt, name)
-	if k == "sheet" && strings.EqualFold(path.Ext(name), ".csv") {
-		return "text" // a CSV is text; the sheet viewer reads attachments only
+	if render.RenderFileKind(mt, name) == "markdown" {
+		return "render"
 	}
-	if shareViewers[k] {
-		return k
-	}
-	return "file"
+	return render.KindOfFile(mt, name)
 }
 
 // ShareFileURL is where the app serves a file of a share.
@@ -658,4 +677,58 @@ func (a *App) ShareFileHandler() http.Handler {
 			http.Error(w, err.Error(), http.StatusServiceUnavailable)
 		}
 	})
+}
+
+// readBytes reads a whole file of the share, at most max bytes.
+func (s *FileService) readBytes(share, p string, max int64) (shares.Entry, []byte, error) {
+	ctx, cancel := ctxFiles()
+	defer cancel()
+	var e shares.Entry
+	var data []byte
+	err := s.read(ctx, share, p, func(en shares.Entry, r io.Reader) (err error) {
+		e = en
+		if en.Size > max {
+			return fmt.Errorf("%s: larger than %d MB, not shown", en.Name, max>>20)
+		}
+		data, err = io.ReadAll(io.LimitReader(r, max+1))
+		if err == nil && int64(len(data)) > max {
+			err = fmt.Errorf("%s: larger than %d MB, not shown", en.Name, max>>20)
+		}
+		return err
+	})
+	return e, data, err
+}
+
+// Sheet reads one sheet (name "" = the first) of a CSV, XLSX, ODS or XLS
+// file of the share, as ItemService.Sheet an attachment.
+func (s *FileService) Sheet(share, p, name string) (*sheet.Book, error) {
+	e, data, err := s.readBytes(share, p, model.MaxBlobSize)
+	if err != nil {
+		return nil, err
+	}
+	return readSheet(data, fileMIME(e.Name), e.Name, name)
+}
+
+// Document reads a DOCX or ODT file of the share as sanitised HTML.
+func (s *FileService) Document(share, p string) (*office.Document, error) {
+	e, data, err := s.readBytes(share, p, model.MaxBlobSize)
+	if err != nil {
+		return nil, err
+	}
+	return s.a.readDocument(data, fileMIME(e.Name), e.Name)
+}
+
+// RenderFile renders a Markdown, HTML or SVG file of the share to
+// sanitised HTML: Markdown as an item's text, HTML sanitised, SVG as an
+// image (decision 0058).
+func (s *FileService) RenderFile(share, p string) (*Rendered, error) {
+	kind := render.RenderFileKind("", path.Base("/"+p))
+	if kind == "" {
+		return nil, render.ErrNotRendered
+	}
+	_, data, err := s.readBytes(share, p, render.MaxRendered)
+	if err != nil {
+		return nil, err
+	}
+	return s.a.renderedFile(kind, data)
 }

@@ -464,8 +464,10 @@ export interface FileEntry {
     "mime": string;
 
     /**
-     * Viewer: the kind of viewer the app shows the file with (image, pdf,
-     * audio, video, text, model), or "file" when it has none.
+     * Viewer: the kind of viewer the app shows the file with, as an
+     * attachment's (image, pdf, audio, video, text, sheet, doc, render,
+     * model), or "file" when it has none. Markdown is "render": shown as an
+     * item's text is.
      */
     "viewer": string;
 

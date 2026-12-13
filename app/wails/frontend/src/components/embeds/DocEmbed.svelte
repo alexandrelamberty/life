@@ -5,7 +5,8 @@
   // layout. The Open button opens it in the program that edits it.
   import EmbedFrame from './EmbedFrame.svelte'
   import Markdown from '../Markdown.svelte'
-  import { ItemService, message, type OfficeDocument } from '../../lib/api'
+  import { message, type OfficeDocument } from '../../lib/api'
+  import { readDocument } from '../../lib/embeds/source'
   import { cssLength, type Embed } from '../../lib/embeds/embed'
 
   let { embed }: { embed: Embed } = $props()
@@ -20,7 +21,7 @@
   $effect(() => {
     const e = embed
     note = ''
-    ItemService.Document(e.id)
+    readDocument(e)
       .then((d) => (doc = d))
       .catch((err) => (note = 'cannot show it: ' + message(err)))
   })

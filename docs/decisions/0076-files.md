@@ -34,16 +34,27 @@ the reference added at the end of the text). Paths are checked with
   case.
 - Folders first, then files, by name regardless of case.
 
-**Viewers.** A file is shown at `/sharefile/<share>/<path>` with the rules of
-`/attachment/<id>` (decision 0032): only the inline types are served as
-themselves, everything else as a download; a sandbox CSP and `nosniff` on
-every answer, so an HTML or SVG file on a share cannot run script with the
-app's rights. The page mounts the shortcode viewers that read a file from its
-URL (image, PDF, audio, video, text, STL model; a CSV as text); the viewers
-that read an attachment by its ID (sheets, office documents, rendered HTML and
-SVG) are not offered, and those files open in their program. The `Embed` of a
-viewer gained optional `open` and `popOut`, which replace the attachment's
-actions.
+**Viewers: the attachments' own.** A file of a share gets every viewer an
+attachment gets, chosen the same way (`render.KindOfFile`, the type from the
+file's extension with a built-in table, as Android and Windows have no
+system one). Those that read the file from a URL read
+`/sharefile/<share>/<path>`, served with the rules of `/attachment/<id>`
+(decision 0032): only the inline types as themselves, everything else as a
+download; a sandbox CSP and `nosniff` on every answer, so an HTML or SVG file
+on a share cannot run script with the app's rights. Those that need Go
+(sheets, DOCX and ODT, rendered Markdown, HTML and SVG) read it through
+`FileService.Sheet`, `Document` and `RenderFile`, which share their code with
+`ItemService`'s; the `Embed` carries the share and path and
+`lib/embeds/source.ts` picks the source. A Markdown file is rendered as an
+item's text (`render` rather than `text`). The `Embed` also gained optional
+`open` and `popOut`, which replace the attachment's actions; a share's SVG is
+not offered to the sketch pad, which replaces attachments.
+
+**A folder tree.** On the desktop the page has three columns: every share's
+folders as a tree, the folder's contents, the file. The tree reads a folder's
+subfolders when it is opened, opens the way down to the folder shown, and
+reads a folder again after a change in it (new folder, rename, delete,
+refresh). The phone keeps one pane at a time and a menu of shares.
 
 **Pop out.** As an attachment (decision 0063): a floating window per file,
 `#/quick-sharefile/<share>/<path>`, its viewer filling the window.
@@ -58,6 +69,6 @@ picker. Opening in another app, popping out and saving a copy are not there
   the connection. A video is read whole before it plays (the players use a
   `blob:` URL), as an attachment is.
 - Deleting on a share is for good; the dialog says so.
-- Later: copy and move between folders and shares, sort by date or size,
+- Later: copy and move between folders and shares (dragging in the tree), sort by date or size,
   thumbnails, a file's text edited in place, opening a file in another app on
   Android (needs a FileProvider, as attachments do).

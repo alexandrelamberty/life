@@ -20,6 +20,7 @@
   import type { Component } from 'svelte'
   import ChooseItem from '../components/ChooseItem.svelte'
   import FileIcon from '../components/FileIcon.svelte'
+  import FileTree from '../components/FileTree.svelte'
   import IconButton from '../components/IconButton.svelte'
   import NameDialog from '../components/NameDialog.svelte'
   import PanelToggles from '../components/PanelToggles.svelte'
@@ -52,6 +53,10 @@
   let selected = $derived(file ? (entries.find((e) => e.name === file && !e.dir) ?? null) : null)
   let listShown = $derived(showList(app.hiddenPanels.list, !!selected, app.mobile))
   let listWidth = $derived(app.columnWidths['files.list'])
+  let treeWidth = $derived(app.columnWidths['files.tree'])
+  // The folder tree, on the desktop: every share's folders.
+  let tree: FileTree | undefined = $state()
+  let withTree = $derived(desktop && listShown && !!shareList?.length)
   let current = $derived(shareList?.find((s) => s.name === share) ?? null)
 
   // The shares; without one in the route, the first.
@@ -120,7 +125,7 @@
   let embed = $derived(
     selected
       ? {
-          ...fileEmbed(selected, { height: '100%' }),
+          ...fileEmbed(share, selected, { height: '100%' }),
           open: canOpen ? () => openFile(selected!) : undefined,
           popOut: desktop ? () => popOut(selected!) : undefined,
         }
@@ -146,7 +151,10 @@
       value: '',
       action: 'Make',
       done: async (name) => {
-        if (await act('mkdir', () => FileService.Mkdir(share, path, name))) await load()
+        if (await act('mkdir', () => FileService.Mkdir(share, path, name))) {
+          await load()
+          tree?.reload(share, path)
+        }
       },
     }
   }
@@ -160,6 +168,7 @@
         const n = await act('rename', () => FileService.Rename(share, e.path, name))
         if (!n) return
         await load()
+        if (e.dir) tree?.reload(share, path)
         if (file === e.name) go(filesHref(share, path, n.name))
       },
     }
@@ -176,6 +185,7 @@
     if (!ok) return
     if ((await act('delete', () => FileService.Remove(share, e.path), `Deleted ${e.name}`)) === undefined) return
     await load()
+    if (e.dir) tree?.reload(share, path)
     if (file === e.name) go(filesHref(share, path))
   }
 
@@ -241,14 +251,27 @@
   }
 </script>
 
-<div class="split" class:open={!!selected} class:nolist={!listShown} style:--list-w={listWidth ? `${listWidth}px` : null}>
+<div
+  class="split"
+  class:open={!!selected}
+  class:nolist={!listShown}
+  class:withtree={withTree}
+  style:--list-w={listWidth ? `${listWidth}px` : null}
+  style:--tree-w={treeWidth ? `${treeWidth}px` : null}
+>
+  {#if withTree && shareList}
+    <aside class="tree-col">
+      <Splitter column="files.tree" label="Resize the folders" />
+      <FileTree bind:this={tree} shares={shareList} {share} {path} />
+    </aside>
+  {/if}
   {#if listShown}
     <nav data-file-drop-target={desktop && share ? 'files' : undefined}>
       {#if desktop}<Splitter column="files.list" label="Resize the list" />{/if}
       <div class="top">
         <div class="row heading">
           <h1>Files</h1>
-          {#if shareList && shareList.length > 1}
+          {#if !desktop && shareList && shareList.length > 1}
             <select value={share} onchange={(e) => go(filesHref(e.currentTarget.value))} aria-label="Share">
               {#each shareList as s (s.name)}<option value={s.name}>{s.name} ({kindLabel(s.kind)})</option>{/each}
             </select>
@@ -257,7 +280,7 @@
           {#if share}
             <IconButton icon={Upload} label="Upload files" onclick={upload} busy={busy === 'upload' || busy === 'choose'} />
             <IconButton icon={FolderPlus} label="New folder" onclick={newFolder} />
-            <IconButton icon={RefreshCw} label="Refresh" onclick={load} busy={loading} />
+            <IconButton icon={RefreshCw} label="Refresh" onclick={() => (load(), tree?.reload(share, path))} busy={loading} />
           {/if}
         </div>
         {#if share}
@@ -359,13 +382,27 @@
   .split.nolist {
     grid-template-columns: 1fr;
   }
+  .split.withtree {
+    grid-template-columns: var(--tree-w, 15rem) var(--list-w, 26rem) 1fr;
+  }
   @media (min-width: 1600px) {
     .split {
       grid-template-columns: var(--list-w, 36rem) 1fr;
     }
+    .split.withtree {
+      grid-template-columns: var(--tree-w, 17rem) var(--list-w, 30rem) 1fr;
+    }
     .split.nolist {
       grid-template-columns: 1fr;
     }
+  }
+  .tree-col {
+    position: relative;
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    background: var(--panel);
   }
   nav {
     position: relative;

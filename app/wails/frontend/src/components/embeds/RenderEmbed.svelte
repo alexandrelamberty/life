@@ -10,6 +10,7 @@
   import Markdown from '../Markdown.svelte'
   import { ItemService, message } from '../../lib/api'
   import { cssLength, type Embed } from '../../lib/embeds/embed'
+  import { readRendered } from '../../lib/embeds/source'
   import { fromSVG, type Sketch } from '../../lib/sketch'
   import { openSketch, utf8Base64 } from '../../lib/sketchpad.svelte'
   import { app } from '../../lib/state.svelte'
@@ -23,14 +24,15 @@
   $effect(() => {
     const e = embed
     note = ''
-    ItemService.RenderFile(e.id)
+    readRendered(e)
       .then((r) => {
         html = r?.html ?? ''
         loaded = true
       })
       .catch((err) => (note = 'cannot show it: ' + message(err)))
     sketch = null
-    if (e.mime.startsWith('image/svg') || /\.svg$/i.test(e.name)) {
+    // A share's SVG is not edited here: the sketch pad replaces attachments.
+    if (!e.share && (e.mime.startsWith('image/svg') || /\.svg$/i.test(e.name))) {
       fetch(e.src)
         .then((r) => (r.ok ? r.text() : ''))
         .then((t) => (sketch = fromSVG(t)))

@@ -3,7 +3,8 @@
   // one sheet of a CSV or XLSX file as a table, its stored values (formulas
   // are not computed again); core/sheet reads it.
   import EmbedFrame from './EmbedFrame.svelte'
-  import { ItemService, message } from '../../lib/api'
+  import { message } from '../../lib/api'
+  import { readSheet } from '../../lib/embeds/source'
   import { cssLength, positive, type Embed } from '../../lib/embeds/embed'
   import type { Book } from '../../lib/api'
 
@@ -32,7 +33,7 @@
     const e = embed
     const name = current
     note = ''
-    ItemService.Sheet(e.id, name)
+    readSheet(e, name)
       .then((b) => {
         book = b
       })

@@ -33,7 +33,7 @@
   })
 
   let canOpen = $derived(app.settings?.platform?.open_files ?? true)
-  let embed = $derived(entry ? { ...fileEmbed(entry, { height: '100%' }), open: canOpen ? open : undefined } : null)
+  let embed = $derived(entry ? { ...fileEmbed(share, entry, { height: '100%' }), open: canOpen ? open : undefined } : null)
 
   async function open() {
     try {

@@ -2050,11 +2050,13 @@ at one for its name, as used below):
   the properties you touched; "Edit as text" opens every property as Life
   Markdown, as `life cal edit` does.
 - **Files**: a file manager over the network shares of Settings → Network
-  shares (see *Network shares* above). A share at a time (a menu when there
-  are several), its folders on the left with a path to go back up, folders
-  first; a file opens on the right in the viewer the text would show it with
-  (pictures, PDFs, audio, video, text and Markdown, CSV as text, STL models),
-  others with a line saying so. Over the file: *Open* in its default program
+  shares (see *Network shares* above). On the left a tree of every share's
+  folders (a folder's subfolders are read when you open it; the chevron opens
+  one without going there), then the folder's contents with a path to go back
+  up, folders first; a file opens on the right in the viewer an attachment
+  gets (pictures, PDFs, audio, video, text and code, CSV, XLSX, ODS and XLS
+  sheets, DOCX and ODT documents, HTML sanitised, SVG, STL models), a
+  Markdown file rendered as an item's text is; others with a line saying so. Over the file: *Open* in its default program
   (the file is copied to this device first, again each time), *Pop out* into a
   floating window as an attachment, *Save a copy* on this device, *Attach to an
   item* (search and pick a memo, note, project, idea or article; the file is
@@ -2255,8 +2257,8 @@ The app uses a touch layout on Android (a tablet gets the same one):
   The field at the top adds a task with + (or the keyboard's send key).
 - **Contacts**: tap a phone number to open the dialer, an e-mail address to
   write a mail.
-- **Files**: the share's folder, then a file full screen with its viewer, as on
-  the desktop. Upload picks files with the phone's picker; attach, rename and
+- **Files**: the share's folder (no tree; a menu picks the share), then a file
+  full screen with its viewer, as on the desktop. Upload picks files with the phone's picker; attach, rename and
   delete work as on the desktop. Opening a file in another app, popping out and
   saving a copy are *later*.
 - **Conflicts**: a banner at the top of every screen while there are open

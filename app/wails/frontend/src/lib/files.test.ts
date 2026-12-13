@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { attachable, baseName, countText, crumbs, fileEmbed, filesHref, filesPlace, joinPath, parentPath, quickShareFile, validFileName } from './files'
+import { attachable, baseName, treeKey, countText, crumbs, fileEmbed, filesHref, filesPlace, joinPath, parentPath, quickShareFile, validFileName } from './files'
 import { parseRoute } from './route'
 
 describe('files', () => {
@@ -44,8 +44,22 @@ describe('files', () => {
   })
 
   it('embeds a file', () => {
-    const e = fileEmbed({ name: 'a.png', mime: 'image/png', size: 3, viewer: 'image', url: '/sharefile/nas/a.png' })
-    expect(e).toEqual({ kind: 'image', id: '', mime: 'image/png', args: {}, name: 'a.png', size: 3, src: '/sharefile/nas/a.png' })
+    const e = fileEmbed('nas', { name: 'a.png', path: 'p/a.png', mime: 'image/png', size: 3, viewer: 'image', url: '/sharefile/nas/p/a.png' })
+    expect(e).toEqual({
+      kind: 'image',
+      id: '',
+      mime: 'image/png',
+      args: {},
+      name: 'a.png',
+      size: 3,
+      src: '/sharefile/nas/p/a.png',
+      share: { share: 'nas', path: 'p/a.png' },
+    })
+  })
+
+  it('keys tree folders by share and path', () => {
+    expect(treeKey('nas', 'a/b')).not.toBe(treeKey('nas-a', 'b'))
+    expect(treeKey('nas', '')).toBe('nas\0')
   })
 
   it('attaches to items only', () => {
