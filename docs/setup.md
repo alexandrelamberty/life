@@ -402,7 +402,9 @@ leaves the files out, for a database copy away from its `blobs/` folder. Once a
 day `lifed serve` deletes files in `blobs/` that no attachment names any more and
 that are older than 24 hours.
 
-**Restore from an admin device** while the server runs:
+**Restore from an admin device** while the server runs: in the app,
+Settings → Server → Restore… and type the backup's name (the app syncs when
+it is done); or with `life`:
 
 ```sh
 life server backups
@@ -485,7 +487,7 @@ Devices → Pair a device in the app, or `life devices pair --qr`.
 **Admin devices.** `lifed pair --admin` pairs a device that may also manage
 the server from the device: list and revoke devices, make another device an
 admin (`life devices`), pair other devices, and back up and restore the
-server (`life server backups`; in the app *later*). A device paired before v0.5.0 is not an admin: make one with
+server (`life server backups`, or Settings → Server in the app). A device paired before v0.5.0 is not an admin: make one with
 `lifed devices admin <id>`. Mark only devices you keep at home.
 
 | Command | Does |

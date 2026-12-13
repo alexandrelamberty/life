@@ -12,6 +12,7 @@ import * as JournalService from "./journalservice.js";
 import * as LogService from "./logservice.js";
 import * as RunService from "./runservice.js";
 import * as SearchService from "./searchservice.js";
+import * as ServerService from "./serverservice.js";
 import * as SettingsService from "./settingsservice.js";
 import * as SiteService from "./siteservice.js";
 import * as SyncService from "./syncservice.js";
@@ -28,6 +29,7 @@ export {
     LogService,
     RunService,
     SearchService,
+    ServerService,
     SettingsService,
     SiteService,
     SyncService,
@@ -70,6 +72,7 @@ export type {
     RunDone,
     RunOutput,
     SearchResult,
+    ServerBackups,
     Settings,
     SiteBuild,
     SiteConfigFile,

@@ -45,6 +45,8 @@ func (s *shell) saveAttachment(string, string) (bool, error) {
 	return false, services.ErrNotOnPlatform
 }
 
+func (s *shell) saveServerBackup(string) (bool, error) { return false, services.ErrNotOnPlatform }
+
 func (s *shell) safeArea() Insets {
 	var in Insets
 	json.Unmarshal([]byte(application.Mobile.SafeAreaJSON()), &in) // zero on error

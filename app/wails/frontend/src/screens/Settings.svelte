@@ -8,6 +8,7 @@
   import MonitorSmartphone from '@lucide/svelte/icons/monitor-smartphone'
   import ScanQrCode from '@lucide/svelte/icons/scan-qr-code'
   import ScrollText from '@lucide/svelte/icons/scroll-text'
+  import Server from '@lucide/svelte/icons/server'
   import Palette from '@lucide/svelte/icons/palette'
   import Globe from '@lucide/svelte/icons/globe'
   import SquareCheck from '@lucide/svelte/icons/square-check'
@@ -19,6 +20,7 @@
   import TasksSettings from '../components/TasksSettings.svelte'
   import LogsPage from '../components/LogsPage.svelte'
   import DevicesPage from '../components/DevicesPage.svelte'
+  import ServerPage from '../components/ServerPage.svelte'
   import QrScanner from '../components/QrScanner.svelte'
   import { SettingsService, SyncService, message } from '../lib/api'
   import { href } from '../lib/route'
@@ -34,6 +36,7 @@
     [
       { id: 'sync', label: 'Sync', icon: Cloud },
       { id: 'devices', label: 'Devices', icon: MonitorSmartphone, show: !!app.settings?.server },
+      { id: 'server', label: 'Server', icon: Server, show: !!app.settings?.server },
       { id: 'appearance', label: 'Appearance', icon: Palette },
       { id: 'collections', label: 'Collections', icon: Library },
       { id: 'tasks', label: 'Tasks', icon: SquareCheck },
@@ -193,6 +196,8 @@
         {/if}
       {:else if current === 'devices'}
         <DevicesPage />
+      {:else if current === 'server'}
+        <ServerPage />
       {:else if current === 'appearance'}
         <h2>Appearance</h2>
         <div class="row">

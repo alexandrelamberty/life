@@ -92,6 +92,11 @@ func (s *shell) SaveAttachment(attID, filename string) (bool, error) {
 	return s.saveAttachment(attID, filename)
 }
 
+// SaveServerBackup asks where to save the server's backup name and
+// downloads it there as a tar (decision 0073). It reports false when the
+// dialog was cancelled. Not on Android: ErrNotOnPlatform.
+func (s *shell) SaveServerBackup(name string) (bool, error) { return s.saveServerBackup(name) }
+
 // ChooseFolder asks for a folder (the Markdown import, decision 0041). ""
 // when cancelled. Not on Android: ErrNotOnPlatform.
 func (s *shell) ChooseFolder(title string) (string, error) { return s.chooseFolder(title) }

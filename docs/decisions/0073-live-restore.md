@@ -63,4 +63,7 @@ folder.
   outbox again (section 14), as after `lifed restore`.
 - The restore status is lost when lifed restarts; the server's log and
   the `before-restore` file remain.
-- The app's Settings → Server page (phase E) uses this API.
+- The app's Settings → Server page (phase E) uses this API: on an admin
+  device it lists the backups, backs up now, downloads one (desktop: a save
+  dialog), changes the schedule, and restores after the backup's name is
+  typed, polling until the restore ends and then syncing.

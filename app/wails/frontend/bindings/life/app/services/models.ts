@@ -13,6 +13,9 @@ import * as model$0 from "../../core/model/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as site$0 from "../../core/site/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as syncapi$0 from "../../core/syncapi/models.js";
 
 /**
  * About is Settings → About: what was built, where it runs and what this
@@ -871,6 +874,18 @@ export interface SearchResult {
     "snippet"?: string;
     "tags": string[] | null;
     "updated": string;
+}
+
+/**
+ * ServerBackups is the server's backups, their settings and the last
+ * restore. Swapping: the server is swapping a restored database in and
+ * answers nothing else for a moment; ask again.
+ */
+export interface ServerBackups {
+    "settings": syncapi$0.BackupSettings;
+    "backups": syncapi$0.BackupInfo[] | null;
+    "restore": syncapi$0.RestoreStatus | null;
+    "swapping": boolean;
 }
 
 /**

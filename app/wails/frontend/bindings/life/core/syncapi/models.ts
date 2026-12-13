@@ -6,6 +6,73 @@
 import * as model$0 from "../model/models.js";
 
 /**
+ * BackupInfo describes one backup: its manifest.json (decision 0072).
+ */
+export interface BackupInfo {
+    /**
+     * its folder: 20261213T030000Z
+     */
+    "name": string;
+    "created": string;
+
+    /**
+     * lifed's version
+     */
+    "version": string;
+    "epoch": string;
+    "db_bytes": number;
+
+    /**
+     * attachment files it names
+     */
+    "blobs": number;
+
+    /**
+     * their size
+     */
+    "blob_bytes": number;
+    "missing_blobs"?: number;
+
+    /**
+     * lifed.toml is in it
+     */
+    "config": boolean;
+    "scheduled"?: boolean;
+}
+
+/**
+ * BackupSettings say where and when the server backs itself up (decision
+ * 0072). Dir, At and KeepDays can be changed; the rest is read only.
+ */
+export interface BackupSettings {
+    /**
+     * absolute path on the server; default <data_dir>/backups
+     */
+    "dir": string;
+
+    /**
+     * daily time HH:MM in the server's time zone; "" = no schedule
+     */
+    "at": string;
+
+    /**
+     * backups older than this are removed (never the newest)
+     */
+    "keep_days": number;
+    "default_dir": string;
+
+    /**
+     * name of the last backup made
+     */
+    "last"?: string;
+
+    /**
+     * why the last scheduled backup failed
+     */
+    "last_error"?: string;
+}
+
+/**
  * Device is a paired device or DAV app password, as GET /api/v1/devices/self
  * and the admin API return it.
  */
@@ -27,4 +94,30 @@ export interface Device {
      * the device asking
      */
     "self"?: boolean;
+}
+
+/**
+ * RestoreStatus is how the last restore went (decision 0073). While it
+ * swaps the database in, the server answers every request with 503.
+ */
+export interface RestoreStatus {
+    "name": string;
+
+    /**
+     * RestoreRunning, RestoreDone or RestoreFailed
+     */
+    "state": string;
+    "error"?: string;
+
+    /**
+     * the server's new epoch
+     */
+    "epoch"?: string;
+
+    /**
+     * attachment files copied back
+     */
+    "files"?: number;
+    "started": string;
+    "finished"?: string | null;
 }

@@ -102,7 +102,7 @@
         {#each devices as d (d.id)}
           <tr class:revoked={d.revoked}>
             <td>
-              {d.name}{#if d.self}<span class="muted"> (this device)</span>{/if}
+              {d.name}{#if d.self}<span class="muted">{' (this device)'}</span>{/if}
               <div class="muted id">{d.id}</div>
             </td>
             <td>{d.scope === 'dav' ? 'DAV password' : 'app'}{#if d.revoked}<span class="muted"> · revoked</span>{/if}</td>

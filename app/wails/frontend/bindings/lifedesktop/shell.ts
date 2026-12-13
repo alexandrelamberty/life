@@ -132,6 +132,15 @@ export function SaveAttachment(attID: string, filename: string): $CancellablePro
 }
 
 /**
+ * SaveServerBackup asks where to save the server's backup name and
+ * downloads it there as a tar (decision 0073). It reports false when the
+ * dialog was cancelled. Not on Android: ErrNotOnPlatform.
+ */
+export function SaveServerBackup(name: string): $CancellablePromise<boolean> {
+    return $Call.ByID(440436598, name);
+}
+
+/**
  * TrayMenu runs an entry of the tray menu window and hides the window:
  * palette, capture, memos, notes, open, sync or quit (decisions 0046 to
  * 0048). Not on Android:
