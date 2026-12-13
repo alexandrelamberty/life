@@ -25,7 +25,12 @@ func (s *ItemService) Sheet(attID, name string) (*sheet.Book, error) {
 	if err != nil {
 		return nil, err
 	}
-	return sheet.Read(data, sheet.MediaType(m.MIME, m.Filename), name, sheet.Limits{})
+	return readSheet(data, m.MIME, m.Filename, name)
+}
+
+// readSheet reads one sheet of a file's bytes: an attachment's or a share's.
+func readSheet(data []byte, mt, filename, name string) (*sheet.Book, error) {
+	return sheet.Read(data, sheet.MediaType(mt, filename), name, sheet.Limits{})
 }
 
 // Document reads a DOCX or ODT attachment as sanitised HTML (decision
@@ -41,11 +46,16 @@ func (s *ItemService) Document(attID string) (*office.Document, error) {
 	if err != nil {
 		return nil, err
 	}
-	d, err := office.Read(data, m.MIME, m.Filename)
+	return s.a.readDocument(data, m.MIME, m.Filename)
+}
+
+// readDocument reads a DOCX or ODT file's bytes as sanitised HTML.
+func (a *App) readDocument(data []byte, mt, filename string) (*office.Document, error) {
+	d, err := office.Read(data, mt, filename)
 	if err != nil {
 		return nil, err
 	}
-	d.HTML = s.a.render.SanitizeDocument(d.HTML)
+	d.HTML = a.render.SanitizeDocument(d.HTML)
 	return d, nil
 }
 
@@ -67,6 +77,11 @@ func (s *ItemService) RenderFile(attID string) (*Rendered, error) {
 	if err != nil {
 		return nil, err
 	}
-	html, err := s.a.render.Rendered(kind, string(data), s.a.renderOptions())
+	return s.a.renderedFile(kind, data)
+}
+
+// renderedFile renders a Markdown, HTML or SVG file's bytes.
+func (a *App) renderedFile(kind string, data []byte) (*Rendered, error) {
+	html, err := a.render.Rendered(kind, string(data), a.renderOptions())
 	return &Rendered{HTML: html}, err
 }

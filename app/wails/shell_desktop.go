@@ -5,6 +5,7 @@ package main
 import (
 	_ "embed"
 	"fmt"
+	"path"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
@@ -118,6 +119,30 @@ func (s *shell) saveAttachment(attID, filename string) (bool, error) {
 		return false, err
 	}
 	return true, s.svc.Items.SaveAttachment(attID, dest)
+}
+
+func (s *shell) saveShareFile(share, p string) (bool, error) {
+	dest, err := s.app.Dialog.SaveFile().
+		SetFilename(path.Base("/" + p)).
+		CanCreateDirectories(true).
+		AttachToWindow(s.main).
+		PromptForSingleSelection()
+	if err != nil || dest == "" {
+		return false, err
+	}
+	return true, s.svc.Files.Save(share, p, dest)
+}
+
+func (s *shell) saveServerBackup(name string) (bool, error) {
+	dest, err := s.app.Dialog.SaveFile().
+		SetFilename("lifed-backup-" + name + ".tar").
+		CanCreateDirectories(true).
+		AttachToWindow(s.main).
+		PromptForSingleSelection()
+	if err != nil || dest == "" {
+		return false, err
+	}
+	return true, s.svc.Server.SaveBackup(name, dest)
 }
 
 //go:embed build/appicon.png

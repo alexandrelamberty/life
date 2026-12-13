@@ -14,6 +14,8 @@ export const columns = {
   'items.list': { side: 'left', min: 220, max: 720 },
   'journal.list': { side: 'left', min: 220, max: 720 },
   'contacts.list': { side: 'left', min: 240, max: 720 },
+  'files.tree': { side: 'left', min: 180, max: 600 },
+  'files.list': { side: 'left', min: 280, max: 960 },
   'item.details': { side: 'right', min: 220, max: 720 },
   'task.details': { side: 'right', min: 300, max: 960 },
 } as const satisfies Record<string, ColumnSpec>

@@ -45,6 +45,16 @@ What Life Suite does today, part by part. Planned features are in the
 - `lifed serve` runs the sync server over HTTPS; `lifed pair` and
   `lifed devices list|revoke` manage devices; `lifed migrate` creates or
   upgrades the database.
+- Admin devices (`lifed pair --admin`, `lifed devices admin <id>`) manage the
+  server's devices from the device: `life devices` lists them, revokes one, or
+  makes another an admin.
+- Settings → Server on an admin device (desktop and phone): the server's
+  backups, back up now, download one (desktop), its schedule and backup
+  folder, and restore one while the server runs.
+- Pairing with a QR code: an admin device shows one (Settings → Devices → Pair
+  a device, `life devices pair --qr`), or the server does (`lifed pair --qr
+  --url …`); the app scans it in Settings → Sync, and `life login` takes its
+  link.
 - `life login` pairs a device (token in the OS keyring); every change syncs right
   after, offline changes wait in the outbox, and `life sync` syncs on demand.
   `life sync retry` sends changes the server rejected again, after a server update.
@@ -59,6 +69,25 @@ What Life Suite does today, part by part. Planned features are in the
   DAVx⁵ and Thunderbird are tested.
 - `lifed import radicale` imports a Radicale user's calendars and address
   books; it can be run again, and reports every reject with its reason.
+- `lifed serve` backs the server up every day at the time you set (`lifed
+  backups schedule`): the database, `lifed.toml` and the attachment files, each
+  file copied once; old backups are removed after the days kept.
+- An admin device lists, makes, schedules, downloads and restores the
+  server's backups (`life server backups`); a restore runs while the server
+  does, keeps the devices as they are and copies back attachment files.
+- A device used without a server ("This device only") backs itself up:
+  `life backups` and Settings → Backup list, make and schedule backups of the
+  database, `config.toml` and the attachment files (a daily time, days kept,
+  any folder: another disk, a mounted NAS share); `life backups now --due` from
+  a timer, the app while it runs, and the Android background job make the daily
+  one; `life restore` and Settings → Backup → Restore… put one back while the
+  app runs. A paired device backs up too, but restores the server's backup.
+- Network shares: a device reaches a NAS or another machine by itself over SMB
+  (2 and 3), WebDAV or SFTP, or uses a local folder (`life shares`, Settings →
+  Network shares); passwords stay in the keyring, SFTP host keys are trusted
+  once and checked after. Each backup can be copied to a share, which keeps the
+  same days, and restored from it (`life restore nas:<name>`), also on a new
+  device.
 - `lifed collections`, `lifed check` (integrity), `lifed backup` and
   `lifed restore` (new epoch; clients resend what the backup lacks),
   `lifed export --git`; a systemd unit, Dockerfile, Compose file, Litestream
@@ -75,6 +104,16 @@ What Life Suite does today, part by part. Planned features are in the
 - Ctrl+K opens a found item in the window or in the floating quick viewer
   (your choice; Shift+Enter the other way); pin the viewers to keep several
   notes open side by side, each in its own small window.
+- Files, in the menu: a file manager over the network shares. Browse the
+  folders in a tree, see a file in the viewer an attachment gets (sheets,
+  documents, PDFs, media, code; Markdown rendered as an item), open it in its program, pop it out,
+  save a copy, attach it to an item, upload (or drop files on the list), make
+  folders, rename and delete; on the phone too, without open, pop out and save.
+- Settings → Backup: this device's backups, made daily while the app runs or
+  on demand, copied to a network share if you like, and restored (also from
+  the share) after typing the backup's name; Settings → Network shares adds
+  SMB, WebDAV, SFTP and folder shares; Settings → Sync → Use this device only,
+  for a device without a server.
 - Settings → Logs shows what the app reports about itself (sync runs that
   changed something or failed, errors), kept in a capped `app.log`.
 - Shopping lists on Today: task lists you add to at home and tick off in the

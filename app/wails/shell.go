@@ -92,6 +92,20 @@ func (s *shell) SaveAttachment(attID, filename string) (bool, error) {
 	return s.saveAttachment(attID, filename)
 }
 
+// SaveShareFile asks where to save a file of a share (the Files screen,
+// decision 0076) and copies it there. It reports false when the dialog was
+// cancelled. Not on Android: ErrNotOnPlatform.
+func (s *shell) SaveShareFile(share, path string) (bool, error) { return s.saveShareFile(share, path) }
+
+// OpenShareFile pops a file of a share out into a window of its own, as
+// OpenFile does an attachment. Not on Android: ErrNotOnPlatform.
+func (s *shell) OpenShareFile(share, path string) error { return s.openShareFile(share, path) }
+
+// SaveServerBackup asks where to save the server's backup name and
+// downloads it there as a tar (decision 0073). It reports false when the
+// dialog was cancelled. Not on Android: ErrNotOnPlatform.
+func (s *shell) SaveServerBackup(name string) (bool, error) { return s.saveServerBackup(name) }
+
 // ChooseFolder asks for a folder (the Markdown import, decision 0041). ""
 // when cancelled. Not on Android: ErrNotOnPlatform.
 func (s *shell) ChooseFolder(title string) (string, error) { return s.chooseFolder(title) }

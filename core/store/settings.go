@@ -91,3 +91,36 @@ func (t *Tx) LiveDavOfComponent(collectionID string, comp model.Component) (int,
 		collectionID, comp).Scan(&n)
 	return n, err
 }
+
+// SettingsPrefix returns the settings whose key starts with prefix.
+func (db *DB) SettingsPrefix(ctx context.Context, prefix string) (map[string]string, error) {
+	if db.role != RoleClient {
+		return nil, errors.New("store: settings are client-only")
+	}
+	rows, err := db.QueryContext(ctx, `SELECT key, value FROM settings WHERE substr(key, 1, length(?)) = ?`, prefix, prefix)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]string{}
+	for rows.Next() {
+		var k, v string
+		if err := rows.Scan(&k, &v); err != nil {
+			return nil, err
+		}
+		out[k] = v
+	}
+	return out, rows.Err()
+}
+
+// SetSettings sets several settings in one transaction; "" deletes one.
+func (db *DB) SetSettings(ctx context.Context, kv map[string]string) error {
+	return db.Update(ctx, func(tx *Tx) error {
+		for k, v := range kv {
+			if err := tx.SetSetting(k, v); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}

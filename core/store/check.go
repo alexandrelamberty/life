@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	"modernc.org/sqlite"
+
 	"life/core/ical"
 	"life/core/model"
 )
@@ -41,19 +43,11 @@ func (db *DB) Check(ctx context.Context) ([]CheckResult, error) {
 	}
 
 	// SQLite's own checks.
-	rows, err := strings1(ctx, db, `PRAGMA integrity_check`)
+	base, err := db.CheckSQLite(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if len(rows) == 1 && rows[0] == "ok" {
-		rows = nil
-	}
-	add("sqlite", rows, "integrity_check ok")
-	fk, err := strings1(ctx, db, `SELECT "table" || ' row ' || rowid || ' → ' || parent FROM pragma_foreign_key_check`)
-	if err != nil {
-		return nil, err
-	}
-	add("foreign keys", fk, "none dangling")
+	out = append(out, base...)
 
 	// The change log: every object's rev is the latest change of that object.
 	var logProblems []string
@@ -164,6 +158,66 @@ func strings1(ctx context.Context, db *DB, query string, args ...any) ([]string,
 		out = append(out, s.String)
 	}
 	return out, rows.Err()
+}
+
+// CheckSQLite runs SQLite's own checks (integrity, foreign keys), on a
+// database of either role: what a client backup is checked with.
+func (db *DB) CheckSQLite(ctx context.Context) ([]CheckResult, error) {
+	rows, err := strings1(ctx, db, `PRAGMA integrity_check`)
+	if err != nil {
+		return nil, err
+	}
+	r := CheckResult{Name: "sqlite", OK: len(rows) == 1 && rows[0] == "ok", Detail: "integrity_check ok"}
+	if !r.OK {
+		r.Detail = strings.Join(rows, "; ")
+	}
+	fk, err := strings1(ctx, db, `SELECT "table" || ' row ' || rowid || ' → ' || parent FROM pragma_foreign_key_check`)
+	if err != nil {
+		return nil, err
+	}
+	f := CheckResult{Name: "foreign keys", OK: len(fk) == 0, Detail: "none dangling"}
+	if !f.OK {
+		if len(fk) > 10 {
+			fk = append(fk[:10], fmt.Sprintf("… and %d more", len(fk)-10))
+		}
+		f.Detail = strings.Join(fk, "; ")
+	}
+	return []CheckResult{r, f}, nil
+}
+
+// RestoreFrom replaces the whole content of the database with the database
+// file at path, in place, with SQLite's online backup API: the file stays,
+// other connections and processes see the new content as after any write.
+// The source must be of the same role and fully migrated (store.Open it
+// first); it is read, not changed.
+func (db *DB) RestoreFrom(ctx context.Context, path string) error {
+	src, err := Open(ctx, path, db.role)
+	if err != nil {
+		return err
+	}
+	src.Close()
+	conn, err := db.Conn(ctx)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	return conn.Raw(func(dc any) error {
+		r, ok := dc.(interface {
+			NewRestore(string) (*sqlite.Backup, error)
+		})
+		if !ok {
+			return errors.New("store: the SQLite driver cannot restore")
+		}
+		b, err := r.NewRestore(path)
+		if err != nil {
+			return err
+		}
+		if _, err := b.Step(-1); err != nil {
+			b.Finish()
+			return fmt.Errorf("restore: %w", err)
+		}
+		return b.Finish()
+	})
 }
 
 // BackupTo writes a consistent copy of the database to path with SQLite's

@@ -1,17 +1,22 @@
 // The services, as the generated bindings expose them, and small helpers.
 
 export {
+  BackupService,
   CalendarService,
   CollectionService,
   ConflictService,
   ContactService,
+  DeviceService,
+  FileService,
   ImportService,
   ItemService,
   JournalService,
   LogService,
   RunService,
   SearchService,
+  ServerService,
   SettingsService,
+  ShareService,
   SiteService,
   SyncService,
   TaskService,
@@ -20,7 +25,14 @@ export * as UI from '../../bindings/lifedesktop/shell'
 export type { Insets } from '../../bindings/lifedesktop/models'
 export type * from '../../bindings/life/app/services/models'
 export type { Draft, Pending } from '../../bindings/life/core/editflow/models'
-export type { Conflict } from '../../bindings/life/core/client/models'
+export type { Conflict, RestoreResult } from '../../bindings/life/core/client/models'
+export type {
+  BackupInfo,
+  BackupSettings,
+  Device,
+  RestoreStatus,
+} from '../../bindings/life/core/syncapi/models'
+export type { Share } from '../../bindings/life/core/shares/models'
 export type { Book } from '../../bindings/life/core/sheet/models'
 export type { Document as OfficeDocument } from '../../bindings/life/core/office/models'
 export type { Report as ImportReport, Note as ImportNote } from '../../bindings/life/core/mdimport/models'

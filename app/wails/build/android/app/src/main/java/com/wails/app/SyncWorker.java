@@ -31,6 +31,7 @@ public class SyncWorker extends Worker {
     private static final String TAG = "LifeSyncWorker";
     private static final String WORK_NAME = "life-sync";
     private static final String TOKEN_PREFIX = "life-token:"; // services.TokenKeyPrefix
+    private static final String SHARE_PREFIX = "life-share:"; // services.ShareKeyPrefix: the backup copy's share
 
     static {
         System.loadLibrary("wails");
@@ -67,7 +68,8 @@ public class SyncWorker extends Worker {
                     EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
                     EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM);
             for (Map.Entry<String, ?> e : prefs.getAll().entrySet()) {
-                if (e.getKey().startsWith(TOKEN_PREFIX) && e.getValue() instanceof String) {
+                if ((e.getKey().startsWith(TOKEN_PREFIX) || e.getKey().startsWith(SHARE_PREFIX))
+                        && e.getValue() instanceof String) {
                     tokens.put(e.getKey(), e.getValue());
                 }
             }

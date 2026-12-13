@@ -195,6 +195,50 @@ func TestPairAndDevices(t *testing.T) {
 	}
 }
 
+func TestAdminDevicesCommands(t *testing.T) {
+	vars := map[string]string{"LIFED_DATA_DIR": t.TempDir()}
+	out, errOut, code := lifed(t, vars, "pair", "--admin")
+	if code != 0 || !regexp.MustCompile(`Pairing code \(an admin device\): [0-9A-Z]{5}-[0-9A-Z]{5}`).MatchString(out) {
+		t.Fatalf("pair --admin: code=%d out=%q err=%q", code, out, errOut)
+	}
+	db, err := store.Open(context.Background(), filepath.Join(vars["LIFED_DATA_DIR"], "lifed.db"), store.RoleServer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var dev *store.Device
+	db.ServerUpdate(context.Background(), func(tx *store.Tx) error {
+		dev, err = tx.CreateDevice("phone", "h", "app")
+		return err
+	})
+	db.Close()
+	if out, _, code := lifed(t, vars, "devices", "admin", dev.ID[:8]); code != 0 || !strings.Contains(out, dev.ID+" (phone) is an admin") {
+		t.Errorf("admin: %d %q", code, out)
+	}
+	out, _, _ = lifed(t, vars, "devices", "list")
+	if !regexp.MustCompile(`phone\s+app\s+\S+\s+never\s+0\s+active\s+yes`).MatchString(out) {
+		t.Errorf("list: %q", out)
+	}
+	out, _, code = lifed(t, vars, "pair", "--qr", "--url", "https://life.example.ts.net/")
+	if code != 0 || !strings.Contains(out, "▀") || !strings.Contains(out, "life login 'life://pair?code=") ||
+		!strings.Contains(out, "server=https%3A%2F%2Flife.example.ts.net'") {
+		t.Errorf("pair --qr: %d %q", code, out)
+	}
+	if _, errOut, code := lifed(t, vars, "pair", "--qr"); code != 1 || !strings.Contains(errOut, "--qr needs --url") {
+		t.Errorf("pair --qr without --url: %d %q", code, errOut)
+	}
+	if _, errOut, code := lifed(t, vars, "pair", "--qr", "--url", "http://life.example"); code != 1 || !strings.Contains(errOut, "https") {
+		t.Errorf("pair --qr --url http: %d %q", code, errOut)
+	}
+	if out, _, code := lifed(t, vars, "devices", "unadmin", dev.ID); code != 0 || !strings.Contains(out, "no longer an admin") {
+		t.Errorf("unadmin: %d %q", code, out)
+	}
+	out, _, _ = lifed(t, vars, "devices", "list", "--json")
+	var ds []store.Device
+	if err := json.Unmarshal([]byte(out), &ds); err != nil || len(ds) != 1 || ds[0].Admin {
+		t.Errorf("json: %v %q", err, out)
+	}
+}
+
 func TestAddDav(t *testing.T) {
 	vars := map[string]string{"LIFED_DATA_DIR": t.TempDir()}
 	out, errOut, code := lifed(t, vars, "devices", "add-dav", "Pixel DAVx5")
@@ -240,5 +284,39 @@ func TestImportRadicale(t *testing.T) {
 	}
 	if _, errOut, code := lifed(t, vars, "import", "radicale", filepath.Join(t.TempDir(), "absent")); code != 1 || errOut == "" {
 		t.Errorf("missing folder: %d %q", code, errOut)
+	}
+}
+
+func TestBackupsCommands(t *testing.T) {
+	data := t.TempDir()
+	vars := map[string]string{"LIFED_DATA_DIR": data}
+	if out, errOut, code := lifed(t, vars, "backups"); code != 0 || !strings.Contains(out, "No backups in "+filepath.Join(data, "backups")) {
+		t.Fatalf("empty: %d %q %q", code, out, errOut)
+	}
+	out, _, code := lifed(t, vars, "backups", "schedule")
+	if code != 0 || !strings.Contains(out, "Schedule:   off") || !strings.Contains(out, "Keep:       14 days") {
+		t.Errorf("schedule: %d %q", code, out)
+	}
+	dir := filepath.Join(t.TempDir(), "nas")
+	out, errOut, code := lifed(t, vars, "backups", "schedule", "--at", "03:30", "--keep", "7", "--dir", dir)
+	if code != 0 || !strings.Contains(out, "every day at 03:30") || !strings.Contains(out, "Directory:  "+dir) {
+		t.Errorf("schedule --at: %d %q %q", code, out, errOut)
+	}
+	if _, errOut, code := lifed(t, vars, "backups", "schedule", "--at", "3pm"); code != 1 || !strings.Contains(errOut, "HH:MM") {
+		t.Errorf("bad time: %d %q", code, errOut)
+	}
+	if out, errOut, code := lifed(t, vars, "backups", "now"); code != 0 || !strings.Contains(out, "Backed up to "+dir) {
+		t.Fatalf("now: %d %q %q", code, out, errOut)
+	}
+	out, _, _ = lifed(t, vars, "backups", "list", "--json")
+	var ls []struct {
+		Name  string
+		Epoch string
+	}
+	if err := json.Unmarshal([]byte(out), &ls); err != nil || len(ls) != 1 || ls[0].Epoch == "" {
+		t.Errorf("list --json: %v %q", err, out)
+	}
+	if out, _, _ := lifed(t, vars, "backups", "schedule", "--off"); !strings.Contains(out, "Schedule:   off") {
+		t.Errorf("--off: %q", out)
 	}
 }

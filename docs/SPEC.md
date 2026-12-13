@@ -109,6 +109,7 @@ One Go module in a monorepo, three binaries (`life`, `lifed`, desktop app) plus 
 | Config files | `pelletier/go-toml/v2` | `config.toml` (client) and `lifed.toml` (server), decision 0005 |
 | Text merge | diff3 implementation (e.g. port of `diff3` / `sergi/go-diff` based) | Used for item bodies |
 | IDs | `oklog/ulid/v2`, `google/uuid` |  |
+| QR codes | `rsc.io/qr` (make), `makiuchi-d/gozxing` (read) | Pairing links (decision 0071); pure Go, so the same on Android |
 | Desktop / mobile | Wails v3 | Shared frontend in `app/wails/frontend` |
 | Frontend | TypeScript + Svelte 5, CodeMirror 6; Vite, Vitest | Decision 0028 |
 | Build and release | `Taskfile` (as Wails uses), `goreleaser` for CLI/server; desktop and Android apps on native GitHub Actions runners | One GitHub release per version with every part, install scripts and `SHA256SUMS`; `lifed` also as deb/rpm and an image on ghcr.io (decision 0050); versions follow the roadmap, the release text is the version's section of `CHANGELOG.md` (decision 0069) |
@@ -319,7 +320,8 @@ CREATE TABLE applied_ops (op_id TEXT PRIMARY KEY, device_id TEXT NOT NULL, resul
 CREATE TABLE devices (
   id TEXT PRIMARY KEY, name TEXT NOT NULL, token_hash TEXT NOT NULL,
   scope TEXT NOT NULL,                 -- 'app' | 'dav'
-  created TEXT NOT NULL, last_seen TEXT, last_cursor INTEGER, revoked INTEGER NOT NULL DEFAULT 0
+  created TEXT NOT NULL, last_seen TEXT, last_cursor INTEGER, revoked INTEGER NOT NULL DEFAULT 0,
+  admin INTEGER NOT NULL DEFAULT 0     -- may use /api/v1/admin (decision 0070)
 );
 
 CREATE TABLE conflicts (
@@ -333,7 +335,8 @@ CREATE TABLE server_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 --       purge_horizon (newest purged tombstone rev; decision 0013)
 
 CREATE TABLE pairing_codes (            -- one-time codes from `lifed pair` (decision 0017)
-  code_hash TEXT PRIMARY KEY, created TEXT NOT NULL, expires TEXT NOT NULL
+  code_hash TEXT PRIMARY KEY, created TEXT NOT NULL, expires TEXT NOT NULL,
+  admin INTEGER NOT NULL DEFAULT 0     -- the device it pairs is an admin (decision 0070)
 );
 ```
 
@@ -465,6 +468,11 @@ The server is a simple compare-and-swap store; **all merging happens on the clie
 | `GET /api/v1/sync/snapshot` | Full state as NDJSON stream, for first sync and resync: one change per line (collections first, then items, attachments, then DAV objects; tombstones included), then a trailer `{"epoch", "cursor"}` (decision 0013) |
 | `PUT /api/v1/blobs/<sha256>` / `GET` / `HEAD` | Attachment files, content-addressed and idempotent: `PUT` answers `204` (also when the file exists, which refreshes its age), `400` when the digest differs, `413` over the size limit; `GET` answers `404` for an unknown file (decision 0032) |
 | `GET /api/v1/health` | Version, epoch, protocol range |
+| `GET /api/v1/devices/self` | This device: name, admin or not (decision 0070) |
+| `POST /api/v1/admin/pair-codes` | A one-time pairing code (`{"admin": true}`: for an admin device), for the QR code an admin device shows (decision 0071) |
+| `GET /api/v1/admin/devices`, `POST …/{id}/revoke`, `PUT …/{id}/admin` | Admin devices only (`403` for the others): list devices, revoke another device, give or take the admin right; not for the device asking (`409`) (decision 0070) |
+| `GET /api/v1/admin/backups`, `POST` (back up now), `PUT …/settings` (`422` for a bad one), `GET …/{name}/download` (a tar) | Admin devices only: the server's backups, their settings and the last restore (decisions 0072, 0073) |
+| `POST /api/v1/admin/backups/{name}/restore` `{"confirm": "<name>"}` | Admin devices only: restore a backup while the server runs; answers `202` and goes on in the background (`409` while one runs); the server answers `503` with `Retry-After` only while it swaps the database (decision 0073) |
 
 ### Pull
 
@@ -760,8 +768,13 @@ The same verbs apply to `memo`, `note`, `project`, `idea` and `article`.
 | `life recover [list\|apply\|resume\|discard <id>]` | Leftover edit buffers; without a subcommand, asks per buffer on a terminal |
 | `life export <dir> [--git]` / `life import <dir> [--dry-run]` / `life import --markdown <dir> [--notebook n] [--dry-run]` | Section 10 |
 | `life <type> publish\|unpublish <ref>` / `life site init\|theme\|build\|serve\|layout <dir>` | Website, section 10 (decision 0042) |
-| `life login [<server-url>] [--code] [--name] [--print-token]` | Pairing flow; stores the device token in the OS keyring (or prints it for `LIFE_TOKEN`; decision 0017), then syncs |
+| `life login [<server-url> \| <pairing-link>] [--code] [--name] [--print-token]` | Pairing flow (a pairing link carries the code, decision 0071); stores the device token in the OS keyring (or prints it for `LIFE_TOKEN`; decision 0017), then syncs |
 | `life logout` | Forget the server and token; local data and outbox stay |
+| `life devices [list]\|revoke\|admin\|unadmin <id>` | The server's devices, for an admin device (decision 0070) |
+| `life devices pair [--admin] [--qr]` | A pairing code for another device, with its link and QR code (decision 0071) |
+| `life server backups [list]\|now\|schedule\|download <name>\|restore <name>` | The server's backups from an admin device; a restore runs while the server does (decision 0073) |
+| `life backups [list]\|now [--due]\|schedule` / `life restore <backup> [--yes] [--force]` | This device's own backups (database, `config.toml`, attachment files), daily or on demand, copied to a network share if set; restore refused on a paired device; `<share>:<name>` restores from the share (decisions 0074, 0075) |
+| `life shares [list]\|add\|test\|ls\|rm` | Network shares: SMB, WebDAV, SFTP, local folders; passwords in the OS keyring (decision 0075) |
 | `life config get\|path\|edit` | `set` is *later* (decision 0012) |
 | `life doctor` | Checks database, server reach, clock skew, editor, attachments of deleted items, items naming deleted attachments |
 | `life mcp [--toolsets a,b] [--read-only]` / `life mcp tools` | MCP server on stdio for an AI assistant; lists its tools (decision 0044) |
@@ -858,6 +871,11 @@ Bindings are generated by Wails into TypeScript. Every method works offline.
 | Search | Global, `Ctrl/Cmd+K`: the palette, commands and search (decision 0048); a found item opens in this window or in the quick viewer, as Settings → Appearance says, Shift+Enter the other way (decision 0062); `life-desktop --palette` in a window of its own | Search tab |
 | Sync & conflicts | Sync state at the bottom of the menu, conflicts view | Status in settings, conflict banner |
 | Logs | Settings → Logs: the app's log (`app.log` in the state directory, capped), newest first, with a level filter, Copy and Open the file (decision 0067) | Same, without Open |
+| Devices | Settings → Sync pairs by scanning a QR code (camera) or with a code; Settings → Devices shows whether this device is an admin, and on an admin device lists the server's devices (revoke, admin) and pairs another one with a QR code (decisions 0070, 0071) | Same; the phone is the usual scanner |
+| Backup | Settings → Backup: this device's backups (back up now, daily time, days kept, folder, the share each is copied to) and, when not paired, restoring one, here or on the share, after typing its name; made daily while the app runs; Settings → Sync → Use this device only (decisions 0074, 0075) | Same; also made by the background job |
+| Network shares | Settings → Network shares: add, test, edit and forget SMB, WebDAV, SFTP and folder shares; an SFTP host key is shown to trust (decision 0075) | Same; passwords in the Keystore |
+| Files | In the menu: a tree of the shares' folders, a folder's contents, a file in the attachment viewer of its kind (served at `/sharefile/<share>/<path>`; sheets, documents and rendered files read by `FileService`; Markdown rendered as an item's text), open in its program, pop out, save a copy, attach to an item, upload (dialog or drop), new folder, rename, delete (decision 0076) | Folder, then file; upload with the picker; no open, pop out or save |
+| Server | Settings → Server, on an admin device: the server's backups (back up now, download as a tar), its daily time, days kept and backup folder, and restoring a backup after typing its name; the app syncs when it is done (decision 0073) | Same, without download |
 | Collections | A page of Settings (Sync, Appearance, Collections, Import and Website on the desktop, Configuration, About): create, edit, delete notebooks, calendars, address books; defaults of this device; "choose a collection" dialog when a new object has no default | Same |
 
 ### Desktop specifics
@@ -937,6 +955,8 @@ Search runs locally on every client with SQLite FTS5, so it works offline. The s
 | Device tokens | 256-bit random, stored as SHA-256 hashes; one per device; revocable (`lifed devices revoke`). |
 | DAV passwords | Per-device app passwords (Argon2id hashes), separate from app tokens. |
 | Pairing | `lifed pair` prints a one-time code (`XXXXX-XXXXX`, 50 bits, stored hashed) valid for 10 minutes; `life login` exchanges it for a token. |
+| QR pairing | The QR code holds `life://pair?server=<url>&code=<code>` with the same one-time code; shown by an admin device or `lifed pair --qr --url`, scanned in the app (decision 0071). |
+| Admin devices | `lifed pair --admin` or `lifed devices admin <id>` marks a device admin; only admins use `/api/v1/admin` (devices, later pairing codes and backups) (decision 0070). |
 | Rate limiting | On auth failures: 10 per IP per minute, then `429`. |
 | Client secrets | OS keyring (Secret Service, macOS Keychain, Windows Credential Manager) / Android Keystore, never in the config file. |
 | Data at rest | Relies on disk encryption on server and devices in v1. |
@@ -953,7 +973,7 @@ Search runs locally on every client with SQLite FTS5, so it works offline. The s
 - Docker image and a systemd unit provided (`deploy/`, decision 0027).
 - `lifed serve` runs the server; it migrates at start (`lifed migrate` does only that). Migrations are forward-only and tested on a copy of real data first. Expired tombstones are purged at start and daily; then attachment files no row names, older than 24 hours, are deleted (decision 0032).
 - Logs: structured JSON (`log/slog`). Metrics: optional `/metrics` (Prometheus) on a separate port.
-- Admin commands: `lifed pair`, `lifed devices list|revoke|add-dav` (M2, decision 0017); `lifed collections list|new|rename|rm`, `lifed export <dir> [--git]`, `lifed check [--blobs]` (integrity check: SQLite, change log, DAV objects and etags, collections, FTS, attachment files; `--blobs` also checks each file's SHA-256), `lifed backup <file>` and `lifed restore <file>` (M4, decision 0027). They are top-level commands, not under `lifed admin`.
+- Admin commands: `lifed pair [--admin] [--qr --url <url>]`, `lifed devices list|revoke|add-dav|admin|unadmin` (M2, decisions 0017, 0070); `lifed collections list|new|rename|rm`, `lifed export <dir> [--git]`, `lifed check [--blobs]` (integrity check: SQLite, change log, DAV objects and etags, collections, FTS, attachment files; `--blobs` also checks each file's SHA-256), `lifed backup <file>` and `lifed restore <backup>` (a backup name, folder or database file; M4, decisions 0027, 0073); `lifed backups [list]|now|schedule` (decision 0072). They are top-level commands, not under `lifed admin`.
 - `lifed serve` holds an exclusive lock on `<data_dir>/lifed.lock`; `lifed restore` refuses to run while it is held.
 - `/metrics` is not implemented yet; `metrics_listen` is accepted and ignored with a warning.
 
@@ -962,11 +982,15 @@ Search runs locally on every client with SQLite FTS5, so it works offline. The s
 | Layer | How | Restores |
 | --- | --- | --- |
 | Continuous | Litestream replicating the SQLite file to a second disk or S3-compatible storage | Point in time |
-| Nightly | `lifed backup` (SQLite `VACUUM INTO`, checked with `lifed check`) + blob folder snapshot (restic/borg) | Whole server |
+| Daily | `lifed serve` at the scheduled time, or `lifed backups now`: a folder with the checked database copy, `lifed.toml` and the list of attachment files, which are shared by all backups in `<dir>/blobs/`; old ones removed after the days kept (decision 0072) | Whole server, attachments included |
+| Nightly (script) | `lifed backup` (SQLite `VACUUM INTO`, checked with `lifed check`) + blob folder snapshot (restic/borg) | Whole server |
 | Readable | Nightly `lifed export --git` to a separate repo | Any single object, by hand |
 | Devices | Each client's full local copy | Last resort |
+| Device backups | `life backups`, Settings → Backup: the client's database, `config.toml` and attachment files, in the same folder layout as the server's, daily or on demand, and a copy on a network share (SMB, WebDAV, SFTP) in the same layout (decisions 0074, 0075) | One device; the only backup of a device used without a server |
 
-`lifed restore <file> --yes` checks the backup, keeps the current database as `lifed.db.before-restore-<time>`, swaps the backup in, and generates a **new epoch** (decision 0027). Clients notice it, run a snapshot resync and re-push their outbox, so changes made after the backup are not lost.
+`lifed restore <backup> --yes` (server stopped) or an admin device (`life server backups restore`, the app; server running) checks the backup, keeps the current database as `lifed.db.before-restore-<time>`, swaps the backup in, and generates a **new epoch** (decision 0027). The restored server keeps the running server's devices, pairing codes and backup settings, not the backup's, and copies back the attachment files the backup has and the server lacks (decision 0073). Clients notice the new epoch, run a snapshot resync and re-push their outbox, so changes made after the backup are not lost.
+
+A client restores its own backup only when it is not paired (`life restore`, Settings → Backup; decision 0074): a paired device's data is on the server, whose backup is the one to restore. The backup is staged and checked next to the database, the current one is kept as `life.db.before-restore-<time>`, and SQLite's backup API copies the backup into the open database, so a running app or CLI sees it at once. The device keeps its pairing identity, its backup settings and its network shares. A backup on the share (`<share>:<name>`) is first copied into the backup folder (decision 0075). `lifed` writes to a folder only: a NAS is mounted on the server (SMB, NFS) and named with `--dir`.
 
 A restore drill (restore to a scratch machine, run `check`, sync a test client) is part of the M4 acceptance criteria.
 

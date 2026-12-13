@@ -248,7 +248,7 @@ The data directory then holds:
 | `lifed.lock` | Held by `lifed serve` while it runs, so `lifed restore` cannot replace the database under it |
 | `blobs/` | Attachment files, named by SHA-256; files no attachment names are deleted after 24 hours |
 | `import-rejects/` | Files `lifed import radicale` could not import, with their reasons |
-| `lifed.db.before-restore-<time>` | The database `lifed restore` replaced; delete it once the restore is confirmed |
+| `lifed.db.before-restore-<time>` | The database a restore replaced; delete it once the restore is confirmed |
 
 ### Run
 
@@ -325,12 +325,71 @@ it again.
 | Layer | How |
 | --- | --- |
 | Continuous | Litestream replicating `lifed.db` (`deploy/litestream.yml`) |
-| Nightly | `deploy/lifed-backup.sh`: a `lifed backup` copy, checked with `lifed check --no-files`, plus `lifed export --git` |
-| Files | The attachment folder `/var/lib/lifed/blobs/`, with your file backup (restic, borg): neither Litestream nor `lifed backup` copies it |
+| Daily | `lifed serve` itself, at the time you set: the database (checked), `lifed.toml` and the attachment files (decision 0072) |
+| Nightly (script) | `deploy/lifed-backup.sh`: a `lifed backup` copy, checked with `lifed check --no-files`, plus `lifed export --git` |
+| Files | The daily backup copies the attachment files; with the script, back up `/var/lib/lifed/blobs/` with your file backup (restic, borg): neither Litestream nor `lifed backup` copies it |
 | Readable | The git repository the nightly export commits to: any single object, by hand |
 | Devices | Every `life` client holds a full copy |
 
-Set up the nightly backup:
+**The daily backup** runs inside `lifed serve`. Turn it on and choose where it
+goes; put it on another disk or a NAS share mounted on the server (below), not
+next to the data:
+
+```sh
+sudo -u lifed lifed backups schedule --at 03:30 --keep 14 --dir /mnt/nas/lifed-backups
+# Directory:  /mnt/nas/lifed-backups
+# Schedule:   every day at 03:30 (while lifed serve runs)
+# Keep:       14 days
+sudo -u lifed lifed backups now
+# Backed up to /mnt/nas/lifed-backups/20261213T193000Z: database 152.0 KB, 3 attachment files.
+sudo -u lifed lifed backups
+# NAME              CREATED           DATABASE  FILES          CONFIG  VERSION
+# 20261213T193000Z  2026-12-13 20:30  152.0 KB  3 (2.1 MB)     yes     v0.5.0
+# In /mnt/nas/lifed-backups.
+```
+
+Each backup is a folder named by its UTC time with `lifed.db`, `lifed.toml`,
+`blobs.txt` and `manifest.json`; the attachment files are in `blobs/` next to
+the folders, each copied once and shared by every backup that names it. Backups
+older than the days kept are removed (never the newest), then the files no
+backup names. A failed scheduled backup shows as `Last error` in
+`lifed backups schedule`. The directory defaults to `/var/lib/lifed/backups`.
+
+| Command | Does |
+| --- | --- |
+| `lifed backups [list] [--json]` | The backups, newest first |
+| `lifed backups now [--json]` | Make a backup now, then remove the old ones |
+| `lifed backups schedule [--at HH:MM \| --off] [--keep N] [--dir path]` | Show or change the daily time, the days kept and the directory |
+
+**On a NAS.** `lifed` writes its backups to a folder: mount the NAS share on
+the server and give that folder to `--dir`. For an SMB share (Synology, QNAP,
+Windows, Samba), with `cifs-utils` installed:
+
+```sh
+sudo install -d -m 0700 /mnt/nas
+sudo install -m 0600 /dev/null /etc/lifed-nas.cred
+sudoedit /etc/lifed-nas.cred      # username=lifed, password=…, one per line
+```
+
+```fstab
+# /etc/fstab
+//nas.local/backup  /mnt/nas  cifs  credentials=/etc/lifed-nas.cred,uid=lifed,gid=lifed,file_mode=0600,dir_mode=0700,_netdev,nofail,x-systemd.automount  0  0
+```
+
+```sh
+sudo mount /mnt/nas
+sudo -u lifed install -d -m 0700 /mnt/nas/lifed-backups
+sudo -u lifed lifed backups schedule --at 03:30 --dir /mnt/nas/lifed-backups
+```
+
+An NFS export works the same way (`nas.local:/volume1/backup  /mnt/nas  nfs
+_netdev,nofail,x-systemd.automount  0  0`). With `nofail` the server starts
+when the NAS is off; that day's backup then fails and shows as `Last error`.
+In Docker, mount the share on the host and bind it into the container. The
+devices reach shares by themselves (*Network shares* under the CLI); `lifed`
+itself does not, as it has no keyring for the passwords.
+
+**The nightly script** does a database copy and the git export:
 
 ```sh
 sudo install -m 0755 deploy/lifed-backup.sh /usr/local/bin/lifed-backup
@@ -371,27 +430,53 @@ leaves the files out, for a database copy away from its `blobs/` folder. Once a
 day `lifed serve` deletes files in `blobs/` that no attachment names any more and
 that are older than 24 hours.
 
-**Restore** a backup (or a Litestream copy:
-`litestream restore -o /tmp/lifed.db /var/lib/lifed/lifed.db`):
+**Restore from an admin device** while the server runs: in the app,
+Settings → Server → Restore… and type the backup's name (the app syncs when
+it is done); or with `life`:
+
+```sh
+life server backups
+# NAME              CREATED           DATABASE  FILES      VERSION
+# 20261213T203414Z  2026-12-13 21:34  160.0 KB  3 (2.1 MB)  v0.5.0
+# In /mnt/nas/lifed-backups on the server.
+life server backups restore 20261213T203414Z
+# This replaces everything on the server with backup 20261213T203414Z.
+# Type its name to go on: 20261213T203414Z
+# Restoring 20261213T203414Z…
+# Restored 20261213T203414Z, new epoch 01M9RHT3RV11HXSSS81HX3VNG9.
+# Clients reload the server's data on their next sync (life sync here).
+```
+
+The server copies and checks the backup while it serves on, then answers
+every request with `503` for the moment it swaps the database (clients retry
+on their next sync).
+
+**Restore on the server** a backup name, a backup folder, a `lifed backup`
+file or a Litestream copy
+(`litestream restore -o /tmp/lifed.db /var/lib/lifed/lifed.db`):
 
 ```sh
 sudo systemctl stop lifed
-sudo -u lifed lifed restore /var/backups/lifed/lifed-20261206T033000Z.db --yes
-# Restored … into /var/lib/lifed/lifed.db, new epoch 01….
-# The previous database is kept as /var/lib/lifed/lifed.db.before-restore-20261206T143700Z.
+sudo -u lifed lifed restore 20261213T203414Z --yes
+# Restored 20261213T203414Z into /var/lib/lifed/lifed.db, new epoch 01….
+# 3 attachment files copied back from the backup.
+# The previous database is kept as /var/lib/lifed/lifed.db.before-restore-20261213T204100Z.
 # Clients reload the server state on their next sync and send their unsynced changes again.
 sudo systemctl start lifed
 ```
 
-`restore` refuses to run while `lifed serve` does. It checks the backup first
-and changes nothing if it fails (`--force` restores it anyway), keeps the
-replaced database next to it, and gives the server a new epoch. On their next
-sync, `life` clients reload everything from the server and send back what the
-backup lacks, so changes made after the backup are not lost. Devices paired
-after the backup was made must pair again (`lifed pair`, `life login`), and DAV
-clients may need to refresh their calendars. `restore` leaves `blobs/` alone:
-restore it from your file backup first if it was lost too. Clients upload any
-attachment file the server lacks after the restore.
+`lifed restore` refuses to run while `lifed serve` does. Either way, the
+restore checks the backup first and changes nothing if it fails
+(`lifed restore --force` restores it anyway), keeps the replaced database next
+to it, and gives the server a new epoch. On their next sync, `life` clients
+reload everything from the server and send back what the backup lacks, so
+changes made after the backup are not lost. The devices stay as they are:
+none has to pair again, and a device revoked after the backup stays revoked.
+The backup settings stay too. DAV clients may need to refresh their
+calendars. From a backup folder, the attachment files the server lacks are
+copied back; a database file alone leaves `blobs/` as it is (restore it from
+your file backup first if it was lost too). Clients upload any attachment
+file the server still lacks.
 
 **Restore drill**: restore the latest backup on a scratch machine (or into a
 scratch `LIFED_DATA_DIR`), run `lifed check`, point a test `life` at it
@@ -412,12 +497,34 @@ sudo -u lifed lifed pair
 Then run `life login` on the device (see *Sync* below) and type the code. The
 server may keep running while you pair.
 
+**With a QR code.** For the app, print a QR code instead and scan it with
+Settings → Sync → Scan the code. `--url` is the server's address as the
+devices reach it:
+
+```sh
+sudo -u lifed lifed pair --qr --url https://lifed.example.ts.net
+# (the QR code)
+# Pairing code: 7KQ2M-X9D4F
+# Valid once, until 14:32. Scan the QR code in the app, or run:
+#   life login 'life://pair?code=7KQ2M-X9D4F&server=https%3A%2F%2Flifed.example.ts.net'
+```
+
+Once one device is an admin (below), pair the others from it: Settings →
+Devices → Pair a device in the app, or `life devices pair --qr`.
+
+**Admin devices.** `lifed pair --admin` pairs a device that may also manage
+the server from the device: list and revoke devices, make another device an
+admin (`life devices`), pair other devices, and back up and restore the
+server (`life server backups`, or Settings → Server in the app). A device paired before v0.5.0 is not an admin: make one with
+`lifed devices admin <id>`. Mark only devices you keep at home.
+
 | Command | Does |
 | --- | --- |
-| `lifed pair` | Print a one-time pairing code, valid for 10 minutes |
-| `lifed devices list [--json]` | Paired devices and DAV app passwords: ID, name, scope (`app` or `dav`), when added, last seen, last cursor (`-` for DAV), active or revoked |
+| `lifed pair [--admin] [--qr --url <url>]` | Print a one-time pairing code, valid for 10 minutes; `--admin`: the device it pairs is an admin; `--qr`: also its QR code, a pairing link to the server at `--url` |
+| `lifed devices list [--json]` | Paired devices and DAV app passwords: ID, name, scope (`app` or `dav`), when added, last seen, last cursor (`-` for DAV), active or revoked, admin |
 | `lifed devices add-dav <name>` | Create an app password for a CalDAV/CardDAV client and print it once |
 | `lifed devices revoke <id>` | Revoke a device or app password (ID or a unique prefix); it stops working at once |
+| `lifed devices admin <id>` / `unadmin <id>` | Make a paired device an admin, or take that away (not DAV app passwords) |
 | `lifed import radicale <dir> [--dry-run] [--json]` | Import a Radicale user's calendars and address books |
 | `lifed migrate` | Create or upgrade the database, then exit |
 | `lifed serve` | Run the server |
@@ -1466,7 +1573,7 @@ before this version reloads the server state once (`full resync: dav`).
 
 | Command | Does |
 | --- | --- |
-| `life login [<url>] [--code c] [--name n] [--print-token]` | Pair this device and sync. `--name` defaults to the host name |
+| `life login [<url> \| <link>] [--code c] [--name n] [--print-token]` | Pair this device and sync. `--name` defaults to the host name; a pairing link (`life://pair?…`) gives the URL and the code |
 | `life sync [--full] [--json]` | Sync now. `--full` reloads the whole server state (local changes are kept) |
 | `life sync status [--json]` | Server, device, last sync, last error, waiting and rejected changes, open conflicts |
 | `life sync retry` | Mark the changes the server rejected to be sent again at the next sync (after the server was updated); run `life sync` to send them now |
@@ -1474,6 +1581,14 @@ before this version reloads the server state once (`full resync: dav`).
 | `life conflicts show <id>` | The value that was kept and the one that was replaced, per field; for an event, task, journal entry or contact, the properties both devices changed and this device's whole version |
 | `life conflicts resolve <id>` | Mark a field conflict handled |
 | `life logout` | Forget the server and token. Local data and waiting changes stay |
+| `life devices [list] [--json]` | The server's devices and DAV app passwords, this device marked; for an admin device |
+| `life devices pair [--admin] [--qr] [--json]` | A one-time code to pair another device, with its pairing link; `--qr` prints its QR code |
+| `life devices revoke\|admin\|unadmin <id>` | Revoke another device, or give or take its admin right (ID or a unique prefix); exit 6 when the server cannot be reached |
+| `life server backups [list] [--json]` | The server's backups, newest first, and how the last restore went; for an admin device |
+| `life server backups now [--json]` | Make a backup on the server now |
+| `life server backups schedule [--at HH:MM \| --off] [--keep N] [--dir path]` | Show or change the server's daily backup time, days kept and backup folder (a path on the server) |
+| `life server backups download <name> [-o file]` | Save a backup with its attachment files as a tar (`lifed-backup-<name>.tar`; `-o -` writes to standard output); unpacked, its `<name>` folder can be given to `lifed restore` |
+| `life server backups restore <name> [--yes]` | Restore a backup while the server runs: asks to type its name unless `--yes` (needed when not on a terminal); waits for the end; exit 1 when it failed (nothing changed) |
 
 Conflicts never overwrite your data silently:
 
@@ -1501,6 +1616,143 @@ updated to a version that accepts them).
 
 `life doctor` checks that the server answers, that it accepts this device's
 token, and that the two clocks agree.
+
+### Back up this device
+
+A device used without a server (Settings → Sync → Use this device only in the
+app) keeps its only copy of your data: back it up. A paired device can back
+itself up too, as a copy of your own; the server holds its data.
+
+```sh
+life backups schedule --at 12:30 --keep 14 --dir /mnt/nas/life-laptop
+# Directory:  /mnt/nas/life-laptop
+# Schedule:   every day at 12:30 (while the app runs, or life backups now --due)
+# Keep:       14 days
+life backups now
+# Backed up as 20261213T211148Z in /mnt/nas/life-laptop: database 152.0 KB, 3 attachment files.
+life backups
+# NAME              CREATED           DATABASE  FILES       DEVICE  VERSION
+# 20261213T211148Z  2026-12-13 22:11  152.0 KB  3 (2.1 MB)  laptop  v0.5.0
+# In /mnt/nas/life-laptop.
+```
+
+A backup is a folder named by its UTC time with `life.db`, `config.toml`,
+`blobs.txt` and `manifest.json`; the attachment files are in `blobs/` next to
+the folders, each copied once, as in the server's backups. The directory
+defaults to `backups/` next to the database. The settings are kept in the
+database, so the CLI and the app share them.
+
+**A copy on a NAS.** With a network share (see *Network shares* below), each
+backup is also copied there, in the same layout, and the share keeps the same
+days:
+
+```sh
+life backups schedule --share nas:laptop
+# Copy to:    share nas, folder laptop
+life backups now
+# Backed up as 20261213T213914Z in /home/me/.local/share/life/backups: database 152.0 KB, 3 attachment files.
+# Copied to share nas.
+life backups --share
+# NAME              CREATED           DATABASE  FILES       DEVICE  VERSION
+# 20261213T213914Z  2026-12-13 22:39  152.0 KB  3 (2.1 MB)  laptop  v0.5.0
+# In share nas, folder laptop.
+# Restore one with life restore nas:<name>.
+```
+
+A copy that failed (the NAS was off) is reported as the last error, and goes
+with the next backup. Give each device a folder of its own on the share.
+
+The app makes the daily backup while it runs, once the time has passed; the
+Android app also from its background job, when the phone has a network. On a
+computer where the app is not always open, run `life backups now --due` from a
+timer: it backs up only when today's backup is due and not made yet.
+
+```ini
+# ~/.config/systemd/user/life-backup.service
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/life backups now --due
+
+# ~/.config/systemd/user/life-backup.timer
+[Timer]
+OnCalendar=hourly
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+```
+
+```sh
+systemctl --user enable --now life-backup.timer
+```
+
+**Restore** on a device that is not paired (a paired one refuses: restore the
+server's backup instead, or `life logout` first):
+
+```sh
+life restore 20261213T211148Z
+# Replace this device's data with backup 20261213T211148Z? [y/N] y
+# Restored 20261213T211148Z.
+# The previous database is kept as /home/me/.local/share/life/life.db.before-restore-20261213T211150Z.
+```
+
+The backup is checked first (`--force` restores one that fails the check). The
+restore keeps this device's pairing identity and its backup settings, and copies
+back the attachment files the backup has and this device lacks. It works while
+the app runs: the app shows the restored data at once. `life restore
+nas:<name>` restores a backup from the share: it is copied into the backup
+folder first, so a new device can start from the NAS (add the share, set
+`--share` to the same folder, restore).
+
+| Command | Does |
+| --- | --- |
+| `life backups [list] [--share] [--json]` | This device's backups, newest first; `--share`: the copies on the share |
+| `life backups now [--due] [--json]` | Back up now, then remove the backups older than the days kept. `--due`: only when the daily backup is due (prints `No backup due.` otherwise) |
+| `life backups schedule [--at HH:MM \| --off] [--keep N] [--dir path] [--share name[:folder] \| --no-share]` | Show or change the daily time, the days kept, the directory and the share each backup is copied to (exit 5 for a bad value) |
+| `life restore <backup> [--yes] [--force]` | Restore a backup (its name, `<share>:<name>` for one on the share, its folder or a `life.db` file); asks first unless `--yes` (needed when not on a terminal); `--force` restores one that fails its check |
+
+### Network shares
+
+A device reaches folders on a NAS or another machine by itself, without
+mounting them: SMB (Windows, Samba, Synology, QNAP…, SMB 2 and 3), WebDAV
+(Nextcloud, a NAS's WebDAV server), SFTP (any SSH server), or a local folder
+(another disk, a share the system mounted). In the app: Settings → Network
+shares.
+
+```sh
+life shares add nas smb://nas.local/backup/life --user me
+# Password for me on nas:
+# Added share nas (smb): it answers, 2 entries in its folder.
+life shares add cloud https://cloud.example.org/remote.php/dav/files/me/Life --user me
+life shares add box sftp://box.local/home/me/life --user me
+# The SFTP server box.local:22 has the host key SHA256:3J0q….
+# Trust it? [y/N] y
+# Added share box (sftp): it answers, 0 entries in its folder.
+life shares
+# NAME   KIND    URL                                                    USER
+# box    sftp    sftp://box.local/home/me/life                          me
+# cloud  webdav  https://cloud.example.org/remote.php/dav/files/me/Life me
+# nas    smb     smb://nas.local/backup/life                            me
+```
+
+A share is saved only once it answers. The password goes to the OS keyring
+(service `life-suite-share`), never to a file; on Android to the Keystore.
+Compare an SFTP server's host key with the server's own
+(`ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` on it) before you trust
+it; a different key later is refused. The shares are this device's: they do
+not sync, and each device adds the ones it uses.
+
+| Command | Does |
+| --- | --- |
+| `life shares [list] [--json]` | The shares |
+| `life shares add <name> <url> [--user u] [--password-stdin] [--replace] [--trust-host-key SHA256:…]` | Add a share once it answers (`--replace` changes one; an empty password keeps the kept one). The URL is `smb://[domain;]host/share[/folder]`, `https://host/folder` (WebDAV; also `http://`, `davs://`), `sftp://host[:port]/folder` or a folder. Exit 5 for a bad name or URL |
+| `life shares test <name>` | Connect and count the entries in its folder |
+| `life shares ls <name>[:folder] [--json]` | List a folder of the share |
+| `life shares rm <name>` | Forget the share and its password; its files stay. Refused while the backups are copied to it |
+
+SFTP logs in with a password; keys from `~/.ssh` and the SSH agent are
+*later*. The apps browse the shares in **Files** (in the menu): see *Use*
+under the desktop app.
 
 ## Desktop app (`life-desktop`)
 
@@ -1797,6 +2049,23 @@ at one for its name, as used below):
   entry, with what it links to and what links to it), **Contacts** (search by name, e-mail or phone). Their forms change only
   the properties you touched; "Edit as text" opens every property as Life
   Markdown, as `life cal edit` does.
+- **Files**: a file manager over the network shares of Settings → Network
+  shares (see *Network shares* above). On the left a tree of every share's
+  folders (a folder's subfolders are read when you open it; the chevron opens
+  one without going there), then the folder's contents with a path to go back
+  up, folders first; a file opens on the right in the viewer an attachment
+  gets (pictures, PDFs, audio, video, text and code, CSV, XLSX, ODS and XLS
+  sheets, DOCX and ODT documents, HTML sanitised, SVG, STL models), a
+  Markdown file rendered as an item's text is; others with a line saying so. Over the file: *Open* in its default program
+  (the file is copied to this device first, again each time), *Pop out* into a
+  floating window as an attachment, *Save a copy* on this device, *Attach to an
+  item* (search and pick a memo, note, project, idea or article; the file is
+  copied into Life and referenced at the end of the item's text), *Rename* and
+  *Delete*. Over the list: *Upload* (a file dialog; or drop files from the file
+  manager on the list), *New folder* and *Refresh*; hovering a row shows Rename
+  and Delete for it, for a folder too. An upload never replaces a file: a
+  name the folder has gets a number, `photo (2).jpg`. Deleting asks first and
+  is for good: a share has no bin; deleting a folder deletes all it holds.
 - **The palette**, Ctrl+K (there is no search button): commands and search in one
   input. Commands whose name matches come first (up to five; letters in order
   are enough: "nn" finds New → Note, "cal w" Calendar: week), then the search
@@ -1834,8 +2103,11 @@ at one for its name, as used below):
   journal entry or contact, several collections fit and none is the default,
   the app asks which one; "Use it from now on" makes it the default. The task,
   event, journal and contact forms let you pick the collection.
-- **Settings**, one page per kind in a left column: Sync (pair or unpair, a full
-  sync, the sync state), Appearance (theme: system, light, dark; folded menu;
+- **Settings**, one page per kind in a left column: Sync (pair by scanning a QR
+  code or with a code, unpair, a full sync, the sync state), Devices (when
+  paired: whether this device is an admin; on an admin device the server's
+  devices, revoke one, make one an admin, and Pair a device, which shows a QR
+  code for the new device to scan; decisions 0070, 0071), Appearance (theme: system, light, dark; folded menu;
   keeping the quick list open; keeping quick viewers open; where Ctrl+K opens items),
   Collections, Logs (the app's log, newest first: sync runs that changed
   something or failed, errors; a level filter, Copy for a bug report, and Open
@@ -1928,10 +2200,13 @@ phone asks to confirm each install: keep it unlocked and tap Install.
 
 ### Pair and use
 
-1. On the server, `lifed pair` prints a pairing code.
-2. In the app, tap "Not paired: set up sync" (or Settings → Sync), enter the
-   server URL and the code. Leave the device name empty to use the phone's
-   name (for example "Redmi Note 14 Pro+ 5G").
+1. On a paired admin device, open Settings → Devices → Pair a device: it shows
+   a QR code. (Or on the server: `lifed pair --qr --url https://…`, or plain
+   `lifed pair` for a code to type.)
+2. In the app, tap "Not paired: set up sync" (or Settings → Sync), then Scan
+   the code and hold the phone over the QR code; allow the camera the first
+   time. Or enter the server URL and the code. Leave the device name empty to
+   use the phone's name (for example "Redmi Note 14 Pro+ 5G").
 
 The phone must reach the server by name over HTTPS. A name that only your home
 DNS knows may not resolve on the phone, which can prefer another DNS server;
@@ -1960,7 +2235,7 @@ The app uses a touch layout on Android (a tablet gets the same one):
 
 - **Tabs** at the bottom: Today, Items, Calendar, Tasks, Search and More. More
   opens a sheet with Journal, Contacts, the item types (each with a + to make a
-  new one), Conflicts, Settings, and the sync state with *Sync now*.
+  new one), Files, Conflicts, Settings, and the sync state with *Sync now*.
 - **One pane at a time**: a list, then the item, task or contact full screen,
   with a link back to the list at the top. Android's Back button goes back too.
 - **Items**: *Details* opens a sheet with the properties, the attachments,
@@ -1982,6 +2257,10 @@ The app uses a touch layout on Android (a tablet gets the same one):
   The field at the top adds a task with + (or the keyboard's send key).
 - **Contacts**: tap a phone number to open the dialer, an e-mail address to
   write a mail.
+- **Files**: the share's folder (no tree; a menu picks the share), then a file
+  full screen with its viewer, as on the desktop. Upload picks files with the phone's picker; attach, rename and
+  delete work as on the desktop. Opening a file in another app, popping out and
+  saving a copy are *later*.
 - **Conflicts**: a banner at the top of every screen while there are open
   conflicts or changes the server rejected; tap it to resolve them.
 

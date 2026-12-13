@@ -5,6 +5,71 @@ version covers the whole suite: `lifed`, `life`, the desktop app and the
 Android app. The section of a version is the text of its GitHub release
 (decision 0069); its pre-releases (`-rc.1`, …) use the same section.
 
+## v0.5.0 — Devices and backup
+
+No data is lost, and a device is easy to add. This release also holds
+v0.4.0 (editor, preview and views), which came out only as a pre-release,
+v0.4.0-rc.1: see its section in
+[CHANGELOG.md](https://github.com/alexandrelamberty/life/blob/master/CHANGELOG.md#v040--editor-preview-and-views).
+
+### Devices
+
+- Admin devices: a device paired with `lifed pair --admin`, or made one with
+  `lifed devices admin <id>`, lists the server's devices, revokes them and
+  pairs new ones (`life devices`, Settings → Devices) (decision 0070).
+- Pair with a QR code: `lifed pair --qr` or an admin device shows it, and
+  the app scans it with the camera in Settings → Sync; `life login` takes the
+  pairing link too (decision 0071).
+
+### Server backups
+
+- `lifed` backs itself up every day: the database, `lifed.toml` and the
+  attachment files, keeping the days you choose (`lifed backups`)
+  (decision 0072).
+- Restore a backup while `lifed` runs, from the server or from an admin
+  device; the devices go on syncing from it (decision 0073).
+- Settings → Server on an admin device: the server's backups, back up now,
+  download one, the daily time and days kept, restore (`life server backups`)
+  (decision 0073).
+
+### This device
+
+- Use a device without a server: Settings → Sync → Use this device only
+  (decision 0074).
+- Every device backs itself up: its database, `config.toml` and attachment
+  files, daily while the app runs, from the Android background job, or with
+  `life backups now --due` from a timer. Restore one with `life restore` or
+  Settings → Backup when the device is not paired (decision 0074).
+
+### Network shares and Files
+
+- Network shares: SMB, WebDAV, SFTP and local folders, reached by the device
+  itself (`life shares`, Settings → Network shares). Passwords stay in the
+  keyring, on Android in the Keystore; an SFTP server's key is trusted once
+  (decision 0075).
+- Backups copied to a share, and restored from it (`life restore
+  nas:<name>`), also on a new device (decision 0075).
+- **Files** in the menu: a file manager over the shares. A folder tree, each
+  file in the viewer attachments get (pictures, PDFs, audio, video, sheets,
+  documents, code; Markdown rendered as an item), open, pop out, save a
+  copy, attach to an item, upload or drop files, new folder, rename, delete
+  (decision 0076).
+
+### Fixed
+
+- Some QR codes were not read when held one way round (decision 0071).
+
+### Upgrading
+
+- Update `lifed` first, then the devices.
+- A device paired before this release is not an admin: make your main one
+  an admin with `sudo -u lifed lifed devices admin <id>` (`lifed devices`
+  lists the IDs).
+- Server backups are off until you give them a time:
+  `sudo -u lifed lifed backups schedule --at 03:30` (into
+  `/var/lib/lifed/backups`, or `--dir` a mounted NAS). Device backups are
+  set in Settings → Backup or with `life backups schedule`.
+
 ## v0.4.0 — Editor, preview and views
 
 The first release after v0.1.0-rc.1. It holds the work planned as v0.2.0

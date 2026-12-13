@@ -58,6 +58,9 @@ type Config struct {
 	// response, without credentials: for debugging a DAV client and
 	// recording test fixtures. Off by default; it stores calendar data.
 	DavTraceDir string `toml:"dav_trace_dir"`
+	// File is the configuration file that was read ("" = none); backups
+	// keep a copy of it (decision 0072).
+	File string `toml:"-"`
 }
 
 // TLS is always on (section 14). Mode "off" means a reverse proxy on the same
@@ -116,6 +119,7 @@ func Load(opts Options) (*Config, error) {
 		case err != nil:
 			return nil, fmt.Errorf("config: %w", err)
 		default:
+			c.File = opts.File
 			dec := toml.NewDecoder(bytes.NewReader(data)).DisallowUnknownFields()
 			if err := dec.Decode(&c); err != nil {
 				var missing *toml.StrictMissingError

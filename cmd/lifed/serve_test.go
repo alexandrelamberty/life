@@ -15,6 +15,7 @@ import (
 	"life/core/store"
 	"life/core/syncapi"
 	"life/server/config"
+	"life/server/live"
 )
 
 // Behind a reverse proxy every request comes from the proxy's address. With
@@ -51,7 +52,7 @@ func TestLimiterBehindProxy(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			cfg := config.Default()
 			cfg.TrustedProxies = tc.proxies
-			h := handler(&cfg, db, bs, log)
+			h := live.New(&cfg, db, bs, nil, log)
 			for i := range 10 {
 				if code := pair(h, "192.168.1.239"); code != http.StatusUnauthorized {
 					t.Fatalf("attempt %d: %d", i+1, code)

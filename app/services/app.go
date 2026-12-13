@@ -24,6 +24,7 @@ import (
 	"life/core/config"
 	"life/core/model"
 	"life/core/render"
+	"life/core/shares"
 	"life/internal/buildinfo"
 )
 
@@ -70,6 +71,9 @@ type Options struct {
 	DeviceName string
 	// LogStderr writes the log (app.log, decision 0067) to stderr as well.
 	LogStderr bool
+	// Secrets keeps network share passwords (decision 0075); nil = the OS
+	// keyring.
+	Secrets shares.Secrets
 }
 
 // App owns the client and every service.
@@ -99,6 +103,16 @@ type App struct {
 	Site *SiteService
 	// Logs shows the app's log (decision 0067).
 	Logs *LogService
+	// Devices: the server's devices and QR pairing (decisions 0070, 0071).
+	Devices *DeviceService
+	// Server: the server's backups, for an admin device (decision 0073).
+	Server *ServerService
+	// Backup: this device's own backups (decision 0074).
+	Backup *BackupService
+	// Shares: network shares (decision 0075).
+	Shares *ShareService
+	// Files: the Files screen, over the shares (decision 0076).
+	Files *FileService
 
 	log     *slog.Logger
 	logFile *logFile
@@ -146,6 +160,9 @@ func New(ctx context.Context, o Options) (*App, error) {
 		return nil, err
 	}
 	c.Flow.Editor = cfg.AppEditor
+	if o.Secrets != nil {
+		c.Secrets = o.Secrets
+	}
 	a := &App{c: c, opts: o, render: render.New(), emit: o.Emitter, auth: o.Auth}
 	a.logFile = &logFile{path: filepath.Join(cfg.Paths.StateDir, LogFileName), max: LogMaxBytes}
 	var w io.Writer = a.logFile
@@ -168,6 +185,11 @@ func New(ctx context.Context, o Options) (*App, error) {
 	a.Import = &ImportService{a: a}
 	a.Site = &SiteService{a: a}
 	a.Logs = &LogService{a: a}
+	a.Devices = &DeviceService{a: a}
+	a.Server = &ServerService{a: a}
+	a.Backup = &BackupService{a: a}
+	a.Shares = &ShareService{a: a}
+	a.Files = &FileService{a: a}
 	a.log.Info("opened", "program", o.Program, "version", Version())
 	return a, nil
 }
@@ -185,8 +207,8 @@ func (a *App) Services() []any {
 func (a *App) Client() *client.Client { return a.c }
 
 // Start begins the background work: watching the database for writes by
-// other processes, and syncing on start, after changes and periodically
-// (section 8, "When clients sync").
+// other processes, syncing on start, after changes and periodically
+// (section 8, "When clients sync"), and the daily backup (decision 0074).
 func (a *App) Start(ctx context.Context) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -201,7 +223,13 @@ func (a *App) Start(ctx context.Context) error {
 	a.watcher, a.cancel, a.done = w, cancel, make(chan struct{})
 	go func() {
 		defer close(a.done)
+		bdone := make(chan struct{})
+		go func() {
+			defer close(bdone)
+			a.Backup.run(ctx)
+		}()
 		a.Sync.run(ctx, w)
+		<-bdone
 	}()
 	return nil
 }
@@ -210,6 +238,7 @@ func (a *App) Start(ctx context.Context) error {
 func (a *App) Close() error {
 	a.Run.stopAll()
 	a.Site.StopServe()
+	a.Files.closeAll()
 	a.mu.Lock()
 	cancel, done, w := a.cancel, a.done, a.watcher
 	a.mu.Unlock()

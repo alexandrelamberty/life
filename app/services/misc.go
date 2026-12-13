@@ -11,6 +11,7 @@ import (
 
 	"life/core/client"
 	"life/core/config"
+	"life/core/pairing"
 	"life/core/search"
 	"life/core/store"
 )
@@ -100,6 +101,9 @@ type Settings struct {
 	DayTo   int `json:"day_to"`
 	// Platform: what works on this device (decision 0034).
 	Platform Platform `json:"platform"`
+	// LocalOnly: used without a server on purpose, "This device only"
+	// (decision 0074).
+	LocalOnly bool `json:"local_only"`
 	// Config: config.toml's keys, for the form that changes them (decision 0040).
 	Config ConfigView `json:"config"`
 }
@@ -152,6 +156,11 @@ func (s *SettingsService) Get() (*Settings, error) {
 		}
 		*p = v
 	}
+	localOnly, err := s.a.c.LocalOnly(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out.LocalOnly = localOnly
 	prefs, err := s.prefs()
 	if err != nil {
 		return nil, err
@@ -228,9 +237,17 @@ func (s *SettingsService) savePrefs(p Prefs) error {
 }
 
 // Pair pairs this device with a server (life login) using a code from
-// lifed pair, then syncs.
+// lifed pair, then syncs. serverURL may be a pairing link (the QR code's
+// text, decision 0071), which carries the code too.
 func (s *SettingsService) Pair(serverURL, code, name string) (*SyncResult, error) {
 	ctx := context.Background()
+	if pairing.IsLink(serverURL) {
+		l, err := pairing.Parse(serverURL)
+		if err != nil {
+			return nil, err
+		}
+		serverURL, code = l.Server, l.Code
+	}
 	u, err := client.ServerURL(serverURL)
 	if err != nil {
 		return nil, err
@@ -242,6 +259,16 @@ func (s *SettingsService) Pair(serverURL, code, name string) (*SyncResult, error
 		return nil, err
 	}
 	return s.a.Sync.SyncNow(false)
+}
+
+// SetLocalOnly says this device is used without a server ("This device
+// only", decision 0074), or not: the app then shows no "Not paired"
+// warnings. A paired device refuses; pairing clears it.
+func (s *SettingsService) SetLocalOnly(on bool) error {
+	if err := s.a.c.SetLocalOnly(context.Background(), on); err != nil {
+		return err
+	}
+	return nil
 }
 
 // Unpair forgets the server and the token (life logout). Local data and

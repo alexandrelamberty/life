@@ -2,7 +2,9 @@ package services
 
 import (
 	"fmt"
+	"strings"
 
+	"life/core/shares"
 	lsync "life/core/sync"
 )
 
@@ -48,4 +50,52 @@ func (t SecureTokens) Delete(serverURL string) error {
 		return fmt.Errorf("secure storage: %w", err)
 	}
 	return nil
+}
+
+// ShareKeyPrefix starts the key of a network share's password in
+// SecureStore: the prefix and the share's name (decision 0075). The Android
+// background job reads them by this prefix in Java too.
+const ShareKeyPrefix = "life-share:"
+
+// SecureShares keeps share passwords in a SecureStore. It implements
+// shares.Secrets.
+type SecureShares struct{ Store SecureStore }
+
+var _ shares.Secrets = SecureShares{}
+
+func (t SecureShares) Get(name string) (string, error) {
+	v, ok, err := t.Store.SecureGet(ShareKeyPrefix + name)
+	switch {
+	case err != nil:
+		return "", fmt.Errorf("secure storage: %w", err)
+	case !ok || v == "":
+		return "", shares.ErrPassword
+	}
+	return v, nil
+}
+
+func (t SecureShares) Set(name, password string) error {
+	if err := t.Store.SecureSet(ShareKeyPrefix+name, password); err != nil {
+		return fmt.Errorf("secure storage: %w", err)
+	}
+	return nil
+}
+
+func (t SecureShares) Delete(name string) error {
+	if err := t.Store.SecureDelete(ShareKeyPrefix + name); err != nil {
+		return fmt.Errorf("secure storage: %w", err)
+	}
+	return nil
+}
+
+// SharesFromStore picks the share passwords out of a platform's secure
+// key-value entries, for the background job.
+func SharesFromStore(entries map[string]string) shares.Memory {
+	out := shares.Memory{}
+	for k, v := range entries {
+		if name, ok := strings.CutPrefix(k, ShareKeyPrefix); ok && name != "" && v != "" {
+			out[name] = v
+		}
+	}
+	return out
 }

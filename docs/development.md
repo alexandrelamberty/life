@@ -68,6 +68,12 @@ core/            shared library for every client and the server (no HTTP, no UI)
                  (decision 0057); sanitised by render.SanitizeDocument
   blobs/         content-addressed file store for attachments (blobs/ab/cd/<sha256>), used
                  by clients and the server (decision 0032)
+  backups/       backup folders shared by lifed and the clients: make, list, prune,
+                 look up, stage and check a backup, copy attachment files back; remote.go
+                 copies them to and from a network share (decisions 0072, 0074, 0075)
+  shares/        network shares: one FS interface over SMB (cloudsoda/go-smb2), WebDAV
+                 (net/http), SFTP (pkg/sftp) and local folders; URL parsing, passwords
+                 in the OS keyring (decision 0075)
   exportfmt/     export archive, import, git commit of an export
   mdimport/      a folder of plain Markdown files as notes: frontmatter (lenient when not
                  YAML), categories from folders, attachments, links, git dates (decision 0041)
@@ -83,25 +89,33 @@ core/            shared library for every client and the server (no HTTP, no UI)
   collections/   default collections (precedence, the device's settings, ChooseError),
                  create/update/delete rules shared by the CLI and the app (decision 0033)
   client/        opens a client: config, database, services, sync session, login/logout,
-                 sync status, conflicts, database change watcher (decision 0029)
+                 sync status, conflicts, database change watcher (decision 0029), this
+                 device's backups and restore (backup.go, decision 0074), its network
+                 shares (shares.go, decision 0075)
   mcp/           MCP tools for `life mcp`: toolset registry, access levels and
                  annotations, error messages; one file per toolset (decisions 0044, 0049)
   internal/itemgen/  random valid items for property tests (rapid)
   arch_test.go   enforces the import rules below
 server/          lifed only
-  api/           /api/v1: health, pairing, pull, push, snapshot, blobs (attachment files)
+  api/           /api/v1: health, pairing, pull, push, snapshot, blobs (attachment files),
+                 the admin API: devices, pair codes, backups (decisions 0070, 0071, 0073)
   auth/          device tokens, DAV app passwords, pairing codes, auth-failure rate limiter
+  backup/        the server's own backups and the steps of a restore, on core/backups
+                 (decisions 0072, 0073)
   config/        lifed.toml and LIFED_* variables
   dav/           CalDAV/CardDAV handler: one file per method group, xml.go, props.go,
                  trace.go (decision 0021)
   importers/radicale/  `lifed import radicale` (decision 0023)
+  live/          the handler lifed serves: /api/v1 and /dav/ over a database a restore
+                 swaps while the server runs (decision 0073)
 cmd/life/        CLI: one file per command group, output.go, picker.go, render.go
 cmd/lifed/       server: serve, pair, devices, migrate, import, and maint.go: collections,
                  export, check, backup, restore (decision 0027)
 app/services/    the Go side of the desktop and Android apps: the services the frontend
                  calls, as plain Go without Wails; sync scheduler, phone lifecycle,
                  platform, running code blocks in run.go, config.toml from Settings
-                 in config.go (decisions 0029, 0034, 0039, 0040)
+                 in config.go, the Files screen over the shares and /sharefile/ in
+                 files.go (decisions 0029, 0034, 0039, 0040, 0076)
 app/wails/       Wails v3 program (own Go module), desktop and Android: main.go (events,
                  bound services), main_desktop.go (flags, windows, single instance),
                  main_android.go (storage, Keystore, zone, lifecycle; services once per
@@ -115,7 +129,7 @@ app/wails/       Wails v3 program (own Go module), desktop and Android: main.go 
                  floating the small windows), xid_linux.go (cgo: a GTK window's
                  X11 id, to mark it for the window manager),
                  xtray/ (XEmbed system tray protocol in pure Go, xgb; decision
-                 0046), assets.go; build/android
+                 0046), assets.go (/attachment/, /sharefile/); build/android
                  (Gradle project, app id org.lifesuite.android)
   frontend/      Svelte 5 + TypeScript (decision 0028): src/App.svelte (routes; the
                  desktop shell with the sidebar, or the phone shell with TabBar),
@@ -274,6 +288,12 @@ To inspect a database, use any SQLite shell, for example
 - Commands are tested in-process. `cmd/life` tests build an `env` with their own
   stdin, stdout, stderr and environment (a temporary `HOME` and XDG directories),
   see `newCLI` in `cmd/life/main_test.go`. `cmd/lifed` uses `run(...)`.
+- Network shares are tested in-process: WebDAV against `golang.org/x/net/webdav`,
+  SFTP against `pkg/sftp`'s server behind an in-process SSH server. SMB has no Go
+  server, so `TestSMB` in `core/shares` runs only when `LIFE_TEST_SMB_URL`
+  (`smb://me@127.0.0.1:14450/backup/life`, an empty folder) and
+  `LIFE_TEST_SMB_PASSWORD` are set, for example against a Samba container
+  (Debian with `samba`, a user added with `smbpasswd -a`, port 445 published).
 - No test needs a real editor. The test binary itself acts as the editor when
   `LIFE_FAKE_EDITOR=1` is set (see `TestMain` in `cmd/life` and `core/editflow`),
   so editor tests run on every platform. With `LIFE_RUN_MAIN=1` it acts as `life`,

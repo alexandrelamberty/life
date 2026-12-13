@@ -25,6 +25,7 @@ import (
 	"life/core/model"
 	"life/core/store"
 	lsync "life/core/sync"
+	"life/server/backup"
 	"life/server/config"
 )
 
@@ -449,15 +450,18 @@ func backupCmd(loadConfig func() (*config.Config, error)) *cobra.Command {
 func restoreCmd(loadConfig func() (*config.Config, error)) *cobra.Command {
 	var yes, force bool
 	cmd := &cobra.Command{
-		Use:   "restore <backup-file> --yes",
+		Use:   "restore <backup> --yes",
 		Short: "Replace the database with a backup and start a new epoch (the server must be stopped)",
-		Long: `Replace the database with a backup made by ` + "`lifed backup`" + ` (or a Litestream restore).
+		Long: `Replace the database with a backup: the name of a backup in the backup
+directory (lifed backups), a backup folder, or a database file made by
+` + "`lifed backup`" + ` or a Litestream restore. From a backup folder, the attachment
+files the server lacks are copied back too.
 
 The backup is copied next to the database, migrated and checked; the current
 database is kept as lifed.db.before-restore-<time>. The server gets a new
 epoch, so every client reloads the server state on its next sync and sends
-its unsynced changes again (spec section 14). Devices paired after the backup
-was made must pair again.`,
+its unsynced changes again (spec section 14). The devices stay as they are
+now: none has to pair again, and a revoked one stays revoked.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			cfg, err := loadConfig()
@@ -480,95 +484,57 @@ was made must pair again.`,
 	return cmd
 }
 
-func restore(ctx context.Context, w io.Writer, cfg *config.Config, backup string, force bool) error {
-	if err := os.MkdirAll(cfg.DataDir, 0o700); err != nil {
-		return err
-	}
-	dbPath := cfg.DBPath()
-	staged := dbPath + ".restoring"
-	removeDB(staged)
-	if err := copyFile(backup, staged); err != nil {
-		return err
-	}
-	db, err := store.Open(ctx, staged, store.RoleServer) // migrates an older backup
-	if err != nil {
-		removeDB(staged)
-		return fmt.Errorf("%s: %w", backup, err)
-	}
-	rs, err := db.Check(ctx)
-	if err == nil {
-		for _, r := range rs {
-			if !r.OK && !force {
-				err = fmt.Errorf("the backup fails the %s check (%s); nothing was changed; --force restores it anyway", r.Name, r.Detail)
-				break
-			}
+func restore(ctx context.Context, w io.Writer, cfg *config.Config, ref string, force bool) error {
+	// The running server's backup settings survive the restore, and a
+	// backup name is looked up in its backup directory.
+	var src backup.Source
+	kept := map[string]string{}
+	if _, err := os.Stat(cfg.DBPath()); err == nil {
+		db, err := store.Open(ctx, cfg.DBPath(), store.RoleServer)
+		if err != nil {
+			return err
+		}
+		src, err = backupManager(cfg, db).Source(ctx, ref)
+		if err == nil {
+			kept, err = backup.KeptSettings(ctx, db)
+		}
+		db.Close()
+		if err != nil {
+			return err
+		}
+	} else {
+		var err error
+		if src, err = (&backup.Manager{Cfg: cfg}).SourceFile(ref); err != nil {
+			return err
 		}
 	}
-	if err == nil {
-		// Checkpoint, so the staged database is one file again.
-		_, err = db.ExecContext(ctx, `PRAGMA wal_checkpoint(TRUNCATE)`)
-	}
-	db.Close()
+	staged, err := backup.Prepare(ctx, cfg, src, force)
 	if err != nil {
-		removeDB(staged)
-		return err
-	}
-
-	keep := ""
-	if _, err := os.Stat(dbPath); err == nil {
-		keep = dbPath + ".before-restore-" + time.Now().UTC().Format("20060102T150405Z")
-		for _, suffix := range []string{"", "-wal", "-shm"} {
-			if err := os.Rename(dbPath+suffix, keep+suffix); err != nil && !errors.Is(err, os.ErrNotExist) {
-				return err
-			}
+		if !force && strings.Contains(err.Error(), "fails the") {
+			return fmt.Errorf("%w; --force restores it anyway", err)
 		}
-	}
-	for _, suffix := range []string{"-wal", "-shm"} {
-		os.Remove(staged + suffix)
-	}
-	if err := os.Rename(staged, dbPath); err != nil {
 		return err
 	}
-	db, err = store.Open(ctx, dbPath, store.RoleServer)
+	keep, err := backup.SwapIn(cfg, staged, time.Now())
+	if err != nil {
+		return err
+	}
+	db, err := store.Open(ctx, cfg.DBPath(), store.RoleServer)
 	if err != nil {
 		return err
 	}
 	defer db.Close()
-	epoch, err := db.NewEpoch(ctx)
+	epoch, files, err := backup.Finish(ctx, db, kept, keep, src, blobs.New(cfg.BlobDir(), cfg.Limits.BlobBytes))
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(w, "Restored %s into %s, new epoch %s.\n", backup, dbPath, epoch)
+	fmt.Fprintf(w, "Restored %s into %s, new epoch %s.\n", ref, cfg.DBPath(), epoch)
+	if files > 0 {
+		fmt.Fprintf(w, "%d attachment files copied back from the backup.\n", files)
+	}
 	if keep != "" {
 		fmt.Fprintf(w, "The previous database is kept as %s.\n", keep)
 	}
 	fmt.Fprintln(w, "Clients reload the server state on their next sync and send their unsynced changes again.")
 	return nil
-}
-
-func removeDB(path string) {
-	for _, suffix := range []string{"", "-wal", "-shm"} {
-		os.Remove(path + suffix)
-	}
-}
-
-func copyFile(src, dst string) error {
-	in, err := os.Open(src)
-	if err != nil {
-		return err
-	}
-	defer in.Close()
-	out, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
-	if err != nil {
-		return err
-	}
-	if _, err := io.Copy(out, in); err != nil {
-		out.Close()
-		return err
-	}
-	if err := out.Sync(); err != nil {
-		out.Close()
-		return err
-	}
-	return out.Close()
 }

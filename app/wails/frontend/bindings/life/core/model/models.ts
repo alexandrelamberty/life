@@ -16,3 +16,8 @@ export enum ItemType {
     TypeIdea = "idea",
     TypeArticle = "article",
 };
+
+/**
+ * Timestamp is a time.Time that serialises to TimeLayout in JSON, text and SQL.
+ */
+export type Timestamp = any;

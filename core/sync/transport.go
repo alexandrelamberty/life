@@ -43,6 +43,7 @@ var (
 	ErrProtocol     = errors.New("the server does not speak this client's protocol version; upgrade life or lifed")
 	ErrRateLimited  = errors.New("too many failed attempts; try again in a minute")
 	ErrNoBlob       = errors.New("the server does not have this attachment's file (yet)")
+	ErrNotAdmin     = errors.New("this device is not an admin of the server; on the server: lifed devices admin <device-id>")
 )
 
 // HTTPError is any other non-2xx answer.
@@ -122,6 +123,10 @@ func (h *HTTP) request(ctx context.Context, method, path string, in any, auth bo
 		return nil, ErrProtocol
 	case http.StatusTooManyRequests:
 		return nil, ErrRateLimited
+	case http.StatusForbidden:
+		if strings.HasPrefix(path, "/api/v1/admin/") {
+			return nil, ErrNotAdmin
+		}
 	}
 	if e.Error == "" {
 		e.Error = resp.Status

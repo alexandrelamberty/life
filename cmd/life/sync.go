@@ -12,6 +12,7 @@ import (
 
 	"life/core/client"
 	"life/core/model"
+	"life/core/pairing"
 	lsync "life/core/sync"
 )
 
@@ -75,7 +76,7 @@ func (e *env) loginCommand() *cobra.Command {
 	var code, name string
 	var printToken bool
 	cmd := &cobra.Command{
-		Use:   "login [<server-url>]",
+		Use:   "login [<server-url> | <pairing-link>]",
 		Short: "Pair this device with a lifed server",
 		Long: `Pair this device with a lifed server and sync.
 
@@ -84,10 +85,13 @@ On the server, run "lifed pair" to get a one-time code, then enter it here
 config file. Without a keyring (a headless machine), use --print-token and set
 LIFE_TOKEN to the printed token instead.
 
-The URL defaults to server_url from config.toml. It must use https.`,
+The URL defaults to server_url from config.toml. It must use https.
+
+A pairing link (life://pair?server=…&code=…, the text of the QR code that
+lifed pair --qr or an admin device shows) gives both the URL and the code.`,
 		Args: func(cmd *cobra.Command, args []string) error {
 			if len(args) > 1 {
-				return usagef("usage: life login [<server-url>]")
+				return usagef("usage: life login [<server-url> | <pairing-link>]")
 			}
 			return nil
 		},
@@ -100,6 +104,16 @@ The URL defaults to server_url from config.toml. It must use https.`,
 			raw := a.cfg.Config.ServerURL
 			if len(args) == 1 {
 				raw = args[0]
+			}
+			if pairing.IsLink(raw) {
+				l, err := pairing.Parse(raw)
+				if err != nil {
+					return usagef("%v", err)
+				}
+				if code != "" && !strings.EqualFold(code, l.Code) {
+					return usagef("--code differs from the code in the pairing link")
+				}
+				raw, code = l.Server, l.Code
 			}
 			if raw == "" {
 				return usagef("no server URL: give one (life login https://…) or set server_url in %s", a.cfg.File)
@@ -135,7 +149,11 @@ The URL defaults to server_url from config.toml. It must use https.`,
 				fmt.Fprintln(e.stdout, resp.Token)
 			}
 			name = a.c.Flow.Device
-			fmt.Fprintf(e.stderr, "Paired with %s as %q (device %s).\n", serverURL, name, resp.DeviceID)
+			admin := ""
+			if resp.Admin {
+				admin = ", an admin"
+			}
+			fmt.Fprintf(e.stderr, "Paired with %s as %q (device %s%s).\n", serverURL, name, resp.DeviceID, admin)
 			if e.noSync {
 				return nil
 			}

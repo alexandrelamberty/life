@@ -9,7 +9,13 @@ import * as client$0 from "../../core/client/models.js";
 import * as davdoc$0 from "../../core/davdoc/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as model$0 from "../../core/model/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as site$0 from "../../core/site/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as syncapi$0 from "../../core/syncapi/models.js";
 
 /**
  * About is Settings → About: what was built, where it runs and what this
@@ -106,6 +112,23 @@ export interface Attachment {
      * Markdown that shows it in a body
      */
     "reference": string;
+}
+
+/**
+ * BackupState is the page: the settings, the backups (newest first),
+ * whether this device may restore (not paired) and whether it is used
+ * without a server.
+ */
+export interface BackupState {
+    "settings": client$0.BackupSettings;
+    "backups": client$0.BackupInfo[] | null;
+    "can_restore": boolean;
+    "local_only": boolean;
+
+    /**
+     * Shares: the shares a backup can be copied to (decision 0075).
+     */
+    "shares": string[] | null;
 }
 
 /**
@@ -418,6 +441,52 @@ export interface Field {
 }
 
 /**
+ * FileEntry is a file or folder of a share.
+ */
+export interface FileEntry {
+    "name": string;
+
+    /**
+     * from the share's root
+     */
+    "path": string;
+    "dir": boolean;
+    "size": number;
+
+    /**
+     * RFC 3339 in the user's zone; "" when the share does not say
+     */
+    "modified": string;
+
+    /**
+     * from the extension; "" for a folder
+     */
+    "mime": string;
+
+    /**
+     * Viewer: the kind of viewer the app shows the file with, as an
+     * attachment's (image, pdf, audio, video, text, sheet, doc, render,
+     * model), or "file" when it has none. Markdown is "render": shown as an
+     * item's text is.
+     */
+    "viewer": string;
+
+    /**
+     * /sharefile/<share>/<path>
+     */
+    "url": string;
+}
+
+/**
+ * FileListing is a folder of a share: folders first, then files, by name.
+ */
+export interface FileListing {
+    "share": string;
+    "path": string;
+    "entries": FileEntry[] | null;
+}
+
+/**
  * FileView is one attachment shown on its own, in the window an attachment
  * pops out into (decision 0063).
  */
@@ -453,6 +522,16 @@ export interface Holding {
      */
     "takes": boolean;
     "count": number;
+}
+
+/**
+ * HostKey is an SFTP server's key to trust: save the share again with
+ * Share.HostKey = Key once the user has compared Fingerprint.
+ */
+export interface HostKey {
+    "key": string;
+    "fingerprint": string;
+    "changed": boolean;
 }
 
 /**
@@ -704,6 +783,25 @@ export interface Occurrence {
 }
 
 /**
+ * PairCode is a one-time code with its link and QR code, to show once.
+ */
+export interface PairCode {
+    "code": string;
+
+    /**
+     * life://pair?server=…&code=…
+     */
+    "link": string;
+
+    /**
+     * the QR code of Link
+     */
+    "svg": string;
+    "expires": model$0.Timestamp;
+    "admin": boolean;
+}
+
+/**
  * Platform is what the app can do on this device. Settings returns it, so
  * the frontend shows only what works here (decision 0034).
  */
@@ -836,6 +934,16 @@ export interface RunOutput {
 }
 
 /**
+ * SaveResult is what saving a share did: Entries in its folder, or a host
+ * key to trust first (nothing saved).
+ */
+export interface SaveResult {
+    "saved": boolean;
+    "entries": number;
+    "host_key"?: HostKey | null;
+}
+
+/**
  * SearchResult is one hit.
  */
 export interface SearchResult {
@@ -849,6 +957,18 @@ export interface SearchResult {
     "snippet"?: string;
     "tags": string[] | null;
     "updated": string;
+}
+
+/**
+ * ServerBackups is the server's backups, their settings and the last
+ * restore. Swapping: the server is swapping a restored database in and
+ * answers nothing else for a moment; ask again.
+ */
+export interface ServerBackups {
+    "settings": syncapi$0.BackupSettings;
+    "backups": syncapi$0.BackupInfo[] | null;
+    "restore": syncapi$0.RestoreStatus | null;
+    "swapping": boolean;
 }
 
 /**
@@ -894,9 +1014,56 @@ export interface Settings {
     "platform": Platform;
 
     /**
+     * LocalOnly: used without a server on purpose, "This device only"
+     * (decision 0074).
+     */
+    "local_only": boolean;
+
+    /**
      * Config: config.toml's keys, for the form that changes them (decision 0040).
      */
     "config": ConfigView;
+}
+
+/**
+ * ShareBackups is the copy on the share the backups go to.
+ */
+export interface ShareBackups {
+    "share": string;
+    "backups": client$0.BackupInfo[] | null;
+}
+
+/**
+ * ShareView is a share as the page shows it.
+ */
+export interface ShareView {
+    "name": string;
+
+    /**
+     * URL: smb://[domain;]host[:port]/share[/folder], https://host/folder
+     * (WebDAV; http:// too), sftp://host[:port]/folder, or a local folder
+     * (/mnt/nas, file:///mnt/nas).
+     */
+    "url": string;
+    "user"?: string;
+
+    /**
+     * HostKey is the SFTP server's public key (authorized_keys format),
+     * trusted when the share was added; another key is refused.
+     */
+    "host_key"?: string;
+    "kind": string;
+    "needs_password": boolean;
+
+    /**
+     * HostKeyFingerprint: the trusted SFTP host key's fingerprint.
+     */
+    "host_key_fingerprint"?: string;
+
+    /**
+     * Backups: the backups are copied to this share.
+     */
+    "backups": boolean;
 }
 
 /**

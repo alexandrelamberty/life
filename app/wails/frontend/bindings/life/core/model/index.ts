@@ -4,3 +4,7 @@
 export {
     ItemType
 } from "./models.js";
+
+export type {
+    Timestamp
+} from "./models.js";

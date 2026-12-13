@@ -5,7 +5,9 @@
   import BookOpen from '@lucide/svelte/icons/book-open'
   import Cloud from '@lucide/svelte/icons/cloud'
   import CloudOff from '@lucide/svelte/icons/cloud-off'
+  import HardDrive from '@lucide/svelte/icons/hard-drive'
   import Contact from '@lucide/svelte/icons/contact'
+  import FolderOpen from '@lucide/svelte/icons/folder-open'
   import FileText from '@lucide/svelte/icons/file-text'
   import FolderKanban from '@lucide/svelte/icons/folder-kanban'
   import GitCompareArrows from '@lucide/svelte/icons/git-compare-arrows'
@@ -50,6 +52,7 @@
   <div class="grid">
     <a href={href('journal')}><BookOpen size={20} />Journal</a>
     <a href={href('contacts')}><Contact size={20} />Contacts</a>
+    <a href={href('files')}><FolderOpen size={20} />Files</a>
     <a href={href('conflicts')}>
       <GitCompareArrows size={20} />Conflicts
       {#if conflicts}<span class="badge">{conflicts}</span>{/if}
@@ -71,6 +74,8 @@
     <h3>Sync</h3>
     {#if s.state === 'not-paired'}
       <a class="sync" href={href('settings', 'sync')}><CloudOff size={18} />Not paired: set up sync</a>
+    {:else if s.state === 'local'}
+      <a class="sync" href={href('settings', 'backup')}><HardDrive size={18} />This device only</a>
     {:else}
       <div class="sync" class:error={s.state === 'error'}>
         <span class="icon" class:spin={s.state === 'syncing'}>

@@ -122,6 +122,22 @@ rename keeps it); it does not sync to other devices. With nothing chosen, or
 when every chosen list was deleted or no longer takes tasks, the board shows
 every task list, by name. The phone shows the same lists' tasks as one list.
 
+### This device's backups
+
+`life backups schedule` and Settings → Backup keep their settings in the
+database (`settings` table; decisions 0074, 0075), not in `config.toml`, so the CLI
+and the app share them; they do not sync, and a restore keeps this device's own.
+
+| Key | Content | Default |
+| --- | --- | --- |
+| `backup.dir` | The backup folder, absolute, not inside `blobs/` | absent: `backups/` next to the database |
+| `backup.at` | The daily time, `HH:MM` in the device's time zone | absent: no daily backup |
+| `backup.keep_days` | Days a backup is kept (the newest always is) | 14 |
+| `backup.share`, `backup.share_path` | The network share each backup is copied to, and the folder in it | absent: no copy |
+| `backup.last`, `backup.last_try`, `backup.last_error` | The last backup made, the last daily attempt, why it (or its copy) failed | written by `life` and the app |
+| `share.<name>` | A network share (`life shares`, Settings → Network shares): its URL, user and trusted SFTP host key, as JSON. The password is not here: it is in the OS keyring (service `life-suite-share`, account the share's name), on Android in the Keystore (`wails_secure`, key `life-share:<name>`) | absent |
+| `sync.local_only` | `1`: used without a server on purpose (Settings → Sync → Use this device only); pairing clears it | absent |
+
 `life` ignores unknown keys with a warning, so an older version can read a config
 written for a newer one. Secrets such as the device token never go in this file:
 they live in the OS keyring (service `life-suite`, account = the server URL), or in
@@ -136,6 +152,10 @@ Keystore (encrypted app preferences `wails_secure`, key `life-token:<server URL>
 | `~/.config/life/templates/<type>.md` | Your template for `life <type> new` (`memo`, `note`, `project`, `idea`, `article`). Optional |
 | `~/.local/share/life/life.db` | The local database (plus `-wal` and `-shm` files while in use). It also holds the sync state (server, device, cursor, outbox, merge bases, recorded conflicts) and this device's default collections |
 | `~/.local/share/life/life.db.lock` | Lock file next to the database: only one process syncs it at a time. Safe to delete when no `life` runs |
+| `~/.local/share/life/backups/` | This device's backups (`life backups`, Settings → Backup; decision 0074), unless `life backups schedule --dir` names another folder: one folder per backup (`life.db`, `config.toml`, `blobs.txt`, `manifest.json`) and the attachment files they share in `blobs/` |
+| `~/.local/share/life/life.db.backup.lock` | Lock file: one process backs up or restores at a time. Safe to delete when no `life` runs |
+| `~/.local/share/life/life.db.before-restore-<time>` | The database a restore replaced (`life restore` it to undo). Delete it when you no longer need it |
+| `~/.local/share/life/life.db.restoring` | The backup being restored, while `life restore` runs; removed after |
 | `~/.local/share/life/blobs/` | Attachment files, named by SHA-256 (`blobs/ab/cd/<sha256>`). Always in the folder of the database, so `--db` and `LIFE_DB` move it too. Files are never removed from it automatically |
 | `~/.local/state/life/desktop.json` | The desktop app's own preferences (theme, `site_dir`: the folder of Settings → Website, `keep_quick_list`: Settings → Appearance → Keep the quick list open after opening an item, `palette_open`: `viewer` when Ctrl+K opens items in the quick viewer, absent for this window, `keep_viewers`: the quick viewers' pin, each item in a viewer of its own). Written by the app |
 | `~/.local/state/life/app.log`, `app.log.1` | The app's log (decision 0067): what the desktop or Android app reports about itself, sync runs that changed something or failed, and errors, one line each, shown in Settings → Logs. Past 256 KiB it becomes `app.log.1` and a new one starts. Written by the app; the CLI writes nothing to it. Safe to delete |
@@ -361,11 +381,13 @@ gets `413`), `dav_trace_dir`, `trusted_proxies` and `log_level`. Not used yet: `
 | Path | Content |
 | --- | --- |
 | `<data_dir>/lifed.db` | The server database (plus `-wal` and `-shm`): items, notebooks, calendars, address books and their objects, the change log, devices and DAV app passwords (hashes only), pairing codes (hashes, 10 minutes) |
-| `<data_dir>/lifed.lock` | Locked by `lifed serve` while it runs (an OS file lock, released when the process exits); `lifed restore` refuses to run while it is held |
-| `<data_dir>/lifed.db.restoring` | The backup being checked during `lifed restore`; removed when it ends |
-| `<data_dir>/lifed.db.before-restore-<YYYYMMDDTHHMMSSZ>` | The database `lifed restore` replaced (plus `-wal`, `-shm`) |
+| `<data_dir>/lifed.lock` | Locked by `lifed serve` while it runs (an OS file lock, released when the process exits); `lifed restore` refuses to run while it is held (restore from an admin device instead) |
+| `<data_dir>/lifed.db.restoring` | The backup being checked during a restore; removed when it ends |
+| `<data_dir>/lifed.db.before-restore-<YYYYMMDDTHHMMSSZ>` | The database a restore replaced (plus `-wal`, `-shm`) |
 | `<data_dir>/import-rejects/<YYYYMMDDTHHMMSS>/<collection>/` | Files `lifed import radicale` rejected, each with a `<file>.reason.txt` |
 | `<dav_trace_dir>/` | One file per DAV request when `dav_trace_dir` is set |
+| `<backup dir>/<YYYYMMDDTHHMMSSZ>/` | A backup (decision 0072): `lifed.db`, `lifed.toml`, `blobs.txt`, `manifest.json`; `<name>.partial` while it is written. The backup dir is `<data_dir>/backups` unless `lifed backups schedule --dir` moved it; the setting is kept in the database, not in `lifed.toml` |
+| `<backup dir>/blobs/` | The attachment files of the backups, in the same layout as `blobs/`, each copied once |
 | `<data_dir>/blobs/` | Attachment files, named by SHA-256 (`blobs/ab/cd/<sha256>`; uploads in progress in `blobs/tmp/`). Files no attachment row names are deleted after 24 hours, daily. Back it up with the database |
 
 ### Nightly backup (`deploy/lifed-backup.sh`)

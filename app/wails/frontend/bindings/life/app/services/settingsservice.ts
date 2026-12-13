@@ -30,7 +30,8 @@ export function Get(): $CancellablePromise<$models.Settings | null> {
 
 /**
  * Pair pairs this device with a server (life login) using a code from
- * lifed pair, then syncs.
+ * lifed pair, then syncs. serverURL may be a pairing link (the QR code's
+ * text, decision 0071), which carries the code too.
  */
 export function Pair(serverURL: string, code: string, name: string): $CancellablePromise<$models.SyncResult | null> {
     return $Call.ByID(442891444, serverURL, code, name);
@@ -50,6 +51,15 @@ export function Prefs(): $CancellablePromise<$models.Prefs> {
  */
 export function SetConfig(changes: $models.ConfigChange[] | null): $CancellablePromise<$models.Settings | null> {
     return $Call.ByID(1731970254, changes);
+}
+
+/**
+ * SetLocalOnly says this device is used without a server ("This device
+ * only", decision 0074), or not: the app then shows no "Not paired"
+ * warnings. A paired device refuses; pairing clears it.
+ */
+export function SetLocalOnly(on: boolean): $CancellablePromise<void> {
+    return $Call.ByID(4148663445, on);
 }
 
 /**

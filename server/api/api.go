@@ -35,6 +35,8 @@ type Options struct {
 	// Limiter counts failed authentications per IP; share it with /dav so
 	// both count together. nil = a new one (10 per minute).
 	Limiter *auth.Limiter
+	// Backups serves /api/v1/admin/backups; nil = 404 there.
+	Backups BackupAdmin
 }
 
 // Server is the /api/v1 handler.
@@ -73,6 +75,12 @@ func New(db *store.DB, opts Options) *Server {
 	s.mux.Handle("GET "+syncapi.PathSnapshot, s.protocol(s.authed(s.snapshot)))
 	s.mux.Handle("PUT "+syncapi.PathBlobs+"{sum}", s.protocol(s.authed(s.putBlob)))
 	s.mux.Handle("GET "+syncapi.PathBlobs+"{sum}", s.protocol(s.authed(s.getBlob)))
+	s.mux.Handle("GET "+syncapi.PathSelf, s.protocol(s.authed(s.self)))
+	s.mux.Handle("GET "+syncapi.PathAdminDevices, s.protocol(s.admin(s.listDevices)))
+	s.mux.Handle("POST "+syncapi.PathAdminDevices+"/{id}/revoke", s.protocol(s.admin(s.revokeDevice)))
+	s.mux.Handle("PUT "+syncapi.PathAdminDevices+"/{id}/admin", s.protocol(s.admin(s.setDeviceAdmin)))
+	s.mux.Handle("POST "+syncapi.PathPairCodes, s.protocol(s.admin(s.pairCode)))
+	s.backupsRoutes()
 	return s
 }
 
@@ -224,12 +232,15 @@ func (s *Server) pair(w http.ResponseWriter, r *http.Request) {
 	token, hash := auth.NewToken()
 	var dev *store.Device
 	err = s.db.ServerUpdate(r.Context(), func(tx *store.Tx) error {
-		ok, err := tx.UsePairingCode(auth.HashPairingCode(req.Code))
+		ok, admin, err := tx.UsePairing(auth.HashPairingCode(req.Code))
 		if err != nil || !ok {
 			return err
 		}
-		dev, err = tx.CreateDevice(req.Name, hash, "app")
-		return err
+		if dev, err = tx.CreateDevice(req.Name, hash, "app"); err != nil || !admin {
+			return err
+		}
+		dev.Admin = true
+		return tx.SetAdmin(dev.ID)
 	})
 	if err != nil {
 		s.internal(w, r, err)
@@ -245,8 +256,8 @@ func (s *Server) pair(w http.ResponseWriter, r *http.Request) {
 		s.internal(w, r, err)
 		return
 	}
-	s.log.Info("device paired", "device", dev.ID, "name", dev.Name)
-	writeJSON(w, r, http.StatusOK, syncapi.PairResponse{DeviceID: dev.ID, Token: token, Epoch: epoch})
+	s.log.Info("device paired", "device", dev.ID, "name", dev.Name, "admin", dev.Admin)
+	writeJSON(w, r, http.StatusOK, syncapi.PairResponse{DeviceID: dev.ID, Token: token, Epoch: epoch, Admin: dev.Admin})
 }
 
 func (s *Server) pull(w http.ResponseWriter, r *http.Request) {

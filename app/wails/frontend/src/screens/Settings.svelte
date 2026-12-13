@@ -1,11 +1,16 @@
 <script lang="ts">
   // Settings, one kind per page, chosen in the left column (#/settings/<section>).
   import Cloud from '@lucide/svelte/icons/cloud'
+  import DatabaseBackup from '@lucide/svelte/icons/database-backup'
+  import Network from '@lucide/svelte/icons/network'
   import FileCog from '@lucide/svelte/icons/file-cog'
   import FileInput from '@lucide/svelte/icons/file-input'
   import Info from '@lucide/svelte/icons/info'
   import Library from '@lucide/svelte/icons/library'
+  import MonitorSmartphone from '@lucide/svelte/icons/monitor-smartphone'
+  import ScanQrCode from '@lucide/svelte/icons/scan-qr-code'
   import ScrollText from '@lucide/svelte/icons/scroll-text'
+  import Server from '@lucide/svelte/icons/server'
   import Palette from '@lucide/svelte/icons/palette'
   import Globe from '@lucide/svelte/icons/globe'
   import SquareCheck from '@lucide/svelte/icons/square-check'
@@ -16,6 +21,11 @@
   import WebsitePage from '../components/WebsitePage.svelte'
   import TasksSettings from '../components/TasksSettings.svelte'
   import LogsPage from '../components/LogsPage.svelte'
+  import DevicesPage from '../components/DevicesPage.svelte'
+  import ServerPage from '../components/ServerPage.svelte'
+  import BackupPage from '../components/BackupPage.svelte'
+  import SharesPage from '../components/SharesPage.svelte'
+  import QrScanner from '../components/QrScanner.svelte'
   import { SettingsService, SyncService, message } from '../lib/api'
   import { href } from '../lib/route'
   import { app, attempt, confirmDialog } from '../lib/state.svelte'
@@ -29,6 +39,10 @@
   let sections = $derived(
     [
       { id: 'sync', label: 'Sync', icon: Cloud },
+      { id: 'devices', label: 'Devices', icon: MonitorSmartphone, show: !!app.settings?.server },
+      { id: 'server', label: 'Server', icon: Server, show: !!app.settings?.server },
+      { id: 'backup', label: 'Backup', icon: DatabaseBackup },
+      { id: 'shares', label: 'Network shares', icon: Network },
       { id: 'appearance', label: 'Appearance', icon: Palette },
       { id: 'collections', label: 'Collections', icon: Library },
       { id: 'tasks', label: 'Tasks', icon: SquareCheck },
@@ -47,6 +61,9 @@
   let name = $state('')
   let busy = $state(false)
   let error = $state('')
+  let scanning = $state(false)
+  // A pairing link (life://pair?…, from a QR code) in the URL field carries the code.
+  let isLink = $derived(/^\s*life:\/\/pair/i.test(server))
 
   let s = $derived(app.settings)
 
@@ -58,8 +75,8 @@
     app.settings = await SettingsService.Get()
   }
 
-  async function pair(e: SubmitEvent) {
-    e.preventDefault()
+  async function pair(e?: SubmitEvent) {
+    e?.preventDefault()
     busy = true
     error = ''
     try {
@@ -75,6 +92,13 @@
     }
   }
 
+  function scanned(link: string) {
+    scanning = false
+    server = link
+    code = ''
+    pair()
+  }
+
   async function unpair() {
     const ok = await confirmDialog({
       title: 'Unpair this device?',
@@ -88,6 +112,13 @@
       app.notify(n ? `Unpaired; ${n} change(s) still waiting` : 'Unpaired')
       await reload()
     }
+  }
+
+  // "This device only" (decision 0074): used without a server on purpose.
+  async function localOnly(on: boolean) {
+    await attempt(SettingsService.SetLocalOnly(on))
+    await reload()
+    app.status = (await SyncService.Status()) ?? app.status
   }
 
   async function theme(t: string) {
@@ -159,18 +190,43 @@
             <button onclick={fullSync} title="Replace the incremental pull with a full snapshot (life sync --full)">Full sync</button>
             <button class="danger" onclick={unpair}>Unpair</button>
           </div>
+        {:else if s.local_only}
+          <p>
+            This device is used without a server: its data stays here. Back it up in
+            <a href={href('settings', 'backup')}>Backup</a>.
+          </p>
+          <div><button onclick={() => localOnly(false)}>Pair with a server…</button></div>
         {:else}
-          <p class="muted">Run <code>lifed pair</code> on the server, then enter the code here.</p>
+          <p class="muted">
+            Scan the pairing code that a paired admin device shows (Settings → Devices), or run <code>lifed pair</code> on
+            the server and enter its code here. A pairing link pasted as the server URL carries the code too.
+          </p>
+          <div><button class="primary" onclick={() => (scanning = true)} disabled={busy}><ScanQrCode size={16} /> Scan the code</button></div>
           <form class="form" onsubmit={pair}>
             <label>Server URL <input bind:value={server} placeholder="https://life.example.org" required /></label>
             <div class="row">
-              <label>Pairing code <input bind:value={code} required autocomplete="off" /></label>
+              <label hidden={isLink}>Pairing code <input bind:value={code} required={!isLink} autocomplete="off" /></label>
               <label>Device name <input bind:value={name} placeholder="this computer's name" /></label>
             </div>
             {#if error}<p class="error">{error}</p>{/if}
             <div><button class="primary" type="submit" disabled={busy}>{busy ? 'Pairing…' : 'Pair'}</button></div>
           </form>
+          {#if scanning}<QrScanner onfound={scanned} onclose={() => (scanning = false)} />{/if}
+          <h3>No server</h3>
+          <p class="muted">
+            Use this device alone: its data stays here, nothing syncs and the app stops asking to pair. Back it up in
+            <a href={href('settings', 'backup')}>Backup</a>. You can pair later.
+          </p>
+          <div><button onclick={() => localOnly(true)}>Use this device only</button></div>
         {/if}
+      {:else if current === 'devices'}
+        <DevicesPage />
+      {:else if current === 'server'}
+        <ServerPage />
+      {:else if current === 'backup'}
+        <BackupPage />
+      {:else if current === 'shares'}
+        <SharesPage />
       {:else if current === 'appearance'}
         <h2>Appearance</h2>
         <div class="row">
@@ -273,6 +329,9 @@
   h2 {
     margin-top: 0;
   }
+  h3 {
+    margin: 1.75rem 0 0.25rem;
+  }
   dl {
     display: grid;
     grid-template-columns: max-content 1fr;
@@ -299,6 +358,9 @@
   }
   label[hidden] {
     display: none;
+  }
+  button :global(svg) {
+    vertical-align: -3px;
   }
 
   /* The phone: the sections as a row of tabs above the page. */
