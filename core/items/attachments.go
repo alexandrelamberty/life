@@ -150,7 +150,7 @@ func (s *Service) RemoveAttachment(ctx context.Context, id string) error {
 func Reference(a *model.Attachment) string {
 	label := escapeLabel(a.Filename)
 	link := "(" + render.AttachmentScheme + a.ID + ")"
-	if strings.HasPrefix(a.MIME, "image/") {
+	if strings.HasPrefix(a.MIME, "image/") && render.KindOfFile(a.MIME, a.Filename) == "image" { // SVG renders (decision 0058)
 		return "![" + label + "]" + link
 	}
 	if render.KindOfFile(a.MIME, a.Filename) != render.KindFile {
@@ -182,6 +182,7 @@ var mimeByExt = map[string]string{
 	".svg": "image/svg+xml", ".heic": "image/heic", ".avif": "image/avif", ".bmp": "image/bmp",
 	".pdf": "application/pdf", ".txt": "text/plain; charset=utf-8", ".md": "text/markdown; charset=utf-8",
 	".csv": "text/csv; charset=utf-8", ".json": "application/json", ".zip": "application/zip",
+	".html": "text/html; charset=utf-8", ".htm": "text/html; charset=utf-8",
 	".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".ogg": "audio/ogg", ".mp4": "video/mp4", ".webm": "video/webm",
 	".oga": "audio/ogg", ".opus": "audio/ogg", ".wav": "audio/wav", ".flac": "audio/flac", ".aac": "audio/aac",
 	".ogv": "video/ogg", ".m4v": "video/mp4", ".mov": "video/quicktime", ".stl": "model/stl",

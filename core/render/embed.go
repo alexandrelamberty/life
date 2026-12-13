@@ -32,7 +32,7 @@ import (
 
 // Kinds are the viewers a shortcode can name. "attachment" picks one from
 // the file's media type (KindOf).
-var Kinds = []string{"image", "audio", "video", "pdf", "sheet", "text", "model", "doc"}
+var Kinds = []string{"image", "audio", "video", "pdf", "sheet", "text", "model", "doc", "render"}
 
 // aliases are other names for a kind: {{< stl … >}} is {{< model … >}}.
 var aliases = map[string]string{"stl": "model"}
@@ -49,7 +49,7 @@ func KindOf(mediaType string) string {
 	}
 	switch {
 	case mt == "image/svg+xml":
-		return KindFile // can hold script: never shown by the app
+		return "render" // as an <img> from a data: URL, never inline (decision 0058)
 	case strings.HasPrefix(mt, "image/"):
 		return "image"
 	case strings.HasPrefix(mt, "audio/"):
@@ -65,7 +65,7 @@ func KindOf(mediaType string) string {
 		mt == "application/vnd.oasis.opendocument.text":
 		return "doc" // decision 0057
 	case mt == "text/html":
-		return KindFile
+		return "render" // sanitised (decision 0058)
 	case strings.HasPrefix(mt, "text/"), mt == "application/json", mt == "application/xml", mt == "application/yaml",
 		mt == "application/toml", mt == "application/x-yaml":
 		return "text"
@@ -84,6 +84,9 @@ func KindOfFile(mediaType, filename string) string {
 	generic := mt == "" || mt == "application/octet-stream" || mt == "text/plain" // an ASCII STL sniffs as text
 	if generic && strings.EqualFold(path.Ext(filename), ".stl") {
 		return "model"
+	}
+	if generic && RenderFileKind("", filename) != "" && RenderFileKind("", filename) != "markdown" {
+		return "render" // HTML or SVG attached before Life knew them (decision 0058)
 	}
 	return KindOf(mediaType)
 }

@@ -45,7 +45,7 @@ comments, tracked deletions (insertions are kept), fields' codes. The HTML
 is cut at 4 MB (`cut`), and the word count comes with it.
 
 The HTML goes through `render.SanitizeDocument`: the policy of bodies plus
-images from `data:` URLs, which only this path needs. A link the document
+images from `data:` URLs (since decision 0058, part of the body policy). A link the document
 holds to `javascript:` or another scheme is dropped there.
 
 - **The app**: `{{< doc <id> >}}` (or `attachment`, by type) shows the

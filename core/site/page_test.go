@@ -19,6 +19,7 @@ const (
 	attM  = "01JD8K2Q7XG4M9T3V5W8Y0ZBA3" // markdown file
 	attI2 = "01JD8K2Q7XG4M9T3V5W8Y0ZBA4" // another image named like attI
 	attD  = "01JD8K2Q7XG4M9T3V5W8Y0ZBA5" // a DOCX document
+	attH  = "01JD8K2Q7XG4M9T3V5W8Y0ZBA6" // an HTML page
 	attX  = "01JD8K2Q7XG4M9T3V5W8Y0ZBA9" // no such attachment
 )
 
@@ -28,6 +29,7 @@ func testLookup() Lookup {
 		attV:  {ID: attV, Filename: "clip.mp4", MIME: "video/mp4", SHA256: "bb"},
 		attM:  {ID: attM, Filename: "readme.md", MIME: "text/markdown", SHA256: "cc"},
 		attI2: {ID: attI2, Filename: "Photo 1.png", MIME: "image/png", SHA256: "dd"},
+		attH:  {ID: attH, Filename: "page.html", MIME: "text/html; charset=utf-8", SHA256: "ff"},
 		attD:  {ID: attD, Filename: "Report.docx", MIME: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", SHA256: "ee"},
 	}
 	pages := map[string]Page{
@@ -79,6 +81,18 @@ func TestTransformBody(t *testing.T) {
 		{"document gets its HTML (decision 0057)", "{{< attachment " + attD + " height=20rem >}}",
 			"{{< doc data=`Report.docx.json` height=`20rem` name=`Report.docx` src=`Report.docx` >}}",
 			[]File{{Name: "Report.docx", SHA256: "ee"}, {Name: "Report.docx.json", Doc: &DocSource{SHA256: "ee", MIME: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", Filename: "Report.docx"}}}},
+		// Render blocks and files (decision 0058).
+		{"html render block", "```html render\n<b>x</b><script>y</script>\n```\nafter",
+			"```html render\n<b>x</b><script>y</script>\n```\n\n{{< life-rendered >}}<b>x</b>{{< /life-rendered >}}\nafter", nil},
+		{"markdown render block, shortcodes inside escaped", "~~~md render\n# T\n{{< audio x >}}\n~~~",
+			"~~~md render\n# T\n{{</* audio x */>}}\n~~~\n\n{{< life-rendered kind=markdown >}}\n# T\n{{</* audio x */>}}\n{{< /life-rendered >}}", nil},
+		{"svg render block", "```svg render\nnope\n```", "```svg render\nnope\n```\n\n*(not an SVG image)*", nil},
+		{"plain html block untouched", "```html\n<b>x</b>\n```", "```html\n<b>x</b>\n```", nil},
+		{"html file renders", "{{< attachment " + attH + " >}}",
+			"{{< render data=`page.html.txt.json` name=`page.html` src=`page.html.txt` >}}",
+			[]File{{Name: "page.html.txt", SHA256: "ff"}, {Name: "page.html.txt.json", Doc: &DocSource{SHA256: "ff", MIME: "text/html; charset=utf-8", Filename: "page.html", Render: true}}}},
+		{"markdown file renders through Hugo", "{{< render " + attM + " >}}",
+			"{{< render name=`readme.md` src=`readme.md.txt` >}}", []File{{Name: "readme.md.txt", SHA256: "cc"}}},
 		{"unknown shortcode escaped", "{{< youtube abc >}}", "{{</* youtube abc */>}}", nil},
 		{"inline shortcode escaped", "a {{< b >}} c {{% d %}}", "a {{</* b */>}} c {{%/* d */%}}", nil},
 		{"fenced shortcode escaped", "```\n{{< audio " + attV + " >}}\n```", "```\n{{</* audio " + attV + " */>}}\n```", nil},

@@ -55,14 +55,14 @@ type AttachmentMeta struct {
 
 // Renderer renders Markdown. It is safe for concurrent use.
 type Renderer struct {
-	md        goldmark.Markdown
-	policy    *bluemonday.Policy
-	docPolicy *bluemonday.Policy // policy, plus data: images
+	md     goldmark.Markdown
+	policy *bluemonday.Policy
 }
 
 // New returns a renderer.
 func New() *Renderer {
-	md := goldmark.New(
+	r := &Renderer{policy: policy()}
+	r.md = goldmark.New(
 		goldmark.WithExtensions(extension.GFM, extension.Footnote,
 			highlighting.NewHighlighting(highlighting.WithFormatOptions(chromahtml.WithClasses(true)))),
 		goldmark.WithParserOptions(
@@ -72,26 +72,25 @@ func New() *Renderer {
 				util.Prioritized(mathBlockParser{}, 760)),
 			parser.WithAutoHeadingID(),
 			parser.WithASTTransformers(util.Prioritized(attachmentTransformer{}, 100), util.Prioritized(alertTransformer{}, 105),
-				util.Prioritized(runTransformer{}, 110), util.Prioritized(mathFenceTransformer{}, 112), util.Prioritized(codeTransformer{}, 115), util.Prioritized(headingTransformer{}, 116),
+				util.Prioritized(runTransformer{}, 110), util.Prioritized(&renderTransformer{r: r}, 111), util.Prioritized(mathFenceTransformer{}, 112), util.Prioritized(codeTransformer{}, 115), util.Prioritized(headingTransformer{}, 116),
 				util.Prioritized(taskTransformer{}, 120)), // before footnotes (999)
 		),
 		goldmark.WithRendererOptions(
 			html.WithUnsafe(), // raw HTML is kept here and sanitised below
 			renderer.WithNodeRenderers(util.Prioritized(wikiRenderer{}, 100), util.Prioritized(embedRenderer{}, 100),
 				util.Prioritized(fileLinkRenderer{}, 100), util.Prioritized(runRenderer{}, 100),
-				util.Prioritized(taskRenderer{}, 100), util.Prioritized(blockRenderer{}, 100), util.Prioritized(mathRenderer{}, 100)), // before GFM's (500)
+				util.Prioritized(taskRenderer{}, 100), util.Prioritized(blockRenderer{}, 100), util.Prioritized(mathRenderer{}, 100),
+				util.Prioritized(renderBlockRenderer{}, 100)), // before GFM's (500)
 		),
 	)
-	doc := policy()
-	doc.AllowDataURIImages()
-	return &Renderer{md: md, policy: policy(), docPolicy: doc}
+	return r
 }
 
 // SanitizeDocument sanitises the HTML of a word-processing document
-// (core/office, decision 0057) with the policy of bodies, plus images from
-// data: URLs, which that HTML uses for the document's own pictures.
+// (core/office, decision 0057) with the policy of bodies, which allows the
+// data: images it uses for the document's own pictures.
 func (r *Renderer) SanitizeDocument(html string) string {
-	return r.docPolicy.Sanitize(html)
+	return r.policy.Sanitize(html)
 }
 
 // HTML renders src to sanitised HTML.
@@ -377,6 +376,11 @@ func policy() *bluemonday.Policy {
 	p.AllowLists()
 	p.AllowTables()
 	p.AllowImages()
+	// Images from data: URLs (only image types, base64): pictures of office
+	// documents (decision 0057) and rendered SVG (0058); an <img> runs no
+	// script. bluemonday applies it to every URL attribute: a data: link
+	// leads nowhere in the app, which opens only http, mailto and tel.
+	p.AllowDataURIImages()
 	// After AllowImages, which calls AllowStandardURLs and so turns
 	// rel="nofollow" on (it means nothing in the app).
 	p.AllowStandardURLs()

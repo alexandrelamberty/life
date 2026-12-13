@@ -29,7 +29,10 @@ var taskAttr = []byte("data-task")
 // number wherever it ends up; ToggleTask reads the number, not the order.
 type taskTransformer struct{}
 
-func (taskTransformer) Transform(doc *ast.Document, _ text.Reader, _ parser.Context) {
+func (taskTransformer) Transform(doc *ast.Document, _ text.Reader, pc parser.Context) {
+	if nested(pc) { // rendered Markdown (decision 0058): its boxes do not tick
+		return
+	}
 	i := 0
 	ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
 		if b, ok := n.(*east.TaskCheckBox); ok && entering {

@@ -76,6 +76,9 @@ What Life Suite does today, part by part. Planned features are in the
 - The rendered text has a reading layout of its own: GitHub-style alerts
   (`> [!NOTE]`, `[!TIP]`, `[!WARNING]`…), code blocks with their language and
   a Copy button, and `#` links on headings that `[see](#heading)` links follow.
+- ` ```html render `, ` ```markdown render ` and ` ```svg render ` blocks,
+  and attached HTML, Markdown and SVG files, show what they render to,
+  sanitised.
 - Mermaid and Graphviz diagrams (` ```mermaid `, ` ```dot `) and TeX math
   (`$…$`, `$$…$$`) are drawn in the app, offline, and on the website.
 - Checklists (`- [ ] milk`) tick in an item's text and in the editor's

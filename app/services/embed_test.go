@@ -97,3 +97,37 @@ func TestDocument(t *testing.T) {
 		t.Errorf("text as document: %v", err)
 	}
 }
+
+// Attached HTML, SVG and Markdown render (decision 0058); other files do not.
+func TestRenderFile(t *testing.T) {
+	a, _ := newApp(t, newEnv(t), nil)
+	it := must[*Item](t)(a.Items.Create(NewItem{Type: "note", Title: "Pages"}))
+	dir := t.TempDir()
+	attach := func(name, body string) *Attachment {
+		p := filepath.Join(dir, name)
+		os.WriteFile(p, []byte(body), 0o600)
+		return must[*Attachment](t)(a.Items.Attach(it.ID, p, false))
+	}
+	page := attach("page.html", `<h2>Hi</h2><script>x()</script></div>`)
+	logo := attach("logo.svg", `<svg xmlns="http://www.w3.org/2000/svg"/>`)
+	notes := attach("notes.md", "- [ ] [["+it.ID+"]]\n")
+	if page.Reference != "{{< attachment "+page.ID+" >}}" || logo.Reference != "{{< attachment "+logo.ID+" >}}" {
+		t.Errorf("references %q %q", page.Reference, logo.Reference)
+	}
+	if h := must[*Rendered](t)(a.Items.RenderFile(page.ID)).HTML; h != "<h2>Hi</h2>" {
+		t.Errorf("html: %q", h)
+	}
+	if h := must[*Rendered](t)(a.Items.RenderFile(logo.ID)).HTML; !strings.HasPrefix(h, `<img class="life-svg" alt="" src="data:image/svg+xml;base64,`) {
+		t.Errorf("svg: %q", h)
+	}
+	if h := must[*Rendered](t)(a.Items.RenderFile(notes.ID)).HTML; !strings.Contains(h, `>Pages</a>`) || strings.Contains(h, "data-task") {
+		t.Errorf("markdown: %q", h)
+	}
+	if html := must[*Rendered](t)(a.Items.Preview(page.Reference)).HTML; !strings.Contains(html, `data-kind="render"`) {
+		t.Errorf("preview: %s", html)
+	}
+	txt := attach("a.txt", "x")
+	if _, err := a.Items.RenderFile(txt.ID); err == nil {
+		t.Error("text file rendered")
+	}
+}

@@ -264,6 +264,15 @@ export function Render(id: string): $CancellablePromise<$models.Rendered | null>
 }
 
 /**
+ * RenderFile renders an attached Markdown, HTML or SVG file (decision 0058)
+ * to sanitised HTML: Markdown as a body of its own, HTML sanitised, SVG as
+ * an image. The file is downloaded first when needed; at most 1 MB.
+ */
+export function RenderFile(attID: string): $CancellablePromise<$models.Rendered | null> {
+    return $Call.ByID(294265324, attID);
+}
+
+/**
  * SaveAttachment copies the file to dest (from a save dialog).
  */
 export function SaveAttachment(attID: string, dest: string): $CancellablePromise<void> {

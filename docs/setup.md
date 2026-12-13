@@ -888,6 +888,7 @@ the viewer picks it yourself, and arguments set it up:
 {{< pdf 01M96CZ5MK… page=3 height=50rem >}}
 {{< sheet 01M96CZ5MK… sheet="Budget 2026" rows=50 header=false >}}
 {{< doc 01M96CZ5MK… height=40rem >}}
+{{< render 01M96CZ5MK… height=20rem >}}
 {{< text 01M96CZ5MK… lang=go height=20rem >}}
 {{< model 01M96CZ5MK… view=top color=#e0a040 wireframe >}}
 ```
@@ -900,6 +901,7 @@ the viewer picks it yourself, and arguments set it up:
 | `pdf` | the pages (the first 200) | `page`, `height`, `caption` |
 | `sheet` | a CSV (comma, semicolon or tab), XLSX or ODS sheet as a table, with a tab per sheet; the values saved in the file, formulas are not computed again; the first 500 rows and 50 columns | `sheet`, `rows`, `header=false`, `height`, `caption` |
 | `doc` | a DOCX (Word) or ODT (LibreOffice Writer) document as text: headings, paragraphs, bold, italic, underline, strike-through, links, lists, tables and pictures (PNG, JPEG, GIF, WebP, BMP), with its number of words; not its layout, fonts, headers, footers, footnotes or comments. A long document shows its first part (decision 0057) | `height`, `caption` |
+| `render` | an HTML, Markdown or SVG file rendered: HTML sanitised, Markdown as a text of its own, SVG as an image (the first MB; decision 0058). HTML and SVG files get it by type | `height`, `caption` |
 | `text` | a text file highlighted as code, or a Markdown file rendered (the first MB) | `lang`, `height`, `caption` |
 | `model` (or `stl`) | an STL file in 3D, with its size in mm and its number of triangles: drag to turn it, right-drag or two fingers to pan, pinch or click then wheel to zoom | `view` (`iso`, `front`, `top`, `side`), `color` (`#rgb` or `#rrggbb`), `wireframe`, `height`, `caption` |
 
@@ -1109,8 +1111,9 @@ life site serve ~/sites/garden                # preview on http://localhost:1313
   audio, video and PDF are shown, a sheet (CSV, XLSX or ODS) is a table (the
   first 500 rows and 50 columns at most, or `rows=`), a text file is
   highlighted, a document (DOCX or ODT) is its text as in the app, read
-  when the site is built, and a 3D model is a download link (the site has
-  no 3D viewer).
+  when the site is built, an HTML or SVG file and a `render` block's output
+  are rendered by the build as in the app (Markdown ones by Hugo), and a 3D
+  model is a download link (the site has no 3D viewer).
   Alerts (`> [!NOTE]`) get the classes `markdown-alert` and
   `markdown-alert-<type>`, as GitHub's: the theme styles them, from
   `layouts/_default/_markup/render-blockquote-alert.html`, which the build writes;
@@ -1664,6 +1667,14 @@ at one for its name, as used below):
   pointer is over it (always on the phone). Headings get a `#` on hover, and a
   link to a heading of the same text, `[see](#set-up)` for `## Set up`,
   scrolls to it.
+- **Rendering code** (decision 0058): a fenced block marked
+  ` ```html render `, ` ```markdown render ` (or `md`) or ` ```svg render `
+  shows its code and, under it, what it renders to: HTML sanitised as a
+  body is (no scripts, no event handlers, kept inside its box), Markdown
+  as a text of its own (its checklists do not tick and its run blocks do
+  not run), SVG as an image. A plain ` ```html ` block only shows its code.
+  `{{< render <id> >}}` does the same for an attached `.html`, `.md` or
+  `.svg` file; HTML and SVG attachments get it by themselves.
 - **Diagrams and math** (decision 0056): a fenced block in ` ```mermaid `
   or ` ```dot ` (also ` ```graphviz `) is drawn as a diagram, in the
   theme's colours; the code button over it shows its source, and a diagram

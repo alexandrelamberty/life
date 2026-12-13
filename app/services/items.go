@@ -742,8 +742,13 @@ func (a *App) submitResult(id string, res editflow.Result, err error) (*SubmitRe
 // renderBody renders Markdown with wikilinks resolved against the database
 // and shortcodes' attachments looked up there (decision 0037).
 func (a *App) renderBody(body string) (string, error) {
+	return a.render.HTML(body, a.renderOptions())
+}
+
+// renderOptions resolve wikilinks and describe attachments for the renderer.
+func (a *App) renderOptions() render.Options {
 	ctx := context.Background()
-	return a.render.HTML(body, render.Options{
+	return render.Options{
 		Resolve: func(r model.Ref) (string, bool) {
 			_, _, title, ok := a.resolveRef(ctx, r)
 			return title, ok
@@ -755,7 +760,7 @@ func (a *App) renderBody(body string) (string, error) {
 			}
 			return render.AttachmentMeta{Filename: m.Filename, MIME: m.MIME, Size: m.Size}, true
 		},
-	})
+	}
 }
 
 // resolveRef finds a link target: its ID, kind and title.

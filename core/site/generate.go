@@ -347,11 +347,20 @@ func docJSON(ctx context.Context, files exportfmt.Files, src *DocSource, dry boo
 	if data == nil {
 		return nil
 	}
-	d, err := office.Read(data, src.MIME, src.Filename)
-	if err != nil {
-		return nil
+	var d *office.Document
+	if src.Render {
+		html, err := docRenderer().Rendered(render.RenderFileKind(src.MIME, src.Filename), string(data), render.Options{})
+		if err != nil {
+			return nil
+		}
+		d = &office.Document{HTML: html}
+	} else {
+		var err error
+		if d, err = office.Read(data, src.MIME, src.Filename); err != nil {
+			return nil
+		}
+		d.HTML = docRenderer().SanitizeDocument(d.HTML)
 	}
-	d.HTML = docRenderer().SanitizeDocument(d.HTML)
 	b, err := json.Marshal(d)
 	if err != nil {
 		return nil

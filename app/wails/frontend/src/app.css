@@ -503,15 +503,15 @@ html.mobile .markdown .life-code-tools {
   margin: 0 0 1em;
 }
 /* Checklists: goldmark adds no class, so the boxes mark their items. */
-.markdown li:has(> input[type='checkbox'][data-task]),
-.markdown li:has(> p:first-child > input[type='checkbox'][data-task]) {
+.markdown li:has(> input[type='checkbox']:first-child),
+.markdown li:has(> p:first-child > input[type='checkbox']:first-child) {
   list-style: none;
 }
-.markdown ul:has(> li > input[type='checkbox'][data-task]),
-.markdown ul:has(> li > p:first-child > input[type='checkbox'][data-task]) {
+.markdown ul:has(> li > input[type='checkbox']:first-child),
+.markdown ul:has(> li > p:first-child > input[type='checkbox']:first-child) {
   padding-left: 0.3em;
 }
-.markdown li ul:has(> li > input[type='checkbox'][data-task]) {
+.markdown li ul:has(> li > input[type='checkbox']:first-child) {
   padding-left: 1.5em;
 }
 .markdown input[type='checkbox'][data-task] {
@@ -676,4 +676,50 @@ a.life-file.missing {
 }
 .markdown .life-math .katex-error {
   font-family: var(--mono);
+}
+
+/* A block marked "<language> render" (decision 0058): its code, then what
+   it renders to, in a frame of its own under a small label. */
+.markdown .life-rendered {
+  margin: 0 0 var(--md-gap);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.markdown .life-rendered > .life-code {
+  margin: 0;
+}
+.markdown .life-rendered > .life-code > pre {
+  border-radius: 0;
+}
+.markdown .life-rendered-output {
+  position: relative;
+  padding: 1.4rem 1rem 0.75rem;
+  border-top: 1px dashed var(--border);
+  background: var(--panel);
+  overflow: auto;
+}
+.markdown .life-rendered-output::before {
+  content: 'Rendered';
+  position: absolute;
+  top: 0.25rem;
+  left: 0.6rem;
+  color: var(--fg-muted);
+  font-size: 0.7rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.markdown .life-rendered-output > :first-child {
+  margin-top: 0;
+}
+.markdown .life-rendered-output > :last-child {
+  margin-bottom: 0;
+}
+.markdown .life-rendered > .life-embed-error {
+  margin: 0;
+  border-width: 1px 0 0;
+  border-radius: 0;
+}
+.markdown img.life-svg {
+  max-width: 100%;
 }
