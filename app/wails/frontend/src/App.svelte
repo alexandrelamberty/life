@@ -15,9 +15,11 @@
   import QuickList from './screens/QuickList.svelte'
   import QuickView from './screens/QuickView.svelte'
   import QuickFile from './screens/QuickFile.svelte'
+  import QuickShareFile from './screens/QuickShareFile.svelte'
   import QuickPalette from './screens/QuickPalette.svelte'
   import Conflicts from './screens/Conflicts.svelte'
   import Contacts from './screens/Contacts.svelte'
+  import Files from './screens/Files.svelte'
   import Edit from './screens/Edit.svelte'
   import Entry from './screens/Entry.svelte'
   import Event from './screens/Event.svelte'
@@ -31,6 +33,7 @@
   import { app, go } from './lib/state.svelte'
   import { sketchpad } from './lib/sketchpad.svelte'
   import { href, itemHref } from './lib/route'
+  import { filesPlace, quickShareFile as quickShareFileOf } from './lib/files'
   import { applyTheme } from './lib/theme'
   import { keyboardHeight, safeAreaVars } from './lib/platform'
 
@@ -54,7 +57,7 @@
   // A screen is built anew only when the screen changes. List screens follow
   // their selection (a contact, a task, a day, a section) through their props,
   // so a click in the list keeps the list, its scroll and its search.
-  const followsSelection = ['items', 'tasks', 'task', 'calendar', 'journal', 'contacts', 'settings']
+  const followsSelection = ['items', 'tasks', 'task', 'calendar', 'journal', 'contacts', 'files', 'settings']
   let screenKey = $derived(
     (r.name === 'task' ? 'tasks' : r.name) + '/' + (followsSelection.includes(r.name) ? '' : r.params.join('/')),
   )
@@ -66,9 +69,11 @@
   let quickView = $derived(r.name === 'quick-view')
   // An attachment popped out of the text (decision 0063).
   let quickFile = $derived(r.name === 'quick-file')
+  // A file of a share popped out of Files (decision 0076).
+  let quickShareFile = $derived(r.name === 'quick-sharefile')
   // The command palette window (decision 0048).
   let quickPalette = $derived(r.name === 'quick-palette')
-  let bare = $derived(capture || trayMenu || quickList || quickView || quickFile || quickPalette)
+  let bare = $derived(capture || trayMenu || quickList || quickView || quickFile || quickShareFile || quickPalette)
   let mobile = $derived(app.mobile)
 
   // The phone layout: html.mobile for the shared styles, and the room the
@@ -183,6 +188,8 @@
       <Entry id={r.params[0]} />
     {:else if r.name === 'contacts'}
       <Contacts id={r.params[0]} />
+    {:else if r.name === 'files'}
+      <Files {...filesPlace(r.params, r.query)} />
     {:else if r.name === 'conflicts'}
       <Conflicts />
     {:else if r.name === 'collections'}
@@ -205,6 +212,8 @@
   <QuickView id={r.params[0] ?? ''} />
 {:else if quickFile}
   <QuickFile id={r.params[0] ?? ''} />
+{:else if quickShareFile}
+  <QuickShareFile {...quickShareFileOf(r.params)} />
 {:else if quickPalette}
   <QuickPalette />
 {:else if mobile}

@@ -41,6 +41,7 @@
   let canPop = $derived(canPopOut({ mobile: app.mobile, route: app.route.name, mime: embed.mime, name: embed.name }))
 
   async function popOut() {
+    if (embed.popOut) return embed.popOut()
     try {
       await UI.OpenFile(embed.id)
     } catch (e) {
@@ -52,15 +53,21 @@
 <figure class="frame">
   <div class="head">
     <FileIcon mime={embed.mime} name={embed.name} />
-    <a class="name" href={embed.src} title={canOpen ? 'Open in its default program' : embed.name}>{embed.name}</a>
+    {#if embed.open}
+      <button class="name" onclick={embed.open} title={canOpen ? 'Open in its default program' : embed.name}>{embed.name}</button>
+    {:else}
+      <a class="name" href={embed.src} title={canOpen ? 'Open in its default program' : embed.name}>{embed.name}</a>
+    {/if}
     {#if facts}<span class="facts">{facts}</span>{/if}
     {#if note}<span class="note">{note}</span>{/if}
     <span class="tools">
       {@render tools?.()}
-      {#if canPop}
+      {#if canPop && (embed.id || embed.popOut)}
         <button class="open" onclick={popOut} title="Pop out into a window of its own" aria-label="Pop out into a window of its own"><PictureInPicture2 size={15} /></button>
       {/if}
-      {#if canOpen}
+      {#if canOpen && embed.open}
+        <button class="open" onclick={embed.open} title="Open in its default program" aria-label="Open in its default program"><ExternalLink size={15} /></button>
+      {:else if canOpen}
         <a class="open" href={embed.src} title="Open in its default program" aria-label="Open in its default program"><ExternalLink size={15} /></a>
       {/if}
     </span>
@@ -96,6 +103,14 @@
     color: var(--fg);
     font-weight: 600;
     text-decoration: none;
+  }
+  button.name {
+    border: none;
+    background: none;
+    padding: 0;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
   }
   .name:hover {
     text-decoration: underline;

@@ -71,6 +71,9 @@ func (s *ShareService) Save(sh shares.Share, password string, replace bool) (*Sa
 		}
 	}
 	ents, err := s.a.c.SaveShare(ctx, sh, password, replace)
+	if err == nil {
+		s.a.Files.forget(sh.Name) // Files connects again, with the new address or password
+	}
 	var ke *shares.HostKeyError
 	if errors.As(err, &ke) {
 		return &SaveResult{HostKey: &HostKey{Key: ke.Key, Fingerprint: ke.Fingerprint, Changed: ke.Changed}}, nil
@@ -96,5 +99,9 @@ func (s *ShareService) Test(name string) (int, error) {
 
 // Remove forgets a share and its password.
 func (s *ShareService) Remove(name string) error {
-	return s.a.c.RemoveShare(context.Background(), name)
+	err := s.a.c.RemoveShare(context.Background(), name)
+	if err == nil {
+		s.a.Files.forget(name)
+	}
+	return err
 }

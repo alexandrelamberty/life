@@ -12,9 +12,11 @@ import (
 
 // assetHandler serves the frontend and two paths of the app's own:
 // /highlight.css, the code highlighting stylesheet for both themes, and
-// /attachment/<id>, attached files (section 13, decision 0032).
+// /attachment/<id>, attached files (section 13, decision 0032), and
+// /sharefile/<share>/<path>, files of the network shares (decision 0076).
 func assetHandler(svc *services.App) http.Handler {
 	attachments := svc.AttachmentHandler()
+	shareFiles := svc.ShareFileHandler()
 	files := application.AssetFileServerFS(assets)
 	highlight, err := render.ThemedCSS("github", "github-dark", `:root[data-theme="dark"]`)
 	if err != nil {
@@ -27,6 +29,8 @@ func assetHandler(svc *services.App) http.Handler {
 			w.Write([]byte(highlight))
 		case strings.HasPrefix(r.URL.Path, "/attachment/"):
 			attachments.ServeHTTP(w, r)
+		case strings.HasPrefix(r.URL.Path, "/sharefile/"):
+			shareFiles.ServeHTTP(w, r)
 		default:
 			files.ServeHTTP(w, r)
 		}

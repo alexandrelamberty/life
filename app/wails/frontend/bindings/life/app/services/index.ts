@@ -7,6 +7,7 @@ import * as CollectionService from "./collectionservice.js";
 import * as ConflictService from "./conflictservice.js";
 import * as ContactService from "./contactservice.js";
 import * as DeviceService from "./deviceservice.js";
+import * as FileService from "./fileservice.js";
 import * as ImportService from "./importservice.js";
 import * as ItemService from "./itemservice.js";
 import * as JournalService from "./journalservice.js";
@@ -26,6 +27,7 @@ export {
     ConflictService,
     ContactService,
     DeviceService,
+    FileService,
     ImportService,
     ItemService,
     JournalService,
@@ -57,6 +59,8 @@ export type {
     Event,
     EventInput,
     Field,
+    FileEntry,
+    FileListing,
     FileView,
     Holding,
     HostKey,

@@ -3,6 +3,8 @@
 package main
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -275,8 +277,32 @@ func (s *shell) openFile(attID string) error {
 	if err != nil {
 		return err
 	}
+	return s.popFile(v.ID, "file-"+v.ID, v.Filename, "/#/quick-file/"+url.PathEscape(v.ID))
+}
+
+// openShareFile pops a file of a share out (the Files screen, decision
+// 0076), as openFile an attachment.
+func (s *shell) openShareFile(share, p string) error {
+	e, err := s.svc.Files.Stat(share, p)
+	if err != nil {
+		return err
+	}
+	if e.Dir {
+		return fmt.Errorf("%s is a folder", e.Name)
+	}
+	key := share + ":" + e.Path
+	sum := sha256.Sum256([]byte(key))
+	segs := []string{url.PathEscape(share)}
+	for _, seg := range strings.Split(e.Path, "/") {
+		segs = append(segs, url.PathEscape(seg))
+	}
+	return s.popFile(key, "sharefile-"+hex.EncodeToString(sum[:8]), e.Name, "/#/quick-sharefile/"+strings.Join(segs, "/"))
+}
+
+// popFile shows the file window key, making it when there is none.
+func (s *shell) popFile(key, name, filename, route string) error {
 	s.mu.Lock()
-	w := s.fileWins[v.ID]
+	w := s.fileWins[key]
 	s.mu.Unlock()
 	if w != nil {
 		w.Show()
@@ -284,25 +310,24 @@ func (s *shell) openFile(attID string) error {
 		return nil
 	}
 	w = s.app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Name:             "file-" + v.ID,
-		Title:            fileWindowTitle(v.Filename),
+		Name:             name,
+		Title:            fileWindowTitle(filename),
 		Width:            fileWinWidth,
 		Height:           fileWinHeight,
-		URL:              "/#/quick-file/" + url.PathEscape(v.ID),
+		URL:              route,
 		Hidden:           true,
 		BackgroundColour: s.background(false),
 	})
-	id := v.ID
 	w.OnWindowEvent(events.Common.WindowClosing, func(*application.WindowEvent) {
 		s.mu.Lock()
-		delete(s.fileWins, id)
+		delete(s.fileWins, key)
 		s.mu.Unlock()
 	})
 	s.mu.Lock()
 	if s.fileWins == nil {
 		s.fileWins = map[string]*application.WebviewWindow{}
 	}
-	s.fileWins[id] = w
+	s.fileWins[key] = w
 	s.mu.Unlock()
 	xid := floatWindow(w)
 	x, y, ok := s.centre(fileWinWidth, fileWinHeight)

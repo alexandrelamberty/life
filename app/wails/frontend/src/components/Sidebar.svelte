@@ -8,6 +8,7 @@
   import HardDrive from '@lucide/svelte/icons/hard-drive'
   import Contact from '@lucide/svelte/icons/contact'
   import FileText from '@lucide/svelte/icons/file-text'
+  import FolderOpen from '@lucide/svelte/icons/folder-open'
   import FolderKanban from '@lucide/svelte/icons/folder-kanban'
   import GitCompareArrows from '@lucide/svelte/icons/git-compare-arrows'
   import Layers from '@lucide/svelte/icons/layers'
@@ -32,6 +33,7 @@
     { name: 'calendar', label: 'Calendar', icon: CalendarDays, also: ['event'] },
     { name: 'journal', label: 'Journal', icon: BookOpen, also: ['entry'] },
     { name: 'contacts', label: 'Contacts', icon: Contact, also: [] },
+    { name: 'files', label: 'Files', icon: FolderOpen, also: [] },
   ]
   const types: { type: ItemType; label: string; icon: typeof Sun }[] = [
     { type: 'memo', label: 'Memos', icon: StickyNote },

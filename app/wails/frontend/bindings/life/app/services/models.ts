@@ -441,6 +441,50 @@ export interface Field {
 }
 
 /**
+ * FileEntry is a file or folder of a share.
+ */
+export interface FileEntry {
+    "name": string;
+
+    /**
+     * from the share's root
+     */
+    "path": string;
+    "dir": boolean;
+    "size": number;
+
+    /**
+     * RFC 3339 in the user's zone; "" when the share does not say
+     */
+    "modified": string;
+
+    /**
+     * from the extension; "" for a folder
+     */
+    "mime": string;
+
+    /**
+     * Viewer: the kind of viewer the app shows the file with (image, pdf,
+     * audio, video, text, model), or "file" when it has none.
+     */
+    "viewer": string;
+
+    /**
+     * /sharefile/<share>/<path>
+     */
+    "url": string;
+}
+
+/**
+ * FileListing is a folder of a share: folders first, then files, by name.
+ */
+export interface FileListing {
+    "share": string;
+    "path": string;
+    "entries": FileEntry[] | null;
+}
+
+/**
  * FileView is one attachment shown on its own, in the window an attachment
  * pops out into (decision 0063).
  */

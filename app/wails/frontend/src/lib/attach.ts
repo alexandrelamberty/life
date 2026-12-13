@@ -41,7 +41,8 @@ export function toBase64(bytes: Uint8Array): string {
 export function humanSize(n: number): string {
   if (n < 1 << 10) return `${n} B`
   if (n < 1 << 20) return `${(n / (1 << 10)).toFixed(1)} KB`
-  return `${(n / (1 << 20)).toFixed(1)} MB`
+  if (n < 1 << 30) return `${(n / (1 << 20)).toFixed(1)} MB`
+  return `${(n / (1 << 30)).toFixed(1)} GB`
 }
 
 /** tooLarge lists the names of files over the limit. */
@@ -56,7 +57,7 @@ export function tooLarge(files: { name: string; size: number }[], limit = MAX_AT
  * viewer for (not archives and other files only their program shows).
  */
 export function canPopOut(o: { mobile: boolean; route: string; mime: string; name: string }): boolean {
-  if (o.mobile || o.route === 'quick-file') return false
+  if (o.mobile || o.route === 'quick-file' || o.route === 'quick-sharefile') return false
   const k = fileKind(o.mime, o.name)
   return k !== 'archive' && k !== 'file'
 }

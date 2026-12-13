@@ -114,7 +114,8 @@ cmd/lifed/       server: serve, pair, devices, migrate, import, and maint.go: co
 app/services/    the Go side of the desktop and Android apps: the services the frontend
                  calls, as plain Go without Wails; sync scheduler, phone lifecycle,
                  platform, running code blocks in run.go, config.toml from Settings
-                 in config.go (decisions 0029, 0034, 0039, 0040)
+                 in config.go, the Files screen over the shares and /sharefile/ in
+                 files.go (decisions 0029, 0034, 0039, 0040, 0076)
 app/wails/       Wails v3 program (own Go module), desktop and Android: main.go (events,
                  bound services), main_desktop.go (flags, windows, single instance),
                  main_android.go (storage, Keystore, zone, lifecycle; services once per
@@ -128,7 +129,7 @@ app/wails/       Wails v3 program (own Go module), desktop and Android: main.go 
                  floating the small windows), xid_linux.go (cgo: a GTK window's
                  X11 id, to mark it for the window manager),
                  xtray/ (XEmbed system tray protocol in pure Go, xgb; decision
-                 0046), assets.go; build/android
+                 0046), assets.go (/attachment/, /sharefile/); build/android
                  (Gradle project, app id org.lifesuite.android)
   frontend/      Svelte 5 + TypeScript (decision 0028): src/App.svelte (routes; the
                  desktop shell with the sidebar, or the phone shell with TabBar),

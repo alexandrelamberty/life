@@ -89,6 +89,14 @@ export function OpenMain(route: string): $CancellablePromise<void> {
 }
 
 /**
+ * OpenShareFile pops a file of a share out into a window of its own, as
+ * OpenFile does an attachment. Not on Android: ErrNotOnPlatform.
+ */
+export function OpenShareFile(share: string, path: string): $CancellablePromise<void> {
+    return $Call.ByID(1089595011, share, path);
+}
+
+/**
  * OpenURL opens a web, mail or phone link in the program the system
  * chooses; the app's own window never navigates away.
  */
@@ -138,6 +146,15 @@ export function SaveAttachment(attID: string, filename: string): $CancellablePro
  */
 export function SaveServerBackup(name: string): $CancellablePromise<boolean> {
     return $Call.ByID(440436598, name);
+}
+
+/**
+ * SaveShareFile asks where to save a file of a share (the Files screen,
+ * decision 0076) and copies it there. It reports false when the dialog was
+ * cancelled. Not on Android: ErrNotOnPlatform.
+ */
+export function SaveShareFile(share: string, path: string): $CancellablePromise<boolean> {
+    return $Call.ByID(2396611764, share, path);
 }
 
 /**

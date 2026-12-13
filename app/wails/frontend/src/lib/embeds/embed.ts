@@ -17,6 +17,13 @@ export interface Embed {
   size: number
   /** where the app serves the file */
   src: string
+  /**
+   * A file that is not an attachment (a file of a share in Files, decision
+   * 0076) brings its own actions: open in its program and pop out, in place
+   * of the attachment's (by id).
+   */
+  open?: () => void
+  popOut?: () => void
 }
 
 const idPattern = /^[0-9A-Z]{26}$/

@@ -1751,7 +1751,8 @@ not sync, and each device adds the ones it uses.
 | `life shares rm <name>` | Forget the share and its password; its files stay. Refused while the backups are copied to it |
 
 SFTP logs in with a password; keys from `~/.ssh` and the SSH agent are
-*later*.
+*later*. The apps browse the shares in **Files** (in the menu): see *Use*
+under the desktop app.
 
 ## Desktop app (`life-desktop`)
 
@@ -2048,6 +2049,21 @@ at one for its name, as used below):
   entry, with what it links to and what links to it), **Contacts** (search by name, e-mail or phone). Their forms change only
   the properties you touched; "Edit as text" opens every property as Life
   Markdown, as `life cal edit` does.
+- **Files**: a file manager over the network shares of Settings → Network
+  shares (see *Network shares* above). A share at a time (a menu when there
+  are several), its folders on the left with a path to go back up, folders
+  first; a file opens on the right in the viewer the text would show it with
+  (pictures, PDFs, audio, video, text and Markdown, CSV as text, STL models),
+  others with a line saying so. Over the file: *Open* in its default program
+  (the file is copied to this device first, again each time), *Pop out* into a
+  floating window as an attachment, *Save a copy* on this device, *Attach to an
+  item* (search and pick a memo, note, project, idea or article; the file is
+  copied into Life and referenced at the end of the item's text), *Rename* and
+  *Delete*. Over the list: *Upload* (a file dialog; or drop files from the file
+  manager on the list), *New folder* and *Refresh*; hovering a row shows Rename
+  and Delete for it, for a folder too. An upload never replaces a file: a
+  name the folder has gets a number, `photo (2).jpg`. Deleting asks first and
+  is for good: a share has no bin; deleting a folder deletes all it holds.
 - **The palette**, Ctrl+K (there is no search button): commands and search in one
   input. Commands whose name matches come first (up to five; letters in order
   are enough: "nn" finds New → Note, "cal w" Calendar: week), then the search
@@ -2217,7 +2233,7 @@ The app uses a touch layout on Android (a tablet gets the same one):
 
 - **Tabs** at the bottom: Today, Items, Calendar, Tasks, Search and More. More
   opens a sheet with Journal, Contacts, the item types (each with a + to make a
-  new one), Conflicts, Settings, and the sync state with *Sync now*.
+  new one), Files, Conflicts, Settings, and the sync state with *Sync now*.
 - **One pane at a time**: a list, then the item, task or contact full screen,
   with a link back to the list at the top. Android's Back button goes back too.
 - **Items**: *Details* opens a sheet with the properties, the attachments,
@@ -2239,6 +2255,10 @@ The app uses a touch layout on Android (a tablet gets the same one):
   The field at the top adds a task with + (or the keyboard's send key).
 - **Contacts**: tap a phone number to open the dialer, an e-mail address to
   write a mail.
+- **Files**: the share's folder, then a file full screen with its viewer, as on
+  the desktop. Upload picks files with the phone's picker; attach, rename and
+  delete work as on the desktop. Opening a file in another app, popping out and
+  saving a copy are *later*.
 - **Conflicts**: a banner at the top of every screen while there are open
   conflicts or changes the server rejected; tap it to resolve them.
 

@@ -104,6 +104,10 @@ What Life Suite does today, part by part. Planned features are in the
 - Ctrl+K opens a found item in the window or in the floating quick viewer
   (your choice; Shift+Enter the other way); pin the viewers to keep several
   notes open side by side, each in its own small window.
+- Files, in the menu: a file manager over the network shares. Browse the
+  folders, see a file in Life's viewer, open it in its program, pop it out,
+  save a copy, attach it to an item, upload (or drop files on the list), make
+  folders, rename and delete; on the phone too, without open, pop out and save.
 - Settings → Backup: this device's backups, made daily while the app runs or
   on demand, copied to a network share if you like, and restored (also from
   the share) after typing the backup's name; Settings → Network shares adds

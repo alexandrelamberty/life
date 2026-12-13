@@ -7,6 +7,7 @@ export {
   ConflictService,
   ContactService,
   DeviceService,
+  FileService,
   ImportService,
   ItemService,
   JournalService,

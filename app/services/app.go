@@ -111,6 +111,8 @@ type App struct {
 	Backup *BackupService
 	// Shares: network shares (decision 0075).
 	Shares *ShareService
+	// Files: the Files screen, over the shares (decision 0076).
+	Files *FileService
 
 	log     *slog.Logger
 	logFile *logFile
@@ -187,6 +189,7 @@ func New(ctx context.Context, o Options) (*App, error) {
 	a.Server = &ServerService{a: a}
 	a.Backup = &BackupService{a: a}
 	a.Shares = &ShareService{a: a}
+	a.Files = &FileService{a: a}
 	a.log.Info("opened", "program", o.Program, "version", Version())
 	return a, nil
 }
@@ -235,6 +238,7 @@ func (a *App) Start(ctx context.Context) error {
 func (a *App) Close() error {
 	a.Run.stopAll()
 	a.Site.StopServe()
+	a.Files.closeAll()
 	a.mu.Lock()
 	cancel, done, w := a.cancel, a.done, a.watcher
 	a.mu.Unlock()
