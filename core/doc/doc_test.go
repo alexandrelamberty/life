@@ -55,7 +55,9 @@ func goldenCases() map[string]struct {
 
 	project := baseItem(model.TypeProject)
 	project.Title = "Life Suite"
-	project.Meta = &model.ProjectMeta{Status: model.ProjectActive, Start: "2026-11-01", Due: "2027-03-31", Area: "dev", TaskList: "work"}
+	project.Meta = &model.ProjectMeta{Status: model.ProjectActive, Start: "2026-11-01", Due: "2027-03-31", Area: "dev", TaskList: "work",
+		Sources:  []string{"https://git.example.org/alexandre/life-suite", "https://github.com/example/life-suite-mirror"},
+		Websites: []string{"https://life.example.org"}}
 	project.Pinned = true
 	project.Tags = []string{"dev/go", "selfhost", "sqlite", "caldav", "carddav", "markdown", "offline-first", "wails"}
 	project.Links = []model.Ref{{Kind: model.KindCalendar, Slug: "work", UID: "6f1c-uid"}, {ItemID: id2}}
@@ -153,7 +155,7 @@ func TestRenderFieldOrder(t *testing.T) {
 		}
 	}
 	want := []string{"id", "type", "title", "collection", "tags", "links", "pinned", "archived",
-		"status", "start", "due", "area", "task_list", "alpha", "zeta", "created", "updated", "rev"}
+		"status", "start", "due", "area", "task_list", "sources", "websites", "alpha", "zeta", "created", "updated", "rev"}
 	if !reflect.DeepEqual(keys, want) {
 		t.Errorf("keys = %v\nwant   %v", keys, want)
 	}

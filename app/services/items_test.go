@@ -504,3 +504,18 @@ func TestItemListSortPinned(t *testing.T) {
 		t.Error("bad sort accepted")
 	}
 }
+
+func TestItemListField(t *testing.T) {
+	a, _ := newApp(t, newEnv(t), nil)
+	p := must[*Item](t)(a.Items.Create(NewItem{Type: "project", Title: "Life"}))
+	p = must[*Item](t)(a.Items.Set(p.ID, []string{"sources=https://a.org https://b.org"}))
+	for _, f := range p.Fields {
+		if f.Name == "sources" {
+			if f.Kind != "list" || f.Value != "https://a.org https://b.org" || len(f.Values) != 2 || f.Values[1] != "https://b.org" {
+				t.Errorf("sources field %+v", f)
+			}
+			return
+		}
+	}
+	t.Error("no sources field")
+}

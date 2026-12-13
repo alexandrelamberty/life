@@ -156,6 +156,13 @@ func Parse(src []byte, defaultType model.ItemType) (*Parsed, error) {
 			it.Rev, err = intValue(v, k, ln)
 		default:
 			if f, ok := model.MetaFieldByName(meta, k); ok {
+				if f.Kind == model.FieldList {
+					var vals []string
+					if vals, err = stringList(v, k, ln, line); err == nil {
+						err = f.SetList(vals)
+					}
+					break
+				}
 				err = setMeta(f, v, ln)
 				break
 			}

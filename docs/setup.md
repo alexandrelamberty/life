@@ -64,7 +64,10 @@ package installed from a release (a repository is *later*). To update, run the
 same `install.sh` or `install.ps1` command again: it installs the latest
 release over the old one (the `.deb` or `.rpm` through apt or dnf as an
 upgrade, which keeps your data and configuration). On Android, install the new
-`life-android.apk` over the app; for the image, pull the new tag.
+`life-android.apk` over the app; for the image, pull the new tag. Update the
+server first, then every device: a newer client may write fields an older one
+cannot read (a project's `sources` and `websites`, from v0.4.0), and an older
+server rejects such a change.
 
 To check a file by hand: `sha256sum -c SHA256SUMS --ignore-missing`, and its
 build provenance with `gh attestation verify <file> --repo alexandrelamberty/life`.
@@ -621,7 +624,7 @@ Fields per type:
 | memo | `due` (date) |
 | note | `source` (URL); `category` (levels joined by ` / `) |
 | idea | `status`: seed, growing, ready, done, dropped; `promoted_to` (project ID) |
-| project | `status`: planned, active, paused, done, cancelled; `start`, `due` (dates); `area`; `task_list` (calendar slug) |
+| project | `status`: planned, active, paused, done, cancelled; `start`, `due` (dates); `area`; `task_list` (calendar slug); `sources`, `websites` (lists of `http(s)://` URLs: where its source code is, its sites; at most 20 each) |
 | article | `url`, `author`, `site`, `published` (date), `read_status`: unread, reading, read; `rating` (1–5) |
 
 Dates are written `YYYY-MM-DD`.
@@ -672,9 +675,12 @@ life note set "Go tips" source=             # clear a field
 life note set "Go tips" category="Software / Go"
 life note set "Go tips" collection=work     # move to another notebook
 life note set "Go tips" reviewed=true       # an extra field (value read as YAML)
+life project set "Life Suite" sources+=https://github.com/me/life-suite   # add a URL
+life project set "Life Suite" websites="https://a.org https://b.org"     # replace the list
 ```
 
-`+=` and `-=` work on `tags` and `links`. `type` and the read-only fields cannot be
+`+=` and `-=` work on `tags` and `links` (values separated by commas) and on the
+list fields `sources` and `websites` of projects (URLs separated by spaces). `type` and the read-only fields cannot be
 set.
 
 #### Templates
@@ -1301,7 +1307,7 @@ tasks     task_done           write   Complete a task
 | `memos_…`, `memo_…` | The same tools for memos: no title needed (the first line is the title), field `due` |
 | `ideas_…`, `idea_…` | The same for ideas; `ideas_list` filters by `status` (`seed`, `growing`, `ready`, `done`, `dropped`) |
 | `idea_promote` | Makes a project from an idea, linked both ways, as `life idea promote` |
-| `projects_…`, `project_…` | The same for projects; fields `status`, `start`, `due`, `area`, `task_list`; `projects_list` filters by `status` |
+| `projects_…`, `project_…` | The same for projects; fields `status`, `start`, `due`, `area`, `task_list`, `sources` and `websites` (URLs separated by spaces; setting one replaces its list); `projects_list` filters by `status` |
 | `tasks_list` | Open tasks (or `today`, `overdue`, `all`) by due date then priority, with the current local time; filters: task lists, project (ID or title), category |
 | `task_get`, `event_get`, `contact_get` | One object with the fields of the editor (`life task edit` shows the same), its calendar or address book, and its text |
 | `task_create`, `task_update` | Fields `summary`, `due`, `start`, `status`, `priority`, `percent`, `categories`, `parent` (a task's ID, UID or summary), `project` (a project's ID or title), and the description. An update changes only the fields given and keeps every other line of the iCalendar as it was; it takes `updated` like `note_update` |
@@ -1628,7 +1634,8 @@ at one for its name, as used below):
   device) on the left, the selected item in the middle (type, notebook and
   status in a row above its rendered Markdown, each editable there), and the
   properties panel (the other fields, tags, pinned, archived, dates; a note's
-  category suggests the ones in use as you type),
+  category suggests the ones in use as you type; a project's sources and
+  websites are links, each with × to remove it and a field to add one),
   attachments and links on the right. Links shows "Linked from" and "Links
   to"; "Add a link…" searches everything (items, events, tasks, journal entries,
   contacts) and adds the choice to the item's `links`, and × removes such a

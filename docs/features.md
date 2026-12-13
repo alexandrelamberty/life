@@ -12,6 +12,8 @@ What Life Suite does today, part by part. Planned features are in the
 - Lists sort by change, creation or title, either way round (`--sort title-desc`),
   with pinned items first if asked (`--pinned-first`).
 - Full-text search with filters, tags, links and backlinks.
+- Projects list where their source code is and their websites
+  (`sources`, `websites`), shown as links in the app and on the website.
 - Notes have a `category` (`Software / Go`): `life note list --category`,
   `life note categories`.
 - Attachments: `life <type> attach` adds files (up to 50 MB) to an item,

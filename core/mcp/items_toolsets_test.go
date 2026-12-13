@@ -118,4 +118,16 @@ func TestProjects(t *testing.T) {
 	if p.Fields["status"] != "done" {
 		t.Errorf("status %v", p.Fields["status"])
 	}
+	// Source code URLs and websites (decision 0065): lists, separated by spaces.
+	decode(t, cs, "project_get", map[string]any{"ref": p.ID}, &got)
+	decode(t, cs, "project_update", map[string]any{"ref": p.ID, "updated": got.Updated,
+		"fields": map[string]string{"sources": "https://git.example.org/k https://github.com/x/k", "websites": "https://k.example.org"}}, &p)
+	if s, ok := p.Fields["sources"].([]any); !ok || len(s) != 2 || s[1] != "https://github.com/x/k" {
+		t.Errorf("sources %v", p.Fields["sources"])
+	}
+	decode(t, cs, "project_get", map[string]any{"ref": p.ID}, &got)
+	if err := fails(t, cs, "project_update", map[string]any{"ref": p.ID, "updated": got.Updated,
+		"fields": map[string]string{"websites": "k.example.org"}}); !strings.Contains(err, "want an http:// or https:// URL") {
+		t.Errorf("bad website: %q", err)
+	}
 }

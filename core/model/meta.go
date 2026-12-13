@@ -69,7 +69,14 @@ type ProjectMeta struct {
 	Due      Date          `json:"due,omitempty"`
 	Area     string        `json:"area,omitempty"`
 	TaskList string        `json:"task_list,omitempty"` // calendar collection slug
+	// Sources are where the project's source code is (repositories), and
+	// Websites its sites, each a list of absolute http(s) URLs (decision 0065).
+	Sources  []string `json:"sources,omitempty"`
+	Websites []string `json:"websites,omitempty"`
 }
+
+// MaxURLs is the most URLs a project's sources or websites hold.
+const MaxURLs = 20
 
 type ArticleMeta struct {
 	URL        string     `json:"url,omitempty"`
@@ -162,6 +169,30 @@ func (m *ProjectMeta) Validate() error {
 		if err := ValidateSlug(m.TaskList); err != nil {
 			return invalid("task_list", "%v", err)
 		}
+	}
+	for _, f := range []struct {
+		name string
+		urls []string
+	}{{"sources", m.Sources}, {"websites", m.Websites}} {
+		name, urls := f.name, f.urls
+		if len(urls) > MaxURLs {
+			return invalid(name, "%d URLs: at most %d", len(urls), MaxURLs)
+		}
+		for _, u := range urls {
+			if err := webURL(name, u); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// webURL checks a URL of a project's sources or websites: http or https,
+// with a host.
+func webURL(name, s string) error {
+	u, err := url.Parse(s)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return invalid(name, "%q: want an http:// or https:// URL", s)
 	}
 	return nil
 }

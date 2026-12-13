@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { choices, setExpr, splitFields, tagList } from './fields'
+import { choices, setExpr, shortURL, splitFields, tagList } from './fields'
 
 describe('fields', () => {
   it('offers statuses by type', () => {
@@ -26,4 +26,14 @@ describe('splitFields', () => {
   it('handles items without fields', () => {
     expect(splitFields([])).toEqual({ top: [], side: [] })
   })
+})
+
+describe('shortURL', () => {
+  const cases: [string, string][] = [
+    ['https://github.com/me/life-suite', 'github.com/me/life-suite'],
+    ['https://www.example.org/', 'example.org'],
+    ['http://lan.box:3000/r?tab=1#top', 'lan.box:3000/r?tab=1#top'],
+    ['not a url', 'not a url'],
+  ]
+  for (const [u, want] of cases) it(u, () => expect(shortURL(u)).toBe(want))
 })

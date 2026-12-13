@@ -17,8 +17,10 @@ type SetResult struct {
 // Apply changes fields of it from `life <type> set` expressions (section 11):
 //
 //	key=value    set a field; an empty value clears it
-//	key+=value   add to tags or links (comma-separated values allowed)
-//	key-=value   remove from tags or links
+//	key+=value   add to tags, links or a list field such as a project's
+//	             sources (tags and links: comma-separated values; a list
+//	             field: separated by spaces)
+//	key-=value   remove from them
 //
 // Keys are frontmatter names: common fields, the type's fields, or any other
 // name, which goes to extra (its value read as YAML: 3, true, [a, b]). The
@@ -67,8 +69,12 @@ func apply(it *model.Item, key, op, val string, res *SetResult) error {
 		}
 		return usage(expr, key+" is read-only")
 	}
-	if op != "=" && key != doc.KeyTags && key != doc.KeyLinks {
-		return usage(expr, op+" only works on tags and links")
+	listField := false
+	if f, ok := model.MetaFieldByName(it.Meta, key); ok && f.Kind == model.FieldList {
+		listField = true
+	}
+	if op != "=" && key != doc.KeyTags && key != doc.KeyLinks && !listField {
+		return usage(expr, op+" only works on tags, links and list fields")
 	}
 	switch key {
 	case doc.KeyTitle:
@@ -111,6 +117,9 @@ func apply(it *model.Item, key, op, val string, res *SetResult) error {
 		}
 	default:
 		if f, ok := model.MetaFieldByName(it.Meta, key); ok {
+			if f.Kind == model.FieldList {
+				return f.SetList(editList(f.List(), model.SplitList(val), op))
+			}
 			if err := f.Set(val); err != nil {
 				return usage(expr, err.Error())
 			}

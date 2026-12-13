@@ -518,3 +518,23 @@ func TestRecoverKilledEdit(t *testing.T) {
 		t.Errorf("buffer left after apply: %q", out)
 	}
 }
+
+func TestProjectURLs(t *testing.T) {
+	c := newCLI(t)
+	p := id(c.ok("project", "new", "Life", "--no-edit"))
+	c.ok("project", "set", p, "sources=https://git.example.org/life https://github.com/x/life", "websites+=https://life.example.org")
+	c.ok("project", "set", p, "sources-=https://github.com/x/life")
+	show := c.ok("project", "show", p)
+	if !strings.Contains(show, "sources: ['https://git.example.org/life']\n") || !strings.Contains(show, "websites: ['https://life.example.org']\n") {
+		t.Errorf("show:\n%s", show)
+	}
+	var js struct {
+		Meta map[string]any `json:"meta"`
+	}
+	json.Unmarshal([]byte(c.ok("project", "show", p, "--format", "json")), &js)
+	if s, ok := js.Meta["sources"].([]any); !ok || len(s) != 1 || s[0] != "https://git.example.org/life" {
+		t.Errorf("json meta %v", js.Meta)
+	}
+	c.fails(exitInvalid, "project", "set", p, "websites=life.example.org")
+	c.fails(exitInvalid, "project", "set", p, "area+=x")
+}

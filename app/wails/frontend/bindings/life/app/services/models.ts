@@ -405,10 +405,16 @@ export interface Field {
     "name": string;
 
     /**
-     * text | date | int
+     * text | date | int | list
      */
     "kind": string;
     "value": string;
+
+    /**
+     * Values are a list field's values (decision 0065); Value holds them
+     * separated by spaces, as Set takes them.
+     */
+    "values"?: string[] | null;
 }
 
 /**

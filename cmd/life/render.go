@@ -38,7 +38,11 @@ func (e *env) renderItem(ctx context.Context, a *app, it *model.Item, slug strin
 	meta = append(meta, "updated "+e.formatDate(it.Updated))
 	b.WriteString(st.dim(strings.Join(meta, " · ")) + "\n")
 	for _, f := range model.MetaFields(it.Meta) {
-		if v := f.String(); v != "" && f.Name != "status" && f.Name != "read_status" {
+		v := f.String()
+		if f.Kind == model.FieldList {
+			v = strings.Join(f.List(), ", ")
+		}
+		if v != "" && f.Name != "status" && f.Name != "read_status" {
 			b.WriteString(st.dim(f.Name+": ") + v + "\n")
 		}
 	}

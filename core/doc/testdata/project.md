@@ -20,6 +20,10 @@ start: 2026-11-01
 due: 2027-03-31
 area: dev
 task_list: work
+sources:
+  - https://git.example.org/alexandre/life-suite
+  - https://github.com/example/life-suite-mirror
+websites: ['https://life.example.org']
 created: 2026-11-23T19:20:00.000+01:00
 updated: 2026-11-23T19:41:12.345+01:00
 rev: 1841

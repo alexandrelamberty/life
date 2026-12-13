@@ -3,8 +3,10 @@
   // (ItemService.Set), so validation is the same. placement "top": type,
   // notebook and status in a row above the text; "side": the rest, for the
   // side panel.
-  import { ItemService, type Item, type Collection } from '../lib/api'
-  import { choices, setExpr, splitFields, tagList } from '../lib/fields'
+  import X from '@lucide/svelte/icons/x'
+  import { ItemService, UI, message, type Item, type Collection } from '../lib/api'
+  import { choices, listLabels, setExpr, shortURL, splitFields, tagList } from '../lib/fields'
+  import IconButton from './IconButton.svelte'
   import { itemTypes } from '../lib/route'
   import { app, attempt } from '../lib/state.svelte'
   import SuggestInput from './SuggestInput.svelte'
@@ -20,6 +22,8 @@
   let notebooks: Collection[] = $state([])
   let categories: string[] = $state([])
   let newTag = $state('')
+  /** The URL being typed into each list field (sources, websites). */
+  let newURL: Record<string, string> = $state({})
 
   $effect(() => {
     void app.version
@@ -40,6 +44,26 @@
     if (it) onchange(it)
   }
 
+  // A list field (decision 0065) changes one URL at a time: += and -=.
+  async function addURL(e: SubmitEvent, name: string) {
+    e.preventDefault()
+    const u = (newURL[name] ?? '').trim()
+    if (!u) return
+    const it = await attempt(ItemService.Set(item.id, [`${name}+=${u}`]))
+    if (it) {
+      onchange(it)
+      newURL[name] = ''
+    }
+  }
+
+  async function openURL(u: string) {
+    try {
+      await UI.OpenURL(u)
+    } catch (err) {
+      app.notify(message(err), true)
+    }
+  }
+
   function addTags(e: SubmitEvent) {
     e.preventDefault()
     const tags = tagList(newTag)
@@ -48,9 +72,27 @@
   }
 </script>
 
-{#snippet field(f: { name: string; value: string; kind: string })}
+{#snippet field(f: { name: string; value: string; kind: string; values?: string[] | null })}
   {@const opts = choices(item.type, f.name)}
-  {#if f.name === 'category'}
+  {#if f.kind === 'list'}
+    <ul class="urls">
+      {#each f.values ?? [] as u (u)}
+        <li>
+          <a href={u} title={u} onclick={(e) => (e.preventDefault(), openURL(u))}>{shortURL(u)}</a>
+          <IconButton flat icon={X} size={14} label="Remove {u}" onclick={() => set(`${f.name}-=${u}`)} />
+        </li>
+      {/each}
+    </ul>
+    <form onsubmit={(e) => addURL(e, f.name)}>
+      <input
+        type="url"
+        bind:value={newURL[f.name]}
+        placeholder={listLabels[f.name]?.placeholder ?? 'https://…'}
+        aria-label={listLabels[f.name]?.add ?? `Add to ${f.name}`}
+        spellcheck="false"
+      />
+    </form>
+  {:else if f.name === 'category'}
     <SuggestInput
       value={f.value}
       options={categories}
@@ -178,5 +220,26 @@
   }
   .small {
     font-size: 0.85em;
+  }
+  .urls {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .urls li {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    min-width: 0;
+  }
+  .urls a {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .urls + form {
+    margin-top: 0.2rem;
   }
 </style>

@@ -21,8 +21,11 @@ type ItemService struct{ a *App }
 // Field is one type-specific field (meta), by its frontmatter name.
 type Field struct {
 	Name  string `json:"name"`
-	Kind  string `json:"kind"` // text | date | int
+	Kind  string `json:"kind"` // text | date | int | list
 	Value string `json:"value"`
+	// Values are a list field's values (decision 0065); Value holds them
+	// separated by spaces, as Set takes them.
+	Values []string `json:"values,omitempty"`
 }
 
 // Item is an item for the item view and properties panel.
@@ -191,8 +194,10 @@ func (s *ItemService) item(ctx context.Context, it *model.Item) *Item {
 			kind = "date"
 		case model.FieldInt:
 			kind = "int"
+		case model.FieldList:
+			kind = "list"
 		}
-		out.Fields = append(out.Fields, Field{Name: f.Name, Kind: kind, Value: f.String()})
+		out.Fields = append(out.Fields, Field{Name: f.Name, Kind: kind, Value: f.String(), Values: f.List()})
 	}
 	return out
 }

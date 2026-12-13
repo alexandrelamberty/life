@@ -189,7 +189,7 @@ Any other frontmatter key is kept in `extra` and written back unchanged.
 | memo | `due` (date, optional) | Quick capture; short; usually no title |
 | note | `source` (URL, optional); `category` (levels joined by ` / `, e.g. `Software / Go`; optional; decision 0041) | Long-lived reference material |
 | idea | `status`: seed · growing · ready · done · dropped; `promoted_to` (project ID) | Ideas with a lifecycle; `life idea promote` creates a project |
-| project | `status`: planned · active · paused · done · cancelled; `start`, `due` (dates); `area` (string); `task_list` (calendar collection, optional) | Groups notes, ideas and CalDAV tasks |
+| project | `status`: planned · active · paused · done · cancelled; `start`, `due` (dates); `area` (string); `task_list` (calendar collection, optional); `sources`, `websites` (lists of http(s) URLs: source code and sites, decision 0065) | Groups notes, ideas and CalDAV tasks |
 | article | `url`, `author`, `site`, `published` (date), `read_status`: unread · reading · read; `rating` (1–5) | Saved or written articles; body holds the content or your notes |
 
 Schemas live in code (`core/model`) with a version number so a client can validate and migrate frontmatter.
@@ -716,7 +716,7 @@ The same verbs apply to `memo`, `note`, `project`, `idea` and `article`.
 | `life note categories` | Categories of notes with counts |
 | `life <type> show <ref> [--raw\|--render]` | Life Markdown to stdout; `--raw` = body only; `--render` = formatted for the terminal |
 | `life <type> edit <ref>` | Editor flow (section 10) |
-| `life <type> set <ref> key=value…` | Change fields without opening the editor (`status=active`, `tags+=go`) |
+| `life <type> set <ref> key=value…` | Change fields without opening the editor (`status=active`, `tags+=go`, `sources+=https://…`; `+=`/`-=` on tags, links and list fields) |
 | `life <type> rm <ref> [--yes]` | Soft delete |
 | `life <type> archive <ref>` / `unarchive` |  |
 | `life <type> convert <ref> <new-type>` | Change type; fields not valid for the new type move to `extra` (as `<oldtype>_<field>` when the new type has a field of that name), so converting back restores them (decision 0012) |
