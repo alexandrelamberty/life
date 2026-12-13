@@ -69,8 +69,11 @@ core/            shared library for every client and the server (no HTTP, no UI)
   blobs/         content-addressed file store for attachments (blobs/ab/cd/<sha256>), used
                  by clients and the server (decision 0032)
   backups/       backup folders shared by lifed and the clients: make, list, prune,
-                 look up, stage and check a backup, copy attachment files back
-                 (decisions 0072, 0074)
+                 look up, stage and check a backup, copy attachment files back; remote.go
+                 copies them to and from a network share (decisions 0072, 0074, 0075)
+  shares/        network shares: one FS interface over SMB (cloudsoda/go-smb2), WebDAV
+                 (net/http), SFTP (pkg/sftp) and local folders; URL parsing, passwords
+                 in the OS keyring (decision 0075)
   exportfmt/     export archive, import, git commit of an export
   mdimport/      a folder of plain Markdown files as notes: frontmatter (lenient when not
                  YAML), categories from folders, attachments, links, git dates (decision 0041)
@@ -87,7 +90,8 @@ core/            shared library for every client and the server (no HTTP, no UI)
                  create/update/delete rules shared by the CLI and the app (decision 0033)
   client/        opens a client: config, database, services, sync session, login/logout,
                  sync status, conflicts, database change watcher (decision 0029), this
-                 device's backups and restore (backup.go, decision 0074)
+                 device's backups and restore (backup.go, decision 0074), its network
+                 shares (shares.go, decision 0075)
   mcp/           MCP tools for `life mcp`: toolset registry, access levels and
                  annotations, error messages; one file per toolset (decisions 0044, 0049)
   internal/itemgen/  random valid items for property tests (rapid)
@@ -283,6 +287,12 @@ To inspect a database, use any SQLite shell, for example
 - Commands are tested in-process. `cmd/life` tests build an `env` with their own
   stdin, stdout, stderr and environment (a temporary `HOME` and XDG directories),
   see `newCLI` in `cmd/life/main_test.go`. `cmd/lifed` uses `run(...)`.
+- Network shares are tested in-process: WebDAV against `golang.org/x/net/webdav`,
+  SFTP against `pkg/sftp`'s server behind an in-process SSH server. SMB has no Go
+  server, so `TestSMB` in `core/shares` runs only when `LIFE_TEST_SMB_URL`
+  (`smb://me@127.0.0.1:14450/backup/life`, an empty folder) and
+  `LIFE_TEST_SMB_PASSWORD` are set, for example against a Samba container
+  (Debian with `samba`, a user added with `smbpasswd -a`, port 445 published).
 - No test needs a real editor. The test binary itself acts as the editor when
   `LIFE_FAKE_EDITOR=1` is set (see `TestMain` in `cmd/life` and `core/editflow`),
   so editor tests run on every platform. With `LIFE_RUN_MAIN=1` it acts as `life`,

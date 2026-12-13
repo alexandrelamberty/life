@@ -24,6 +24,7 @@ import (
 	"life/core/config"
 	"life/core/model"
 	"life/core/render"
+	"life/core/shares"
 	"life/internal/buildinfo"
 )
 
@@ -70,6 +71,9 @@ type Options struct {
 	DeviceName string
 	// LogStderr writes the log (app.log, decision 0067) to stderr as well.
 	LogStderr bool
+	// Secrets keeps network share passwords (decision 0075); nil = the OS
+	// keyring.
+	Secrets shares.Secrets
 }
 
 // App owns the client and every service.
@@ -105,6 +109,8 @@ type App struct {
 	Server *ServerService
 	// Backup: this device's own backups (decision 0074).
 	Backup *BackupService
+	// Shares: network shares (decision 0075).
+	Shares *ShareService
 
 	log     *slog.Logger
 	logFile *logFile
@@ -152,6 +158,9 @@ func New(ctx context.Context, o Options) (*App, error) {
 		return nil, err
 	}
 	c.Flow.Editor = cfg.AppEditor
+	if o.Secrets != nil {
+		c.Secrets = o.Secrets
+	}
 	a := &App{c: c, opts: o, render: render.New(), emit: o.Emitter, auth: o.Auth}
 	a.logFile = &logFile{path: filepath.Join(cfg.Paths.StateDir, LogFileName), max: LogMaxBytes}
 	var w io.Writer = a.logFile
@@ -177,6 +186,7 @@ func New(ctx context.Context, o Options) (*App, error) {
 	a.Devices = &DeviceService{a: a}
 	a.Server = &ServerService{a: a}
 	a.Backup = &BackupService{a: a}
+	a.Shares = &ShareService{a: a}
 	a.log.Info("opened", "program", o.Program, "version", Version())
 	return a, nil
 }

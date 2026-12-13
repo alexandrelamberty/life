@@ -124,6 +124,11 @@ export interface BackupState {
     "backups": client$0.BackupInfo[] | null;
     "can_restore": boolean;
     "local_only": boolean;
+
+    /**
+     * Shares: the shares a backup can be copied to (decision 0075).
+     */
+    "shares": string[] | null;
 }
 
 /**
@@ -471,6 +476,16 @@ export interface Holding {
      */
     "takes": boolean;
     "count": number;
+}
+
+/**
+ * HostKey is an SFTP server's key to trust: save the share again with
+ * Share.HostKey = Key once the user has compared Fingerprint.
+ */
+export interface HostKey {
+    "key": string;
+    "fingerprint": string;
+    "changed": boolean;
 }
 
 /**
@@ -873,6 +888,16 @@ export interface RunOutput {
 }
 
 /**
+ * SaveResult is what saving a share did: Entries in its folder, or a host
+ * key to trust first (nothing saved).
+ */
+export interface SaveResult {
+    "saved": boolean;
+    "entries": number;
+    "host_key"?: HostKey | null;
+}
+
+/**
  * SearchResult is one hit.
  */
 export interface SearchResult {
@@ -952,6 +977,47 @@ export interface Settings {
      * Config: config.toml's keys, for the form that changes them (decision 0040).
      */
     "config": ConfigView;
+}
+
+/**
+ * ShareBackups is the copy on the share the backups go to.
+ */
+export interface ShareBackups {
+    "share": string;
+    "backups": client$0.BackupInfo[] | null;
+}
+
+/**
+ * ShareView is a share as the page shows it.
+ */
+export interface ShareView {
+    "name": string;
+
+    /**
+     * URL: smb://[domain;]host[:port]/share[/folder], https://host/folder
+     * (WebDAV; http:// too), sftp://host[:port]/folder, or a local folder
+     * (/mnt/nas, file:///mnt/nas).
+     */
+    "url": string;
+    "user"?: string;
+
+    /**
+     * HostKey is the SFTP server's public key (authorized_keys format),
+     * trusted when the share was added; another key is refused.
+     */
+    "host_key"?: string;
+    "kind": string;
+    "needs_password": boolean;
+
+    /**
+     * HostKeyFingerprint: the trusted SFTP host key's fingerprint.
+     */
+    "host_key_fingerprint"?: string;
+
+    /**
+     * Backups: the backups are copied to this share.
+     */
+    "backups": boolean;
 }
 
 /**

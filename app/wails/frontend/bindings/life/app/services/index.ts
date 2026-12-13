@@ -15,6 +15,7 @@ import * as RunService from "./runservice.js";
 import * as SearchService from "./searchservice.js";
 import * as ServerService from "./serverservice.js";
 import * as SettingsService from "./settingsservice.js";
+import * as ShareService from "./shareservice.js";
 import * as SiteService from "./siteservice.js";
 import * as SyncService from "./syncservice.js";
 import * as TaskService from "./taskservice.js";
@@ -33,6 +34,7 @@ export {
     SearchService,
     ServerService,
     SettingsService,
+    ShareService,
     SiteService,
     SyncService,
     TaskService
@@ -57,6 +59,7 @@ export type {
     Field,
     FileView,
     Holding,
+    HostKey,
     ImportProgress,
     Item,
     ItemFilter,
@@ -74,9 +77,12 @@ export type {
     Rendered,
     RunDone,
     RunOutput,
+    SaveResult,
     SearchResult,
     ServerBackups,
     Settings,
+    ShareBackups,
+    ShareView,
     SiteBuild,
     SiteConfigFile,
     SiteLayoutPlan,

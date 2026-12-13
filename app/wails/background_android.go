@@ -54,7 +54,8 @@ func Java_com_wails_app_SyncWorker_nativeBackgroundSync(env *C.JNIEnv, _ C.jclas
 }
 
 // backgroundSync makes the daily backup when due, syncs once and returns a line for the log. entriesJSON is
-// the secure storage's entries, {"life-token:<url>": "<token>", …}.
+// the secure storage's entries: {"life-token:<url>": "<token>", …} and the
+// backup share's password, {"life-share:<name>": "<password>"}.
 func backgroundSync(root, entriesJSON string) (line string) {
 	start := time.Now()
 	ran := false // a sync that ran wrote its own line to app.log
@@ -92,6 +93,7 @@ func backgroundSync(root, entriesJSON string) (line string) {
 			Zone:     zone,
 			Platform: services.AndroidPlatform,
 			Auth:     auth,
+			Secrets:  services.SharesFromStore(entries),
 		})
 		if err != nil {
 			return "open: " + err.Error()

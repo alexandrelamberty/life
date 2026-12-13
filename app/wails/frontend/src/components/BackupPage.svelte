@@ -6,7 +6,8 @@
   import RefreshCw from '@lucide/svelte/icons/refresh-cw'
   import Dialog from './Dialog.svelte'
   import IconButton from './IconButton.svelte'
-  import { BackupService, UI, message, type BackupInfo, type BackupState } from '../lib/api'
+  import { BackupService, UI, message, type BackupInfo, type BackupState, type ShareBackups } from '../lib/api'
+  import { href } from '../lib/route'
   import { humanSize } from '../lib/attach'
   import { filesText, validTime } from '../lib/backups'
   import { app } from '../lib/state.svelte'
@@ -21,11 +22,19 @@
   let daily = $state(false)
   let at = $state('12:30')
   let keep = $state(14)
+  let share = $state('')
+  let sharePath = $state('')
   let saving = $state(false)
+
+  // The copies on the share, asked apart: a share may be slow to answer.
+  let remote: ShareBackups | null = $state(null)
+  let remoteError = $state('')
+  let remoteLoading = $state(false)
   let formError = $state('')
 
-  // The restore dialog.
+  // The restore dialog; from = the share it is on, '' = this device.
   let restoring: BackupInfo | null = $state(null)
+  let from = $state('')
   let typed = $state('')
   let running = $state(false)
   let restoreError = $state('')
@@ -35,6 +44,22 @@
     daily = d.settings.at !== ''
     at = d.settings.at || '12:30'
     keep = d.settings.keep_days
+    share = d.settings.share ?? ''
+    sharePath = d.settings.share_path ?? ''
+  }
+
+  async function loadRemote(d: BackupState) {
+    remote = null
+    remoteError = ''
+    if (!d.settings.share) return
+    remoteLoading = true
+    try {
+      remote = await BackupService.ShareBackups()
+    } catch (e) {
+      remoteError = message(e)
+    } finally {
+      remoteLoading = false
+    }
   }
 
   async function load() {
@@ -44,6 +69,7 @@
       if (d) {
         data = d
         fill(d)
+        loadRemote(d)
       }
       error = ''
     } catch (e) {
@@ -59,7 +85,13 @@
 
   function differs(d: BackupState | null): boolean {
     if (!d) return false
-    return dir !== d.settings.dir || (daily ? at : '') !== d.settings.at || Number(keep) !== d.settings.keep_days
+    return (
+      dir !== d.settings.dir ||
+      (daily ? at : '') !== d.settings.at ||
+      Number(keep) !== d.settings.keep_days ||
+      share !== (d.settings.share ?? '') ||
+      (share !== '' && sharePath.trim() !== (d.settings.share_path ?? ''))
+    )
   }
   let changed = $derived(differs(data))
 
@@ -83,10 +115,18 @@
     saving = true
     formError = ''
     try {
-      const s = await BackupService.SetSettings({ ...data.settings, dir: dir.trim(), at: time, keep_days: Number(keep) })
+      const s = await BackupService.SetSettings({
+        ...data.settings,
+        dir: dir.trim(),
+        at: time,
+        keep_days: Number(keep),
+        share,
+        share_path: share ? sharePath.trim() : '',
+      })
       if (s) {
         data.settings = s
         fill(data)
+        loadRemote(data)
       }
       app.notify('Backup settings saved')
     } catch (err) {
@@ -109,8 +149,9 @@
     }
   }
 
-  function openRestore(b: BackupInfo) {
+  function openRestore(b: BackupInfo, on = '') {
     restoring = b
+    from = on
     typed = ''
     restoreError = ''
   }
@@ -127,7 +168,7 @@
     running = true
     restoreError = ''
     try {
-      const r = await BackupService.Restore(name, typed)
+      const r = await BackupService.Restore(from ? `${from}:${name}` : name, typed)
       running = false
       restoring = null
       let msg = `Restored ${name}`
@@ -189,6 +230,43 @@
       </table>
     {/if}
 
+    {#if data.settings.share}
+      <h3>On share {data.settings.share}</h3>
+      <p class="muted">
+        Each backup is copied to <a href={href('settings', 'shares')}>share {data.settings.share}</a>{#if data.settings.share_path}, folder
+          <code>{data.settings.share_path}</code>{/if}, which keeps the same days.
+      </p>
+      {#if remoteLoading}
+        <p class="muted">Asking the share…</p>
+      {:else if remoteError}
+        <p class="error">{remoteError}</p>
+      {:else if remote && (remote.backups ?? []).length === 0}
+        <p class="muted">No backups on the share yet: the next one goes there.</p>
+      {:else if remote}
+        <table>
+          <thead><tr><th>Made</th><th>Database</th><th>Attachments</th><th>Device</th><th></th></tr></thead>
+          <tbody>
+            {#each remote.backups ?? [] as b (b.name)}
+              <tr>
+                <td>
+                  {when(b.created)}{#if b.scheduled}<span class="muted">{' · daily'}</span>{/if}
+                  <div class="muted name">{b.name}</div>
+                </td>
+                <td>{humanSize(b.db_bytes)}</td>
+                <td>{filesText(b)}</td>
+                <td>{b.device || '—'}</td>
+                <td>
+                  <div class="actions">
+                    {#if data.can_restore}<button class="danger" onclick={() => openRestore(b, remote!.share)}>Restore…</button>{/if}
+                  </div>
+                </td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      {/if}
+    {/if}
+
     <h3>Schedule</h3>
     <form onsubmit={save}>
       <label class="check"><input type="checkbox" bind:checked={daily} /> Back up every day at</label>
@@ -203,6 +281,19 @@
           {#if !app.mobile}<button type="button" onclick={chooseFolder}><FolderOpen size={16} /> Choose…</button>{/if}
         </div>
       </div>
+      <div class="row">
+        <label
+          >Copy each backup to
+          <select bind:value={share}>
+            <option value="">no share</option>
+            {#each data.shares ?? [] as s (s)}<option value={s}>share {s}</option>{/each}
+          </select></label
+        >
+        {#if share}<label>Folder on the share <input bind:value={sharePath} placeholder="life/laptop" spellcheck="false" /></label>{/if}
+      </div>
+      {#if (data.shares ?? []).length === 0}
+        <p class="muted small">Add a NAS or another machine in <a href={href('settings', 'shares')}>Network shares</a> to copy the backups there.</p>
+      {/if}
       <p class="muted">
         Best on another disk or a mounted NAS share. The app makes the daily backup once the time has passed, while it
         runs{app.mobile ? ' and in the background when the phone has a network' : ''}; on a computer, the CLI's
@@ -219,7 +310,7 @@
 {#if restoring}
   <Dialog labelledby="restore-title" onclose={closeRestore}>
     <form onsubmit={restore}>
-      <h2 id="restore-title">Restore the backup of {when(restoring.created)}?</h2>
+      <h2 id="restore-title">Restore the backup of {when(restoring.created)}{from ? ` from share ${from}` : ''}?</h2>
       <p>
         Everything on this device goes back to this backup: what you wrote since is gone. This device keeps its current
         database next to it (<code>life.db.before-restore-…</code>), and its backup settings.
@@ -270,8 +361,12 @@
     color: var(--fg-muted);
     text-transform: uppercase;
   }
-  .name {
+  .name,
+  .small {
     font-size: 0.8em;
+  }
+  select {
+    min-width: 12rem;
   }
   .actions {
     display: flex;

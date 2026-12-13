@@ -332,8 +332,8 @@ it again.
 | Devices | Every `life` client holds a full copy |
 
 **The daily backup** runs inside `lifed serve`. Turn it on and choose where it
-goes; put it on another disk or a NAS share mounted on the server, not next to
-the data:
+goes; put it on another disk or a NAS share mounted on the server (below), not
+next to the data:
 
 ```sh
 sudo -u lifed lifed backups schedule --at 03:30 --keep 14 --dir /mnt/nas/lifed-backups
@@ -360,6 +360,34 @@ backup names. A failed scheduled backup shows as `Last error` in
 | `lifed backups [list] [--json]` | The backups, newest first |
 | `lifed backups now [--json]` | Make a backup now, then remove the old ones |
 | `lifed backups schedule [--at HH:MM \| --off] [--keep N] [--dir path]` | Show or change the daily time, the days kept and the directory |
+
+**On a NAS.** `lifed` writes its backups to a folder: mount the NAS share on
+the server and give that folder to `--dir`. For an SMB share (Synology, QNAP,
+Windows, Samba), with `cifs-utils` installed:
+
+```sh
+sudo install -d -m 0700 /mnt/nas
+sudo install -m 0600 /dev/null /etc/lifed-nas.cred
+sudoedit /etc/lifed-nas.cred      # username=lifed, password=…, one per line
+```
+
+```fstab
+# /etc/fstab
+//nas.local/backup  /mnt/nas  cifs  credentials=/etc/lifed-nas.cred,uid=lifed,gid=lifed,file_mode=0600,dir_mode=0700,_netdev,nofail,x-systemd.automount  0  0
+```
+
+```sh
+sudo mount /mnt/nas
+sudo -u lifed install -d -m 0700 /mnt/nas/lifed-backups
+sudo -u lifed lifed backups schedule --at 03:30 --dir /mnt/nas/lifed-backups
+```
+
+An NFS export works the same way (`nas.local:/volume1/backup  /mnt/nas  nfs
+_netdev,nofail,x-systemd.automount  0  0`). With `nofail` the server starts
+when the NAS is off; that day's backup then fails and shows as `Last error`.
+In Docker, mount the share on the host and bind it into the container. The
+devices reach shares by themselves (*Network shares* under the CLI); `lifed`
+itself does not, as it has no keyring for the passwords.
 
 **The nightly script** does a database copy and the git export:
 
@@ -1614,6 +1642,26 @@ the folders, each copied once, as in the server's backups. The directory
 defaults to `backups/` next to the database. The settings are kept in the
 database, so the CLI and the app share them.
 
+**A copy on a NAS.** With a network share (see *Network shares* below), each
+backup is also copied there, in the same layout, and the share keeps the same
+days:
+
+```sh
+life backups schedule --share nas:laptop
+# Copy to:    share nas, folder laptop
+life backups now
+# Backed up as 20261213T213914Z in /home/me/.local/share/life/backups: database 152.0 KB, 3 attachment files.
+# Copied to share nas.
+life backups --share
+# NAME              CREATED           DATABASE  FILES       DEVICE  VERSION
+# 20261213T213914Z  2026-12-13 22:39  152.0 KB  3 (2.1 MB)  laptop  v0.5.0
+# In share nas, folder laptop.
+# Restore one with life restore nas:<name>.
+```
+
+A copy that failed (the NAS was off) is reported as the last error, and goes
+with the next backup. Give each device a folder of its own on the share.
+
 The app makes the daily backup while it runs, once the time has passed; the
 Android app also from its background job, when the phone has a network. On a
 computer where the app is not always open, run `life backups now --due` from a
@@ -1651,14 +1699,59 @@ life restore 20261213T211148Z
 The backup is checked first (`--force` restores one that fails the check). The
 restore keeps this device's pairing identity and its backup settings, and copies
 back the attachment files the backup has and this device lacks. It works while
-the app runs: the app shows the restored data at once.
+the app runs: the app shows the restored data at once. `life restore
+nas:<name>` restores a backup from the share: it is copied into the backup
+folder first, so a new device can start from the NAS (add the share, set
+`--share` to the same folder, restore).
 
 | Command | Does |
 | --- | --- |
-| `life backups [list] [--json]` | This device's backups, newest first |
+| `life backups [list] [--share] [--json]` | This device's backups, newest first; `--share`: the copies on the share |
 | `life backups now [--due] [--json]` | Back up now, then remove the backups older than the days kept. `--due`: only when the daily backup is due (prints `No backup due.` otherwise) |
-| `life backups schedule [--at HH:MM \| --off] [--keep N] [--dir path]` | Show or change the daily time, the days kept and the directory (exit 5 for a bad value) |
-| `life restore <backup> [--yes] [--force]` | Restore a backup (its name, its folder or a `life.db` file); asks first unless `--yes` (needed when not on a terminal); `--force` restores one that fails its check |
+| `life backups schedule [--at HH:MM \| --off] [--keep N] [--dir path] [--share name[:folder] \| --no-share]` | Show or change the daily time, the days kept, the directory and the share each backup is copied to (exit 5 for a bad value) |
+| `life restore <backup> [--yes] [--force]` | Restore a backup (its name, `<share>:<name>` for one on the share, its folder or a `life.db` file); asks first unless `--yes` (needed when not on a terminal); `--force` restores one that fails its check |
+
+### Network shares
+
+A device reaches folders on a NAS or another machine by itself, without
+mounting them: SMB (Windows, Samba, Synology, QNAP…, SMB 2 and 3), WebDAV
+(Nextcloud, a NAS's WebDAV server), SFTP (any SSH server), or a local folder
+(another disk, a share the system mounted). In the app: Settings → Network
+shares.
+
+```sh
+life shares add nas smb://nas.local/backup/life --user me
+# Password for me on nas:
+# Added share nas (smb): it answers, 2 entries in its folder.
+life shares add cloud https://cloud.example.org/remote.php/dav/files/me/Life --user me
+life shares add box sftp://box.local/home/me/life --user me
+# The SFTP server box.local:22 has the host key SHA256:3J0q….
+# Trust it? [y/N] y
+# Added share box (sftp): it answers, 0 entries in its folder.
+life shares
+# NAME   KIND    URL                                                    USER
+# box    sftp    sftp://box.local/home/me/life                          me
+# cloud  webdav  https://cloud.example.org/remote.php/dav/files/me/Life me
+# nas    smb     smb://nas.local/backup/life                            me
+```
+
+A share is saved only once it answers. The password goes to the OS keyring
+(service `life-suite-share`), never to a file; on Android to the Keystore.
+Compare an SFTP server's host key with the server's own
+(`ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` on it) before you trust
+it; a different key later is refused. The shares are this device's: they do
+not sync, and each device adds the ones it uses.
+
+| Command | Does |
+| --- | --- |
+| `life shares [list] [--json]` | The shares |
+| `life shares add <name> <url> [--user u] [--password-stdin] [--replace] [--trust-host-key SHA256:…]` | Add a share once it answers (`--replace` changes one; an empty password keeps the kept one). The URL is `smb://[domain;]host/share[/folder]`, `https://host/folder` (WebDAV; also `http://`, `davs://`), `sftp://host[:port]/folder` or a folder. Exit 5 for a bad name or URL |
+| `life shares test <name>` | Connect and count the entries in its folder |
+| `life shares ls <name>[:folder] [--json]` | List a folder of the share |
+| `life shares rm <name>` | Forget the share and its password; its files stay. Refused while the backups are copied to it |
+
+SFTP logs in with a password; keys from `~/.ssh` and the SSH agent are
+*later*.
 
 ## Desktop app (`life-desktop`)
 

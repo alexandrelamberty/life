@@ -15,25 +15,39 @@ import (
 // life backups and life restore: this device's own backups (decision 0074).
 
 func (e *env) backupsCommand() *cobra.Command {
+	var onShare bool
 	list := func(cmd *cobra.Command, _ []string) error {
 		ctx := cmd.Context()
 		a, err := e.open(ctx)
 		if err != nil {
 			return err
 		}
-		ls, err := a.c.Backups(ctx)
+		s, err := a.c.BackupSettings(ctx)
+		if err != nil {
+			return err
+		}
+		if onShare && s.Share == "" {
+			return usagef("the backups are not copied to a share: life backups schedule --share <name>")
+		}
+		var ls []client.BackupInfo
+		where := s.Dir
+		if onShare {
+			ls, err = a.c.ShareBackups(ctx)
+			where = "share " + s.Share
+			if s.SharePath != "" {
+				where += ", folder " + s.SharePath
+			}
+		} else {
+			ls, err = a.c.Backups(ctx)
+		}
 		if err != nil {
 			return err
 		}
 		if e.format == "json" {
 			return writeJSON(e.stdout, ls)
 		}
-		s, err := a.c.BackupSettings(ctx)
-		if err != nil {
-			return err
-		}
 		if len(ls) == 0 {
-			fmt.Fprintf(e.stdout, "No backups in %s. Make one with `life backups now`.\n", s.Dir)
+			fmt.Fprintf(e.stdout, "No backups in %s. Make one with `life backups now`.\n", where)
 			return nil
 		}
 		tb := e.newTable("NAME", "CREATED", "DATABASE", "FILES", "DEVICE", "VERSION")
@@ -45,7 +59,10 @@ func (e *env) backupsCommand() *cobra.Command {
 			tb.row(b.Name, b.Created.In(a.c.Location()).Format("2006-01-02 15:04"), humanSize(b.DBBytes), files, b.Device, b.Version)
 		}
 		tb.flush()
-		fmt.Fprintf(e.stdout, "In %s.\n", s.Dir)
+		fmt.Fprintf(e.stdout, "In %s.\n", where)
+		if onShare {
+			fmt.Fprintf(e.stdout, "Restore one with life restore %s:<name>.\n", s.Share)
+		}
 		return nil
 	}
 	cmd := &cobra.Command{
@@ -58,7 +75,11 @@ func (e *env) backupsCommand() *cobra.Command {
 		Args: noArgs,
 		RunE: list,
 	}
-	cmd.AddCommand(&cobra.Command{Use: "list", Short: "List the backups, newest first", Args: noArgs, RunE: list})
+	lc := &cobra.Command{Use: "list", Short: "List the backups, newest first", Args: noArgs, RunE: list}
+	for _, c := range []*cobra.Command{cmd, lc} {
+		c.Flags().BoolVar(&onShare, "share", false, "list the copies on the share instead")
+	}
+	cmd.AddCommand(lc)
 
 	var due bool
 	now := &cobra.Command{
@@ -80,7 +101,7 @@ func (e *env) backupsCommand() *cobra.Command {
 			} else {
 				info, err = a.c.Backup(ctx, t)
 			}
-			if err != nil {
+			if err != nil && info == nil {
 				return err
 			}
 			if info == nil {
@@ -91,7 +112,10 @@ func (e *env) backupsCommand() *cobra.Command {
 				return nil
 			}
 			if e.format == "json" {
-				return writeJSON(e.stdout, info)
+				if werr := writeJSON(e.stdout, info); werr != nil {
+					return werr
+				}
+				return err
 			}
 			s, _ := a.c.BackupSettings(ctx)
 			fmt.Fprintf(e.stdout, "Backed up as %s in %s: database %s, %d attachment files.\n", info.Name, s.Dir,
@@ -99,14 +123,17 @@ func (e *env) backupsCommand() *cobra.Command {
 			if info.MissingBlob > 0 {
 				fmt.Fprintf(e.stdout, "%d attachment files are not on this device (they are on the server).\n", info.MissingBlob)
 			}
-			return nil
+			if s.Share != "" && err == nil {
+				fmt.Fprintf(e.stdout, "Copied to share %s.\n", s.Share)
+			}
+			return err
 		},
 	}
 	now.Flags().BoolVar(&due, "due", false, "only when the daily backup is due")
 	cmd.AddCommand(now)
 
-	var at, dir string
-	var off bool
+	var at, dir, share string
+	var off, noShare bool
 	var keep int
 	schedule := &cobra.Command{
 		Use:   "schedule",
@@ -114,6 +141,8 @@ func (e *env) backupsCommand() *cobra.Command {
 		Long: "Without flags, show the backup settings. --at sets the daily time (HH:MM), --off\n" +
 			"turns it off, --keep is how many days of backups are kept (the newest is always\n" +
 			"kept) and --dir is the backup folder (an absolute path: another disk, a NAS share).\n" +
+			"--share name[:folder] copies each backup to a network share (life shares) as well,\n" +
+			"which keeps the same days; --no-share stops it.\n" +
 			"The desktop and Android apps make the daily backup; with the CLI alone, run\n" +
 			"`life backups now --due` from a timer.",
 		Args: noArgs,
@@ -127,11 +156,20 @@ func (e *env) backupsCommand() *cobra.Command {
 			if f.Changed("at") && off {
 				return usagef("give --at or --off, not both")
 			}
+			if f.Changed("share") && noShare {
+				return usagef("give --share or --no-share, not both")
+			}
 			s, err := a.c.BackupSettings(ctx)
 			if err != nil {
 				return err
 			}
-			if f.Changed("at") || off || f.Changed("keep") || f.Changed("dir") {
+			if f.Changed("at") || off || f.Changed("keep") || f.Changed("dir") || f.Changed("share") || noShare {
+				if f.Changed("share") {
+					s.Share, s.SharePath, _ = strings.Cut(share, ":")
+				}
+				if noShare {
+					s.Share, s.SharePath = "", ""
+				}
 				if f.Changed("at") {
 					s.At = at
 				}
@@ -156,6 +194,13 @@ func (e *env) backupsCommand() *cobra.Command {
 				when = "every day at " + s.At + " (while the app runs, or life backups now --due)"
 			}
 			fmt.Fprintf(e.stdout, "Directory:  %s\nSchedule:   %s\nKeep:       %d days\n", s.Dir, when, s.KeepDays)
+			if s.Share != "" {
+				fmt.Fprintf(e.stdout, "Copy to:    share %s", s.Share)
+				if s.SharePath != "" {
+					fmt.Fprintf(e.stdout, ", folder %s", s.SharePath)
+				}
+				fmt.Fprintln(e.stdout)
+			}
 			if s.Last != "" {
 				fmt.Fprintf(e.stdout, "Last:       %s\n", s.Last)
 			}
@@ -169,6 +214,8 @@ func (e *env) backupsCommand() *cobra.Command {
 	schedule.Flags().BoolVar(&off, "off", false, "no daily backup")
 	schedule.Flags().IntVar(&keep, "keep", 14, "days of backups to keep")
 	schedule.Flags().StringVar(&dir, "dir", "", "backup folder (absolute path)")
+	schedule.Flags().StringVar(&share, "share", "", "also copy each backup to this share: name[:folder]")
+	schedule.Flags().BoolVar(&noShare, "no-share", false, "stop copying backups to a share")
 	cmd.AddCommand(schedule)
 	return cmd
 }
@@ -179,7 +226,8 @@ func (e *env) restoreCommand() *cobra.Command {
 		Use:   "restore <backup>",
 		Short: "Replace this device's data with one of its backups",
 		Long: "Replace this device's data with a backup: the name of one of its backups (life\n" +
-			"backups), a backup folder, or a life.db file. The backup is checked first; the\n" +
+			"backups), <share>:<name> for one on the share the backups are copied to (life\n" +
+			"backups --share), a backup folder, or a life.db file. The backup is checked first; the\n" +
 			"current database is kept as life.db.before-restore-<time> (restore that file to undo).\n" +
 			"A running app shows the restored data at once. The device's pairing and backup\n" +
 			"settings stay. A paired device refuses: its data is on the server; restore the\n" +

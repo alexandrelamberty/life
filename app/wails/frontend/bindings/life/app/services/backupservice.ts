@@ -29,9 +29,10 @@ export function BackupNow(): $CancellablePromise<client$0.BackupInfo | null> {
 }
 
 /**
- * Restore replaces this device's data with one of its backups, after the
- * user typed the backup's name (confirm). The replaced database is kept
- * next to it (RestoreResult.Kept). A paired device refuses.
+ * Restore replaces this device's data with one of its backups (a name, or
+ * <share>:<name> for one on the share), after the user typed the backup's
+ * name (confirm). The replaced database is kept next to it
+ * (RestoreResult.Kept). A paired device refuses.
  */
 export function Restore(name: string, confirm: string): $CancellablePromise<client$0.RestoreResult | null> {
     return $Call.ByID(873344663, name, confirm);
@@ -43,6 +44,14 @@ export function Restore(name: string, confirm: string): $CancellablePromise<clie
  */
 export function SetSettings($set: client$0.BackupSettings): $CancellablePromise<client$0.BackupSettings | null> {
     return $Call.ByID(4134198648, $set);
+}
+
+/**
+ * ShareBackups lists the backups on the share they are copied to; asked
+ * apart from State, as the share may be slow to answer.
+ */
+export function ShareBackups(): $CancellablePromise<$models.ShareBackups | null> {
+    return $Call.ByID(2728042969);
 }
 
 /**

@@ -101,6 +101,10 @@ type BackupSettings struct {
 	DefaultDir string `json:"default_dir"`
 	Last       string `json:"last,omitempty"`       // name of the last backup made
 	LastError  string `json:"last_error,omitempty"` // why the last scheduled backup failed
+	// A client's copy on a network share (decision 0075): the share's name
+	// and a folder in it; "" = no copy.
+	Share     string `json:"share,omitempty"`
+	SharePath string `json:"share_path,omitempty"`
 }
 
 // BackupInfo describes one backup: its manifest.json (decisions 0072, 0074).

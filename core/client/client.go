@@ -25,6 +25,7 @@ import (
 	"life/core/editflow"
 	"life/core/items"
 	"life/core/model"
+	"life/core/shares"
 	"life/core/store"
 )
 
@@ -57,7 +58,10 @@ type Client struct {
 	Flow        *editflow.Flow
 	// Local is the zone dates are shown and typed in; SetZone changes it.
 	Local *dav.Local
-	cur   atomic.Pointer[config.Loaded]
+	// Secrets keeps the network shares' passwords (decision 0075): the OS
+	// keyring unless the platform sets another store.
+	Secrets shares.Secrets
+	cur     atomic.Pointer[config.Loaded]
 
 	mu sync.Mutex // guards the zone fields
 	// zoneFixed: timezone in config.toml names the zone; SetZone keeps it.
@@ -77,7 +81,7 @@ func Open(ctx context.Context, cfg *config.Loaded, o Options) (*Client, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", cfg.DBPath, err)
 	}
-	c := &Client{Cfg: cfg, DB: db, Blobs: blobs.New(BlobDir(cfg.DBPath), 0)}
+	c := &Client{Cfg: cfg, DB: db, Blobs: blobs.New(BlobDir(cfg.DBPath), 0), Secrets: shares.Keyring{}}
 	c.Collections = &collections.Service{DB: db, Now: o.Now, Config: fileDefaults(cfg)}
 	c.Items = items.New(db, cfg.Config.Defaults.Notebook)
 	c.Items.Collections = c.Collections

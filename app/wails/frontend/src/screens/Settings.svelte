@@ -2,6 +2,7 @@
   // Settings, one kind per page, chosen in the left column (#/settings/<section>).
   import Cloud from '@lucide/svelte/icons/cloud'
   import DatabaseBackup from '@lucide/svelte/icons/database-backup'
+  import Network from '@lucide/svelte/icons/network'
   import FileCog from '@lucide/svelte/icons/file-cog'
   import FileInput from '@lucide/svelte/icons/file-input'
   import Info from '@lucide/svelte/icons/info'
@@ -23,6 +24,7 @@
   import DevicesPage from '../components/DevicesPage.svelte'
   import ServerPage from '../components/ServerPage.svelte'
   import BackupPage from '../components/BackupPage.svelte'
+  import SharesPage from '../components/SharesPage.svelte'
   import QrScanner from '../components/QrScanner.svelte'
   import { SettingsService, SyncService, message } from '../lib/api'
   import { href } from '../lib/route'
@@ -40,6 +42,7 @@
       { id: 'devices', label: 'Devices', icon: MonitorSmartphone, show: !!app.settings?.server },
       { id: 'server', label: 'Server', icon: Server, show: !!app.settings?.server },
       { id: 'backup', label: 'Backup', icon: DatabaseBackup },
+      { id: 'shares', label: 'Network shares', icon: Network },
       { id: 'appearance', label: 'Appearance', icon: Palette },
       { id: 'collections', label: 'Collections', icon: Library },
       { id: 'tasks', label: 'Tasks', icon: SquareCheck },
@@ -222,6 +225,8 @@
         <ServerPage />
       {:else if current === 'backup'}
         <BackupPage />
+      {:else if current === 'shares'}
+        <SharesPage />
       {:else if current === 'appearance'}
         <h2>Appearance</h2>
         <div class="row">

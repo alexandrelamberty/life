@@ -125,15 +125,17 @@ every task list, by name. The phone shows the same lists' tasks as one list.
 ### This device's backups
 
 `life backups schedule` and Settings → Backup keep their settings in the
-database (`settings` table; decision 0074), not in `config.toml`, so the CLI and
-the app share them; they do not sync, and a restore keeps this device's own.
+database (`settings` table; decisions 0074, 0075), not in `config.toml`, so the CLI
+and the app share them; they do not sync, and a restore keeps this device's own.
 
 | Key | Content | Default |
 | --- | --- | --- |
 | `backup.dir` | The backup folder, absolute, not inside `blobs/` | absent: `backups/` next to the database |
 | `backup.at` | The daily time, `HH:MM` in the device's time zone | absent: no daily backup |
 | `backup.keep_days` | Days a backup is kept (the newest always is) | 14 |
-| `backup.last`, `backup.last_try`, `backup.last_error` | The last backup made, the last daily attempt, why it failed | written by `life` and the app |
+| `backup.share`, `backup.share_path` | The network share each backup is copied to, and the folder in it | absent: no copy |
+| `backup.last`, `backup.last_try`, `backup.last_error` | The last backup made, the last daily attempt, why it (or its copy) failed | written by `life` and the app |
+| `share.<name>` | A network share (`life shares`, Settings → Network shares): its URL, user and trusted SFTP host key, as JSON. The password is not here: it is in the OS keyring (service `life-suite-share`, account the share's name), on Android in the Keystore (`wails_secure`, key `life-share:<name>`) | absent |
 | `sync.local_only` | `1`: used without a server on purpose (Settings → Sync → Use this device only); pairing clears it | absent |
 
 `life` ignores unknown keys with a warning, so an older version can read a config

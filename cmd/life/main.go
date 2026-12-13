@@ -25,6 +25,7 @@ import (
 	"life/core/editflow"
 	"life/core/items"
 	"life/core/model"
+	"life/core/shares"
 	"life/core/store"
 	lsync "life/core/sync"
 	"life/internal/buildinfo"
@@ -158,9 +159,10 @@ func (e *env) run(args []string) int {
 		return exitUsage
 	case errors.As(err, new(ambiguousError)):
 		return exitAmbiguous
-	case errors.As(err, &ve), errors.As(err, new(*items.TooLargeError)), errors.Is(err, backups.ErrSettings):
+	case errors.As(err, &ve), errors.As(err, new(*items.TooLargeError)), errors.Is(err, backups.ErrSettings),
+		errors.Is(err, shares.ErrInvalid):
 		return exitInvalid
-	case errors.Is(err, store.ErrNotFound):
+	case errors.Is(err, store.ErrNotFound), errors.Is(err, client.ErrNoShare):
 		return exitNotFound
 	}
 	return exitError
@@ -222,7 +224,7 @@ func (e *env) newRoot() *cobra.Command {
 		e.recoverCommand(), e.exportCommand(), e.importCommand(), e.doctorCommand(), e.configCommand(),
 		e.loginCommand(), e.logoutCommand(), e.syncCommand(), e.conflictsCommand(), e.attachmentCommand(),
 		e.siteCommand(), e.mcpCommand(), e.devicesCommand(), e.serverCommand(),
-		e.backupsCommand(), e.restoreCommand())
+		e.backupsCommand(), e.restoreCommand(), e.sharesCommand())
 	return root
 }
 

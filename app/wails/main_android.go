@@ -59,6 +59,7 @@ func process(root string) (*services.App, error) {
 		Program:    "life-android",
 		Emitter:    procEm,
 		Auth:       client.Auth{Tokens: services.SecureTokens{Store: application.Mobile}},
+		Secrets:    services.SecureShares{Store: application.Mobile},
 		Zone:       zone,
 		Platform:   services.AndroidPlatform,
 		DeviceName: deviceName(),

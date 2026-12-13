@@ -75,6 +75,13 @@ export interface BackupSettings {
      * why the last scheduled backup failed
      */
     "last_error"?: string;
+
+    /**
+     * A client's copy on a network share (decision 0075): the share's name
+     * and a folder in it; "" = no copy.
+     */
+    "share"?: string;
+    "share_path"?: string;
 }
 
 /**

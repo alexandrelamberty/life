@@ -82,6 +82,12 @@ What Life Suite does today, part by part. Planned features are in the
   a timer, the app while it runs, and the Android background job make the daily
   one; `life restore` and Settings → Backup → Restore… put one back while the
   app runs. A paired device backs up too, but restores the server's backup.
+- Network shares: a device reaches a NAS or another machine by itself over SMB
+  (2 and 3), WebDAV or SFTP, or uses a local folder (`life shares`, Settings →
+  Network shares); passwords stay in the keyring, SFTP host keys are trusted
+  once and checked after. Each backup can be copied to a share, which keeps the
+  same days, and restored from it (`life restore nas:<name>`), also on a new
+  device.
 - `lifed collections`, `lifed check` (integrity), `lifed backup` and
   `lifed restore` (new epoch; clients resend what the backup lacks),
   `lifed export --git`; a systemd unit, Dockerfile, Compose file, Litestream
@@ -99,8 +105,10 @@ What Life Suite does today, part by part. Planned features are in the
   (your choice; Shift+Enter the other way); pin the viewers to keep several
   notes open side by side, each in its own small window.
 - Settings → Backup: this device's backups, made daily while the app runs or
-  on demand, and restored after typing the backup's name; Settings → Sync →
-  Use this device only, for a device without a server.
+  on demand, copied to a network share if you like, and restored (also from
+  the share) after typing the backup's name; Settings → Network shares adds
+  SMB, WebDAV, SFTP and folder shares; Settings → Sync → Use this device only,
+  for a device without a server.
 - Settings → Logs shows what the app reports about itself (sync runs that
   changed something or failed, errors), kept in a capped `app.log`.
 - Shopping lists on Today: task lists you add to at home and tick off in the

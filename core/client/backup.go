@@ -7,9 +7,11 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 
 	"life/core/backups"
+	"life/core/shares"
 	"life/core/store"
 	lsync "life/core/sync"
 	"life/core/syncapi"
@@ -28,6 +30,10 @@ const (
 	SettingBackupLast     = "backup.last"       // name of the last backup made
 	SettingBackupLastErr  = "backup.last_error" // why the last scheduled backup failed
 	SettingBackupLastTry  = "backup.last_try"   // RFC 3339 time of the last scheduled attempt
+	// The network share each backup is copied to, and the folder in it
+	// (decision 0075).
+	SettingBackupShare     = "backup.share"
+	SettingBackupSharePath = "backup.share_path"
 	// SettingLocalOnly is "1" when the device is used without a server on
 	// purpose: the app says "This device only" instead of "Not paired".
 	SettingLocalOnly = "sync.local_only"
@@ -78,7 +84,8 @@ func (c *Client) BackupSettings(ctx context.Context) (BackupSettings, error) {
 		return BackupSettings{}, err
 	}
 	s := BackupSettings{Dir: kv[SettingBackupDir], At: kv[SettingBackupAt], KeepDays: backups.DefaultKeepDays,
-		DefaultDir: c.DefaultBackupDir(), Last: kv[SettingBackupLast], LastError: kv[SettingBackupLastErr]}
+		DefaultDir: c.DefaultBackupDir(), Last: kv[SettingBackupLast], LastError: kv[SettingBackupLastErr],
+		Share: kv[SettingBackupShare], SharePath: kv[SettingBackupSharePath]}
 	if s.Dir == "" {
 		s.Dir = s.DefaultDir
 	}
@@ -89,8 +96,9 @@ func (c *Client) BackupSettings(ctx context.Context) (BackupSettings, error) {
 }
 
 // SetBackupSettings checks and stores the folder (absolute, not inside
-// blobs/), the daily time (HH:MM; "" = none) and the days kept. Errors
-// wrap backups.ErrSettings.
+// blobs/), the daily time (HH:MM; "" = none), the days kept, and the share
+// each backup is copied to with the folder in it ("" = none). Errors wrap
+// backups.ErrSettings.
 func (c *Client) SetBackupSettings(ctx context.Context, s BackupSettings) (BackupSettings, error) {
 	if s.Dir == "" {
 		s.Dir = c.DefaultBackupDir()
@@ -98,6 +106,15 @@ func (c *Client) SetBackupSettings(ctx context.Context, s BackupSettings) (Backu
 	dir, at, err := backups.CheckSettings(s.Dir, s.At, s.KeepDays, c.Blobs.Dir())
 	if err != nil {
 		return BackupSettings{}, err
+	}
+	sharePath := ""
+	if s.Share != "" {
+		if _, err := c.Share(ctx, s.Share); err != nil {
+			return BackupSettings{}, fmt.Errorf("%w: %v", backups.ErrSettings, err)
+		}
+		if sharePath, err = shares.Clean(s.SharePath); err != nil {
+			return BackupSettings{}, fmt.Errorf("%w: %v", backups.ErrSettings, err)
+		}
 	}
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return BackupSettings{}, fmt.Errorf("%w: %v", backups.ErrSettings, err)
@@ -107,7 +124,7 @@ func (c *Client) SetBackupSettings(ctx context.Context, s BackupSettings) (Backu
 		keep = "" // follow the database
 	}
 	if err := c.DB.SetSettings(ctx, map[string]string{SettingBackupDir: keep, SettingBackupAt: at,
-		SettingBackupKeepDays: strconv.Itoa(s.KeepDays)}); err != nil {
+		SettingBackupKeepDays: strconv.Itoa(s.KeepDays), SettingBackupShare: s.Share, SettingBackupSharePath: sharePath}); err != nil {
 		return BackupSettings{}, err
 	}
 	return c.BackupSettings(ctx)
@@ -158,7 +175,79 @@ func (c *Client) backup(ctx context.Context, now time.Time, scheduled bool) (*Ba
 	if _, err := backups.Prune(s.Dir, s.KeepDays, now); err != nil {
 		return info, fmt.Errorf("backed up as %s, but removing old backups failed: %w", info.Name, err)
 	}
+	if s.Share != "" {
+		if err := c.copyToShare(ctx, s, info.Name, now); err != nil {
+			return info, fmt.Errorf("backed up as %s, but the copy to share %s failed: %w", info.Name, s.Share, err)
+		}
+	}
 	return info, nil
+}
+
+// copyToShare copies the backup name, and any earlier one the share
+// lacks, to the share, then removes the share's old ones.
+func (c *Client) copyToShare(ctx context.Context, s BackupSettings, name string, now time.Time) error {
+	f, err := c.OpenShare(ctx, s.Share)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	r := backups.Remote{FS: f, Root: s.SharePath}
+	if err := f.Mkdir(ctx, s.SharePath); err != nil {
+		return err
+	}
+	all, err := backups.List(s.Dir)
+	if err != nil {
+		return err
+	}
+	for i := len(all) - 1; i >= 0; i-- { // oldest first: one that failed before goes now
+		if _, err := backups.Push(ctx, r, s.Dir, all[i].Name); err != nil {
+			return err
+		}
+	}
+	_, err = backups.PruneRemote(ctx, r, s.KeepDays, now)
+	return err
+}
+
+// ShareBackups lists the backups on the share they are copied to, newest
+// first; none when there is no share.
+func (c *Client) ShareBackups(ctx context.Context) ([]BackupInfo, error) {
+	s, err := c.BackupSettings(ctx)
+	if err != nil || s.Share == "" {
+		return []BackupInfo{}, err
+	}
+	f, err := c.OpenShare(ctx, s.Share)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	return backups.ListRemote(ctx, backups.Remote{FS: f, Root: s.SharePath})
+}
+
+// shareRef is a backup on the share, written <share>:<name>.
+func (c *Client) shareRef(ctx context.Context, ref string) (share, name string, ok bool) {
+	share, name, ok = strings.Cut(ref, ":")
+	if !ok || !shares.ValidName(share) || !backups.ValidName(name) {
+		return "", "", false
+	}
+	if _, err := c.Share(ctx, share); err != nil {
+		return "", "", false
+	}
+	return share, name, true
+}
+
+// pullFromShare copies a backup from the share the backups are copied to
+// into the backup folder.
+func (c *Client) pullFromShare(ctx context.Context, s BackupSettings, share, name string) error {
+	if share != s.Share {
+		return fmt.Errorf("the backups are copied to share %q, not %q", s.Share, share)
+	}
+	f, err := c.OpenShare(ctx, share)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	_, err = backups.Pull(ctx, backups.Remote{FS: f, Root: s.SharePath}, name, s.Dir)
+	return err
 }
 
 // BackupIfDue makes the scheduled backup when its daily time has passed
@@ -186,7 +275,7 @@ func (c *Client) BackupIfDue(ctx context.Context, now time.Time) (*BackupInfo, e
 		return nil, err
 	}
 	info, err := c.backup(ctx, now, true)
-	if err != nil && info == nil {
+	if err != nil {
 		c.DB.SetSettings(ctx, map[string]string{SettingBackupLastErr: err.Error()})
 	}
 	return info, err
@@ -219,15 +308,21 @@ func (c *Client) Restore(ctx context.Context, ref string, force bool, now time.T
 	if err != nil {
 		return nil, err
 	}
-	src, err := backups.Lookup(s.Dir, ref, backups.ClientLayout)
-	if err != nil {
-		return nil, err
-	}
 	l, err := c.backupLock()
 	if err != nil {
 		return nil, err
 	}
 	defer l.Unlock()
+	if share, name, ok := c.shareRef(ctx, ref); ok {
+		if err := c.pullFromShare(ctx, s, share, name); err != nil {
+			return nil, err
+		}
+		ref = name
+	}
+	src, err := backups.Lookup(s.Dir, ref, backups.ClientLayout)
+	if err != nil {
+		return nil, err
+	}
 	sl, err := lsync.TryLock(c.LockPath()) // no sync meanwhile
 	if err != nil {
 		return nil, err
@@ -257,8 +352,9 @@ func (c *Client) Restore(ctx context.Context, ref string, force bool, now time.T
 	return res, nil
 }
 
-// keepDeviceState writes this device's pairing identity and its backup and
-// sync settings into the staged backup, so they survive the restore. The
+// keepDeviceState writes this device's pairing identity and its backup,
+// sync and share settings into the staged backup, so they survive the
+// restore (a share's password is in this device's keyring). The
 // backup's epoch and cursor stay: pairing again with the server the backup
 // knew goes on from where it was.
 func (c *Client) keepDeviceState(ctx context.Context, staged string) error {
@@ -274,7 +370,7 @@ func (c *Client) keepDeviceState(ctx context.Context, staged string) error {
 		}
 	}
 	keep := map[string]string{}
-	for _, prefix := range []string{"backup.", "sync."} {
+	for _, prefix := range []string{"backup.", "sync.", settingSharePrefix} {
 		cur, err := c.DB.SettingsPrefix(ctx, prefix)
 		if err != nil {
 			return err

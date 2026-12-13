@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"errors"
+	"strings"
 	"time"
 
 	"life/core/client"
@@ -22,6 +23,14 @@ type BackupState struct {
 	Backups    []client.BackupInfo   `json:"backups"`
 	CanRestore bool                  `json:"can_restore"`
 	LocalOnly  bool                  `json:"local_only"`
+	// Shares: the shares a backup can be copied to (decision 0075).
+	Shares []string `json:"shares"`
+}
+
+// ShareBackups is the copy on the share the backups go to.
+type ShareBackups struct {
+	Share   string              `json:"share"`
+	Backups []client.BackupInfo `json:"backups"`
 }
 
 // backupEvery is how often the app looks whether the daily backup is due.
@@ -51,7 +60,30 @@ func (s *BackupService) State() (*BackupState, error) {
 		return nil, err
 	}
 	out.CanRestore = !paired
+	shs, err := c.Shares(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out.Shares = []string{}
+	for _, sh := range shs {
+		out.Shares = append(out.Shares, sh.Name)
+	}
 	return out, nil
+}
+
+// ShareBackups lists the backups on the share they are copied to; asked
+// apart from State, as the share may be slow to answer.
+func (s *BackupService) ShareBackups() (*ShareBackups, error) {
+	ctx := context.Background()
+	set, err := s.a.c.BackupSettings(ctx)
+	if err != nil {
+		return nil, err
+	}
+	list, err := s.a.c.ShareBackups(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return &ShareBackups{Share: set.Share, Backups: list}, nil
 }
 
 // SetSettings changes the folder ("" = backups/ next to the database), the
@@ -75,11 +107,12 @@ func (s *BackupService) BackupNow() (*client.BackupInfo, error) {
 	return info, nil
 }
 
-// Restore replaces this device's data with one of its backups, after the
-// user typed the backup's name (confirm). The replaced database is kept
-// next to it (RestoreResult.Kept). A paired device refuses.
+// Restore replaces this device's data with one of its backups (a name, or
+// <share>:<name> for one on the share), after the user typed the backup's
+// name (confirm). The replaced database is kept next to it
+// (RestoreResult.Kept). A paired device refuses.
 func (s *BackupService) Restore(name, confirm string) (*client.RestoreResult, error) {
-	if confirm != name {
+	if _, bare, ok := strings.Cut(name, ":"); confirm != name && (!ok || confirm != bare) {
 		return nil, errors.New("type the backup's name to restore it")
 	}
 	res, err := s.a.c.Restore(context.Background(), name, false, s.a.opts.Now())
