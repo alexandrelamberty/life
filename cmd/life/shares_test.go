@@ -26,7 +26,7 @@ func TestShares(t *testing.T) {
 			w.WriteHeader(http.StatusUnauthorized)
 			return
 		}
-		h.ServeHTTP(w, r)
+		h.ServeHTTP(plainWriter{w}, r)
 	}))
 	defer srv.Close()
 
@@ -86,3 +86,8 @@ func TestShares(t *testing.T) {
 	}
 	c.fails(exitNotFound, "shares", "rm", "nas")
 }
+
+// plainWriter hides the response's ReadFrom, so the test server writes a
+// file with Write rather than sendfile: on Windows Go's sendfile races with
+// the connection's background read (the race detector stops the test).
+type plainWriter struct{ http.ResponseWriter }

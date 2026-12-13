@@ -194,7 +194,7 @@ func TestWebDAV(t *testing.T) {
 			w.WriteHeader(http.StatusUnauthorized)
 			return
 		}
-		h.ServeHTTP(w, r)
+		h.ServeHTTP(plainWriter{w}, r)
 	}))
 	defer srv.Close()
 	os.Mkdir(dir+"/life", 0o700)
@@ -364,3 +364,8 @@ func TestFileURLPath(t *testing.T) {
 		}
 	}
 }
+
+// plainWriter hides the response's ReadFrom, so the test server writes a
+// file with Write rather than sendfile: on Windows Go's sendfile races with
+// the connection's background read (the race detector stops the test).
+type plainWriter struct{ http.ResponseWriter }
