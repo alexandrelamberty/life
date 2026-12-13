@@ -10,8 +10,10 @@ import (
 	"strings"
 	"testing"
 
+	"life/core/model"
 	"life/core/office"
 	"life/core/sheet"
+	"life/core/store"
 )
 
 // Shortcodes in a preview are filled from the attachments table, and audio
@@ -152,5 +154,41 @@ func TestReplaceAttachment(t *testing.T) {
 	}
 	if _, err := a.Items.ReplaceAttachment(n.ID, "x.svg", "%%%"); err == nil {
 		t.Error("bad base64 accepted")
+	}
+}
+
+// An XLS attachment is a sheet (decision 0057), also one attached before
+// .xls had its type (stored as application/octet-stream).
+func TestSheetXLS(t *testing.T) {
+	a, _ := newApp(t, newEnv(t), nil)
+	it := must[*Item](t)(a.Items.Create(NewItem{Type: "note", Title: "Old sheets"}))
+	data, err := os.ReadFile(filepath.Join("..", "..", "core", "sheet", "testdata", "negatives.xls"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := filepath.Join(t.TempDir(), "accounts.xls")
+	os.WriteFile(p, data, 0o600)
+	att := must[*Attachment](t)(a.Items.Attach(it.ID, p, false))
+	if att.MIME != "application/vnd.ms-excel" || att.Reference != "{{< attachment "+att.ID+" >}}" {
+		t.Fatalf("attachment %+v", att)
+	}
+	b := must[*sheet.Book](t)(a.Items.Sheet(att.ID, ""))
+	if len(b.Rows) < 4 || b.Rows[3][1] != "-1184955.00 " {
+		t.Fatalf("sheet %q", b.Rows)
+	}
+	// An older attachment with the generic type reads the same.
+	old, _ := a.c.DB.Attachment(ctx, att.ID)
+	old.ID, old.Filename, old.MIME = model.NewID(), "old.xls", "application/octet-stream"
+	if err := a.c.DB.Update(ctx, func(tx *store.Tx) error { return tx.PutAttachment(old) }); err != nil {
+		t.Fatal(err)
+	}
+	if b := must[*sheet.Book](t)(a.Items.Sheet(old.ID, "")); len(b.Rows) < 4 || b.Rows[3][1] != "-1184955.00 " {
+		t.Fatalf("generic type: %q", b.Rows)
+	}
+	if html := must[*Rendered](t)(a.Items.Preview("{{< attachment " + old.ID + " >}}")).HTML; !strings.Contains(html, `data-kind="sheet"`) {
+		t.Errorf("generic type preview: %s", html)
+	}
+	if html := must[*Rendered](t)(a.Items.Preview(att.Reference)).HTML; !strings.Contains(html, `data-kind="sheet"`) {
+		t.Errorf("preview: %s", html)
 	}
 }

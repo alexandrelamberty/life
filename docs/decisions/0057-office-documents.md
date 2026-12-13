@@ -57,7 +57,31 @@ holds to `javascript:` or another scheme is dropped there.
   bundle (a `.html` file there would be a page of its own to Hugo); the
   `doc` shortcode shows it in a scroll box.
 
-Old binary `.xls` and `.doc` files stay links.
+### XLS (added the same day)
+
+Excel 97–2003 workbooks are sheets too. `core/sheet` reads them by hand:
+`cfb.go` reads the compound file (its allocation tables, directory and
+mini stream, every index checked, a loop in a chain ends it) and `xls.go`
+the `Workbook` stream's BIFF8 records: sheets, shared strings (also when
+split across CONTINUE records), number formats, XFs, the 1904 date mode,
+and the cells (strings, numbers, RK and MULRK numbers, booleans, errors,
+and formulas' saved results). The cells go, with their number formats,
+into an in-memory excelize workbook, so numbers, dates and times are
+formatted exactly as for XLSX. Excel 95 and older files (a `Book` stream,
+BIFF5) are refused with a message. `.xls` attaches as
+`application/vnd.ms-excel`, and `sheet.MediaType` reads a sheet attached
+earlier with a generic type by its extension (also for CSV, XLSX, ODS).
+
+Two libraries were tried first: `shakinm/xlsReader` is GPL-3.0, which
+would put the MIT suite under the GPL; `extrame/xls` (Apache-2.0, last
+changed 2020) shows format codes in place of values and misreads numbers
+(231848476.76 as `0.42_ `), with no way to get the raw values. Reading by
+hand is about 500 lines and no dependency. The library's sample files,
+with the XLSX each was saved as, are the tests: an XLS reads as its twin
+(one cell's format differs between the two files and is noted), and
+damaged copies read or fail without a crash.
+
+Old Word `.doc` files stay links.
 
 ## Why
 

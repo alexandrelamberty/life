@@ -72,7 +72,7 @@ What Life Suite does today, part by part. Planned features are in the
   window of its own (`life-desktop --palette`).
 - Paste or drop files into the editor to attach them; images show in the text,
   and `{{< attachment <id> >}}` shortcodes play audio and video and show PDFs,
-  CSV/XLSX/ODS sheets, DOCX/ODT documents, text files and STL 3D models.
+  CSV/XLSX/ODS/XLS sheets, DOCX/ODT documents, text files and STL 3D models.
 - The rendered text has a reading layout of its own: GitHub-style alerts
   (`> [!NOTE]`, `[!TIP]`, `[!WARNING]`…), code blocks with their language and
   a Copy button, and `#` links on headings that `[see](#heading)` links follow.

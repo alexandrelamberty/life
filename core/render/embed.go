@@ -59,7 +59,7 @@ func KindOf(mediaType string) string {
 	case mt == "application/pdf":
 		return "pdf"
 	case mt == "text/csv", mt == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-		mt == "application/vnd.oasis.opendocument.spreadsheet":
+		mt == "application/vnd.oasis.opendocument.spreadsheet", mt == "application/vnd.ms-excel":
 		return "sheet"
 	case mt == "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 		mt == "application/vnd.oasis.opendocument.text":
@@ -76,6 +76,9 @@ func KindOf(mediaType string) string {
 	return KindFile
 }
 
+// sheetExt are the extensions of the sheets core/sheet reads.
+var sheetExt = map[string]bool{".csv": true, ".xlsx": true, ".ods": true, ".xls": true}
+
 // KindOfFile is KindOf, but a file stored with a generic type is known by
 // its extension: an STL attached before Life knew the extension is
 // application/octet-stream, and an ASCII one may be text/plain.
@@ -84,6 +87,9 @@ func KindOfFile(mediaType, filename string) string {
 	generic := mt == "" || mt == "application/octet-stream" || mt == "text/plain" // an ASCII STL sniffs as text
 	if generic && strings.EqualFold(path.Ext(filename), ".stl") {
 		return "model"
+	}
+	if generic && sheetExt[strings.ToLower(path.Ext(filename))] {
+		return "sheet" // an XLS or other sheet attached before Life knew the extension
 	}
 	if generic && RenderFileKind("", filename) != "" && RenderFileKind("", filename) != "markdown" {
 		return "render" // HTML or SVG attached before Life knew them (decision 0058)

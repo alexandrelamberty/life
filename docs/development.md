@@ -61,8 +61,9 @@ core/            shared library for every client and the server (no HTTP, no UI)
   render/        Markdown → sanitised HTML for the apps: wikilinks, attachment URLs,
                  shortcode placeholders (embed.go, decision 0037), highlighting, the
                  sanitiser policy
-  sheet/         CSV, XLSX and ODS sheets as text cells for the apps' sheet viewer (excelize;
-                 ODS by hand, decision 0057)
+  sheet/         CSV, XLSX, ODS and XLS sheets as text cells for the apps' sheet viewer
+                 (excelize; ODS, and XLS's compound file and BIFF8 records, by hand,
+                 decision 0057); testdata/*.xls with their .xlsx twins
   office/        DOCX and ODT documents as simple HTML for the doc viewer and the website
                  (decision 0057); sanitised by render.SanitizeDocument
   blobs/         content-addressed file store for attachments (blobs/ab/cd/<sha256>), used

@@ -25,7 +25,7 @@ func (s *ItemService) Sheet(attID, name string) (*sheet.Book, error) {
 	if err != nil {
 		return nil, err
 	}
-	return sheet.Read(data, m.MIME, name, sheet.Limits{})
+	return sheet.Read(data, sheet.MediaType(m.MIME, m.Filename), name, sheet.Limits{})
 }
 
 // Document reads a DOCX or ODT attachment as sanitised HTML (decision

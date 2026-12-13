@@ -100,7 +100,7 @@ func TestXLSX(t *testing.T) {
 }
 
 func TestNotSheet(t *testing.T) {
-	if _, err := Read([]byte("x"), "application/vnd.ms-excel", "", Limits{}); !errors.Is(err, ErrNotSheet) { // .xls: not read
+	if _, err := Read([]byte("x"), "application/zip", "", Limits{}); !errors.Is(err, ErrNotSheet) {
 		t.Fatalf("err %v", err)
 	}
 }

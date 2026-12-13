@@ -166,6 +166,7 @@ func TestKindOf(t *testing.T) {
 		"application/vnd.openxmlformats-officedocument.wordprocessingml.document": "doc",
 		"application/vnd.oasis.opendocument.text":                                 "doc",
 		"application/msword":        KindFile, // .doc: not read
+		"application/vnd.ms-excel":  "sheet",
 		"text/plain; charset=utf-8": "text", "text/markdown": "text", "application/json": "text", "text/html": "render",
 		"application/zip": KindFile, "": KindFile, "nonsense": KindFile,
 		"model/stl": "model", "application/sla": "model", "model/x.stl-binary": "model", "model/obj": KindFile, // later

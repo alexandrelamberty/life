@@ -376,11 +376,7 @@ func sheetJSON(ctx context.Context, files exportfmt.Files, src *SheetSource, dry
 	if data == nil {
 		return nil
 	}
-	mt := src.MIME
-	if strings.EqualFold(path.Ext(src.Filename), ".csv") {
-		mt = "text/csv" // a CSV stored as text/plain
-	}
-	book, err := sheet.Read(data, mt, src.Sheet, sheet.DefaultLimits)
+	book, err := sheet.Read(data, sheet.MediaType(src.MIME, src.Filename), src.Sheet, sheet.DefaultLimits)
 	if err != nil {
 		return nil
 	}

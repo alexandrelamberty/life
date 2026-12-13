@@ -844,7 +844,7 @@ is shown as missing, never as an error.
 
 Any file, up to 50 MB, can be attached to an item. Attaching prints the Markdown
 that shows it in the body: an image with `![name](attachment:<id>)`; audio,
-video, a PDF, a CSV, XLSX or ODS sheet, a DOCX or ODT document, a text file or an
+video, a PDF, a CSV, XLSX, ODS or XLS sheet, a DOCX or ODT document, a text file or an
 STL 3D model with a shortcode,
 `{{< attachment <id> >}}`, which the apps show with a player or viewer (see
 "Shortcodes" below); any other file as a link `[name](attachment:<id>)`. Paste
@@ -899,7 +899,7 @@ the viewer picks it yourself, and arguments set it up:
 | `audio` | a player | `start` (`90`, `1:30`, `1m30s`), `loop`, `caption` |
 | `video` | a player as wide as the note (`width` makes it narrower) | `width`, `start`, `loop`, `muted`, `poster` (an image attachment's ID), `caption` |
 | `pdf` | the pages (the first 200) | `page`, `height`, `caption` |
-| `sheet` | a CSV (comma, semicolon or tab), XLSX or ODS sheet as a table, with a tab per sheet; the values saved in the file, formulas are not computed again; the first 500 rows and 50 columns | `sheet`, `rows`, `header=false`, `height`, `caption` |
+| `sheet` | a CSV (comma, semicolon or tab), XLSX, ODS or XLS (Excel 97–2003) sheet as a table, with a tab per sheet; the values saved in the file, formulas are not computed again; the first 500 rows and 50 columns | `sheet`, `rows`, `header=false`, `height`, `caption` |
 | `doc` | a DOCX (Word) or ODT (LibreOffice Writer) document as text: headings, paragraphs, bold, italic, underline, strike-through, links, lists, tables and pictures (PNG, JPEG, GIF, WebP, BMP), with its number of words; not its layout, fonts, headers, footers, footnotes or comments. A long document shows its first part (decision 0057) | `height`, `caption` |
 | `render` | an HTML, Markdown or SVG file rendered: HTML sanitised, Markdown as a text of its own, SVG as an image (the first MB; decision 0058). HTML and SVG files get it by type | `height`, `caption` |
 | `text` | a text file highlighted as code, or a Markdown file rendered (the first MB) | `lang`, `height`, `caption` |
@@ -914,7 +914,8 @@ shortcode without an ID and a deleted attachment show a framed warning line
 instead. A plain link to an attachment, `[name](attachment:<id>)`, shows as a
 chip with the file's icon and size, struck through when the attachment was
 deleted; the Attachments panel shows the same icons. In the CLI and in exports a
-shortcode is plain text. Old binary `.xls` and `.doc` files are links.
+shortcode is plain text. Old Word `.doc` files and Excel 95 or older `.xls` files are
+links.
 
 An attachment `<id>` is a full ID or a unique prefix of 4 or more characters;
 `life <type> attachments` lists them. Several matches exit with code 4. A file
@@ -1108,7 +1109,7 @@ life site serve ~/sites/garden                # preview on http://localhost:1313
   their pages; a link to an item that is not published shows only its label,
   never the item's title. Images, files and shortcodes (`{{< video … >}}`)
   work on the site as in the app, with the same shortcode names: image,
-  audio, video and PDF are shown, a sheet (CSV, XLSX or ODS) is a table (the
+  audio, video and PDF are shown, a sheet (CSV, XLSX, ODS or XLS) is a table (the
   first 500 rows and 50 columns at most, or `rows=`), a text file is
   highlighted, a document (DOCX or ODT) is its text as in the app, read
   when the site is built, an HTML or SVG file and a `render` block's output
@@ -1739,7 +1740,7 @@ at one for its name, as used below):
   reference into the text at the cursor ("Insert all" at the top, every
   file's), and dragging a file from the panel onto the text puts it where you
   drop it; a reference removed from the text leaves the file attached, so it
-  can be inserted again. Audio, video, PDFs, CSV, XLSX and ODS sheets, DOCX and ODT
+  can be inserted again. Audio, video, PDFs, CSV, XLSX, ODS and XLS sheets, DOCX and ODT
   documents, text files and STL models are inserted as shortcodes and show with a player or viewer in the rendered
   text (see "Shortcodes" above); typing `{{<` at the start of a line in the
   editor offers the item's attachments. Images show in the text; clicking any
