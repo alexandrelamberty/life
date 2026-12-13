@@ -167,6 +167,23 @@ export function commands(): Command[] {
       when: (c) => c.desktop && mainWindow(c),
       run: () => app.foldSidebar(!app.sidebarFolded),
     },
+    // The side columns of the list screens (decision 0060).
+    {
+      id: 'view.panel.list',
+      title: 'Hide or show the list column',
+      group: 'View',
+      keywords: 'panel sidebar left collapse expand focus',
+      when: (c) => c.desktop && mainWindow(c),
+      run: () => app.togglePanel('list'),
+    },
+    {
+      id: 'view.panel.details',
+      title: 'Hide or show the details column',
+      group: 'View',
+      keywords: 'panel properties right collapse expand focus',
+      when: (c) => c.desktop && mainWindow(c),
+      run: () => app.togglePanel('details'),
+    },
   ]
 }
 

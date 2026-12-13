@@ -28,6 +28,12 @@ describe('commands', () => {
     expect(offered(ctx({ quick: true })).some((c) => c.id === 'view.fold')).toBe(false)
     expect(offered(ctx({ quick: true })).some((c) => c.id === 'view.theme.dark')).toBe(false)
   })
+  it('offer the side columns in the desktop main window only', () => {
+    const has = (o: Parameters<typeof ctx>[0]) => offered(ctx(o)).filter((c) => c.id.startsWith('view.panel.')).length
+    expect(has({})).toBe(2)
+    expect(has({ quick: true })).toBe(0)
+    expect(has({ desktop: false })).toBe(0)
+  })
   it('offer Settings pages the platform has', () => {
     const has = (s: object | null) => offered(ctx({ settings: s })).some((c) => c.id === 'go.settings.website')
     expect(has(null)).toBe(false)

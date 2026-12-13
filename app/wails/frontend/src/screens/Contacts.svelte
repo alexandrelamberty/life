@@ -4,6 +4,9 @@
   import ChevronLeft from '@lucide/svelte/icons/chevron-left'
   import Links from '../components/Links.svelte'
   import Markdown from '../components/Markdown.svelte'
+  import PanelToggles from '../components/PanelToggles.svelte'
+  import Splitter from '../components/Splitter.svelte'
+  import { showList } from '../lib/columns'
   import { ContactService, UI, message, type Collection, type Contact, type ContactSummary } from '../lib/api'
   import { debounce } from '../lib/debounce'
   import { href } from '../lib/route'
@@ -18,6 +21,9 @@
   let editing = $state(false)
   let form = $state(empty())
   let error = $state('')
+  // Hidden by Ctrl+B while a contact is open (decision 0060).
+  let listShown = $derived(showList(app.hiddenPanels.list, !!id, app.mobile))
+  let listWidth = $derived(app.columnWidths['contacts.list'])
   let shown = '' // the contact id the detail pane last loaded
 
   function empty() {
@@ -108,8 +114,10 @@
   }
 </script>
 
-<div class="split" class:open={!!id}>
+<div class="split" class:open={!!id} class:nolist={!listShown} style:--list-w={listWidth ? `${listWidth}px` : null}>
+  {#if listShown}
   <nav>
+    {#if !app.mobile}<Splitter column="contacts.list" label="Resize the list" />{/if}
     <div class="row top">
       <input bind:value={query} placeholder="Search name, e-mail, phone" aria-label="Search contacts" />
       <button class="primary" onclick={() => go(href('contacts', 'new'))}>New</button>
@@ -127,6 +135,7 @@
       {/each}
     </ul>
   </nav>
+  {/if}
   <section class="screen">
     {#if app.mobile}<a class="back" href={href('contacts')}><ChevronLeft size={20} />Contacts</a>{/if}
     {#if error}
@@ -176,6 +185,7 @@
         <button onclick={() => openDraft(ContactService.Edit(contact!.id))} title="Every property, as text">Edit as text</button>
         <button class="primary" onclick={edit}>Edit</button>
         <button class="danger" onclick={remove}>Delete</button>
+        <PanelToggles panels={['list']} />
       </div>
       {#if contact.org || contact.title}<p>{[contact.title, contact.org].filter(Boolean).join(', ')}</p>{/if}
       <dl>
@@ -200,17 +210,24 @@
 <style>
   .split {
     display: grid;
-    grid-template-columns: 24rem 1fr;
+    grid-template-columns: var(--list-w, 24rem) 1fr;
     height: 100%;
+  }
+  .split.nolist {
+    grid-template-columns: 1fr;
   }
 
   /* Wide screens (1920×1080): a wider list. */
   @media (min-width: 1600px) {
     .split {
-      grid-template-columns: 28rem 1fr;
+      grid-template-columns: var(--list-w, 28rem) 1fr;
+    }
+    .split.nolist {
+      grid-template-columns: 1fr;
     }
   }
   nav {
+    position: relative;
     border-right: 1px solid var(--border);
     display: flex;
     flex-direction: column;

@@ -66,6 +66,8 @@ What Life Suite does today, part by part. Planned features are in the
   backlinks, an editor with live preview and `[[` completion, tasks, a
   day/week/month calendar, journal, contacts, a Ctrl+K palette (commands and
   search), conflicts, pairing and background sync.
+- Side columns you resize by dragging their edge, and hide: Ctrl+B the list,
+  Ctrl+Alt+B an item's details.
 - A tray icon (also in XEmbed trays: polybar, i3bar, tint2), a quick-capture
   window (`life-desktop --capture`), a quick list of one item type with a quick
   viewer (`life-desktop --list memo`, `--view <id>`), and the palette in a

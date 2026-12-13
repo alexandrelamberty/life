@@ -7,10 +7,12 @@
   import Pin from '@lucide/svelte/icons/pin'
   import Plus from '@lucide/svelte/icons/plus'
   import IconButton from '../components/IconButton.svelte'
+  import Splitter from '../components/Splitter.svelte'
   import Edit from './Edit.svelte'
   import ItemView from './ItemView.svelte'
   import { ItemService, message, type Category, type Collection, type ItemSummary, type Tag } from '../lib/api'
   import { categoryOptions } from '../lib/categories'
+  import { showList } from '../lib/columns'
   import { href } from '../lib/route'
   import { app, go, openDraft } from '../lib/state.svelte'
 
@@ -25,6 +27,9 @@
   let q = $derived(app.route.query)
   let selected = $derived(q.id ?? '')
   let editing = $derived(q.edit ?? '')
+  // Hidden by Ctrl+B while an item is open (decision 0060).
+  let listShown = $derived(showList(app.hiddenPanels.list, !!selected || !!editing, app.mobile))
+  let listWidth = $derived(app.columnWidths['items.list'])
 
   // The filters, one by one, so that selecting an item (q.id) does not load the list again.
   let tag = $derived(q.tag ?? '')
@@ -70,8 +75,10 @@
   const titles: Record<string, string> = { memo: 'Memos', note: 'Notes', project: 'Projects', idea: 'Ideas', article: 'Articles' }
 </script>
 
-<div class="split" class:open={!!selected || !!editing}>
+<div class="split" class:open={!!selected || !!editing} class:nolist={!listShown} style:--list-w={listWidth ? `${listWidth}px` : null}>
+  {#if listShown}
   <section class="pane">
+    {#if !app.mobile}<Splitter column="items.list" label="Resize the list" />{/if}
     <div class="toolbar">
       <h1>{titles[type] ?? 'Items'}</h1>
       <span class="spacer"></span>
@@ -131,6 +138,7 @@
       {/each}
     </ul>
   </section>
+  {/if}
   <section class="detail">
     {#if selected || editing}
       {#if app.mobile}
@@ -140,7 +148,7 @@
         {#key selected}<ItemView id={selected} edit={editing} />{/key}
       {:else}
         <!-- a new item: nothing saved yet, so no properties beside it -->
-        {#key editing}<Edit id={editing} embedded />{/key}
+        {#key editing}<Edit id={editing} embedded panels={['list']} />{/key}
       {/if}
     {:else}
       <p class="empty">Select an item.</p>
@@ -151,10 +159,14 @@
 <style>
   .split {
     display: grid;
-    grid-template-columns: minmax(18rem, 26rem) 1fr;
+    grid-template-columns: var(--list-w, minmax(18rem, 26rem)) 1fr;
     height: 100%;
   }
+  .split.nolist {
+    grid-template-columns: 1fr;
+  }
   .pane {
+    position: relative;
     display: flex;
     flex-direction: column;
     border-right: 1px solid var(--border);
@@ -169,14 +181,15 @@
   .filters {
     margin-bottom: 0.75rem;
   }
+  /* Side by side while each keeps its words; one under another in a narrow list (decision 0060). */
   .filters select {
-    flex: 1;
+    flex: 1 1 9rem;
     min-width: 0;
   }
-  /* Notes have four filters: two by two, so each keeps its words. */
+  /* Notes have four filters: two by two, or one per row in a narrow list. */
   .filters.grid {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr));
   }
   ul {
     overflow-y: auto;

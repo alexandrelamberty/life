@@ -1770,8 +1770,16 @@ at one for its name, as used below):
   Journal, Contacts, Conflicts, each Settings page), new memo, task, note,
   project, idea, article, event, journal entry for today or contact (a memo and
   a task in quick capture), Sync now, Full sync, quick capture and the quick
-  lists, the theme, and folding the menu. ↑/↓ select, Enter runs or opens,
-  Escape closes.
+  lists, the theme, folding the menu, and hiding the list or details column.
+  ↑/↓ select, Enter runs or opens, Escape closes.
+- **Side columns** (decision 0060): drag the inner edge of the list column
+  (Items, Journal, Contacts), of an item's details column or of the task form
+  to resize it; a focused edge also moves with ←/→ (Shift: further), Home and
+  End, and a double-click puts the default width back. Ctrl+B hides or shows
+  the list column while something is open beside it, Ctrl+Alt+B the details
+  column (properties, attachments, links); the two buttons at the end of an
+  item's or the editor's toolbar do the same. Widths and hidden columns are
+  kept on this computer.
 - **Conflicts**: field conflicts with both values, conflict copies, and changes
   the server rejected.
 - **The menu** on the left has an icon per screen and item type; its fold button

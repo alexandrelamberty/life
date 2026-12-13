@@ -6,6 +6,7 @@ import { CollectionService, message, type Collection, type Settings, type SyncSt
 import { chooseOf, type ChooseCollection } from './collections'
 import { isMobile } from './platform'
 import { ConfirmQueue, type ConfirmOptions, type ConfirmRequest } from './dialog'
+import { clamp, hiddenKey, readWidths, storageKey, type ColumnKey, type Panel } from './columns'
 
 /** A pending "which calendar?" question (see withCollection). */
 export interface Chooser {
@@ -20,6 +21,23 @@ function readFolded(): boolean {
     return localStorage.getItem(foldKey) === '1'
   } catch {
     return false
+  }
+}
+
+function readStored(k: string): string | null {
+  try {
+    return localStorage.getItem(k)
+  } catch {
+    return null
+  }
+}
+
+function writeStored(k: string, v: string) {
+  try {
+    if (v) localStorage.setItem(k, v)
+    else localStorage.removeItem(k)
+  } catch {
+    // storage unavailable: the choice lasts until the app closes
   }
 }
 
@@ -38,6 +56,13 @@ class AppState {
   confirm: ConfirmRequest | null = $state(null)
   /** The menu shows only its icons; kept in the web view's storage. */
   sidebarFolded = $state(readFolded())
+  /** Widths of the side columns the user resized (decision 0060); the others keep the stylesheet's. */
+  columnWidths: Partial<Record<ColumnKey, number>> = $state(readWidths(readStored))
+  /** The list and details columns hidden on the desktop (decision 0060). */
+  hiddenPanels: Record<Panel, boolean> = $state({
+    list: readStored(hiddenKey('list')) === '1',
+    details: readStored(hiddenKey('details')) === '1',
+  })
   /** The phone's More sheet is open. */
   moreOpen = $state(false)
   /** The hash an edit was opened from: the editor goes back to it (see itemHref). */
@@ -67,6 +92,19 @@ class AppState {
     } catch {
       // storage unavailable: the choice lasts until the app closes
     }
+  }
+
+  /** setColumnWidth keeps a resized column's width on this device; null goes back to the default. */
+  setColumnWidth(key: ColumnKey, width: number | null) {
+    if (width === null) delete this.columnWidths[key]
+    else this.columnWidths[key] = clamp(key, width)
+    writeStored(storageKey(key), width === null ? '' : String(this.columnWidths[key]))
+  }
+
+  /** togglePanel hides or shows every list (or details) column at once. */
+  togglePanel(p: Panel, hidden = !this.hiddenPanels[p]) {
+    this.hiddenPanels[p] = hidden
+    writeStored(hiddenKey(p), hidden ? '1' : '')
   }
 
   changed() {

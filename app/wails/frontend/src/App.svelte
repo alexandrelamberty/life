@@ -148,6 +148,11 @@
       e.preventDefault()
       app.searchOpen = !app.searchOpen
     }
+    // Ctrl+B: the list column, Ctrl+Alt+B: the details column (decision 0060).
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'b' && !app.mobile) {
+      e.preventDefault()
+      app.togglePanel(e.altKey ? 'details' : 'list')
+    }
   }
 </script>
 
