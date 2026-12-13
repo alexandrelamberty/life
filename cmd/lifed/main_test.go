@@ -286,3 +286,37 @@ func TestImportRadicale(t *testing.T) {
 		t.Errorf("missing folder: %d %q", code, errOut)
 	}
 }
+
+func TestBackupsCommands(t *testing.T) {
+	data := t.TempDir()
+	vars := map[string]string{"LIFED_DATA_DIR": data}
+	if out, errOut, code := lifed(t, vars, "backups"); code != 0 || !strings.Contains(out, "No backups in "+filepath.Join(data, "backups")) {
+		t.Fatalf("empty: %d %q %q", code, out, errOut)
+	}
+	out, _, code := lifed(t, vars, "backups", "schedule")
+	if code != 0 || !strings.Contains(out, "Schedule:   off") || !strings.Contains(out, "Keep:       14 days") {
+		t.Errorf("schedule: %d %q", code, out)
+	}
+	dir := filepath.Join(t.TempDir(), "nas")
+	out, errOut, code := lifed(t, vars, "backups", "schedule", "--at", "03:30", "--keep", "7", "--dir", dir)
+	if code != 0 || !strings.Contains(out, "every day at 03:30") || !strings.Contains(out, "Directory:  "+dir) {
+		t.Errorf("schedule --at: %d %q %q", code, out, errOut)
+	}
+	if _, errOut, code := lifed(t, vars, "backups", "schedule", "--at", "3pm"); code != 1 || !strings.Contains(errOut, "HH:MM") {
+		t.Errorf("bad time: %d %q", code, errOut)
+	}
+	if out, errOut, code := lifed(t, vars, "backups", "now"); code != 0 || !strings.Contains(out, "Backed up to "+dir) {
+		t.Fatalf("now: %d %q %q", code, out, errOut)
+	}
+	out, _, _ = lifed(t, vars, "backups", "list", "--json")
+	var ls []struct {
+		Name  string
+		Epoch string
+	}
+	if err := json.Unmarshal([]byte(out), &ls); err != nil || len(ls) != 1 || ls[0].Epoch == "" {
+		t.Errorf("list --json: %v %q", err, out)
+	}
+	if out, _, _ := lifed(t, vars, "backups", "schedule", "--off"); !strings.Contains(out, "Schedule:   off") {
+		t.Errorf("--off: %q", out)
+	}
+}

@@ -465,6 +465,29 @@ func TestAdminPairingAndDevices(t *testing.T) {
 	}
 }
 
+func TestServerMeta(t *testing.T) {
+	db := mustOpen(t, tempPath(t), RoleServer)
+	if v, err := db.Meta(ctx, "backup_at"); v != "" || err != nil {
+		t.Fatalf("unset: %q %v", v, err)
+	}
+	if err := db.SetMeta(ctx, map[string]string{"backup_at": "03:00", "backup_keep_days": "14", "other": "x"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.SetMeta(ctx, map[string]string{"backup_keep_days": ""}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := db.MetaPrefix(ctx, "backup_")
+	if err != nil || len(got) != 1 || got["backup_at"] != "03:00" {
+		t.Errorf("MetaPrefix = %v, %v", got, err)
+	}
+	if err := db.SetMeta(ctx, map[string]string{"epoch": "x"}); err == nil {
+		t.Error("epoch was settable")
+	}
+	if e, _ := db.Epoch(ctx); e == "x" || e == "" {
+		t.Errorf("epoch %q", e)
+	}
+}
+
 func TestMigration0005KeepsDevices(t *testing.T) {
 	path := tempPath(t)
 	m4 := fstest.MapFS{}

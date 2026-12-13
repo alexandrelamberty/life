@@ -366,6 +366,8 @@ gets `413`), `dav_trace_dir`, `trusted_proxies` and `log_level`. Not used yet: `
 | `<data_dir>/lifed.db.before-restore-<YYYYMMDDTHHMMSSZ>` | The database `lifed restore` replaced (plus `-wal`, `-shm`) |
 | `<data_dir>/import-rejects/<YYYYMMDDTHHMMSS>/<collection>/` | Files `lifed import radicale` rejected, each with a `<file>.reason.txt` |
 | `<dav_trace_dir>/` | One file per DAV request when `dav_trace_dir` is set |
+| `<backup dir>/<YYYYMMDDTHHMMSSZ>/` | A backup (decision 0072): `lifed.db`, `lifed.toml`, `blobs.txt`, `manifest.json`; `<name>.partial` while it is written. The backup dir is `<data_dir>/backups` unless `lifed backups schedule --dir` moved it; the setting is kept in the database, not in `lifed.toml` |
+| `<backup dir>/blobs/` | The attachment files of the backups, in the same layout as `blobs/`, each copied once |
 | `<data_dir>/blobs/` | Attachment files, named by SHA-256 (`blobs/ab/cd/<sha256>`; uploads in progress in `blobs/tmp/`). Files no attachment row names are deleted after 24 hours, daily. Back it up with the database |
 
 ### Nightly backup (`deploy/lifed-backup.sh`)

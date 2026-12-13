@@ -66,6 +66,9 @@ What Life Suite does today, part by part. Planned features are in the
   DAVx⁵ and Thunderbird are tested.
 - `lifed import radicale` imports a Radicale user's calendars and address
   books; it can be run again, and reports every reject with its reason.
+- `lifed serve` backs the server up every day at the time you set (`lifed
+  backups schedule`): the database, `lifed.toml` and the attachment files, each
+  file copied once; old backups are removed after the days kept.
 - `lifed collections`, `lifed check` (integrity), `lifed backup` and
   `lifed restore` (new epoch; clients resend what the backup lacks),
   `lifed export --git`; a systemd unit, Dockerfile, Compose file, Litestream

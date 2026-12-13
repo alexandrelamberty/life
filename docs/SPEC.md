@@ -964,7 +964,7 @@ Search runs locally on every client with SQLite FTS5, so it works offline. The s
 - Docker image and a systemd unit provided (`deploy/`, decision 0027).
 - `lifed serve` runs the server; it migrates at start (`lifed migrate` does only that). Migrations are forward-only and tested on a copy of real data first. Expired tombstones are purged at start and daily; then attachment files no row names, older than 24 hours, are deleted (decision 0032).
 - Logs: structured JSON (`log/slog`). Metrics: optional `/metrics` (Prometheus) on a separate port.
-- Admin commands: `lifed pair [--admin] [--qr --url <url>]`, `lifed devices list|revoke|add-dav|admin|unadmin` (M2, decisions 0017, 0070); `lifed collections list|new|rename|rm`, `lifed export <dir> [--git]`, `lifed check [--blobs]` (integrity check: SQLite, change log, DAV objects and etags, collections, FTS, attachment files; `--blobs` also checks each file's SHA-256), `lifed backup <file>` and `lifed restore <file>` (M4, decision 0027). They are top-level commands, not under `lifed admin`.
+- Admin commands: `lifed pair [--admin] [--qr --url <url>]`, `lifed devices list|revoke|add-dav|admin|unadmin` (M2, decisions 0017, 0070); `lifed collections list|new|rename|rm`, `lifed export <dir> [--git]`, `lifed check [--blobs]` (integrity check: SQLite, change log, DAV objects and etags, collections, FTS, attachment files; `--blobs` also checks each file's SHA-256), `lifed backup <file>` and `lifed restore <file>` (M4, decision 0027); `lifed backups [list]|now|schedule` (decision 0072). They are top-level commands, not under `lifed admin`.
 - `lifed serve` holds an exclusive lock on `<data_dir>/lifed.lock`; `lifed restore` refuses to run while it is held.
 - `/metrics` is not implemented yet; `metrics_listen` is accepted and ignored with a warning.
 
@@ -973,7 +973,8 @@ Search runs locally on every client with SQLite FTS5, so it works offline. The s
 | Layer | How | Restores |
 | --- | --- | --- |
 | Continuous | Litestream replicating the SQLite file to a second disk or S3-compatible storage | Point in time |
-| Nightly | `lifed backup` (SQLite `VACUUM INTO`, checked with `lifed check`) + blob folder snapshot (restic/borg) | Whole server |
+| Daily | `lifed serve` at the scheduled time, or `lifed backups now`: a folder with the checked database copy, `lifed.toml` and the list of attachment files, which are shared by all backups in `<dir>/blobs/`; old ones removed after the days kept (decision 0072) | Whole server, attachments included |
+| Nightly (script) | `lifed backup` (SQLite `VACUUM INTO`, checked with `lifed check`) + blob folder snapshot (restic/borg) | Whole server |
 | Readable | Nightly `lifed export --git` to a separate repo | Any single object, by hand |
 | Devices | Each client's full local copy | Last resort |
 

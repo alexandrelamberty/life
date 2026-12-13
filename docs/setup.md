@@ -325,12 +325,43 @@ it again.
 | Layer | How |
 | --- | --- |
 | Continuous | Litestream replicating `lifed.db` (`deploy/litestream.yml`) |
-| Nightly | `deploy/lifed-backup.sh`: a `lifed backup` copy, checked with `lifed check --no-files`, plus `lifed export --git` |
-| Files | The attachment folder `/var/lib/lifed/blobs/`, with your file backup (restic, borg): neither Litestream nor `lifed backup` copies it |
+| Daily | `lifed serve` itself, at the time you set: the database (checked), `lifed.toml` and the attachment files (decision 0072) |
+| Nightly (script) | `deploy/lifed-backup.sh`: a `lifed backup` copy, checked with `lifed check --no-files`, plus `lifed export --git` |
+| Files | The daily backup copies the attachment files; with the script, back up `/var/lib/lifed/blobs/` with your file backup (restic, borg): neither Litestream nor `lifed backup` copies it |
 | Readable | The git repository the nightly export commits to: any single object, by hand |
 | Devices | Every `life` client holds a full copy |
 
-Set up the nightly backup:
+**The daily backup** runs inside `lifed serve`. Turn it on and choose where it
+goes; put it on another disk or a NAS share mounted on the server, not next to
+the data:
+
+```sh
+sudo -u lifed lifed backups schedule --at 03:30 --keep 14 --dir /mnt/nas/lifed-backups
+# Directory:  /mnt/nas/lifed-backups
+# Schedule:   every day at 03:30 (while lifed serve runs)
+# Keep:       14 days
+sudo -u lifed lifed backups now
+# Backed up to /mnt/nas/lifed-backups/20261213T193000Z: database 152.0 KB, 3 attachment files.
+sudo -u lifed lifed backups
+# NAME              CREATED           DATABASE  FILES          CONFIG  VERSION
+# 20261213T193000Z  2026-12-13 20:30  152.0 KB  3 (2.1 MB)     yes     v0.5.0
+# In /mnt/nas/lifed-backups.
+```
+
+Each backup is a folder named by its UTC time with `lifed.db`, `lifed.toml`,
+`blobs.txt` and `manifest.json`; the attachment files are in `blobs/` next to
+the folders, each copied once and shared by every backup that names it. Backups
+older than the days kept are removed (never the newest), then the files no
+backup names. A failed scheduled backup shows as `Last error` in
+`lifed backups schedule`. The directory defaults to `/var/lib/lifed/backups`.
+
+| Command | Does |
+| --- | --- |
+| `lifed backups [list] [--json]` | The backups, newest first |
+| `lifed backups now [--json]` | Make a backup now, then remove the old ones |
+| `lifed backups schedule [--at HH:MM \| --off] [--keep N] [--dir path]` | Show or change the daily time, the days kept and the directory |
+
+**The nightly script** does a database copy and the git export:
 
 ```sh
 sudo install -m 0755 deploy/lifed-backup.sh /usr/local/bin/lifed-backup

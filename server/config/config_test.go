@@ -82,6 +82,7 @@ blob_bytes = 104857600
 		Retention: Retention{TombstoneDays: 365},
 		Limits:    Limits{DavObjectBytes: 512 << 10, ItemBodyBytes: 5 << 20, BlobBytes: 100 << 20},
 		LogLevel:  "debug",
+		File:      file, // the file that was read, for backups
 	}
 	if !reflect.DeepEqual(*c, want) {
 		t.Fatalf("got  %+v\nwant %+v", *c, want)

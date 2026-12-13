@@ -19,6 +19,7 @@ import (
 	"life/internal/buildinfo"
 	"life/server/api"
 	"life/server/auth"
+	"life/server/backup"
 	"life/server/config"
 	"life/server/dav"
 )
@@ -82,6 +83,8 @@ func serve(ctx context.Context, cfg *config.Config, db *store.DB, log *slog.Logg
 	log.Info("listening", "addr", ln.Addr().String(), "tls", cfg.TLS.Mode, "epoch", epoch, "version", buildinfo.String())
 
 	go purgeLoop(ctx, db, bs, cfg.Retention.TombstoneDays, log)
+	bm := &backup.Manager{DB: db, Blobs: bs, Cfg: cfg, Log: log}
+	go bm.Loop(ctx)
 
 	errc := make(chan error, 1)
 	go func() {

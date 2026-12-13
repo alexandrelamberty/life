@@ -260,6 +260,67 @@ func (t *Tx) SetAdmin(deviceID string) error {
 	return t.exec(`UPDATE devices SET admin = 1 WHERE id = ?`, deviceID)
 }
 
+// Meta returns a value of server_meta, "" when the key is not set.
+func (db *DB) Meta(ctx context.Context, key string) (string, error) {
+	if err := db.mustBeServer("Meta"); err != nil {
+		return "", err
+	}
+	var v string
+	err := db.QueryRowContext(ctx, `SELECT value FROM server_meta WHERE key = ?`, key).Scan(&v)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	return v, err
+}
+
+// MetaPrefix returns the server_meta values whose keys start with prefix.
+func (db *DB) MetaPrefix(ctx context.Context, prefix string) (map[string]string, error) {
+	if err := db.mustBeServer("MetaPrefix"); err != nil {
+		return nil, err
+	}
+	rows, err := db.QueryContext(ctx, `SELECT key, value FROM server_meta WHERE substr(key, 1, ?) = ?`, len(prefix), prefix)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]string{}
+	for rows.Next() {
+		var k, v string
+		if err := rows.Scan(&k, &v); err != nil {
+			return nil, err
+		}
+		out[k] = v
+	}
+	return out, rows.Err()
+}
+
+// SetMeta sets values of server_meta in one transaction; an empty value
+// removes the key. The keys epoch and purge_horizon are the store's own and
+// are refused.
+func (db *DB) SetMeta(ctx context.Context, kv map[string]string) error {
+	if err := db.mustBeServer("SetMeta"); err != nil {
+		return err
+	}
+	return db.WithTx(ctx, func(tx *sql.Tx) error {
+		for k, v := range kv {
+			if k == "epoch" || k == "purge_horizon" {
+				return fmt.Errorf("store: server_meta key %q is not settable", k)
+			}
+			var err error
+			if v == "" {
+				_, err = tx.ExecContext(ctx, `DELETE FROM server_meta WHERE key = ?`, k)
+			} else {
+				_, err = tx.ExecContext(ctx, `INSERT INTO server_meta(key, value) VALUES (?, ?)
+					ON CONFLICT(key) DO UPDATE SET value = excluded.value`, k, v)
+			}
+			if err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
 // Object is the latest state of one object, as pull and snapshot return it.
 type Object struct {
 	Rev     int64
