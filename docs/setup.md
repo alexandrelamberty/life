@@ -248,7 +248,7 @@ The data directory then holds:
 | `lifed.lock` | Held by `lifed serve` while it runs, so `lifed restore` cannot replace the database under it |
 | `blobs/` | Attachment files, named by SHA-256; files no attachment names are deleted after 24 hours |
 | `import-rejects/` | Files `lifed import radicale` could not import, with their reasons |
-| `lifed.db.before-restore-<time>` | The database `lifed restore` replaced; delete it once the restore is confirmed |
+| `lifed.db.before-restore-<time>` | The database a restore replaced; delete it once the restore is confirmed |
 
 ### Run
 
@@ -402,27 +402,51 @@ leaves the files out, for a database copy away from its `blobs/` folder. Once a
 day `lifed serve` deletes files in `blobs/` that no attachment names any more and
 that are older than 24 hours.
 
-**Restore** a backup (or a Litestream copy:
-`litestream restore -o /tmp/lifed.db /var/lib/lifed/lifed.db`):
+**Restore from an admin device** while the server runs:
+
+```sh
+life server backups
+# NAME              CREATED           DATABASE  FILES      VERSION
+# 20261213T203414Z  2026-12-13 21:34  160.0 KB  3 (2.1 MB)  v0.5.0
+# In /mnt/nas/lifed-backups on the server.
+life server backups restore 20261213T203414Z
+# This replaces everything on the server with backup 20261213T203414Z.
+# Type its name to go on: 20261213T203414Z
+# Restoring 20261213T203414Z…
+# Restored 20261213T203414Z, new epoch 01M9RHT3RV11HXSSS81HX3VNG9.
+# Clients reload the server's data on their next sync (life sync here).
+```
+
+The server copies and checks the backup while it serves on, then answers
+every request with `503` for the moment it swaps the database (clients retry
+on their next sync).
+
+**Restore on the server** a backup name, a backup folder, a `lifed backup`
+file or a Litestream copy
+(`litestream restore -o /tmp/lifed.db /var/lib/lifed/lifed.db`):
 
 ```sh
 sudo systemctl stop lifed
-sudo -u lifed lifed restore /var/backups/lifed/lifed-20261206T033000Z.db --yes
-# Restored … into /var/lib/lifed/lifed.db, new epoch 01….
-# The previous database is kept as /var/lib/lifed/lifed.db.before-restore-20261206T143700Z.
+sudo -u lifed lifed restore 20261213T203414Z --yes
+# Restored 20261213T203414Z into /var/lib/lifed/lifed.db, new epoch 01….
+# 3 attachment files copied back from the backup.
+# The previous database is kept as /var/lib/lifed/lifed.db.before-restore-20261213T204100Z.
 # Clients reload the server state on their next sync and send their unsynced changes again.
 sudo systemctl start lifed
 ```
 
-`restore` refuses to run while `lifed serve` does. It checks the backup first
-and changes nothing if it fails (`--force` restores it anyway), keeps the
-replaced database next to it, and gives the server a new epoch. On their next
-sync, `life` clients reload everything from the server and send back what the
-backup lacks, so changes made after the backup are not lost. Devices paired
-after the backup was made must pair again (`lifed pair`, `life login`), and DAV
-clients may need to refresh their calendars. `restore` leaves `blobs/` alone:
-restore it from your file backup first if it was lost too. Clients upload any
-attachment file the server lacks after the restore.
+`lifed restore` refuses to run while `lifed serve` does. Either way, the
+restore checks the backup first and changes nothing if it fails
+(`lifed restore --force` restores it anyway), keeps the replaced database next
+to it, and gives the server a new epoch. On their next sync, `life` clients
+reload everything from the server and send back what the backup lacks, so
+changes made after the backup are not lost. The devices stay as they are:
+none has to pair again, and a device revoked after the backup stays revoked.
+The backup settings stay too. DAV clients may need to refresh their
+calendars. From a backup folder, the attachment files the server lacks are
+copied back; a database file alone leaves `blobs/` as it is (restore it from
+your file backup first if it was lost too). Clients upload any attachment
+file the server still lacks.
 
 **Restore drill**: restore the latest backup on a scratch machine (or into a
 scratch `LIFED_DATA_DIR`), run `lifed check`, point a test `life` at it
@@ -460,8 +484,8 @@ Devices → Pair a device in the app, or `life devices pair --qr`.
 
 **Admin devices.** `lifed pair --admin` pairs a device that may also manage
 the server from the device: list and revoke devices, make another device an
-admin (`life devices`), and later pair devices and back up the server from
-the app. A device paired before v0.5.0 is not an admin: make one with
+admin (`life devices`), pair other devices, and back up and restore the
+server (`life server backups`; in the app *later*). A device paired before v0.5.0 is not an admin: make one with
 `lifed devices admin <id>`. Mark only devices you keep at home.
 
 | Command | Does |
@@ -1530,6 +1554,11 @@ before this version reloads the server state once (`full resync: dav`).
 | `life devices [list] [--json]` | The server's devices and DAV app passwords, this device marked; for an admin device |
 | `life devices pair [--admin] [--qr] [--json]` | A one-time code to pair another device, with its pairing link; `--qr` prints its QR code |
 | `life devices revoke\|admin\|unadmin <id>` | Revoke another device, or give or take its admin right (ID or a unique prefix); exit 6 when the server cannot be reached |
+| `life server backups [list] [--json]` | The server's backups, newest first, and how the last restore went; for an admin device |
+| `life server backups now [--json]` | Make a backup on the server now |
+| `life server backups schedule [--at HH:MM \| --off] [--keep N] [--dir path]` | Show or change the server's daily backup time, days kept and backup folder (a path on the server) |
+| `life server backups download <name> [-o file]` | Save a backup with its attachment files as a tar (`lifed-backup-<name>.tar`; `-o -` writes to standard output); unpacked, its `<name>` folder can be given to `lifed restore` |
+| `life server backups restore <name> [--yes]` | Restore a backup while the server runs: asks to type its name unless `--yes` (needed when not on a terminal); waits for the end; exit 1 when it failed (nothing changed) |
 
 Conflicts never overwrite your data silently:
 

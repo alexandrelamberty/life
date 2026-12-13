@@ -89,12 +89,16 @@ core/            shared library for every client and the server (no HTTP, no UI)
   internal/itemgen/  random valid items for property tests (rapid)
   arch_test.go   enforces the import rules below
 server/          lifed only
-  api/           /api/v1: health, pairing, pull, push, snapshot, blobs (attachment files)
+  api/           /api/v1: health, pairing, pull, push, snapshot, blobs (attachment files),
+                 the admin API: devices, pair codes, backups (decisions 0070, 0071, 0073)
   auth/          device tokens, DAV app passwords, pairing codes, auth-failure rate limiter
+  backup/        the server's own backups and the steps of a restore (decisions 0072, 0073)
   config/        lifed.toml and LIFED_* variables
   dav/           CalDAV/CardDAV handler: one file per method group, xml.go, props.go,
                  trace.go (decision 0021)
   importers/radicale/  `lifed import radicale` (decision 0023)
+  live/          the handler lifed serves: /api/v1 and /dav/ over a database a restore
+                 swaps while the server runs (decision 0073)
 cmd/life/        CLI: one file per command group, output.go, picker.go, render.go
 cmd/lifed/       server: serve, pair, devices, migrate, import, and maint.go: collections,
                  export, check, backup, restore (decision 0027)

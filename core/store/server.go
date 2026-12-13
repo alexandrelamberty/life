@@ -260,6 +260,42 @@ func (t *Tx) SetAdmin(deviceID string) error {
 	return t.exec(`UPDATE devices SET admin = 1 WHERE id = ?`, deviceID)
 }
 
+// CopyDevicesFrom replaces the devices and pairing codes with those of
+// the server database at path (decision 0073): after a restore the running
+// server's devices keep working, and a device revoked after the backup was
+// made stays revoked.
+func (db *DB) CopyDevicesFrom(ctx context.Context, path string) error {
+	if err := db.mustBeServer("CopyDevicesFrom"); err != nil {
+		return err
+	}
+	c, err := db.Conn(ctx)
+	if err != nil {
+		return err
+	}
+	defer c.Close()
+	if _, err := c.ExecContext(ctx, `ATTACH DATABASE ? AS old`, path); err != nil {
+		return fmt.Errorf("open %s: %w", path, err)
+	}
+	defer c.ExecContext(context.Background(), `DETACH DATABASE old`)
+	tx, err := c.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	const devCols = `id, name, token_hash, scope, created, last_seen, last_cursor, revoked, admin`
+	for _, q := range []string{
+		`DELETE FROM main.devices`,
+		`INSERT INTO main.devices(` + devCols + `) SELECT ` + devCols + ` FROM old.devices`,
+		`DELETE FROM main.pairing_codes`,
+		`INSERT INTO main.pairing_codes(code_hash, created, expires, admin) SELECT code_hash, created, expires, admin FROM old.pairing_codes`,
+	} {
+		if _, err := tx.ExecContext(ctx, q); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
 // Meta returns a value of server_meta, "" when the key is not set.
 func (db *DB) Meta(ctx context.Context, key string) (string, error) {
 	if err := db.mustBeServer("Meta"); err != nil {

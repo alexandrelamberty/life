@@ -69,6 +69,9 @@ What Life Suite does today, part by part. Planned features are in the
 - `lifed serve` backs the server up every day at the time you set (`lifed
   backups schedule`): the database, `lifed.toml` and the attachment files, each
   file copied once; old backups are removed after the days kept.
+- An admin device lists, makes, schedules, downloads and restores the
+  server's backups (`life server backups`); a restore runs while the server
+  does, keeps the devices as they are and copies back attachment files.
 - `lifed collections`, `lifed check` (integrity), `lifed backup` and
   `lifed restore` (new epoch; clients resend what the backup lacks),
   `lifed export --git`; a systemd unit, Dockerfile, Compose file, Litestream

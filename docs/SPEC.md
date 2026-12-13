@@ -471,6 +471,8 @@ The server is a simple compare-and-swap store; **all merging happens on the clie
 | `GET /api/v1/devices/self` | This device: name, admin or not (decision 0070) |
 | `POST /api/v1/admin/pair-codes` | A one-time pairing code (`{"admin": true}`: for an admin device), for the QR code an admin device shows (decision 0071) |
 | `GET /api/v1/admin/devices`, `POST …/{id}/revoke`, `PUT …/{id}/admin` | Admin devices only (`403` for the others): list devices, revoke another device, give or take the admin right; not for the device asking (`409`) (decision 0070) |
+| `GET /api/v1/admin/backups`, `POST` (back up now), `PUT …/settings` (`422` for a bad one), `GET …/{name}/download` (a tar) | Admin devices only: the server's backups, their settings and the last restore (decisions 0072, 0073) |
+| `POST /api/v1/admin/backups/{name}/restore` `{"confirm": "<name>"}` | Admin devices only: restore a backup while the server runs; answers `202` and goes on in the background (`409` while one runs); the server answers `503` with `Retry-After` only while it swaps the database (decision 0073) |
 
 ### Pull
 
@@ -770,6 +772,7 @@ The same verbs apply to `memo`, `note`, `project`, `idea` and `article`.
 | `life logout` | Forget the server and token; local data and outbox stay |
 | `life devices [list]\|revoke\|admin\|unadmin <id>` | The server's devices, for an admin device (decision 0070) |
 | `life devices pair [--admin] [--qr]` | A pairing code for another device, with its link and QR code (decision 0071) |
+| `life server backups [list]\|now\|schedule\|download <name>\|restore <name>` | The server's backups from an admin device; a restore runs while the server does (decision 0073) |
 | `life config get\|path\|edit` | `set` is *later* (decision 0012) |
 | `life doctor` | Checks database, server reach, clock skew, editor, attachments of deleted items, items naming deleted attachments |
 | `life mcp [--toolsets a,b] [--read-only]` / `life mcp tools` | MCP server on stdio for an AI assistant; lists its tools (decision 0044) |
@@ -964,7 +967,7 @@ Search runs locally on every client with SQLite FTS5, so it works offline. The s
 - Docker image and a systemd unit provided (`deploy/`, decision 0027).
 - `lifed serve` runs the server; it migrates at start (`lifed migrate` does only that). Migrations are forward-only and tested on a copy of real data first. Expired tombstones are purged at start and daily; then attachment files no row names, older than 24 hours, are deleted (decision 0032).
 - Logs: structured JSON (`log/slog`). Metrics: optional `/metrics` (Prometheus) on a separate port.
-- Admin commands: `lifed pair [--admin] [--qr --url <url>]`, `lifed devices list|revoke|add-dav|admin|unadmin` (M2, decisions 0017, 0070); `lifed collections list|new|rename|rm`, `lifed export <dir> [--git]`, `lifed check [--blobs]` (integrity check: SQLite, change log, DAV objects and etags, collections, FTS, attachment files; `--blobs` also checks each file's SHA-256), `lifed backup <file>` and `lifed restore <file>` (M4, decision 0027); `lifed backups [list]|now|schedule` (decision 0072). They are top-level commands, not under `lifed admin`.
+- Admin commands: `lifed pair [--admin] [--qr --url <url>]`, `lifed devices list|revoke|add-dav|admin|unadmin` (M2, decisions 0017, 0070); `lifed collections list|new|rename|rm`, `lifed export <dir> [--git]`, `lifed check [--blobs]` (integrity check: SQLite, change log, DAV objects and etags, collections, FTS, attachment files; `--blobs` also checks each file's SHA-256), `lifed backup <file>` and `lifed restore <backup>` (a backup name, folder or database file; M4, decisions 0027, 0073); `lifed backups [list]|now|schedule` (decision 0072). They are top-level commands, not under `lifed admin`.
 - `lifed serve` holds an exclusive lock on `<data_dir>/lifed.lock`; `lifed restore` refuses to run while it is held.
 - `/metrics` is not implemented yet; `metrics_listen` is accepted and ignored with a warning.
 
@@ -978,7 +981,7 @@ Search runs locally on every client with SQLite FTS5, so it works offline. The s
 | Readable | Nightly `lifed export --git` to a separate repo | Any single object, by hand |
 | Devices | Each client's full local copy | Last resort |
 
-`lifed restore <file> --yes` checks the backup, keeps the current database as `lifed.db.before-restore-<time>`, swaps the backup in, and generates a **new epoch** (decision 0027). Clients notice it, run a snapshot resync and re-push their outbox, so changes made after the backup are not lost.
+`lifed restore <backup> --yes` (server stopped) or an admin device (`life server backups restore`, the app; server running) checks the backup, keeps the current database as `lifed.db.before-restore-<time>`, swaps the backup in, and generates a **new epoch** (decision 0027). The restored server keeps the running server's devices, pairing codes and backup settings, not the backup's, and copies back the attachment files the backup has and the server lacks (decision 0073). Clients notice the new epoch, run a snapshot resync and re-push their outbox, so changes made after the backup are not lost.
 
 A restore drill (restore to a scratch machine, run `check`, sync a test client) is part of the M4 acceptance criteria.
 

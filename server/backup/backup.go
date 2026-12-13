@@ -31,6 +31,7 @@ import (
 
 	"life/core/blobs"
 	"life/core/store"
+	"life/core/syncapi"
 	"life/internal/buildinfo"
 	"life/server/config"
 )
@@ -57,40 +58,40 @@ const (
 	partial    = ".partial"
 )
 
-// Settings say where and when the server backs itself up.
-type Settings struct {
-	Dir      string `json:"dir"`       // absolute path; default <data_dir>/backups
-	At       string `json:"at"`        // daily time HH:MM in the server's time zone; "" = no schedule
-	KeepDays int    `json:"keep_days"` // backups older than this are removed (the newest is always kept)
-	// Read only.
-	DefaultDir string `json:"default_dir"`
-	Last       string `json:"last,omitempty"`       // name of the last backup made
-	LastError  string `json:"last_error,omitempty"` // why the last scheduled backup failed
-}
-
-// Info describes one backup (manifest.json).
-type Info struct {
-	Name        string    `json:"name"` // its folder: 20261213T030000Z
-	Created     time.Time `json:"created"`
-	Version     string    `json:"version"` // lifed's version
-	Epoch       string    `json:"epoch"`
-	DBBytes     int64     `json:"db_bytes"`
-	Blobs       int       `json:"blobs"`      // attachment files it names
-	BlobBytes   int64     `json:"blob_bytes"` // their size
-	MissingBlob int       `json:"missing_blobs,omitempty"`
-	Config      bool      `json:"config"` // lifed.toml is in it
-	Schedule    bool      `json:"scheduled,omitempty"`
-}
+// Settings say where and when the server backs itself up; Info describes
+// one backup (its manifest.json). They are the admin API's types.
+type (
+	Settings = syncapi.BackupSettings
+	Info     = syncapi.BackupInfo
+)
 
 // Manager backs up one server.
 type Manager struct {
-	DB    *store.DB
+	DB    *store.DB    // the live database; replaced by SetDB after a restore
 	Blobs *blobs.Store // the live attachment files
 	Cfg   *config.Config
 	Log   *slog.Logger
 	Now   func() time.Time // nil = time.Now
 
-	mu gosync.Mutex // one backup, prune or restore at a time
+	mu   gosync.Mutex   // one backup, prune or restore at a time
+	dbMu gosync.RWMutex // DB
+
+	stMu    gosync.Mutex // restore
+	restore *syncapi.RestoreStatus
+	running gosync.WaitGroup // the restore started by StartRestore
+}
+
+func (m *Manager) db() *store.DB {
+	m.dbMu.RLock()
+	defer m.dbMu.RUnlock()
+	return m.DB
+}
+
+// SetDB points the manager at the database that replaced the live one.
+func (m *Manager) SetDB(db *store.DB) {
+	m.dbMu.Lock()
+	m.DB = db
+	m.dbMu.Unlock()
 }
 
 func (m *Manager) now() time.Time {
@@ -112,7 +113,7 @@ func (m *Manager) DefaultDir() string { return filepath.Join(m.Cfg.DataDir, "bac
 
 // Settings returns the backup settings.
 func (m *Manager) Settings(ctx context.Context) (Settings, error) {
-	kv, err := m.DB.MetaPrefix(ctx, "backup_")
+	kv, err := m.db().MetaPrefix(ctx, "backup_")
 	if err != nil {
 		return Settings{}, err
 	}
@@ -160,7 +161,7 @@ func (m *Manager) SetSettings(ctx context.Context, s Settings) (Settings, error)
 	if dir == m.DefaultDir() {
 		dir = "" // follow data_dir
 	}
-	if err := m.DB.SetMeta(ctx, map[string]string{keyDir: dir, keyAt: s.At, keyKeepDays: strconv.Itoa(s.KeepDays)}); err != nil {
+	if err := m.db().SetMeta(ctx, map[string]string{keyDir: dir, keyAt: s.At, keyKeepDays: strconv.Itoa(s.KeepDays)}); err != nil {
 		return Settings{}, err
 	}
 	return m.Settings(ctx)
@@ -188,7 +189,7 @@ func (m *Manager) run(ctx context.Context, scheduled bool) (*Info, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := m.DB.SetMeta(ctx, map[string]string{keyLast: info.Name, keyLastErr: ""}); err != nil {
+	if err := m.db().SetMeta(ctx, map[string]string{keyLast: info.Name, keyLastErr: ""}); err != nil {
 		return nil, err
 	}
 	if _, err := m.prune(s); err != nil {
@@ -220,7 +221,7 @@ func (m *Manager) make(ctx context.Context, dir string, scheduled bool) (*Info, 
 	}()
 
 	dbPath := filepath.Join(work, "lifed.db")
-	if err := m.DB.BackupTo(ctx, dbPath); err != nil {
+	if err := m.db().BackupTo(ctx, dbPath); err != nil {
 		return nil, err
 	}
 	info := &Info{Name: name, Created: now, Version: buildinfo.Version, Schedule: scheduled}
@@ -493,7 +494,7 @@ func (m *Manager) Loop(ctx context.Context) {
 
 // Tick runs the scheduled backup when it is due.
 func (m *Manager) Tick(ctx context.Context) {
-	kv, err := m.DB.MetaPrefix(ctx, "backup_")
+	kv, err := m.db().MetaPrefix(ctx, "backup_")
 	if err != nil {
 		m.log().Error("backup schedule", "err", err)
 		return
@@ -503,13 +504,13 @@ func (m *Manager) Tick(ctx context.Context) {
 	if !Due(kv[keyAt], last, now) {
 		return
 	}
-	if err := m.DB.SetMeta(ctx, map[string]string{keyLastTry: now.Format(time.RFC3339)}); err != nil {
+	if err := m.db().SetMeta(ctx, map[string]string{keyLastTry: now.Format(time.RFC3339)}); err != nil {
 		m.log().Error("backup schedule", "err", err)
 		return
 	}
 	if _, err := m.run(ctx, true); err != nil {
 		m.log().Error("scheduled backup failed", "err", err)
-		m.DB.SetMeta(ctx, map[string]string{keyLastErr: err.Error()})
+		m.db().SetMeta(ctx, map[string]string{keyLastErr: err.Error()})
 	}
 }
 

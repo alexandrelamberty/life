@@ -35,6 +35,8 @@ type Options struct {
 	// Limiter counts failed authentications per IP; share it with /dav so
 	// both count together. nil = a new one (10 per minute).
 	Limiter *auth.Limiter
+	// Backups serves /api/v1/admin/backups; nil = 404 there.
+	Backups BackupAdmin
 }
 
 // Server is the /api/v1 handler.
@@ -78,6 +80,7 @@ func New(db *store.DB, opts Options) *Server {
 	s.mux.Handle("POST "+syncapi.PathAdminDevices+"/{id}/revoke", s.protocol(s.admin(s.revokeDevice)))
 	s.mux.Handle("PUT "+syncapi.PathAdminDevices+"/{id}/admin", s.protocol(s.admin(s.setDeviceAdmin)))
 	s.mux.Handle("POST "+syncapi.PathPairCodes, s.protocol(s.admin(s.pairCode)))
+	s.backupsRoutes()
 	return s
 }
 

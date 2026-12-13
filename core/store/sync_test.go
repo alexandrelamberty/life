@@ -488,6 +488,48 @@ func TestServerMeta(t *testing.T) {
 	}
 }
 
+func TestCopyDevicesFrom(t *testing.T) {
+	oldPath := tempPath(t)
+	old := mustOpen(t, oldPath, RoleServer)
+	restored := mustOpen(t, tempPath(t), RoleServer)
+	mk := func(db *DB, name, tok string) *Device {
+		var d *Device
+		if err := db.ServerUpdate(ctx, func(tx *Tx) error {
+			var err error
+			d, err = tx.CreateDevice(name, tok, "app")
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return d
+	}
+	// The backup knew a phone that the running server revoked since, and
+	// not the tablet paired after it.
+	mk(restored, "phone", "tok-phone")
+	phone := mk(old, "phone", "tok-phone")
+	mk(old, "tablet", "tok-tablet")
+	old.RevokeDevice(ctx, phone.ID)
+	old.SetDeviceAdmin(ctx, phone.ID, false)
+	old.AddAdminPairingCode(ctx, "code", time.Minute)
+	old.Close()
+
+	if err := restored.CopyDevicesFrom(ctx, oldPath); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := restored.DeviceByToken(ctx, "tok-phone", "app"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("revoked phone authenticates after the restore: %v", err)
+	}
+	if _, err := restored.DeviceByToken(ctx, "tok-tablet", "app"); err != nil {
+		t.Errorf("tablet: %v", err)
+	}
+	if n := count(t, restored, `SELECT count(*) FROM pairing_codes WHERE admin = 1`); n != 1 {
+		t.Errorf("pairing codes: %d", n)
+	}
+	if n := count(t, restored, `SELECT count(*) FROM pragma_database_list WHERE name = 'old'`); n != 0 {
+		t.Error("old still attached")
+	}
+}
+
 func TestMigration0005KeepsDevices(t *testing.T) {
 	path := tempPath(t)
 	m4 := fstest.MapFS{}

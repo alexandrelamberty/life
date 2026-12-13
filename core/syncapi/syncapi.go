@@ -5,6 +5,7 @@ package syncapi
 
 import (
 	"encoding/json"
+	"time"
 
 	"life/core/model"
 )
@@ -37,6 +38,10 @@ const (
 	// Admin devices only (decision 0070); 403 for the others.
 	PathAdminDevices = "/api/v1/admin/devices"    // GET: list; + "/{id}/revoke" POST, + "/{id}/admin" PUT
 	PathPairCodes    = "/api/v1/admin/pair-codes" // POST: a one-time pairing code (decision 0071)
+	// PathAdminBackups (decision 0073): GET the settings and backups, POST
+	// back up now; + "/settings" PUT; + "/{name}/download" GET (a tar);
+	// + "/{name}/restore" POST (202: the restore runs on).
+	PathAdminBackups = "/api/v1/admin/backups"
 )
 
 // Health is the answer to GET /api/v1/health. It needs no token.
@@ -85,6 +90,62 @@ type PairCodeResponse struct {
 	Code    string          `json:"code"`
 	Expires model.Timestamp `json:"expires"`
 	Admin   bool            `json:"admin,omitempty"`
+}
+
+// BackupSettings say where and when the server backs itself up (decision
+// 0072). Dir, At and KeepDays can be changed; the rest is read only.
+type BackupSettings struct {
+	Dir        string `json:"dir"`       // absolute path on the server; default <data_dir>/backups
+	At         string `json:"at"`        // daily time HH:MM in the server's time zone; "" = no schedule
+	KeepDays   int    `json:"keep_days"` // backups older than this are removed (never the newest)
+	DefaultDir string `json:"default_dir"`
+	Last       string `json:"last,omitempty"`       // name of the last backup made
+	LastError  string `json:"last_error,omitempty"` // why the last scheduled backup failed
+}
+
+// BackupInfo describes one backup: its manifest.json (decision 0072).
+type BackupInfo struct {
+	Name        string    `json:"name"` // its folder: 20261213T030000Z
+	Created     time.Time `json:"created"`
+	Version     string    `json:"version"` // lifed's version
+	Epoch       string    `json:"epoch"`
+	DBBytes     int64     `json:"db_bytes"`
+	Blobs       int       `json:"blobs"`      // attachment files it names
+	BlobBytes   int64     `json:"blob_bytes"` // their size
+	MissingBlob int       `json:"missing_blobs,omitempty"`
+	Config      bool      `json:"config"` // lifed.toml is in it
+	Schedule    bool      `json:"scheduled,omitempty"`
+}
+
+// Backups is the answer to GET /api/v1/admin/backups.
+type Backups struct {
+	Settings BackupSettings `json:"settings"`
+	Backups  []BackupInfo   `json:"backups"`           // newest first
+	Restore  *RestoreStatus `json:"restore,omitempty"` // the last restore since the server started
+}
+
+// RestoreStatus is how the last restore went (decision 0073). While it
+// swaps the database in, the server answers every request with 503.
+type RestoreStatus struct {
+	Name     string     `json:"name"`
+	State    string     `json:"state"` // RestoreRunning, RestoreDone or RestoreFailed
+	Error    string     `json:"error,omitempty"`
+	Epoch    string     `json:"epoch,omitempty"` // the server's new epoch
+	Files    int        `json:"files,omitempty"` // attachment files copied back
+	Started  time.Time  `json:"started"`
+	Finished *time.Time `json:"finished,omitempty"`
+}
+
+// States of a RestoreStatus.
+const (
+	RestoreRunning = "running"
+	RestoreDone    = "done"
+	RestoreFailed  = "failed"
+)
+
+// RestoreRequest starts a restore: Confirm must repeat the backup's name.
+type RestoreRequest struct {
+	Confirm string `json:"confirm"`
 }
 
 // SetAdmin is the body of PUT /api/v1/admin/devices/{id}/admin.

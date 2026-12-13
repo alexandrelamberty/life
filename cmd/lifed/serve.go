@@ -17,11 +17,9 @@ import (
 	"life/core/blobs"
 	"life/core/store"
 	"life/internal/buildinfo"
-	"life/server/api"
-	"life/server/auth"
 	"life/server/backup"
 	"life/server/config"
-	"life/server/dav"
+	"life/server/live"
 )
 
 // purgeEvery is how often serve removes expired tombstones.
@@ -50,7 +48,6 @@ func serveCmd(loadConfig func() (*config.Config, error)) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			defer db.Close()
 			return serve(ctx, cfg, db, log)
 		},
 	}
@@ -62,7 +59,13 @@ func newLogger(cmd *cobra.Command, level string) *slog.Logger {
 	return slog.New(slog.NewJSONHandler(cmd.ErrOrStderr(), &slog.HandlerOptions{Level: l}))
 }
 
+// serve runs the server over db until ctx ends, and closes db (or the
+// database a restore put in its place).
 func serve(ctx context.Context, cfg *config.Config, db *store.DB, log *slog.Logger) error {
+	bs := blobs.New(cfg.BlobDir(), cfg.Limits.BlobBytes)
+	bm := &backup.Manager{DB: db, Blobs: bs, Cfg: cfg, Log: log}
+	lv := live.New(cfg, db, bs, bm, log)
+	defer lv.Close()
 	if cfg.MetricsListen != "" {
 		log.Warn("metrics_listen is set, but /metrics is not implemented yet; ignoring it")
 	}
@@ -70,9 +73,8 @@ func serve(ctx context.Context, cfg *config.Config, db *store.DB, log *slog.Logg
 	if err != nil {
 		return err
 	}
-	bs := blobs.New(cfg.BlobDir(), cfg.Limits.BlobBytes)
 	srv := &http.Server{
-		Handler:           handler(cfg, db, bs, log),
+		Handler:           lv,
 		ReadHeaderTimeout: 10 * time.Second,
 		ErrorLog:          slog.NewLogLogger(log.Handler(), slog.LevelWarn),
 	}
@@ -82,9 +84,8 @@ func serve(ctx context.Context, cfg *config.Config, db *store.DB, log *slog.Logg
 	}
 	log.Info("listening", "addr", ln.Addr().String(), "tls", cfg.TLS.Mode, "epoch", epoch, "version", buildinfo.String())
 
-	go purgeLoop(ctx, db, bs, cfg.Retention.TombstoneDays, log)
-	bm := &backup.Manager{DB: db, Blobs: bs, Cfg: cfg, Log: log}
-	go bm.Loop(ctx)
+	go purgeLoop(ctx, lv, bs, cfg.Retention.TombstoneDays, log)
+	go backupLoop(ctx, lv, bm)
 
 	errc := make(chan error, 1)
 	go func() {
@@ -111,24 +112,19 @@ func serve(ctx context.Context, cfg *config.Config, db *store.DB, log *slog.Logg
 	return nil
 }
 
-// handler serves /api/v1 and, for third-party clients, /dav/ (section 7).
-// The two share the limiter of failed authentications, which counts per
-// client address: behind a trusted proxy, the one in X-Forwarded-For.
-func handler(cfg *config.Config, db *store.DB, bs *blobs.Store, log *slog.Logger) http.Handler {
-	proxies, _ := auth.ParseTrustedProxies(cfg.TrustedProxies) // checked by config.Validate
-	lim := auth.NewLimiter(10, time.Minute)
-	apiH := api.New(db, api.Options{Version: buildinfo.Version, ItemBodyBytes: int(cfg.Limits.ItemBodyBytes),
-		DavObjectBytes: int(cfg.Limits.DavObjectBytes), Blobs: bs,
-		Log: log, Limiter: lim})
-	davH := dav.New(db, dav.Options{MaxObjectBytes: cfg.Limits.DavObjectBytes, Limiter: lim, Log: log,
-		TraceDir: cfg.DavTraceDir})
-	return proxies.Wrap(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if dav.Handles(r) {
-			davH.ServeHTTP(w, r)
+// backupLoop makes the scheduled backups (decision 0072); it looks once a
+// minute.
+func backupLoop(ctx context.Context, lv *live.Server, bm *backup.Manager) {
+	t := time.NewTicker(time.Minute)
+	defer t.Stop()
+	for {
+		lv.Do(func(*store.DB) error { bm.Tick(ctx); return nil })
+		select {
+		case <-ctx.Done():
 			return
+		case <-t.C:
 		}
-		apiH.ServeHTTP(w, r)
-	}))
+	}
 }
 
 // blobGrace is how long an attachment file nobody names is kept: long enough
@@ -137,32 +133,35 @@ const blobGrace = 24 * time.Hour
 
 // purgeLoop removes tombstones older than the retention at start and then
 // daily (section 6), then the attachment files no row names any more.
-func purgeLoop(ctx context.Context, db *store.DB, bs *blobs.Store, days int, log *slog.Logger) {
+func purgeLoop(ctx context.Context, lv *live.Server, bs *blobs.Store, days int, log *slog.Logger) {
 	t := time.NewTicker(purgeEvery)
 	defer t.Stop()
 	for {
-		s, err := db.Purge(ctx, time.Now().AddDate(0, 0, -days))
-		switch {
-		case ctx.Err() != nil:
-			return
-		case err != nil:
-			log.Error("purge tombstones", "err", err)
-		case s.Items+s.DavObjects+s.Attachments+s.Collections+s.Ops > 0:
-			log.Info("purged tombstones", "items", s.Items, "dav_objects", s.DavObjects, "attachments", s.Attachments,
-				"collections", s.Collections, "ops", s.Ops, "horizon", s.Horizon)
-		}
-		if err == nil {
-			if n, err := removeUnusedBlobs(ctx, db, bs); err != nil {
-				log.Error("remove unused attachment files", "err", err)
-			} else if n > 0 {
-				log.Info("removed unused attachment files", "files", n)
-			}
-		}
+		lv.Do(func(db *store.DB) error { purge(ctx, db, bs, days, log); return nil })
 		select {
 		case <-ctx.Done():
 			return
 		case <-t.C:
 		}
+	}
+}
+
+func purge(ctx context.Context, db *store.DB, bs *blobs.Store, days int, log *slog.Logger) {
+	s, err := db.Purge(ctx, time.Now().AddDate(0, 0, -days))
+	switch {
+	case ctx.Err() != nil:
+		return
+	case err != nil:
+		log.Error("purge tombstones", "err", err)
+		return
+	case s.Items+s.DavObjects+s.Attachments+s.Collections+s.Ops > 0:
+		log.Info("purged tombstones", "items", s.Items, "dav_objects", s.DavObjects, "attachments", s.Attachments,
+			"collections", s.Collections, "ops", s.Ops, "horizon", s.Horizon)
+	}
+	if n, err := removeUnusedBlobs(ctx, db, bs); err != nil {
+		log.Error("remove unused attachment files", "err", err)
+	} else if n > 0 {
+		log.Info("removed unused attachment files", "files", n)
 	}
 }
 
