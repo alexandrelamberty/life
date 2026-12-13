@@ -128,6 +128,9 @@ spikes/mobile/   M2 mobile spike (decision 0019): Go half, and in app/ the Wails
 migrations/      SQL migrations per role + embed.go
 testdata/radicale/  a small Radicale storage folder for the importer tests
 scripts/         dav-smoke.sh: DAV checks against a running server (docs/dav-compat.md);
+                 vendor-site-js.sh: copies mermaid and viz.js from the app's node_modules
+                 into core/site/sitestatic/life, gzipped, for the website (decision 0056):
+                 run it after `npm install` changes either, and commit the result;
                  install.sh, install.ps1 (attached to every release);
                  release/: version.sh, stamp.sh, desktop.sh for the release builds
 deploy/          systemd units, Dockerfile (from source), Dockerfile.release (GoReleaser),

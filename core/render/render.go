@@ -65,18 +65,20 @@ func New() *Renderer {
 		goldmark.WithExtensions(extension.GFM, extension.Footnote,
 			highlighting.NewHighlighting(highlighting.WithFormatOptions(chromahtml.WithClasses(true)))),
 		goldmark.WithParserOptions(
-			parser.WithInlineParsers(util.Prioritized(wikiParser{}, 199)), // before links (200)
-			parser.WithBlockParsers(util.Prioritized(embedParser{}, 750)), // after fenced code (700)
+			parser.WithInlineParsers(util.Prioritized(wikiParser{}, 199), // before links (200)
+				util.Prioritized(mathParser{}, 500)),
+			parser.WithBlockParsers(util.Prioritized(embedParser{}, 750), // after fenced code (700)
+				util.Prioritized(mathBlockParser{}, 760)),
 			parser.WithAutoHeadingID(),
 			parser.WithASTTransformers(util.Prioritized(attachmentTransformer{}, 100), util.Prioritized(alertTransformer{}, 105),
-				util.Prioritized(runTransformer{}, 110), util.Prioritized(codeTransformer{}, 115), util.Prioritized(headingTransformer{}, 116),
+				util.Prioritized(runTransformer{}, 110), util.Prioritized(mathFenceTransformer{}, 112), util.Prioritized(codeTransformer{}, 115), util.Prioritized(headingTransformer{}, 116),
 				util.Prioritized(taskTransformer{}, 120)), // before footnotes (999)
 		),
 		goldmark.WithRendererOptions(
 			html.WithUnsafe(), // raw HTML is kept here and sanitised below
 			renderer.WithNodeRenderers(util.Prioritized(wikiRenderer{}, 100), util.Prioritized(embedRenderer{}, 100),
 				util.Prioritized(fileLinkRenderer{}, 100), util.Prioritized(runRenderer{}, 100),
-				util.Prioritized(taskRenderer{}, 100), util.Prioritized(blockRenderer{}, 100)), // before GFM's (500)
+				util.Prioritized(taskRenderer{}, 100), util.Prioritized(blockRenderer{}, 100), util.Prioritized(mathRenderer{}, 100)), // before GFM's (500)
 		),
 	)
 	return &Renderer{md: md, policy: policy()}

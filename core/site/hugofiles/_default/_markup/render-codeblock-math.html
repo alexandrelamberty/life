@@ -1,0 +1,5 @@
+{{- /*
+  Written by life site build (decision 0056); rebuilds replace this file.
+  A ```math block: a displayed formula, as MathML (see life-math.html).
+*/ -}}
+<div class="life-math life-math-display">{{ transform.ToMath (trim .Inner "\n") (dict "displayMode" true "output" "mathml" "throwOnError" false) }}</div>

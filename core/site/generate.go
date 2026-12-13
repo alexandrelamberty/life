@@ -2,6 +2,7 @@ package site
 
 import (
 	"bytes"
+	"compress/gzip"
 	"context"
 	"crypto/sha256"
 	"embed"
@@ -31,6 +32,40 @@ import (
 //
 //go:embed all:hugofiles
 var hugoFiles embed.FS
+
+// siteStatic is what a section with diagrams gets under static/life/
+// (decision 0056): the script that draws them and the libraries it loads,
+// kept gzipped here (scripts/vendor-site-js.sh) and written out whole.
+//
+//go:embed sitestatic
+var siteStatic embed.FS
+
+// diagramFiles maps each of siteStatic's files to its path under static/.
+func diagramFiles() (map[string][]byte, error) {
+	out := map[string][]byte{}
+	err := fs.WalkDir(siteStatic, "sitestatic", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || path.Base(p) == "VERSIONS" {
+			return err
+		}
+		b, err := siteStatic.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		if strings.HasSuffix(p, ".gz") {
+			zr, err := gzip.NewReader(bytes.NewReader(b))
+			if err != nil {
+				return err
+			}
+			if b, err = io.ReadAll(zr); err != nil {
+				return err
+			}
+			p = strings.TrimSuffix(p, ".gz")
+		}
+		out[path.Join("static", strings.TrimPrefix(p, "sitestatic/"))] = b
+		return nil
+	})
+	return out, err
+}
 
 // layoutFiles maps each of hugoFiles to its path under layouts/.
 func layoutFiles() map[string][]byte {
@@ -111,8 +146,23 @@ func Generate(ctx context.Context, db *store.DB, dir string, c *Config, files ex
 
 	outs := map[string]output{}
 	used := map[string]bool{}
+	diagrams := map[string]bool{} // content roots with a diagram
 	for _, p := range sel.Pages {
 		used[p.Section] = true
+		if HasDiagrams(p.Item.Body) {
+			diagrams[contentRoot(c, p.Section)] = true
+		}
+	}
+	if len(diagrams) > 0 {
+		files, err := diagramFiles()
+		if err != nil {
+			return nil, err
+		}
+		for root := range diagrams {
+			for rel, b := range files {
+				outs[path.Join(root, rel)] = output{data: b}
+			}
+		}
 	}
 	for _, s := range c.Sections {
 		root := contentRoot(c, s.Name)

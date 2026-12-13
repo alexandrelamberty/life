@@ -1,0 +1,10 @@
+{{- /*
+  Written by life site build (decision 0056); rebuilds replace this file.
+  A diagram for static/life/diagrams.js, which the page loads once. Styles:
+  the theme's, on life-diagram, life-diagram-image and life-diagram-error.
+*/ -}}
+{{- $page := .hook.Page -}}
+<div class="life-diagram" data-kind="{{ .kind }}"><pre class="life-diagram-source"><code>{{ .hook.Inner }}</code></pre></div>
+{{- if not ($page.Store.Get "life-diagrams") }}{{ $page.Store.Set "life-diagrams" true }}
+<script src="{{ "life/diagrams.js" | relURL }}" defer></script>
+{{- end }}

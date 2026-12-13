@@ -1109,7 +1109,12 @@ life site serve ~/sites/garden                # preview on http://localhost:1313
   Alerts (`> [!NOTE]`) get the classes `markdown-alert` and
   `markdown-alert-<type>`, as GitHub's: the theme styles them, from
   `layouts/_default/_markup/render-blockquote-alert.html`, which the build writes;
-  other block quotes stay the theme's.
+  other block quotes stay the theme's. Math is typeset by Hugo when it
+  builds (MathML, no script; Hugo 0.132 or newer), through the `life-math`
+  shortcode the build writes. Diagrams are drawn in the visitor's browser:
+  a section with one gets `static/life/diagrams.js`, `mermaid.min.js` and
+  `viz-global.js` (about 7 MB, served from the site itself); a page loads
+  them only when it has a diagram, and shows the source without script.
 - **Your files are safe.** The build records what it writes in
   `.life-site/generated.json`. It removes pages you unpublished, and never
   overwrites a file it did not write (nor one it wrote that you changed since): a page that would stops the build with an
@@ -1654,6 +1659,26 @@ at one for its name, as used below):
   pointer is over it (always on the phone). Headings get a `#` on hover, and a
   link to a heading of the same text, `[see](#set-up)` for `## Set up`,
   scrolls to it.
+- **Diagrams and math** (decision 0056): a fenced block in ` ```mermaid `
+  or ` ```dot ` (also ` ```graphviz `) is drawn as a diagram, in the
+  theme's colours; the code button over it shows its source, and a diagram
+  with an error shows its source and the message. Math is TeX between
+  dollars: `$e^{i\pi}+1=0$` in a line, `$$…$$` displayed in a line, or a
+  block from a `$$` line to the next (a ` ```math ` block too). A `$` opens
+  math only before a character that is not a space and closes only after
+  one, not before a digit, so "$5 and $10" stays text; `\$` is a dollar.
+  Everything is drawn on the device, without a network.
+
+  ````markdown
+  ```mermaid
+  flowchart LR
+    Phone --> Server --> Desktop
+  ```
+
+  $$
+  \int_0^1 x^2\,dx = \tfrac13
+  $$
+  ````
 - **Checklists** (decision 0054): the boxes of a task list (`- [ ] milk`)
   can be ticked in an item's text: the item is saved at once, with only the
   character between the brackets changed (`x`, or a space to untick). In the

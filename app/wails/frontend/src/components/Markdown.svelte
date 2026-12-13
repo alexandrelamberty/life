@@ -8,6 +8,7 @@
   // shortcodes a warning icon. Code blocks marked "<language> run"
   // (div.life-run) get a Run bar on the desktop (decision 0039).
   import { mount, onDestroy, unmount } from 'svelte'
+  import Code from '@lucide/svelte/icons/code'
   import Copy from '@lucide/svelte/icons/copy'
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert'
   import FileIcon from './FileIcon.svelte'
@@ -15,6 +16,7 @@
   import RunPanel from './RunPanel.svelte'
   import { ItemService, UI, message } from '../lib/api'
   import { humanSize } from '../lib/attach'
+  import { draw, typesetMath, type DiagramKind } from '../lib/diagrams'
   import { embedKey, readEmbed } from '../lib/embeds/embed'
   import { viewers } from '../lib/embeds/viewers'
   import { routeFor } from '../lib/route'
@@ -94,6 +96,52 @@
     }
   })
 
+  // Diagrams and math (decision 0056): drawn after each render. Work for an
+  // element the HTML no longer holds (rendered again meanwhile) is dropped.
+  // The theme, watched: diagrams are drawn for it, so a change redraws them.
+  let dark = $state(document.documentElement.dataset.theme === 'dark')
+  const themeWatch = new MutationObserver(() => (dark = document.documentElement.dataset.theme === 'dark'))
+  themeWatch.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+  onDestroy(() => themeWatch.disconnect())
+
+  $effect(() => {
+    void html
+    if (!root) return
+    typesetMath(root).catch(() => {}) // the TeX stays as text
+  })
+
+  $effect(() => {
+    void html
+    const isDark = dark
+    if (!root) return
+    for (const box of root.querySelectorAll<HTMLElement>('div.life-diagram')) {
+      box.querySelectorAll('.life-diagram-image, .life-diagram-error').forEach((el) => el.remove())
+      box.classList.remove('drawn')
+      const kind = box.dataset.kind as DiagramKind
+      const src = box.querySelector('pre')?.textContent ?? ''
+      if ((kind !== 'mermaid' && kind !== 'dot') || !src.trim()) continue
+      box.classList.add('drawing')
+      draw(kind, src, isDark)
+        .then((url) => {
+          if (!box.isConnected) return
+          const img = document.createElement('img')
+          img.className = 'life-diagram-image'
+          img.alt = `${kind === 'dot' ? 'Graphviz' : 'Mermaid'} diagram`
+          img.src = url
+          box.append(img)
+          box.classList.add('drawn')
+        })
+        .catch((err) => {
+          if (!box.isConnected) return
+          const p = document.createElement('p')
+          p.className = 'life-diagram-error'
+          p.textContent = message(err).split('\n').slice(0, 6).join('\n')
+          box.append(p)
+        })
+        .finally(() => box.classList.remove('drawing'))
+    }
+  })
+
   async function change(e: Event) {
     const box = e.target as HTMLInputElement
     if (!tick || !box.matches('input[type=checkbox][data-task]')) return
@@ -135,12 +183,12 @@
     }
     // Code blocks (div.life-code, decision 0055) and runnable ones: the
     // language and a Copy button, over the block's top right corner.
-    for (const box of root.querySelectorAll<HTMLElement>('div.life-code, div.life-run')) {
+    for (const box of root.querySelectorAll<HTMLElement>('div.life-code, div.life-run, div.life-diagram')) {
       const pre = box.querySelector('pre')
       if (!pre || box.closest('.life-embed')) continue
       const tools = document.createElement('div')
       tools.className = 'life-code-tools'
-      const lang = box.classList.contains('life-code') ? box.dataset.lang : ''
+      const lang = box.classList.contains('life-run') ? '' : box.dataset.lang
       if (lang) {
         const l = document.createElement('span')
         l.className = 'life-code-lang'
@@ -154,6 +202,11 @@
         } catch (e) {
           app.notify(message(e), true)
         }
+      }
+      if (box.classList.contains('life-diagram')) {
+        // The diagram or its source: Markdown.svelte draws it (drawDiagrams).
+        const source = () => box.classList.toggle('show-source')
+        marks.push(mount(IconButton, { target: tools, props: { icon: Code, label: 'Show the source', size: 14, flat: true, onclick: source } }))
       }
       marks.push(mount(IconButton, { target: tools, props: { icon: Copy, label: 'Copy the code', size: 14, flat: true, onclick: copy } }))
       box.prepend(tools)

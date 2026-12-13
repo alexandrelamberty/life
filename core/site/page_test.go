@@ -79,6 +79,21 @@ func TestTransformBody(t *testing.T) {
 		{"fenced shortcode escaped", "```\n{{< audio " + attV + " >}}\n```", "```\n{{</* audio " + attV + " */>}}\n```", nil},
 		{"already escaped kept", "{{</* x */>}}", "{{</* x */>}}", nil},
 		{"fence closes", "~~~\ncode\n~~~\n[[" + idC + "]]", "~~~\ncode\n~~~\n[Sea](../../ideas/sea/)", nil},
+
+		// Math (decision 0056): the life-math shortcode, the TeX as written.
+		{"inline math", "Euler $e^{i\\pi}+1=0$ here.", "Euler {{< life-math >}}e^{i\\pi}+1=0{{< /life-math >}} here.", nil},
+		{"display math in a line", "Sum $$\\sum_i x_i$$.", "Sum {{< life-math display=true >}}\\sum_i x_i{{< /life-math >}}.", nil},
+		{"money is not math", "It costs $5 and $10.", "It costs $5 and $10.", nil},
+		{"escaped dollar", "Not \\$x$ math.", "Not \\$x$ math.", nil},
+		{"math in a code span", "`$x$` and $y$", "`$x$` and {{< life-math >}}y{{< /life-math >}}", nil},
+		{"math beside a wikilink", "$a_1$ [[" + idB + "]]", "{{< life-math >}}a_1{{< /life-math >}} [Bee \\[x\\]](../bee/)", nil},
+		{"TeX not rewritten", "$[[" + idB + "]]$", "{{< life-math >}}[[" + idB + "]]{{< /life-math >}}", nil},
+		{"math block", "$$\n\\int_0^1 x\\,dx\n$$\nafter", "{{< life-math display=true >}}\n\\int_0^1 x\\,dx\n{{< /life-math >}}\nafter", nil},
+		{"math block on one line", "  $$ a^2 $$", "{{< life-math display=true >}} a^2 {{< /life-math >}}", nil},
+		{"math block left open", "$$\nx", "{{< life-math display=true >}}\nx\n{{< /life-math >}}", nil},
+		{"$$ in a fence", "```\n$$\nx\n```", "```\n$$\nx\n```", nil},
+		{"indented $$ is code", "    $$\n    x", "    $$\n    x", nil},
+		{"math fence left to Hugo", "```math\n\\frac{a}{b}\n```", "```math\n\\frac{a}{b}\n```", nil},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -203,6 +218,23 @@ func TestSeconds(t *testing.T) {
 		}
 		if got != want {
 			t.Errorf("seconds(%q) = %d, want %d", in, got, want)
+		}
+	}
+}
+
+func TestHasDiagrams(t *testing.T) {
+	cases := map[string]bool{
+		"```mermaid\ngraph TD\n```":     true,
+		"text\n~~~ dot\ndigraph{}\n~~~": true,
+		"```Graphviz\ndigraph{}\n```":   true,
+		"```go\nx\n```":                 false,
+		"```\n```mermaid\n```":          false, // inside a fence
+		"    ```mermaid":                false, // indented code
+		"plain mermaid text":            false,
+	}
+	for body, want := range cases {
+		if got := HasDiagrams(body); got != want {
+			t.Errorf("%q: %v, want %v", body, got, want)
 		}
 	}
 }

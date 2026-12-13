@@ -204,10 +204,33 @@ var (
 //   - attachment:<id> links and images point at the bundle's copy;
 //   - [[id]] links to a published item become links to its page, other
 //     wikilinks become their label (an unpublished title is not shown).
+//   - math ($…$, $$…$$ and $$ blocks, decision 0056) becomes the life-math
+//     shortcode, which Hugo typesets; render.MathAt finds it, as for the app.
 func transformBody(body string, p Page, l Lookup, bf *bundleFiles) string {
 	lines := strings.Split(body, "\n")
 	fence := ""
+	inMath := false
 	for i, line := range lines {
+		if inMath {
+			if strings.TrimSpace(line) == "$$" {
+				lines[i] = mathClose
+				inMath = false
+			}
+			continue // TeX, as written
+		}
+		if strings.HasPrefix(line, "    ") || strings.HasPrefix(line, "\t") {
+			// indented code (or a list's continuation): no math block opens here
+		} else if fence == "" {
+			if tex, oneLine, ok := render.MathBlockLine(line); ok {
+				if oneLine {
+					lines[i] = mathOpen(true) + tex + mathClose
+				} else {
+					lines[i] = mathOpen(true)
+					inMath = true
+				}
+				continue
+			}
+		}
 		switch {
 		case fence != "":
 			if doc.ClosesFence(fence, line) {
@@ -228,7 +251,70 @@ func transformBody(body string, p Page, l Lookup, bf *bundleFiles) string {
 		}
 		lines[i] = transformInline(line, p, l, bf)
 	}
+	if inMath { // left open: it ends with the text, as in the app
+		lines = append(lines, mathClose)
+	}
 	return strings.Join(lines, "\n")
+}
+
+// The life-math shortcode around TeX: Hugo passes its inner text as is.
+const mathClose = "{{< /life-math >}}"
+
+func mathOpen(display bool) string {
+	if display {
+		return "{{< life-math display=true >}}"
+	}
+	return "{{< life-math >}}"
+}
+
+// splitMath cuts text (outside code spans) into math and the rest.
+func splitMath(s string) []segment {
+	var out []segment
+	start := 0
+	for i := 0; i < len(s); i++ {
+		if s[i] != '$' {
+			continue
+		}
+		m, ok := render.MathAt(s, i)
+		if !ok {
+			if i+1 < len(s) && s[i+1] == '$' {
+				i++ // "$$" that is not math: not an inline opener either
+			}
+			continue
+		}
+		if i > start {
+			out = append(out, segment{text: s[start:i]})
+		}
+		out = append(out, segment{text: mathOpen(m.Display) + s[m.From:m.To] + mathClose, code: true})
+		i = m.End - 1
+		start = m.End
+	}
+	if start < len(s) || len(out) == 0 {
+		out = append(out, segment{text: s[start:]})
+	}
+	return out
+}
+
+// HasDiagrams says whether a body has a fenced block the site draws as a
+// diagram (render.Diagrams: mermaid, dot, graphviz).
+func HasDiagrams(body string) bool {
+	fence := ""
+	for _, line := range strings.Split(body, "\n") {
+		if fence != "" {
+			if doc.ClosesFence(fence, line) {
+				fence = ""
+			}
+			continue
+		}
+		if f := doc.FenceMarker(line); f != "" {
+			fence = f
+			info := strings.Fields(strings.TrimLeft(strings.TrimSpace(line), f[:1]))
+			if len(info) > 0 && render.Diagrams[strings.ToLower(info[0])] != "" {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func escapeShortcodes(s string) string {
@@ -244,9 +330,17 @@ func escapeShortcodes(s string) string {
 // transformInline rewrites one line outside code blocks, skipping code spans.
 func transformInline(line string, p Page, l Lookup, bf *bundleFiles) string {
 	var b strings.Builder
+	var segs []segment
 	for _, seg := range splitCodeSpans(line) {
 		if seg.code {
-			b.WriteString(escapeShortcodes(seg.text))
+			segs = append(segs, segment{text: escapeShortcodes(seg.text), code: true})
+			continue
+		}
+		segs = append(segs, splitMath(seg.text)...) // math comes out ready
+	}
+	for _, seg := range segs {
+		if seg.code {
+			b.WriteString(seg.text)
 			continue
 		}
 		t := escapeShortcodes(seg.text)

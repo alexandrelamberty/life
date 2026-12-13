@@ -23,6 +23,9 @@ import (
 //   - Code blocks, wrapped in <div class="life-code" data-lang="go"> so the
 //     app can show the language and a Copy button. Runnable blocks have their
 //     own frame (run.go) and are not wrapped again.
+//   - Diagrams (```mermaid, ```dot, ```graphviz, decision 0056) are framed in
+//     <div class="life-diagram" data-kind="mermaid"> around the highlighted
+//     source instead; the app draws them, and shows the source without it.
 //   - Headings get an id, `h-` and goldmark's slug of their text
 //     (`## Set up` → h-set-up), so `[see](#set-up)` scrolls there in the app;
 //     the prefix keeps a body's ids apart from the app's own.
@@ -110,8 +113,12 @@ func firstStart(n ast.Node) (int, bool) {
 // CodeBlock frames a code block; its child is the block.
 type CodeBlock struct {
 	ast.BaseBlock
-	Lang string // "" = none or not a plain name
+	Lang    string // "" = none or not a plain name
+	Diagram string // mermaid or dot: a diagram the app draws (math.go's decision 0056)
 }
+
+// Diagrams maps a fence's language to the kind of diagram it is drawn as.
+var Diagrams = map[string]string{"mermaid": "mermaid", "dot": "dot", "graphviz": "dot"}
 
 var KindCodeBlock = ast.NewNodeKind("LifeCodeBlock")
 
@@ -144,6 +151,7 @@ func (codeTransformer) Transform(doc *ast.Document, reader text.Reader, _ parser
 		if f, ok := b.(*ast.FencedCodeBlock); ok {
 			if l := strings.ToLower(string(f.Language(src))); runLang.MatchString(l) {
 				cb.Lang = l
+				cb.Diagram = Diagrams[l]
 			}
 		}
 		parent := b.Parent()
@@ -191,6 +199,8 @@ func (blockRenderer) RegisterFuncs(reg renderer.NodeRendererFuncRegisterer) {
 		switch {
 		case !entering:
 			w.WriteString("</div>\n")
+		case n.Diagram != "":
+			fmt.Fprintf(w, `<div class="life-diagram" data-kind="%s" data-lang="%s">`+"\n", n.Diagram, n.Lang)
 		case n.Lang != "":
 			fmt.Fprintf(w, `<div class="life-code" data-lang="%s">`+"\n", n.Lang)
 		default:

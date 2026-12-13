@@ -397,3 +397,45 @@ func TestGenerateByType(t *testing.T) {
 		}
 	}
 }
+
+// A section with a diagram gets the script that draws it and the libraries
+// (decision 0056), uncompressed; they go when the last diagram does.
+func TestGenerateDiagrams(t *testing.T) {
+	f := newFixture(t)
+	site := t.TempDir()
+	cfg := &Config{Sections: []Section{{Name: "notes", Title: "Notes", Notebooks: []string{"garden"}}}}
+	a := f.item(t, "garden", "Plan", "", true)
+	fs := exportfmt.Files{Blobs: f.bs}
+
+	if _, err := Generate(ctx, f.db, site, cfg, fs, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(site, "static/life/diagrams.js")); !os.IsNotExist(err) {
+		t.Fatalf("diagram files without a diagram: %v", err)
+	}
+
+	a.Body = "```mermaid\ngraph TD; A-->B\n```\n"
+	f.save(t, a)
+	if _, err := Generate(ctx, f.db, site, cfg, fs, false); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"diagrams.js", "mermaid.min.js", "viz-global.js"} {
+		b, err := os.ReadFile(filepath.Join(site, "static/life", name))
+		if err != nil || len(b) < 1000 || b[0] == 0x1f { // 0x1f: still gzipped
+			t.Errorf("%s: %d bytes, %v", name, len(b), err)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(site, "static/life/VERSIONS")); !os.IsNotExist(err) {
+		t.Errorf("VERSIONS written: %v", err)
+	}
+
+	a, _ = f.svc.Get(ctx, a.ID)
+	a.Body = "No diagram now."
+	f.save(t, a)
+	if _, err := Generate(ctx, f.db, site, cfg, fs, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(site, "static/life/mermaid.min.js")); !os.IsNotExist(err) {
+		t.Errorf("diagram files left after the last diagram: %v", err)
+	}
+}

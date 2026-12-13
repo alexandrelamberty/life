@@ -624,3 +624,56 @@ a.life-file.missing {
   color: var(--fg-muted);
   font-size: 0.9em;
 }
+
+/* Diagrams (div.life-diagram, decision 0056): the drawing in place of the
+   source once drawn; the code button shows the source instead. Graphviz
+   draws black on transparent, so the dark theme inverts it. */
+.markdown .life-diagram {
+  position: relative;
+  margin: 0 0 var(--md-gap);
+}
+.markdown .life-diagram > pre {
+  margin: 0;
+}
+.markdown .life-diagram.drawn:not(.show-source) > pre,
+.markdown .life-diagram.show-source > .life-diagram-image {
+  display: none;
+}
+.markdown .life-diagram-image {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+:root[data-theme='dark'] .markdown .life-diagram[data-kind='dot'] > .life-diagram-image {
+  filter: invert(0.9) hue-rotate(180deg);
+  background: #ffffff;
+}
+.markdown .life-diagram-error {
+  margin: 0.4rem 0 0;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid color-mix(in srgb, var(--danger) 35%, var(--border));
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--danger) 6%, var(--panel));
+  color: var(--danger);
+  font: 0.8rem/1.4 var(--mono);
+  white-space: pre-wrap;
+}
+/* Math (.life-math, typeset by KaTeX): display math scrolls when wide. */
+.markdown div.life-math {
+  margin: 0 0 var(--md-gap);
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.markdown span.life-math-display {
+  display: block;
+  overflow-x: auto;
+  text-align: center;
+}
+.markdown .life-math .katex-error {
+  font-family: var(--mono);
+}
