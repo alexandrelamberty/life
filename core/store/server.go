@@ -19,6 +19,9 @@ import (
 // were lost to the client; it needs a snapshot resync (HTTP 410).
 var ErrGone = errors.New("cursor older than tombstone retention")
 
+// ErrDavAdmin: a DAV app password cannot be an admin (decision 0070).
+var ErrDavAdmin = errors.New("only paired app devices can be admins, not DAV app passwords")
+
 func (t *Tx) mustBeServer(what string) error {
 	if t.role != RoleServer {
 		return fmt.Errorf("store: %s is server-only", what)
@@ -63,6 +66,7 @@ type Device struct {
 	LastSeen   *model.Timestamp `json:"last_seen,omitempty"`
 	LastCursor int64            `json:"last_cursor"`
 	Revoked    bool             `json:"revoked"`
+	Admin      bool             `json:"admin"` // may use /api/v1/admin (decision 0070)
 }
 
 // CreateDevice registers a device with the hash of its token.
@@ -76,12 +80,12 @@ func (t *Tx) CreateDevice(name, tokenHash, scope string) (*Device, error) {
 	return d, err
 }
 
-const deviceCols = `id, name, scope, created, last_seen, coalesce(last_cursor, 0), revoked`
+const deviceCols = `id, name, scope, created, last_seen, coalesce(last_cursor, 0), revoked, admin`
 
 func scanDevice(row interface{ Scan(...any) error }) (*Device, error) {
 	var d Device
 	var seen sql.NullString
-	if err := row.Scan(&d.ID, &d.Name, &d.Scope, &d.Created, &seen, &d.LastCursor, &d.Revoked); err != nil {
+	if err := row.Scan(&d.ID, &d.Name, &d.Scope, &d.Created, &seen, &d.LastCursor, &d.Revoked, &d.Admin); err != nil {
 		return nil, err
 	}
 	if seen.Valid {
@@ -132,7 +136,30 @@ func (db *DB) Devices(ctx context.Context) ([]*Device, error) {
 // RevokeDevice revokes a device by ID or unique ID prefix; its token stops
 // working at once.
 func (db *DB) RevokeDevice(ctx context.Context, ref string) (*Device, error) {
-	if err := db.mustBeServer("RevokeDevice"); err != nil {
+	return db.changeDevice(ctx, "RevokeDevice", ref, func(tx *sql.Tx, d *Device) error {
+		d.Revoked = true
+		_, err := tx.ExecContext(ctx, `UPDATE devices SET revoked = 1 WHERE id = ?`, d.ID)
+		return err
+	})
+}
+
+// SetDeviceAdmin makes a device an admin or takes that away (decision 0070),
+// by ID or unique ID prefix. Only app devices can be admins.
+func (db *DB) SetDeviceAdmin(ctx context.Context, ref string, admin bool) (*Device, error) {
+	return db.changeDevice(ctx, "SetDeviceAdmin", ref, func(tx *sql.Tx, d *Device) error {
+		if admin && d.Scope != "app" {
+			return fmt.Errorf("device %s: %w", d.ID, ErrDavAdmin)
+		}
+		d.Admin = admin
+		_, err := tx.ExecContext(ctx, `UPDATE devices SET admin = ? WHERE id = ?`, admin, d.ID)
+		return err
+	})
+}
+
+// changeDevice finds one device by ID or unique ID prefix and changes it in
+// one transaction.
+func (db *DB) changeDevice(ctx context.Context, what, ref string, change func(*sql.Tx, *Device) error) (*Device, error) {
+	if err := db.mustBeServer(what); err != nil {
 		return nil, err
 	}
 	var d *Device
@@ -159,9 +186,7 @@ func (db *DB) RevokeDevice(ctx context.Context, ref string) (*Device, error) {
 			return fmt.Errorf("device %q matches %d devices; give more of the ID", ref, len(found))
 		}
 		d = found[0]
-		d.Revoked = true
-		_, err = tx.ExecContext(ctx, `UPDATE devices SET revoked = 1 WHERE id = ?`, d.ID)
-		return err
+		return change(tx, d)
 	})
 	return d, err
 }
@@ -179,31 +204,60 @@ func (db *DB) TouchDevice(ctx context.Context, id string, cursor int64) error {
 
 // AddPairingCode stores the hash of a one-time pairing code.
 func (db *DB) AddPairingCode(ctx context.Context, codeHash string, ttl time.Duration) error {
+	return db.addPairingCode(ctx, codeHash, ttl, false)
+}
+
+// AddAdminPairingCode stores a pairing code whose device becomes an admin.
+func (db *DB) AddAdminPairingCode(ctx context.Context, codeHash string, ttl time.Duration) error {
+	return db.addPairingCode(ctx, codeHash, ttl, true)
+}
+
+func (db *DB) addPairingCode(ctx context.Context, codeHash string, ttl time.Duration, admin bool) error {
 	if err := db.mustBeServer("AddPairingCode"); err != nil {
 		return err
 	}
 	now := model.Now()
-	_, err := db.ExecContext(ctx, `INSERT INTO pairing_codes(code_hash, created, expires) VALUES (?, ?, ?)`,
-		codeHash, now, model.Timestamp{Time: now.Add(ttl)})
+	_, err := db.ExecContext(ctx, `INSERT INTO pairing_codes(code_hash, created, expires, admin) VALUES (?, ?, ?, ?)`,
+		codeHash, now, model.Timestamp{Time: now.Add(ttl)}, admin)
 	return err
 }
 
 // UsePairingCode consumes a pairing code: it reports whether the code existed
 // and had not expired, and deletes it (and every expired code) either way.
 func (t *Tx) UsePairingCode(codeHash string) (bool, error) {
+	ok, _, err := t.UsePairing(codeHash)
+	return ok, err
+}
+
+// UsePairing is UsePairingCode that also reports whether the code pairs an
+// admin device.
+func (t *Tx) UsePairing(codeHash string) (ok, admin bool, err error) {
 	if err := t.mustBeServer("UsePairingCode"); err != nil {
-		return false, err
+		return false, false, err
 	}
 	now := model.Now()
-	res, err := t.tx.ExecContext(t.ctx, `DELETE FROM pairing_codes WHERE code_hash = ? AND expires > ?`, codeHash, now)
-	if err != nil {
-		return false, err
+	err = t.tx.QueryRowContext(t.ctx, `DELETE FROM pairing_codes WHERE code_hash = ? AND expires > ? RETURNING admin`,
+		codeHash, now).Scan(&admin)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		ok, err = false, nil
+	case err == nil:
+		ok = true
+	default:
+		return false, false, err
 	}
-	n, _ := res.RowsAffected()
 	if err := t.exec(`DELETE FROM pairing_codes WHERE expires <= ?`, now); err != nil {
-		return false, err
+		return false, false, err
 	}
-	return n == 1, nil
+	return ok, ok && admin, nil
+}
+
+// SetAdmin marks a device created in this transaction as an admin.
+func (t *Tx) SetAdmin(deviceID string) error {
+	if err := t.mustBeServer("SetAdmin"); err != nil {
+		return err
+	}
+	return t.exec(`UPDATE devices SET admin = 1 WHERE id = ?`, deviceID)
 }
 
 // Object is the latest state of one object, as pull and snapshot return it.

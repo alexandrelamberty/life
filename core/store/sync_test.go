@@ -2,10 +2,13 @@ package store
 
 import (
 	"errors"
+	"io/fs"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	"life/core/model"
+	"life/migrations"
 )
 
 func serverNotebook(t *testing.T, db *DB, slug string) *model.Collection {
@@ -389,6 +392,99 @@ func TestPairingCodes(t *testing.T) {
 	}
 	if n := count(t, db, `SELECT count(*) FROM pairing_codes`); n != 0 {
 		t.Errorf("codes left: %d", n)
+	}
+}
+
+func TestAdminPairingAndDevices(t *testing.T) {
+	db := mustOpen(t, tempPath(t), RoleServer)
+	db.AddPairingCode(ctx, "plain", time.Minute)
+	db.AddAdminPairingCode(ctx, "admin", time.Minute)
+	db.AddAdminPairingCode(ctx, "old-admin", -time.Minute)
+	pair := func(h, name string) (*Device, bool) {
+		var d *Device
+		var ok bool
+		if err := db.ServerUpdate(ctx, func(tx *Tx) error {
+			var admin bool
+			var err error
+			if ok, admin, err = tx.UsePairing(h); err != nil || !ok {
+				return err
+			}
+			if d, err = tx.CreateDevice(name, "tok-"+name, "app"); err != nil {
+				return err
+			}
+			if admin {
+				return tx.SetAdmin(d.ID)
+			}
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return d, ok
+	}
+	if _, ok := pair("old-admin", "x"); ok {
+		t.Error("expired admin code accepted")
+	}
+	phone, _ := pair("plain", "phone")
+	laptop, _ := pair("admin", "laptop")
+	for _, tc := range []struct {
+		tok   string
+		admin bool
+	}{{"tok-phone", false}, {"tok-laptop", true}} {
+		d, err := db.DeviceByToken(ctx, tc.tok, "app")
+		if err != nil || d.Admin != tc.admin {
+			t.Errorf("%s: admin = %v, err %v; want %v", tc.tok, d.Admin, err, tc.admin)
+		}
+	}
+
+	if d, err := db.SetDeviceAdmin(ctx, phone.ID, true); err != nil || !d.Admin {
+		t.Fatalf("SetDeviceAdmin(phone, true) = %+v, %v", d, err)
+	}
+	if d, err := db.SetDeviceAdmin(ctx, laptop.ID, false); err != nil || d.Admin {
+		t.Fatalf("SetDeviceAdmin(laptop, false) = %+v, %v", d, err)
+	}
+	ds, _ := db.Devices(ctx)
+	got := map[string]bool{}
+	for _, d := range ds {
+		got[d.Name] = d.Admin
+	}
+	if !got["phone"] || got["laptop"] {
+		t.Errorf("admins after the change: %v", got)
+	}
+
+	var dav *Device
+	db.ServerUpdate(ctx, func(tx *Tx) error {
+		var err error
+		dav, err = tx.CreateDevice("thunderbird", "pw", "dav")
+		return err
+	})
+	if _, err := db.SetDeviceAdmin(ctx, dav.ID, true); err == nil {
+		t.Error("a DAV app password became an admin")
+	}
+	if _, err := db.SetDeviceAdmin(ctx, "ZZZZZZ", true); !errors.Is(err, ErrNotFound) {
+		t.Errorf("unknown device: %v", err)
+	}
+}
+
+func TestMigration0005KeepsDevices(t *testing.T) {
+	path := tempPath(t)
+	m4 := fstest.MapFS{}
+	for _, name := range []string{"0001_init.sql", "0002_link_indexes.sql", "0003_sync.sql", "0004_attachments.sql"} {
+		b, err := fs.ReadFile(migrations.Server(), name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		m4[name] = &fstest.MapFile{Data: b}
+	}
+	db, err := open(ctx, path, RoleServer, m4)
+	if err != nil {
+		t.Fatal(err)
+	}
+	db.ServerUpdate(ctx, func(tx *Tx) error { _, err := tx.CreateDevice("old", "h", "app"); return err })
+	db.Close()
+	db = mustOpen(t, path, RoleServer)
+	d, err := db.DeviceByToken(ctx, "h", "app")
+	if err != nil || d.Admin {
+		t.Errorf("device after migration: %+v, %v (want not admin)", d, err)
 	}
 }
 

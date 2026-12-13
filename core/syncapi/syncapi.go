@@ -32,6 +32,10 @@ const (
 	PathPush     = "/api/v1/sync/push"
 	PathSnapshot = "/api/v1/sync/snapshot"
 	PathBlobs    = "/api/v1/blobs/" // + lower-case hex SHA-256: PUT, GET, HEAD
+	PathSelf     = "/api/v1/devices/self"
+
+	// Admin devices only (decision 0070); 403 for the others.
+	PathAdminDevices = "/api/v1/admin/devices" // GET: list; + "/{id}/revoke" POST, + "/{id}/admin" PUT
 )
 
 // Health is the answer to GET /api/v1/health. It needs no token.
@@ -53,6 +57,26 @@ type PairResponse struct {
 	DeviceID string `json:"device_id"`
 	Token    string `json:"token"`
 	Epoch    string `json:"epoch"`
+	Admin    bool   `json:"admin,omitempty"` // the device may use /api/v1/admin (decision 0070)
+}
+
+// Device is a paired device or DAV app password, as GET /api/v1/devices/self
+// and the admin API return it.
+type Device struct {
+	ID         string           `json:"id"`
+	Name       string           `json:"name"`
+	Scope      string           `json:"scope"` // app | dav
+	Created    model.Timestamp  `json:"created"`
+	LastSeen   *model.Timestamp `json:"last_seen,omitempty"`
+	LastCursor int64            `json:"last_cursor"`
+	Revoked    bool             `json:"revoked"`
+	Admin      bool             `json:"admin"`
+	Self       bool             `json:"self,omitempty"` // the device asking
+}
+
+// SetAdmin is the body of PUT /api/v1/admin/devices/{id}/admin.
+type SetAdmin struct {
+	Admin bool `json:"admin"`
 }
 
 // Change is one object in a pull page or a snapshot: its latest state. A

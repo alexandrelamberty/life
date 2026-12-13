@@ -195,6 +195,39 @@ func TestPairAndDevices(t *testing.T) {
 	}
 }
 
+func TestAdminDevicesCommands(t *testing.T) {
+	vars := map[string]string{"LIFED_DATA_DIR": t.TempDir()}
+	out, errOut, code := lifed(t, vars, "pair", "--admin")
+	if code != 0 || !regexp.MustCompile(`Pairing code \(an admin device\): [0-9A-Z]{5}-[0-9A-Z]{5}`).MatchString(out) {
+		t.Fatalf("pair --admin: code=%d out=%q err=%q", code, out, errOut)
+	}
+	db, err := store.Open(context.Background(), filepath.Join(vars["LIFED_DATA_DIR"], "lifed.db"), store.RoleServer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var dev *store.Device
+	db.ServerUpdate(context.Background(), func(tx *store.Tx) error {
+		dev, err = tx.CreateDevice("phone", "h", "app")
+		return err
+	})
+	db.Close()
+	if out, _, code := lifed(t, vars, "devices", "admin", dev.ID[:8]); code != 0 || !strings.Contains(out, dev.ID+" (phone) is an admin") {
+		t.Errorf("admin: %d %q", code, out)
+	}
+	out, _, _ = lifed(t, vars, "devices", "list")
+	if !regexp.MustCompile(`phone\s+app\s+\S+\s+never\s+0\s+active\s+yes`).MatchString(out) {
+		t.Errorf("list: %q", out)
+	}
+	if out, _, code := lifed(t, vars, "devices", "unadmin", dev.ID); code != 0 || !strings.Contains(out, "no longer an admin") {
+		t.Errorf("unadmin: %d %q", code, out)
+	}
+	out, _, _ = lifed(t, vars, "devices", "list", "--json")
+	var ds []store.Device
+	if err := json.Unmarshal([]byte(out), &ds); err != nil || len(ds) != 1 || ds[0].Admin {
+		t.Errorf("json: %v %q", err, out)
+	}
+}
+
 func TestAddDav(t *testing.T) {
 	vars := map[string]string{"LIFED_DATA_DIR": t.TempDir()}
 	out, errOut, code := lifed(t, vars, "devices", "add-dav", "Pixel DAVx5")

@@ -45,6 +45,9 @@ What Life Suite does today, part by part. Planned features are in the
 - `lifed serve` runs the sync server over HTTPS; `lifed pair` and
   `lifed devices list|revoke` manage devices; `lifed migrate` creates or
   upgrades the database.
+- Admin devices (`lifed pair --admin`, `lifed devices admin <id>`) manage the
+  server's devices from the device: `life devices` lists them, revokes one, or
+  makes another an admin.
 - `life login` pairs a device (token in the OS keyring); every change syncs right
   after, offline changes wait in the outbox, and `life sync` syncs on demand.
   `life sync retry` sends changes the server rejected again, after a server update.

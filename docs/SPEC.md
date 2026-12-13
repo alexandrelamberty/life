@@ -319,7 +319,8 @@ CREATE TABLE applied_ops (op_id TEXT PRIMARY KEY, device_id TEXT NOT NULL, resul
 CREATE TABLE devices (
   id TEXT PRIMARY KEY, name TEXT NOT NULL, token_hash TEXT NOT NULL,
   scope TEXT NOT NULL,                 -- 'app' | 'dav'
-  created TEXT NOT NULL, last_seen TEXT, last_cursor INTEGER, revoked INTEGER NOT NULL DEFAULT 0
+  created TEXT NOT NULL, last_seen TEXT, last_cursor INTEGER, revoked INTEGER NOT NULL DEFAULT 0,
+  admin INTEGER NOT NULL DEFAULT 0     -- may use /api/v1/admin (decision 0070)
 );
 
 CREATE TABLE conflicts (
@@ -333,7 +334,8 @@ CREATE TABLE server_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 --       purge_horizon (newest purged tombstone rev; decision 0013)
 
 CREATE TABLE pairing_codes (            -- one-time codes from `lifed pair` (decision 0017)
-  code_hash TEXT PRIMARY KEY, created TEXT NOT NULL, expires TEXT NOT NULL
+  code_hash TEXT PRIMARY KEY, created TEXT NOT NULL, expires TEXT NOT NULL,
+  admin INTEGER NOT NULL DEFAULT 0     -- the device it pairs is an admin (decision 0070)
 );
 ```
 
@@ -465,6 +467,8 @@ The server is a simple compare-and-swap store; **all merging happens on the clie
 | `GET /api/v1/sync/snapshot` | Full state as NDJSON stream, for first sync and resync: one change per line (collections first, then items, attachments, then DAV objects; tombstones included), then a trailer `{"epoch", "cursor"}` (decision 0013) |
 | `PUT /api/v1/blobs/<sha256>` / `GET` / `HEAD` | Attachment files, content-addressed and idempotent: `PUT` answers `204` (also when the file exists, which refreshes its age), `400` when the digest differs, `413` over the size limit; `GET` answers `404` for an unknown file (decision 0032) |
 | `GET /api/v1/health` | Version, epoch, protocol range |
+| `GET /api/v1/devices/self` | This device: name, admin or not (decision 0070) |
+| `GET /api/v1/admin/devices`, `POST …/{id}/revoke`, `PUT …/{id}/admin` | Admin devices only (`403` for the others): list devices, revoke another device, give or take the admin right; not for the device asking (`409`) (decision 0070) |
 
 ### Pull
 
@@ -762,6 +766,7 @@ The same verbs apply to `memo`, `note`, `project`, `idea` and `article`.
 | `life <type> publish\|unpublish <ref>` / `life site init\|theme\|build\|serve\|layout <dir>` | Website, section 10 (decision 0042) |
 | `life login [<server-url>] [--code] [--name] [--print-token]` | Pairing flow; stores the device token in the OS keyring (or prints it for `LIFE_TOKEN`; decision 0017), then syncs |
 | `life logout` | Forget the server and token; local data and outbox stay |
+| `life devices [list]\|revoke\|admin\|unadmin <id>` | The server's devices, for an admin device (decision 0070) |
 | `life config get\|path\|edit` | `set` is *later* (decision 0012) |
 | `life doctor` | Checks database, server reach, clock skew, editor, attachments of deleted items, items naming deleted attachments |
 | `life mcp [--toolsets a,b] [--read-only]` / `life mcp tools` | MCP server on stdio for an AI assistant; lists its tools (decision 0044) |
@@ -937,6 +942,7 @@ Search runs locally on every client with SQLite FTS5, so it works offline. The s
 | Device tokens | 256-bit random, stored as SHA-256 hashes; one per device; revocable (`lifed devices revoke`). |
 | DAV passwords | Per-device app passwords (Argon2id hashes), separate from app tokens. |
 | Pairing | `lifed pair` prints a one-time code (`XXXXX-XXXXX`, 50 bits, stored hashed) valid for 10 minutes; `life login` exchanges it for a token. |
+| Admin devices | `lifed pair --admin` or `lifed devices admin <id>` marks a device admin; only admins use `/api/v1/admin` (devices, later pairing codes and backups) (decision 0070). |
 | Rate limiting | On auth failures: 10 per IP per minute, then `429`. |
 | Client secrets | OS keyring (Secret Service, macOS Keychain, Windows Credential Manager) / Android Keystore, never in the config file. |
 | Data at rest | Relies on disk encryption on server and devices in v1. |
@@ -953,7 +959,7 @@ Search runs locally on every client with SQLite FTS5, so it works offline. The s
 - Docker image and a systemd unit provided (`deploy/`, decision 0027).
 - `lifed serve` runs the server; it migrates at start (`lifed migrate` does only that). Migrations are forward-only and tested on a copy of real data first. Expired tombstones are purged at start and daily; then attachment files no row names, older than 24 hours, are deleted (decision 0032).
 - Logs: structured JSON (`log/slog`). Metrics: optional `/metrics` (Prometheus) on a separate port.
-- Admin commands: `lifed pair`, `lifed devices list|revoke|add-dav` (M2, decision 0017); `lifed collections list|new|rename|rm`, `lifed export <dir> [--git]`, `lifed check [--blobs]` (integrity check: SQLite, change log, DAV objects and etags, collections, FTS, attachment files; `--blobs` also checks each file's SHA-256), `lifed backup <file>` and `lifed restore <file>` (M4, decision 0027). They are top-level commands, not under `lifed admin`.
+- Admin commands: `lifed pair [--admin]`, `lifed devices list|revoke|add-dav|admin|unadmin` (M2, decisions 0017, 0070); `lifed collections list|new|rename|rm`, `lifed export <dir> [--git]`, `lifed check [--blobs]` (integrity check: SQLite, change log, DAV objects and etags, collections, FTS, attachment files; `--blobs` also checks each file's SHA-256), `lifed backup <file>` and `lifed restore <file>` (M4, decision 0027). They are top-level commands, not under `lifed admin`.
 - `lifed serve` holds an exclusive lock on `<data_dir>/lifed.lock`; `lifed restore` refuses to run while it is held.
 - `/metrics` is not implemented yet; `metrics_listen` is accepted and ignored with a warning.
 

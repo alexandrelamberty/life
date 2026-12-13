@@ -135,7 +135,11 @@ The URL defaults to server_url from config.toml. It must use https.`,
 				fmt.Fprintln(e.stdout, resp.Token)
 			}
 			name = a.c.Flow.Device
-			fmt.Fprintf(e.stderr, "Paired with %s as %q (device %s).\n", serverURL, name, resp.DeviceID)
+			admin := ""
+			if resp.Admin {
+				admin = ", an admin"
+			}
+			fmt.Fprintf(e.stderr, "Paired with %s as %q (device %s%s).\n", serverURL, name, resp.DeviceID, admin)
 			if e.noSync {
 				return nil
 			}

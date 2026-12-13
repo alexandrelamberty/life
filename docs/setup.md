@@ -412,12 +412,19 @@ sudo -u lifed lifed pair
 Then run `life login` on the device (see *Sync* below) and type the code. The
 server may keep running while you pair.
 
+**Admin devices.** `lifed pair --admin` pairs a device that may also manage
+the server from the device: list and revoke devices, make another device an
+admin (`life devices`), and later pair devices and back up the server from
+the app. A device paired before v0.5.0 is not an admin: make one with
+`lifed devices admin <id>`. Mark only devices you keep at home.
+
 | Command | Does |
 | --- | --- |
-| `lifed pair` | Print a one-time pairing code, valid for 10 minutes |
-| `lifed devices list [--json]` | Paired devices and DAV app passwords: ID, name, scope (`app` or `dav`), when added, last seen, last cursor (`-` for DAV), active or revoked |
+| `lifed pair [--admin]` | Print a one-time pairing code, valid for 10 minutes; `--admin`: the device it pairs is an admin |
+| `lifed devices list [--json]` | Paired devices and DAV app passwords: ID, name, scope (`app` or `dav`), when added, last seen, last cursor (`-` for DAV), active or revoked, admin |
 | `lifed devices add-dav <name>` | Create an app password for a CalDAV/CardDAV client and print it once |
 | `lifed devices revoke <id>` | Revoke a device or app password (ID or a unique prefix); it stops working at once |
+| `lifed devices admin <id>` / `unadmin <id>` | Make a paired device an admin, or take that away (not DAV app passwords) |
 | `lifed import radicale <dir> [--dry-run] [--json]` | Import a Radicale user's calendars and address books |
 | `lifed migrate` | Create or upgrade the database, then exit |
 | `lifed serve` | Run the server |
@@ -1474,6 +1481,8 @@ before this version reloads the server state once (`full resync: dav`).
 | `life conflicts show <id>` | The value that was kept and the one that was replaced, per field; for an event, task, journal entry or contact, the properties both devices changed and this device's whole version |
 | `life conflicts resolve <id>` | Mark a field conflict handled |
 | `life logout` | Forget the server and token. Local data and waiting changes stay |
+| `life devices [list] [--json]` | The server's devices and DAV app passwords, this device marked; for an admin device |
+| `life devices revoke\|admin\|unadmin <id>` | Revoke another device, or give or take its admin right (ID or a unique prefix); exit 6 when the server cannot be reached |
 
 Conflicts never overwrite your data silently:
 

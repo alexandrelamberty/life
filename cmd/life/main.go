@@ -155,6 +155,8 @@ func (e *env) run(args []string) int {
 		return exitSync
 	case errors.As(err, new(usageError)):
 		return exitUsage
+	case errors.As(err, new(ambiguousError)):
+		return exitAmbiguous
 	case errors.As(err, &ve), errors.As(err, new(*items.TooLargeError)):
 		return exitInvalid
 	case errors.Is(err, store.ErrNotFound):
@@ -171,6 +173,9 @@ var collectionFlag = map[collections.Purpose]string{collections.Notebook: "--col
 type usageError struct{ error }
 
 func usagef(format string, args ...any) error { return usageError{fmt.Errorf(format, args...)} }
+
+// ambiguousError marks a prefix that matches several objects (exit code 4).
+type ambiguousError struct{ error }
 
 func (e *env) newRoot() *cobra.Command {
 	root := &cobra.Command{
@@ -215,7 +220,7 @@ func (e *env) newRoot() *cobra.Command {
 	root.AddCommand(e.searchCommand(), e.linksCommand(), e.tagsCommand(), e.collectionsCommand(),
 		e.recoverCommand(), e.exportCommand(), e.importCommand(), e.doctorCommand(), e.configCommand(),
 		e.loginCommand(), e.logoutCommand(), e.syncCommand(), e.conflictsCommand(), e.attachmentCommand(),
-		e.siteCommand(), e.mcpCommand())
+		e.siteCommand(), e.mcpCommand(), e.devicesCommand())
 	return root
 }
 
