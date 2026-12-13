@@ -135,7 +135,7 @@
     <ul class:long={list.length > 8}>
       {#each list as a (a.id)}
         <li draggable={!!ed} ondragstart={(e) => drag(e, a)} title={ed ? 'Drag onto the text to insert it there' : undefined}>
-          <FileIcon mime={a.mime} name={a.filename} size={15} />
+          <span class="icon"><FileIcon mime={a.mime} name={a.filename} size={15} /></span>
           {#if canOpen}
             <button class="link name" onclick={() => open(a)} disabled={busy === a.id} title="Open in its default program">
               {a.filename}
@@ -143,7 +143,7 @@
           {:else}
             <span class="name">{a.filename}</span>
           {/if}
-          <span class="muted">
+          <span class="muted size">
             {humanSize(a.size)}{#if !a.local}<span title="Downloaded from the server when opened"> · not here</span>{/if}
           </span>
           <span class="actions">
@@ -195,21 +195,36 @@
     border-block: 1px solid var(--border);
     padding-inline-end: 0.25rem;
   }
+  /* The same two lines for every file: icon and name, then size and actions. */
   li {
     padding: 0.25rem 0;
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'icon name name'
+      '. size actions';
     gap: 0 0.5rem;
     align-items: center;
   }
+  .icon {
+    grid-area: icon;
+    display: flex;
+    align-self: start;
+    padding-top: 0.15rem;
+  }
   .name {
+    grid-area: name;
+    min-width: 0;
     overflow-wrap: anywhere;
     text-align: left;
   }
+  .size {
+    grid-area: size;
+    font-size: 0.85em;
+  }
   .actions {
-    margin-left: auto;
+    grid-area: actions;
     display: flex;
-    align-self: center;
     gap: 0.15rem;
   }
   p {
