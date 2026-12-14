@@ -427,7 +427,9 @@ and the image's `latest` tag stay on the last real release. If a job fails, the
 draft stays unpublished: fix, delete the draft and the tag, tag again.
 
 Every file name is free of the version (`life_linux_amd64.tar.gz`), so
-`releases/latest/download/<name>` always works; the workflow's own artifacts
+`releases/latest/download/<name>` always works once there is a full release;
+a release's own text (the footer in `.goreleaser.yaml`) names its tag,
+`releases/download/<tag>/install.sh`, as "latest" skips pre-releases; the workflow's own artifacts
 (between jobs) carry the version. The Android version code is
 10 × the commits on `HEAD`, + 2 for a release, + 1 for a pre-release, + 0 for an
 edge build: it grows along `master`, so every build installs over the ones

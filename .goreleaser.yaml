@@ -158,12 +158,12 @@ release:
     ## Install
 
     ```sh
-    curl -fsSL https://github.com/alexandrelamberty/life/releases/latest/download/install.sh | sh                  # life (CLI)
-    curl -fsSL https://github.com/alexandrelamberty/life/releases/latest/download/install.sh | sh -s -- desktop     # life-desktop
-    curl -fsSL https://github.com/alexandrelamberty/life/releases/latest/download/install.sh | sh -s -- lifed       # lifed (server)
+    curl -fsSL https://github.com/alexandrelamberty/life/releases/download/{{ .Tag }}/install.sh | sh                  # life (CLI)
+    curl -fsSL https://github.com/alexandrelamberty/life/releases/download/{{ .Tag }}/install.sh | sh -s -- desktop     # life-desktop
+    curl -fsSL https://github.com/alexandrelamberty/life/releases/download/{{ .Tag }}/install.sh | sh -s -- lifed       # lifed (server)
     docker pull ghcr.io/alexandrelamberty/lifed:{{ .Version }}
     ```
 
-    Windows: `irm https://github.com/alexandrelamberty/life/releases/latest/download/install.ps1 | iex`.
+    Windows: `irm https://github.com/alexandrelamberty/life/releases/download/{{ .Tag }}/install.ps1 | iex`.
     Android: `life-android.apk` below. Check files with `SHA256SUMS`; the apps are not signed
     by Apple or Microsoft yet (see docs/setup.md, "Install").
