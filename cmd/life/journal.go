@@ -21,7 +21,7 @@ func (e *env) journalCommand() *cobra.Command {
 		RunE:  func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
 	}
 	cmd.AddCommand(e.journalTodayCmd(), e.journalNewCmd(), e.journalListCmd(), e.davShowCmd(davdoc.Journal),
-		e.davEditCmd(davdoc.Journal), e.davRmCmd(davdoc.Journal))
+		e.davEditCmd(davdoc.Journal), e.davRmCmd(davdoc.Journal), e.davMvCmd(davdoc.Journal))
 	return cmd
 }
 

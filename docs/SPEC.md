@@ -743,6 +743,7 @@ The same verbs apply to `memo`, `note`, `project`, `idea` and `article`.
 | `life cal agenda [--from] [--to] [--days 7] [--calendar c]` | Expanded occurrences, offline |
 | `life cal add "Dentist" --start "2026-12-01 14:00" [--end\|--duration 1h] [--rrule "FREQ=WEEKLY"]` | Natural forms like `tomorrow 9:00` accepted |
 | `life cal show\|edit\|rm <ref>` |  |
+| `life cal\|task\|journal\|contact mv <ref>… --to <slug>` | Move to another collection of the kind; raw text kept, all or none (decision 0078) |
 | `life task add "Call bank" [--due fri] [--priority 1-9] [--category c]… [--list l]` |  |
 | `life task list [--today\|--overdue\|--all] [--category c] [--list l]…` / `done <ref>` / `edit` / `rm` |  |
 | `life journal today` | Open (or create) today's entry in the editor |

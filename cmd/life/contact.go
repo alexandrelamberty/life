@@ -20,7 +20,7 @@ func (e *env) contactCommand() *cobra.Command {
 		RunE:    func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
 	}
 	cmd.AddCommand(e.contactListCmd(), e.contactFindCmd(), e.contactNewCmd(), e.davShowCmd(davdoc.Contact),
-		e.davEditCmd(davdoc.Contact), e.davRmCmd(davdoc.Contact))
+		e.davEditCmd(davdoc.Contact), e.davRmCmd(davdoc.Contact), e.davMvCmd(davdoc.Contact))
 	return cmd
 }
 

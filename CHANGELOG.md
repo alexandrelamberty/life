@@ -19,6 +19,12 @@ Android app. The section of a version is the text of its GitHub release
   `life task list --category project:<id>` finds them.
 - A project's task list (`task_list`) is no longer shown or set.
 
+### Moving
+
+- `life cal mv`, `life task mv`, `life journal mv` and `life contact mv`
+  move one or several objects to another calendar or address book with
+  `--to <slug>`, their text unchanged; all of them or none (decision 0078).
+
 ### Fixed
 
 - Windows: a backup copied to a WebDAV share could race inside Go's

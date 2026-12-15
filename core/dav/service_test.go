@@ -354,3 +354,109 @@ func TestDocument(t *testing.T) {
 		}
 	}
 }
+
+// TestMove: objects move to a collection of their kind in one transaction,
+// raw text unchanged, each with an outbox row (decision 0078).
+func TestMove(t *testing.T) {
+	type setup struct {
+		s                *Service
+		ev1, ev2, task   *model.DavObject
+		card, dup        *model.DavObject
+		work, todo, home *model.Collection
+	}
+	prep := func(t *testing.T) setup {
+		s := newService(t)
+		var x setup
+		x.s = s
+		calendar(t, s, "personal", model.CompEvent, model.CompTodo)
+		x.work = calendar(t, s, "work", model.CompEvent, model.CompTodo)
+		x.todo = calendar(t, s, "todo", model.CompTodo)
+		x.ev1 = mustCreate(t, s, davdoc.Event, "personal", davdoc.Fields{Summary: str("Dentist"), Start: at(2026, 12, 8, 10, 0)})
+		x.ev2 = mustCreate(t, s, davdoc.Event, "work", davdoc.Fields{Summary: str("Standup"), Start: at(2026, 12, 8, 9, 0)})
+		x.task = mustCreate(t, s, davdoc.Task, "personal", davdoc.Fields{Summary: str("Call bank")})
+		x.card = mustCreate(t, s, davdoc.Contact, "", davdoc.Fields{Summary: str("Ann")})
+		now := model.Timestamp{Time: s.now()}
+		x.home = &model.Collection{ID: model.NewID(), Kind: model.KindAddressbook, Slug: "home", DisplayName: "home", Created: now, Updated: now}
+		if err := s.DB.Update(ctx, func(tx *store.Tx) error { return tx.PutCollection(x.home) }); err != nil {
+			t.Fatal(err)
+		}
+		// An event in work with the UID of ev1: ev1 cannot join it there.
+		raw := strings.Replace(x.ev1.Raw, "SUMMARY:Dentist", "SUMMARY:Copy", 1)
+		x.dup = &model.DavObject{ID: model.NewID(), CollectionID: x.work.ID, Href: "copy.ics", Raw: raw}
+		if err := s.SaveRaw(ctx, x.dup, raw, ""); err != nil {
+			t.Fatal(err)
+		}
+		return x
+	}
+	tests := []struct {
+		name  string
+		objs  func(x setup) []*model.DavObject
+		slug  string
+		moved int    // objects moved
+		err   string // part of the error; "" = none
+	}{
+		{"one event", func(x setup) []*model.DavObject { return []*model.DavObject{x.ev2} }, "personal", 1, ""},
+		{"already there", func(x setup) []*model.DavObject { return []*model.DavObject{x.ev2} }, "work", 0, ""},
+		{"no collection named", func(x setup) []*model.DavObject { return []*model.DavObject{x.ev2} }, " ", 0, "no collection"},
+		{"several, one already there", func(x setup) []*model.DavObject { return []*model.DavObject{x.ev1, x.ev2} }, "personal", 1, ""},
+		{"a task to a task list", func(x setup) []*model.DavObject { return []*model.DavObject{x.task} }, "todo", 1, ""},
+		{"an event to a task list", func(x setup) []*model.DavObject { return []*model.DavObject{x.ev2} }, "todo", 0, "does not take"},
+		{"a contact", func(x setup) []*model.DavObject { return []*model.DavObject{x.card} }, "home", 1, ""},
+		{"a contact to a calendar", func(x setup) []*model.DavObject { return []*model.DavObject{x.card} }, "work", 0, "no addressbook"},
+		{"mixed kinds", func(x setup) []*model.DavObject { return []*model.DavObject{x.ev2, x.task} }, "personal", 0, "different kinds"},
+		{"unknown collection", func(x setup) []*model.DavObject { return []*model.DavObject{x.ev2} }, "nope", 0, "no calendar"},
+		{"the same object twice", func(x setup) []*model.DavObject { return []*model.DavObject{x.ev2, x.ev2} }, "personal", 1, ""},
+		{"UID taken: nothing moves", func(x setup) []*model.DavObject { return []*model.DavObject{x.ev2, x.ev1} }, "work", 0, "UID"},
+		{"nothing to move", func(x setup) []*model.DavObject { return nil }, "work", 0, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			x := prep(t)
+			objs := tt.objs(x)
+			before := map[string]*model.DavObject{}
+			for _, o := range objs {
+				c := *o
+				before[o.ID] = &c
+			}
+			moved, err := x.s.Move(ctx, objs, tt.slug)
+			if tt.err != "" {
+				if err == nil || !strings.Contains(err.Error(), tt.err) {
+					t.Fatalf("err %v, want %q", err, tt.err)
+				}
+			} else if err != nil {
+				t.Fatal(err)
+			}
+			if len(moved) != tt.moved {
+				t.Errorf("moved %d, want %d", len(moved), tt.moved)
+			}
+			for id, b := range before {
+				got, err := x.s.DB.DavByID(ctx, id)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got.Raw != b.Raw {
+					t.Errorf("%s: raw changed", id)
+				}
+				wasMoved := false
+				for _, m := range moved {
+					wasMoved = wasMoved || m.ID == id
+				}
+				c, _ := x.s.DB.Collection(ctx, got.CollectionID)
+				switch {
+				case wasMoved && c.Slug != tt.slug:
+					t.Errorf("%s in %s, want %s", id, c.Slug, tt.slug)
+				case !wasMoved && got.CollectionID != b.CollectionID:
+					t.Errorf("%s moved to %s", id, c.Slug)
+				}
+				var rows []store.OutboxEntry
+				x.s.DB.Update(ctx, func(tx *store.Tx) error {
+					rows, err = tx.OutboxFor(model.EntityDav, id)
+					return err
+				})
+				if wasMoved && len(rows) == 0 {
+					t.Errorf("%s: no outbox row", id)
+				}
+			}
+		})
+	}
+}

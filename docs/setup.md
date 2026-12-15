@@ -825,12 +825,14 @@ life cal agenda                       # 7 days from today, repeats expanded; wor
 life cal agenda --from mon --days 5 --calendar work
 life cal show dentist                 # Life Markdown; --raw prints the .ics as stored
 life cal edit dentist
+life cal mv dentist standup --to work # move events to another calendar
 
 life task add "Call the bank" --due fri --priority 1
 life task add "Buy tiles" --category errands
 life task list                        # open tasks by due date; --today, --overdue, --all
 life task list --category errands     # only the tasks with this category
 life task done bank
+life task mv bank --to errands        # to another task list
 
 life journal today                    # opens today's entry, or starts one
 echo "Long day." | life journal new "Monday" --date 2026-12-07
@@ -856,6 +858,7 @@ life contact edit ann
 | `life <cal\|task\|journal\|contact> show <ref> [--raw]` | Life Markdown; `--raw` prints the iCalendar or vCard text byte for byte |
 | `life <cal\|task\|journal\|contact> edit <ref>` | Edit in your editor, like items |
 | `life <cal\|task\|journal\|contact> rm <ref> [--yes]` | Delete |
+| `life <cal\|task\|journal\|contact> mv <ref>… --to <slug>` | Move to another calendar (task list, journal) or address book that takes them. The iCalendar or vCard text is kept byte for byte. All or none: a ref that matches nothing, or a collection that does not take them, moves nothing. One already there is said and left. Prints the IDs; `--json` prints the objects |
 
 `life event` is the same as `life cal`, `life todo` as `life task`.
 

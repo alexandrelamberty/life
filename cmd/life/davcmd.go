@@ -276,6 +276,81 @@ func (e *env) davRmCmd(kind davdoc.Kind) *cobra.Command {
 	return cmd
 }
 
+// mvTo names what --to takes for each kind, for the help.
+var mvTo = map[davdoc.Kind]string{davdoc.Event: "calendar", davdoc.Task: "task list (a calendar)",
+	davdoc.Journal: "journal (a calendar)", davdoc.Contact: "address book"}
+
+// davMvCmd is `life cal|task|journal|contact mv <ref>… --to <slug>`: the
+// objects move to another collection of their kind, all or none, their
+// iCalendar or vCard text unchanged (decision 0078).
+func (e *env) davMvCmd(kind davdoc.Kind) *cobra.Command {
+	var to string
+	cmd := &cobra.Command{
+		Use:               "mv <ref>... --to <slug>",
+		Short:             fmt.Sprintf("Move %ss to another %s", noun[kind], mvTo[kind]),
+		Args:              minArgs(1, "<ref>..."),
+		ValidArgsFunction: e.completeDav(kind),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			ctx := cmd.Context()
+			if strings.TrimSpace(to) == "" {
+				return usagef("mv needs --to <slug>: the %s to move to", mvTo[kind])
+			}
+			a, err := e.open(ctx)
+			if err != nil {
+				return err
+			}
+			objs := make([]*model.DavObject, 0, len(args))
+			for _, ref := range args {
+				o, err := e.resolveDav(ctx, a, kind, ref)
+				if err != nil {
+					return err
+				}
+				objs = append(objs, o)
+			}
+			moved, err := a.dav.Move(ctx, objs, to)
+			if err != nil {
+				return err
+			}
+			if e.format == "json" {
+				out := make([]davJSON, 0, len(objs))
+				for _, o := range objs {
+					j, err := e.davJSON(ctx, a, o)
+					if err != nil {
+						return err
+					}
+					out = append(out, j)
+				}
+				return writeJSON(e.stdout, out)
+			}
+			done := map[string]bool{}
+			for _, m := range moved {
+				done[m.ID] = true
+			}
+			shown := map[string]bool{}
+			for _, o := range objs {
+				if shown[o.ID] {
+					continue
+				}
+				shown[o.ID] = true
+				fmt.Fprintln(e.stdout, o.ID)
+				if done[o.ID] {
+					fmt.Fprintf(e.stderr, "moved %s %q to %s\n", noun[kind], davTitle(o), to)
+				} else {
+					fmt.Fprintf(e.stderr, "%s %q is already in %s\n", noun[kind], davTitle(o), to)
+				}
+			}
+			return nil
+		},
+	}
+	cmd.Flags().StringVar(&to, "to", "", "slug of the "+mvTo[kind]+" to move to")
+	ck := model.KindCalendar
+	if kind == davdoc.Contact {
+		ck = model.KindAddressbook
+	}
+	e.completeCollections(cmd, "to", ck)
+	return cmd
+}
+
 // checkCollections fails when a slug names no collection of kind, so a
 // typo in a filter is not an empty list.
 func (e *env) checkCollections(ctx context.Context, a *app, kind model.CollectionKind, slugs []string) error {

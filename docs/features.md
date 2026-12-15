@@ -33,6 +33,9 @@ What Life Suite does today, part by part. Planned features are in the
   `life task add|list|done|…` (tasks belong to no project), `life journal today|new|list|…`
   and `life contact list|find|new|…`. Dates like `fri 2pm` or `+3d`; edits in
   `$EDITOR` change only the properties you touched.
+- `life cal|task|journal|contact mv <ref>… --to <slug>` moves events, tasks,
+  journal entries and contacts to another calendar or address book, several
+  at once, their iCalendar and vCard text unchanged.
 - Calendars, task lists, journals and address books sync to `life` too, and
   merge property by property with what phones write over CalDAV/CardDAV.
 - `life collections default` keeps this device's default collections in the

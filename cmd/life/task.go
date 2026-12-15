@@ -23,7 +23,7 @@ func (e *env) taskCommand() *cobra.Command {
 		RunE:    func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
 	}
 	cmd.AddCommand(e.taskAddCmd(), e.taskListCmd(), e.taskDoneCmd(), e.davShowCmd(davdoc.Task),
-		e.davEditCmd(davdoc.Task), e.davRmCmd(davdoc.Task))
+		e.davEditCmd(davdoc.Task), e.davRmCmd(davdoc.Task), e.davMvCmd(davdoc.Task))
 	return cmd
 }
 

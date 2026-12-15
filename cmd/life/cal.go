@@ -27,7 +27,7 @@ func (e *env) calCommand() *cobra.Command {
 		RunE:    func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
 	}
 	cmd.AddCommand(e.agendaCmd(), e.calAddCmd(), e.davShowCmd(davdoc.Event), e.davEditCmd(davdoc.Event),
-		e.davRmCmd(davdoc.Event))
+		e.davRmCmd(davdoc.Event), e.davMvCmd(davdoc.Event))
 	return cmd
 }
 

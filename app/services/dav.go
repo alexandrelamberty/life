@@ -470,10 +470,11 @@ func (s *TaskService) Move(id, slug string) (*TaskDetail, error) {
 	if err != nil {
 		return nil, err
 	}
-	if s.a.slugOf(ctx, o) != slug {
-		if err := s.a.c.Dav.SaveRaw(ctx, o, o.Raw, slug); err != nil {
-			return nil, err
-		}
+	moved, err := s.a.c.Dav.Move(ctx, []*model.DavObject{o}, slug)
+	if err != nil {
+		return nil, err
+	}
+	if len(moved) > 0 {
 		s.a.changed()
 	}
 	return s.Get(id)

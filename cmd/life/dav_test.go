@@ -331,3 +331,53 @@ func TestCollectionsDefaultConfigWins(t *testing.T) {
 		t.Error("source not shown")
 	}
 }
+
+// TestMvCommands: life cal|task|journal|contact mv (decision 0078).
+func TestMvCommands(t *testing.T) {
+	c := davCLI(t)
+	dentist := id(c.ok("cal", "add", "Dentist", "--start", "2026-12-08 14:00"))
+	standup := id(c.ok("cal", "add", "Standup", "--start", "2026-12-09 09:30"))
+	bank := id(c.ok("task", "add", "Call bank"))
+	ann := id(c.ok("contact", "new", "Ann Lee", "--no-edit"))
+	c.ok("collections", "new", "work", "--kind", "calendar", "--components", "event,task")
+	c.ok("collections", "new", "shop", "--kind", "calendar", "--components", "task")
+	c.ok("collections", "new", "friends", "--kind", "addressbook")
+	raw := c.ok("cal", "show", dentist, "--raw")
+
+	// Two events at once; the IDs on stdout, a line each on stderr.
+	out, errOut, code := c.runIn("", "cal", "mv", "dentist", standup, "--to", "work")
+	if code != exitOK || out != dentist+"\n"+standup+"\n" || strings.Count(errOut, "moved event") != 2 {
+		t.Fatalf("cal mv: %d %q %q", code, out, errOut)
+	}
+	if got := c.ok("cal", "show", dentist, "--raw"); got != raw {
+		t.Errorf("raw changed:\n%s", got)
+	}
+	if got := c.ok("cal", "show", dentist); !strings.Contains(got, "calendar: work") {
+		t.Errorf("show:\n%s", got)
+	}
+	// Already there: said, and still exit 0.
+	if _, errOut, code := c.runIn("", "cal", "mv", dentist, "--to", "work"); code != exitOK || !strings.Contains(errOut, "already in work") {
+		t.Errorf("again: %d %q", code, errOut)
+	}
+	var js []davJSON
+	json.Unmarshal([]byte(c.ok("task", "mv", bank, "--to", "shop", "--json")), &js)
+	if len(js) != 1 || js[0].Collection != "shop" {
+		t.Errorf("task mv --json: %+v", js)
+	}
+	c.ok("contact", "mv", ann, "--to", "friends")
+	if got := c.ok("contact", "show", ann); !strings.Contains(got, "addressbook: friends") {
+		t.Errorf("contact show:\n%s", got)
+	}
+
+	c.fails(exitUsage, "cal", "mv", dentist)                          // no --to
+	c.fails(exitUsage, "cal", "mv", "--to", "work")                   // no ref
+	c.fails(exitNotFound, "cal", "mv", dentist, "--to", "nope")       // no such calendar
+	c.fails(exitNotFound, "cal", "mv", "nothing", "--to", "personal") // no such event
+	c.fails(exitInvalid, "cal", "mv", dentist, "--to", "shop")        // a task list only
+	c.fails(exitNotFound, "contact", "mv", ann, "--to", "work")       // a calendar
+	// One bad ref: nothing moves.
+	c.fails(exitNotFound, "cal", "mv", dentist, "nothing", "--to", "personal")
+	if got := c.ok("cal", "show", dentist); !strings.Contains(got, "calendar: work") {
+		t.Errorf("moved despite a bad ref:\n%s", got)
+	}
+}
