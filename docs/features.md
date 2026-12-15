@@ -155,6 +155,11 @@ What Life Suite does today, part by part. Planned features are in the
   books and the defaults; with no default the app asks which collection to use.
 - Tasks is a board with a column per task list (chosen in Settings → Tasks);
   drag a task to another column to move it.
+- Moving: Ctrl+click (⌘+click) selects several tasks, events or contacts,
+  Shift+click a range, Escape clears. *Move to…* moves the selection, or drag
+  it onto a board column or a collection chip. The Calendar and Contacts show
+  their calendars and address books as chips that also show one alone; a
+  contact's page changes its address book.
 - Used and tested on Linux; the Windows build is being tested. On macOS it
   builds from source.
 

@@ -71,11 +71,12 @@ export function Lists(): $CancellablePromise<$models.Collection[] | null> {
 }
 
 /**
- * Move moves a task to the task list slug, as it is (the board's drag and
- * drop, decision 0043); to its own list it does nothing.
+ * Move moves tasks to the task list slug, as they are: the board's drag
+ * and drop (decision 0043) and its selection (decision 0079); all or none.
+ * It says how many moved: a task already in the list is left as it is.
  */
-export function Move(id: string, slug: string): $CancellablePromise<$models.TaskDetail | null> {
-    return $Call.ByID(3731789909, id, slug);
+export function Move(ids: string[] | null, slug: string): $CancellablePromise<number> {
+    return $Call.ByID(3731789909, ids, slug);
 }
 
 /**

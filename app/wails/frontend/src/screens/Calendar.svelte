@@ -1,11 +1,17 @@
 <script lang="ts">
-  import { CalendarService, message, type Occurrence } from '../lib/api'
+  // The calendar's day, week, month and agenda views. Calendar chips show one
+  // calendar alone; Ctrl/Shift+click selects events, and the selection (or
+  // one event) moves by Move to… or a drop on a chip (decision 0079).
+  import CollectionChips from '../components/CollectionChips.svelte'
+  import SelectionBar from '../components/SelectionBar.svelte'
+  import { CalendarService, message, type Collection, type Occurrence } from '../lib/api'
+  import { dragged, kept, moveData, moveMessage, moveType, mods, none, select, selecting, type Selection } from '../lib/move'
   import { asView, beyond, clip, days, fullDay, hourHeight, mobileViews, range, slotTime, step, title, views, type View } from '../lib/calendar'
   import { tick } from 'svelte'
   import { isoDate, parseDate, sameDay, timeOf, weekdayNames, type WeekStart } from '../lib/dates'
   import { allDayOn, layoutDay } from '../lib/layout'
   import { href } from '../lib/route'
-  import { app, go } from '../lib/state.svelte'
+  import { app, attempt, go } from '../lib/state.svelte'
 
   let { view: v = '', date = '' }: { view?: string; date?: string } = $props()
 
@@ -32,13 +38,55 @@
   let hour = $derived(win ? hourHeight(scrollHeight, win.from, win.to) : 48) // px
   const hhmm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`
 
+  let calendars: Collection[] = $state([])
+  /** The calendar shown alone ('' = all), and the selected events. */
+  let only = $state('')
+  let sel: Selection = $state(none)
+
+  $effect(() => {
+    void app.version
+    CalendarService.Calendars().then((v) => (calendars = v ?? []))
+  })
+
   $effect(() => {
     void app.version
     const r = range(view, day, ws)
-    CalendarService.Agenda(isoDate(r.from), isoDate(r.to), [])
+    CalendarService.Agenda(isoDate(r.from), isoDate(r.to), only ? [only] : [])
       .then((v) => ((occ = v ?? []), (error = '')))
       .catch((e) => (error = message(e)))
   })
+
+  // Events by start, once each (a repeating event is one), for Shift+click;
+  // events no longer shown leave the selection.
+  let order = $derived([...new Set([...occ].sort((a, b) => a.start.localeCompare(b.start)).map((o) => o.id))])
+  $effect(() => {
+    const k = kept(sel, order)
+    if (k !== sel) sel = k
+  })
+
+  function evClick(e: MouseEvent, o: Occurrence) {
+    const m = mods(e)
+    if (!selecting(m) || app.mobile) return void (sel = none)
+    e.preventDefault()
+    e.stopPropagation()
+    sel = select(sel, o.id, order, m)
+  }
+
+  function evDrag(e: DragEvent, o: Occurrence) {
+    e.dataTransfer?.setData(moveType('event'), moveData('event', dragged(sel, o.id)))
+    if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move'
+  }
+
+  async function moveTo(ids: string[], to: Collection) {
+    const n = await attempt(CalendarService.Move(ids, to.slug))
+    if (n === undefined) return
+    app.notify(moveMessage(n, ids.length, to.name || to.slug))
+    sel = none
+  }
+
+  function onKey(e: KeyboardEvent) {
+    if (e.key === 'Escape' && sel.ids.length && !e.defaultPrevented) sel = none
+  }
 
   // Start the day and week views at 07:00, once laid out; the hours shown
   // from their start.
@@ -79,6 +127,8 @@
   }
 </script>
 
+<svelte:window onkeydown={onKey} />
+
 <div class="cal">
   <div class="toolbar">
     <h1>{title(view, day, ws)}</h1>
@@ -100,6 +150,14 @@
     </div>
     <button class="primary" onclick={() => newAt(day)}>{app.mobile ? 'New' : 'New event'}</button>
   </div>
+  {#if calendars.length > 1 || sel.ids.length}
+    <div class="filters">
+      <CollectionChips collections={calendars} active={only} kind="event" label="Calendars" onpick={(s) => (only = s)} onmove={moveTo} />
+      {#if sel.ids.length}
+        <SelectionBar count={sel.ids.length} collections={calendars} onmove={(to) => moveTo(sel.ids, to)} onclear={() => (sel = none)} />
+      {/if}
+    </div>
+  {/if}
   {#if error}<p class="error">{error}</p>{/if}
 
   {#if view === 'agenda'}
@@ -112,7 +170,7 @@
               <a href={to('day', d)}>{d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</a>
             </h3>
             {#each list as o (o.id + o.start)}
-              <a class="row-ev" style:--c={color(o)} href={href('event', o.id)}>
+              <a class="row-ev" style:--c={color(o)} href={href('event', o.id)} onclick={(e) => evClick(e, o)} ondragstart={(e) => evDrag(e, o)} draggable={!app.mobile} class:picked={sel.ids.includes(o.id)}>
                 <span class="when">{o.all_day ? 'all day' : timeOf(o.start)}</span>
                 <span class="what">
                   {o.summary}
@@ -148,7 +206,7 @@
         <div class="cell" class:other={d.getMonth() !== day.getMonth()} ondblclick={() => newAt(d)}>
           <a class="num" class:today={sameDay(d, today)} href={to('day', d)}>{d.getDate()}</a>
           {#each onDay(d).slice(0, 4) as o (o.id + o.start)}
-            <a class="ev" class:allday={o.all_day} style:--c={color(o)} href={href('event', o.id)} title={o.summary}>
+            <a class="ev" class:allday={o.all_day} style:--c={color(o)} href={href('event', o.id)} title={o.summary} onclick={(e) => evClick(e, o)} ondragstart={(e) => evDrag(e, o)} draggable={!app.mobile} class:picked={sel.ids.includes(o.id)}>
               {#if !o.all_day}<span class="muted">{timeOf(o.start)}</span>{/if}
               {o.summary}
             </a>
@@ -164,7 +222,7 @@
         <div class="head" class:today={sameDay(d, today)}>
           <a href={to('day', d)}>{d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' })}</a>
           {#each allDay.filter((o) => allDayOn(d, o.start, o.end)) as o (o.id + o.start)}
-            <a class="ev allday" style:--c={color(o)} href={href('event', o.id)}>{o.summary}</a>
+            <a class="ev allday" style:--c={color(o)} href={href('event', o.id)} onclick={(e) => evClick(e, o)} ondragstart={(e) => evDrag(e, o)} draggable={!app.mobile} class:picked={sel.ids.includes(o.id)}>{o.summary}</a>
           {/each}
         </div>
       {/each}
@@ -213,6 +271,7 @@
                 style:left="{(p.column / p.columns) * 100}%"
                 style:width="{100 / p.columns}%"
                 href={href('event', p.event.id)}
+                onclick={(e) => evClick(e, p.event)} ondragstart={(e) => evDrag(e, p.event)} draggable={!app.mobile} class:picked={sel.ids.includes(p.event.id)}
                 title="{timeOf(p.event.start)}–{timeOf(p.event.end)} {p.event.summary}"
               >
                 <strong>{p.event.summary}</strong>
@@ -235,6 +294,18 @@
     display: flex;
     flex-direction: column;
     padding: 1rem 1.5rem;
+  }
+  .filters {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem 1rem;
+    flex-wrap: wrap;
+    margin-bottom: 0.75rem;
+    min-height: 2.4rem; /* the selection bar's height: the views do not move when it shows */
+  }
+  .picked {
+    outline: 2px solid var(--accent);
+    outline-offset: -1px;
   }
   .btn {
     padding: 0.25em 0.7em;

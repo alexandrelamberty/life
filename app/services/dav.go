@@ -149,6 +149,32 @@ func (a *App) deleteDav(kind davdoc.Kind, id string) error {
 	return nil
 }
 
+// moveDav moves the objects of kind with these IDs to the collection slug,
+// all or none (dav.Service.Move, decision 0079). It returns how many moved:
+// those already there are left as they are.
+func (a *App) moveDav(kind davdoc.Kind, ids []string, slug string) (int, error) {
+	ctx := context.Background()
+	if slug == "" {
+		return 0, &model.ValidationError{Field: "to", Msg: "no collection to move to"}
+	}
+	objs := make([]*model.DavObject, 0, len(ids))
+	for _, id := range ids {
+		o, _, err := a.getDav(ctx, kind, id)
+		if err != nil {
+			return 0, err
+		}
+		objs = append(objs, o)
+	}
+	moved, err := a.c.Dav.Move(ctx, objs, slug)
+	if err != nil {
+		return 0, err
+	}
+	if len(moved) > 0 {
+		a.changed()
+	}
+	return len(moved), nil
+}
+
 // editDav opens an object of kind in the app's editor as Life Markdown.
 func (a *App) editDav(kind davdoc.Kind, id string) (*editflow.Draft, error) {
 	ctx := context.Background()
@@ -280,6 +306,12 @@ func (s *CalendarService) SaveEvent(in EventInput) (*Event, error) {
 		return nil, err
 	}
 	return s.GetEvent(o.ID)
+}
+
+// Move moves events (whole series) to another calendar that takes events,
+// all or none, and says how many moved (decision 0079).
+func (s *CalendarService) Move(ids []string, calendar string) (int, error) {
+	return s.a.moveDav(davdoc.Event, ids, calendar)
 }
 
 // DeleteEvent deletes an event with all its occurrences.
@@ -459,25 +491,14 @@ func (s *TaskService) Reopen(id string) error {
 	return err
 }
 
-// Move moves a task to the task list slug, as it is (the board's drag and
-// drop, decision 0043); to its own list it does nothing.
-func (s *TaskService) Move(id, slug string) (*TaskDetail, error) {
-	ctx := context.Background()
+// Move moves tasks to the task list slug, as they are: the board's drag
+// and drop (decision 0043) and its selection (decision 0079); all or none.
+// It says how many moved: a task already in the list is left as it is.
+func (s *TaskService) Move(ids []string, slug string) (int, error) {
 	if slug == "" {
-		return nil, &model.ValidationError{Field: "list", Msg: "no list to move the task to"}
+		return 0, &model.ValidationError{Field: "list", Msg: "no list to move the tasks to"}
 	}
-	o, _, err := s.a.getDav(ctx, davdoc.Task, id)
-	if err != nil {
-		return nil, err
-	}
-	moved, err := s.a.c.Dav.Move(ctx, []*model.DavObject{o}, slug)
-	if err != nil {
-		return nil, err
-	}
-	if len(moved) > 0 {
-		s.a.changed()
-	}
-	return s.Get(id)
+	return s.a.moveDav(davdoc.Task, ids, slug)
 }
 
 // notShopping lists the slugs of the task lists that are not shopping
@@ -849,6 +870,12 @@ func clean(vs []string) []string {
 		}
 	}
 	return out
+}
+
+// Move moves contacts to another address book, all or none, and says how
+// many moved (decision 0079).
+func (s *ContactService) Move(ids []string, book string) (int, error) {
+	return s.a.moveDav(davdoc.Contact, ids, book)
 }
 
 // Delete deletes a contact.

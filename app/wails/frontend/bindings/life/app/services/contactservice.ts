@@ -54,6 +54,14 @@ export function List(): $CancellablePromise<$models.ContactSummary[] | null> {
 }
 
 /**
+ * Move moves contacts to another address book, all or none, and says how
+ * many moved (decision 0079).
+ */
+export function Move(ids: string[] | null, book: string): $CancellablePromise<number> {
+    return $Call.ByID(1077797408, ids, book);
+}
+
+/**
  * Save creates or changes a contact.
  */
 export function Save($in: $models.ContactInput): $CancellablePromise<$models.Contact | null> {

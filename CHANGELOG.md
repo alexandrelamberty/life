@@ -24,6 +24,11 @@ Android app. The section of a version is the text of its GitHub release
 - `life cal mv`, `life task mv`, `life journal mv` and `life contact mv`
   move one or several objects to another calendar or address book with
   `--to <slug>`, their text unchanged; all of them or none (decision 0078).
+- In the app, Ctrl+click and Shift+click select several tasks, events or
+  contacts; *Move to…* moves them, or drag them onto a board column or a
+  calendar or address book chip. The Calendar and Contacts show their
+  calendars and address books as chips that also filter, and a contact's
+  page can change its address book (decision 0079).
 
 ### Fixed
 
