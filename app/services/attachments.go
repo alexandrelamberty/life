@@ -353,3 +353,43 @@ func (a *App) AttachmentHandler() http.Handler {
 		http.ServeContent(w, r, "", m.Created.Time, f)
 	})
 }
+
+// NewBoard creates a whiteboard (a note marked board: true, decision 0089)
+// titled title in notebook ("" = the default one).
+func (s *ItemService) NewBoard(title, notebook string) (*Item, error) {
+	ctx := s.ctx()
+	it, err := s.a.c.Items.NewBoard(ctx, title, notebook)
+	if err != nil {
+		return nil, err
+	}
+	s.a.changed()
+	return s.item(ctx, it), nil
+}
+
+// BoardPicture returns a whiteboard's picture (board.svg), or nil before
+// its first save.
+func (s *ItemService) BoardPicture(id string) (*Attachment, error) {
+	m, err := s.a.c.Items.BoardPicture(s.ctx(), id)
+	if err != nil || m == nil {
+		return nil, err
+	}
+	at := s.a.attachment(m)
+	return &at, nil
+}
+
+// SaveBoard stores data, the board's SVG in base64, as the picture of
+// whiteboard id: in place of the one before, or at the top of its body the
+// first time.
+func (s *ItemService) SaveBoard(id, data string) (*Attachment, error) {
+	b, err := base64.StdEncoding.DecodeString(data)
+	if err != nil {
+		return nil, &model.ValidationError{Field: "data", Msg: "not base64"}
+	}
+	m, err := s.a.c.Items.SaveBoard(s.ctx(), id, b)
+	if err != nil {
+		return nil, err
+	}
+	s.a.changed()
+	at := s.a.attachment(m)
+	return &at, nil
+}

@@ -29,6 +29,7 @@
   import { orderOf, parseStored, sorts, storageKey, type Order } from '../lib/listsort'
   import { href } from '../lib/route'
   import { app, attempt, confirmDialog, go, openDraft } from '../lib/state.svelte'
+  import { newBoard } from '../lib/boards'
 
   let { type = '' }: { type?: string } = $props()
 
@@ -101,7 +102,8 @@
   $effect(() => {
     void app.version
     // The tree shows every category: the category filter is the list's.
-    const f = { type, tags: tag ? [tag] : [], status, category: treeView ? '' : category, notebook, archived, pinned: false, pinned_first: pinnedFirst, sort, limit: treeView ? 5000 : 500 }
+    // Whiteboards are notes (decision 0089): their own list, not in Notes.
+    const f = { type: type === 'board' ? 'note' : type, boards: type === 'board' ? 'only' : type === 'note' ? 'exclude' : '', tags: tag ? [tag] : [], status, category: treeView ? '' : category, notebook, archived, pinned: false, pinned_first: pinnedFirst, sort, limit: treeView ? 5000 : 500 }
     ItemService.List(f)
       .then((v) => {
         items = v ?? []
@@ -189,7 +191,7 @@
     sel = select(base, id, order, m)
   }
 
-  const nouns: Record<string, string> = { memo: 'memo', note: 'note', project: 'project', idea: 'idea', article: 'article' }
+  const nouns: Record<string, string> = { memo: 'memo', note: 'note', project: 'project', idea: 'idea', article: 'article', board: 'whiteboard' }
   let noun = $derived(nouns[type] ?? 'item')
   function counted(n: number): string {
     return `${n} ${noun}${n === 1 ? '' : 's'}`
@@ -376,7 +378,9 @@
     app.notify(`Removed “${path}”` + (n ? `: ${counted(n)} now in ${to ? '“' + to + '”' : 'no category'}` : ''))
   }
 
-  const titles: Record<string, string> = { memo: 'Memos', note: 'Notes', project: 'Projects', idea: 'Ideas', article: 'Articles' }
+  const titles: Record<string, string> = { memo: 'Memos', note: 'Notes', project: 'Projects', idea: 'Ideas', article: 'Articles', board: 'Whiteboards' }
+
+
 </script>
 
 <div class="split" class:open={!!selected || !!editing} class:nolist={!listShown} style:--list-w={listWidth ? `${listWidth}px` : null}>
@@ -390,7 +394,9 @@
         <IconButton icon={List} label="List" pressed={!treeView} onclick={() => setView(false)} />
         <IconButton icon={ListTree} label="Tree of categories" pressed={treeView} onclick={() => setView(true)} />
       {/if}
-      {#if type}
+      {#if type === 'board'}
+        <IconButton kind="primary" icon={Plus} label="New whiteboard" onclick={() => newBoard(q.notebook ?? '')} />
+      {:else if type}
         <IconButton kind="primary" icon={Plus} label="New {type}" onclick={() => openDraft(ItemService.New(type, q.notebook ?? ''))} />
       {/if}
     </div>
@@ -483,7 +489,7 @@
               {#if it.published}<span class="pin" title="Published on the website" aria-label="Published"><Globe size={14} /></span>{/if}
               <strong class="title">{it.title || '(untitled)'}</strong>
               <span class="spacer"></span>
-              {#if !type}<span class="chip">{it.type}</span>{/if}
+              {#if !type}<span class="chip">{it.board ? 'whiteboard' : it.type}</span>{/if}
               {#if it.status}<span class="chip">{it.status}</span>{/if}
             </div>
             {#if it.excerpt}<div class="muted excerpt">{it.excerpt}</div>{/if}

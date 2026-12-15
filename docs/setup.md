@@ -2022,6 +2022,22 @@ at one for its name, as used below):
   refused, allow it in the system's settings. The item must be saved once
   (a new item has no attachments yet). On Linux the desktop app reaches the
   camera through PipeWire (see *Build* under the desktop app).
+- **Whiteboards** (decision 0089): *Whiteboards* in the menu (on the phone
+  and tablet under More) lists them; its + makes one, named *Whiteboard*
+  (rename it like any note), and opens it; so do Go to → Whiteboards and
+  New → Whiteboard in the Ctrl+K palette. A whiteboard's page has *Open
+  the whiteboard*: the drawing pad with three more buttons in its bar.
+  *Add files* attaches files to the board's note and places them in the
+  middle of the view: pictures as a preview, other files as a card with
+  the file's icon, name and size. The files button lists the note's files
+  to place one again. *Card or preview* switches the selected files. A
+  placed file's link (the arrow at its corner) opens it in the app's viewer
+  over the board; Escape closes it. *Save* (Ctrl+S) stores the board as
+  `board.svg`, shown at the top of the note. Everything under it is the
+  note's own text, edited with Edit. A whiteboard is a note marked
+  `board: true`: Notes leaves it out, All shows it. The CLI and older apps
+  show it as a note with its picture (`life note set <id> board=` makes it
+  a plain note). Removing a file from the board keeps it on the note.
 - **Rendering code** (decision 0058): a fenced block marked
   ` ```html render `, ` ```markdown render ` (or `md`) or ` ```svg render `
   shows its code and, under it, what it renders to: HTML sanitised as a

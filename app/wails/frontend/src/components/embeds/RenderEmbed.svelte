@@ -31,8 +31,10 @@
       })
       .catch((err) => (note = 'cannot show it: ' + message(err)))
     drawing = ''
-    // A share's SVG is not edited here: the pad replaces attachments.
-    if (!e.share && (e.mime.startsWith('image/svg') || /\.svg$/i.test(e.name))) {
+    // A share's SVG is not edited here: the pad replaces attachments. A
+    // whiteboard's picture opens with its board tools from the note's
+    // "Open the whiteboard" (decision 0089), not as a plain drawing.
+    if (!e.share && e.name !== 'board.svg' && (e.mime.startsWith('image/svg') || /\.svg$/i.test(e.name))) {
       fetch(e.src)
         .then((r) => (r.ok ? r.text() : ''))
         .then((t) => (drawing = editable(t) ? t : ''))

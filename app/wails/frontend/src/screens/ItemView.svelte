@@ -14,6 +14,7 @@
   import PanelRightOpen from '@lucide/svelte/icons/panel-right-open'
   import Pencil from '@lucide/svelte/icons/pencil'
   import Trash from '@lucide/svelte/icons/trash'
+  import Presentation from '@lucide/svelte/icons/presentation'
   import IconButton from '../components/IconButton.svelte'
   import Links from '../components/Links.svelte'
   import Markdown from '../components/Markdown.svelte'
@@ -24,6 +25,7 @@
   import { ItemService, message, type Item } from '../lib/api'
   import { href, itemHref } from '../lib/route'
   import { app, attempt, confirmDialog, go, openDraft } from '../lib/state.svelte'
+  import { openBoard } from '../lib/boards'
 
   let { id, edit = '' }: { id: string; edit?: string } = $props()
 
@@ -117,6 +119,9 @@
       <div class="toolbar">
         <Properties {item} onchange={(it) => (item = it)} placement="top" />
         <span class="spacer"></span>
+        {#if item.board}
+          <IconButton kind="primary" icon={Presentation} label="Open the whiteboard: draw, place files" onclick={() => attempt(openBoard(id))} />
+        {/if}
         {#if item.type === 'idea'}
           {#if promotedTo}
             <IconButton icon={FolderKanban} label="Open project: the project made from this idea" onclick={() => go(itemHref('project', promotedTo))} />
@@ -141,7 +146,7 @@
         {/if}
         {#if app.mobile}<IconButton icon={PanelRightOpen} label="Details" onclick={() => (details = true)} />{/if}
         <IconButton
-          kind="primary"
+          kind={item.board ? undefined : 'primary'}
           icon={item.editing ? FilePenLine : Pencil}
           label={item.editing ? 'Continue editing' : 'Edit'}
           onclick={() => openDraft(ItemService.Edit(id))}

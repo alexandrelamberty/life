@@ -30,6 +30,14 @@ Android app. The section of a version is the text of its GitHub release
   offline. A drawing is still one SVG attachment that shows as an image and
   opens again; sketches made before open as freehand lines (decision 0088).
 
+### Whiteboards
+
+- A Whiteboards section on the desktop, the phone and the tablet: draw on an
+  Excalidraw board and place files on it, pictures as previews and other
+  files as cards that open in the app's viewer. A whiteboard is a note
+  marked `board: true`, so older apps and the CLI show it as a note with its
+  picture (decision 0089).
+
 ### Photos and recordings
 
 - Take a photo or record sound from the editor (camera and microphone

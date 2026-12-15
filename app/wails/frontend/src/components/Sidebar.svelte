@@ -24,6 +24,8 @@
   import Sun from '@lucide/svelte/icons/sun'
   import { ItemService, SyncService, message } from '../lib/api'
   import { href, type ItemType } from '../lib/route'
+  import Presentation from '@lucide/svelte/icons/presentation'
+  import { newBoard } from '../lib/boards'
   import { app, openDraft } from '../lib/state.svelte'
   import { syncLabel } from '../lib/sync'
 
@@ -35,12 +37,13 @@
     { name: 'contacts', label: 'Contacts', icon: Contact, also: [] },
     { name: 'files', label: 'Files', icon: FolderOpen, also: [] },
   ]
-  const types: { type: ItemType; label: string; icon: typeof Sun }[] = [
+  const types: { type: ItemType | 'board'; label: string; icon: typeof Sun }[] = [
     { type: 'memo', label: 'Memos', icon: StickyNote },
     { type: 'note', label: 'Notes', icon: FileText },
     { type: 'project', label: 'Projects', icon: FolderKanban },
     { type: 'idea', label: 'Ideas', icon: Lightbulb },
     { type: 'article', label: 'Articles', icon: Newspaper },
+    { type: 'board', label: 'Whiteboards', icon: Presentation },
   ]
 
   let folded = $derived(app.sidebarFolded)
@@ -89,7 +92,7 @@
         {#if !folded}<span class="label">{t.label}</span>{/if}
       </a>
       {#if !folded}
-        <button class="add" title="New {t.type}" onclick={() => openDraft(ItemService.New(t.type, ''))}><Plus size={14} /></button>
+        <button class="add" title="New {t.type === 'board' ? 'whiteboard' : t.type}" onclick={() => (t.type === 'board' ? newBoard() : openDraft(ItemService.New(t.type, '')))}><Plus size={14} /></button>
       {/if}
     </div>
   {/each}

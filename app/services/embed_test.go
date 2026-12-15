@@ -192,3 +192,52 @@ func TestSheetXLS(t *testing.T) {
 		t.Errorf("preview: %s", html)
 	}
 }
+
+// A whiteboard is a note marked board: true; Notes leaves it out, the
+// Whiteboards list holds only boards (decision 0089).
+func TestBoards(t *testing.T) {
+	a, rec := newApp(t, newEnv(t), nil)
+	b := must[*Item](t)(a.Items.NewBoard("Sprint", ""))
+	if !b.Board || b.Type != "note" || b.Title != "Sprint" {
+		t.Fatalf("board %+v", b)
+	}
+	must[*Item](t)(a.Items.Create(NewItem{Type: "note", Title: "Plain"}))
+	if pic := must[*Attachment](t)(a.Items.BoardPicture(b.ID)); pic != nil {
+		t.Fatalf("picture before a save: %+v", pic)
+	}
+	titles := func(f ItemFilter) []string {
+		var out []string
+		for _, s := range must[[]ItemSummary](t)(a.Items.List(f)) {
+			out = append(out, s.Title)
+		}
+		return out
+	}
+	if got := titles(ItemFilter{Type: "note", Boards: "exclude"}); len(got) != 1 || got[0] != "Plain" {
+		t.Errorf("notes: %v", got)
+	}
+	if got := titles(ItemFilter{Boards: "only"}); len(got) != 1 || got[0] != "Sprint" {
+		t.Errorf("boards: %v", got)
+	}
+
+	b64 := func(s string) string { return base64.StdEncoding.EncodeToString([]byte(s)) }
+	before := rec.count(EventDataChanged)
+	pic := must[*Attachment](t)(a.Items.SaveBoard(b.ID, b64(`<svg xmlns="http://www.w3.org/2000/svg"/>`)))
+	if pic.Filename != "board.svg" || rec.count(EventDataChanged) != before+1 {
+		t.Fatalf("picture %+v", pic)
+	}
+	got := must[*Item](t)(a.Items.Get(b.ID))
+	if got.Body != pic.Reference || !got.Board {
+		t.Errorf("board after save: %+v", got)
+	}
+	for _, s := range must[[]ItemSummary](t)(a.Items.List(ItemFilter{Boards: "only"})) {
+		if !s.Board || s.Excerpt != "" {
+			t.Errorf("summary %+v", s)
+		}
+	}
+	if again := must[*Attachment](t)(a.Items.BoardPicture(b.ID)); again == nil || again.ID != pic.ID {
+		t.Errorf("picture %+v", again)
+	}
+	if _, err := a.Items.SaveBoard(b.ID, "%%%"); err == nil {
+		t.Error("bad base64 accepted")
+	}
+}
