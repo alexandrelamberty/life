@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canPopOut, canPrint, humanSize, inFileWindow, MAX_ATTACHMENT, placeRefs, toBase64, tooLarge } from './attach'
+import { canPopOut, canPrint, fileBase64, humanSize, inFileWindow, MAX_ATTACHMENT, placeRefs, toBase64, tooLarge } from './attach'
 
 describe('placeRefs', () => {
   const r = '![a.png](attachment:01A)'
@@ -83,4 +83,12 @@ describe('file windows', () => {
     ['file', false],
     ['', false],
   ])('canPrint(%s)', (kind, want) => expect(canPrint(kind)).toBe(want))
+})
+
+describe('fileBase64', () => {
+  it('encodes a file as toBase64 does', async () => {
+    const bytes = new Uint8Array(70000).map((_, i) => i % 251)
+    expect(await fileBase64(new Blob([bytes]))).toBe(toBase64(bytes))
+    expect(await fileBase64(new Blob([]))).toBe('')
+  })
 })

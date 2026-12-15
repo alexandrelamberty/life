@@ -1,6 +1,7 @@
 package services
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"errors"
@@ -88,7 +89,7 @@ func (s *ItemService) AttachData(id, name, data string, insert bool) (*Attachmen
 	if strings.TrimSpace(name) == "" {
 		name = "pasted" + extFor(http.DetectContentType(b))
 	}
-	m, err := s.a.c.Items.Attach(s.ctx(), id, name, strings.NewReader(string(b)), insert)
+	m, err := s.a.c.Items.Attach(s.ctx(), id, name, bytes.NewReader(b), insert)
 	if err != nil {
 		return nil, err
 	}
@@ -106,7 +107,7 @@ func (s *ItemService) ReplaceAttachment(attID, name, data string) (*Attachment, 
 	if err != nil {
 		return nil, &model.ValidationError{Field: "data", Msg: "not base64"}
 	}
-	m, err := s.a.c.Items.ReplaceAttachment(s.ctx(), attID, name, strings.NewReader(string(b)))
+	m, err := s.a.c.Items.ReplaceAttachment(s.ctx(), attID, name, bytes.NewReader(b))
 	if err != nil {
 		return nil, err
 	}

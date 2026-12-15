@@ -33,7 +33,7 @@
   import PanelToggles from '../components/PanelToggles.svelte'
   import Splitter from '../components/Splitter.svelte'
   import { FileService, ShareService, UI, events, message, on, type FileEntry, type FileListing, type SearchResult, type ShareView } from '../lib/api'
-  import { humanSize, toBase64 } from '../lib/attach'
+  import { humanSize, fileBase64 } from '../lib/attach'
   import { showList } from '../lib/columns'
   import type { Embed } from '../lib/embeds/embed'
   import { viewers } from '../lib/embeds/viewers'
@@ -242,7 +242,7 @@
     if (!files?.length) return
     const done: (FileEntry | null)[] = []
     for (const f of files) {
-      const data = toBase64(new Uint8Array(await f.arrayBuffer()))
+      const data = await fileBase64(f)
       const e = await act('upload', () => FileService.UploadData(share, path, f.name, data))
       if (!e) break
       done.push(e)

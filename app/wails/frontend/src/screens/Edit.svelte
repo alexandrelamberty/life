@@ -24,7 +24,7 @@
   import PanelToggles from '../components/PanelToggles.svelte'
   import PlainEditor from '../components/PlainEditor.svelte'
   import { ItemService, UI, message, type Draft, type SubmitResult } from '../lib/api'
-  import { humanSize, MAX_ATTACHMENT, toBase64, tooLarge } from '../lib/attach'
+  import { humanSize, MAX_ATTACHMENT, fileBase64, tooLarge } from '../lib/attach'
   import type { Panel } from '../lib/columns'
   import { debounce } from '../lib/debounce'
   import { join, setTitle, split, titleOf } from '../lib/frontmatter'
@@ -260,7 +260,7 @@
     const refs: string[] = []
     try {
       for (const f of files) {
-        const data = toBase64(new Uint8Array(await f.arrayBuffer()))
+        const data = await fileBase64(f)
         const a = await ItemService.AttachData(draft.id, f.name, data, false)
         if (a) refs.push(a.reference)
       }
@@ -335,7 +335,7 @@
     openCapture({
       kind,
       save: async (f) => {
-        const a = await ItemService.AttachData(d.id, f.name, toBase64(new Uint8Array(await f.arrayBuffer())), false)
+        const a = await ItemService.AttachData(d.id, f.name, await fileBase64(f), false)
         if (a) editor?.insert([a.reference])
         app.changed()
       },

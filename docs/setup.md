@@ -1830,7 +1830,11 @@ program. GStreamer 1.26 (Debian 13) also stalls on some MP4 files whose audio
 and video are stored in long runs (as some phones and cameras write them): the
 player shows "this file does not load here" after 10 seconds. Rewriting the
 file without re-encoding fixes it: `ffmpeg -i in.mp4 -c copy out.mp4`, then
-attach `out.mp4`. Emoji in notes need an emoji font (`fonts-noto-color-emoji`).
+attach `out.mp4`. To take photos in the editor, WebKitGTK reaches the camera
+through PipeWire: on Debian 13 `pipewire wireplumber gstreamer1.0-pipewire`
+(PipeWire 0.3.64 or newer, running in the session); without it the photo
+dialog says no camera was found. Recording sound needs no more than the
+sound server. Emoji in notes need an emoji font (`fonts-noto-color-emoji`).
 Unlike `life` and `lifed`, the app needs a C compiler (cgo, for the webview).
 
 ```sh
@@ -2009,13 +2013,14 @@ at one for its name, as used below):
   Space keeps it, then *Retake* or *Insert*. The microphone records with
   *Record* / *Stop* or Space, showing the time, then plays the recording
   back: *Record again* or *Insert*. Insert attaches the file
-  (`photo-2026-12-15-221032.jpg`, `recording-2026-12-15-221032.ogg`, or
-  `.weba` on Android) and inserts it at the cursor: the photo as an image,
+  (`photo-2026-12-15-221032.jpg`, up to 2048 pixels on its longest side;
+  `recording-2026-12-15-221032.m4a` on Linux, `.weba` on Android) and inserts it at the cursor: the photo as an image,
   the recording as an audio player. Escape with a photo or recording not
   inserted warns first, and discards it the second time. The first time,
   the system asks to allow the app the camera or microphone; if it was
   refused, allow it in the system's settings. The item must be saved once
-  (a new item has no attachments yet).
+  (a new item has no attachments yet). On Linux the desktop app reaches the
+  camera through PipeWire (see *Build* under the desktop app).
 - **Rendering code** (decision 0058): a fenced block marked
   ` ```html render `, ` ```markdown render ` (or `md`) or ` ```svg render `
   shows its code and, under it, what it renders to: HTML sanitised as a

@@ -37,6 +37,22 @@ export function toBase64(bytes: Uint8Array): string {
   return btoa(s)
 }
 
+/**
+ * fileBase64 encodes a file for ItemService.AttachData. The engine's own
+ * FileReader does it natively, many times faster than toBase64 on a phone's
+ * photo; toBase64 is the fallback where there is none (tests).
+ */
+export async function fileBase64(b: Blob): Promise<string> {
+  if (typeof FileReader === 'undefined') return toBase64(new Uint8Array(await b.arrayBuffer()))
+  const url = await new Promise<string>((resolve, reject) => {
+    const r = new FileReader()
+    r.onload = () => resolve(String(r.result))
+    r.onerror = () => reject(r.error ?? new Error('cannot read the file'))
+    r.readAsDataURL(b)
+  })
+  return url.slice(url.indexOf(',') + 1)
+}
+
 /** humanSize formats a byte count as the CLI does. */
 export function humanSize(n: number): string {
   if (n < 1 << 10) return `${n} B`

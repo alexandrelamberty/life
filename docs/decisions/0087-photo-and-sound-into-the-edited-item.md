@@ -22,8 +22,13 @@ app granted the page the camera only (the pairing QR scanner, decision
   Java and a round trip through another activity; it can come *later* if
   the WebView's photos are not good enough.
 - **Photo:** the back camera when there is one (`facingMode: environment`),
-  asked for up to 4096×3072; *Switch* goes to the next camera; *Take photo*
-  (or Space) keeps the frame as a JPEG (quality 0.92); *Retake* or *Insert*.
+  asked for 2048×1536 (`PHOTO_SIDE`); *Switch* goes to the next camera;
+  *Take photo* (or Space) keeps the frame, scaled down to 2048 pixels on its
+  longest side, as a JPEG (quality 0.85), with *Taking…* while it is
+  encoded; *Retake* or *Insert*. The first build asked for 4096×3072 at
+  quality 0.92: on the phone taking and inserting were slow (a full-sensor
+  JPEG of several megabytes through the bridge as base64). 2048 pixels still
+  reads a page or a whiteboard.
 - **Sound:** *Record* / *Stop* (or Space) with the time, and a level meter
   once the engine's Web Audio gives one (WebKitGTK's gave nothing from the
   microphone in the test session: the meter stays hidden, recording works);
@@ -32,16 +37,27 @@ app granted the page the camera only (the pairing QR scanner, decision
   because `MediaRecorder`'s WebM has no duration, so players showed a wrong
   length (34:27:00 for three seconds); Android's WebView records no Ogg and
   gets WebM, saved as `.weba` so it is sound (`audio/webm`, added to the
-  media types) and not a video.
+  media types) and not a video. An engine may write another container than
+  the one asked for: WebKitGTK 2.54 writes MP4 (Opus) when asked for Ogg.
+  The recording is named and typed by its first bytes (`recordedType`:
+  `OggS` → `.ogg`, EBML → `.weba`, `ftyp` → `.m4a`).
 - **Inserting** attaches the file (`ItemService.AttachData`, as a pasted
-  file) and inserts its reference at the cursor: an image for a photo, an
+  file; its base64 is made by the engine's `FileReader`, `fileBase64`, which
+  pasted and dropped files use too) and inserts its reference at the cursor: an image for a photo, an
   `attachment` shortcode (the audio player) for a recording. Names say when:
-  `photo-2026-12-15-221032.jpg`, `recording-2026-12-15-221032.ogg`.
+  `photo-2026-12-15-221032.jpg`, `recording-2026-12-15-221032.m4a`.
 - **Not losing a take:** Escape or the backdrop with a photo or recording
   not inserted warns first; once more discards it. During a recording it
   stops the recording. *Cancel* closes at once.
 - **Errors** say what to do (`mediaError`): not allowed (the system's
   settings), no camera or microphone (attach a file instead), in use.
+- **Linux desktop camera: PipeWire.** WebKitGTK 6 runs the page in a
+  bubblewrap sandbox and finds cameras through PipeWire's GStreamer device
+  provider (≥ 0.3.64, the camera portal); its plain V4L2 fallback found 0
+  devices in the sandbox although `/dev/video0` was there (no `/run/udev`).
+  Without PipeWire the photo dialog says no camera was found and names the
+  packages (Debian 13: `pipewire wireplumber gstreamer1.0-pipewire`). The
+  sandbox is not turned off for it. The microphone works through PulseAudio.
 - **Android:** the manifest asks `RECORD_AUDIO`, and `onPermissionRequest`
   grants the page video and audio each once the app has `CAMERA` or
   `RECORD_AUDIO` (asked the first time); any other resource is denied.
@@ -49,10 +65,15 @@ app granted the page the camera only (the pairing QR scanner, decision
 ## Consequences
 
 - Checked on the desktop (Xvfb, a private PulseAudio with a sine source):
-  three seconds recorded as Ogg/Opus with the tone in it (ffprobe), inserted
-  at the cursor and played by the text's audio viewer; with no camera, the
-  photo dialog says "No camera found". The photo itself, and the phone and
-  tablet (the new permission, WebM recordings), are checked on the devices.
+  a recording with the tone in it (ffprobe), inserted at the cursor and
+  played by the text's audio viewer. It was first saved as `.ogg` but held
+  MP4 (WebKitGTK's container), now `.m4a`. In that session the first three
+  seconds or so of a take were missing (a nine-second take kept 6.2 s): the
+  fake source or WebKitGTK's recorder starting late, to be checked with a
+  real microphone. With no camera (no PipeWire), the photo dialog says so.
+- On the phone (0.7.0-edge.183) photos worked but taking and inserting were
+  slow; the smaller photo and `fileBase64` are the answer, checked again on
+  the devices.
 - A long recording is one file in memory until it is inserted; the
   attachment limit (50 MB) holds about three hours of Opus.
 - Dialog panels take a `width` (MoveToFolder's folder list had overflowed

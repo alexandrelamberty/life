@@ -13,7 +13,7 @@
   import { onDestroy, onMount } from 'svelte'
   import Dialog from './Dialog.svelte'
   import { humanSize, MAX_ATTACHMENT } from '../lib/attach'
-  import { captureName, clock, mediaError, recordingType, type RecordingType } from '../lib/capture'
+  import { captureName, clock, fitWithin, linuxDesktop, mediaError, PHOTO_QUALITY, PHOTO_SIDE, recordedType, recordingType, type RecordingType } from '../lib/capture'
   import type { CaptureRequest } from '../lib/capturepad.svelte'
   import { message } from '../lib/api'
 
@@ -33,6 +33,11 @@
   let video: HTMLVideoElement | undefined = $state()
   let cameras: MediaDeviceInfo[] = $state([])
   let camera = $state('')
+  let taking = $state(false)
+  const linux = linuxDesktop(navigator.userAgent)
+  // A 4:3 picture PHOTO_SIDE wide at most: asking for the sensor's full size
+  // made the preview, the picture and its insert slow on a phone.
+  const size = { width: { ideal: PHOTO_SIDE }, height: { ideal: (PHOTO_SIDE * 3) / 4 } }
 
   // Sound
   let type: RecordingType | null = null
@@ -80,8 +85,8 @@
       if (kind === 'photo') {
         stream = await navigator.mediaDevices.getUserMedia({
           video: camera
-            ? { deviceId: { exact: camera }, width: { ideal: 4096 }, height: { ideal: 3072 } }
-            : { facingMode: { ideal: 'environment' }, width: { ideal: 4096 }, height: { ideal: 3072 } },
+            ? { deviceId: { exact: camera }, ...size }
+            : { facingMode: { ideal: 'environment' }, ...size },
           audio: false,
         })
         if (video) video.srcObject = stream
@@ -95,7 +100,7 @@
         meter(stream)
       }
     } catch (e) {
-      error = mediaError(kind, e)
+      error = mediaError(kind, e, linux)
     } finally {
       starting = false
     }
@@ -131,17 +136,20 @@
   }
 
   function snap() {
-    if (!video || !video.videoWidth) return
+    if (!video || !video.videoWidth || taking) return
+    taking = true
+    const { width, height } = fitWithin(video.videoWidth, video.videoHeight, PHOTO_SIDE)
     const c = document.createElement('canvas')
-    c.width = video.videoWidth
-    c.height = video.videoHeight
-    c.getContext('2d')?.drawImage(video, 0, 0)
+    c.width = width
+    c.height = height
+    c.getContext('2d')?.drawImage(video, 0, 0, width, height)
     c.toBlob(
       (b) => {
+        taking = false
         if (b) setTake(new File([b], captureName('photo', 'jpg'), { type: 'image/jpeg' }))
       },
       'image/jpeg',
-      0.92,
+      PHOTO_QUALITY,
     )
   }
 
@@ -166,11 +174,12 @@
     recorder.ondataavailable = (e) => {
       if (e.data.size) chunks.push(e.data)
     }
-    recorder.onstop = () => {
+    recorder.onstop = async () => {
       recording = false
       clearInterval(timer)
-      const mime = t.mime.split(';')[0]
-      setTake(new File([new Blob(chunks, { type: mime })], captureName('audio', t.ext), { type: mime }))
+      const blob = new Blob(chunks)
+      const got = recordedType(new Uint8Array(await blob.slice(0, 12).arrayBuffer()), t)
+      setTake(new File([blob], captureName('audio', got.ext), { type: got.mime }))
     }
     recorder.start(1000)
     recording = true
@@ -271,7 +280,7 @@
       <button onclick={again}><RefreshCw size={15} /> {kind === 'photo' ? 'Retake' : 'Record again'}</button>
       <button class="primary" onclick={insert} disabled={saving}>{saving ? 'Inserting…' : 'Insert'}</button>
     {:else if kind === 'photo'}
-      <button class="primary" onclick={snap} disabled={starting || !!error}><Camera size={15} /> Take photo</button>
+      <button class="primary" onclick={snap} disabled={starting || taking || !!error}><Camera size={15} /> {taking ? 'Taking…' : 'Take photo'}</button>
     {:else if recording}
       <button class="primary" onclick={finish}><Square size={14} fill="currentColor" /> Stop</button>
     {:else}

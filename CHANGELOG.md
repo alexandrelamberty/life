@@ -28,7 +28,9 @@ Android app. The section of a version is the text of its GitHub release
 - Take a photo or record sound from the editor (camera and microphone
   buttons beside the sketch pen), on the desktop, the phone and the tablet:
   check it, then it is attached and inserted at the cursor. The Android app
-  asks for the microphone the first time (decision 0087).
+  asks for the microphone the first time (decision 0087). Photos are up to
+  2048 pixels on their longest side. On Linux the camera needs PipeWire
+  (`pipewire wireplumber gstreamer1.0-pipewire` on Debian 13).
 
 ### Files
 
