@@ -5,6 +5,17 @@ version covers the whole suite: `lifed`, `life`, the desktop app and the
 Android app. The section of a version is the text of its GitHub release
 (decision 0069); its pre-releases (`-rc.1`, …) use the same section.
 
+## v0.7.0 — Capture and attachments (unreleased)
+
+### Import
+
+- `life import --markdown <dir> --type memo|note|project|idea|article`
+  imports a folder of Markdown files as any item type, and Settings → Import
+  in the desktop app has an "Import as" picker. Frontmatter fills the type's
+  fields (a project's `status` and `due`, an article's `url` and `rating`);
+  the folders become the category of notes, projects and articles, and one
+  tag on memos and ideas (`home/garden`) (decision 0084).
+
 ## v0.6.0 — Tasks, projects and collections (2026-12-15)
 
 The data model, before the features built on it: tasks are plain CalDAV

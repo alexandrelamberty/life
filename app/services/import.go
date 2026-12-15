@@ -9,11 +9,13 @@ import (
 	gosync "sync"
 
 	"life/core/mdimport"
+	"life/core/model"
 )
 
-// Importing a folder of Markdown notes from the desktop app (decision
-// 0041): Preview reads the folder and says what would happen, Import
-// writes, with progress events.
+// Importing a folder of Markdown files from the desktop app (decisions
+// 0041, 0084): Preview reads the folder and says what would happen, Import
+// writes, with progress events. The files become items of the type chosen
+// ("" = notes).
 
 // EventImportProgress carries ImportProgress while an import writes.
 const EventImportProgress = "import:progress"
@@ -34,19 +36,19 @@ type ImportService struct {
 // ErrImportRunning: an import is already running.
 var ErrImportRunning = errors.New("an import is already running")
 
-// Preview reads dir and returns what importing it into the notebook would
-// do, writing nothing.
-func (s *ImportService) Preview(dir, notebook string) (*mdimport.Report, error) {
-	return s.run(dir, notebook, true)
+// Preview reads dir and returns what importing it as items of type typ
+// into the notebook would do, writing nothing.
+func (s *ImportService) Preview(dir, notebook string, typ model.ItemType) (*mdimport.Report, error) {
+	return s.run(dir, notebook, typ, true)
 }
 
-// Import imports dir into the notebook (created when missing). Notes
-// imported before are left alone.
-func (s *ImportService) Import(dir, notebook string) (*mdimport.Report, error) {
-	return s.run(dir, notebook, false)
+// Import imports dir as items of type typ into the notebook (created when
+// missing). Files imported before are left alone.
+func (s *ImportService) Import(dir, notebook string, typ model.ItemType) (*mdimport.Report, error) {
+	return s.run(dir, notebook, typ, false)
 }
 
-func (s *ImportService) run(dir, notebook string, dry bool) (*mdimport.Report, error) {
+func (s *ImportService) run(dir, notebook string, typ model.ItemType, dry bool) (*mdimport.Report, error) {
 	if !s.a.opts.Platform.ImportFolder {
 		return nil, ErrNotOnPlatform
 	}
@@ -63,7 +65,7 @@ func (s *ImportService) run(dir, notebook string, dry bool) (*mdimport.Report, e
 		s.mu.Unlock()
 	}()
 	dir = expandHome(strings.TrimSpace(dir))
-	opts := mdimport.Options{Dir: dir, Notebook: notebook, NotebookName: notebook, DryRun: dry, Loc: s.a.loc(),
+	opts := mdimport.Options{Dir: dir, Notebook: notebook, Type: typ, NotebookName: notebook, DryRun: dry, Loc: s.a.loc(),
 		Now: s.a.opts.Now}
 	if !dry {
 		opts.Progress = func(done, total int) {

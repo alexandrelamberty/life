@@ -19,6 +19,7 @@ const note = (path: string, status: string, problems: string[] | null = null): I
 const report = (over: Partial<ImportReport>): ImportReport => ({
   dir: '/n',
   notebook: 'notes',
+  type: 'note' as ImportReport['type'],
   dry_run: true,
   notes: null,
   added: 0,
@@ -38,6 +39,9 @@ describe('importreport', () => {
     expect(summary(report({ added: 1 }))).toBe('1 note to add')
     expect(summary(report({ dry_run: false, added: 226, existing: 2, failed: 1 }))).toBe(
       '226 notes added, 2 notes already imported, 1 note failed',
+    )
+    expect(summary(report({ type: 'project' as ImportReport['type'], added: 2, existing: 1 }))).toBe(
+      '2 projects to add, 1 project already imported',
     )
   })
 

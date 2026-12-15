@@ -1166,10 +1166,11 @@ life import --markdown ~/notes --dry-run      # what would happen, one line per 
 life import --markdown ~/notes                # into the notebook "notes"
 life import --markdown ~/notes --notebook kb  # another notebook (created when missing)
 life note categories                          # the categories it found
+life import --markdown ~/projects-md --type project  # as projects (memo, note, project, idea, article)
 ```
 
-Every `.md` file becomes a note (`.git`, `.github`, `.obsidian` and
-`node_modules` are skipped):
+Every `.md` file becomes a note, or an item of the `--type` given (`.git`,
+`.github`, `.obsidian` and `node_modules` are skipped):
 
 - **Frontmatter.** `title`, `category` (or `categories`), `tags`, `source` (a
   URL), `created` or `date`, `updated` or `lastmod` fill the note's fields. Any
@@ -1194,10 +1195,20 @@ Every `.md` file becomes a note (`.git`, `.github`, `.obsidian` and
   one note to another become `[[…]]` links.
 - **Again.** Each note keeps its path in the field `imported_from`. Running the
   import again adds only files not imported before; it never changes a note.
+- **Other types** (`--type`, decision 0084). Frontmatter keys named as a field
+  of the type fill it: a project's `status`, `start`, `due`, `area`; an
+  article's `url`, `author`, `site`, `published`, `read_status`, `rating`; an
+  idea's `status`; a memo's `due`. A value the field refuses (`status: someday`
+  on a project) stays a field of the item and the line says why, ending in
+  `kept as an extra key`. Projects and articles get the category like
+  notes; memos and ideas have none, so the folders become one tag:
+  `home/garden/pond.md` → `home/garden`. `source` is a plain field except on
+  notes. A memo's title becomes the first line of its text. A file imported
+  before is skipped whatever the type it was imported as.
 
 The table shows each file's action (`add`, `exists`, `failed`), title,
 category and anything to look at; the summary goes to stderr. The exit code is
-1 if a note could not be imported.
+1 if a file could not be imported, 2 for an unknown `--type`.
 
 All your devices and the server need a build with categories (decision 0041)
 before notes with one sync: an older build cannot read them.
@@ -2151,8 +2162,9 @@ at one for its name, as used below):
   removes the key from the file, so its default applies. A change made to the
   file by hand or with `life config edit` shows the next time you open the
   page (decision 0040). Import (desktop only) imports a folder of Markdown
-  notes as `life import --markdown` does: type a folder or use "Choose
-  folder…", pick the notebook, then Preview shows what would happen (counts,
+  files as `life import --markdown` does: type a folder or use "Choose
+  folder…", pick the type in "Import as" (notes, memos, projects, ideas,
+  articles) and the notebook, then Preview shows what would happen (counts,
   categories, merged spellings, files to look at, every note) and Import runs
   it with a progress bar. Website (desktop only) does what `life site` does:
   choose the site folder (an empty one gets "Create site", with a title, an

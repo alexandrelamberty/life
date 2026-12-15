@@ -29,6 +29,8 @@ const ExtraImportedFrom = "imported_from"
 type Options struct {
 	Dir      string // the folder to read
 	Notebook string // slug of the notebook the notes go to; created when missing
+	// Type is the item type the files become ("" = note, decision 0084).
+	Type model.ItemType
 	// NotebookName names a notebook the import creates ("" = the slug).
 	NotebookName string
 	DryRun       bool
@@ -71,6 +73,7 @@ type CategoryCount struct {
 type Report struct {
 	Dir             string            `json:"dir"`
 	Notebook        string            `json:"notebook"`
+	Type            model.ItemType    `json:"type"`
 	DryRun          bool              `json:"dry_run"`
 	Notes           []Note            `json:"notes"`
 	Added           int               `json:"added"`
@@ -105,6 +108,13 @@ func Import(ctx context.Context, db *store.DB, bs *blobs.Store, opts Options) (*
 	if err := model.ValidateSlug(opts.Notebook); err != nil {
 		return nil, &model.ValidationError{Field: "notebook", Msg: err.Error()}
 	}
+	typ := opts.Type
+	if typ == "" {
+		typ = model.TypeNote
+	}
+	if _, err := model.NewMeta(typ); err != nil {
+		return nil, err
+	}
 	loc := opts.Loc
 	if loc == nil {
 		loc = time.UTC
@@ -123,7 +133,7 @@ func Import(ctx context.Context, db *store.DB, bs *blobs.Store, opts Options) (*
 	if err != nil {
 		return nil, err
 	}
-	rep := &Report{Dir: dir, Notebook: opts.Notebook, DryRun: opts.DryRun, Notes: []Note{}, Categories: []CategoryCount{},
+	rep := &Report{Dir: dir, Notebook: opts.Notebook, Type: typ, DryRun: opts.DryRun, Notes: []Note{}, Categories: []CategoryCount{},
 		Merged: mergeSpellings(notes)}
 
 	before, err := db.ItemsByExtra(ctx, ExtraImportedFrom)
@@ -164,9 +174,10 @@ func Import(ctx context.Context, db *store.DB, bs *blobs.Store, opts Options) (*
 		if err := ctx.Err(); err != nil {
 			return rep, err
 		}
-		nr := Note{Path: n.rel, ID: ids[n.rel], Title: n.title, Category: n.category, Tags: nonNil(n.tags),
+		it, problems := shape(typ, n)
+		nr := Note{Path: n.rel, ID: ids[n.rel], Title: it.title, Category: model.CategoryOf(it.meta), Tags: nonNil(it.tags),
 			Created: n.created.UTC().Format(time.RFC3339), Updated: n.updated.UTC().Format(time.RFC3339),
-			Lenient: n.lenient, Attachments: []string{}, Problems: append([]string{}, n.problems...)}
+			Lenient: n.lenient, Attachments: []string{}, Problems: append(append([]string{}, n.problems...), problems...)}
 		if n.lenient {
 			rep.Lenient++
 		}
@@ -192,7 +203,7 @@ func Import(ctx context.Context, db *store.DB, bs *blobs.Store, opts Options) (*
 			}
 		}
 		if !opts.DryRun {
-			if err := write(ctx, db, bs, dir, collID, n, ids[n.rel], body, nr.Attachments, now()); err != nil {
+			if err := write(ctx, db, bs, dir, collID, n, it, ids[n.rel], body, nr.Attachments, now()); err != nil {
 				nr.Status = StatusFailed
 				nr.Problems = append(nr.Problems, err.Error())
 				rep.Failed++
@@ -208,8 +219,8 @@ func Import(ctx context.Context, db *store.DB, bs *blobs.Store, opts Options) (*
 		rep.Links += links
 		rep.Attachments += len(nr.Attachments)
 		rep.AttachmentBytes += sizes
-		if n.category != "" {
-			cats[n.category]++
+		if nr.Category != "" {
+			cats[nr.Category]++
 		}
 		rep.Notes = append(rep.Notes, nr)
 		if opts.Progress != nil {
@@ -279,7 +290,7 @@ func linkNotes(n *source, ids, titles map[string]string) (string, int) {
 // write stores one note and its attachments: the files first (content
 // addressed, harmless if the transaction fails), then the item and the
 // attachment rows in one transaction, links to the files rewritten.
-func write(ctx context.Context, db *store.DB, bs *blobs.Store, dir, collID string, n *source, id, body string,
+func write(ctx context.Context, db *store.DB, bs *blobs.Store, dir, collID string, n *source, sh shaped, id, body string,
 	files []string, now time.Time) error {
 	ts := func(t time.Time) model.Timestamp { return model.Timestamp{Time: t.UTC().Truncate(time.Millisecond)} }
 	var atts []*model.Attachment
@@ -314,14 +325,20 @@ func write(ctx context.Context, db *store.DB, bs *blobs.Store, dir, collID strin
 			body = items.AppendReference(body, a) + "\n"
 		}
 	}
-	meta := &model.NoteMeta{Category: n.category, Source: n.source}
+	if sh.typ == model.TypeMemo && sh.title != "" {
+		body = sh.title + "\n\n" + body // a memo's first line is its title
+	}
 	extra := map[string]any{}
-	for k, v := range n.extra {
+	for k, v := range sh.extra {
 		extra[k] = v
 	}
 	extra[ExtraImportedFrom] = n.rel
-	it := &model.Item{ID: id, Type: model.TypeNote, Title: n.title, CollectionID: collID, Tags: nonNil(n.tags),
-		Links: []model.Ref{}, Meta: meta, Extra: extra, Body: body, SchemaVer: model.SchemaVersion,
+	title := sh.title
+	if sh.typ == model.TypeMemo {
+		title = ""
+	}
+	it := &model.Item{ID: id, Type: sh.typ, Title: title, CollectionID: collID, Tags: nonNil(sh.tags),
+		Links: []model.Ref{}, Meta: sh.meta, Extra: extra, Body: body, SchemaVer: model.SchemaVersion,
 		Created: ts(n.created), Updated: ts(n.updated)}
 	return db.Update(ctx, func(tx *store.Tx) error {
 		if err := tx.PutItem(it); err != nil {

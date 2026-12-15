@@ -695,6 +695,7 @@ life-export-2026-11-23/
 - Export is **one-way**. The folder is not watched or synced.
 - `life import <dir>` is explicit. Objects are matched by `id`; an object that exists with different content is reported and skipped, never silently overwritten (exit code 1). `--dry-run` prints the plan. Import into an empty database restores everything (decision 0009).
 - `life import --markdown <dir> [--notebook n] [--dry-run]` imports a folder of plain Markdown files as notes (`core/mdimport`, decision 0041): frontmatter gives title, category, tags, source and times (invalid YAML is read leniently), other keys become extra keys; the folders give the category and win over the frontmatter (a differing frontmatter value is kept as `frontmatter_category`); linked and nearby files become attachments; links between the files become wikilinks. Each note records its path in the extra key `imported_from`, so a file is imported once. The desktop app does the same from Settings → Import.
+- `--type memo|note|project|idea|article` (default `note`; the app's "Import as") imports the files as that item type (decision 0084): frontmatter keys named as a field of the type fill it (a project's `status`, `start`, `due`, `area`; an article's `url`, `author`, `site`, `published`, `read_status`, `rating`; an idea's `status`; a memo's `due`), and a value the field refuses stays an extra key; the folder category goes to the category of notes, projects and articles and to one tag on memos and ideas (`Home / Garden` → `home/garden`); `source` is an extra key except on notes; a memo's title becomes the first line of its body.
 - `manifest.json` has `"format": 2` (format 2 added attachments) and lists in `missing_files` the files the export could not include. Importers support all earlier formats. Import checks each attachment file's size and digest; a row whose file is missing or wrong is skipped and reported.
 - Round-trip guarantee (tested in CI): database → export → import into an empty database → export again gives identical files, apart from `exported_at` in `manifest.json`.
 
@@ -771,7 +772,7 @@ The same verbs apply to `memo`, `note`, `project`, `idea` and `article`.
 | `life sync retry` | Clear the rejected mark of outbox rows so the next sync sends them again (after a server update; decision 0041) |
 | `life conflicts [list\|show\|resolve <ref>]` | Field conflicts recorded by merges, and conflict copies |
 | `life recover [list\|apply\|resume\|discard <id>]` | Leftover edit buffers; without a subcommand, asks per buffer on a terminal |
-| `life export <dir> [--git]` / `life import <dir> [--dry-run]` / `life import --markdown <dir> [--notebook n] [--dry-run]` | Section 10 |
+| `life export <dir> [--git]` / `life import <dir> [--dry-run]` / `life import --markdown <dir> [--type t] [--notebook n] [--dry-run]` | Section 10 |
 | `life <type> publish\|unpublish <ref>` / `life site init\|theme\|build\|serve\|layout <dir>` | Website, section 10 (decision 0042) |
 | `life login [<server-url> \| <pairing-link>] [--code] [--name] [--print-token]` | Pairing flow (a pairing link carries the code, decision 0071); stores the device token in the OS keyring (or prints it for `LIFE_TOKEN`; decision 0017), then syncs |
 | `life logout` | Forget the server and token; local data and outbox stay |
