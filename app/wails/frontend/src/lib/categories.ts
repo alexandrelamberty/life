@@ -42,3 +42,23 @@ export function categoryOptions(cats: Category[]): CategoryOption[] {
 export function categorized(type: string): boolean {
   return type === 'note' || type === 'project' || type === 'article'
 }
+
+/** normalizeCategory writes a category as the server stores it: levels
+ *  split on "/", trimmed, inner spaces collapsed, empty levels dropped,
+ *  joined with " / " (model.NormalizeCategory). */
+export function normalizeCategory(s: string): string {
+  return s
+    .split('/')
+    .map((l) => l.trim().split(/\s+/).filter(Boolean).join(' '))
+    .filter((l) => l !== '')
+    .join(' / ')
+}
+
+/** categoryProblem says what is wrong with a category typed, or ''. */
+export function categoryProblem(s: string): string {
+  const c = normalizeCategory(s)
+  // eslint-disable-next-line no-control-regex
+  if (/[\u0000-\u001f\u007f-\u009f]/.test(c)) return 'A category without control characters.'
+  if (new TextEncoder().encode(c).length > 200) return 'At most 200 bytes.'
+  return ''
+}

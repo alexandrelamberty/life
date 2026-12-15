@@ -163,6 +163,12 @@ What Life Suite does today, part by part. Planned features are in the
   it onto a board column or a collection chip. The Calendar and Contacts show
   their calendars and address books as chips that also show one alone; a
   contact's page changes its address book.
+- Notes, Projects and Articles switch between a list and a tree of their
+  categories. In the tree, drag notes onto a category, or a category onto
+  another; a right click makes, renames, moves or removes a category. In both
+  views, Ctrl+click and Shift+click select items for *Actions…*: move to a
+  category or notebook, add or remove a tag, pin, archive, delete. The phone
+  shows the tree to browse.
 - Used and tested on Linux; the Windows build is being tested. On macOS it
   builds from source.
 

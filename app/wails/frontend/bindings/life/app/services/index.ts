@@ -47,6 +47,7 @@ export type {
     Attachment,
     BackupState,
     Category,
+    CategoryNode,
     Collection,
     CollectionInfo,
     CollectionInput,

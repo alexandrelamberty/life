@@ -140,6 +140,37 @@ export interface Category {
 }
 
 /**
+ * CategoryNode is a level of the category tree (decision 0081).
+ */
+export interface CategoryNode {
+    /**
+     * this level: "Tools"
+     */
+    "name": string;
+
+    /**
+     * the whole category: "Software / Tools"
+     */
+    "path": string;
+
+    /**
+     * items in exactly this category
+     */
+    "count": number;
+
+    /**
+     * items in it and below
+     */
+    "total": number;
+
+    /**
+     * made on this device, holding no item yet
+     */
+    "empty": boolean;
+    "children": CategoryNode[] | null;
+}
+
+/**
  * Collection is a notebook, calendar or address book.
  */
 export interface Collection {

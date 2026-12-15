@@ -595,6 +595,105 @@ func (s *ItemService) Categories(t string) ([]Category, error) {
 	return out, nil
 }
 
+// CategoryNode is a level of the category tree (decision 0081).
+type CategoryNode struct {
+	Name     string         `json:"name"`  // this level: "Tools"
+	Path     string         `json:"path"`  // the whole category: "Software / Tools"
+	Count    int            `json:"count"` // items in exactly this category
+	Total    int            `json:"total"` // items in it and below
+	Empty    bool           `json:"empty"` // made on this device, holding no item yet
+	Children []CategoryNode `json:"children"`
+}
+
+func categoryType(t string) (model.ItemType, error) {
+	if !model.Categorized(model.ItemType(t)) {
+		return "", &model.ValidationError{Field: "type", Msg: fmt.Sprintf("%ss have no category", t)}
+	}
+	return model.ItemType(t), nil
+}
+
+// CategoryTree is the category tree of items of type t, with this device's
+// empty categories (decision 0081).
+func (s *ItemService) CategoryTree(t string) ([]CategoryNode, error) {
+	typ, err := categoryType(t)
+	if err != nil {
+		return nil, err
+	}
+	tree, err := s.a.c.Items.Categories(s.ctx(), typ)
+	if err != nil {
+		return nil, err
+	}
+	var conv func(ns []*items.CategoryNode) []CategoryNode
+	conv = func(ns []*items.CategoryNode) []CategoryNode {
+		out := make([]CategoryNode, 0, len(ns))
+		for _, n := range ns {
+			out = append(out, CategoryNode{Name: n.Name, Path: n.Path, Count: n.Count, Total: n.Total, Empty: n.Empty, Children: conv(n.Children)})
+		}
+		return out
+	}
+	return conv(tree), nil
+}
+
+// AddCategory makes an empty category on this device; false when it
+// exists already.
+func (s *ItemService) AddCategory(t, category string) (bool, error) {
+	typ, err := categoryType(t)
+	if err != nil {
+		return false, err
+	}
+	return s.a.c.Items.AddCategory(s.ctx(), typ, category)
+}
+
+// MoveCategory renames or moves a category with its lower levels, as
+// `life <type> categories mv` does; it returns how many items changed.
+func (s *ItemService) MoveCategory(t, from, to string) (int, error) {
+	typ, err := categoryType(t)
+	if err != nil {
+		return 0, err
+	}
+	n, err := s.a.c.Items.MoveCategory(s.ctx(), typ, from, to)
+	if err == nil && n > 0 {
+		s.a.changed()
+	}
+	return n, err
+}
+
+// RemoveCategory removes a category; its items go to category to ("" =
+// none) with its lower levels, as `life <type> categories rm` does.
+func (s *ItemService) RemoveCategory(t, category, to string) (int, error) {
+	typ, err := categoryType(t)
+	if err != nil {
+		return 0, err
+	}
+	n, err := s.a.c.Items.RemoveCategory(s.ctx(), typ, category, to)
+	if err == nil && n > 0 {
+		s.a.changed()
+	}
+	return n, err
+}
+
+// SetMany applies `set` expressions to several items at once, all or none
+// (the selection's actions, decision 0082); it returns how many changed.
+func (s *ItemService) SetMany(ids []string, exprs []string) (int, error) {
+	n, err := s.a.c.Items.SetMany(s.ctx(), ids, exprs)
+	if err == nil && n > 0 {
+		s.a.changed()
+	}
+	return n, err
+}
+
+// DeleteMany deletes several items at once, all or none.
+func (s *ItemService) DeleteMany(ids []string) error {
+	if err := s.a.c.Items.DeleteMany(s.ctx(), ids); err != nil {
+		return err
+	}
+	for _, id := range ids {
+		s.a.dropBuffer(id)
+	}
+	s.a.changed()
+	return nil
+}
+
 // Editing in the app's editor (decision 0031).
 
 // SubmitResult is how saving an editor's text ended.

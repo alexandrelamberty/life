@@ -30,6 +30,14 @@ Android app. The section of a version is the text of its GitHub release
   tree; `mv` renames or moves a category with its lower levels, `rm` removes
   one and moves its items up (or `--to` another, or `--none`), and `add`
   makes an empty category on this device (decision 0081).
+- The app's Notes, Projects and Articles have a Tree view next to the list:
+  categories with their items, opened and closed like folders. Drag items
+  onto a category, or a category onto another; right-click a category to
+  make one inside it, rename, move or remove it. On the phone the tree is
+  for browsing (decision 0082).
+- Ctrl+click and Shift+click select several notes, projects or articles;
+  *Actions…* (or a right click) moves them to a category or notebook, adds
+  or removes a tag, pins, archives or deletes them, all at once.
 
 ### Moving
 
