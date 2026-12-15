@@ -132,11 +132,42 @@ export interface BackupState {
 }
 
 /**
- * Category is a note category and how many notes it has.
+ * Category is a category and how many items of a type have it.
  */
 export interface Category {
     "name": string;
     "count": number;
+}
+
+/**
+ * CategoryNode is a level of the category tree (decision 0081).
+ */
+export interface CategoryNode {
+    /**
+     * this level: "Tools"
+     */
+    "name": string;
+
+    /**
+     * the whole category: "Software / Tools"
+     */
+    "path": string;
+
+    /**
+     * items in exactly this category
+     */
+    "count": number;
+
+    /**
+     * items in it and below
+     */
+    "total": number;
+
+    /**
+     * made on this device, holding no item yet
+     */
+    "empty": boolean;
+    "children": CategoryNode[] | null;
 }
 
 /**
@@ -588,7 +619,7 @@ export interface ItemFilter {
     "status": string;
 
     /**
-     * notes in it or a lower level of it (decision 0041)
+     * items in it or a lower level of it (decisions 0041, 0080)
      */
     "category": string;
     "notebook": string;
@@ -639,7 +670,7 @@ export interface ItemSummary {
     "due"?: string;
 
     /**
-     * note category (decision 0041)
+     * notes, projects, articles (decisions 0041, 0080)
      */
     "category"?: string;
     "updated": string;
@@ -1370,12 +1401,6 @@ export interface Task {
     "due": When;
     "overdue": boolean;
     "completed"?: string;
-
-    /**
-     * item ID of the project:<id> category
-     */
-    "project"?: string;
-    "project_title"?: string;
 }
 
 /**
@@ -1411,12 +1436,6 @@ export interface TaskDetail {
     "due": When;
     "overdue": boolean;
     "completed"?: string;
-
-    /**
-     * item ID of the project:<id> category
-     */
-    "project"?: string;
-    "project_title"?: string;
     "start": When;
     "percent": number;
     "body": string;
@@ -1446,7 +1465,6 @@ export interface TaskFilter {
      * open (default), today, overdue, all
      */
     "show": string;
-    "project": string;
     "lists": string[] | null;
     "category": string;
 }
@@ -1464,11 +1482,6 @@ export interface TaskInput {
     "summary": string;
     "due": When;
     "priority": number;
-
-    /**
-     * project item ID; "" = none
-     */
-    "project": string;
     "body": string;
 }
 

@@ -1,4 +1,4 @@
-// Note categories (decision 0041): levels separated by " / ".
+// Categories of notes, projects and articles (decisions 0041, 0080): levels separated by " / ".
 
 import type { Category } from './api'
 
@@ -7,7 +7,7 @@ export interface CategoryOption {
   name: string // the full category, "Software Engineering / Tools"
   label: string // its last level, "Tools"
   depth: number // 0 for a top level
-  count: number // notes in it and its lower levels
+  count: number // items in it and its lower levels
 }
 
 /**
@@ -35,4 +35,30 @@ export function categoryOptions(cats: Category[]): CategoryOption[] {
     }
     return x.length - y.length
   })
+}
+
+/** categorized says whether items of a type have a category: notes
+ *  (decision 0041), projects and articles (decision 0080). */
+export function categorized(type: string): boolean {
+  return type === 'note' || type === 'project' || type === 'article'
+}
+
+/** normalizeCategory writes a category as the server stores it: levels
+ *  split on "/", trimmed, inner spaces collapsed, empty levels dropped,
+ *  joined with " / " (model.NormalizeCategory). */
+export function normalizeCategory(s: string): string {
+  return s
+    .split('/')
+    .map((l) => l.trim().split(/\s+/).filter(Boolean).join(' '))
+    .filter((l) => l !== '')
+    .join(' / ')
+}
+
+/** categoryProblem says what is wrong with a category typed, or ''. */
+export function categoryProblem(s: string): string {
+  const c = normalizeCategory(s)
+  // eslint-disable-next-line no-control-regex
+  if (/[\u0000-\u001f\u007f-\u009f]/.test(c)) return 'A category without control characters.'
+  if (new TextEncoder().encode(c).length > 200) return 'At most 200 bytes.'
+  return ''
 }

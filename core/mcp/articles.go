@@ -12,13 +12,14 @@ import (
 )
 
 // The articles toolset: articles saved or written, with their URL, author,
-// site, publication date, reading state and rating.
+// site, category, publication date, reading state and rating.
 
 var articleKind = itemKind{Type: model.TypeArticle, One: "article", Many: "articles",
-	Fields: "url (absolute), author, site, published (YYYY-MM-DD), read_status (unread, reading or read; new articles are unread), rating (1 to 5; empty = unrated)"}
+	Fields: "url (absolute), author, site, " + categoryField + ", published (YYYY-MM-DD), read_status (unread, reading or read; new articles are unread), rating (1 to 5; empty = unrated)"}
 
 type articlesListInput struct {
 	listCommon
+	categoryFilter
 	ReadStatus string `json:"read_status,omitempty" jsonschema:"only articles in this state: unread, reading or read"`
 }
 
@@ -106,9 +107,9 @@ var articleSetStatusTool = NewTool(Tool{Name: "article_set_status", Title: "Mark
 func init() {
 	register(Toolset{
 		Name:        "articles",
-		Description: "Articles: saved or written articles with URL, author, site, date, reading state and rating.",
+		Description: "Articles: saved or written articles with URL, author, site, category, date, reading state and rating.",
 		Tools: []Tool{
-			listTool(articleKind, "Filter by notebook, tags, title, reading state or archive state.",
+			listTool(articleKind, "Filter by notebook, tags, title, reading state, category or archive state.",
 				func(in articlesListInput, f *store.ItemFilter) error {
 					if in.ReadStatus != "" {
 						if err := readStatus(in.ReadStatus); err != nil {
@@ -116,10 +117,12 @@ func init() {
 						}
 					}
 					f.Status = in.ReadStatus
+					f.Category = in.Category
 					return nil
 				}),
 			searchTool(articleKind),
 			getTool(articleKind),
+			categoriesTool(articleKind),
 			createTool(articleKind, noDuplicateURL),
 			updateTool(articleKind),
 			articleSetStatusTool,

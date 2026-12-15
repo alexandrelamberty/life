@@ -190,8 +190,8 @@ Any other frontmatter key is kept in `extra` and written back unchanged.
 | memo | `due` (date, optional) | Quick capture; short; usually no title |
 | note | `source` (URL, optional); `category` (levels joined by ` / `, e.g. `Software / Go`; optional; decision 0041) | Long-lived reference material |
 | idea | `status`: seed · growing · ready · done · dropped; `promoted_to` (project ID) | Ideas with a lifecycle; `life idea promote` creates a project |
-| project | `status`: planned · active · paused · done · cancelled; `start`, `due` (dates); `area` (string); `task_list` (calendar collection, optional); `sources`, `websites` (lists of http(s) URLs: source code and sites, decision 0065) | Groups notes, ideas and CalDAV tasks |
-| article | `url`, `author`, `site`, `published` (date), `read_status`: unread · reading · read; `rating` (1–5) | Saved or written articles; body holds the content or your notes |
+| project | `status`: planned · active · paused · done · cancelled; `start`, `due` (dates); `area` (string); `category` (as a note's, decision 0080); `sources`, `websites` (lists of http(s) URLs: source code and sites, decision 0065) | Groups notes and ideas; no tasks (decision 0077) |
+| article | `url`, `author`, `site`, `category` (as a note's, decision 0080), `published` (date), `read_status`: unread · reading · read; `rating` (1–5) | Saved or written articles; body holds the content or your notes |
 
 Schemas live in code (`core/model`) with a version number so a client can validate and migrate frontmatter.
 
@@ -208,7 +208,7 @@ A calendar collection declares its supported components (`VEVENT`, `VTODO`, `VJO
 
 ### Relations between the two families
 
-- **Project ↔ tasks:** a task belongs to a project when its `CATEGORIES` contains `project:<project-id>`. Categories survive every DAV client; custom properties may not.
+- **Project ↔ tasks:** none. Tasks are plain CalDAV: a `project:<project-id>` category left by an older version is an ordinary category, and a project's old `task_list` is read but not shown (decision 0077).
 - **Item ↔ event, task, contact:** an item's `links` may hold DAV references written `dav:calendars/<slug>/<uid>` or `dav:addressbooks/<slug>/<uid>` (the kind is needed because slugs are unique per kind, decision 0004).
 - **Journal ↔ items:** `[[id]]` links in a journal's Markdown are indexed like item links.
 
@@ -289,7 +289,7 @@ CREATE TABLE attachments (
 );  -- bytes live on disk, content-addressed: blobs/ab/cd/<sha256>
 
 CREATE TABLE links (                       -- derived, rebuilt on write
-  src_id TEXT NOT NULL, dst_ref TEXT NOT NULL, kind TEXT NOT NULL, -- 'explicit' | 'wikilink' | 'project'
+  src_id TEXT NOT NULL, dst_ref TEXT NOT NULL, kind TEXT NOT NULL, -- 'explicit' | 'wikilink' ('project' until migration 0006, decision 0077)
   PRIMARY KEY (src_id, dst_ref, kind)
 );
 CREATE INDEX links_dst ON links(dst_ref);            -- backlinks (migration 0002)
@@ -374,7 +374,8 @@ CREATE TABLE sync_state (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 
 CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);  -- migration 0005, decision 0033
 -- keys: default.notebook, default.event, default.task, default.journal, default.contact
---       (a collection ID: this device's default collections; local, never synced, no outbox row)
+--       (a collection ID: this device's default collections; local, never synced, no outbox row);
+--       categories.empty.<type> (JSON list of empty note/project/article categories; decision 0081)
 ```
 
 The outbox holds the **whole object** after each change (several changes to one object collapse into the latest), not a list of operations. That keeps push simple and merging deterministic.
@@ -627,7 +628,7 @@ Events, tasks, journal entries and contacts can also be edited as Life Markdown.
 | Kind | Frontmatter fields |
 | --- | --- |
 | Event | `summary`, `start`, `end`, `all_day`, `location`, `rrule` (text), `categories`, `status` |
-| Task | `summary`, `due`, `start`, `status`, `priority`, `percent`, `categories`, `parent` (UID), `project` |
+| Task | `summary`, `due`, `start`, `status`, `priority`, `percent`, `categories`, `parent` (UID) |
 | Journal | `summary`, `date`, `categories` |
 | Contact | `name` (FN), `given`, `family`, `org`, `title`, `emails`, `phones`, `addresses`, `birthday`, `categories` |
 
@@ -721,7 +722,11 @@ The same verbs apply to `memo`, `note`, `project`, `idea` and `article`.
 | --- | --- |
 | `life <type> new [title] [--tag t] [--collection c] [--no-edit]` | Create; opens the editor unless `--no-edit` or text is piped on stdin |
 | `life <type> list [--tag] [--status] [--archived\|--all] [--sort updated\|updated-asc\|created\|created-asc\|title\|title-desc] [--pinned-first] [--limit n] [--collection c]` | Table output. `--archived` lists only archived items, `--all` both (decision 0012). `--pinned-first` lists pinned items first (decision 0061). Notes also take `--category c`, which includes its lower levels (decision 0041) |
-| `life note categories` | Categories of notes with counts |
+| `life note\|project\|article categories` | Categories of that type with counts (decisions 0041, 0080) |
+| `life note\|project\|article categories tree` | The categories as a tree, each with the items in it and below it; empty categories marked (decision 0081) |
+| `life note\|project\|article categories add <category>` | Make an empty category: kept in this device's `settings` table (key `categories.empty.<type>`), not synced, until an item has it |
+| `life note\|project\|article categories mv <category> <new>` | Rename or move a category with its lower levels (`Home` to `House` makes `Home / Garden` `House / Garden`); merges into an existing one; refuses a target inside itself. Rewrites each item's `category` with its outbox row, all in one transaction |
+| `life note\|project\|article categories rm <category> [--to c \| --none]` | Remove a category: its items go to the category above (default), to `--to`, or to none, and its lower levels move up with them. No item is deleted |
 | `life <type> show <ref> [--raw\|--render]` | Life Markdown to stdout; `--raw` = body only; `--render` = formatted for the terminal |
 | `life <type> edit <ref>` | Editor flow (section 10) |
 | `life <type> set <ref> key=value…` | Change fields without opening the editor (`status=active`, `tags+=go`, `sources+=https://…`; `+=`/`-=` on tags, links and list fields) |
@@ -730,7 +735,6 @@ The same verbs apply to `memo`, `note`, `project`, `idea` and `article`.
 | `life <type> convert <ref> <new-type>` | Change type; fields not valid for the new type move to `extra` (as `<oldtype>_<field>` when the new type has a field of that name), so converting back restores them (decision 0012) |
 | `life memo "text"` | Shortcut: capture a memo in one line |
 | `life idea promote <ref>` | Create a project from an idea and link both |
-| `life project tasks <ref>` | Tasks with category `project:<id>` |
 | `life article add <url>` | Create an article with `url`; fetching content is a later feature |
 | `life <type> attach <ref> <file>… [--insert]` | Attach files (50 MB each); prints a Markdown reference per file, or with `--insert` adds them to the end of the body (decision 0032) |
 | `life <type> attachments <ref>` | The item's attachments: ID, name, size, type, and whether the file is on this device |
@@ -744,8 +748,9 @@ The same verbs apply to `memo`, `note`, `project`, `idea` and `article`.
 | `life cal agenda [--from] [--to] [--days 7] [--calendar c]` | Expanded occurrences, offline |
 | `life cal add "Dentist" --start "2026-12-01 14:00" [--end\|--duration 1h] [--rrule "FREQ=WEEKLY"]` | Natural forms like `tomorrow 9:00` accepted |
 | `life cal show\|edit\|rm <ref>` |  |
-| `life task add "Call bank" [--due fri] [--priority 1-9] [--project ref] [--list l]` |  |
-| `life task list [--today\|--overdue\|--all] [--project ref]` / `done <ref>` / `edit` / `rm` |  |
+| `life cal\|task\|journal\|contact mv <ref>… --to <slug>` | Move to another collection of the kind; raw text kept, all or none (decision 0078) |
+| `life task add "Call bank" [--due fri] [--priority 1-9] [--category c]… [--list l]` |  |
+| `life task list [--today\|--overdue\|--all] [--category c] [--list l]…` / `done <ref>` / `edit` / `rm` |  |
 | `life journal today` | Open (or create) today's entry in the editor |
 | `life journal new [--date] \| list \| show \| edit \| rm` |  |
 | `life contact list\|find <query>\|show\|new\|edit\|rm` | `find` searches name, email, phone |
@@ -839,7 +844,7 @@ One Wails v3 project (`app/wails`) builds the desktop app (Linux first; macOS an
 
 | Service | Main methods |
 | --- | --- |
-| `ItemService` | `List(filter)`, `Get(id)`, `Create(input)` (quick capture), `Set(id, exprs)` (the rules of `life <type> set`), `Convert`, `Promote(id)` (`life idea promote`), `Link(id, target)` and `Unlink(id, ref)` (the `links` field; a DAV object's ID is stored as its `dav:` ref), `Delete(id)`, `Render(id)` and `Preview(text)` (HTML from Markdown), `Backlinks(ref)` (an item ID, a `dav:` ref or a DAV object's ID), `Outgoing(id)`, `Locate(ref)` (the object a wikilink names, to open it), `Complete(text)` (`[[` completion), `Notebooks`, `Tags`, `Categories` (of notes, with counts; `List` filters by `category` too, decision 0041); the editor: `Edit(id)`, `New(type)`, `Draft`, `Keep`, `Submit`, `Discard`, `Drafts`, `OpenExternal(id)` (decision 0031); attachments: `Attachments(id)`, `Attach(id, path, insert)`, `AttachData(id, name, base64, insert)` (paste and drop; the phone's file picker, decision 0034), `OpenAttachment`, `SaveAttachment`, `RemoveAttachment` (decision 0032) |
+| `ItemService` | `List(filter)`, `Get(id)`, `Create(input)` (quick capture), `Set(id, exprs)` (the rules of `life <type> set`), `Convert`, `Promote(id)` (`life idea promote`), `Link(id, target)` and `Unlink(id, ref)` (the `links` field; a DAV object's ID is stored as its `dav:` ref), `Delete(id)`, `Render(id)` and `Preview(text)` (HTML from Markdown), `Backlinks(ref)` (an item ID, a `dav:` ref or a DAV object's ID), `Outgoing(id)`, `Locate(ref)` (the object a wikilink names, to open it), `Complete(text)` (`[[` completion), `Notebooks`, `Tags`, `Categories` (of notes, with counts; `List` filters by `category` too, decision 0041); the category tree (decision 0081): `CategoryTree(type)`, `AddCategory`, `MoveCategory`, `RemoveCategory`; the selection (decision 0082): `SetMany(ids, exprs)` (`set` expressions on several items, all or none) and `DeleteMany(ids)`; the editor: `Edit(id)`, `New(type)`, `Draft`, `Keep`, `Submit`, `Discard`, `Drafts`, `OpenExternal(id)` (decision 0031); attachments: `Attachments(id)`, `Attach(id, path, insert)`, `AttachData(id, name, base64, insert)` (paste and drop; the phone's file picker, decision 0034), `OpenAttachment`, `SaveAttachment`, `RemoveAttachment` (decision 0032) |
 | `CalendarService` | `Calendars`, `Agenda(from, to, calendars)`, `GetEvent`, `SaveEvent`, `DeleteEvent`, `EditEvent` |
 | `TaskService` | `Lists`, `List(filter)`, `Get`, `Save` (a changed list moves the task), `Move(id, list)` (the board's drag and drop), `Columns`, `SetColumns(ids)` (the board's columns on this device, decision 0043), `Complete`, `Reopen`, `Delete`, `Edit` |
 | `JournalService` | `ForDate(date)`, `Get`, `List(from, to)`, `Save`, `Delete`, `Edit`, `New(date, journal)` |
@@ -861,7 +866,7 @@ Bindings are generated by Wails into TypeScript. Every method works offline.
 | Screen | Desktop | Mobile |
 | --- | --- | --- |
 | Home / Today | Agenda, due tasks, shopping lists (task lists chosen per device, a tab each; decision 0066), today's journal, pinned items | Same, single column |
-| Item list per type | Three panes: list (filters by notebook/tag/archived, category for notes, status for ideas, projects and articles; a Sort menu and "pinned on top", remembered per type on the device, decision 0061), the selected item's view, its properties; every item link opens here | List with the same filters and order; tap to open |
+| Item list per type | Three panes: list (filters by notebook/tag/archived, category for notes, projects and articles, status for ideas, projects and articles; a Sort menu and "pinned on top", remembered per type on the device, decision 0061), the selected item's view, its properties; every item link opens here | List with the same filters and order; tap to open |
 | Item view | Rendered Markdown with type, notebook and status above it; properties panel from the rest of the frontmatter, backlinks; publish toggle (decision 0042) | Rendered view; properties in a sheet; publish toggle |
 | Item editor | In the item list, in place of the item's text, properties column kept; the body in a Markdown editor (CodeMirror 6), title field above it, frontmatter behind "Metadata"; Markdown, Split or Preview view; optional "open in external editor" (decision 0036) | Plain Markdown editor with toolbar; Text/Preview |
 | Calendar | Day / week / month; day and week show the hours of `app.calendar.hours` fitted to the window, with the events outside counted at the edges and "Whole day" for the rest (decision 0064) | Day / agenda; month overview; Day as on the desktop |
@@ -924,7 +929,7 @@ Search runs locally on every client with SQLite FTS5, so it works offline. The s
 
 ### Links
 
-- Sources: the `links` field, `[[<id>]]` or `[[<id>|label]]` in Markdown bodies (items and journal), and `project:<id>` task categories.
+- Sources: the `links` field, `[[<id>]]` or `[[<id>|label]]` in Markdown bodies (items and journal). Task categories are no links (decision 0077).
 - The `links` table is derived and rebuilt on each write; backlinks are a query on `dst_ref`.
 - When a link target is missing (deleted, or not synced yet), it renders as a broken link, never an error.
 - Editors offer `[[` completion by title, inserting the ID.

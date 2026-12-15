@@ -14,8 +14,8 @@ func TestMetaFieldNames(t *testing.T) {
 		TypeMemo:    {"due"},
 		TypeNote:    {"source", "category"},
 		TypeIdea:    {"status", "promoted_to"},
-		TypeProject: {"status", "start", "due", "area", "task_list", "sources", "websites"},
-		TypeArticle: {"url", "author", "site", "published", "read_status", "rating"},
+		TypeProject: {"status", "start", "due", "area", "category", "sources", "websites"},
+		TypeArticle: {"url", "author", "site", "category", "published", "read_status", "rating"},
 	}
 	for typ, names := range want {
 		if got := MetaFieldNames(typ); !reflect.DeepEqual(got, names) {
@@ -134,6 +134,42 @@ func TestCategory(t *testing.T) {
 	}
 }
 
+func TestRewriteCategory(t *testing.T) {
+	for _, c := range []struct {
+		c, from, to, want string
+		ok                bool
+	}{
+		{"Home", "home", "House", "House", true},
+		{"Home / Garden", "home", "House", "House / Garden", true},
+		{"Home / Garden / Tools", "home / garden", "Outside", "Outside / Tools", true},
+		{"Home / Garden", "home / garden", "home", "home", true},      // removed: to the parent
+		{"Home / Garden / Tools", "home / garden", "", "Tools", true}, // removed: none
+		{"Home / Garden", "home / garden", "", "", true},
+		{"Homes", "home", "House", "Homes", false},
+		{"Work", "home", "House", "Work", false},
+		{"Home", "", "House", "Home", false},
+		{"a / b", "A", "x / y", "x / y / b", true},
+	} {
+		got, ok := RewriteCategory(c.c, c.from, c.to)
+		if got != c.want || ok != c.ok {
+			t.Errorf("RewriteCategory(%q, %q, %q) = %q, %v; want %q, %v", c.c, c.from, c.to, got, ok, c.want, c.ok)
+		}
+	}
+	for c, want := range map[string]string{"": "", "a": "", "a / b": "a", "a / b / c": "a / b"} {
+		if got := CategoryParent(c); got != want {
+			t.Errorf("CategoryParent(%q) = %q, want %q", c, got, want)
+		}
+	}
+	for _, m := range []Meta{&NoteMeta{}, &ProjectMeta{}, &ArticleMeta{}} {
+		if !SetCategory(m, "x") || CategoryOf(m) != "x" {
+			t.Errorf("%T: SetCategory/CategoryOf", m)
+		}
+	}
+	if SetCategory(&IdeaMeta{}, "x") || CategoryOf(&IdeaMeta{}) != "" {
+		t.Error("an idea has no category")
+	}
+}
+
 func TestMetaFieldList(t *testing.T) {
 	m := &ProjectMeta{Status: ProjectActive}
 	f, ok := MetaFieldByName(m, "sources")
@@ -204,5 +240,20 @@ func TestProjectURLs(t *testing.T) {
 	m, err := DecodeMeta(TypeProject, []byte(`{"status":"active","sources":["https://a.org"],"websites":["https://b.org"]}`))
 	if err != nil || len(m.(*ProjectMeta).Sources) != 1 || m.(*ProjectMeta).Websites[0] != "https://b.org" {
 		t.Errorf("decode: %+v %v", m, err)
+	}
+}
+
+// TestTaskListHidden: meta written before decision 0077 still decodes with
+// its task_list, which is no frontmatter field any more.
+func TestTaskListHidden(t *testing.T) {
+	m, err := DecodeMeta(TypeProject, []byte(`{"status":"active","task_list":"work"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := m.(*ProjectMeta).TaskList; got != "work" {
+		t.Errorf("TaskList = %q", got)
+	}
+	if _, ok := MetaFieldByName(m, "task_list"); ok {
+		t.Error("task_list is a meta field")
 	}
 }

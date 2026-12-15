@@ -32,9 +32,19 @@ func TestImportFolder(t *testing.T) {
 	if err != nil || len(list) != 1 || list[0].Category != "Systems / Linux" || list[0].Notebook != "notes" {
 		t.Fatalf("list by category: %+v, %v", list, err)
 	}
-	cats, _ := a.Items.Categories()
+	cats, _ := a.Items.Categories("note")
 	if len(cats) != 1 || cats[0].Name != "Systems / Linux" || cats[0].Count != 1 {
 		t.Errorf("categories: %+v", cats)
+	}
+	// Each type lists its own; ideas have none (decision 0080).
+	if got, err := a.Items.Categories("project"); err != nil || len(got) != 0 {
+		t.Errorf("project categories: %+v %v", got, err)
+	}
+	if all, err := a.Items.Categories(""); err != nil || len(all) != 1 {
+		t.Errorf("every category: %+v %v", all, err)
+	}
+	if _, err := a.Items.Categories("idea"); err == nil {
+		t.Error("idea categories listed")
 	}
 
 	phone, _ := newApp(t, newEnv(t), func(o *Options) { o.Platform = Platform{Name: "android"} })

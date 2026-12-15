@@ -14,8 +14,11 @@ What Life Suite does today, part by part. Planned features are in the
 - Full-text search with filters, tags, links and backlinks.
 - Projects list where their source code is and their websites
   (`sources`, `websites`), shown as links in the app and on the website.
-- Notes have a `category` (`Software / Go`): `life note list --category`,
-  `life note categories`.
+- Notes, projects and articles have a `category` (`Software / Go`), each type
+  its own: `life note list --category`, `life project categories`.
+  `life <type> categories tree|add|mv|rm` shows the tree, makes an empty
+  category (kept on that device), and renames, moves or removes a category
+  with everything below it.
 - Attachments: `life <type> attach` adds files (up to 50 MB) to an item,
   `life attachment get|open|rm` uses them. Files sync through the server and are
   downloaded when first needed (or all of them, with `sync.attachments = "all"`);
@@ -30,9 +33,12 @@ What Life Suite does today, part by part. Planned features are in the
 ## Calendars, tasks, journal and contacts
 
 - `life cal agenda|add|show|edit|rm` (recurrences expanded, offline),
-  `life task add|list|done|…`, `life project tasks`, `life journal today|new|list|…`
+  `life task add|list|done|…` (tasks belong to no project), `life journal today|new|list|…`
   and `life contact list|find|new|…`. Dates like `fri 2pm` or `+3d`; edits in
   `$EDITOR` change only the properties you touched.
+- `life cal|task|journal|contact mv <ref>… --to <slug>` moves events, tasks,
+  journal entries and contacts to another calendar or address book, several
+  at once, their iCalendar and vCard text unchanged.
 - Calendars, task lists, journals and address books sync to `life` too, and
   merge property by property with what phones write over CalDAV/CardDAV.
 - `life collections default` keeps this device's default collections in the
@@ -152,6 +158,17 @@ What Life Suite does today, part by part. Planned features are in the
   books and the defaults; with no default the app asks which collection to use.
 - Tasks is a board with a column per task list (chosen in Settings → Tasks);
   drag a task to another column to move it.
+- Moving: Ctrl+click (⌘+click) selects several tasks, events or contacts,
+  Shift+click a range, Escape clears. *Move to…* moves the selection, or drag
+  it onto a board column or a collection chip. The Calendar and Contacts show
+  their calendars and address books as chips that also show one alone; a
+  contact's page changes its address book.
+- Notes, Projects and Articles switch between a list and a tree of their
+  categories. In the tree, drag notes onto a category, or a category onto
+  another; a right click makes, renames, moves or removes a category. In both
+  views, Ctrl+click and Shift+click select items for *Actions…*: move to a
+  category or notebook, add or remove a tag, pin, archive, delete. The phone
+  shows the tree to browse.
 - Used and tested on Linux; the Windows build is being tested. On macOS it
   builds from source.
 

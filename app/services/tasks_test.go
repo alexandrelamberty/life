@@ -32,8 +32,10 @@ func TestTaskMove(t *testing.T) {
 	}
 
 	before = outboxSeq(t, a)
-	d = must[*TaskDetail](t)(a.Tasks.Move(task.ID, work.Slug))
-	if d.List != work.Slug || d.Summary != "Report" {
+	if n := must[int](t)(a.Tasks.Move([]string{task.ID}, work.Slug)); n != 1 {
+		t.Errorf("moved %d", n)
+	}
+	if d := must[*TaskDetail](t)(a.Tasks.Get(task.ID)); d.List != work.Slug || d.Summary != "Report" {
 		t.Errorf("move: %+v", d)
 	}
 	if outboxSeq(t, a) <= before {
@@ -41,15 +43,59 @@ func TestTaskMove(t *testing.T) {
 	}
 	// To where it is: nothing written.
 	before = outboxSeq(t, a)
-	must[*TaskDetail](t)(a.Tasks.Move(task.ID, work.Slug))
+	if n := must[int](t)(a.Tasks.Move([]string{task.ID}, work.Slug)); n != 0 {
+		t.Errorf("moved %d to its own list", n)
+	}
 	if outboxSeq(t, a) != before {
 		t.Error("move to its own list wrote a row")
 	}
-	if _, err := a.Tasks.Move(task.ID, trips.Slug); err == nil {
+	if _, err := a.Tasks.Move([]string{task.ID}, trips.Slug); err == nil {
 		t.Error("moved to a calendar that takes no tasks")
 	}
-	if _, err := a.Tasks.Move(task.ID, "nowhere"); err == nil {
+	if _, err := a.Tasks.Move([]string{task.ID}, "nowhere"); err == nil {
 		t.Error("moved to a missing list")
+	}
+	// Several at once (decision 0079); one bad ID moves none.
+	other := must[*TaskDetail](t)(a.Tasks.Save(TaskInput{List: work.Slug, Summary: "Slides"}))
+	if _, err := a.Tasks.Move([]string{task.ID, "01JD8K2Q7XG4M9T3V5W8Y0ZB1C"}, home.Slug); err == nil {
+		t.Error("moved with an unknown ID")
+	}
+	if d := must[*TaskDetail](t)(a.Tasks.Get(task.ID)); d.List != work.Slug {
+		t.Errorf("moved despite an unknown ID: %+v", d)
+	}
+	if n := must[int](t)(a.Tasks.Move([]string{task.ID, other.ID}, home.Slug)); n != 2 {
+		t.Errorf("moved %d of 2", n)
+	}
+}
+
+// Moving events and contacts to another calendar or address book
+// (decision 0079).
+func TestMoveEventsAndContacts(t *testing.T) {
+	a, _ := newApp(t, newEnv(t), nil)
+	work := must[*CollectionInfo](t)(a.Collections.Create(CollectionInput{Kind: "calendar", Name: "Work", Holds: []string{"event"}}))
+	todo := must[*CollectionInfo](t)(a.Collections.Create(CollectionInput{Kind: "calendar", Name: "Todo", Holds: []string{"task"}}))
+	friends := must[*CollectionInfo](t)(a.Collections.Create(CollectionInput{Kind: "addressbook", Name: "Friends"}))
+	ev := must[*Event](t)(a.Calendar.SaveEvent(EventInput{Calendar: work.Slug, Summary: "Standup", Start: When{Date: "2026-12-08", Time: "09:30"}}))
+	home := must[*CollectionInfo](t)(a.Collections.Create(CollectionInput{Kind: "calendar", Name: "Home", Holds: []string{"event"}}))
+	if n := must[int](t)(a.Calendar.Move([]string{ev.ID}, home.Slug)); n != 1 {
+		t.Errorf("events moved %d", n)
+	}
+	if e := must[*Event](t)(a.Calendar.GetEvent(ev.ID)); e.Calendar != home.Slug {
+		t.Errorf("event in %q", e.Calendar)
+	}
+	if _, err := a.Calendar.Move([]string{ev.ID}, todo.Slug); err == nil {
+		t.Error("an event moved to a task list")
+	}
+	if _, err := a.Contacts.Move([]string{ev.ID}, friends.Slug); err == nil {
+		t.Error("an event moved as a contact")
+	}
+	family := must[*CollectionInfo](t)(a.Collections.Create(CollectionInput{Kind: "addressbook", Name: "Family"}))
+	ann := must[*Contact](t)(a.Contacts.Save(ContactInput{Name: "Ann Lee", Book: friends.Slug}))
+	if n := must[int](t)(a.Contacts.Move([]string{ann.ID}, family.Slug)); n != 1 {
+		t.Errorf("contacts moved %d", n)
+	}
+	if c := must[*Contact](t)(a.Contacts.Get(ann.ID)); c.Book != family.Slug {
+		t.Errorf("contact in %q", c.Book)
 	}
 }
 

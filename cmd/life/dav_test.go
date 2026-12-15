@@ -116,9 +116,10 @@ func TestCalAmbiguous(t *testing.T) {
 func TestTaskCommands(t *testing.T) {
 	c := davCLI(t)
 	project := id(c.ok("project", "new", "Kitchen", "--no-edit"))
+	pcat := "project:" + project // a category of tasks made before decision 0077
 	old := id(c.ok("task", "add", "Old thing", "--due", "2020-01-01"))
 	bank := id(c.ok("task", "add", "Call bank", "--due", "2099-12-24 17:00", "--priority", "1"))
-	tiles := id(c.ok("task", "add", "Buy tiles", "--project", "kitchen", "--category", "errands"))
+	tiles := id(c.ok("task", "add", "Buy tiles", "--category", "errands", "--category", pcat))
 
 	got := c.ok("task", "list", "--format", "plain")
 	if lines := strings.Split(strings.TrimSpace(got), "\n"); len(lines) != 3 || !strings.HasPrefix(lines[0], old) ||
@@ -128,19 +129,16 @@ func TestTaskCommands(t *testing.T) {
 	if got := c.ok("task", "list", "--overdue", "--format", "plain"); strings.Count(got, "\n") != 1 || !strings.HasPrefix(got, old) {
 		t.Errorf("overdue:\n%s", got)
 	}
-	if got := c.ok("project", "tasks", project, "--format", "plain"); !strings.HasPrefix(got, tiles) || strings.Count(got, "\n") != 1 {
-		t.Errorf("project tasks:\n%s", got)
-	}
 	var ts []taskJSON
-	json.Unmarshal([]byte(c.ok("task", "list", "--project", "kitchen", "--json")), &ts)
-	if len(ts) != 1 || ts[0].Project == nil || *ts[0].Project != project || ts[0].Due != nil {
+	json.Unmarshal([]byte(c.ok("task", "list", "--category", pcat, "--json")), &ts)
+	if len(ts) != 1 || ts[0].ID != tiles || ts[0].Due != nil {
 		t.Errorf("json: %+v", ts)
 	}
-	if show := c.ok("task", "show", tiles); !strings.Contains(show, "project: "+project) || !strings.Contains(show, "categories: [errands]") {
+	// project:<id> is an ordinary category: no project field, no link.
+	if show := c.ok("task", "show", tiles); strings.Contains(show, "\nproject:") || !strings.Contains(show, "categories: [errands, '"+pcat+"']") {
 		t.Errorf("show:\n%s", show)
 	}
-	// The task links to its project.
-	if links := c.ok("links", project, "--format", "plain"); !strings.Contains(links, "in\tproject\t"+tiles+"\tBuy tiles") {
+	if links := c.ok("links", project, "--format", "plain"); strings.Contains(links, tiles) {
 		t.Errorf("links:\n%s", links)
 	}
 
@@ -153,7 +151,8 @@ func TestTaskCommands(t *testing.T) {
 	}
 	c.fails(exitInvalid, "task", "add", "X", "--priority", "12")
 	c.fails(exitUsage, "task", "list", "--today", "--all")
-	c.fails(exitNotFound, "task", "add", "X", "--project", "no such project")
+	c.fails(exitUsage, "task", "add", "X", "--project", "kitchen")
+	c.fails(exitUsage, "project", "tasks", project)
 }
 
 func TestJournalAndContactCommands(t *testing.T) {
@@ -330,5 +329,55 @@ func TestCollectionsDefaultConfigWins(t *testing.T) {
 	}
 	if !strings.Contains(c.ok("collections", "default", "--format", "plain"), "tasks\thome\thome\tconfig.toml") {
 		t.Error("source not shown")
+	}
+}
+
+// TestMvCommands: life cal|task|journal|contact mv (decision 0078).
+func TestMvCommands(t *testing.T) {
+	c := davCLI(t)
+	dentist := id(c.ok("cal", "add", "Dentist", "--start", "2026-12-08 14:00"))
+	standup := id(c.ok("cal", "add", "Standup", "--start", "2026-12-09 09:30"))
+	bank := id(c.ok("task", "add", "Call bank"))
+	ann := id(c.ok("contact", "new", "Ann Lee", "--no-edit"))
+	c.ok("collections", "new", "work", "--kind", "calendar", "--components", "event,task")
+	c.ok("collections", "new", "shop", "--kind", "calendar", "--components", "task")
+	c.ok("collections", "new", "friends", "--kind", "addressbook")
+	raw := c.ok("cal", "show", dentist, "--raw")
+
+	// Two events at once; the IDs on stdout, a line each on stderr.
+	out, errOut, code := c.runIn("", "cal", "mv", "dentist", standup, "--to", "work")
+	if code != exitOK || out != dentist+"\n"+standup+"\n" || strings.Count(errOut, "moved event") != 2 {
+		t.Fatalf("cal mv: %d %q %q", code, out, errOut)
+	}
+	if got := c.ok("cal", "show", dentist, "--raw"); got != raw {
+		t.Errorf("raw changed:\n%s", got)
+	}
+	if got := c.ok("cal", "show", dentist); !strings.Contains(got, "calendar: work") {
+		t.Errorf("show:\n%s", got)
+	}
+	// Already there: said, and still exit 0.
+	if _, errOut, code := c.runIn("", "cal", "mv", dentist, "--to", "work"); code != exitOK || !strings.Contains(errOut, "already in work") {
+		t.Errorf("again: %d %q", code, errOut)
+	}
+	var js []davJSON
+	json.Unmarshal([]byte(c.ok("task", "mv", bank, "--to", "shop", "--json")), &js)
+	if len(js) != 1 || js[0].Collection != "shop" {
+		t.Errorf("task mv --json: %+v", js)
+	}
+	c.ok("contact", "mv", ann, "--to", "friends")
+	if got := c.ok("contact", "show", ann); !strings.Contains(got, "addressbook: friends") {
+		t.Errorf("contact show:\n%s", got)
+	}
+
+	c.fails(exitUsage, "cal", "mv", dentist)                          // no --to
+	c.fails(exitUsage, "cal", "mv", "--to", "work")                   // no ref
+	c.fails(exitNotFound, "cal", "mv", dentist, "--to", "nope")       // no such calendar
+	c.fails(exitNotFound, "cal", "mv", "nothing", "--to", "personal") // no such event
+	c.fails(exitInvalid, "cal", "mv", dentist, "--to", "shop")        // a task list only
+	c.fails(exitNotFound, "contact", "mv", ann, "--to", "work")       // a calendar
+	// One bad ref: nothing moves.
+	c.fails(exitNotFound, "cal", "mv", dentist, "nothing", "--to", "personal")
+	if got := c.ok("cal", "show", dentist); !strings.Contains(got, "calendar: work") {
+		t.Errorf("moved despite a bad ref:\n%s", got)
 	}
 }

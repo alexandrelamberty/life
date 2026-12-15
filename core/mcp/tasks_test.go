@@ -47,16 +47,17 @@ func newTask(t *testing.T, cs *sdk.ClientSession, fields map[string]any) davSumm
 
 func TestTasksCreateAndList(t *testing.T) {
 	c := openDavClient(t)
-	cs := connect(t, c, Options{Toolsets: []string{"tasks", "projects"}})
-	var kitchen itemSummary
-	decode(t, cs, "project_create", map[string]any{"title": "Kitchen"}, &kitchen)
+	cs := connect(t, c, Options{Toolsets: []string{"tasks"}})
 
 	bank := newTask(t, cs, map[string]any{"summary": "Call bank", "due": "2026-12-03", "priority": 1})
 	newTask(t, cs, map[string]any{"summary": "Pay rent", "due": "2026-11-30"})
-	tiles := newTask(t, cs, map[string]any{"summary": "Order tiles", "due": "today 17:00", "project": "Kitchen", "categories": []string{"home"}})
+	tiles := newTask(t, cs, map[string]any{"summary": "Order tiles", "due": "today 17:00", "categories": []string{"home"}})
 	newTask(t, cs, map[string]any{"summary": "Someday"})
-	if tiles.Fields["project"] != kitchen.ID || tiles.Fields["due"] != "2026-12-01 17:00 Europe/Brussels" {
+	if tiles.Fields["due"] != "2026-12-01 17:00 Europe/Brussels" {
 		t.Errorf("tiles fields %v", tiles.Fields)
+	}
+	if got := fails(t, cs, "task_create", map[string]any{"fields": map[string]any{"summary": "Tiles", "project": "Kitchen"}}); !strings.Contains(got, "project") {
+		t.Errorf("a task's project (none since decision 0077): %q", got)
 	}
 	if bank.Collection != "personal" || bank.Fields["status"] != nil && bank.Fields["status"] != "needs-action" {
 		t.Errorf("bank %+v", bank)
@@ -71,12 +72,10 @@ func TestTasksCreateAndList(t *testing.T) {
 		{"open by deadline", map[string]any{}, "Pay rent, Order tiles, Call bank, Someday", ""},
 		{"today", map[string]any{"show": "today"}, "Pay rent, Order tiles", ""},
 		{"overdue", map[string]any{"show": "overdue"}, "Pay rent", ""},
-		{"project by title", map[string]any{"project": "kitchen"}, "Order tiles", ""},
 		{"category", map[string]any{"category": "home"}, "Order tiles", ""},
 		{"list", map[string]any{"lists": []string{"other"}}, "", ""},
 		{"limit", map[string]any{"limit": 1}, "Pay rent", ""},
 		{"bad show", map[string]any{"show": "soon"}, "", "want open, today, overdue or all"},
-		{"unknown project", map[string]any{"project": "Garden"}, "", "project:"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -102,7 +101,7 @@ func TestTasksCreateAndList(t *testing.T) {
 	if rent := out.Tasks[0]; !rent.Overdue || rent.Due != "2026-11-30" {
 		t.Errorf("rent %+v", rent)
 	}
-	if tl := out.Tasks[1]; tl.Due != "2026-12-01 17:00" || tl.Overdue || tl.Project != kitchen.ID {
+	if tl := out.Tasks[1]; tl.Due != "2026-12-01 17:00" || tl.Overdue {
 		t.Errorf("tiles %+v", tl)
 	}
 	if out.Tasks[2].Priority != 1 {

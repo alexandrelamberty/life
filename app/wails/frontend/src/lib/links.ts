@@ -15,8 +15,6 @@ export function viaLabel(via: string): string {
   switch (via) {
     case 'wikilink':
       return 'in the text'
-    case 'project':
-      return 'task of the project'
   }
   return ''
 }

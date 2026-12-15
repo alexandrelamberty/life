@@ -17,29 +17,6 @@ export function columns(lists: Collection[], tasks: Task[]): Column[] {
   return out
 }
 
-/** The MIME type a dragged task carries: its ID and its list. */
-export const taskDragType = 'application/x-life-task'
-
-export interface Dragged {
-  id: string
-  list: string
-}
-
-/** dragData is what a dragged task carries. */
-export function dragData(t: Task): string {
-  return JSON.stringify({ id: t.id, list: t.list })
-}
-
-/** dropped reads a dragged task, or null for anything else. */
-export function dropped(data: string): Dragged | null {
-  try {
-    const v = JSON.parse(data)
-    return typeof v?.id === 'string' && typeof v?.list === 'string' && v.id ? { id: v.id, list: v.list } : null
-  } catch {
-    return null
-  }
-}
-
 /** A task list in Settings → Tasks: shown as a column or not. */
 export interface ColumnChoice {
   list: Collection

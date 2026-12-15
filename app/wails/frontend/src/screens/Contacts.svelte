@@ -1,7 +1,11 @@
 <script lang="ts">
   // Contacts: the list and one contact; on the phone, one at a time, and
   // phone numbers and e-mail addresses open the dialer or the mail app.
+  // Address book chips filter the list, Ctrl/Shift+click selects contacts,
+  // and the selection moves by Move to… or a drop on a chip (decision 0079).
   import ChevronLeft from '@lucide/svelte/icons/chevron-left'
+  import CollectionChips from '../components/CollectionChips.svelte'
+  import SelectionBar from '../components/SelectionBar.svelte'
   import Links from '../components/Links.svelte'
   import Markdown from '../components/Markdown.svelte'
   import PanelToggles from '../components/PanelToggles.svelte'
@@ -9,6 +13,7 @@
   import { showList } from '../lib/columns'
   import { ContactService, UI, message, type Collection, type Contact, type ContactSummary } from '../lib/api'
   import { debounce } from '../lib/debounce'
+  import { dragged, kept, moveData, moveMessage, moveType, mods, none, select, selecting, type Selection } from '../lib/move'
   import { href } from '../lib/route'
   import { app, attempt, confirmDialog, go, openDraft, withCollection } from '../lib/state.svelte'
 
@@ -25,6 +30,44 @@
   let listShown = $derived(showList(app.hiddenPanels.list, !!id, app.mobile))
   let listWidth = $derived(app.columnWidths['contacts.list'])
   let shown = '' // the contact id the detail pane last loaded
+  /** The address book shown alone ('' = all), and the selected contacts. */
+  let book = $state('')
+  let sel: Selection = $state(none)
+  let rows = $derived(book ? list.filter((c) => c.book === book) : list)
+  let order = $derived(rows.map((c) => c.id))
+
+  // A contact no longer listed (a search, a filter, a sync) leaves the selection.
+  $effect(() => {
+    const k = kept(sel, order)
+    if (k !== sel) sel = k
+  })
+
+  function rowClick(e: MouseEvent, id: string) {
+    const m = mods(e)
+    if (!selecting(m) || app.mobile) {
+      sel = none
+      return
+    }
+    e.preventDefault()
+    sel = select(sel, id, order, m)
+  }
+
+  function dragStart(e: DragEvent, id: string) {
+    e.dataTransfer?.setData(moveType('contact'), moveData('contact', dragged(sel, id)))
+    if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move'
+  }
+
+  async function moveTo(ids: string[], to: Collection) {
+    const n = await attempt(ContactService.Move(ids, to.slug))
+    if (n === undefined) return
+    app.notify(moveMessage(n, ids.length, to.name || to.slug))
+    sel = none
+    if (contact && ids.includes(contact.id)) contact = { ...contact, book: to.slug }
+  }
+
+  function onKey(e: KeyboardEvent) {
+    if (e.key === 'Escape' && sel.ids.length && !e.defaultPrevented) sel = none
+  }
 
   function empty() {
     return { book: '', name: '', given: '', family: '', org: '', title: '', emails: [''], phones: [''], birthday: '', note: '' }
@@ -114,6 +157,8 @@
   }
 </script>
 
+<svelte:window onkeydown={onKey} />
+
 <div class="split" class:open={!!id} class:nolist={!listShown} style:--list-w={listWidth ? `${listWidth}px` : null}>
   {#if listShown}
   <nav>
@@ -122,10 +167,20 @@
       <input bind:value={query} placeholder="Search name, e-mail, phone" aria-label="Search contacts" />
       <button class="primary" onclick={() => go(href('contacts', 'new'))}>New</button>
     </div>
+    {#if books.length > 1}
+      <div class="filters">
+        <CollectionChips collections={books} active={book} kind="contact" label="Address books" onpick={(s) => (book = s)} onmove={moveTo} />
+      </div>
+    {/if}
     <ul class="list">
-      {#each list as c (c.id)}
-        <li class:selected={c.id === id}>
-          <a href={href('contacts', c.id)}>
+      {#each rows as c (c.id)}
+        <li class:selected={c.id === id} class:picked={sel.ids.includes(c.id)}>
+          <a
+            href={href('contacts', c.id)}
+            onclick={(e) => rowClick(e, c.id)}
+            draggable={!app.mobile}
+            ondragstart={(e) => dragStart(e, c.id)}
+          >
             <strong>{c.name}</strong>
             <div class="muted small">{[c.org, c.email, c.phone].filter(Boolean).join(' · ')}</div>
           </a>
@@ -134,6 +189,12 @@
         <li class="empty">No contacts.</li>
       {/each}
     </ul>
+    {#if sel.ids.length}
+      <!-- At the bottom, so the rows do not move while Shift+clicking. -->
+      <div class="selbar">
+        <SelectionBar count={sel.ids.length} collections={books} onmove={(to) => moveTo(sel.ids, to)} onclear={() => (sel = none)} />
+      </div>
+    {/if}
   </nav>
   {/if}
   <section class="screen">
@@ -196,7 +257,23 @@
         {/each}
         {#each contact.addresses ?? [] as a, i (i)}<dt>Address{a.type ? ` (${a.type})` : ''}</dt><dd>{address(a)}</dd>{/each}
         {#if contact.birthday.date}<dt>Birthday</dt><dd>{contact.birthday.date}</dd>{/if}
-        <dt>Address book</dt><dd>{contact.book}</dd>
+        <dt>Address book</dt>
+        <dd>
+          {#if books.length > 1}
+            <select
+              value={contact.book}
+              aria-label="Address book: choose another to move the contact"
+              onchange={(e) => {
+                const to = books.find((b) => b.slug === e.currentTarget.value)
+                if (to && contact) moveTo([contact.id], to)
+              }}
+            >
+              {#each books as b (b.slug)}<option value={b.slug}>{b.name || b.slug}</option>{/each}
+            </select>
+          {:else}
+            {books.find((b) => b.slug === contact?.book)?.name ?? contact.book}
+          {/if}
+        </dd>
       </dl>
       {#if contact.note_html.trim()}<Markdown html={contact.note_html} />{/if}
       <hr />
@@ -240,6 +317,17 @@
   .top input {
     flex: 1;
     min-width: 0;
+  }
+  .filters {
+    padding: 0 1rem 0.75rem;
+  }
+  .selbar {
+    margin-top: auto;
+    padding: 0.75rem 1rem;
+    border-top: 1px solid var(--border);
+  }
+  li.picked > a {
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
   }
   ul {
     overflow-y: auto;

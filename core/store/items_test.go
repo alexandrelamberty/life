@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"reflect"
 	"strings"
@@ -243,7 +244,7 @@ func TestItemsFilter(t *testing.T) {
 	idea := mk(model.TypeIdea, "Idea", 4)
 	idea.Meta = &model.IdeaMeta{Status: model.IdeaGrowing}
 	art := mk(model.TypeArticle, "Read me", 5)
-	art.Meta = &model.ArticleMeta{ReadStatus: model.ReadReading}
+	art.Meta = &model.ArticleMeta{ReadStatus: model.ReadReading, Category: "Software / Rust"}
 	memo := mk(model.TypeMemo, "", 6)
 	memo.Body = "Buy MILK"
 	memo.CollectionID = other.ID
@@ -281,7 +282,8 @@ func TestItemsFilter(t *testing.T) {
 		{"pinned first", ItemFilter{PinnedFirst: true}, []*model.Item{idea, goNote, devNote, art, memo}},
 		{"pinned first, then by title", ItemFilter{PinnedFirst: true, Sort: "title", Limit: 3}, []*model.Item{idea, memo, goNote}},
 		{"pinned only, before the limit", ItemFilter{Pinned: true, Limit: 1}, []*model.Item{idea}},
-		{"category and its levels, case ignored", ItemFilter{Category: "SOFTWARE"}, []*model.Item{goNote, devNote}},
+		{"category and its levels, case ignored", ItemFilter{Type: model.TypeNote, Category: "SOFTWARE"}, []*model.Item{goNote, devNote}},
+		{"a category over every type (decision 0080)", ItemFilter{Category: "software"}, []*model.Item{goNote, devNote, art}},
 		{"lower level", ItemFilter{Category: "software/go"}, []*model.Item{goNote}},
 		{"a prefix is not a level", ItemFilter{Category: "soft"}, nil},
 	}
@@ -293,6 +295,15 @@ func TestItemsFilter(t *testing.T) {
 		if !reflect.DeepEqual(ids(got), ids(c.want)) {
 			t.Errorf("%s: got %v, want %v", c.name, ids(got), ids(c.want))
 		}
+	}
+	proj := mk(model.TypeProject, "Garden", 7)
+	proj.Meta = &model.ProjectMeta{Status: model.ProjectActive, Category: "Home"}
+	put(t, db, proj)
+	if got, err := db.Items(ctx, ItemFilter{Type: model.TypeProject, Category: "home"}); err != nil || len(got) != 1 || got[0].ID != proj.ID {
+		t.Errorf("a project's category: %v %v", ids(got), err)
+	}
+	if got, err := db.Categories(ctx, model.TypeProject); err != nil || !reflect.DeepEqual(got, []CategoryCount{{"Home", 1}}) {
+		t.Errorf("project categories: %v %v", got, err)
 	}
 	if _, err := db.Items(ctx, ItemFilter{Sort: "size"}); err == nil {
 		t.Error("bad sort accepted")
@@ -308,8 +319,17 @@ func TestItemsFilter(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []CategoryCount{{"Linux", 1}, {"software", 1}, {"Software / Go", 1}}; !reflect.DeepEqual(cats, want) {
+	if want := []CategoryCount{{"Home", 1}, {"Linux", 1}, {"software", 1}, {"Software / Go", 1}, {"Software / Rust", 1}}; !reflect.DeepEqual(cats, want) {
 		t.Errorf("categories = %v, want %v", cats, want)
+	}
+	for typ, want := range map[model.ItemType][]CategoryCount{
+		model.TypeNote:    {{"Linux", 1}, {"software", 1}, {"Software / Go", 1}},
+		model.TypeArticle: {{"Software / Rust", 1}},
+		model.TypeIdea:    {},
+	} {
+		if got, err := db.Categories(ctx, typ); err != nil || !reflect.DeepEqual(got, want) {
+			t.Errorf("%s categories = %v %v, want %v", typ, got, err, want)
+		}
 	}
 	byExtra, err := db.ItemsByExtra(ctx, "imported_from")
 	if err != nil {
@@ -406,6 +426,48 @@ func TestMigration0002OnM0Database(t *testing.T) {
 	}
 	if n := count(t, db, `SELECT count(*) FROM sqlite_schema WHERE name IN ('links_dst', 'items_collection')`); n != 2 {
 		t.Errorf("indexes = %d", n)
+	}
+}
+
+// TestMigration0006DropsProjectLinks opens a database of version 5 that has
+// a task's project link and an explicit link: 0006 removes only the first
+// (decision 0077), in both roles.
+func TestMigration0006DropsProjectLinks(t *testing.T) {
+	for _, role := range []Role{RoleClient, RoleServer} {
+		path := tempPath(t)
+		fsys := migrations.Client()
+		if role == RoleServer {
+			fsys = migrations.Server()
+		}
+		v5 := fstest.MapFS{}
+		for i := 1; i <= 5; i++ {
+			names, err := fs.Glob(fsys, fmt.Sprintf("%04d_*.sql", i))
+			if err != nil || len(names) != 1 {
+				t.Fatalf("migration %d: %v %v", i, names, err)
+			}
+			b, err := fs.ReadFile(fsys, names[0])
+			if err != nil {
+				t.Fatal(err)
+			}
+			v5[names[0]] = &fstest.MapFile{Data: b}
+		}
+		db, err := open(ctx, path, role, v5)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, kind := range []string{"project", LinkExplicit} {
+			if _, err := db.ExecContext(ctx, `INSERT INTO links(src_id, dst_ref, kind) VALUES ('t', 'p', ?)`, kind); err != nil {
+				t.Fatal(err)
+			}
+		}
+		db.Close()
+		db = mustOpen(t, path, role)
+		if n := count(t, db, `SELECT count(*) FROM links WHERE kind = 'project'`); n != 0 {
+			t.Errorf("%v: project links = %d", role, n)
+		}
+		if n := count(t, db, `SELECT count(*) FROM links WHERE kind = ?`, LinkExplicit); n != 1 {
+			t.Errorf("%v: explicit links = %d", role, n)
+		}
 	}
 }
 

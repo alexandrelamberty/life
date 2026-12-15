@@ -33,13 +33,17 @@ var (
 )
 
 // MetaFields returns the fields of m in schema order. m must be a pointer to
-// one of the meta structs; the returned fields write through to it.
+// one of the meta structs; the returned fields write through to it. A struct
+// field tagged meta:"-" is kept in the JSON only, for old data (decision 0077).
 func MetaFields(m Meta) []MetaField {
 	rv := reflect.ValueOf(m).Elem()
 	rt := rv.Type()
 	out := make([]MetaField, 0, rt.NumField())
 	for i := 0; i < rt.NumField(); i++ {
 		f := rt.Field(i)
+		if f.Tag.Get("meta") == "-" {
+			continue
+		}
 		name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
 		kind := FieldString
 		switch {

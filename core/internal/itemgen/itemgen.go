@@ -110,9 +110,6 @@ func Meta(t model.ItemType) *rapid.Generator[model.Meta] {
 				Status: rapid.SampledFrom([]model.ProjectStatus{model.ProjectPlanned, model.ProjectActive, model.ProjectPaused, model.ProjectDone, model.ProjectCancelled}).Draw(rt, "status"),
 				Start:  date().Draw(rt, "start"), Due: date().Draw(rt, "due"), Area: optText().Draw(rt, "area"),
 			}
-			if rapid.Bool().Draw(rt, "tasks") {
-				m.TaskList = segment.Draw(rt, "task_list")
-			}
 			return m
 		default:
 			return &model.ArticleMeta{

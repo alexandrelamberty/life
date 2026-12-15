@@ -104,9 +104,8 @@ func TestEvents(t *testing.T) {
 func TestTasks(t *testing.T) {
 	a, _ := newApp(t, newEnv(t), nil) // clock: 2026-12-07 09:00 Brussels
 	s := a.Tasks
-	proj := must[*Item](t)(a.Items.Create(NewItem{Type: "project", Title: "Garden"}))
-	late := must[*TaskDetail](t)(s.Save(TaskInput{Summary: "Prune roses", Due: When{Date: "2026-12-06"}, Priority: 1, Project: proj.ID}))
-	if late.Project != proj.ID || late.ProjectTitle != "Garden" || !late.Overdue || late.Priority != 1 {
+	late := must[*TaskDetail](t)(s.Save(TaskInput{Summary: "Prune roses", Due: When{Date: "2026-12-06"}, Priority: 1}))
+	if !late.Overdue || late.Priority != 1 {
 		t.Errorf("late %+v", late)
 	}
 	soon := must[*TaskDetail](t)(s.Save(TaskInput{Summary: "Buy seeds", Due: When{Date: "2026-12-07", Time: "17:00"}}))
@@ -114,9 +113,6 @@ func TestTasks(t *testing.T) {
 		t.Errorf("soon %+v", soon)
 	}
 	must[*TaskDetail](t)(s.Save(TaskInput{Summary: "Someday"}))
-	if _, err := s.Save(TaskInput{Summary: "x", Project: soon.ID}); err == nil {
-		t.Error("non-project accepted as project")
-	}
 
 	open := must[[]Task](t)(s.List(TaskFilter{}))
 	if len(open) != 3 || open[0].Summary != "Prune roses" || open[2].Summary != "Someday" {
@@ -124,9 +120,6 @@ func TestTasks(t *testing.T) {
 	}
 	if got := must[[]Task](t)(s.List(TaskFilter{Show: "today"})); len(got) != 2 {
 		t.Errorf("today %+v", got)
-	}
-	if got := must[[]Task](t)(s.List(TaskFilter{Project: proj.ID})); len(got) != 1 {
-		t.Errorf("by project %+v", got)
 	}
 	if rec, err := s.Complete(late.ID); err != nil || rec {
 		t.Fatalf("complete %v %v", rec, err)

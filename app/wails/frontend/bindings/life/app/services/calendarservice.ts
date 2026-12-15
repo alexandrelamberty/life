@@ -56,6 +56,14 @@ export function GetEvent(id: string): $CancellablePromise<$models.Event | null> 
 }
 
 /**
+ * Move moves events (whole series) to another calendar that takes events,
+ * all or none, and says how many moved (decision 0079).
+ */
+export function Move(ids: string[] | null, calendar: string): $CancellablePromise<number> {
+    return $Call.ByID(1434857678, ids, calendar);
+}
+
+/**
  * SaveEvent creates or changes an event; only changed properties are
  * written. Times without a zone get the local zone.
  */

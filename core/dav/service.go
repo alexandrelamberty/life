@@ -222,6 +222,70 @@ func (s *Service) SaveRaw(ctx context.Context, o *model.DavObject, raw, slug str
 	return s.save(ctx, o)
 }
 
+// Move moves objects to the collection named by slug, of their kind, in one
+// transaction (decision 0078): each keeps its raw text byte for byte and
+// gets its log row; one already there is left as it is. It returns the
+// objects it moved. Objects of different kinds, or a collection that does
+// not take them, are an error and nothing moves.
+func (s *Service) Move(ctx context.Context, objs []*model.DavObject, slug string) ([]*model.DavObject, error) {
+	if strings.TrimSpace(slug) == "" {
+		return nil, &model.ValidationError{Field: "to", Msg: "no collection to move to"}
+	}
+	if len(objs) == 0 {
+		return nil, nil
+	}
+	kind := davdoc.KindOf(objs[0].Component)
+	for _, o := range objs[1:] {
+		if k := davdoc.KindOf(o.Component); k != kind {
+			return nil, &model.ValidationError{Field: "ref", Msg: fmt.Sprintf("objects of different kinds (%s and %s) do not move together", kind, k)}
+		}
+	}
+	c, err := s.Collection(ctx, kind, slug)
+	if err != nil {
+		return nil, err
+	}
+	var moved []*model.DavObject
+	seen := map[string]bool{}
+	err = s.DB.Update(ctx, func(tx *store.Tx) error {
+		moved = moved[:0]
+		for _, o := range objs {
+			if o.CollectionID == c.ID || seen[o.ID] {
+				continue
+			}
+			seen[o.ID] = true
+			m := *o
+			m.CollectionID = c.ID
+			if err := s.SaveTx(tx, &m); err != nil {
+				if errors.Is(err, store.ErrUIDConflict) {
+					return fmt.Errorf("%s %q: %s already holds one with its UID or file name: %w",
+						kind, davTitleOf(o), c.Slug, err)
+				}
+				return err
+			}
+			moved = append(moved, &m)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	for _, m := range moved {
+		for _, o := range objs {
+			if o.ID == m.ID {
+				*o = *m
+			}
+		}
+	}
+	return moved, nil
+}
+
+func davTitleOf(o *model.DavObject) string {
+	if o.Summary != nil && *o.Summary != "" {
+		return *o.Summary
+	}
+	return o.ID
+}
+
 // SetCollection moves o (not yet saved) to the collection named by slug, of
 // its kind; "" or its current one leaves it where it is.
 func (s *Service) SetCollection(ctx context.Context, o *model.DavObject, slug string) error {

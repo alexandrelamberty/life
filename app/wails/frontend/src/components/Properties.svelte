@@ -7,6 +7,7 @@
   import { ItemService, UI, message, type Item, type Collection } from '../lib/api'
   import { choices, listLabels, setExpr, shortURL, splitFields, tagList } from '../lib/fields'
   import IconButton from './IconButton.svelte'
+  import { categorized } from '../lib/categories'
   import { itemTypes } from '../lib/route'
   import { app, attempt } from '../lib/state.svelte'
   import SuggestInput from './SuggestInput.svelte'
@@ -28,9 +29,9 @@
   $effect(() => {
     void app.version
     if (placement === 'top') ItemService.Notebooks().then((n) => (notebooks = n ?? []))
-    // Suggestions for a note's category: the ones other notes use.
-    if (placement === 'side' && item.type === 'note')
-      ItemService.Categories().then((c) => (categories = (c ?? []).map((x) => x.name)))
+    // Suggestions for a category: the ones other items of the type use.
+    if (placement === 'side' && categorized(item.type))
+      ItemService.Categories(item.type).then((c) => (categories = (c ?? []).map((x) => x.name)))
   })
 
   async function set(...exprs: string[]) {

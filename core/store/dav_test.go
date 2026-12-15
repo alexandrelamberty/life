@@ -167,8 +167,7 @@ func TestDavIndexAndLinks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	task, err := putDav(t, db, cal, "t.ics", davCal("BEGIN:VTODO", "UID:t", "CATEGORIES:project:"+project+",x", "END:VTODO"))
-	if err != nil {
+	if _, err := putDav(t, db, cal, "t.ics", davCal("BEGIN:VTODO", "UID:t", "CATEGORIES:project:"+project+",x", "END:VTODO")); err != nil {
 		t.Fatal(err)
 	}
 	// Backlinks lists item sources only (the CLI's view, until M4); the
@@ -180,8 +179,8 @@ func TestDavIndexAndLinks(t *testing.T) {
 	if src, kind := link(target); src != j.ID || kind != LinkWiki {
 		t.Errorf("journal wikilink: %s %s", src, kind)
 	}
-	if src, kind := link(project); src != task.ID || kind != LinkProject {
-		t.Errorf("project link: %s %s", src, kind)
+	if src, kind := link(project); src != "" {
+		t.Errorf("a project:<id> category is no link since decision 0077: %s %s", src, kind)
 	}
 	var kind string
 	if err := db.QueryRowContext(ctx, `SELECT kind FROM search_fts WHERE search_fts MATCH 'ann'`).Scan(&kind); err != nil || kind != "journal" {

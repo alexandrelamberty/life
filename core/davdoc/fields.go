@@ -202,7 +202,6 @@ type Fields struct {
 	Percent    *int    // 0–100
 	Categories []string
 	Parent     *string // tasks: RELATED-TO (RELTYPE=PARENT) UID
-	Project    *string // tasks: the project:<id> category
 
 	Given, Family, Org, Title *string // contacts
 	Emails, Phones            []string
@@ -368,7 +367,6 @@ func Extract(raw string) (Kind, Fields, Notes, error) {
 				break
 			}
 		}
-		f.Categories, f.Project = splitProject(f.Categories)
 	case Journal:
 		f.Date = start
 	}
@@ -427,20 +425,6 @@ func eventEnd(n *ical.Node, start *When) (*When, error) {
 		end = &e
 	}
 	return end, nil
-}
-
-// splitProject takes the project:<id> category out of a task's categories.
-func splitProject(cats []string) ([]string, *string) {
-	var out []string
-	var project *string
-	for _, c := range cats {
-		if id, ok := strings.CutPrefix(c, "project:"); ok && project == nil {
-			project = &id
-			continue
-		}
-		out = append(out, c)
-	}
-	return out, project
 }
 
 // splitStructured splits a structured value (N, ADR, ORG) at unescaped

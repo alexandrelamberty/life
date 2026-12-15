@@ -149,6 +149,32 @@ func (a *App) deleteDav(kind davdoc.Kind, id string) error {
 	return nil
 }
 
+// moveDav moves the objects of kind with these IDs to the collection slug,
+// all or none (dav.Service.Move, decision 0079). It returns how many moved:
+// those already there are left as they are.
+func (a *App) moveDav(kind davdoc.Kind, ids []string, slug string) (int, error) {
+	ctx := context.Background()
+	if slug == "" {
+		return 0, &model.ValidationError{Field: "to", Msg: "no collection to move to"}
+	}
+	objs := make([]*model.DavObject, 0, len(ids))
+	for _, id := range ids {
+		o, _, err := a.getDav(ctx, kind, id)
+		if err != nil {
+			return 0, err
+		}
+		objs = append(objs, o)
+	}
+	moved, err := a.c.Dav.Move(ctx, objs, slug)
+	if err != nil {
+		return 0, err
+	}
+	if len(moved) > 0 {
+		a.changed()
+	}
+	return len(moved), nil
+}
+
 // editDav opens an object of kind in the app's editor as Life Markdown.
 func (a *App) editDav(kind davdoc.Kind, id string) (*editflow.Draft, error) {
 	ctx := context.Background()
@@ -282,6 +308,12 @@ func (s *CalendarService) SaveEvent(in EventInput) (*Event, error) {
 	return s.GetEvent(o.ID)
 }
 
+// Move moves events (whole series) to another calendar that takes events,
+// all or none, and says how many moved (decision 0079).
+func (s *CalendarService) Move(ids []string, calendar string) (int, error) {
+	return s.a.moveDav(davdoc.Event, ids, calendar)
+}
+
 // DeleteEvent deletes an event with all its occurrences.
 func (s *CalendarService) DeleteEvent(id string) error { return s.a.deleteDav(davdoc.Event, id) }
 
@@ -295,23 +327,20 @@ type TaskService struct{ a *App }
 
 // Task is a row of a task list.
 type Task struct {
-	ID           string `json:"id"`
-	List         string `json:"list"`
-	Summary      string `json:"summary"`
-	Status       string `json:"status"` // NEEDS-ACTION, IN-PROCESS, COMPLETED, CANCELLED
-	Done         bool   `json:"done"`
-	Priority     int    `json:"priority"` // 1 (highest) … 9; 0 = none
-	Due          When   `json:"due"`
-	Overdue      bool   `json:"overdue"`
-	Completed    string `json:"completed,omitempty"`
-	Project      string `json:"project,omitempty"` // item ID of the project:<id> category
-	ProjectTitle string `json:"project_title,omitempty"`
+	ID        string `json:"id"`
+	List      string `json:"list"`
+	Summary   string `json:"summary"`
+	Status    string `json:"status"` // NEEDS-ACTION, IN-PROCESS, COMPLETED, CANCELLED
+	Done      bool   `json:"done"`
+	Priority  int    `json:"priority"` // 1 (highest) … 9; 0 = none
+	Due       When   `json:"due"`
+	Overdue   bool   `json:"overdue"`
+	Completed string `json:"completed,omitempty"`
 }
 
 // TaskFilter selects tasks.
 type TaskFilter struct {
 	Show     string   `json:"show"` // open (default), today, overdue, all
-	Project  string   `json:"project"`
 	Lists    []string `json:"lists"`
 	Category string   `json:"category"`
 }
@@ -336,22 +365,21 @@ func (s *TaskService) List(f TaskFilter) ([]Task, error) {
 			return []Task{}, nil // every task list is a shopping list
 		}
 	}
-	ts, err := s.a.c.Dav.Tasks(ctx, dav.TaskFilter{Show: f.Show, Project: f.Project, Lists: lists, Category: f.Category})
+	ts, err := s.a.c.Dav.Tasks(ctx, dav.TaskFilter{Show: f.Show, Lists: lists, Category: f.Category})
 	if err != nil {
 		return nil, err
 	}
 	now := s.a.opts.Now()
 	today := s.a.today()
 	out := []Task{}
-	titles := map[string]string{}
 	for _, t := range ts {
-		out = append(out, s.task(ctx, t, now, today, titles))
+		out = append(out, s.task(t, now, today))
 	}
 	return out, nil
 }
 
-func (s *TaskService) task(ctx context.Context, t dav.Task, now, today time.Time, titles map[string]string) Task {
-	out := Task{ID: t.ID, List: t.List, Summary: t.Summary, Status: t.Status, Done: t.Done(), Project: t.Project}
+func (s *TaskService) task(t dav.Task, now, today time.Time) Task {
+	out := Task{ID: t.ID, List: t.List, Summary: t.Summary, Status: t.Status, Done: t.Done()}
 	if t.Priority != nil {
 		out.Priority = *t.Priority
 	}
@@ -365,16 +393,6 @@ func (s *TaskService) task(ctx context.Context, t dav.Task, now, today time.Time
 			out.Due.Time = d.Format("15:04")
 		}
 		out.Overdue = !out.Done && ((t.DueDate && t.Due.Before(today)) || (!t.DueDate && t.Due.Before(now)))
-	}
-	if t.Project != "" {
-		title, ok := titles[t.Project]
-		if !ok {
-			if it, err := s.a.c.DB.Item(ctx, t.Project); err == nil {
-				title = it.DisplayTitle()
-			}
-			titles[t.Project] = title
-		}
-		out.ProjectTitle = title
 	}
 	return out
 }
@@ -407,7 +425,7 @@ func (s *TaskService) Get(id string) (*TaskDetail, error) {
 	}
 	for _, t := range ts {
 		if t.ID == id {
-			d.Task = s.task(ctx, t, s.a.opts.Now(), s.a.today(), map[string]string{})
+			d.Task = s.task(t, s.a.opts.Now(), s.a.today())
 		}
 	}
 	// The due time as written, with its zone.
@@ -423,25 +441,18 @@ type TaskInput struct {
 	Summary  string `json:"summary"`
 	Due      When   `json:"due"`
 	Priority int    `json:"priority"`
-	Project  string `json:"project"` // project item ID; "" = none
 	Body     string `json:"body"`
 }
 
 // Save creates or changes a task.
 func (s *TaskService) Save(in TaskInput) (*TaskDetail, error) {
 	ctx := context.Background()
-	if in.Project != "" {
-		it, err := s.a.c.DB.Item(ctx, in.Project)
-		if err != nil || it.Type != model.TypeProject {
-			return nil, &model.ValidationError{Field: "project", Msg: fmt.Sprintf("%q is not a project", in.Project)}
-		}
-	}
 	o, err := s.a.saveDav(ctx, davdoc.Task, in.ID, in.List, func(f *davdoc.Fields) error {
 		var err error
 		if f.Due, err = davWhen("due", in.Due, s.a.c.Dav.ZoneName()); err != nil {
 			return err
 		}
-		f.Summary, f.Project, f.Body = strPtr(in.Summary), strPtr(in.Project), in.Body
+		f.Summary, f.Body = strPtr(in.Summary), in.Body
 		f.Priority = nil
 		if in.Priority > 0 {
 			p := in.Priority
@@ -480,24 +491,14 @@ func (s *TaskService) Reopen(id string) error {
 	return err
 }
 
-// Move moves a task to the task list slug, as it is (the board's drag and
-// drop, decision 0043); to its own list it does nothing.
-func (s *TaskService) Move(id, slug string) (*TaskDetail, error) {
-	ctx := context.Background()
+// Move moves tasks to the task list slug, as they are: the board's drag
+// and drop (decision 0043) and its selection (decision 0079); all or none.
+// It says how many moved: a task already in the list is left as it is.
+func (s *TaskService) Move(ids []string, slug string) (int, error) {
 	if slug == "" {
-		return nil, &model.ValidationError{Field: "list", Msg: "no list to move the task to"}
+		return 0, &model.ValidationError{Field: "list", Msg: "no list to move the tasks to"}
 	}
-	o, _, err := s.a.getDav(ctx, davdoc.Task, id)
-	if err != nil {
-		return nil, err
-	}
-	if s.a.slugOf(ctx, o) != slug {
-		if err := s.a.c.Dav.SaveRaw(ctx, o, o.Raw, slug); err != nil {
-			return nil, err
-		}
-		s.a.changed()
-	}
-	return s.Get(id)
+	return s.a.moveDav(davdoc.Task, ids, slug)
 }
 
 // notShopping lists the slugs of the task lists that are not shopping
@@ -869,6 +870,12 @@ func clean(vs []string) []string {
 		}
 	}
 	return out
+}
+
+// Move moves contacts to another address book, all or none, and says how
+// many moved (decision 0079).
+func (s *ContactService) Move(ids []string, book string) (int, error) {
+	return s.a.moveDav(davdoc.Contact, ids, book)
 }
 
 // Delete deletes a contact.

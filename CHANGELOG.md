@@ -5,6 +5,66 @@ version covers the whole suite: `lifed`, `life`, the desktop app and the
 Android app. The section of a version is the text of its GitHub release
 (decision 0069); its pre-releases (`-rc.1`, …) use the same section.
 
+## v0.6.0 — Tasks, projects and collections
+
+The data model, before the features built on it: tasks are plain CalDAV
+again, events, tasks and contacts move between collections, and notes,
+projects and articles share a category tree you can reorganise from the CLI
+and the app.
+
+### Tasks and projects
+
+- Tasks belong to no project any more: they are plain CalDAV tasks, as
+  other CalDAV apps see them. The task form has no Project field, the Tasks
+  page no project filter, and `life project tasks`, `life task add
+  --project` and `life task list --project` are gone (decision 0077).
+- A `project:<id>` category on older tasks stays as an ordinary category:
+  `life task list --category project:<id>` finds them.
+- A project's task list (`task_list`) is no longer shown or set.
+
+### Categories
+
+- Projects and articles have a category, like notes (`Home / Garden`):
+  `life project list --category`, `life project categories`,
+  `life article categories`, the category filter of the app's Projects and
+  Articles lists, and MCP `project_categories` and `article_categories`
+  (decision 0080).
+- `life note|project|article categories tree` shows the categories as a
+  tree; `mv` renames or moves a category with its lower levels, `rm` removes
+  one and moves its items up (or `--to` another, or `--none`), and `add`
+  makes an empty category on this device (decision 0081).
+- The app's Notes, Projects and Articles have a Tree view next to the list:
+  categories with their items, opened and closed like folders. Drag items
+  onto a category, or a category onto another; right-click a category to
+  make one inside it, rename, move or remove it. On the phone the tree is
+  for browsing (decision 0082).
+- Ctrl+click and Shift+click select several notes, projects or articles;
+  *Actions…* (or a right click) moves them to a category or notebook, adds
+  or removes a tag, pins, archives or deletes them, all at once.
+
+### Moving
+
+- `life cal mv`, `life task mv`, `life journal mv` and `life contact mv`
+  move one or several objects to another calendar or address book with
+  `--to <slug>`, their text unchanged; all of them or none (decision 0078).
+- In the app, Ctrl+click and Shift+click select several tasks, events or
+  contacts; *Move to…* moves them, or drag them onto a board column or a
+  calendar or address book chip. The Calendar and Contacts show their
+  calendars and address books as chips that also filter, and a contact's
+  page can change its address book (decision 0079).
+
+### Fixed
+
+- Windows: a backup copied to a WebDAV share could race inside Go's
+  networking code; the file is now sent without `sendfile`.
+
+### Upgrading
+
+- Update `lifed` first, then the devices: this version migrates the
+  database (0006), and an older build refuses a migrated one.
+- A project's or article's category cannot be read before v0.6.0: set one
+  only once the server and every device run this version.
+
 ## v0.5.0 — Devices and backup (2026-12-15)
 
 No data is lost, and a device is easy to add. This release also holds

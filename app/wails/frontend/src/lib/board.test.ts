@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Collection, Task } from './api'
-import { choices, chosenIDs, columns, dragData, dropped, moved } from './board'
+import { choices, chosenIDs, columns, moved } from './board'
 
 const list = (id: string, name = id.toUpperCase()): Collection => ({ id, slug: id, name })
 const task = (id: string, l: string): Task =>
@@ -16,15 +16,6 @@ describe('columns', () => {
   })
   it('keeps empty columns', () => {
     expect(columns([list('work')], [])).toEqual([{ list: list('work'), tasks: [] }])
-  })
-})
-
-describe('drag data', () => {
-  it('round-trips', () => {
-    expect(dropped(dragData(task('a', 'home')))).toEqual({ id: 'a', list: 'home' })
-  })
-  it.each([[''], ['text'], ['{}'], ['{"id":"","list":"x"}'], ['{"id":1,"list":"x"}'], ['null']])('ignores %s', (d) => {
-    expect(dropped(d)).toBeNull()
   })
 })
 

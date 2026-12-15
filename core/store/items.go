@@ -78,7 +78,7 @@ type ItemFilter struct {
 	Type         model.ItemType
 	Tags         []string // every tag must match; a tag also matches its children (dev matches dev/go)
 	Status       string   // idea/project status, article read_status
-	Category     string   // a note category; also matches its lower levels, case ignored (decision 0041)
+	Category     string   // a category; also matches its lower levels, case ignored (decisions 0041, 0080)
 	CollectionID string
 	Archived     Archived
 	IDPrefix     string // upper-cased before matching
@@ -118,6 +118,9 @@ func ValidItemSort(s string) error {
 func (db *DB) Items(ctx context.Context, f ItemFilter) ([]*model.Item, error) {
 	return listItems(ctx, db, f)
 }
+
+// Items lists live items inside the transaction.
+func (t *Tx) Items(f ItemFilter) ([]*model.Item, error) { return listItems(t.ctx, t.q(), f) }
 
 func listItems(ctx context.Context, q querier, f ItemFilter) ([]*model.Item, error) {
 	where := []string{"deleted = 0"}
@@ -340,17 +343,26 @@ func (db *DB) Tags(ctx context.Context) ([]TagCount, error) {
 	return out, rows.Err()
 }
 
-// CategoryCount is a note category and the number of live notes in it.
+// CategoryCount is a category and the number of live items in it.
 type CategoryCount struct {
 	Category string `json:"category"`
 	Count    int    `json:"count"`
 }
 
-// Categories returns the categories of live notes (archived included) with
-// their counts, sorted case-insensitively (decision 0041).
-func (db *DB) Categories(ctx context.Context) ([]CategoryCount, error) {
+// Categories returns the categories of live items of the types given
+// (archived included) with their counts, sorted case-insensitively; no type
+// means every type that has categories (decisions 0041, 0080).
+func (db *DB) Categories(ctx context.Context, types ...model.ItemType) ([]CategoryCount, error) {
+	if len(types) == 0 {
+		types = model.CategorizedTypes
+	}
+	ph := strings.TrimSuffix(strings.Repeat("?, ", len(types)), ", ")
+	args := make([]any, 0, len(types))
+	for _, t := range types {
+		args = append(args, string(t))
+	}
 	rows, err := db.QueryContext(ctx, `SELECT json_extract(meta, '$.category') AS c, count(*) FROM items
-		WHERE deleted = 0 AND type = 'note' AND coalesce(c, '') != '' GROUP BY c ORDER BY lower(c), c`)
+		WHERE deleted = 0 AND type IN (`+ph+`) AND coalesce(c, '') != '' GROUP BY c ORDER BY lower(c), c`, args...)
 	if err != nil {
 		return nil, err
 	}

@@ -25,6 +25,14 @@ import * as sheet$0 from "../../core/sheet/models.js";
 import * as $models from "./models.js";
 
 /**
+ * AddCategory makes an empty category on this device; false when it
+ * exists already.
+ */
+export function AddCategory(t: string, category: string): $CancellablePromise<boolean> {
+    return $Call.ByID(2270257665, t, category);
+}
+
+/**
  * Attach attaches the file at path (from a file dialog). With insert, a
  * reference is added at the end of the body.
  */
@@ -58,10 +66,19 @@ export function Backlinks(ref: string): $CancellablePromise<$models.LinkedObject
 }
 
 /**
- * Categories lists the categories of notes (decision 0041).
+ * Categories lists the categories of items of type t, or of every type
+ * with categories when t is "" (decisions 0041, 0080).
  */
-export function Categories(): $CancellablePromise<$models.Category[] | null> {
-    return $Call.ByID(2615506182);
+export function Categories(t: string): $CancellablePromise<$models.Category[] | null> {
+    return $Call.ByID(2615506182, t);
+}
+
+/**
+ * CategoryTree is the category tree of items of type t, with this device's
+ * empty categories (decision 0081).
+ */
+export function CategoryTree(t: string): $CancellablePromise<$models.CategoryNode[] | null> {
+    return $Call.ByID(723857698, t);
 }
 
 /**
@@ -92,6 +109,13 @@ export function Create($in: $models.NewItem): $CancellablePromise<$models.Item |
  */
 export function Delete(id: string): $CancellablePromise<void> {
     return $Call.ByID(3058734081, id);
+}
+
+/**
+ * DeleteMany deletes several items at once, all or none.
+ */
+export function DeleteMany(ids: string[] | null): $CancellablePromise<void> {
+    return $Call.ByID(745565294, ids);
 }
 
 /**
@@ -186,6 +210,14 @@ export function Locate(ref: string): $CancellablePromise<$models.LinkedObject | 
 }
 
 /**
+ * MoveCategory renames or moves a category with its lower levels, as
+ * `life <type> categories mv` does; it returns how many items changed.
+ */
+export function MoveCategory(t: string, $from: string, to: string): $CancellablePromise<number> {
+    return $Call.ByID(1925438519, t, $from, to);
+}
+
+/**
  * New opens a new item of type t (from the user's template) in the editor;
  * it is created when the text is submitted with changes.
  */
@@ -266,6 +298,14 @@ export function RemoveAttachment(attID: string): $CancellablePromise<void> {
 }
 
 /**
+ * RemoveCategory removes a category; its items go to category to ("" =
+ * none) with its lower levels, as `life <type> categories rm` does.
+ */
+export function RemoveCategory(t: string, category: string, to: string): $CancellablePromise<number> {
+    return $Call.ByID(399862874, t, category, to);
+}
+
+/**
  * Render returns the item's body as sanitised HTML, wikilinks resolved.
  */
 export function Render(id: string): $CancellablePromise<$models.Rendered | null> {
@@ -305,6 +345,14 @@ export function SaveAttachment(attID: string, dest: string): $CancellablePromise
  */
 export function Set(id: string, exprs: string[] | null): $CancellablePromise<$models.Item | null> {
     return $Call.ByID(3801541886, id, exprs);
+}
+
+/**
+ * SetMany applies `set` expressions to several items at once, all or none
+ * (the selection's actions, decision 0082); it returns how many changed.
+ */
+export function SetMany(ids: string[] | null, exprs: string[] | null): $CancellablePromise<number> {
+    return $Call.ByID(1599743425, ids, exprs);
 }
 
 /**

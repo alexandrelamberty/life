@@ -23,12 +23,12 @@ func (e *env) taskCommand() *cobra.Command {
 		RunE:    func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
 	}
 	cmd.AddCommand(e.taskAddCmd(), e.taskListCmd(), e.taskDoneCmd(), e.davShowCmd(davdoc.Task),
-		e.davEditCmd(davdoc.Task), e.davRmCmd(davdoc.Task))
+		e.davEditCmd(davdoc.Task), e.davRmCmd(davdoc.Task), e.davMvCmd(davdoc.Task))
 	return cmd
 }
 
 func (e *env) taskAddCmd() *cobra.Command {
-	var due, start, project, list string
+	var due, start, list string
 	var categories []string
 	var priority int
 	var edit bool
@@ -70,13 +70,6 @@ func (e *env) taskAddCmd() *cobra.Command {
 				}
 				*v.out = &w
 			}
-			if project != "" {
-				p, err := e.resolve(ctx, a, model.TypeProject, project)
-				if err != nil {
-					return fmt.Errorf("--project: %w", err)
-				}
-				f.Project = &p.ID
-			}
 			if body, ok, err := e.readBody(); err != nil {
 				return err
 			} else if ok {
@@ -89,18 +82,16 @@ func (e *env) taskAddCmd() *cobra.Command {
 	fl.StringVar(&due, "due", "", "due date: fri, tomorrow 17:00, 2026-12-24, +3d")
 	fl.StringVar(&start, "start", "", "start date")
 	fl.IntVar(&priority, "priority", 0, "1 (highest) to 9 (lowest)")
-	fl.StringVar(&project, "project", "", "project ref: the task gets the category project:<id>")
 	fl.StringArrayVar(&categories, "category", nil, "category (repeatable)")
 	fl.StringVar(&list, "list", "", "task list (calendar) slug (default: life collections default, or the only one)")
 	fl.BoolVar(&edit, "edit", false, "open the new task in the editor before saving")
 	e.completeCollections(cmd, "list", model.KindCalendar)
-	cmd.RegisterFlagCompletionFunc("project", e.completeRefs(model.TypeProject))
 	return cmd
 }
 
 func (e *env) taskListCmd() *cobra.Command {
 	var today, overdue, all bool
-	var project string
+	var category string
 	var lists []string
 	cmd := &cobra.Command{
 		Use:   "list",
@@ -126,14 +117,7 @@ func (e *env) taskListCmd() *cobra.Command {
 			if err := e.checkCollections(ctx, a, model.KindCalendar, lists); err != nil {
 				return err
 			}
-			f := dav.TaskFilter{Show: show, Lists: lists}
-			if project != "" {
-				p, err := e.resolve(ctx, a, model.TypeProject, project)
-				if err != nil {
-					return fmt.Errorf("--project: %w", err)
-				}
-				f.Project = p.ID
-			}
+			f := dav.TaskFilter{Show: show, Lists: lists, Category: category}
 			return e.listTasks(ctx, a, f)
 		},
 	}
@@ -141,10 +125,9 @@ func (e *env) taskListCmd() *cobra.Command {
 	fl.BoolVar(&today, "today", false, "open tasks due today or earlier")
 	fl.BoolVar(&overdue, "overdue", false, "open tasks past their due date")
 	fl.BoolVar(&all, "all", false, "also completed and cancelled tasks")
-	fl.StringVar(&project, "project", "", "only tasks of this project")
+	fl.StringVar(&category, "category", "", "only tasks with this category (exact)")
 	fl.StringArrayVar(&lists, "list", nil, "only this task list (repeatable)")
 	e.completeCollections(cmd, "list", model.KindCalendar)
-	cmd.RegisterFlagCompletionFunc("project", e.completeRefs(model.TypeProject))
 	return cmd
 }
 
@@ -157,7 +140,6 @@ type taskJSON struct {
 	Priority  *int    `json:"priority"`
 	Due       *string `json:"due"`
 	Completed *string `json:"completed"`
-	Project   *string `json:"project"`
 }
 
 func (e *env) listTasks(ctx context.Context, a *app, f dav.TaskFilter) error {
@@ -176,9 +158,6 @@ func (e *env) listTasks(ctx context.Context, a *app, f dav.TaskFilter) error {
 			if t.Completed != nil {
 				s := t.Completed.UTC().Format(time.RFC3339)
 				j.Completed = &s
-			}
-			if t.Project != "" {
-				j.Project = &t.Project
 			}
 			out = append(out, j)
 		}
@@ -249,33 +228,4 @@ func (e *env) taskDoneCmd() *cobra.Command {
 			return e.reportDav(ctx, a, "completed", o)
 		},
 	}
-}
-
-// projectTasksCmd is `life project tasks <ref>`.
-func (e *env) projectTasksCmd() *cobra.Command {
-	var all bool
-	cmd := &cobra.Command{
-		Use:               "tasks <ref>",
-		Short:             "Tasks of a project (category project:<id>)",
-		Args:              exactArgs(1, "<ref>"),
-		ValidArgsFunction: e.completeRefs(model.TypeProject),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			ctx := cmd.Context()
-			a, err := e.open(ctx)
-			if err != nil {
-				return err
-			}
-			p, err := e.resolve(ctx, a, model.TypeProject, args[0])
-			if err != nil {
-				return err
-			}
-			f := dav.TaskFilter{Project: p.ID}
-			if all {
-				f.Show = "all"
-			}
-			return e.listTasks(ctx, a, f)
-		},
-	}
-	cmd.Flags().BoolVar(&all, "all", false, "also completed and cancelled tasks")
-	return cmd
 }

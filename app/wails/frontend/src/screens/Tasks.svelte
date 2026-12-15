@@ -9,8 +9,10 @@
   import Plus from '@lucide/svelte/icons/plus'
   import Markdown from '../components/Markdown.svelte'
   import Splitter from '../components/Splitter.svelte'
-  import { ItemService, TaskService, message, type Collection, type ItemSummary, type Task, type TaskDetail } from '../lib/api'
-  import { columns, dragData, dropped, taskDragType } from '../lib/board'
+  import { TaskService, message, type Collection, type Task, type TaskDetail } from '../lib/api'
+  import { columns } from '../lib/board'
+  import { dragged, kept, moveData, moveMessage, moveType, mods, none, readMove, select, selecting, type Selection } from '../lib/move'
+  import SelectionBar from '../components/SelectionBar.svelte'
   import { href } from '../lib/route'
   import { swipeable } from '../lib/swipe'
   import { app, attempt, confirmDialog, go, openDraft, withCollection } from '../lib/state.svelte'
@@ -18,7 +20,6 @@
   let { selected = '' }: { selected?: string } = $props()
 
   let tasks: Task[] = $state([])
-  let projects: ItemSummary[] = $state([])
   let lists: Collection[] = $state([])
   /** The board's columns: the task lists shown on this device. */
   let shown: Collection[] = $state([])
@@ -26,7 +27,9 @@
   let quickIn: Record<string, string> = $state({})
   /** The column a task is dragged over, and the task dragged. */
   let over = $state('')
-  let dragging = $state('')
+  let dragging: string[] = $state([])
+  /** The tasks selected on the board (Ctrl/Shift+click, decision 0079). */
+  let sel: Selection = $state(none)
   /** The list quick add puts tasks in; "" = the default (asks when there is none). */
   let quickList = $state('')
   let detail: TaskDetail | null = $state(null)
@@ -35,17 +38,13 @@
   let quick = $state('')
 
   let show = $derived(app.route.query.show ?? 'open')
-  let project = $derived(app.route.query.project ?? '')
 
   // The form, filled from the selected task.
-  let form = $state({ summary: '', date: '', time: '', priority: 0, project: '', body: '', list: '' })
+  let form = $state({ summary: '', date: '', time: '', priority: 0, body: '', list: '' })
 
   $effect(() => {
     void app.version
-    load(show, project)
-    ItemService.List({ type: 'project', tags: [], status: '', category: '', notebook: '', archived: '', pinned: false, pinned_first: false, sort: 'title', limit: 500 }).then(
-      (v) => (projects = v ?? []),
-    )
+    load(show)
     TaskService.Lists().then((v) => (lists = v ?? []))
   })
 
@@ -62,7 +61,6 @@
           date: d.due.date,
           time: d.due.time,
           priority: d.priority,
-          project: d.project ?? '',
           body: d.body,
           list: d.list,
         }
@@ -71,11 +69,11 @@
   })
 
   /** load reads the shown lists, then their tasks. */
-  async function load(show: string, project: string) {
+  async function load(show: string) {
     try {
       const cols = await TaskService.Columns()
       shown = cols?.columns ?? []
-      const v = await TaskService.List({ show, project, lists: shown.map((c) => c.slug), category: '' })
+      const v = await TaskService.List({ show, lists: shown.map((c) => c.slug), category: '' })
       tasks = v ?? []
       error = ''
     } catch (e) {
@@ -93,19 +91,19 @@
     e.preventDefault()
     const summary = (quickIn[list.slug] ?? '').trim()
     if (!summary) return
-    const t = await attempt(TaskService.Save({ id: '', list: list.slug, summary, due: { date: '', time: '' }, priority: 0, project, body: '' }))
+    const t = await attempt(TaskService.Save({ id: '', list: list.slug, summary, due: { date: '', time: '' }, priority: 0, body: '' }))
     if (t) quickIn[list.slug] = ''
   }
 
   function dragStart(e: DragEvent, t: Task) {
     if (!e.dataTransfer) return
-    e.dataTransfer.setData(taskDragType, dragData(t))
+    dragging = dragged(sel, t.id)
+    e.dataTransfer.setData(moveType('task'), moveData('task', dragging))
     e.dataTransfer.effectAllowed = 'move'
-    dragging = t.id
   }
 
   function dragOver(e: DragEvent, list: Collection) {
-    if (!e.dataTransfer?.types.includes(taskDragType)) return
+    if (!e.dataTransfer?.types.includes(moveType('task'))) return
     e.preventDefault()
     e.dataTransfer.dropEffect = 'move'
     over = list.slug
@@ -118,17 +116,45 @@
 
   function dragEnd() {
     over = ''
-    dragging = ''
+    dragging = []
   }
 
   async function drop(e: DragEvent, list: Collection) {
     e.preventDefault()
-    const d = dropped(e.dataTransfer?.getData(taskDragType) ?? '')
+    const d = readMove(e.dataTransfer?.getData(moveType('task')) ?? '', 'task')
     dragEnd()
-    if (!d || d.list === list.slug) return
-    // Shown in its new column at once; the reload after the move confirms it.
-    tasks = tasks.map((t) => (t.id === d.id ? { ...t, list: list.slug } : t))
-    if ((await attempt(TaskService.Move(d.id, list.slug), `Moved to ${list.name}`)) === undefined) load(show, project)
+    if (!d) return
+    const ids = d.ids.filter((id) => tasks.find((t) => t.id === id)?.list !== list.slug)
+    if (ids.length) await moveTo(ids, list)
+  }
+
+  /** moveTo moves tasks to a list: shown there at once, the reload after
+   *  the move confirms it. */
+  async function moveTo(ids: string[], list: Collection) {
+    tasks = tasks.map((t) => (ids.includes(t.id) ? { ...t, list: list.slug } : t))
+    const n = await attempt(TaskService.Move(ids, list.slug))
+    if (n === undefined) return load(show)
+    app.notify(moveMessage(n, ids.length, list.name || list.slug))
+    sel = none
+  }
+
+  // The board's order, for Shift+click ranges; tasks no longer shown leave
+  // the selection.
+  let order = $derived(board.flatMap((c) => c.tasks.map((t) => t.id)))
+  $effect(() => {
+    const k = kept(sel, order)
+    if (k !== sel) sel = k
+  })
+
+  function cardClick(e: MouseEvent, t: Task) {
+    const m = mods(e)
+    if (!selecting(m)) return void (sel = none)
+    e.preventDefault()
+    sel = select(sel, t.id, order, m)
+  }
+
+  function onKey(e: KeyboardEvent) {
+    if (e.key === 'Escape' && sel.ids.length && !e.defaultPrevented) sel = none
   }
 
   function dot(l: Collection): string {
@@ -149,7 +175,7 @@
     if (!summary) return
     const t = await attempt(
       withCollection(
-        (list) => TaskService.Save({ id: '', list, summary, due: { date: '', time: '' }, priority: 0, project, body: '' }),
+        (list) => TaskService.Save({ id: '', list, summary, due: { date: '', time: '' }, priority: 0, body: '' }),
         quickList,
       ),
     )
@@ -166,7 +192,6 @@
         summary: form.summary,
         due: { date: form.date, time: form.date ? form.time : '', zone: detail.due.zone },
         priority: Number(form.priority) || 0,
-        project: form.project,
         body: form.body,
       }),
       'Saved',
@@ -193,18 +218,19 @@
   ]
 </script>
 
+<svelte:window onkeydown={onKey} />
+
 <div class="split" class:with-detail={!!detail} style:--details-w={app.columnWidths['task.details'] ? `${app.columnWidths['task.details']}px` : null}>
   <section class="screen list-pane" class:board-pane={!app.mobile}>
     <div class="toolbar">
       <h1>Tasks</h1>
       <span class="spacer"></span>
+      {#if !app.mobile && sel.ids.length}
+        <SelectionBar count={sel.ids.length} collections={lists} onmove={(to) => moveTo(sel.ids, to)} onclear={() => (sel = none)} />
+      {/if}
       {#if !app.mobile}
         <button class="with-icon" onclick={() => go(href('settings', 'tasks'))} title="Choose the lists shown as columns"><Columns3 size={16} />Columns</button>
       {/if}
-      <select value={project} onchange={(e) => go(query('project', e.currentTarget.value))} aria-label="Project">
-        <option value="">All projects</option>
-        {#each projects as p (p.id)}<option value={p.id}>{p.title}</option>{/each}
-      </select>
     </div>
     <div class="row tabs">
       {#each shows as [v, label] (v)}
@@ -236,17 +262,17 @@
                 <li
                   class="card"
                   class:selected={t.id === selected}
-                  class:dragging={t.id === dragging}
+                  class:dragging={dragging.includes(t.id)}
+                  class:picked={sel.ids.includes(t.id)}
                   draggable="true"
                   ondragstart={(e) => dragStart(e, t)}
                   ondragend={dragEnd}
                 >
                   <input type="checkbox" checked={t.done} aria-label="Done: {t.summary}" onchange={() => toggle(t)} />
-                  <a href={taskHref(t)} draggable="false">
+                  <a href={taskHref(t)} draggable="false" onclick={(e) => cardClick(e, t)}>
                     <span class="summary" class:done={t.done}>{t.summary}</span>
                     <span class="meta">
                       {#if t.priority}<span class="chip">P{t.priority}</span>{/if}
-                      {#if t.project_title}<span class="muted">{t.project_title}</span>{/if}
                       {#if t.due.date}<span class="due" class:overdue={t.overdue}>{t.due.date}{t.due.time ? ' ' + t.due.time : ''}</span>{/if}
                     </span>
                   </a>
@@ -286,7 +312,6 @@
               <a href={taskHref(t)}>
                 <span class:done={t.done}>{t.summary}</span>
                 {#if t.priority}<span class="chip">P{t.priority}</span>{/if}
-                {#if t.project_title}<span class="muted">· {t.project_title}</span>{/if}
                 <!-- The task's list, when the phone's one list mixes several (decision 0064). -->
                 {#if shown.length > 1}
                   {@const l = lists.find((x) => x.slug === t.list)}
@@ -330,13 +355,6 @@
               </select>
             </label>
           {/if}
-          <label>
-            Project
-            <select bind:value={form.project}>
-              <option value="">none</option>
-              {#each projects as p (p.id)}<option value={p.id}>{p.title}</option>{/each}
-            </select>
-          </label>
         </div>
         <label>Notes <textarea rows="6" bind:value={form.body}></textarea></label>
         <div class="row">
@@ -472,6 +490,10 @@
     border-color: var(--accent);
     background: var(--bg-hover);
   }
+  .card.picked {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 14%, var(--bg));
+  }
   .card.dragging {
     opacity: 0.45;
   }
@@ -581,9 +603,6 @@
   }
   :global(html.mobile) aside {
     border-left: none;
-  }
-  :global(html.mobile) .toolbar select {
-    max-width: 50%;
   }
   .task a {
     flex: 1;

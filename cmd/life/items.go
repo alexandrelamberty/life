@@ -44,13 +44,13 @@ func (e *env) itemCommand(t model.ItemType) *cobra.Command {
 	cmd.AddCommand(e.newCmd(t), e.listCmd(t), e.showCmd(t), e.editCmd(t), e.setCmd(t), e.rmCmd(t),
 		e.archiveCmd(t, true), e.archiveCmd(t, false), e.convertCmd(t), e.attachCmd(t), e.attachmentsCmd(t),
 		e.publishCmd(t, true), e.publishCmd(t, false))
+	if model.Categorized(t) {
+		cmd.AddCommand(e.categoriesCmd(t))
+	}
 	switch t {
 	case model.TypeNote:
-		cmd.AddCommand(e.categoriesCmd())
 	case model.TypeIdea:
 		cmd.AddCommand(e.promoteCmd())
-	case model.TypeProject:
-		cmd.AddCommand(e.projectTasksCmd())
 	case model.TypeArticle:
 		cmd.AddCommand(e.articleAddCmd())
 	}
@@ -182,9 +182,9 @@ func (e *env) listCmd(t model.ItemType) *cobra.Command {
 	f.BoolVar(&o.pinnedFirst, "pinned-first", false, "list pinned items before the others")
 	f.IntVar(&o.limit, "limit", 0, "show at most n items")
 	f.StringVar(&o.collection, "collection", "", "only items in this notebook")
-	if t == model.TypeNote {
-		f.StringVar(&o.category, "category", "", `only notes in this category or a lower level of it ("Software" includes "Software / Tools")`)
-		cmd.RegisterFlagCompletionFunc("category", e.completeCategories)
+	if model.Categorized(t) {
+		f.StringVar(&o.category, "category", "", fmt.Sprintf(`only %ss in this category or a lower level of it ("Software" includes "Software / Tools")`, t))
+		cmd.RegisterFlagCompletionFunc("category", e.completeCategories(t))
 	}
 	e.completeTags(cmd)
 	e.completeNotebooks(cmd, "collection")
@@ -541,25 +541,26 @@ func (e *env) articleAddCmd() *cobra.Command {
 	return cmd
 }
 
-// categoriesCmd lists the note categories with their counts (decision 0041).
-func (e *env) categoriesCmd() *cobra.Command {
-	return &cobra.Command{
+// categoriesCmd lists the categories of items of type t with their counts
+// (decisions 0041, 0080).
+func (e *env) categoriesCmd(t model.ItemType) *cobra.Command {
+	cmd := &cobra.Command{
 		Use:   "categories",
-		Short: "List the categories of notes, with how many notes each has",
+		Short: fmt.Sprintf("List the categories of %ss, with how many %ss each has; manage them", t, t),
 		Args:  noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			a, err := e.open(cmd.Context())
 			if err != nil {
 				return err
 			}
-			cats, err := a.db.Categories(cmd.Context())
+			cats, err := a.db.Categories(cmd.Context(), t)
 			if err != nil {
 				return err
 			}
 			if e.format == "json" {
 				return writeJSON(e.stdout, cats)
 			}
-			tb := e.newTable("CATEGORY", "NOTES")
+			tb := e.newTable("CATEGORY", strings.ToUpper(string(t))+"S")
 			for _, c := range cats {
 				tb.row(c.Category, strconv.Itoa(c.Count))
 			}
@@ -567,18 +568,200 @@ func (e *env) categoriesCmd() *cobra.Command {
 			return nil
 		},
 	}
+	cmd.AddCommand(e.categoryTreeCmd(t), e.categoryAddCmd(t), e.categoryMvCmd(t), e.categoryRmCmd(t))
+	return cmd
 }
 
-// completeCategories offers the note categories.
-func (e *env) completeCategories(cmd *cobra.Command, _ []string, _ string) ([]string, cobra.ShellCompDirective) {
-	a, err := e.open(cmd.Context())
-	if err != nil {
-		return nil, cobra.ShellCompDirectiveNoFileComp
+// categoryTreeCmd shows the category tree of type t (decision 0081).
+func (e *env) categoryTreeCmd(t model.ItemType) *cobra.Command {
+	return &cobra.Command{
+		Use:   "tree",
+		Short: fmt.Sprintf("Show the categories of %ss as a tree, with how many %ss each holds, lower levels included", t, t),
+		Args:  noArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			a, err := e.open(cmd.Context())
+			if err != nil {
+				return err
+			}
+			tree, err := a.items.Categories(cmd.Context(), t)
+			if err != nil {
+				return err
+			}
+			if e.format == "json" {
+				return writeJSON(e.stdout, tree)
+			}
+			tb := e.newTable("CATEGORY", strings.ToUpper(string(t))+"S")
+			var walk func(ns []*items.CategoryNode, depth int)
+			walk = func(ns []*items.CategoryNode, depth int) {
+				for _, n := range ns {
+					count := strconv.Itoa(n.Total)
+					if n.Empty {
+						count += " (empty)"
+					}
+					tb.row(strings.Repeat("  ", depth)+n.Name, count)
+					walk(n.Children, depth+1)
+				}
+			}
+			walk(tree, 0)
+			tb.flush()
+			return nil
+		},
 	}
-	cats, _ := a.db.Categories(cmd.Context())
-	var out []string
-	for _, c := range cats {
-		out = append(out, c.Category)
+}
+
+func (e *env) categoryAddCmd(t model.ItemType) *cobra.Command {
+	return &cobra.Command{
+		Use:   "add <category>",
+		Short: fmt.Sprintf("Make an empty %s category, kept on this device until a %s has it", t, t),
+		Args:  exactArgs(1, "<category>"),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			a, err := e.open(cmd.Context())
+			if err != nil {
+				return err
+			}
+			added, err := a.items.AddCategory(cmd.Context(), t, args[0])
+			if err != nil {
+				return err
+			}
+			c := model.NormalizeCategory(args[0])
+			if !added {
+				fmt.Fprintf(e.stderr, "category %q exists already\n", c)
+			} else {
+				fmt.Fprintf(e.stderr, "added category %q\n", c)
+			}
+			return nil
+		},
+		ValidArgsFunction: cobra.NoFileCompletions,
 	}
-	return out, cobra.ShellCompDirectiveNoFileComp
+}
+
+// categoryResult is the JSON output of mv and rm.
+type categoryResult struct {
+	From  string `json:"from"`
+	To    string `json:"to"`
+	Items int    `json:"items"`
+}
+
+func (e *env) categoryDone(verb string, t model.ItemType, r categoryResult) error {
+	if e.format == "json" {
+		return writeJSON(e.stdout, r)
+	}
+	noun := string(t) + "s"
+	if r.Items == 1 {
+		noun = string(t)
+	}
+	to := fmt.Sprintf("%q", r.To)
+	if r.To == "" {
+		to = "no category"
+	}
+	fmt.Fprintf(e.stderr, "%s category %q: %d %s now in %s\n", verb, r.From, r.Items, noun, to)
+	return nil
+}
+
+func (e *env) categoryMvCmd(t model.ItemType) *cobra.Command {
+	return &cobra.Command{
+		Use:   "mv <category> <new>",
+		Short: fmt.Sprintf("Rename or move a %s category and its lower levels; an existing category is merged into", t),
+		Long: fmt.Sprintf(`Rename or move a %[1]s category, with its lower levels. Every %[1]s in it or below
+it gets the new category, in one change that syncs like an edit:
+
+  life %[1]s categories mv Home House            Home / Garden becomes House / Garden
+  life %[1]s categories mv "Home / Garden" Garden  moves Garden to the top`, t),
+		Args: exactArgs(2, "<category> <new>"),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			a, err := e.open(cmd.Context())
+			if err != nil {
+				return err
+			}
+			n, err := a.items.MoveCategory(cmd.Context(), t, args[0], args[1])
+			if err != nil {
+				return err
+			}
+			return e.categoryDone("moved", t, categoryResult{model.NormalizeCategory(args[0]), model.NormalizeCategory(args[1]), n})
+		},
+		ValidArgsFunction: e.completeCategoryArgs(t, 2),
+	}
+}
+
+func (e *env) categoryRmCmd(t model.ItemType) *cobra.Command {
+	var to string
+	var none bool
+	cmd := &cobra.Command{
+		Use:   "rm <category>",
+		Short: fmt.Sprintf("Remove a %s category: its %ss go to the category above (or --to, --none)", t, t),
+		Long: fmt.Sprintf(`Remove a %[1]s category. No %[1]s is deleted: the %[1]ss in it go to the category
+above it, to the category given with --to, or to no category with --none, and its lower levels
+move up with them:
+
+  life %[1]s categories rm "Home / Garden"     Home / Garden / Tools becomes Home / Tools
+  life %[1]s categories rm Home --none         Home / Garden becomes Garden`, t),
+		Args: exactArgs(1, "<category>"),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			c := model.NormalizeCategory(args[0])
+			dest := model.CategoryParent(c)
+			switch {
+			case none && to != "":
+				return usagef("--to and --none go apart")
+			case none:
+				dest = ""
+			case to != "":
+				dest = model.NormalizeCategory(to)
+				if dest == "" {
+					return usagef("--to: empty category; use --none for no category")
+				}
+			}
+			a, err := e.open(cmd.Context())
+			if err != nil {
+				return err
+			}
+			n, err := a.items.RemoveCategory(cmd.Context(), t, c, dest)
+			if err != nil {
+				return err
+			}
+			return e.categoryDone("removed", t, categoryResult{c, dest, n})
+		},
+		ValidArgsFunction: e.completeCategoryArgs(t, 1),
+	}
+	cmd.Flags().StringVar(&to, "to", "", "category the items go to (default: the one above)")
+	cmd.Flags().BoolVar(&none, "none", false, "leave the items without a category")
+	_ = cmd.RegisterFlagCompletionFunc("to", e.completeCategoryArgs(t, 1))
+	return cmd
+}
+
+// completeCategoryArgs offers every category of type t in the tree,
+// implied levels and empty categories included, for the first n arguments.
+func (e *env) completeCategoryArgs(t model.ItemType, n int) completeFunc {
+	return func(cmd *cobra.Command, args []string, _ string) ([]string, cobra.ShellCompDirective) {
+		a, err := e.open(cmd.Context())
+		if err != nil || len(args) >= n {
+			return nil, cobra.ShellCompDirectiveNoFileComp
+		}
+		tree, _ := a.items.Categories(cmd.Context(), t)
+		var out []string
+		var walk func(ns []*items.CategoryNode)
+		walk = func(ns []*items.CategoryNode) {
+			for _, n := range ns {
+				out = append(out, n.Path)
+				walk(n.Children)
+			}
+		}
+		walk(tree)
+		return out, cobra.ShellCompDirectiveNoFileComp
+	}
+}
+
+// completeCategories offers the categories of items of type t.
+func (e *env) completeCategories(t model.ItemType) completeFunc {
+	return func(cmd *cobra.Command, _ []string, _ string) ([]string, cobra.ShellCompDirective) {
+		a, err := e.open(cmd.Context())
+		if err != nil {
+			return nil, cobra.ShellCompDirectiveNoFileComp
+		}
+		cats, _ := a.db.Categories(cmd.Context(), t)
+		var out []string
+		for _, c := range cats {
+			out = append(out, c.Category)
+		}
+		return out, cobra.ShellCompDirectiveNoFileComp
+	}
 }

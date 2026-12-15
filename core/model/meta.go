@@ -53,8 +53,9 @@ type MemoMeta struct {
 
 type NoteMeta struct {
 	Source string `json:"source,omitempty"`
-	// Category groups notes: free text, levels separated by " / "
-	// ("Software Engineering / Tools"); see NormalizeCategory. Decision 0041.
+	// Category groups notes, projects and articles: free text, levels
+	// separated by " / " ("Software Engineering / Tools"); see
+	// NormalizeCategory. Decisions 0041, 0080.
 	Category string `json:"category,omitempty"`
 }
 
@@ -64,11 +65,17 @@ type IdeaMeta struct {
 }
 
 type ProjectMeta struct {
-	Status   ProjectStatus `json:"status"`
-	Start    Date          `json:"start,omitempty"`
-	Due      Date          `json:"due,omitempty"`
-	Area     string        `json:"area,omitempty"`
-	TaskList string        `json:"task_list,omitempty"` // calendar collection slug
+	Status ProjectStatus `json:"status"`
+	Start  Date          `json:"start,omitempty"`
+	Due    Date          `json:"due,omitempty"`
+	Area   string        `json:"area,omitempty"`
+	// Category: as a note's (decision 0080).
+	Category string `json:"category,omitempty"`
+	// TaskList was the project's CalDAV task list (a collection slug). Projects
+	// have no tasks since decision 0077: it is still read, so meta written
+	// before that decodes, but it is no frontmatter field (meta:"-") and is
+	// dropped the next time the project is saved from its document.
+	TaskList string `json:"task_list,omitempty" meta:"-"`
 	// Sources are where the project's source code is (repositories), and
 	// Websites its sites, each a list of absolute http(s) URLs (decision 0065).
 	Sources  []string `json:"sources,omitempty"`
@@ -82,6 +89,7 @@ type ArticleMeta struct {
 	URL        string     `json:"url,omitempty"`
 	Author     string     `json:"author,omitempty"`
 	Site       string     `json:"site,omitempty"`
+	Category   string     `json:"category,omitempty"` // as a note's (decision 0080)
 	Published  Date       `json:"published,omitempty"`
 	ReadStatus ReadStatus `json:"read_status"`
 	Rating     int        `json:"rating,omitempty"` // 0 = unrated, else 1–5
@@ -100,6 +108,75 @@ func (m *NoteMeta) Validate() error {
 		return err
 	}
 	return ValidateCategory(m.Category)
+}
+
+// Categorized reports whether items of type t have a category: notes
+// (decision 0041), projects and articles (decision 0080).
+func Categorized(t ItemType) bool {
+	return t == TypeNote || t == TypeProject || t == TypeArticle
+}
+
+// CategorizedTypes are the item types with a category, in schema order.
+var CategorizedTypes = []ItemType{TypeNote, TypeProject, TypeArticle}
+
+// CategoryOf returns the category of a categorized item's meta ("" for
+// other types).
+func CategoryOf(m Meta) string {
+	switch m := m.(type) {
+	case *NoteMeta:
+		return m.Category
+	case *ProjectMeta:
+		return m.Category
+	case *ArticleMeta:
+		return m.Category
+	}
+	return ""
+}
+
+// SetCategory sets the category of a categorized item's meta. It reports
+// false for a type without categories.
+func SetCategory(m Meta, c string) bool {
+	switch m := m.(type) {
+	case *NoteMeta:
+		m.Category = c
+	case *ProjectMeta:
+		m.Category = c
+	case *ArticleMeta:
+		m.Category = c
+	default:
+		return false
+	}
+	return true
+}
+
+// CategoryLevels splits a normalized category into its levels ("" has none).
+func CategoryLevels(c string) []string {
+	if c == "" {
+		return nil
+	}
+	return strings.Split(c, " / ")
+}
+
+// CategoryParent is the category one level up ("" at the top).
+func CategoryParent(c string) string {
+	l := CategoryLevels(c)
+	if len(l) < 2 {
+		return ""
+	}
+	return strings.Join(l[:len(l)-1], " / ")
+}
+
+// RewriteCategory moves category c from under the category from to under
+// to: from's levels at the start of c are replaced by to's, case ignored,
+// and the lower levels kept. "Home / Garden" rewritten from "home" to
+// "House" gives "House / Garden"; an empty to drops the levels. ok is false
+// when c is not from or under it (decision 0081).
+func RewriteCategory(c, from, to string) (string, bool) {
+	if !CategoryUnder(c, from) {
+		return c, false
+	}
+	rest := CategoryLevels(c)[len(CategoryLevels(NormalizeCategory(from))):]
+	return NormalizeCategory(strings.Join(append(CategoryLevels(NormalizeCategory(to)), rest...), " / ")), true
 }
 
 // MaxCategory is the longest category, in bytes.
@@ -165,6 +242,9 @@ func (m *ProjectMeta) Validate() error {
 	if err := dateField("due", m.Due); err != nil {
 		return err
 	}
+	if err := ValidateCategory(m.Category); err != nil {
+		return err
+	}
 	if m.TaskList != "" {
 		if err := ValidateSlug(m.TaskList); err != nil {
 			return invalid("task_list", "%v", err)
@@ -199,6 +279,9 @@ func webURL(name, s string) error {
 
 func (m *ArticleMeta) Validate() error {
 	if err := urlField("url", m.URL); err != nil {
+		return err
+	}
+	if err := ValidateCategory(m.Category); err != nil {
 		return err
 	}
 	if err := dateField("published", m.Published); err != nil {

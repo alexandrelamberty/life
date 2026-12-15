@@ -66,7 +66,8 @@ release over the old one (the `.deb` or `.rpm` through apt or dnf as an
 upgrade, which keeps your data and configuration). On Android, install the new
 `life-android.apk` over the app; for the image, pull the new tag. Update the
 server first, then every device: a newer client may write fields an older one
-cannot read (a project's `sources` and `websites`, from v0.4.0), and an older
+cannot read (a project's `sources` and `websites`, from v0.4.0; a project's or
+article's `category`, from v0.6.0), and an older
 server rejects such a change.
 
 To check a file by hand: `sha256sum -c SHA256SUMS --ignore-missing`, and its
@@ -659,7 +660,11 @@ type has the same verbs.
 | --- | --- |
 | `life <type> new [title] [--tag t]… [--collection c] [--no-edit]` | Create an item. Opens the editor, unless `--no-edit` is given or text is piped on stdin (it becomes the body) |
 | `life <type> list [--tag t]… [--status s] [--archived\|--all] [--sort order] [--pinned-first] [--limit n] [--collection c]` | List items, newest change first. `--sort` takes `updated` or `created` (newest first), `title` (A to Z), or `updated-asc`, `created-asc`, `title-desc` the other way round; `--pinned-first` lists pinned items before the others. Pinned items are marked `*`. Archived items are hidden unless `--archived` (only archived) or `--all`. For notes, `--category c` lists that category and those under it (case ignored), and the fourth column is the category |
-| `life note categories` | The categories of notes, with how many notes each has |
+| `life note\|project\|article categories` | The categories of that type, with how many items each has |
+| `life note\|project\|article categories tree` | The same as a tree; each count includes the levels below |
+| `life note\|project\|article categories add <category>` | Make an empty category, to fill later. It is kept on this device only, until an item has it |
+| `life note\|project\|article categories mv <category> <new>` | Rename or move a category with everything below it. Into an existing category, the two merge |
+| `life note\|project\|article categories rm <category> [--to c\|--none]` | Remove a category. Its items go to the category above it, to `--to`, or to no category with `--none`; the levels below move up with them. No item is deleted |
 | `life <type> show <ref> [--raw\|--render]` | Print the item as Life Markdown. `--raw` prints only the body; `--render` formats it for the terminal |
 | `life <type> edit <ref>` | Edit the item in your editor (see below) |
 | `life <type> set <ref> key=value…` | Change fields without the editor |
@@ -670,7 +675,6 @@ type has the same verbs.
 | `life idea promote <ref>` | Create a project from an idea; both are linked and the idea's `promoted_to` is set |
 | `life article add <url> [--title t] [--tag t]…` | Save an article by URL (fetching its content is *later*) |
 
-| `life project tasks <ref> [--all]` | The project's tasks (see *Tasks* below) |
 
 A `<ref>` is a full ID, a unique ID prefix of 4 or more characters, or part of the
 title as written, spaces included (case does not matter; for a memo without a
@@ -735,14 +739,36 @@ Fields per type:
 | memo | `due` (date) |
 | note | `source` (URL); `category` (levels joined by ` / `) |
 | idea | `status`: seed, growing, ready, done, dropped; `promoted_to` (project ID) |
-| project | `status`: planned, active, paused, done, cancelled; `start`, `due` (dates); `area`; `task_list` (calendar slug); `sources`, `websites` (lists of `http(s)://` URLs: where its source code is, its sites; at most 20 each) |
-| article | `url`, `author`, `site`, `published` (date), `read_status`: unread, reading, read; `rating` (1–5) |
+| project | `status`: planned, active, paused, done, cancelled; `start`, `due` (dates); `area`; `category`; `sources`, `websites` (lists of `http(s)://` URLs: where its source code is, its sites; at most 20 each) |
+| article | `url`, `author`, `site`, `category`, `published` (date), `read_status`: unread, reading, read; `rating` (1–5) |
 
 Dates are written `YYYY-MM-DD`.
 
-A note's `category` places it in a topic tree: `Software Engineering / Tools`.
+A note's, project's or article's `category` places it in a topic tree:
+`Software Engineering / Tools`; each type has its own (`life project list
+--category`, `life article categories`).
 Any `/` separates levels and spaces are tidied, so `Software/Go` is stored as
 `Software / Go`. Case is kept as you type it; filters ignore it.
+
+The category commands work on the whole tree:
+
+```console
+$ life note categories tree
+CATEGORY   NOTES
+Drafts     0 (empty)
+Home       3
+  Garden   2
+    Tools  1
+$ life note categories mv Home House
+moved category "Home": 3 notes now in "House"
+$ life note categories rm "House / Garden"
+removed category "House / Garden": 2 notes now in "House"
+```
+
+After the last command, `House / Garden / Tools` is `House / Tools`. A move or
+removal changes each item like an edit, so it syncs to your other devices.
+`Drafts` was made with `life note categories add Drafts`: an empty category
+exists only on the device that made it.
 
 #### Editing
 
@@ -826,12 +852,14 @@ life cal agenda                       # 7 days from today, repeats expanded; wor
 life cal agenda --from mon --days 5 --calendar work
 life cal show dentist                 # Life Markdown; --raw prints the .ics as stored
 life cal edit dentist
+life cal mv dentist standup --to work # move events to another calendar
 
 life task add "Call the bank" --due fri --priority 1
-life task add "Buy tiles" --project kitchen --category errands
+life task add "Buy tiles" --category errands
 life task list                        # open tasks by due date; --today, --overdue, --all
+life task list --category errands     # only the tasks with this category
 life task done bank
-life project tasks kitchen
+life task mv bank --to errands        # to another task list
 
 life journal today                    # opens today's entry, or starts one
 echo "Long day." | life journal new "Monday" --date 2026-12-07
@@ -846,8 +874,8 @@ life contact edit ann
 | --- | --- |
 | `life cal agenda [--from d] [--to d\|--days n] [--calendar c]…` | Events overlapping the days shown (default: 7 days from today), recurrences expanded, sorted by start |
 | `life cal add <summary> --start d [--end d\|--duration 1h] [--rrule r] [--location l] [--category c]… [--calendar c] [--edit]` | Add an event. A start without a time makes an all-day event; without an end a timed event lasts an hour. Text piped on stdin becomes the description. `--edit` opens it in the editor first |
-| `life task add <summary> [--due d] [--start d] [--priority 1-9] [--project ref] [--category c]… [--list l] [--edit]` | Add a task. `--project` adds the category `project:<id>`, which links the task to the project |
-| `life task list [--today\|--overdue\|--all] [--project ref] [--list l]…` | Open tasks by due date (a date-only due date counts as the end of that day; none last), then priority. `--today`: due by tonight; `--overdue`: past due; `--all`: completed and cancelled too. Overdue dates are marked `!` |
+| `life task add <summary> [--due d] [--start d] [--priority 1-9] [--category c]… [--list l] [--edit]` | Add a task. Tasks belong to no project (decision 0077) |
+| `life task list [--today\|--overdue\|--all] [--category c] [--list l]…` | Open tasks by due date (a date-only due date counts as the end of that day; none last), then priority. `--today`: due by tonight; `--overdue`: past due; `--all`: completed and cancelled too; `--category`: only tasks with that category (exact; a `project:<id>` category from an older version is one too). Overdue dates are marked `!` |
 | `life task done <ref>` | Mark completed (`STATUS:COMPLETED`, `COMPLETED`, `PERCENT-COMPLETE:100`). A repeating task is completed as a whole series, with a warning; completing one occurrence is *later* |
 | `life journal today` | Edit today's entry, or start a new one in the editor |
 | `life journal new [summary] [--date d] [--journal c] [--no-edit]` | Write an entry; opens the editor unless `--no-edit` or text is piped on stdin |
@@ -857,6 +885,7 @@ life contact edit ann
 | `life <cal\|task\|journal\|contact> show <ref> [--raw]` | Life Markdown; `--raw` prints the iCalendar or vCard text byte for byte |
 | `life <cal\|task\|journal\|contact> edit <ref>` | Edit in your editor, like items |
 | `life <cal\|task\|journal\|contact> rm <ref> [--yes]` | Delete |
+| `life <cal\|task\|journal\|contact> mv <ref>… --to <slug>` | Move to another calendar (task list, journal) or address book that takes them. The iCalendar or vCard text is kept byte for byte. All or none: a ref that matches nothing, or a collection that does not take them, moves nothing. One already there is said and left. Prints the IDs; `--json` prints the objects |
 
 `life event` is the same as `life cal`, `life todo` as `life task`.
 
@@ -919,7 +948,7 @@ Bring the referral letter.
   moves the entry to another calendar. Unknown keys are an error.
 - Tasks have `summary`, `due`, `start`, `status` (`needs-action`, `in-process`,
   `completed`, `cancelled`), `priority` (1 highest to 9), `percent`,
-  `categories`, `parent` (a task UID) and `project` (a project ID). Journal
+  `categories` and `parent` (a task UID). Journal
   entries have `summary`, `date` and `categories`. Contacts have `name`,
   `given`, `family`, `org`, `title`, `emails`, `phones`, `addresses` (a list of
   `type`, `street`, `locality`, `region`, `code`, `country`), `birthday`
@@ -940,7 +969,6 @@ life search budget in:work before:2026-01-01
 life search dentist type:event    # events, tasks, journal entries and contacts too
 life tags                         # every tag with its number of items
 life links "Go tips"              # outgoing links and backlinks
-life links kitchen                # a project's tasks link to it
 ```
 
 Search covers items, the summaries, descriptions and categories of events,
@@ -1349,6 +1377,7 @@ TOOLSET   TOOL                ACCESS  TITLE
 articles  articles_list       read    List articles
 articles  articles_search     read    Search articles
 articles  article_get         read    Read an article
+articles  article_categories  read    List article categories
 articles  article_create      write   Create an article
 articles  article_update      write   Change an article
 articles  article_set_status  write   Mark an article read
@@ -1392,6 +1421,7 @@ notes     note_archive        write   Archive a note
 projects  projects_list       read    List projects
 projects  projects_search     read    Search projects
 projects  project_get         read    Read a project
+projects  project_categories  read    List project categories
 projects  project_create      write   Create a project
 projects  project_update      write   Change a project
 projects  project_archive     write   Archive a project
@@ -1412,16 +1442,16 @@ tasks     task_done           write   Complete a task
 | `note_update` | Changes title, notebook, tags, pinned, `source`, `category` and the body (the whole body, exact replacements, or text appended). It takes the `updated` value the assistant read and is refused if the note changed since, so nothing written elsewhere is overwritten |
 | `note_archive` | Archives a note, or takes it out of the archive |
 | `notebooks_list`, `tags_list` | Notebooks (and the default one) and tags with counts; offered once, by every item toolset |
-| `articles_list`, `articles_search`, `article_get`, `article_update`, `article_archive` | The same for articles; `articles_list` filters by `read_status` (`unread`, `reading`, `read`) instead of category |
-| `article_create` | A new article: title, body (the content or your notes), notebook, tags, `url`, `author`, `site`, `published` (YYYY-MM-DD), `read_status` (default `unread`), `rating` (1–5). Refused when an article with the same URL is already saved (archived ones too; a trailing slash does not count): the message names it |
+| `articles_list`, `articles_search`, `article_get`, `article_categories`, `article_update`, `article_archive` | The same for articles; `articles_list` also filters by `read_status` (`unread`, `reading`, `read`) |
+| `article_create` | A new article: title, body (the content or your notes), notebook, tags, `url`, `author`, `site`, `category`, `published` (YYYY-MM-DD), `read_status` (default `unread`), `rating` (1–5). Refused when an article with the same URL is already saved (archived ones too; a trailing slash does not count): the message names it |
 | `article_set_status` | Sets `read_status` and optionally `rating` (0 takes it away) without an `updated` value |
 | `memos_…`, `memo_…` | The same tools for memos: no title needed (the first line is the title), field `due` |
 | `ideas_…`, `idea_…` | The same for ideas; `ideas_list` filters by `status` (`seed`, `growing`, `ready`, `done`, `dropped`) |
 | `idea_promote` | Makes a project from an idea, linked both ways, as `life idea promote` |
-| `projects_…`, `project_…` | The same for projects; fields `status`, `start`, `due`, `area`, `task_list`, `sources` and `websites` (URLs separated by spaces; setting one replaces its list); `projects_list` filters by `status` |
-| `tasks_list` | Open tasks (or `today`, `overdue`, `all`) by due date then priority, with the current local time; filters: task lists, project (ID or title), category |
+| `projects_…`, `project_…` | The same for projects (with `project_categories`); fields `status`, `start`, `due`, `area`, `category`, `sources` and `websites` (URLs separated by spaces; setting one replaces its list); `projects_list` also filters by `status` |
+| `tasks_list` | Open tasks (or `today`, `overdue`, `all`) by due date then priority, with the current local time; filters: task lists, category |
 | `task_get`, `event_get`, `contact_get` | One object with the fields of the editor (`life task edit` shows the same), its calendar or address book, and its text |
-| `task_create`, `task_update` | Fields `summary`, `due`, `start`, `status`, `priority`, `percent`, `categories`, `parent` (a task's ID, UID or summary), `project` (a project's ID or title), and the description. An update changes only the fields given and keeps every other line of the iCalendar as it was; it takes `updated` like `note_update` |
+| `task_create`, `task_update` | Fields `summary`, `due`, `start`, `status`, `priority`, `percent`, `categories`, `parent` (a task's ID, UID or summary), and the description. An update changes only the fields given and keeps every other line of the iCalendar as it was; it takes `updated` like `note_update` |
 | `task_done` | Completes a task (a repeating one as a whole series), as `life task done` |
 | `events_agenda` | Events from one day to another (default: 7 days from today), repeating events expanded |
 | `event_create`, `event_update` | Fields `summary`, `start`, `end`, `all_day`, `location`, `rrule`, `categories`, `status`. A start without an end lasts one hour; a date as start makes an all-day event; moving the start keeps the length. A change to a repeating event changes the series |
@@ -1896,14 +1926,15 @@ at one for its name, as used below):
   CalDAV apps see them; the app leaves these lists out of Today's tasks and of
   the board's default columns.
 - **Items** per type, in three panes: the list with filters (notebook, tag,
-  archived, category for notes, status for ideas and projects, read status for
+  archived, category for notes, projects and articles, status for ideas and
+  projects, read status for
   articles; a category includes those under it) and its order (a Sort menu:
   updated or created, newest or oldest first, title A to Z or Z to A; the pin
   button puts pinned items on top; each item type remembers its order on this
   device) on the left, the selected item in the middle (type, notebook and
   status in a row above its rendered Markdown, each editable there), and the
-  properties panel (the other fields, tags, pinned, archived, dates; a note's
-  category suggests the ones in use as you type; a project's sources and
+  properties panel (the other fields, tags, pinned, archived, dates; a
+  category suggests the ones its type uses as you type; a project's sources and
   websites are links, each with × to remove it and a field to add one),
   attachments and links on the right. Links shows "Linked from" and "Links
   to"; "Add a link…" searches everything (items, events, tasks, journal entries,

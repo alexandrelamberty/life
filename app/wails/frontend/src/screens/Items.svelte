@@ -1,23 +1,34 @@
 <script lang="ts">
   // A list of items with a preview of the selected one (split view), or its
   // editor (?edit=<buffer>, decision 0036). On the phone, the list, or the
-  // selected item full screen with a way back.
+  // selected item full screen with a way back. Notes, projects and articles
+  // also have a tree of their categories (decisions 0081, 0082); on the
+  // desktop, Ctrl+ and Shift+click select items for the Actions menu.
   import ChevronLeft from '@lucide/svelte/icons/chevron-left'
   import Globe from '@lucide/svelte/icons/globe'
+  import List from '@lucide/svelte/icons/list'
+  import ListTree from '@lucide/svelte/icons/list-tree'
   import Pin from '@lucide/svelte/icons/pin'
   import PinOff from '@lucide/svelte/icons/pin-off'
   import Plus from '@lucide/svelte/icons/plus'
+  import CategoryTree from '../components/CategoryTree.svelte'
+  import ContextMenu, { type MenuEntry } from '../components/ContextMenu.svelte'
   import IconButton from '../components/IconButton.svelte'
+  import ItemActions from '../components/ItemActions.svelte'
+  import PromptDialog from '../components/PromptDialog.svelte'
+  import RemoveCategoryDialog from '../components/RemoveCategoryDialog.svelte'
   import Splitter from '../components/Splitter.svelte'
   import Edit from './Edit.svelte'
   import ItemView from './ItemView.svelte'
-  import { ItemService, message, type Category, type Collection, type ItemSummary, type Tag } from '../lib/api'
-  import { categoryOptions } from '../lib/categories'
+  import { ItemService, message, type Category, type CategoryNode, type Collection, type ItemSummary, type Tag } from '../lib/api'
+  import { categorized, categoryOptions, categoryProblem, normalizeCategory } from '../lib/categories'
+  import { joinPath, levelOf, openTo, parentOf, renamed, treeKey, under, type TreeRow } from '../lib/categorytree'
+  import { kept, mods, none, select, selecting, type Mods, type Selection } from '../lib/move'
   import { showList } from '../lib/columns'
   import { choices } from '../lib/fields'
   import { orderOf, parseStored, sorts, storageKey, type Order } from '../lib/listsort'
   import { href } from '../lib/route'
-  import { app, go, openDraft } from '../lib/state.svelte'
+  import { app, attempt, confirmDialog, go, openDraft } from '../lib/state.svelte'
 
   let { type = '' }: { type?: string } = $props()
 
@@ -25,7 +36,44 @@
   let notebooks: Collection[] = $state([])
   let tags: Tag[] = $state([])
   let categories: Category[] = $state([])
+  let tree: CategoryNode[] = $state([])
   let error = $state('')
+
+  // The selection (desktop): Ctrl+ and Shift+click.
+  let sel: Selection = $state(none)
+
+  // The view, List or Tree, and the tree's open categories: remembered per type.
+  const viewKey = (t: string) => `life.list.${t || 'all'}.view`
+  const openKey = (t: string) => `life.list.${t || 'all'}.open`
+  let treeView = $state(false)
+  let open: Set<string> = $state(new Set())
+  let loadedFor = ''
+  $effect.pre(() => {
+    if (loadedFor === type) return
+    loadedFor = type
+    treeView = categorized(type) && readStored(viewKey(type)) === 'tree'
+    let o: string[] = []
+    try {
+      o = JSON.parse(readStored(openKey(type)) ?? '[]')
+    } catch {
+      // a damaged value: everything closed
+    }
+    open = new Set(Array.isArray(o) ? o : [])
+    sel = none
+  })
+  $effect(() => writeStored(openKey(loadedFor), JSON.stringify([...open])))
+
+  function setView(t: boolean) {
+    treeView = t
+    writeStored(viewKey(type), t ? 'tree' : 'list')
+  }
+
+  // What is asked on top of the list.
+  let menu: { x: number; y: number; entries: MenuEntry[] } | null = $state(null)
+  type Prompt = { title: string; message?: string; value?: string; action: string; options?: string[]; category?: boolean; answer: (v: string) => void }
+  let prompt: Prompt | null = $state(null)
+  let removing: { path: string; count: number } | null = $state(null)
+  let manage = $derived(!app.mobile)
 
   let q = $derived(app.route.query)
   let selected = $derived(q.id ?? '')
@@ -52,16 +100,24 @@
 
   $effect(() => {
     void app.version
-    const f = { type, tags: tag ? [tag] : [], status, category, notebook, archived, pinned: false, pinned_first: pinnedFirst, sort, limit: 500 }
+    // The tree shows every category: the category filter is the list's.
+    const f = { type, tags: tag ? [tag] : [], status, category: treeView ? '' : category, notebook, archived, pinned: false, pinned_first: pinnedFirst, sort, limit: treeView ? 5000 : 500 }
     ItemService.List(f)
-      .then((v) => ((items = v ?? []), (error = '')))
+      .then((v) => {
+        items = v ?? []
+        error = ''
+        sel = kept(sel, items.map((it) => it.id))
+      })
       .catch((e) => (error = message(e)))
   })
   $effect(() => {
     void app.version
     ItemService.Notebooks().then((v) => (notebooks = v ?? []))
     ItemService.Tags().then((v) => (tags = v ?? []))
-    if (type === 'note') ItemService.Categories().then((v) => (categories = v ?? []))
+    if (categorized(type)) {
+      ItemService.Categories(type).then((v) => (categories = v ?? []))
+      ItemService.CategoryTree(type).then((v) => (tree = v ?? []))
+    }
   })
 
   function readStored(k: string): string | null {
@@ -69,6 +125,14 @@
       return localStorage.getItem(k)
     } catch {
       return null
+    }
+  }
+
+  function writeStored(k: string, v: string) {
+    try {
+      localStorage.setItem(k, v)
+    } catch {
+      // storage unavailable: kept until the list is left
     }
   }
 
@@ -97,12 +161,219 @@
     return href('items', type || undefined) + (s ? '?' + s : '')
   }
 
-  function key(e: KeyboardEvent) {
+  function key(e: KeyboardEvent, order: string[] = items.map((it) => it.id)) {
+    if (e.key === 'Escape' && sel.ids.length) {
+      sel = none
+      e.preventDefault()
+      return
+    }
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
-    const i = items.findIndex((it) => it.id === selected)
-    const next = items[e.key === 'ArrowDown' ? Math.min(i + 1, items.length - 1) : Math.max(i - 1, 0)]
-    if (next) go(withQuery('id', next.id))
+    const i = order.indexOf(selected)
+    const next = order[e.key === 'ArrowDown' ? Math.min(i + 1, order.length - 1) : Math.max(i - 1, 0)]
+    if (next) go(withQuery('id', next))
     e.preventDefault()
+  }
+
+  /** clickItem selects with Ctrl or Shift held (desktop); a plain click opens. */
+  function clickItem(e: MouseEvent, id: string) {
+    if (!manage) return
+    const m = mods(e)
+    if (!selecting(m)) return
+    e.preventDefault()
+    pick(id, m, items.map((it) => it.id))
+  }
+
+  function pick(id: string, m: Mods, order: string[]) {
+    // The item open counts as picked: Ctrl+click on another selects both.
+    const base = sel.ids.length === 0 && selected && order.includes(selected) ? { ids: [selected], anchor: selected } : sel
+    sel = select(base, id, order, m)
+  }
+
+  const nouns: Record<string, string> = { memo: 'memo', note: 'note', project: 'project', idea: 'idea', article: 'article' }
+  let noun = $derived(nouns[type] ?? 'item')
+  function counted(n: number): string {
+    return `${n} ${noun}${n === 1 ? '' : 's'}`
+  }
+
+  /** paths are every category in the tree, for suggestions. */
+  let paths = $derived.by(() => {
+    const out: string[] = []
+    const walk = (ns: CategoryNode[]) => ns.forEach((n) => (out.push(n.path), walk(n.children ?? [])))
+    walk(tree)
+    return out
+  })
+
+  function ask(p: Prompt) {
+    prompt = p
+  }
+
+  /** setMany changes the items, then says how many changed. */
+  async function setMany(ids: string[], exprs: string[], done: (n: number) => string) {
+    const n = await attempt(ItemService.SetMany(ids, exprs))
+    if (n === undefined) return
+    app.notify(n === 0 ? 'Nothing to change' : done(n))
+  }
+
+  /** act runs an action of the Actions menu on ids. */
+  async function act(action: string, ids: string[]) {
+    const which = ids.length === 1 ? `this ${noun}` : counted(ids.length)
+    if (action.startsWith('notebook:')) {
+      const slug = action.slice('notebook:'.length)
+      return setMany(ids, ['collection=' + slug], (n) => `Moved ${counted(n)} to ${slug}`)
+    }
+    switch (action) {
+      case 'category':
+        return ask({
+          title: `Move ${which} to a category`,
+          message: 'An existing category or a new one; levels are separated by /.',
+          action: 'Move',
+          options: paths,
+          category: true,
+          answer: (c) => {
+            if (treeView) open = openTo(open, joinPath(c, 'x'))
+            setMany(ids, ['category=' + c], (n) => `Moved ${counted(n)} to ${c}`)
+          },
+        })
+      case 'nocategory':
+        return setMany(ids, ['category='], (n) => `${counted(n)} without a category`)
+      case 'tag':
+      case 'untag': {
+        const add = action === 'tag'
+        const own = [...new Set(items.filter((it) => ids.includes(it.id)).flatMap((it) => it.tags ?? []))].filter((t): t is string => !!t).sort()
+        return ask({
+          title: add ? `Add a tag to ${which}` : `Remove a tag from ${which}`,
+          action: add ? 'Add' : 'Remove',
+          options: add ? tags.map((t) => t.name) : own,
+          answer: (t) => setMany(ids, [(add ? 'tags+=' : 'tags-=') + t], (n) => `${add ? 'Tagged' : 'Untagged'} ${counted(n)}`),
+        })
+      }
+      case 'pin':
+      case 'unpin':
+        return setMany(ids, ['pinned=' + (action === 'pin')], (n) => `${action === 'pin' ? 'Pinned' : 'Unpinned'} ${counted(n)}`)
+      case 'archive':
+      case 'unarchive':
+        return setMany(ids, ['archived=' + (action === 'archive')], (n) => `${action === 'archive' ? 'Archived' : 'Unarchived'} ${counted(n)}`)
+      case 'delete': {
+        const ok = await confirmDialog({
+          title: `Delete ${which}?`,
+          message: 'They are deleted on every device. A device that edits one before it syncs keeps it.',
+          confirm: 'Delete',
+          danger: true,
+        })
+        if (!ok) return
+        if ((await attempt(ItemService.DeleteMany(ids), `Deleted ${counted(ids.length)}`)) === undefined) return
+        sel = none
+        if (ids.includes(selected)) go(withQuery('id', ''))
+      }
+    }
+  }
+
+  /** The items to act on from a right click on it: the selection when it is in it. */
+  function target(id: string): string[] {
+    if (sel.ids.includes(id)) return sel.ids
+    sel = { ids: [id], anchor: id }
+    return [id]
+  }
+
+  function itemMenu(it: ItemSummary, x: number, y: number) {
+    const ids = target(it.id)
+    const one = ids.length === 1
+    menu = {
+      x,
+      y,
+      entries: [
+        ...(one ? [{ label: 'Open', action: () => go(withQuery('id', it.id)) }] : []),
+        ...(categorized(type)
+          ? [{ label: 'Move to category…', action: () => act('category', ids) }, { label: 'Remove from its category', action: () => act('nocategory', ids) }]
+          : []),
+        null,
+        { label: 'Add a tag…', action: () => act('tag', ids) },
+        one && it.pinned ? { label: 'Unpin', action: () => act('unpin', ids) } : { label: 'Pin', action: () => act('pin', ids) },
+        one && it.archived ? { label: 'Unarchive', action: () => act('unarchive', ids) } : { label: 'Archive', action: () => act('archive', ids) },
+        null,
+        { label: one ? 'Delete…' : `Delete ${counted(ids.length)}…`, action: () => act('delete', ids), danger: true },
+      ],
+    }
+  }
+
+  function newCategory(parent: string) {
+    ask({
+      title: parent ? `New category in ${parent}` : 'New category',
+      message: 'It is kept on this device until a ' + noun + ' has it.',
+      action: 'Create',
+      category: true,
+      answer: async (name) => {
+        const path = joinPath(parent, name)
+        const added = await attempt(ItemService.AddCategory(type, path))
+        if (added === false) app.notify(`“${path}” exists already`)
+        open = openTo(open, joinPath(path, 'x'))
+      },
+    })
+  }
+
+  async function moveCategory(from: string, to: string) {
+    const n = await attempt(ItemService.MoveCategory(type, from, to))
+    if (n === undefined) return
+    open = openTo(renamed(open, from, to), to)
+    app.notify(`Moved “${from}” to “${to}”` + (n ? ` (${counted(n)})` : ''))
+  }
+
+  function categoryMenu(r: TreeRow | null, x: number, y: number) {
+    if (!r || r.kind === 'none') {
+      menu = { x, y, entries: [{ label: 'New category…', action: () => newCategory('') }] }
+      return
+    }
+    if (r.kind === 'item' && r.item) return itemMenu(r.item, x, y)
+    const path = r.path
+    const inIt = items.filter((it) => it.category && under(it.category, path)).map((it) => it.id)
+    menu = {
+      x,
+      y,
+      entries: [
+        { label: 'New category inside…', action: () => newCategory(path) },
+        {
+          label: 'Rename…',
+          action: () =>
+            ask({
+              title: `Rename “${path}”`,
+              value: levelOf(path),
+              action: 'Rename',
+              category: true,
+              answer: (name) => moveCategory(path, joinPath(parentOf(path), name)),
+            }),
+        },
+        {
+          label: 'Move to…',
+          action: () =>
+            ask({
+              title: `Move “${path}”`,
+              message: 'Its whole path: what is below it moves with it.',
+              value: path,
+              action: 'Move',
+              options: paths.filter((p) => !under(p, path)).map((p) => joinPath(p, levelOf(path))),
+              category: true,
+              answer: (to) => moveCategory(path, to),
+            }),
+        },
+        { label: `Select its ${noun}s`, action: () => (sel = { ids: inIt, anchor: inIt[0] ?? '' }), disabled: inIt.length === 0 },
+        null,
+        { label: 'Remove…', action: () => (removing = { path, count: r.count }), danger: true },
+      ],
+    }
+  }
+
+  async function dropItems(ids: string[], c: string) {
+    if (c) open = openTo(open, joinPath(c, 'x'))
+    await setMany(ids, ['category=' + c], (n) => (c ? `Moved ${counted(n)} to ${c}` : `${counted(n)} without a category`))
+    sel = none
+  }
+
+  async function removeCategory(path: string, to: string) {
+    const n = await attempt(ItemService.RemoveCategory(type, path, to))
+    if (n === undefined) return
+    open = new Set([...open].filter((k) => !(k.startsWith('c:') && under(k.slice(2), path))))
+    if (n) open = openTo(renamed(open, path, to), to ? joinPath(to, 'x') : '')
+    app.notify(`Removed “${path}”` + (n ? `: ${counted(n)} now in ${to ? '“' + to + '”' : 'no category'}` : ''))
   }
 
   const titles: Record<string, string> = { memo: 'Memos', note: 'Notes', project: 'Projects', idea: 'Ideas', article: 'Articles' }
@@ -115,11 +386,15 @@
     <div class="toolbar">
       <h1>{titles[type] ?? 'Items'}</h1>
       <span class="spacer"></span>
+      {#if categorized(type)}
+        <IconButton icon={List} label="List" pressed={!treeView} onclick={() => setView(false)} />
+        <IconButton icon={ListTree} label="Tree of categories" pressed={treeView} onclick={() => setView(true)} />
+      {/if}
       {#if type}
         <IconButton kind="primary" icon={Plus} label="New {type}" onclick={() => openDraft(ItemService.New(type, q.notebook ?? ''))} />
       {/if}
     </div>
-    <div class="row filters" class:grid={type === 'note' || !!statusChoices}>
+    <div class="row filters" class:grid={(categorized(type) && !treeView) || !!statusChoices}>
       <select value={q.notebook ?? ''} onchange={(e) => go(withQuery('notebook', e.currentTarget.value))} aria-label="Notebook">
         <option value="">All notebooks</option>
         {#each notebooks as n (n.slug)}<option value={n.slug}>{n.name || n.slug}</option>{/each}
@@ -129,7 +404,7 @@
         {#each tags as t (t.name)}<option value={t.name}>#{t.name} ({t.count})</option>{/each}
         {#if q.tag && !tags.some((t) => t.name === q.tag)}<option value={q.tag}>#{q.tag}</option>{/if}
       </select>
-      {#if type === 'note'}
+      {#if categorized(type) && !treeView}
         <select value={category} onchange={(e) => go(withQuery('category', e.currentTarget.value))} aria-label="Category">
           <option value="">All categories</option>
           {#each categoryOptions(categories) as c (c.name.toLowerCase())}
@@ -153,6 +428,15 @@
       </select>
     </div>
     <div class="row order">
+      {#if sel.ids.length && manage}
+      <ItemActions
+        count={sel.ids.length}
+        categorized={categorized(type)}
+        {notebooks}
+        onaction={(a) => act(a, sel.ids)}
+        onclear={() => (sel = none)}
+      />
+      {:else}
       <select value={sort} onchange={(e) => setOrder({ sort: e.currentTarget.value as Order['sort'], pinnedFirst })} aria-label="Sort">
         {#each sorts as [v, label] (v)}<option value={v}>{label}</option>{/each}
       </select>
@@ -162,13 +446,38 @@
         pressed={pinnedFirst}
         onclick={() => setOrder({ sort, pinnedFirst: !pinnedFirst })}
       />
+      {/if}
     </div>
     {#if error}<p class="error">{error}</p>{/if}
+    {#if treeView}
+    <CategoryTree
+      nodes={tree}
+      {items}
+      bind:open
+      selectedId={selected}
+      {sel}
+      {manage}
+      hrefFor={(id) => withQuery('id', id)}
+      onselect={pick}
+      onkey={key}
+      ondropitems={dropItems}
+      ondropcategory={moveCategory}
+      oncontext={categoryMenu}
+    />
+    {:else}
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-    <ul class="list" tabindex="0" onkeydown={key}>
+    <ul class="list" tabindex="0" onkeydown={(e) => key(e)}>
       {#each items as it (it.id)}
-        <li class:selected={it.id === selected}>
-          <a href={withQuery('id', it.id)}>
+        <li class:selected={it.id === selected} class:picked={sel.ids.includes(it.id)}>
+          <a
+            href={withQuery('id', it.id)}
+            onclick={(e) => clickItem(e, it.id)}
+            oncontextmenu={(e) => {
+              if (!manage) return
+              e.preventDefault()
+              itemMenu(it, e.clientX, e.clientY)
+            }}
+          >
             <div class="row">
               {#if it.pinned}<span class="pin" title="Pinned" aria-label="Pinned"><Pin size={14} /></span>{/if}
               {#if it.published}<span class="pin" title="Published on the website" aria-label="Published"><Globe size={14} /></span>{/if}
@@ -187,6 +496,7 @@
         <li class="empty">Nothing here yet.</li>
       {/each}
     </ul>
+    {/if}
   </section>
   {/if}
   <section class="detail">
@@ -205,6 +515,38 @@
     {/if}
   </section>
 </div>
+
+{#if menu}<ContextMenu x={menu.x} y={menu.y} entries={menu.entries} onclose={() => (menu = null)} />{/if}
+{#if prompt}
+  {@const p = prompt}
+  <PromptDialog
+    title={p.title}
+    message={p.message}
+    value={p.value}
+    action={p.action}
+    options={p.options}
+    check={p.category ? categoryProblem : (s) => (s.includes(',') ? 'One tag, without a comma.' : '')}
+    normalize={p.category ? normalizeCategory : (s) => s.trim()}
+    onanswer={(v) => {
+      const answer = p.answer // p follows prompt: read it before closing
+      prompt = null
+      if (v !== null) answer(v)
+    }}
+  />
+{/if}
+{#if removing}
+  {@const r = removing}
+  <RemoveCategoryDialog
+    path={r.path}
+    count={r.count}
+    {noun}
+    onanswer={(to) => {
+      const path = r.path // r follows removing: read it before closing
+      removing = null
+      if (to !== null) removeCategory(path, to)
+    }}
+  />
+{/if}
 
 <style>
   .split {
@@ -235,6 +577,11 @@
   .pane > .order {
     padding: 0 1rem;
     flex-wrap: nowrap;
+    min-height: 2.25rem; /* the sort select's: the Actions bar in its place moves no row */
+  }
+  .order > :global(.selection) {
+    flex: 1;
+    align-self: stretch;
   }
   .order select {
     flex: 1;
@@ -281,6 +628,9 @@
   }
   .category {
     color: var(--accent);
+  }
+  li.picked > a {
+    background: color-mix(in srgb, var(--accent) 16%, transparent);
   }
   .detail {
     min-width: 0;
