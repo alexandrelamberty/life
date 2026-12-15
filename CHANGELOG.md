@@ -16,6 +16,13 @@ Android app. The section of a version is the text of its GitHub release
   the folders become the category of notes, projects and articles, and one
   tag on memos and ideas (`home/garden`) (decision 0084).
 
+### Attachments
+
+- A popped-out attachment or file of a share fills its window edge to edge,
+  with a status bar under it: the file's name, size and details, *Open*,
+  *Save…* and *Print* (pictures, PDFs, sheets, documents and text)
+  (decision 0085).
+
 ## v0.6.0 — Tasks, projects and collections (2026-12-15)
 
 The data model, before the features built on it: tasks are plain CalDAV

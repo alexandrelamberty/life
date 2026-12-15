@@ -24,6 +24,8 @@ export interface Embed {
    */
   open?: () => void
   popOut?: () => void
+  /** asks where to save a copy and saves it; false when the user cancels (decision 0085) */
+  save?: () => Promise<boolean>
   /** a file of a share: the viewers that need Go read it there (lib/embeds/source.ts) */
   share?: { share: string; path: string }
 }

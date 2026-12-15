@@ -741,3 +741,86 @@ a.life-file:hover + .life-file-actions,
 .markdown img.life-svg {
   max-width: 100%;
 }
+
+/* A file's own window (decisions 0063, 0076, 0085): QuickFile and
+   QuickShareFile. The viewer fills the window, edge to edge: every box
+   between the window and the viewer stretches, so the viewer's height=100%
+   is the window's and the frame's body scrolls what is longer; its status
+   bar is under it. */
+.quick-file {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+}
+.quick-file > .error {
+  margin: 0;
+  padding: 0.75rem 1rem;
+}
+.quick-file > .body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.quick-file > .body > .markdown,
+.quick-file .life-embed,
+.quick-file .life-embed > div,
+.quick-file figure.frame {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+.quick-file figure.frame > .body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+/* Pictures and videos take no height: they fit the window both ways. */
+.quick-file figure.frame > .body > .pic,
+.quick-file figure.frame > .body > div:has(> video) {
+  height: 100%;
+}
+.quick-file .pic img,
+.quick-file video {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: contain;
+}
+.quick-file .none {
+  margin: 0;
+  padding: 1rem;
+}
+/* Print (decision 0085): the viewer's whole content on white, the status
+   bar left out (EmbedFrame); a picture fits one page. */
+@media print {
+  html:has(.quick-file),
+  html:has(.quick-file) body,
+  html:has(.quick-file) #app {
+    height: auto;
+    overflow: visible;
+    background: #fff;
+  }
+  .quick-file,
+  .quick-file > .body,
+  .quick-file > .body > .markdown,
+  .quick-file .life-embed,
+  .quick-file .life-embed > div,
+  .quick-file figure.frame,
+  .quick-file figure.frame > .body,
+  .quick-file figure.frame > .body > .pic {
+    display: block;
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+    background: #fff;
+  }
+  .quick-file .pic img {
+    height: auto;
+    max-height: 100vh;
+  }
+}

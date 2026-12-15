@@ -10,9 +10,17 @@
 // cross-origin redirects of the top-level worker script"). The frame waits
 // for the worker's first message; when the worker fails instead, it imports
 // the worker's code itself and pdf.js parses in the frame, still sandboxed.
+//
+// The sandbox refuses print(). To print (decision 0085) the parent posts
+// { print: true }; the frame draws each page again, printWidth pixels
+// across, and answers { printPages: Blob[] } (PNG), which the parent prints
+// as images. A PDF that could not be read answers { printPages: [] }.
 
 /** maxPages is how many pages the frame draws. */
 export const maxPages = 200
+
+/** printWidth is how many pixels across a page is drawn for printing: about 240 dpi on A4. */
+export const printWidth = 2000
 
 /** pdfFrame is the frame's document (srcdoc). */
 export const pdfFrame = `<!doctype html>
@@ -22,11 +30,35 @@ canvas{display:block;width:calc(100% - 16px);height:auto;margin:8px auto;box-sha
 p{color:#eee;font:14px system-ui,sans-serif;padding:0.5rem 1rem;margin:0}
 </style></head><body><p id="s">Loading…</p><script type="module">
 let started = false
+let doc = null
+let drawn = null
 const say = (m) => parent.postMessage(m, '*')
 addEventListener('message', async (ev) => {
+  if (ev.source !== parent || !ev.data || !ev.data.print) return
+  const pages = []
+  try {
+    await drawn
+    const n = doc ? Math.min(doc.numPages, ${maxPages}) : 0
+    for (let i = 1; i <= n; i++) {
+      const p = await doc.getPage(i)
+      const vp = p.getViewport({ scale: ${printWidth} / p.getViewport({ scale: 1 }).width })
+      const c = document.createElement('canvas')
+      c.width = Math.floor(vp.width)
+      c.height = Math.floor(vp.height)
+      await p.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise
+      pages.push(await new Promise((resolve) => c.toBlob(resolve, 'image/png')))
+      c.width = c.height = 0
+    }
+  } catch {}
+  say({ printPages: pages.filter(Boolean) })
+})
+addEventListener('message', (ev) => {
   if (started || ev.source !== parent || !ev.data || !ev.data.lib) return
+  drawn = draw(ev.data)
+})
+async function draw(msg) {
   started = true
-  const { lib, worker, data, page } = ev.data
+  const { lib, worker, data, page } = msg
   const s = document.getElementById('s')
   try {
     const url = (src) => URL.createObjectURL(new Blob([src], { type: 'text/javascript' }))
@@ -46,7 +78,7 @@ addEventListener('message', async (ev) => {
     })
     if (port) pdfjs.GlobalWorkerOptions.workerPort = port
     else await import(workerURL) // sets globalThis.pdfjsWorker: pdf.js then runs here, without a worker
-    const doc = await pdfjs.getDocument({ data, isEvalSupported: false }).promise
+    doc = await pdfjs.getDocument({ data, isEvalSupported: false }).promise
     say({ pages: doc.numPages })
     s.remove()
     const n = Math.min(doc.numPages, ${maxPages})
@@ -71,8 +103,9 @@ addEventListener('message', async (ev) => {
     }
   } catch (e) {
     s.textContent = 'Cannot show this PDF: ' + ((e && e.message) || e)
+    doc = null
     say({ error: String((e && e.message) || e) })
   }
-})
+}
 say({ ready: true })
 </script></body></html>`

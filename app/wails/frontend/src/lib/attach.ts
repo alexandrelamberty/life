@@ -57,7 +57,21 @@ export function tooLarge(files: { name: string; size: number }[], limit = MAX_AT
  * viewer for (not archives and other files only their program shows).
  */
 export function canPopOut(o: { mobile: boolean; route: string; mime: string; name: string }): boolean {
-  if (o.mobile || o.route === 'quick-file' || o.route === 'quick-sharefile') return false
+  if (o.mobile || inFileWindow(o.route)) return false
   const k = fileKind(o.mime, o.name)
   return k !== 'archive' && k !== 'file'
+}
+
+/** inFileWindow is true on the page of a file's own window (decisions 0063, 0076). */
+export function inFileWindow(route: string): boolean {
+  return route === 'quick-file' || route === 'quick-sharefile'
+}
+
+/**
+ * canPrint says whether a viewer's file prints from its window (decision
+ * 0085): pictures, PDFs, sheets, documents and text. Sound, video, 3D
+ * models and files the app has no viewer for do not.
+ */
+export function canPrint(kind: string): boolean {
+  return ['image', 'pdf', 'sheet', 'doc', 'text', 'render'].includes(kind)
 }

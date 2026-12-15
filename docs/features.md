@@ -108,7 +108,8 @@ What Life Suite does today, part by part. Planned features are in the
   day/week/month calendar, journal, contacts, a Ctrl+K palette (commands and
   search), conflicts, pairing and background sync.
 - Attachments in the text open in their program, or pop out into a floating
-  window of their own with Life's viewer (sheets, PDFs, documents, text…).
+  window of their own with Life's viewer (sheets, PDFs, documents, text…),
+  edge to edge, with a status bar to open, save a copy or print the file.
 - Ctrl+K opens a found item in the window or in the floating quick viewer
   (your choice; Shift+Enter the other way); pin the viewers to keep several
   notes open side by side, each in its own small window.
