@@ -19,6 +19,14 @@ Android app. The section of a version is the text of its GitHub release
   `life task list --category project:<id>` finds them.
 - A project's task list (`task_list`) is no longer shown or set.
 
+### Categories
+
+- Projects and articles have a category, like notes (`Home / Garden`):
+  `life project list --category`, `life project categories`,
+  `life article categories`, the category filter of the app's Projects and
+  Articles lists, and MCP `project_categories` and `article_categories`
+  (decision 0080).
+
 ### Moving
 
 - `life cal mv`, `life task mv`, `life journal mv` and `life contact mv`
@@ -39,6 +47,8 @@ Android app. The section of a version is the text of its GitHub release
 
 - Update `lifed` first, then the devices: this version migrates the
   database (0006), and an older build refuses a migrated one.
+- A project's or article's category cannot be read before v0.6.0: set one
+  only once the server and every device run this version.
 
 ## v0.5.0 — Devices and backup (2026-12-15)
 

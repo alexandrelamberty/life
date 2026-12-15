@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 
 	"life/core/collections"
@@ -61,7 +62,7 @@ type ItemSummary struct {
 	Published bool     `json:"published"`
 	Status    string   `json:"status,omitempty"`   // idea/project status, article read_status
 	Due       string   `json:"due,omitempty"`      // memo/project due date
-	Category  string   `json:"category,omitempty"` // note category (decision 0041)
+	Category  string   `json:"category,omitempty"` // notes, projects, articles (decisions 0041, 0080)
 	Updated   string   `json:"updated"`
 	Excerpt   string   `json:"excerpt"`
 }
@@ -71,7 +72,7 @@ type ItemFilter struct {
 	Type     string   `json:"type"` // "" = all types
 	Tags     []string `json:"tags"`
 	Status   string   `json:"status"`
-	Category string   `json:"category"` // notes in it or a lower level of it (decision 0041)
+	Category string   `json:"category"` // items in it or a lower level of it (decisions 0041, 0080)
 	Notebook string   `json:"notebook"`
 	Archived string   `json:"archived"` // "" = hide archived, "include", "only"
 	Pinned   bool     `json:"pinned"`   // only pinned items
@@ -567,15 +568,23 @@ func (s *ItemService) Tags() ([]Tag, error) {
 	return out, nil
 }
 
-// Category is a note category and how many notes it has.
+// Category is a category and how many items of a type have it.
 type Category struct {
 	Name  string `json:"name"`
 	Count int    `json:"count"`
 }
 
-// Categories lists the categories of notes (decision 0041).
-func (s *ItemService) Categories() ([]Category, error) {
-	cs, err := s.a.c.DB.Categories(s.ctx())
+// Categories lists the categories of items of type t, or of every type
+// with categories when t is "" (decisions 0041, 0080).
+func (s *ItemService) Categories(t string) ([]Category, error) {
+	var types []model.ItemType
+	if t != "" {
+		if !model.Categorized(model.ItemType(t)) {
+			return nil, &model.ValidationError{Field: "type", Msg: fmt.Sprintf("%ss have no category", t)}
+		}
+		types = []model.ItemType{model.ItemType(t)}
+	}
+	cs, err := s.a.c.DB.Categories(s.ctx(), types...)
 	if err != nil {
 		return nil, err
 	}

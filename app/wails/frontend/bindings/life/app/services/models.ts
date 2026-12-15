@@ -132,7 +132,7 @@ export interface BackupState {
 }
 
 /**
- * Category is a note category and how many notes it has.
+ * Category is a category and how many items of a type have it.
  */
 export interface Category {
     "name": string;
@@ -588,7 +588,7 @@ export interface ItemFilter {
     "status": string;
 
     /**
-     * notes in it or a lower level of it (decision 0041)
+     * items in it or a lower level of it (decisions 0041, 0080)
      */
     "category": string;
     "notebook": string;
@@ -639,7 +639,7 @@ export interface ItemSummary {
     "due"?: string;
 
     /**
-     * note category (decision 0041)
+     * notes, projects, articles (decisions 0041, 0080)
      */
     "category"?: string;
     "updated": string;

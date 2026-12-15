@@ -58,10 +58,11 @@ export function Backlinks(ref: string): $CancellablePromise<$models.LinkedObject
 }
 
 /**
- * Categories lists the categories of notes (decision 0041).
+ * Categories lists the categories of items of type t, or of every type
+ * with categories when t is "" (decisions 0041, 0080).
  */
-export function Categories(): $CancellablePromise<$models.Category[] | null> {
-    return $Call.ByID(2615506182);
+export function Categories(t: string): $CancellablePromise<$models.Category[] | null> {
+    return $Call.ByID(2615506182, t);
 }
 
 /**

@@ -155,7 +155,7 @@ func TestRenderFieldOrder(t *testing.T) {
 		}
 	}
 	want := []string{"id", "type", "title", "collection", "tags", "links", "pinned", "archived",
-		"status", "start", "due", "area", "sources", "websites", "alpha", "zeta", "created", "updated", "rev"}
+		"status", "start", "due", "area", "category", "sources", "websites", "alpha", "zeta", "created", "updated", "rev"}
 	if !reflect.DeepEqual(keys, want) {
 		t.Errorf("keys = %v\nwant   %v", keys, want)
 	}

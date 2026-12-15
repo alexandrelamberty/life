@@ -10,6 +10,7 @@ archived: true
 url: https://example.com/a?b=c#d
 author: 'Ann: B'
 site: Example
+category: null
 published: 2026-01-02
 read_status: reading
 rating: 4

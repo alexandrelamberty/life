@@ -1,4 +1,4 @@
-// Note categories (decision 0041): levels separated by " / ".
+// Categories of notes, projects and articles (decisions 0041, 0080): levels separated by " / ".
 
 import type { Category } from './api'
 
@@ -7,7 +7,7 @@ export interface CategoryOption {
   name: string // the full category, "Software Engineering / Tools"
   label: string // its last level, "Tools"
   depth: number // 0 for a top level
-  count: number // notes in it and its lower levels
+  count: number // items in it and its lower levels
 }
 
 /**
@@ -35,4 +35,10 @@ export function categoryOptions(cats: Category[]): CategoryOption[] {
     }
     return x.length - y.length
   })
+}
+
+/** categorized says whether items of a type have a category: notes
+ *  (decision 0041), projects and articles (decision 0080). */
+export function categorized(type: string): boolean {
+  return type === 'note' || type === 'project' || type === 'article'
 }

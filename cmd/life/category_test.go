@@ -38,6 +38,43 @@ func TestNoteCategory(t *testing.T) {
 	c.fails(exitInvalid, "note", "set", gitID, "category=a\x01b")
 }
 
+// Projects and articles have a category too (decision 0080); each type
+// lists its own.
+func TestProjectAndArticleCategory(t *testing.T) {
+	c := newCLI(t)
+	garden := strings.TrimSpace(c.ok("project", "new", "Garden", "--no-edit"))
+	shed := strings.TrimSpace(c.ok("project", "new", "Shed", "--no-edit"))
+	art := strings.TrimSpace(c.ok("article", "new", "Pruning roses", "--no-edit"))
+	note := strings.TrimSpace(c.ok("note", "new", "Soil", "--no-edit"))
+	c.ok("project", "set", garden, "category=home/garden")
+	c.ok("project", "set", shed, "category=Home")
+	c.ok("article", "set", art, "category=Home / Garden")
+	c.ok("note", "set", note, "category=Home")
+
+	if got := c.ok("project", "show", garden); !strings.Contains(got, "category: home / garden\n") {
+		t.Errorf("show:\n%s", got)
+	}
+	if got := c.ok("project", "list", "--category", "home / garden", "--format", "plain"); !strings.Contains(got, garden) || strings.Contains(got, shed) {
+		t.Errorf("project list by category:\n%s", got)
+	}
+	if got := c.ok("article", "list", "--category", "HOME", "--format", "plain"); !strings.Contains(got, art) {
+		t.Errorf("article list by category:\n%s", got)
+	}
+	var cats []struct {
+		Category string `json:"category"`
+		Count    int    `json:"count"`
+	}
+	json.Unmarshal([]byte(c.ok("project", "categories", "--json")), &cats)
+	if len(cats) != 2 || cats[0].Category != "Home" || cats[1].Category != "home / garden" {
+		t.Errorf("project categories: %+v", cats)
+	}
+	if got := c.ok("article", "categories", "--format", "plain"); got != "Home / Garden\t1\n" {
+		t.Errorf("article categories: %q", got)
+	}
+	c.fails(exitInvalid, "article", "set", art, "category=a\x01b")
+	c.fails(exitUsage, "idea", "categories")
+}
+
 func TestImportMarkdown(t *testing.T) {
 	c := newCLI(t)
 	dir := t.TempDir()

@@ -19,6 +19,7 @@ status: active
 start: 2026-11-01
 due: 2027-03-31
 area: dev
+category: null
 sources:
   - https://git.example.org/alexandre/life-suite
   - https://github.com/example/life-suite-mirror

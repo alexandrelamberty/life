@@ -14,8 +14,8 @@ func TestMetaFieldNames(t *testing.T) {
 		TypeMemo:    {"due"},
 		TypeNote:    {"source", "category"},
 		TypeIdea:    {"status", "promoted_to"},
-		TypeProject: {"status", "start", "due", "area", "sources", "websites"},
-		TypeArticle: {"url", "author", "site", "published", "read_status", "rating"},
+		TypeProject: {"status", "start", "due", "area", "category", "sources", "websites"},
+		TypeArticle: {"url", "author", "site", "category", "published", "read_status", "rating"},
 	}
 	for typ, names := range want {
 		if got := MetaFieldNames(typ); !reflect.DeepEqual(got, names) {

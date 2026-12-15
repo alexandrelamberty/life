@@ -53,8 +53,9 @@ type MemoMeta struct {
 
 type NoteMeta struct {
 	Source string `json:"source,omitempty"`
-	// Category groups notes: free text, levels separated by " / "
-	// ("Software Engineering / Tools"); see NormalizeCategory. Decision 0041.
+	// Category groups notes, projects and articles: free text, levels
+	// separated by " / " ("Software Engineering / Tools"); see
+	// NormalizeCategory. Decisions 0041, 0080.
 	Category string `json:"category,omitempty"`
 }
 
@@ -68,6 +69,8 @@ type ProjectMeta struct {
 	Start  Date          `json:"start,omitempty"`
 	Due    Date          `json:"due,omitempty"`
 	Area   string        `json:"area,omitempty"`
+	// Category: as a note's (decision 0080).
+	Category string `json:"category,omitempty"`
 	// TaskList was the project's CalDAV task list (a collection slug). Projects
 	// have no tasks since decision 0077: it is still read, so meta written
 	// before that decodes, but it is no frontmatter field (meta:"-") and is
@@ -86,6 +89,7 @@ type ArticleMeta struct {
 	URL        string     `json:"url,omitempty"`
 	Author     string     `json:"author,omitempty"`
 	Site       string     `json:"site,omitempty"`
+	Category   string     `json:"category,omitempty"` // as a note's (decision 0080)
 	Published  Date       `json:"published,omitempty"`
 	ReadStatus ReadStatus `json:"read_status"`
 	Rating     int        `json:"rating,omitempty"` // 0 = unrated, else 1–5
@@ -105,6 +109,15 @@ func (m *NoteMeta) Validate() error {
 	}
 	return ValidateCategory(m.Category)
 }
+
+// Categorized reports whether items of type t have a category: notes
+// (decision 0041), projects and articles (decision 0080).
+func Categorized(t ItemType) bool {
+	return t == TypeNote || t == TypeProject || t == TypeArticle
+}
+
+// CategorizedTypes are the item types with a category, in schema order.
+var CategorizedTypes = []ItemType{TypeNote, TypeProject, TypeArticle}
 
 // MaxCategory is the longest category, in bytes.
 const MaxCategory = 200
@@ -169,6 +182,9 @@ func (m *ProjectMeta) Validate() error {
 	if err := dateField("due", m.Due); err != nil {
 		return err
 	}
+	if err := ValidateCategory(m.Category); err != nil {
+		return err
+	}
 	if m.TaskList != "" {
 		if err := ValidateSlug(m.TaskList); err != nil {
 			return invalid("task_list", "%v", err)
@@ -203,6 +219,9 @@ func webURL(name, s string) error {
 
 func (m *ArticleMeta) Validate() error {
 	if err := urlField("url", m.URL); err != nil {
+		return err
+	}
+	if err := ValidateCategory(m.Category); err != nil {
 		return err
 	}
 	if err := dateField("published", m.Published); err != nil {

@@ -44,9 +44,11 @@ func (e *env) itemCommand(t model.ItemType) *cobra.Command {
 	cmd.AddCommand(e.newCmd(t), e.listCmd(t), e.showCmd(t), e.editCmd(t), e.setCmd(t), e.rmCmd(t),
 		e.archiveCmd(t, true), e.archiveCmd(t, false), e.convertCmd(t), e.attachCmd(t), e.attachmentsCmd(t),
 		e.publishCmd(t, true), e.publishCmd(t, false))
+	if model.Categorized(t) {
+		cmd.AddCommand(e.categoriesCmd(t))
+	}
 	switch t {
 	case model.TypeNote:
-		cmd.AddCommand(e.categoriesCmd())
 	case model.TypeIdea:
 		cmd.AddCommand(e.promoteCmd())
 	case model.TypeArticle:
@@ -180,9 +182,9 @@ func (e *env) listCmd(t model.ItemType) *cobra.Command {
 	f.BoolVar(&o.pinnedFirst, "pinned-first", false, "list pinned items before the others")
 	f.IntVar(&o.limit, "limit", 0, "show at most n items")
 	f.StringVar(&o.collection, "collection", "", "only items in this notebook")
-	if t == model.TypeNote {
-		f.StringVar(&o.category, "category", "", `only notes in this category or a lower level of it ("Software" includes "Software / Tools")`)
-		cmd.RegisterFlagCompletionFunc("category", e.completeCategories)
+	if model.Categorized(t) {
+		f.StringVar(&o.category, "category", "", fmt.Sprintf(`only %ss in this category or a lower level of it ("Software" includes "Software / Tools")`, t))
+		cmd.RegisterFlagCompletionFunc("category", e.completeCategories(t))
 	}
 	e.completeTags(cmd)
 	e.completeNotebooks(cmd, "collection")
@@ -539,25 +541,26 @@ func (e *env) articleAddCmd() *cobra.Command {
 	return cmd
 }
 
-// categoriesCmd lists the note categories with their counts (decision 0041).
-func (e *env) categoriesCmd() *cobra.Command {
+// categoriesCmd lists the categories of items of type t with their counts
+// (decisions 0041, 0080).
+func (e *env) categoriesCmd(t model.ItemType) *cobra.Command {
 	return &cobra.Command{
 		Use:   "categories",
-		Short: "List the categories of notes, with how many notes each has",
+		Short: fmt.Sprintf("List the categories of %ss, with how many %ss each has", t, t),
 		Args:  noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			a, err := e.open(cmd.Context())
 			if err != nil {
 				return err
 			}
-			cats, err := a.db.Categories(cmd.Context())
+			cats, err := a.db.Categories(cmd.Context(), t)
 			if err != nil {
 				return err
 			}
 			if e.format == "json" {
 				return writeJSON(e.stdout, cats)
 			}
-			tb := e.newTable("CATEGORY", "NOTES")
+			tb := e.newTable("CATEGORY", strings.ToUpper(string(t))+"S")
 			for _, c := range cats {
 				tb.row(c.Category, strconv.Itoa(c.Count))
 			}
@@ -567,16 +570,18 @@ func (e *env) categoriesCmd() *cobra.Command {
 	}
 }
 
-// completeCategories offers the note categories.
-func (e *env) completeCategories(cmd *cobra.Command, _ []string, _ string) ([]string, cobra.ShellCompDirective) {
-	a, err := e.open(cmd.Context())
-	if err != nil {
-		return nil, cobra.ShellCompDirectiveNoFileComp
+// completeCategories offers the categories of items of type t.
+func (e *env) completeCategories(t model.ItemType) completeFunc {
+	return func(cmd *cobra.Command, _ []string, _ string) ([]string, cobra.ShellCompDirective) {
+		a, err := e.open(cmd.Context())
+		if err != nil {
+			return nil, cobra.ShellCompDirectiveNoFileComp
+		}
+		cats, _ := a.db.Categories(cmd.Context(), t)
+		var out []string
+		for _, c := range cats {
+			out = append(out, c.Category)
+		}
+		return out, cobra.ShellCompDirectiveNoFileComp
 	}
-	cats, _ := a.db.Categories(cmd.Context())
-	var out []string
-	for _, c := range cats {
-		out = append(out, c.Category)
-	}
-	return out, cobra.ShellCompDirectiveNoFileComp
 }

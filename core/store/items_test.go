@@ -244,7 +244,7 @@ func TestItemsFilter(t *testing.T) {
 	idea := mk(model.TypeIdea, "Idea", 4)
 	idea.Meta = &model.IdeaMeta{Status: model.IdeaGrowing}
 	art := mk(model.TypeArticle, "Read me", 5)
-	art.Meta = &model.ArticleMeta{ReadStatus: model.ReadReading}
+	art.Meta = &model.ArticleMeta{ReadStatus: model.ReadReading, Category: "Software / Rust"}
 	memo := mk(model.TypeMemo, "", 6)
 	memo.Body = "Buy MILK"
 	memo.CollectionID = other.ID
@@ -282,7 +282,8 @@ func TestItemsFilter(t *testing.T) {
 		{"pinned first", ItemFilter{PinnedFirst: true}, []*model.Item{idea, goNote, devNote, art, memo}},
 		{"pinned first, then by title", ItemFilter{PinnedFirst: true, Sort: "title", Limit: 3}, []*model.Item{idea, memo, goNote}},
 		{"pinned only, before the limit", ItemFilter{Pinned: true, Limit: 1}, []*model.Item{idea}},
-		{"category and its levels, case ignored", ItemFilter{Category: "SOFTWARE"}, []*model.Item{goNote, devNote}},
+		{"category and its levels, case ignored", ItemFilter{Type: model.TypeNote, Category: "SOFTWARE"}, []*model.Item{goNote, devNote}},
+		{"a category over every type (decision 0080)", ItemFilter{Category: "software"}, []*model.Item{goNote, devNote, art}},
 		{"lower level", ItemFilter{Category: "software/go"}, []*model.Item{goNote}},
 		{"a prefix is not a level", ItemFilter{Category: "soft"}, nil},
 	}
@@ -294,6 +295,15 @@ func TestItemsFilter(t *testing.T) {
 		if !reflect.DeepEqual(ids(got), ids(c.want)) {
 			t.Errorf("%s: got %v, want %v", c.name, ids(got), ids(c.want))
 		}
+	}
+	proj := mk(model.TypeProject, "Garden", 7)
+	proj.Meta = &model.ProjectMeta{Status: model.ProjectActive, Category: "Home"}
+	put(t, db, proj)
+	if got, err := db.Items(ctx, ItemFilter{Type: model.TypeProject, Category: "home"}); err != nil || len(got) != 1 || got[0].ID != proj.ID {
+		t.Errorf("a project's category: %v %v", ids(got), err)
+	}
+	if got, err := db.Categories(ctx, model.TypeProject); err != nil || !reflect.DeepEqual(got, []CategoryCount{{"Home", 1}}) {
+		t.Errorf("project categories: %v %v", got, err)
 	}
 	if _, err := db.Items(ctx, ItemFilter{Sort: "size"}); err == nil {
 		t.Error("bad sort accepted")
@@ -309,8 +319,17 @@ func TestItemsFilter(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []CategoryCount{{"Linux", 1}, {"software", 1}, {"Software / Go", 1}}; !reflect.DeepEqual(cats, want) {
+	if want := []CategoryCount{{"Home", 1}, {"Linux", 1}, {"software", 1}, {"Software / Go", 1}, {"Software / Rust", 1}}; !reflect.DeepEqual(cats, want) {
 		t.Errorf("categories = %v, want %v", cats, want)
+	}
+	for typ, want := range map[model.ItemType][]CategoryCount{
+		model.TypeNote:    {{"Linux", 1}, {"software", 1}, {"Software / Go", 1}},
+		model.TypeArticle: {{"Software / Rust", 1}},
+		model.TypeIdea:    {},
+	} {
+		if got, err := db.Categories(ctx, typ); err != nil || !reflect.DeepEqual(got, want) {
+			t.Errorf("%s categories = %v %v, want %v", typ, got, err, want)
+		}
 	}
 	byExtra, err := db.ItemsByExtra(ctx, "imported_from")
 	if err != nil {

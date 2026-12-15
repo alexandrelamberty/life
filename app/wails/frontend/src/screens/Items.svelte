@@ -12,7 +12,7 @@
   import Edit from './Edit.svelte'
   import ItemView from './ItemView.svelte'
   import { ItemService, message, type Category, type Collection, type ItemSummary, type Tag } from '../lib/api'
-  import { categoryOptions } from '../lib/categories'
+  import { categorized, categoryOptions } from '../lib/categories'
   import { showList } from '../lib/columns'
   import { choices } from '../lib/fields'
   import { orderOf, parseStored, sorts, storageKey, type Order } from '../lib/listsort'
@@ -61,7 +61,7 @@
     void app.version
     ItemService.Notebooks().then((v) => (notebooks = v ?? []))
     ItemService.Tags().then((v) => (tags = v ?? []))
-    if (type === 'note') ItemService.Categories().then((v) => (categories = v ?? []))
+    if (categorized(type)) ItemService.Categories(type).then((v) => (categories = v ?? []))
   })
 
   function readStored(k: string): string | null {
@@ -119,7 +119,7 @@
         <IconButton kind="primary" icon={Plus} label="New {type}" onclick={() => openDraft(ItemService.New(type, q.notebook ?? ''))} />
       {/if}
     </div>
-    <div class="row filters" class:grid={type === 'note' || !!statusChoices}>
+    <div class="row filters" class:grid={categorized(type) || !!statusChoices}>
       <select value={q.notebook ?? ''} onchange={(e) => go(withQuery('notebook', e.currentTarget.value))} aria-label="Notebook">
         <option value="">All notebooks</option>
         {#each notebooks as n (n.slug)}<option value={n.slug}>{n.name || n.slug}</option>{/each}
@@ -129,7 +129,7 @@
         {#each tags as t (t.name)}<option value={t.name}>#{t.name} ({t.count})</option>{/each}
         {#if q.tag && !tags.some((t) => t.name === q.tag)}<option value={q.tag}>#{q.tag}</option>{/if}
       </select>
-      {#if type === 'note'}
+      {#if categorized(type)}
         <select value={category} onchange={(e) => go(withQuery('category', e.currentTarget.value))} aria-label="Category">
           <option value="">All categories</option>
           {#each categoryOptions(categories) as c (c.name.toLowerCase())}

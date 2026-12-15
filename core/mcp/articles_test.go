@@ -40,14 +40,17 @@ func newArticlesFixture(t *testing.T) *articlesFixture {
 		return it
 	}
 	f.go1 = add(model.TypeArticle, "Go at scale", "Notes on scaling Go services.", func(it *model.Item) {
-		it.Meta.(*model.ArticleMeta).URL = "https://example.org/go-scale"
+		m := it.Meta.(*model.ArticleMeta)
+		m.URL, m.Category = "https://example.org/go-scale", "Software / Go"
 	})
 	f.old = add(model.TypeArticle, "Old post", "Scaling databases.", func(it *model.Item) {
 		m := it.Meta.(*model.ArticleMeta)
 		m.URL, m.ReadStatus, m.Rating = "https://example.org/old/", model.ReadRead, 3
 		it.Archived = true
 	})
-	f.note = add(model.TypeNote, "Scaling note", "Scaling is hard.", nil)
+	f.note = add(model.TypeNote, "Scaling note", "Scaling is hard.", func(it *model.Item) {
+		it.Meta.(*model.NoteMeta).Category = "Software"
+	})
 	f.cs = connect(t, f.c, Options{Toolsets: []string{"articles"}, Wrote: func() { f.writes++ }})
 	return f
 }
@@ -74,6 +77,8 @@ func TestArticlesList(t *testing.T) {
 		{"read", map[string]any{"read_status": "read", "archived": "include"}, "Old post", ""},
 		{"reading", map[string]any{"read_status": "reading", "archived": "include"}, "", ""},
 		{"bad state", map[string]any{"read_status": "done"}, "", `"done": want unread, reading or read`},
+		{"category and its levels (decision 0080)", map[string]any{"category": "software", "archived": "include"}, "Go at scale", ""},
+		{"no article in the category", map[string]any{"category": "Linux"}, "", ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -89,6 +94,12 @@ func TestArticlesList(t *testing.T) {
 				t.Errorf("items %q, want %q", got, tt.want)
 			}
 		})
+	}
+	// article_categories counts articles only, not the note's category.
+	var cats categoriesOutput
+	decode(t, f.cs, "article_categories", map[string]any{}, &cats)
+	if len(cats.Categories) != 1 || cats.Categories[0].Category != "Software / Go" {
+		t.Errorf("categories %+v", cats)
 	}
 	var out listOutput
 	decode(t, f.cs, "articles_list", map[string]any{"archived": "only"}, &out)
@@ -135,7 +146,7 @@ func TestArticleCreate(t *testing.T) {
 		{"bad rating", map[string]string{"rating": "9"}, "rating"},
 		{"bad state", map[string]string{"read_status": "done"}, "read_status"},
 		{"not a URL", map[string]string{"url": "example.org/x"}, "is not an absolute URL"},
-		{"note field", map[string]string{"category": "x"}, `"category": an article has the fields url, author, site, published, read_status, rating`},
+		{"note field", map[string]string{"source": "https://x.org"}, `"source": an article has the fields url, author, site, category, published, read_status, rating`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -14,8 +14,8 @@ What Life Suite does today, part by part. Planned features are in the
 - Full-text search with filters, tags, links and backlinks.
 - Projects list where their source code is and their websites
   (`sources`, `websites`), shown as links in the app and on the website.
-- Notes have a `category` (`Software / Go`): `life note list --category`,
-  `life note categories`.
+- Notes, projects and articles have a `category` (`Software / Go`), each type
+  its own: `life note list --category`, `life project categories`.
 - Attachments: `life <type> attach` adds files (up to 50 MB) to an item,
   `life attachment get|open|rm` uses them. Files sync through the server and are
   downloaded when first needed (or all of them, with `sync.attachments = "all"`);

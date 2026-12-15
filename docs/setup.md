@@ -66,7 +66,8 @@ release over the old one (the `.deb` or `.rpm` through apt or dnf as an
 upgrade, which keeps your data and configuration). On Android, install the new
 `life-android.apk` over the app; for the image, pull the new tag. Update the
 server first, then every device: a newer client may write fields an older one
-cannot read (a project's `sources` and `websites`, from v0.4.0), and an older
+cannot read (a project's `sources` and `websites`, from v0.4.0; a project's or
+article's `category`, from v0.6.0), and an older
 server rejects such a change.
 
 To check a file by hand: `sha256sum -c SHA256SUMS --ignore-missing`, and its
@@ -659,7 +660,7 @@ type has the same verbs.
 | --- | --- |
 | `life <type> new [title] [--tag t]… [--collection c] [--no-edit]` | Create an item. Opens the editor, unless `--no-edit` is given or text is piped on stdin (it becomes the body) |
 | `life <type> list [--tag t]… [--status s] [--archived\|--all] [--sort order] [--pinned-first] [--limit n] [--collection c]` | List items, newest change first. `--sort` takes `updated` or `created` (newest first), `title` (A to Z), or `updated-asc`, `created-asc`, `title-desc` the other way round; `--pinned-first` lists pinned items before the others. Pinned items are marked `*`. Archived items are hidden unless `--archived` (only archived) or `--all`. For notes, `--category c` lists that category and those under it (case ignored), and the fourth column is the category |
-| `life note categories` | The categories of notes, with how many notes each has |
+| `life note\|project\|article categories` | The categories of that type, with how many items each has |
 | `life <type> show <ref> [--raw\|--render]` | Print the item as Life Markdown. `--raw` prints only the body; `--render` formats it for the terminal |
 | `life <type> edit <ref>` | Edit the item in your editor (see below) |
 | `life <type> set <ref> key=value…` | Change fields without the editor |
@@ -734,12 +735,14 @@ Fields per type:
 | memo | `due` (date) |
 | note | `source` (URL); `category` (levels joined by ` / `) |
 | idea | `status`: seed, growing, ready, done, dropped; `promoted_to` (project ID) |
-| project | `status`: planned, active, paused, done, cancelled; `start`, `due` (dates); `area`; `sources`, `websites` (lists of `http(s)://` URLs: where its source code is, its sites; at most 20 each) |
-| article | `url`, `author`, `site`, `published` (date), `read_status`: unread, reading, read; `rating` (1–5) |
+| project | `status`: planned, active, paused, done, cancelled; `start`, `due` (dates); `area`; `category`; `sources`, `websites` (lists of `http(s)://` URLs: where its source code is, its sites; at most 20 each) |
+| article | `url`, `author`, `site`, `category`, `published` (date), `read_status`: unread, reading, read; `rating` (1–5) |
 
 Dates are written `YYYY-MM-DD`.
 
-A note's `category` places it in a topic tree: `Software Engineering / Tools`.
+A note's, project's or article's `category` places it in a topic tree:
+`Software Engineering / Tools`; each type has its own (`life project list
+--category`, `life article categories`).
 Any `/` separates levels and spaces are tidied, so `Software/Go` is stored as
 `Software / Go`. Case is kept as you type it; filters ignore it.
 
@@ -921,7 +924,7 @@ Bring the referral letter.
   moves the entry to another calendar. Unknown keys are an error.
 - Tasks have `summary`, `due`, `start`, `status` (`needs-action`, `in-process`,
   `completed`, `cancelled`), `priority` (1 highest to 9), `percent`,
-  `categories`, `parent` (a task UID) and `project` (a project ID). Journal
+  `categories` and `parent` (a task UID). Journal
   entries have `summary`, `date` and `categories`. Contacts have `name`,
   `given`, `family`, `org`, `title`, `emails`, `phones`, `addresses` (a list of
   `type`, `street`, `locality`, `region`, `code`, `country`), `birthday`
@@ -1350,6 +1353,7 @@ TOOLSET   TOOL                ACCESS  TITLE
 articles  articles_list       read    List articles
 articles  articles_search     read    Search articles
 articles  article_get         read    Read an article
+articles  article_categories  read    List article categories
 articles  article_create      write   Create an article
 articles  article_update      write   Change an article
 articles  article_set_status  write   Mark an article read
@@ -1393,6 +1397,7 @@ notes     note_archive        write   Archive a note
 projects  projects_list       read    List projects
 projects  projects_search     read    Search projects
 projects  project_get         read    Read a project
+projects  project_categories  read    List project categories
 projects  project_create      write   Create a project
 projects  project_update      write   Change a project
 projects  project_archive     write   Archive a project
@@ -1413,13 +1418,13 @@ tasks     task_done           write   Complete a task
 | `note_update` | Changes title, notebook, tags, pinned, `source`, `category` and the body (the whole body, exact replacements, or text appended). It takes the `updated` value the assistant read and is refused if the note changed since, so nothing written elsewhere is overwritten |
 | `note_archive` | Archives a note, or takes it out of the archive |
 | `notebooks_list`, `tags_list` | Notebooks (and the default one) and tags with counts; offered once, by every item toolset |
-| `articles_list`, `articles_search`, `article_get`, `article_update`, `article_archive` | The same for articles; `articles_list` filters by `read_status` (`unread`, `reading`, `read`) instead of category |
-| `article_create` | A new article: title, body (the content or your notes), notebook, tags, `url`, `author`, `site`, `published` (YYYY-MM-DD), `read_status` (default `unread`), `rating` (1–5). Refused when an article with the same URL is already saved (archived ones too; a trailing slash does not count): the message names it |
+| `articles_list`, `articles_search`, `article_get`, `article_categories`, `article_update`, `article_archive` | The same for articles; `articles_list` also filters by `read_status` (`unread`, `reading`, `read`) |
+| `article_create` | A new article: title, body (the content or your notes), notebook, tags, `url`, `author`, `site`, `category`, `published` (YYYY-MM-DD), `read_status` (default `unread`), `rating` (1–5). Refused when an article with the same URL is already saved (archived ones too; a trailing slash does not count): the message names it |
 | `article_set_status` | Sets `read_status` and optionally `rating` (0 takes it away) without an `updated` value |
 | `memos_…`, `memo_…` | The same tools for memos: no title needed (the first line is the title), field `due` |
 | `ideas_…`, `idea_…` | The same for ideas; `ideas_list` filters by `status` (`seed`, `growing`, `ready`, `done`, `dropped`) |
 | `idea_promote` | Makes a project from an idea, linked both ways, as `life idea promote` |
-| `projects_…`, `project_…` | The same for projects; fields `status`, `start`, `due`, `area`, `sources` and `websites` (URLs separated by spaces; setting one replaces its list); `projects_list` filters by `status` |
+| `projects_…`, `project_…` | The same for projects (with `project_categories`); fields `status`, `start`, `due`, `area`, `category`, `sources` and `websites` (URLs separated by spaces; setting one replaces its list); `projects_list` also filters by `status` |
 | `tasks_list` | Open tasks (or `today`, `overdue`, `all`) by due date then priority, with the current local time; filters: task lists, category |
 | `task_get`, `event_get`, `contact_get` | One object with the fields of the editor (`life task edit` shows the same), its calendar or address book, and its text |
 | `task_create`, `task_update` | Fields `summary`, `due`, `start`, `status`, `priority`, `percent`, `categories`, `parent` (a task's ID, UID or summary), and the description. An update changes only the fields given and keeps every other line of the iCalendar as it was; it takes `updated` like `note_update` |
@@ -1897,14 +1902,15 @@ at one for its name, as used below):
   CalDAV apps see them; the app leaves these lists out of Today's tasks and of
   the board's default columns.
 - **Items** per type, in three panes: the list with filters (notebook, tag,
-  archived, category for notes, status for ideas and projects, read status for
+  archived, category for notes, projects and articles, status for ideas and
+  projects, read status for
   articles; a category includes those under it) and its order (a Sort menu:
   updated or created, newest or oldest first, title A to Z or Z to A; the pin
   button puts pinned items on top; each item type remembers its order on this
   device) on the left, the selected item in the middle (type, notebook and
   status in a row above its rendered Markdown, each editable there), and the
-  properties panel (the other fields, tags, pinned, archived, dates; a note's
-  category suggests the ones in use as you type; a project's sources and
+  properties panel (the other fields, tags, pinned, archived, dates; a
+  category suggests the ones its type uses as you type; a project's sources and
   websites are links, each with × to remove it and a field to add one),
   attachments and links on the right. Links shows "Linked from" and "Links
   to"; "Add a link…" searches everything (items, events, tasks, journal entries,
