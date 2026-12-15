@@ -147,9 +147,9 @@ What Life Suite does today, part by part. Planned features are in the
 - The rendered text has a reading layout of its own: GitHub-style alerts
   (`> [!NOTE]`, `[!TIP]`, `[!WARNING]`…), code blocks with their language and
   a Copy button, and `#` links on headings that `[see](#heading)` links follow.
-- Sketches: draw with a pen (pressure, palm rejection, the eraser end), a
-  finger or the mouse, saved as an SVG attachment you can open and edit
-  again.
+- Drawings on Excalidraw: a pen (pressure, palm rejection), a finger or the
+  mouse, shapes, arrows, text and pictures, saved as an SVG attachment you
+  can open and edit again; older sketches open as freehand lines.
 - Photos and sound recordings taken in the editor (camera and microphone
   buttons), checked, then attached and inserted at the cursor; desktop,
   phone and tablet.

@@ -23,6 +23,13 @@ Android app. The section of a version is the text of its GitHub release
   *Save…* and *Print* (pictures, PDFs, sheets, documents and text)
   (decision 0085).
 
+### Drawings
+
+- The drawing pad is Excalidraw: shapes, arrows, lines, text and pictures
+  besides the pen (pressure kept), on the desktop, the phone and the tablet,
+  offline. A drawing is still one SVG attachment that shows as an image and
+  opens again; sketches made before open as freehand lines (decision 0088).
+
 ### Photos and recordings
 
 - Take a photo or record sound from the editor (camera and microphone

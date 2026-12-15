@@ -1,6 +1,34 @@
 import { defineConfig } from 'vitest/config'
 import { svelte } from '@sveltejs/vite-plugin-svelte'
 import wails from '@wailsio/runtime/plugins/vite'
+import { cpSync, createReadStream, existsSync, statSync } from 'node:fs'
+import { join, normalize, resolve } from 'node:path'
+import type { Plugin } from 'vite'
+
+// Excalidraw's fonts (decision 0088), served at /fonts/ in development and
+// copied into the build, so drawings need no network. Xiaolai (13 MB, for
+// Chinese, Japanese and Korean) is left out: such text uses a system font.
+const fonts = resolve('node_modules/@excalidraw/excalidraw/dist/prod/fonts')
+const leftOut = /^Xiaolai(\/|$)/
+
+function excalidrawFonts(): Plugin {
+  return {
+    name: 'life-excalidraw-fonts',
+    configureServer(server) {
+      server.middlewares.use('/fonts/', (req, res, next) => {
+        const rel = normalize(decodeURIComponent((req.url ?? '').split('?')[0])).replace(/^[/\\]+/, '')
+        const file = join(fonts, rel)
+        if (rel.startsWith('..') || leftOut.test(rel) || !existsSync(file) || !statSync(file).isFile()) return next()
+        res.setHeader('Content-Type', rel.endsWith('.woff2') ? 'font/woff2' : 'application/octet-stream')
+        createReadStream(file).pipe(res)
+      })
+    },
+    writeBundle(options) {
+      const out = options.dir ?? 'dist'
+      cpSync(fonts, join(out, 'fonts'), { recursive: true, filter: (src) => !leftOut.test(src.slice(fonts.length + 1)) })
+    },
+  }
+}
 
 export default defineConfig({
   server: {
@@ -8,9 +36,10 @@ export default defineConfig({
     port: Number(process.env.WAILS_VITE_PORT) || 9245,
     strictPort: true,
   },
-  plugins: [svelte(), wails('./bindings')],
-  // One bundle, loaded from the app's own assets: size is not a network cost.
-  build: { chunkSizeWarningLimit: 1500 },
+  plugins: [svelte(), wails('./bindings'), excalidrawFonts()],
+  // Loaded from the app's own assets: size is not a network cost. The
+  // drawing pad (Excalidraw, React) is a chunk of its own, loaded when opened.
+  build: { chunkSizeWarningLimit: 3000 },
   test: {
     include: ['src/**/*.test.ts'],
     // Calendar tests need a zone with DST changes.

@@ -6,7 +6,7 @@
   import MoreSheet from './components/MoreSheet.svelte'
   import Notice from './components/Notice.svelte'
   import SearchPalette from './components/SearchPalette.svelte'
-  import SketchPad from './components/SketchPad.svelte'
+  import DrawingPad from './components/DrawingPad.svelte'
   import CaptureDialog from './components/CaptureDialog.svelte'
   import Sidebar from './components/Sidebar.svelte'
   import TabBar from './components/TabBar.svelte'
@@ -233,7 +233,7 @@
   </div>
   {#if app.searchOpen}<SearchPalette />{/if}
 {/if}
-{#if sketchpad.request}{#key sketchpad.request}<SketchPad request={sketchpad.request} onclose={() => (sketchpad.request = null)} />{/key}{/if}
+{#if sketchpad.request}{#key sketchpad.request}<DrawingPad request={sketchpad.request} onclose={() => (sketchpad.request = null)} />{/key}{/if}
 {#if capturepad.request}{#key capturepad.request}<CaptureDialog request={capturepad.request} onclose={() => (capturepad.request = null)} />{/key}{/if}
 {#if app.chooser}<ChooseCollection chooser={app.chooser} />{/if}
 {#if app.confirm}{#key app.confirm}<ConfirmDialog request={app.confirm} />{/key}{/if}

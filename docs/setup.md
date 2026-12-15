@@ -1994,19 +1994,20 @@ at one for its name, as used below):
   pointer is over it (always on the phone). Headings get a `#` on hover, and a
   link to a heading of the same text, `[see](#set-up)` for `## Set up`,
   scrolls to it.
-- **Sketches** (decision 0059): the pen button in the editor's toolbar (or
-  "New → Sketch" in the Ctrl+K palette while an item is edited) opens a
-  sheet to draw on with a pen, a finger or the mouse: pen and marker, seven
-  colours, four widths, an eraser that removes whole strokes, undo and redo
-  (Ctrl+Z, Ctrl+Shift+Z), Clear; P, M and E pick the tool, Ctrl+S saves,
-  Escape cancels. A pen's pressure makes its line thinner or thicker; once a
-  pen has touched the sheet, touches are ignored (a resting hand draws
-  nothing), and the pen's eraser end erases whatever tool is chosen. Saving
-  attaches the drawing as an SVG image and inserts it at the cursor. The
-  SVG keeps the strokes, so the pen button over a sketch in the rendered
-  text opens it again; saving puts the edited drawing in the old one's
-  place (a new attachment, the old one removed). The website and exports
-  show sketches as images.
+- **Drawings** (decisions 0059, 0088): the pen button in the editor's
+  toolbar (or "New → Sketch" in the Ctrl+K palette while an item is edited)
+  opens the drawing pad, Excalidraw, over the window: draw with a pen, a
+  finger or the mouse, add shapes, arrows, lines, text and pictures, erase,
+  undo and redo with Excalidraw's tools and keys (its *?* button lists
+  them). A pen's pressure makes its line thinner or thicker, and once a pen
+  is used, touches no longer draw. *Save* (Ctrl+S) attaches the drawing as
+  an SVG image and inserts it at the cursor; *Cancel* asks first when
+  something changed. The SVG keeps the drawing, so the pen button over it
+  in the rendered text opens it again; saving puts the edited drawing in
+  the old one's place (a new attachment, the old one removed). Sketches
+  made before v0.7.0 open as freehand lines and are saved as drawings. The
+  website and exports show drawings as images. Everything works offline but
+  the shapes library's *Browse libraries* link.
 - **Photos and recordings** (decision 0087): the camera and microphone
   buttons beside the pen in the editor's toolbar. The camera shows its
   picture (the back camera first; *Switch* for another); *Take photo* or
@@ -2319,7 +2320,7 @@ The app uses a touch layout on Android (a tablet gets the same one):
   (each tap adds a level), bold, italic, list, task, link, `[[` (link to an
   item: a list of matching titles appears as you type) and code, plus 📎 to
   attach a file. While the keyboard is up the tabs hide, so the toolbar sits
-  on it. The pen button above it opens the sketch pad (see Sketches); the
+  on it. The pen button above it opens the drawing pad (see Drawings); the
   camera and microphone buttons beside it take a photo or record sound (see
   Photos and recordings).
   *Preview* shows the rendered text instead of the editor; its

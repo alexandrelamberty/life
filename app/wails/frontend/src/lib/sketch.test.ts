@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { History, fromSVG, hit, newSketch, outline, pathData, round, sketchName, toSVG, type Stroke } from './sketch'
+import { editable, fromSVG, isDrawingSVG, sketchElements, sketchName, swapFonts, type Sketch, type Stroke } from './sketch'
 
 const pen = (points: [number, number, number][], extra: Partial<Stroke> = {}): Stroke => ({
   tool: 'pen',
@@ -10,37 +10,18 @@ const pen = (points: [number, number, number][], extra: Partial<Stroke> = {}): S
   ...extra,
 })
 
-describe('toSVG and fromSVG', () => {
-  it('round-trips the strokes, rounded', () => {
-    const sk = newSketch(800.4, 600)
-    sk.strokes = [
-      pen([
-        [10.123, 20.456, 0.5123],
-        [30, 40, 0.7],
-        [50, 45, 0.6],
-      ]),
-      pen([[100, 100, 0.5]], { tool: 'marker', color: '#d4a72c', size: 8, pressure: false }),
-    ]
-    const svg = toSVG(sk)
-    expect(svg).toContain('viewBox="0 0 800 600"')
-    expect(svg).toContain('<rect width="100%" height="100%" fill="#ffffff"/>')
-    expect(svg).toContain('fill-opacity="0.35"')
-    expect(svg.match(/<path /g)?.length).toBe(2)
-    const back = fromSVG(svg)
-    expect(back?.width).toBe(800)
-    expect(back?.strokes[0].points[0]).toEqual([10.1, 20.5, 0.51])
-    expect(back?.strokes[1]).toMatchObject({ tool: 'marker', color: '#d4a72c', size: 8, pressure: false })
-  })
-  it('an empty sketch is a blank page', () => {
-    const svg = toSVG(newSketch(100, 50))
-    expect(svg).not.toContain('<path')
-    expect(fromSVG(svg)?.strokes).toEqual([])
-  })
-  it('reads only what it wrote, and only valid data', () => {
+// An SVG as the old sketch pad wrote it (decision 0059).
+const wrap = (o: unknown) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><metadata id="life-sketch"><![CDATA[${JSON.stringify(o)}]]></metadata><rect width="100%" height="100%" fill="#ffffff"/></svg>`
+const ok: Sketch = { version: 1, width: 10, height: 10, background: '#ffffff', strokes: [pen([[1, 2, 0.5]])] }
+
+// The start of an SVG Excalidraw exported with its scene.
+const drawing = '<svg version="1.1" xmlns="http://www.w3.org/2000/svg"><!-- svg-source:excalidraw --><metadata><!-- payload-type:application/vnd.excalidraw+json --><!-- payload-version:2 --><!-- payload-start -->eyJ9<!-- payload-end --></metadata></svg>'
+
+describe('fromSVG (old sketches)', () => {
+  it('reads only what the old pad wrote, and only valid data', () => {
     expect(fromSVG('<svg><circle r="3"/></svg>')).toBeNull()
-    const wrap = (o: unknown) => `<svg><metadata id="life-sketch"><![CDATA[${JSON.stringify(o)}]]></metadata></svg>`
-    const ok = { version: 1, width: 10, height: 10, background: '#ffffff', strokes: [pen([[1, 2, 0.5]])] }
-    expect(fromSVG(wrap(ok))).not.toBeNull()
+    expect(fromSVG(wrap(ok))).toEqual(ok)
     for (const bad of [
       { ...ok, version: 2 },
       { ...ok, width: 0 },
@@ -58,60 +39,67 @@ describe('toSVG and fromSVG', () => {
   })
 })
 
-describe('outline and pathData', () => {
-  it('outlines a stroke as a closed path', () => {
-    const d = pathData(outline(pen([[0, 0, 0.5], [10, 0, 0.5], [20, 5, 0.5]])))
-    expect(d).toMatch(/^M[-\d.]+,[-\d.]+Q/)
-    expect(d.endsWith('Z')).toBe(true)
-  })
-  it('a single point is a dot', () => {
-    expect(pathData([[5, 5]])).toBe('M4,5a1,1 0 1,0 2,0a1,1 0 1,0 -2,0Z')
-    expect(pathData([])).toBe('')
-  })
-  it('rounds', () => {
-    expect(round([1.04, 2.06, 0.333])).toEqual([1, 2.1, 0.33])
+describe('isDrawingSVG and editable', () => {
+  it.each([
+    [drawing, true, true],
+    [wrap(ok), false, true],
+    ['<svg><circle r="3"/></svg>', false, false],
+  ])('%#', (svg, isDrawing, canEdit) => {
+    expect(isDrawingSVG(svg)).toBe(isDrawing)
+    expect(editable(svg)).toBe(canEdit)
   })
 })
 
-describe('hit', () => {
-  const s = pen([
-    [0, 0, 0.5],
-    [100, 0, 0.5],
-  ])
-  it('finds a stroke near a point, by its width', () => {
-    expect(hit(s, 50, 3, 2)).toBe(true) // 3 from the line: within 2 + 4/2
-    expect(hit(s, 50, 5, 2)).toBe(false)
-    expect(hit(s, 104, 0, 2)).toBe(true) // past the end, within reach
-    expect(hit(pen([[10, 10, 0.5]]), 12, 12, 1)).toBe(true)
-  })
-  it('a marker is wider', () => {
-    expect(hit({ ...s, tool: 'marker' }, 50, 7, 2)).toBe(true) // within 2 + 4*3/2 = 8
-    expect(hit(s, 50, 7, 2)).toBe(false) // a pen of the same size: 4
-  })
-})
-
-describe('History', () => {
-  it('undoes and redoes, and a change drops the redo', () => {
-    const a = pen([[1, 1, 1]])
-    const b = pen([[2, 2, 1]])
-    const h = new History()
-    h.set([a])
-    h.set([a, b])
-    expect(h.undo()).toBe(true)
-    expect(h.strokes).toEqual([a])
-    expect(h.canRedo).toBe(true)
-    expect(h.redo()).toBe(true)
-    expect(h.strokes).toEqual([a, b])
-    h.undo()
-    h.set([b])
-    expect(h.canRedo).toBe(false)
-    h.undo()
-    h.undo()
-    expect(h.undo()).toBe(false)
-    expect(h.strokes).toEqual([])
+describe('sketchElements', () => {
+  it('turns strokes into freehand lines in place', () => {
+    const els = sketchElements({
+      ...ok,
+      strokes: [
+        pen([
+          [10, 20, 0.4],
+          [30, 25, 0.8],
+          [20, 40, 0.6],
+        ]),
+        pen([[5, 5, 0.5]], { tool: 'marker', color: '#d4a72c', size: 8, pressure: false }),
+        pen([
+          [0, 0, 0.5],
+          [10, 0, 0.5],
+        ], { pressure: false, size: 2 }),
+        pen([]),
+      ],
+    })
+    expect(els).toHaveLength(3)
+    expect(els[0]).toMatchObject({
+      type: 'freedraw',
+      x: 10,
+      y: 20,
+      width: 20,
+      height: 20,
+      points: [
+        [0, 0],
+        [20, 5],
+        [10, 20],
+      ],
+      pressures: [0.4, 0.8, 0.6],
+      simulatePressure: false,
+      strokeColor: '#1f1f1d',
+      strokeWidth: 0.94,
+      opacity: 100,
+    })
+    // A marker: three times as wide, see-through, an even width.
+    expect(els[1]).toMatchObject({ strokeColor: '#d4a72c', strokeWidth: 5.65, opacity: 35, pressures: [0.5], simulatePressure: false })
+    // A mouse or finger stroke: pressure simulated, as it was drawn.
+    expect(els[2]).toMatchObject({ pressures: [], simulatePressure: true, strokeWidth: 0.47 })
+    expect(new Set(els.map((e) => e.id)).size).toBe(3)
   })
 })
 
 it('names a sketch by its time', () => {
-  expect(sketchName(new Date(2026, 11, 13, 9, 5))).toBe('sketch-2026-12-13-0905.svg')
+  expect(sketchName(new Date(2026, 11, 13, 14, 30))).toBe('sketch-2026-12-13-1430.svg')
+})
+
+it('swapFonts shows text before the embedded font loads', () => {
+  const css = '<style>@font-face { font-family: Excalifont; src: url(data:x); } @font-face{font-display: block; font-family: B}</style>'
+  expect(swapFonts(css)).toBe('<style>@font-face { font-display: swap; font-family: Excalifont; src: url(data:x); } @font-face{font-display: block; font-family: B}</style>')
+  expect(swapFonts('<svg/>')).toBe('<svg/>')
 })

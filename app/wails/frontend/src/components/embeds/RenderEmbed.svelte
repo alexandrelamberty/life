@@ -2,8 +2,8 @@
   // {{< render <id> height=30rem >}}: an attached Markdown, HTML or SVG file,
   // rendered by Go (decision 0058): Markdown as a body of its own, HTML
   // sanitised, SVG as an image. HTML and SVG attachments get it by type.
-  // A sketch (an SVG the sketch pad made, decision 0059) gets an Edit
-  // button: the edited drawing takes the old one's place.
+  // A drawing (an SVG the drawing pad made, or an old sketch: decisions
+  // 0059, 0088) gets an Edit button: the edited drawing takes its place.
   import PenLine from '@lucide/svelte/icons/pen-line'
   import EmbedFrame from './EmbedFrame.svelte'
   import IconButton from '../IconButton.svelte'
@@ -11,7 +11,7 @@
   import { ItemService, message } from '../../lib/api'
   import { cssLength, type Embed } from '../../lib/embeds/embed'
   import { readRendered } from '../../lib/embeds/source'
-  import { fromSVG, type Sketch } from '../../lib/sketch'
+  import { editable } from '../../lib/sketch'
   import { openSketch, utf8Base64 } from '../../lib/sketchpad.svelte'
   import { app } from '../../lib/state.svelte'
 
@@ -19,7 +19,7 @@
   let html = $state('')
   let note = $state('')
   let loaded = $state(false)
-  let sketch = $state.raw<Sketch | null>(null) // plain data, handed to the pad
+  let drawing = $state('') // the SVG, when the pad can open it
 
   $effect(() => {
     const e = embed
@@ -30,21 +30,21 @@
         loaded = true
       })
       .catch((err) => (note = 'cannot show it: ' + message(err)))
-    sketch = null
-    // A share's SVG is not edited here: the sketch pad replaces attachments.
+    drawing = ''
+    // A share's SVG is not edited here: the pad replaces attachments.
     if (!e.share && (e.mime.startsWith('image/svg') || /\.svg$/i.test(e.name))) {
       fetch(e.src)
         .then((r) => (r.ok ? r.text() : ''))
-        .then((t) => (sketch = fromSVG(t)))
+        .then((t) => (drawing = editable(t) ? t : ''))
         .catch(() => {}) // not editable here
     }
   })
 
   function edit() {
     const e = embed
-    if (!sketch) return
+    if (!drawing) return
     openSketch({
-      sketch,
+      svg: drawing,
       save: async (svg) => {
         const n = await ItemService.ReplaceAttachment(e.id, e.name || 'sketch.svg', utf8Base64(svg))
         // The item's open edit holds the old ID: put the new one in its text too.
@@ -55,9 +55,9 @@
   }
 </script>
 
-<EmbedFrame {embed} info={sketch ? 'sketch' : loaded ? 'rendered' : ''} {note} flush>
+<EmbedFrame {embed} info={drawing ? 'drawing' : loaded ? 'rendered' : ''} {note} flush>
   {#snippet tools()}
-    {#if sketch}<IconButton flat icon={PenLine} size={15} label="Edit the sketch" onclick={edit} />{/if}
+    {#if drawing}<IconButton flat icon={PenLine} size={15} label="Edit the drawing" onclick={edit} />{/if}
   {/snippet}
   {#if loaded}
     <div class="rendered" style:max-height={cssLength(embed.args.height) ?? '32rem'}>
