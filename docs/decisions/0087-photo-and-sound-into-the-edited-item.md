@@ -61,6 +61,11 @@ app granted the page the camera only (the pairing QR scanner, decision
 - **Android:** the manifest asks `RECORD_AUDIO`, and `onPermissionRequest`
   grants the page video and audio each once the app has `CAMERA` or
   `RECORD_AUDIO` (asked the first time); any other resource is denied.
+  The WebView also needs `MODIFY_AUDIO_SETTINGS` (a normal permission,
+  granted at install): without it Chromium logs "Requires
+  MODIFY_AUDIO_SETTINGS and RECORD_AUDIO. No audio device will be available
+  for recording" and the dialog said the microphone could not start
+  (0.7.0-edge.184 on the phone).
 
 ## Consequences
 
