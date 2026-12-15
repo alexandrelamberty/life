@@ -117,11 +117,14 @@ func TestBackgroundSyncWithCLI(t *testing.T) {
 		t.Errorf("app reads %+v", got)
 	}
 
-	// The CLI holds the lock: the app's sync is refused, then retried.
-	l, err := lsync.TryLock(cli.LockPath())
-	if err != nil {
-		t.Fatal(err)
-	}
+	// The CLI holds the lock: the app's sync is refused, then retried. The
+	// app's own sync may still hold it while it records the server's answer.
+	var l *lsync.Lock
+	waitFor(t, "the sync lock", func() bool {
+		var err error
+		l, err = lsync.TryLock(cli.LockPath())
+		return err == nil
+	})
 	rec.reset()
 	memo := must[*Item](t)(a.Items.Create(NewItem{Type: "memo", Title: "from the app"}))
 	waitFor(t, "a locked attempt", func() bool {
