@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"net/http"
 	"net/url"
+	"os"
 	"path"
 	"strings"
 )
@@ -79,6 +80,12 @@ func (w *webdavFS) do(ctx context.Context, method, p string, dir bool, body io.R
 	u, err := w.url(p, dir)
 	if err != nil {
 		return nil, err
+	}
+	if f, isFile := body.(*os.File); isFile {
+		// A file body is sent with sendfile, which on Windows races with the
+		// connection's background read (Go's net/http; the race detector
+		// stops the tests). Hidden behind a plain reader it is copied instead.
+		body = struct{ io.Reader }{f}
 	}
 	req, err := http.NewRequestWithContext(ctx, method, u, body)
 	if err != nil {
