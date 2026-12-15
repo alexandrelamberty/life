@@ -7,7 +7,10 @@ Android app. The section of a version is the text of its GitHub release
 
 ## v0.6.0 — Tasks, projects and collections
 
-*In progress* on branch `v0.6-data-model`.
+The data model, before the features built on it: tasks are plain CalDAV
+again, events, tasks and contacts move between collections, and notes,
+projects and articles share a category tree you can reorganise from the CLI
+and the app.
 
 ### Tasks and projects
 
