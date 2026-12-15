@@ -34,23 +34,23 @@ Everything in detail: [docs/features.md](docs/features.md).
 
 ## Install
 
-No final version is released yet: `v0.1.0-rc.1` is a pre-release (replace
-`edge` with `v0.1.0-rc.1` below to install it). Until the first release,
-`v0.4.0`, install the `edge` build: the latest state of `master`, built for Linux, Windows and
-Android. On Linux:
+Install the latest release, built for Linux, Windows and Android. On Linux:
 
 ```sh
-curl -fsSL https://github.com/alexandrelamberty/life/releases/download/edge/install.sh | sh                   # life, the CLI
-curl -fsSL https://github.com/alexandrelamberty/life/releases/download/edge/install.sh | sh -s -- desktop     # the desktop app
-curl -fsSL https://github.com/alexandrelamberty/life/releases/download/edge/install.sh | sh -s -- lifed       # the server
+curl -fsSL https://github.com/alexandrelamberty/life/releases/latest/download/install.sh | sh                   # life, the CLI
+curl -fsSL https://github.com/alexandrelamberty/life/releases/latest/download/install.sh | sh -s -- desktop     # the desktop app
+curl -fsSL https://github.com/alexandrelamberty/life/releases/latest/download/install.sh | sh -s -- lifed       # the server
 ```
 
-- **Windows** (PowerShell): `irm https://github.com/alexandrelamberty/life/releases/download/edge/install.ps1 | iex`,
+- **Windows** (PowerShell): `irm https://github.com/alexandrelamberty/life/releases/latest/download/install.ps1 | iex`,
   with `$env:LIFE_COMPONENT = 'desktop'` for the app.
 - **Android**: download `life-android.apk` from the
-  [edge release](https://github.com/alexandrelamberty/life/releases/tag/edge) on
+  [latest release](https://github.com/alexandrelamberty/life/releases/latest) on
   the phone and open it.
-- **Docker** (the server): `ghcr.io/alexandrelamberty/lifed:edge`.
+- **Docker** (the server): `ghcr.io/alexandrelamberty/lifed:latest`.
+
+To try the latest state of `master` instead, replace `latest/download` with
+`download/edge` (image tag `lifed:edge`); edge builds may break.
 
 The scripts check every download against the release's `SHA256SUMS`. Other ways,
 and building from source: [docs/setup.md](docs/setup.md).

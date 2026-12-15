@@ -5,7 +5,7 @@ version covers the whole suite: `lifed`, `life`, the desktop app and the
 Android app. The section of a version is the text of its GitHub release
 (decision 0069); its pre-releases (`-rc.1`, …) use the same section.
 
-## v0.5.0 — Devices and backup
+## v0.5.0 — Devices and backup (2026-12-15)
 
 No data is lost, and a device is easy to add. This release also holds
 v0.4.0 (editor, preview and views), which came out only as a pre-release,

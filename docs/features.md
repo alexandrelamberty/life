@@ -199,4 +199,5 @@ What Life Suite does today, part by part. Planned features are in the
   as `.deb`, `.rpm` and the image `ghcr.io/alexandrelamberty/lifed`
   ([decision 0050](decisions/0050-releases.md)).
 - Every push to `master` updates the `edge` pre-release and the `lifed:edge`
-  image. No version is released yet: the first is `v0.1.0-rc.1`.
+  image. The first release is `v0.5.0` (2026-12-15); `releases/latest` and
+  `lifed:latest` follow the last release, never a pre-release.
