@@ -117,7 +117,10 @@ What Life Suite does today, part by part. Planned features are in the
   folders in a tree, see a file in the viewer an attachment gets (sheets,
   documents, PDFs, media, code; Markdown rendered as an item), open it in its program, pop it out,
   save a copy, attach it to an item, upload (or drop files on the list), make
-  folders, rename and delete; on the phone too, without open, pop out and save.
+  folders, rename, move and delete; on the phone too, without open, pop out and save.
+  Move to… picks a folder of the share; on the desktop select rows with
+  Ctrl/Shift+click and drag them onto a folder of the list, the tree or the
+  path.
 - Settings → Backup: this device's backups, made daily while the app runs or
   on demand, copied to a network share if you like, and restored (also from
   the share) after typing the backup's name; Settings → Network shares adds

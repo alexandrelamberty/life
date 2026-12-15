@@ -2108,10 +2108,20 @@ at one for its name, as used below):
   item* (search and pick a memo, note, project, idea or article; the file is
   copied into Life and referenced at the end of the item's text), *Rename* and
   *Delete*. Over the list: *Upload* (a file dialog; or drop files from the file
-  manager on the list), *New folder* and *Refresh*; hovering a row shows Rename
-  and Delete for it, for a folder too. An upload never replaces a file: a
+  manager on the list), *New folder* and *Refresh*; hovering a row shows Move
+  to…, Rename and Delete for it, for a folder too. An upload never replaces a file: a
   name the folder has gets a number, `photo (2).jpg`. Deleting asks first and
   is for good: a share has no bin; deleting a folder deletes all it holds.
+  Moving stays inside the share (decision 0086). *Move to…* (on a row, over
+  the file, or for the selection) opens a folder chooser that starts in the
+  folder shown: click a folder to go in, the path to go up, *New folder…* to
+  make one, *Move here* to move. On the desktop, Ctrl+click and Shift+click
+  select rows (Escape clears; the bar at the bottom has Move to… and Clear),
+  and rows drag, the selection with them, onto a folder of the list, a folder
+  of the tree (a closed one opens when you hold the files over it) or a
+  folder in the path above the list. A folder moves with all it holds; a name
+  the folder already has is not moved (nothing is replaced), and the notice
+  says so. Moving to another share is *later*.
 - **The palette**, Ctrl+K (there is no search button): commands and search in one
   input. Commands whose name matches come first (up to five; letters in order
   are enough: "nn" finds New → Note, "cal w" Calendar: week), then the search

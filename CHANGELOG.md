@@ -23,6 +23,13 @@ Android app. The section of a version is the text of its GitHub release
   *Save…* and *Print* (pictures, PDFs, sheets, documents and text)
   (decision 0085).
 
+### Files
+
+- Move files and folders inside a share: *Move to…* (a folder chooser, with
+  New folder…), Ctrl/Shift+click to select rows, and dragging onto a folder
+  of the list, the folder tree or the path. Nothing is replaced: a name the
+  folder already has stays where it was (decision 0086).
+
 ## v0.6.0 — Tasks, projects and collections (2026-12-15)
 
 The data model, before the features built on it: tasks are plain CalDAV

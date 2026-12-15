@@ -2,7 +2,9 @@
   // The folders of every share as a tree (Files, decision 0076): a share's
   // folders are read when it is opened, a folder's when it is expanded, and
   // the way down to the folder shown is opened by itself. A click shows the
-  // folder; the chevron opens or closes it without going there.
+  // folder; the chevron opens or closes it without going there. While files
+  // of the share shown are dragged (decision 0086), its folders take the
+  // drop; one held over a while opens.
   import ChevronDown from '@lucide/svelte/icons/chevron-down'
   import ChevronRight from '@lucide/svelte/icons/chevron-right'
   import Folder from '@lucide/svelte/icons/folder'
@@ -11,10 +13,64 @@
   import Server from '@lucide/svelte/icons/server'
   import { SvelteMap, SvelteSet } from 'svelte/reactivity'
   import { FileService, message, type ShareView } from '../lib/api'
-  import { crumbs, filesHref, treeKey } from '../lib/files'
+  import { canMoveInto, crumbs, filesHref, treeKey } from '../lib/files'
   import { kindLabel } from '../lib/shares'
 
-  let { shares, share, path }: { shares: ShareView[]; share: string; path: string } = $props()
+  let {
+    shares,
+    share,
+    path,
+    dragging = null,
+    ondropto,
+  }: {
+    shares: ShareView[]
+    share: string
+    path: string
+    /** the paths of share being dragged, or null */
+    dragging?: string[] | null
+    /** files dropped on a folder of share */
+    ondropto?: (dir: string) => void
+  } = $props()
+
+  let dropAt: string | null = $state(null)
+  let openTimer: ReturnType<typeof setTimeout> | undefined
+
+  $effect(() => {
+    if (!dragging) dropAt = null
+  })
+
+  function takes(sh: string, dir: string): boolean {
+    return sh === share && !!dragging && !!ondropto && canMoveInto(dragging, dir)
+  }
+
+  function over(e: DragEvent, sh: string, dir: string) {
+    if (!takes(sh, dir)) return
+    e.preventDefault()
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'move'
+    if (dropAt !== dir) {
+      dropAt = dir
+      clearTimeout(openTimer)
+      const key = treeKey(sh, dir)
+      if (!open.has(key)) openTimer = setTimeout(() => dropAt === dir && toggle(sh, dir), 700)
+    }
+  }
+
+  function leave(e: DragEvent, dir: string) {
+    const to = e.relatedTarget as Element | null
+    if (to && (e.currentTarget as Element).contains(to)) return
+    if (dropAt === dir) {
+      dropAt = null
+      clearTimeout(openTimer)
+    }
+  }
+
+  function drop(e: DragEvent, sh: string, dir: string) {
+    if (!takes(sh, dir)) return
+    e.preventDefault()
+    clearTimeout(openTimer)
+    dropAt = null
+    ondropto?.(dir)
+  }
 
   type Node = { name: string; path: string }
   type Listing = { nodes: Node[] } | { error: string } | 'loading'
@@ -76,7 +132,16 @@
   {@const sub = folders.get(key)}
   {@const leaf = !!sub && sub !== 'loading' && 'nodes' in sub && !sub.nodes.length}
   <li>
-    <div class="row" class:here={sh === share && n.path === path} style:--depth={depth}>
+    <div
+      class="row"
+      class:here={sh === share && n.path === path}
+      class:drop={sh === share && dropAt === n.path}
+      style:--depth={depth}
+      role="group"
+      ondragover={(e) => over(e, sh, n.path)}
+      ondragleave={(e) => leave(e, n.path)}
+      ondrop={(e) => drop(e, sh, n.path)}
+    >
       <button class="twist" class:hidden={leaf} onclick={() => toggle(sh, n.path)} aria-label={expanded ? `Close ${n.name}` : `Open ${n.name}`} tabindex="-1">
         {#if expanded}<ChevronDown size={14} />{:else}<ChevronRight size={14} />{/if}
       </button>
@@ -95,7 +160,16 @@
       {@const key = treeKey(s.name, '')}
       {@const expanded = open.has(key)}
       <li>
-        <div class="row share" class:here={s.name === share && path === ''} style:--depth={0}>
+        <div
+          class="row share"
+          class:here={s.name === share && path === ''}
+          class:drop={s.name === share && dropAt === ''}
+          style:--depth={0}
+          role="group"
+          ondragover={(e) => over(e, s.name, '')}
+          ondragleave={(e) => leave(e, '')}
+          ondrop={(e) => drop(e, s.name, '')}
+        >
           <button class="twist" onclick={() => toggle(s.name, '')} aria-label={expanded ? `Close ${s.name}` : `Open ${s.name}`} tabindex="-1">
             {#if expanded}<ChevronDown size={14} />{:else}<ChevronRight size={14} />{/if}
           </button>
@@ -135,6 +209,9 @@
   .row.here {
     background: var(--bg-hover);
     font-weight: 600;
+  }
+  .row.drop {
+    box-shadow: inset 0 0 0 2px var(--accent);
   }
   .twist {
     flex: none;

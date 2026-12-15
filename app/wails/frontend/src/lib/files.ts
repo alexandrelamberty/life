@@ -64,6 +64,39 @@ export function crumbs(share: string, path: string): Crumb[] {
   return out
 }
 
+/**
+ * canMoveInto says whether files and folders of a share may be dropped on
+ * (moved into) the folder toDir of the same share (decision 0086): not a
+ * folder into itself or below itself, and not when every one is in toDir
+ * already.
+ */
+export function canMoveInto(paths: string[], toDir: string): boolean {
+  if (!paths.length) return false
+  if (paths.some((p) => p === '' || p === toDir || toDir.startsWith(p + '/'))) return false
+  return paths.some((p) => parentPath(p) !== toDir)
+}
+
+/** MoveOutcome is what FileService.Move answers, as the notice reads it. */
+export interface MoveOutcome {
+  moved: number
+  there: number
+  exists: string[] | null
+  failed: { path: string; error: string }[] | null
+}
+
+/** moveNotice is the notice after a move into the folder named to; error when nothing moved and something failed. */
+export function moveNotice(r: MoveOutcome, to: string): { text: string; error: boolean } {
+  const parts: string[] = []
+  if (r.moved) parts.push(`Moved ${r.moved === 1 ? '1 item' : `${r.moved} items`} to ${to}`)
+  else if (r.there && !r.exists?.length && !r.failed?.length) parts.push(`Already in ${to}`)
+  if (r.moved && r.there) parts.push(`${r.there} already there`)
+  const exists = r.exists ?? []
+  if (exists.length) parts.push(`${to} already has ${exists.join(', ')}: not moved`)
+  const failed = r.failed ?? []
+  if (failed.length) parts.push(`${failed.length === 1 ? `${baseName(failed[0].path)} was` : `${failed.length} were`} not moved: ${failed[0].error}`)
+  return { text: parts.join('; '), error: !r.moved && (exists.length > 0 || failed.length > 0) }
+}
+
 /** validFileName: a name for a new file or folder (FileService refuses / and \). */
 export function validFileName(name: string): boolean {
   const n = name.trim()

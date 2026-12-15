@@ -74,6 +74,8 @@ export type {
     JournalSummary,
     LinkedObject,
     LogEntry,
+    MoveFailure,
+    MoveResult,
     NewItem,
     Occurrence,
     PairCode,

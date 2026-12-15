@@ -51,6 +51,17 @@ export function Mkdir(share: string, dir: string, name: string): $CancellablePro
 }
 
 /**
+ * Move moves files and folders of a share into one of its folders (decision
+ * 0086): a rename on the share, so instant, folders with all they hold.
+ * One already in the folder is left alone, one whose name the folder holds
+ * is not moved (nothing is replaced), and a folder cannot go into itself.
+ * Each is moved on its own: one that fails leaves the others moved.
+ */
+export function Move(share: string, paths: string[] | null, toDir: string): $CancellablePromise<$models.MoveResult | null> {
+    return $Call.ByID(2470035750, share, paths, toDir);
+}
+
+/**
  * Open copies a file of the share to this device and opens it in its
  * default program. The copy is made again each time: the file may have
  * changed on the share.

@@ -271,3 +271,57 @@ func TestFileServiceViewers(t *testing.T) {
 		t.Error("read a file that is not there")
 	}
 }
+
+// Moving inside a share (decision 0086).
+func TestFileServiceMove(t *testing.T) {
+	app, disk := filesApp(t, nil)
+	os.MkdirAll(filepath.Join(disk, "docs", "old"), 0o755)
+	os.MkdirAll(filepath.Join(disk, "photos"), 0o755)
+	os.WriteFile(filepath.Join(disk, "a.txt"), []byte("a"), 0o644)
+	os.WriteFile(filepath.Join(disk, "b.txt"), []byte("b"), 0o644)
+	os.WriteFile(filepath.Join(disk, "docs", "b.txt"), []byte("other b"), 0o644)
+	os.WriteFile(filepath.Join(disk, "photos", "sun.jpg"), []byte("sun"), 0o644)
+
+	res := must[*MoveResult](t)(app.Files.Move("disk", []string{"a.txt", "b.txt", "photos", "docs/old", "a.txt"}, "docs"))
+	if res.Moved != 2 || res.There != 1 || len(res.Exists) != 1 || res.Exists[0] != "b.txt" || len(res.Failed) != 0 {
+		t.Fatalf("move %+v", res)
+	}
+	if len(res.Entries) != 2 || res.Entries[0].Path != "docs/a.txt" || res.Entries[1].Path != "docs/photos" || !res.Entries[1].Dir {
+		t.Errorf("entries %+v", res.Entries)
+	}
+	if got, _ := os.ReadFile(filepath.Join(disk, "docs", "photos", "sun.jpg")); string(got) != "sun" {
+		t.Error("the folder did not move with what it holds")
+	}
+	if got, _ := os.ReadFile(filepath.Join(disk, "docs", "b.txt")); string(got) != "other b" {
+		t.Error("a file was replaced")
+	}
+	if _, err := os.Stat(filepath.Join(disk, "b.txt")); err != nil {
+		t.Error("a file that could not move is gone")
+	}
+
+	// Into itself, the root, outside the share, a file as the folder, a missing one.
+	for _, c := range []struct {
+		paths []string
+		to    string
+	}{
+		{[]string{"docs"}, "docs/old"},
+		{[]string{"docs"}, "docs"},
+		{[]string{""}, "docs"},
+		{[]string{"b.txt"}, "../x"},
+		{[]string{"b.txt"}, "docs/a.txt"},
+		{[]string{"b.txt"}, "nowhere"},
+	} {
+		if _, err := app.Files.Move("disk", c.paths, c.to); err == nil {
+			t.Errorf("moved %v to %q", c.paths, c.to)
+		}
+	}
+	res = must[*MoveResult](t)(app.Files.Move("disk", []string{"gone.txt"}, "docs"))
+	if res.Moved != 0 || len(res.Failed) != 1 || res.Failed[0].Path != "gone.txt" {
+		t.Errorf("missing file %+v", res)
+	}
+	// Up to the root.
+	res = must[*MoveResult](t)(app.Files.Move("disk", []string{"docs/old"}, ""))
+	if res.Moved != 1 || res.Entries[0].Path != "old" {
+		t.Errorf("to the root %+v", res)
+	}
+}

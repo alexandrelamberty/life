@@ -772,6 +772,41 @@ export interface LogEntry {
 }
 
 /**
+ * MoveFailure is a file or folder Move could not move, and why.
+ */
+export interface MoveFailure {
+    "path": string;
+    "error": string;
+}
+
+/**
+ * MoveResult is what a Move did (decision 0086).
+ */
+export interface MoveResult {
+    "moved": number;
+
+    /**
+     * already in the folder: left alone
+     */
+    "there": number;
+
+    /**
+     * the folder holds a file or folder of that name: not moved
+     */
+    "exists": string[] | null;
+
+    /**
+     * could not be moved
+     */
+    "failed": MoveFailure[] | null;
+
+    /**
+     * the moved files and folders, where they are now
+     */
+    "entries": FileEntry[] | null;
+}
+
+/**
  * NewItem is a quick-capture request.
  */
 export interface NewItem {

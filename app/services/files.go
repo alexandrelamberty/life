@@ -366,6 +366,96 @@ func (s *FileService) Rename(share, p, name string) (*FileEntry, error) {
 	return s.Stat(share, to)
 }
 
+// MoveResult is what a Move did (decision 0086).
+type MoveResult struct {
+	Moved   int           `json:"moved"`
+	There   int           `json:"there"`   // already in the folder: left alone
+	Exists  []string      `json:"exists"`  // the folder holds a file or folder of that name: not moved
+	Failed  []MoveFailure `json:"failed"`  // could not be moved
+	Entries []FileEntry   `json:"entries"` // the moved files and folders, where they are now
+}
+
+// MoveFailure is a file or folder Move could not move, and why.
+type MoveFailure struct {
+	Path  string `json:"path"`
+	Error string `json:"error"`
+}
+
+// Move moves files and folders of a share into one of its folders (decision
+// 0086): a rename on the share, so instant, folders with all they hold.
+// One already in the folder is left alone, one whose name the folder holds
+// is not moved (nothing is replaced), and a folder cannot go into itself.
+// Each is moved on its own: one that fails leaves the others moved.
+func (s *FileService) Move(share string, paths []string, toDir string) (*MoveResult, error) {
+	toDir, err := sharePath(toDir)
+	if err != nil {
+		return nil, err
+	}
+	var from []string
+	seen := map[string]bool{}
+	for _, p := range paths {
+		p, err := sharePath(p)
+		if err != nil {
+			return nil, err
+		}
+		if p == "" {
+			return nil, &model.ValidationError{Field: "path", Msg: "the share's root cannot be moved"}
+		}
+		if toDir == p || strings.HasPrefix(toDir+"/", p+"/") {
+			return nil, &model.ValidationError{Field: "to", Msg: fmt.Sprintf("%s cannot go into itself", path.Base(p))}
+		}
+		if !seen[p] {
+			seen[p] = true
+			from = append(from, p)
+		}
+	}
+	ctx, cancel := ctxFiles()
+	defer cancel()
+	err = s.with(ctx, share, func(f shares.FS) error {
+		e, err := f.Stat(ctx, toDir)
+		if err != nil {
+			return err
+		}
+		if !e.Dir {
+			return errNoRetry{&model.ValidationError{Field: "to", Msg: toDir + " is not a folder"}}
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, unwrapLocal(err)
+	}
+	res := &MoveResult{Exists: []string{}, Failed: []MoveFailure{}, Entries: []FileEntry{}}
+	for _, p := range from {
+		if path.Dir("/" + p)[1:] == toDir {
+			res.There++
+			continue
+		}
+		to := path.Join(toDir, path.Base(p))
+		exists := false
+		err := s.with(ctx, share, func(f shares.FS) error {
+			ok, err := shares.Exists(ctx, f, to)
+			if err != nil || ok {
+				exists = ok
+				return err
+			}
+			return f.Rename(ctx, p, to)
+		})
+		switch {
+		case err != nil:
+			res.Failed = append(res.Failed, MoveFailure{Path: p, Error: unwrapLocal(err).Error()})
+		case exists:
+			res.Exists = append(res.Exists, path.Base(p))
+		default:
+			res.Moved++
+			s.a.log.Info("share file moved", "share", share, "from", p, "to", to)
+			if e, err := s.Stat(share, to); err == nil {
+				res.Entries = append(res.Entries, *e)
+			}
+		}
+	}
+	return res, nil
+}
+
 // Remove deletes a file, or a folder and all it holds.
 func (s *FileService) Remove(share, p string) error {
 	p, err := sharePath(p)
