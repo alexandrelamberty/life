@@ -670,7 +670,6 @@ type has the same verbs.
 | `life idea promote <ref>` | Create a project from an idea; both are linked and the idea's `promoted_to` is set |
 | `life article add <url> [--title t] [--tag t]…` | Save an article by URL (fetching its content is *later*) |
 
-| `life project tasks <ref> [--all]` | The project's tasks (see *Tasks* below) |
 
 A `<ref>` is a full ID, a unique ID prefix of 4 or more characters, or part of the
 title as written, spaces included (case does not matter; for a memo without a
@@ -735,7 +734,7 @@ Fields per type:
 | memo | `due` (date) |
 | note | `source` (URL); `category` (levels joined by ` / `) |
 | idea | `status`: seed, growing, ready, done, dropped; `promoted_to` (project ID) |
-| project | `status`: planned, active, paused, done, cancelled; `start`, `due` (dates); `area`; `task_list` (calendar slug); `sources`, `websites` (lists of `http(s)://` URLs: where its source code is, its sites; at most 20 each) |
+| project | `status`: planned, active, paused, done, cancelled; `start`, `due` (dates); `area`; `sources`, `websites` (lists of `http(s)://` URLs: where its source code is, its sites; at most 20 each) |
 | article | `url`, `author`, `site`, `published` (date), `read_status`: unread, reading, read; `rating` (1–5) |
 
 Dates are written `YYYY-MM-DD`.
@@ -828,10 +827,10 @@ life cal show dentist                 # Life Markdown; --raw prints the .ics as 
 life cal edit dentist
 
 life task add "Call the bank" --due fri --priority 1
-life task add "Buy tiles" --project kitchen --category errands
+life task add "Buy tiles" --category errands
 life task list                        # open tasks by due date; --today, --overdue, --all
+life task list --category errands     # only the tasks with this category
 life task done bank
-life project tasks kitchen
 
 life journal today                    # opens today's entry, or starts one
 echo "Long day." | life journal new "Monday" --date 2026-12-07
@@ -846,8 +845,8 @@ life contact edit ann
 | --- | --- |
 | `life cal agenda [--from d] [--to d\|--days n] [--calendar c]…` | Events overlapping the days shown (default: 7 days from today), recurrences expanded, sorted by start |
 | `life cal add <summary> --start d [--end d\|--duration 1h] [--rrule r] [--location l] [--category c]… [--calendar c] [--edit]` | Add an event. A start without a time makes an all-day event; without an end a timed event lasts an hour. Text piped on stdin becomes the description. `--edit` opens it in the editor first |
-| `life task add <summary> [--due d] [--start d] [--priority 1-9] [--project ref] [--category c]… [--list l] [--edit]` | Add a task. `--project` adds the category `project:<id>`, which links the task to the project |
-| `life task list [--today\|--overdue\|--all] [--project ref] [--list l]…` | Open tasks by due date (a date-only due date counts as the end of that day; none last), then priority. `--today`: due by tonight; `--overdue`: past due; `--all`: completed and cancelled too. Overdue dates are marked `!` |
+| `life task add <summary> [--due d] [--start d] [--priority 1-9] [--category c]… [--list l] [--edit]` | Add a task. Tasks belong to no project (decision 0077) |
+| `life task list [--today\|--overdue\|--all] [--category c] [--list l]…` | Open tasks by due date (a date-only due date counts as the end of that day; none last), then priority. `--today`: due by tonight; `--overdue`: past due; `--all`: completed and cancelled too; `--category`: only tasks with that category (exact; a `project:<id>` category from an older version is one too). Overdue dates are marked `!` |
 | `life task done <ref>` | Mark completed (`STATUS:COMPLETED`, `COMPLETED`, `PERCENT-COMPLETE:100`). A repeating task is completed as a whole series, with a warning; completing one occurrence is *later* |
 | `life journal today` | Edit today's entry, or start a new one in the editor |
 | `life journal new [summary] [--date d] [--journal c] [--no-edit]` | Write an entry; opens the editor unless `--no-edit` or text is piped on stdin |
@@ -940,7 +939,6 @@ life search budget in:work before:2026-01-01
 life search dentist type:event    # events, tasks, journal entries and contacts too
 life tags                         # every tag with its number of items
 life links "Go tips"              # outgoing links and backlinks
-life links kitchen                # a project's tasks link to it
 ```
 
 Search covers items, the summaries, descriptions and categories of events,
@@ -1418,10 +1416,10 @@ tasks     task_done           write   Complete a task
 | `memos_…`, `memo_…` | The same tools for memos: no title needed (the first line is the title), field `due` |
 | `ideas_…`, `idea_…` | The same for ideas; `ideas_list` filters by `status` (`seed`, `growing`, `ready`, `done`, `dropped`) |
 | `idea_promote` | Makes a project from an idea, linked both ways, as `life idea promote` |
-| `projects_…`, `project_…` | The same for projects; fields `status`, `start`, `due`, `area`, `task_list`, `sources` and `websites` (URLs separated by spaces; setting one replaces its list); `projects_list` filters by `status` |
-| `tasks_list` | Open tasks (or `today`, `overdue`, `all`) by due date then priority, with the current local time; filters: task lists, project (ID or title), category |
+| `projects_…`, `project_…` | The same for projects; fields `status`, `start`, `due`, `area`, `sources` and `websites` (URLs separated by spaces; setting one replaces its list); `projects_list` filters by `status` |
+| `tasks_list` | Open tasks (or `today`, `overdue`, `all`) by due date then priority, with the current local time; filters: task lists, category |
 | `task_get`, `event_get`, `contact_get` | One object with the fields of the editor (`life task edit` shows the same), its calendar or address book, and its text |
-| `task_create`, `task_update` | Fields `summary`, `due`, `start`, `status`, `priority`, `percent`, `categories`, `parent` (a task's ID, UID or summary), `project` (a project's ID or title), and the description. An update changes only the fields given and keeps every other line of the iCalendar as it was; it takes `updated` like `note_update` |
+| `task_create`, `task_update` | Fields `summary`, `due`, `start`, `status`, `priority`, `percent`, `categories`, `parent` (a task's ID, UID or summary), and the description. An update changes only the fields given and keeps every other line of the iCalendar as it was; it takes `updated` like `note_update` |
 | `task_done` | Completes a task (a repeating one as a whole series), as `life task done` |
 | `events_agenda` | Events from one day to another (default: 7 days from today), repeating events expanded |
 | `event_create`, `event_update` | Fields `summary`, `start`, `end`, `all_day`, `location`, `rrule`, `categories`, `status`. A start without an end lasts one hour; a date as start makes an all-day event; moving the start keeps the length. A change to a repeating event changes the series |

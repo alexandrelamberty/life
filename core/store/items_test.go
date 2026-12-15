@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"reflect"
 	"strings"
@@ -406,6 +407,48 @@ func TestMigration0002OnM0Database(t *testing.T) {
 	}
 	if n := count(t, db, `SELECT count(*) FROM sqlite_schema WHERE name IN ('links_dst', 'items_collection')`); n != 2 {
 		t.Errorf("indexes = %d", n)
+	}
+}
+
+// TestMigration0006DropsProjectLinks opens a database of version 5 that has
+// a task's project link and an explicit link: 0006 removes only the first
+// (decision 0077), in both roles.
+func TestMigration0006DropsProjectLinks(t *testing.T) {
+	for _, role := range []Role{RoleClient, RoleServer} {
+		path := tempPath(t)
+		fsys := migrations.Client()
+		if role == RoleServer {
+			fsys = migrations.Server()
+		}
+		v5 := fstest.MapFS{}
+		for i := 1; i <= 5; i++ {
+			names, err := fs.Glob(fsys, fmt.Sprintf("%04d_*.sql", i))
+			if err != nil || len(names) != 1 {
+				t.Fatalf("migration %d: %v %v", i, names, err)
+			}
+			b, err := fs.ReadFile(fsys, names[0])
+			if err != nil {
+				t.Fatal(err)
+			}
+			v5[names[0]] = &fstest.MapFile{Data: b}
+		}
+		db, err := open(ctx, path, role, v5)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, kind := range []string{"project", LinkExplicit} {
+			if _, err := db.ExecContext(ctx, `INSERT INTO links(src_id, dst_ref, kind) VALUES ('t', 'p', ?)`, kind); err != nil {
+				t.Fatal(err)
+			}
+		}
+		db.Close()
+		db = mustOpen(t, path, role)
+		if n := count(t, db, `SELECT count(*) FROM links WHERE kind = 'project'`); n != 0 {
+			t.Errorf("%v: project links = %d", role, n)
+		}
+		if n := count(t, db, `SELECT count(*) FROM links WHERE kind = ?`, LinkExplicit); n != 1 {
+			t.Errorf("%v: explicit links = %d", role, n)
+		}
 	}
 }
 

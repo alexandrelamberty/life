@@ -30,7 +30,7 @@ What Life Suite does today, part by part. Planned features are in the
 ## Calendars, tasks, journal and contacts
 
 - `life cal agenda|add|show|edit|rm` (recurrences expanded, offline),
-  `life task add|list|done|…`, `life project tasks`, `life journal today|new|list|…`
+  `life task add|list|done|…` (tasks belong to no project), `life journal today|new|list|…`
   and `life contact list|find|new|…`. Dates like `fri 2pm` or `+3d`; edits in
   `$EDITOR` change only the properties you touched.
 - Calendars, task lists, journals and address books sync to `life` too, and

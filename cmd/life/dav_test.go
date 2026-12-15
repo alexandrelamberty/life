@@ -116,9 +116,10 @@ func TestCalAmbiguous(t *testing.T) {
 func TestTaskCommands(t *testing.T) {
 	c := davCLI(t)
 	project := id(c.ok("project", "new", "Kitchen", "--no-edit"))
+	pcat := "project:" + project // a category of tasks made before decision 0077
 	old := id(c.ok("task", "add", "Old thing", "--due", "2020-01-01"))
 	bank := id(c.ok("task", "add", "Call bank", "--due", "2099-12-24 17:00", "--priority", "1"))
-	tiles := id(c.ok("task", "add", "Buy tiles", "--project", "kitchen", "--category", "errands"))
+	tiles := id(c.ok("task", "add", "Buy tiles", "--category", "errands", "--category", pcat))
 
 	got := c.ok("task", "list", "--format", "plain")
 	if lines := strings.Split(strings.TrimSpace(got), "\n"); len(lines) != 3 || !strings.HasPrefix(lines[0], old) ||
@@ -128,19 +129,16 @@ func TestTaskCommands(t *testing.T) {
 	if got := c.ok("task", "list", "--overdue", "--format", "plain"); strings.Count(got, "\n") != 1 || !strings.HasPrefix(got, old) {
 		t.Errorf("overdue:\n%s", got)
 	}
-	if got := c.ok("project", "tasks", project, "--format", "plain"); !strings.HasPrefix(got, tiles) || strings.Count(got, "\n") != 1 {
-		t.Errorf("project tasks:\n%s", got)
-	}
 	var ts []taskJSON
-	json.Unmarshal([]byte(c.ok("task", "list", "--project", "kitchen", "--json")), &ts)
-	if len(ts) != 1 || ts[0].Project == nil || *ts[0].Project != project || ts[0].Due != nil {
+	json.Unmarshal([]byte(c.ok("task", "list", "--category", pcat, "--json")), &ts)
+	if len(ts) != 1 || ts[0].ID != tiles || ts[0].Due != nil {
 		t.Errorf("json: %+v", ts)
 	}
-	if show := c.ok("task", "show", tiles); !strings.Contains(show, "project: "+project) || !strings.Contains(show, "categories: [errands]") {
+	// project:<id> is an ordinary category: no project field, no link.
+	if show := c.ok("task", "show", tiles); strings.Contains(show, "\nproject:") || !strings.Contains(show, "categories: [errands, '"+pcat+"']") {
 		t.Errorf("show:\n%s", show)
 	}
-	// The task links to its project.
-	if links := c.ok("links", project, "--format", "plain"); !strings.Contains(links, "in\tproject\t"+tiles+"\tBuy tiles") {
+	if links := c.ok("links", project, "--format", "plain"); strings.Contains(links, tiles) {
 		t.Errorf("links:\n%s", links)
 	}
 
@@ -153,7 +151,8 @@ func TestTaskCommands(t *testing.T) {
 	}
 	c.fails(exitInvalid, "task", "add", "X", "--priority", "12")
 	c.fails(exitUsage, "task", "list", "--today", "--all")
-	c.fails(exitNotFound, "task", "add", "X", "--project", "no such project")
+	c.fails(exitUsage, "task", "add", "X", "--project", "kitchen")
+	c.fails(exitUsage, "project", "tasks", project)
 }
 
 func TestJournalAndContactCommands(t *testing.T) {

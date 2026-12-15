@@ -19,7 +19,6 @@ describe('viaLabel', () => {
   it.each([
     ['explicit', ''],
     ['wikilink', 'in the text'],
-    ['project', 'task of the project'],
   ])('%s', (via, want) => {
     expect(viaLabel(via)).toBe(want)
   })

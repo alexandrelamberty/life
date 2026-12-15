@@ -281,7 +281,7 @@ func TestTasks(t *testing.T) {
 	mustCreate(t, s, davdoc.Task, "", davdoc.Fields{Summary: str("Due tonight"), Due: at(2026, 12, 7, 20, 0)})
 	mustCreate(t, s, davdoc.Task, "", davdoc.Fields{Summary: str("Tomorrow"), Due: day(2026, 12, 8)})
 	mustCreate(t, s, davdoc.Task, "", davdoc.Fields{Summary: str("Someday")})
-	mustCreate(t, s, davdoc.Task, "", davdoc.Fields{Summary: str("Project"), Project: &project})
+	mustCreate(t, s, davdoc.Task, "", davdoc.Fields{Summary: str("Project"), Categories: []string{"project:" + project}})
 	done := mustCreate(t, s, davdoc.Task, "", davdoc.Fields{Summary: str("Finished"), Due: day(2026, 12, 1)})
 	if _, err := s.Done(ctx, done); err != nil {
 		t.Fatal(err)
@@ -306,7 +306,7 @@ func TestTasks(t *testing.T) {
 		{TaskFilter{Show: "today"}, "Overdue day, Due 8am, Due tonight, Due today"},
 		{TaskFilter{Show: "overdue"}, "Overdue day, Due 8am"},
 		{TaskFilter{Show: "all"}, "Finished, Overdue day, Due 8am, Due tonight, Due today, Tomorrow, Project, Someday"},
-		{TaskFilter{Project: project}, "Project"},
+		{TaskFilter{Category: "project:" + project}, "Project"}, // an ordinary category (decision 0077)
 		{TaskFilter{Lists: []string{"other"}}, ""},
 	} {
 		if got := names(tc.f); got != tc.want {

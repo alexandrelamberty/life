@@ -64,11 +64,15 @@ type IdeaMeta struct {
 }
 
 type ProjectMeta struct {
-	Status   ProjectStatus `json:"status"`
-	Start    Date          `json:"start,omitempty"`
-	Due      Date          `json:"due,omitempty"`
-	Area     string        `json:"area,omitempty"`
-	TaskList string        `json:"task_list,omitempty"` // calendar collection slug
+	Status ProjectStatus `json:"status"`
+	Start  Date          `json:"start,omitempty"`
+	Due    Date          `json:"due,omitempty"`
+	Area   string        `json:"area,omitempty"`
+	// TaskList was the project's CalDAV task list (a collection slug). Projects
+	// have no tasks since decision 0077: it is still read, so meta written
+	// before that decodes, but it is no frontmatter field (meta:"-") and is
+	// dropped the next time the project is saved from its document.
+	TaskList string `json:"task_list,omitempty" meta:"-"`
 	// Sources are where the project's source code is (repositories), and
 	// Websites its sites, each a list of absolute http(s) URLs (decision 0065).
 	Sources  []string `json:"sources,omitempty"`

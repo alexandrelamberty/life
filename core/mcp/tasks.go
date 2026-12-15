@@ -13,18 +13,17 @@ import (
 )
 
 // The tasks toolset: VTODOs in calendars (task lists), with a due date,
-// priority, status, categories, a parent task and a project (spec section
-// 11).
+// priority, status, categories and a parent task (spec section 11). Tasks
+// belong to no project (decision 0077).
 
 var taskKind = davKind{Kind: davdoc.Task, One: "task", Many: "tasks",
 	Fields: "summary, due and start (date or time), status (needs-action, in-process, completed or cancelled), " +
 		"priority (1 highest to 9 lowest; null = none), percent (0 to 100), categories (list), " +
-		"parent (the parent task: its ID, UID or summary), project (a project: its ID or title)"}
+		"parent (the parent task: its ID, UID or summary)"}
 
 type tasksListInput struct {
 	Show     string   `json:"show,omitempty" jsonschema:"open (default: not completed or cancelled), today (open and due by the end of today), overdue or all"`
 	Lists    []string `json:"lists,omitempty" jsonschema:"only these task lists (calendar slugs)"`
-	Project  string   `json:"project,omitempty" jsonschema:"only the tasks of this project: its ID or title"`
 	Category string   `json:"category,omitempty" jsonschema:"only tasks with this category (exact)"`
 	Limit    int      `json:"limit,omitempty" jsonschema:"at most this many tasks; default 50, at most 200"`
 }
@@ -38,7 +37,6 @@ type taskEntry struct {
 	Due       string `json:"due,omitempty" jsonschema:"YYYY-MM-DD, or YYYY-MM-DD HH:MM in the user's time zone"`
 	Overdue   bool   `json:"overdue,omitempty"`
 	Completed string `json:"completed,omitempty"`
-	Project   string `json:"project,omitempty" jsonschema:"project ID"`
 }
 
 type tasksOutput struct {
@@ -47,17 +45,8 @@ type tasksOutput struct {
 	Now   string      `json:"now" jsonschema:"the user's current local time, for reading due dates"`
 }
 
-// projectID resolves a project ref (ID or title) to its ID.
-func projectID(ctx context.Context, env *Env, ref string) (string, error) {
-	p, err := env.C.Items.Resolve(ctx, model.TypeProject, ref)
-	if err != nil {
-		return "", fmt.Errorf("project: %w", err)
-	}
-	return p.ID, nil
-}
-
 var tasksListTool = NewTool(Tool{Name: "tasks_list", Title: "List tasks", Access: Read,
-	Description: "List tasks by due date, then priority: open ones by default, or due today, overdue, or all. Filter by task list, project or category."},
+	Description: "List tasks by due date, then priority: open ones by default, or due today, overdue, or all. Filter by task list or category."},
 	func(ctx context.Context, env *Env, in tasksListInput) (tasksOutput, error) {
 		n, err := limit(in.Limit)
 		if err != nil {
@@ -69,11 +58,6 @@ var tasksListTool = NewTool(Tool{Name: "tasks_list", Title: "List tasks", Access
 			return tasksOutput{}, &model.ValidationError{Field: "show", Msg: fmt.Sprintf("%q: want open, today, overdue or all", in.Show)}
 		}
 		f := dav.TaskFilter{Show: in.Show, Lists: in.Lists, Category: in.Category}
-		if in.Project != "" {
-			if f.Project, err = projectID(ctx, env, in.Project); err != nil {
-				return tasksOutput{}, err
-			}
-		}
 		ts, err := env.C.Dav.Tasks(ctx, f)
 		if err != nil {
 			return tasksOutput{}, err
@@ -83,7 +67,7 @@ var tasksListTool = NewTool(Tool{Name: "tasks_list", Title: "List tasks", Access
 		today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc)
 		out := tasksOutput{Tasks: []taskEntry{}, More: len(ts) > n, Now: now.Format("2006-01-02 15:04 Monday")}
 		for _, t := range ts[:min(n, len(ts))] {
-			e := taskEntry{ID: t.ID, List: t.List, Summary: t.Summary, Status: strings.ToLower(t.Status), Project: t.Project}
+			e := taskEntry{ID: t.ID, List: t.List, Summary: t.Summary, Status: strings.ToLower(t.Status)}
 			if t.Priority != nil {
 				e.Priority = *t.Priority
 			}
@@ -104,16 +88,9 @@ var tasksListTool = NewTool(Tool{Name: "tasks_list", Title: "List tasks", Access
 		return out, nil
 	})
 
-// taskRefs turns the project and parent the model gave (a title, a
-// summary) into what the task stores: the project's ID, the parent's UID.
+// taskRefs turns the parent the model gave (an ID, UID or summary) into
+// what the task stores: the parent's UID.
 func taskRefs(ctx context.Context, env *Env, fields map[string]any) error {
-	if ref, ok := fields["project"].(string); ok && strings.TrimSpace(ref) != "" {
-		id, err := projectID(ctx, env, ref)
-		if err != nil {
-			return err
-		}
-		fields["project"] = id
-	}
 	if ref, ok := fields["parent"].(string); ok && strings.TrimSpace(ref) != "" {
 		o, err := env.C.Dav.Resolve(ctx, davdoc.Task, ref)
 		if errors.Is(err, dav.ErrNotFound) {

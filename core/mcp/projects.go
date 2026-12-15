@@ -7,12 +7,11 @@ import (
 	"life/core/store"
 )
 
-// The projects toolset: projects with a status, dates, an area and the
-// calendar their tasks go in. The tasks themselves are in the tasks toolset
-// (tasks_list with project).
+// The projects toolset: projects with a status, dates, an area and URLs.
+// Projects have no tasks (decision 0077).
 
 var projectKind = itemKind{Type: model.TypeProject, One: "project", Many: "projects",
-	Fields: "status (planned, active, paused, done or cancelled; new projects are planned), start and due (YYYY-MM-DD), area, task_list (slug of the calendar its tasks go in), sources (where its source code is) and websites, each one or more http(s) URLs separated by spaces; setting one replaces its list"}
+	Fields: "status (planned, active, paused, done or cancelled; new projects are planned), start and due (YYYY-MM-DD), area, sources (where its source code is) and websites, each one or more http(s) URLs separated by spaces; setting one replaces its list"}
 
 type projectsListInput struct {
 	listCommon

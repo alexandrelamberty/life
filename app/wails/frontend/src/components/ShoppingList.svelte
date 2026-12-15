@@ -46,7 +46,7 @@
     void app.version
     const slug = tab
     if (!slug) return void (items = [])
-    TaskService.List({ show: 'open', project: '', lists: [slug], category: '' })
+    TaskService.List({ show: 'open', lists: [slug], category: '' })
       .then((v) => slug === tab && (items = v ?? []))
       .catch((e) => (error = message(e)))
   })
@@ -65,7 +65,7 @@
     const text = entry.trim()
     if (!text || !tab) return
     entry = '' // at once, so the next one can be typed
-    const t = await attempt(TaskService.Save({ id: '', list: tab, summary: text, due: { date: '', time: '' }, priority: 0, project: '', body: '' }))
+    const t = await attempt(TaskService.Save({ id: '', list: tab, summary: text, due: { date: '', time: '' }, priority: 0, body: '' }))
     if (!t) entry = text
   }
 

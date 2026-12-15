@@ -55,7 +55,7 @@ func goldenCases() map[string]struct {
 
 	project := baseItem(model.TypeProject)
 	project.Title = "Life Suite"
-	project.Meta = &model.ProjectMeta{Status: model.ProjectActive, Start: "2026-11-01", Due: "2027-03-31", Area: "dev", TaskList: "work",
+	project.Meta = &model.ProjectMeta{Status: model.ProjectActive, Start: "2026-11-01", Due: "2027-03-31", Area: "dev",
 		Sources:  []string{"https://git.example.org/alexandre/life-suite", "https://github.com/example/life-suite-mirror"},
 		Websites: []string{"https://life.example.org"}}
 	project.Pinned = true
@@ -155,7 +155,7 @@ func TestRenderFieldOrder(t *testing.T) {
 		}
 	}
 	want := []string{"id", "type", "title", "collection", "tags", "links", "pinned", "archived",
-		"status", "start", "due", "area", "task_list", "sources", "websites", "alpha", "zeta", "created", "updated", "rev"}
+		"status", "start", "due", "area", "sources", "websites", "alpha", "zeta", "created", "updated", "rev"}
 	if !reflect.DeepEqual(keys, want) {
 		t.Errorf("keys = %v\nwant   %v", keys, want)
 	}
@@ -384,3 +384,24 @@ func TestApplyTemplate(t *testing.T) {
 }
 
 func jsonOf(it *model.Item) ([]byte, error) { return json.Marshal(it) }
+
+// TestRenderHidesTaskList: a project's task_list from before decision 0077
+// is no frontmatter line, and parsing the document drops it.
+func TestRenderHidesTaskList(t *testing.T) {
+	c := goldenCases()["project"]
+	c.it.Meta.(*model.ProjectMeta).TaskList = "work"
+	out, err := Render(c.it, "inbox", c.opt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(out), "task_list") {
+		t.Errorf("task_list rendered:\n%s", out)
+	}
+	back, err := Parse(out, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tl := back.Item.Meta.(*model.ProjectMeta).TaskList; tl != "" {
+		t.Errorf("TaskList after parse = %q", tl)
+	}
+}

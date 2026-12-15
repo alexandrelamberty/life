@@ -190,7 +190,7 @@ Any other frontmatter key is kept in `extra` and written back unchanged.
 | memo | `due` (date, optional) | Quick capture; short; usually no title |
 | note | `source` (URL, optional); `category` (levels joined by ` / `, e.g. `Software / Go`; optional; decision 0041) | Long-lived reference material |
 | idea | `status`: seed · growing · ready · done · dropped; `promoted_to` (project ID) | Ideas with a lifecycle; `life idea promote` creates a project |
-| project | `status`: planned · active · paused · done · cancelled; `start`, `due` (dates); `area` (string); `task_list` (calendar collection, optional); `sources`, `websites` (lists of http(s) URLs: source code and sites, decision 0065) | Groups notes, ideas and CalDAV tasks |
+| project | `status`: planned · active · paused · done · cancelled; `start`, `due` (dates); `area` (string); `sources`, `websites` (lists of http(s) URLs: source code and sites, decision 0065) | Groups notes and ideas; no tasks (decision 0077) |
 | article | `url`, `author`, `site`, `published` (date), `read_status`: unread · reading · read; `rating` (1–5) | Saved or written articles; body holds the content or your notes |
 
 Schemas live in code (`core/model`) with a version number so a client can validate and migrate frontmatter.
@@ -208,7 +208,7 @@ A calendar collection declares its supported components (`VEVENT`, `VTODO`, `VJO
 
 ### Relations between the two families
 
-- **Project ↔ tasks:** a task belongs to a project when its `CATEGORIES` contains `project:<project-id>`. Categories survive every DAV client; custom properties may not.
+- **Project ↔ tasks:** none. Tasks are plain CalDAV: a `project:<project-id>` category left by an older version is an ordinary category, and a project's old `task_list` is read but not shown (decision 0077).
 - **Item ↔ event, task, contact:** an item's `links` may hold DAV references written `dav:calendars/<slug>/<uid>` or `dav:addressbooks/<slug>/<uid>` (the kind is needed because slugs are unique per kind, decision 0004).
 - **Journal ↔ items:** `[[id]]` links in a journal's Markdown are indexed like item links.
 
@@ -289,7 +289,7 @@ CREATE TABLE attachments (
 );  -- bytes live on disk, content-addressed: blobs/ab/cd/<sha256>
 
 CREATE TABLE links (                       -- derived, rebuilt on write
-  src_id TEXT NOT NULL, dst_ref TEXT NOT NULL, kind TEXT NOT NULL, -- 'explicit' | 'wikilink' | 'project'
+  src_id TEXT NOT NULL, dst_ref TEXT NOT NULL, kind TEXT NOT NULL, -- 'explicit' | 'wikilink' ('project' until migration 0006, decision 0077)
   PRIMARY KEY (src_id, dst_ref, kind)
 );
 CREATE INDEX links_dst ON links(dst_ref);            -- backlinks (migration 0002)
@@ -730,7 +730,6 @@ The same verbs apply to `memo`, `note`, `project`, `idea` and `article`.
 | `life <type> convert <ref> <new-type>` | Change type; fields not valid for the new type move to `extra` (as `<oldtype>_<field>` when the new type has a field of that name), so converting back restores them (decision 0012) |
 | `life memo "text"` | Shortcut: capture a memo in one line |
 | `life idea promote <ref>` | Create a project from an idea and link both |
-| `life project tasks <ref>` | Tasks with category `project:<id>` |
 | `life article add <url>` | Create an article with `url`; fetching content is a later feature |
 | `life <type> attach <ref> <file>… [--insert]` | Attach files (50 MB each); prints a Markdown reference per file, or with `--insert` adds them to the end of the body (decision 0032) |
 | `life <type> attachments <ref>` | The item's attachments: ID, name, size, type, and whether the file is on this device |
@@ -744,8 +743,8 @@ The same verbs apply to `memo`, `note`, `project`, `idea` and `article`.
 | `life cal agenda [--from] [--to] [--days 7] [--calendar c]` | Expanded occurrences, offline |
 | `life cal add "Dentist" --start "2026-12-01 14:00" [--end\|--duration 1h] [--rrule "FREQ=WEEKLY"]` | Natural forms like `tomorrow 9:00` accepted |
 | `life cal show\|edit\|rm <ref>` |  |
-| `life task add "Call bank" [--due fri] [--priority 1-9] [--project ref] [--list l]` |  |
-| `life task list [--today\|--overdue\|--all] [--project ref]` / `done <ref>` / `edit` / `rm` |  |
+| `life task add "Call bank" [--due fri] [--priority 1-9] [--category c]… [--list l]` |  |
+| `life task list [--today\|--overdue\|--all] [--category c] [--list l]…` / `done <ref>` / `edit` / `rm` |  |
 | `life journal today` | Open (or create) today's entry in the editor |
 | `life journal new [--date] \| list \| show \| edit \| rm` |  |
 | `life contact list\|find <query>\|show\|new\|edit\|rm` | `find` searches name, email, phone |
@@ -924,7 +923,7 @@ Search runs locally on every client with SQLite FTS5, so it works offline. The s
 
 ### Links
 
-- Sources: the `links` field, `[[<id>]]` or `[[<id>|label]]` in Markdown bodies (items and journal), and `project:<id>` task categories.
+- Sources: the `links` field, `[[<id>]]` or `[[<id>|label]]` in Markdown bodies (items and journal). Task categories are no links (decision 0077).
 - The `links` table is derived and rebuilt on each write; backlinks are a query on `dst_ref`.
 - When a link target is missing (deleted, or not synced yet), it renders as a broken link, never an error.
 - Editors offer `[[` completion by title, inserting the ID.

@@ -92,7 +92,6 @@ func propText(in ical.Instance, name string) string {
 // TaskFilter selects tasks.
 type TaskFilter struct {
 	Show     string // "open" (default), "today", "overdue", "all"
-	Project  string // project item ID
 	Lists    []string
 	Category string
 }
@@ -108,7 +107,6 @@ type Task struct {
 	Due       *time.Time       `json:"due,omitempty"`
 	DueDate   bool             `json:"due_is_date,omitempty"`
 	Completed *time.Time       `json:"completed,omitempty"`
-	Project   string           `json:"project,omitempty"`
 }
 
 // Done reports whether the task is completed or cancelled.
@@ -127,9 +125,7 @@ func (s *Service) Tasks(ctx context.Context, f TaskFilter) ([]Task, error) {
 		lists[c.ID] = c.Slug
 	}
 	df := store.DavFilter{Component: model.CompTodo, Order: "due"}
-	if f.Project != "" {
-		df.Category = "project:" + f.Project
-	} else if f.Category != "" {
+	if f.Category != "" {
 		df.Category = f.Category
 	}
 	objs, err := s.DB.FindDav(ctx, df)
@@ -159,9 +155,6 @@ func (s *Service) Tasks(ctx context.Context, f TaskFilter) ([]Task, error) {
 		}
 		_, fields, _, err := davdoc.Extract(o.Raw)
 		if err == nil {
-			if fields.Project != nil {
-				t.Project = *fields.Project
-			}
 			if fields.Due != nil {
 				due, isDate := dueTime(*fields.Due, s.loc())
 				t.Due, t.DueDate = &due, isDate

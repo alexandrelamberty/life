@@ -14,7 +14,7 @@ func TestMetaFieldNames(t *testing.T) {
 		TypeMemo:    {"due"},
 		TypeNote:    {"source", "category"},
 		TypeIdea:    {"status", "promoted_to"},
-		TypeProject: {"status", "start", "due", "area", "task_list", "sources", "websites"},
+		TypeProject: {"status", "start", "due", "area", "sources", "websites"},
 		TypeArticle: {"url", "author", "site", "published", "read_status", "rating"},
 	}
 	for typ, names := range want {
@@ -204,5 +204,20 @@ func TestProjectURLs(t *testing.T) {
 	m, err := DecodeMeta(TypeProject, []byte(`{"status":"active","sources":["https://a.org"],"websites":["https://b.org"]}`))
 	if err != nil || len(m.(*ProjectMeta).Sources) != 1 || m.(*ProjectMeta).Websites[0] != "https://b.org" {
 		t.Errorf("decode: %+v %v", m, err)
+	}
+}
+
+// TestTaskListHidden: meta written before decision 0077 still decodes with
+// its task_list, which is no frontmatter field any more.
+func TestTaskListHidden(t *testing.T) {
+	m, err := DecodeMeta(TypeProject, []byte(`{"status":"active","task_list":"work"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := m.(*ProjectMeta).TaskList; got != "work" {
+		t.Errorf("TaskList = %q", got)
+	}
+	if _, ok := MetaFieldByName(m, "task_list"); ok {
+		t.Error("task_list is a meta field")
 	}
 }

@@ -13,7 +13,6 @@ import (
 const (
 	LinkExplicit = "explicit" // the item's links field
 	LinkWiki     = "wikilink" // [[id]] in the body
-	LinkProject  = "project"  // project:<id> task category (M4)
 )
 
 // indexItem rebuilds the derived rows of an item: its links and its search

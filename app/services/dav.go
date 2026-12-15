@@ -295,23 +295,20 @@ type TaskService struct{ a *App }
 
 // Task is a row of a task list.
 type Task struct {
-	ID           string `json:"id"`
-	List         string `json:"list"`
-	Summary      string `json:"summary"`
-	Status       string `json:"status"` // NEEDS-ACTION, IN-PROCESS, COMPLETED, CANCELLED
-	Done         bool   `json:"done"`
-	Priority     int    `json:"priority"` // 1 (highest) … 9; 0 = none
-	Due          When   `json:"due"`
-	Overdue      bool   `json:"overdue"`
-	Completed    string `json:"completed,omitempty"`
-	Project      string `json:"project,omitempty"` // item ID of the project:<id> category
-	ProjectTitle string `json:"project_title,omitempty"`
+	ID        string `json:"id"`
+	List      string `json:"list"`
+	Summary   string `json:"summary"`
+	Status    string `json:"status"` // NEEDS-ACTION, IN-PROCESS, COMPLETED, CANCELLED
+	Done      bool   `json:"done"`
+	Priority  int    `json:"priority"` // 1 (highest) … 9; 0 = none
+	Due       When   `json:"due"`
+	Overdue   bool   `json:"overdue"`
+	Completed string `json:"completed,omitempty"`
 }
 
 // TaskFilter selects tasks.
 type TaskFilter struct {
 	Show     string   `json:"show"` // open (default), today, overdue, all
-	Project  string   `json:"project"`
 	Lists    []string `json:"lists"`
 	Category string   `json:"category"`
 }
@@ -336,22 +333,21 @@ func (s *TaskService) List(f TaskFilter) ([]Task, error) {
 			return []Task{}, nil // every task list is a shopping list
 		}
 	}
-	ts, err := s.a.c.Dav.Tasks(ctx, dav.TaskFilter{Show: f.Show, Project: f.Project, Lists: lists, Category: f.Category})
+	ts, err := s.a.c.Dav.Tasks(ctx, dav.TaskFilter{Show: f.Show, Lists: lists, Category: f.Category})
 	if err != nil {
 		return nil, err
 	}
 	now := s.a.opts.Now()
 	today := s.a.today()
 	out := []Task{}
-	titles := map[string]string{}
 	for _, t := range ts {
-		out = append(out, s.task(ctx, t, now, today, titles))
+		out = append(out, s.task(t, now, today))
 	}
 	return out, nil
 }
 
-func (s *TaskService) task(ctx context.Context, t dav.Task, now, today time.Time, titles map[string]string) Task {
-	out := Task{ID: t.ID, List: t.List, Summary: t.Summary, Status: t.Status, Done: t.Done(), Project: t.Project}
+func (s *TaskService) task(t dav.Task, now, today time.Time) Task {
+	out := Task{ID: t.ID, List: t.List, Summary: t.Summary, Status: t.Status, Done: t.Done()}
 	if t.Priority != nil {
 		out.Priority = *t.Priority
 	}
@@ -365,16 +361,6 @@ func (s *TaskService) task(ctx context.Context, t dav.Task, now, today time.Time
 			out.Due.Time = d.Format("15:04")
 		}
 		out.Overdue = !out.Done && ((t.DueDate && t.Due.Before(today)) || (!t.DueDate && t.Due.Before(now)))
-	}
-	if t.Project != "" {
-		title, ok := titles[t.Project]
-		if !ok {
-			if it, err := s.a.c.DB.Item(ctx, t.Project); err == nil {
-				title = it.DisplayTitle()
-			}
-			titles[t.Project] = title
-		}
-		out.ProjectTitle = title
 	}
 	return out
 }
@@ -407,7 +393,7 @@ func (s *TaskService) Get(id string) (*TaskDetail, error) {
 	}
 	for _, t := range ts {
 		if t.ID == id {
-			d.Task = s.task(ctx, t, s.a.opts.Now(), s.a.today(), map[string]string{})
+			d.Task = s.task(t, s.a.opts.Now(), s.a.today())
 		}
 	}
 	// The due time as written, with its zone.
@@ -423,25 +409,18 @@ type TaskInput struct {
 	Summary  string `json:"summary"`
 	Due      When   `json:"due"`
 	Priority int    `json:"priority"`
-	Project  string `json:"project"` // project item ID; "" = none
 	Body     string `json:"body"`
 }
 
 // Save creates or changes a task.
 func (s *TaskService) Save(in TaskInput) (*TaskDetail, error) {
 	ctx := context.Background()
-	if in.Project != "" {
-		it, err := s.a.c.DB.Item(ctx, in.Project)
-		if err != nil || it.Type != model.TypeProject {
-			return nil, &model.ValidationError{Field: "project", Msg: fmt.Sprintf("%q is not a project", in.Project)}
-		}
-	}
 	o, err := s.a.saveDav(ctx, davdoc.Task, in.ID, in.List, func(f *davdoc.Fields) error {
 		var err error
 		if f.Due, err = davWhen("due", in.Due, s.a.c.Dav.ZoneName()); err != nil {
 			return err
 		}
-		f.Summary, f.Project, f.Body = strPtr(in.Summary), strPtr(in.Project), in.Body
+		f.Summary, f.Body = strPtr(in.Summary), in.Body
 		f.Priority = nil
 		if in.Priority > 0 {
 			p := in.Priority

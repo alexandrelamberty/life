@@ -9,9 +9,8 @@ start: null
 status: needs-action
 priority: 1
 percent: null
-categories: [errands]
+categories: [errands, 'project:01JD8K2Q7XG4M9T3V5W8Y0ZB1C']
 parent: "6119476532483424000"
-project: 01JD8K2Q7XG4M9T3V5W8Y0ZB1C
 updated: 2026-12-06T15:00:00.000Z
 rev: 7
 ---

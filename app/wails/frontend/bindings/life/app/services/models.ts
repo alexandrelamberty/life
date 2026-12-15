@@ -1370,12 +1370,6 @@ export interface Task {
     "due": When;
     "overdue": boolean;
     "completed"?: string;
-
-    /**
-     * item ID of the project:<id> category
-     */
-    "project"?: string;
-    "project_title"?: string;
 }
 
 /**
@@ -1411,12 +1405,6 @@ export interface TaskDetail {
     "due": When;
     "overdue": boolean;
     "completed"?: string;
-
-    /**
-     * item ID of the project:<id> category
-     */
-    "project"?: string;
-    "project_title"?: string;
     "start": When;
     "percent": number;
     "body": string;
@@ -1446,7 +1434,6 @@ export interface TaskFilter {
      * open (default), today, overdue, all
      */
     "show": string;
-    "project": string;
     "lists": string[] | null;
     "category": string;
 }
@@ -1464,11 +1451,6 @@ export interface TaskInput {
     "summary": string;
     "due": When;
     "priority": number;
-
-    /**
-     * project item ID; "" = none
-     */
-    "project": string;
     "body": string;
 }
 

@@ -96,7 +96,7 @@
     try {
       if (kind === 'task') {
         const task = await withCollection((list) =>
-          TaskService.Save({ id: '', list, summary: t, due: { date: '', time: '' }, priority: 0, project: '', body: '' }),
+          TaskService.Save({ id: '', list, summary: t, due: { date: '', time: '' }, priority: 0, body: '' }),
         )
         return task ? { kind: 'task', id: task.id } : null
       }

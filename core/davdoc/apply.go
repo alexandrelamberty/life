@@ -115,9 +115,6 @@ func Validate(kind Kind, f Fields) error {
 		if f.Start != nil && f.Due != nil && f.Start.HasTime == f.Due.HasTime && endBefore(*f.Due, *f.Start) {
 			return invalid("due", "%s is before the start %s", f.Due, f.Start)
 		}
-		if f.Project != nil && *f.Project != "" && !model.IsID(*f.Project) {
-			return invalid("project", "%q is not a project ID", *f.Project)
-		}
 	case Journal:
 		if f.Date == nil {
 			return invalid("date", "a journal entry needs a date")
@@ -317,7 +314,7 @@ func (w *writer) calendar(old, f Fields) error {
 		}
 		w.setInt("PERCENT-COMPLETE", old.Percent, percent)
 		w.taskStatus(old.Status, f.Status)
-		w.setCategories(withProject(old.Categories, old.Project), withProject(f.Categories, f.Project))
+		w.setCategories(old.Categories, f.Categories)
 		w.setParent(old.Parent, f.Parent)
 	case Journal:
 		if err := w.setWhen("DTSTART", old.Date, f.Date); err != nil {
@@ -419,14 +416,6 @@ func (w *writer) taskStatus(old, v *string) {
 	} else {
 		w.n.Remove("COMPLETED")
 	}
-}
-
-func withProject(cats []string, project *string) []string {
-	out := append([]string{}, cats...)
-	if project != nil && *project != "" {
-		out = append(out, "project:"+*project)
-	}
-	return out
 }
 
 func (w *writer) setParent(old, v *string) {

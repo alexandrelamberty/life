@@ -9,7 +9,7 @@
   import Plus from '@lucide/svelte/icons/plus'
   import Markdown from '../components/Markdown.svelte'
   import Splitter from '../components/Splitter.svelte'
-  import { ItemService, TaskService, message, type Collection, type ItemSummary, type Task, type TaskDetail } from '../lib/api'
+  import { TaskService, message, type Collection, type Task, type TaskDetail } from '../lib/api'
   import { columns, dragData, dropped, taskDragType } from '../lib/board'
   import { href } from '../lib/route'
   import { swipeable } from '../lib/swipe'
@@ -18,7 +18,6 @@
   let { selected = '' }: { selected?: string } = $props()
 
   let tasks: Task[] = $state([])
-  let projects: ItemSummary[] = $state([])
   let lists: Collection[] = $state([])
   /** The board's columns: the task lists shown on this device. */
   let shown: Collection[] = $state([])
@@ -35,17 +34,13 @@
   let quick = $state('')
 
   let show = $derived(app.route.query.show ?? 'open')
-  let project = $derived(app.route.query.project ?? '')
 
   // The form, filled from the selected task.
-  let form = $state({ summary: '', date: '', time: '', priority: 0, project: '', body: '', list: '' })
+  let form = $state({ summary: '', date: '', time: '', priority: 0, body: '', list: '' })
 
   $effect(() => {
     void app.version
-    load(show, project)
-    ItemService.List({ type: 'project', tags: [], status: '', category: '', notebook: '', archived: '', pinned: false, pinned_first: false, sort: 'title', limit: 500 }).then(
-      (v) => (projects = v ?? []),
-    )
+    load(show)
     TaskService.Lists().then((v) => (lists = v ?? []))
   })
 
@@ -62,7 +57,6 @@
           date: d.due.date,
           time: d.due.time,
           priority: d.priority,
-          project: d.project ?? '',
           body: d.body,
           list: d.list,
         }
@@ -71,11 +65,11 @@
   })
 
   /** load reads the shown lists, then their tasks. */
-  async function load(show: string, project: string) {
+  async function load(show: string) {
     try {
       const cols = await TaskService.Columns()
       shown = cols?.columns ?? []
-      const v = await TaskService.List({ show, project, lists: shown.map((c) => c.slug), category: '' })
+      const v = await TaskService.List({ show, lists: shown.map((c) => c.slug), category: '' })
       tasks = v ?? []
       error = ''
     } catch (e) {
@@ -93,7 +87,7 @@
     e.preventDefault()
     const summary = (quickIn[list.slug] ?? '').trim()
     if (!summary) return
-    const t = await attempt(TaskService.Save({ id: '', list: list.slug, summary, due: { date: '', time: '' }, priority: 0, project, body: '' }))
+    const t = await attempt(TaskService.Save({ id: '', list: list.slug, summary, due: { date: '', time: '' }, priority: 0, body: '' }))
     if (t) quickIn[list.slug] = ''
   }
 
@@ -128,7 +122,7 @@
     if (!d || d.list === list.slug) return
     // Shown in its new column at once; the reload after the move confirms it.
     tasks = tasks.map((t) => (t.id === d.id ? { ...t, list: list.slug } : t))
-    if ((await attempt(TaskService.Move(d.id, list.slug), `Moved to ${list.name}`)) === undefined) load(show, project)
+    if ((await attempt(TaskService.Move(d.id, list.slug), `Moved to ${list.name}`)) === undefined) load(show)
   }
 
   function dot(l: Collection): string {
@@ -149,7 +143,7 @@
     if (!summary) return
     const t = await attempt(
       withCollection(
-        (list) => TaskService.Save({ id: '', list, summary, due: { date: '', time: '' }, priority: 0, project, body: '' }),
+        (list) => TaskService.Save({ id: '', list, summary, due: { date: '', time: '' }, priority: 0, body: '' }),
         quickList,
       ),
     )
@@ -166,7 +160,6 @@
         summary: form.summary,
         due: { date: form.date, time: form.date ? form.time : '', zone: detail.due.zone },
         priority: Number(form.priority) || 0,
-        project: form.project,
         body: form.body,
       }),
       'Saved',
@@ -201,10 +194,6 @@
       {#if !app.mobile}
         <button class="with-icon" onclick={() => go(href('settings', 'tasks'))} title="Choose the lists shown as columns"><Columns3 size={16} />Columns</button>
       {/if}
-      <select value={project} onchange={(e) => go(query('project', e.currentTarget.value))} aria-label="Project">
-        <option value="">All projects</option>
-        {#each projects as p (p.id)}<option value={p.id}>{p.title}</option>{/each}
-      </select>
     </div>
     <div class="row tabs">
       {#each shows as [v, label] (v)}
@@ -246,7 +235,6 @@
                     <span class="summary" class:done={t.done}>{t.summary}</span>
                     <span class="meta">
                       {#if t.priority}<span class="chip">P{t.priority}</span>{/if}
-                      {#if t.project_title}<span class="muted">{t.project_title}</span>{/if}
                       {#if t.due.date}<span class="due" class:overdue={t.overdue}>{t.due.date}{t.due.time ? ' ' + t.due.time : ''}</span>{/if}
                     </span>
                   </a>
@@ -286,7 +274,6 @@
               <a href={taskHref(t)}>
                 <span class:done={t.done}>{t.summary}</span>
                 {#if t.priority}<span class="chip">P{t.priority}</span>{/if}
-                {#if t.project_title}<span class="muted">· {t.project_title}</span>{/if}
                 <!-- The task's list, when the phone's one list mixes several (decision 0064). -->
                 {#if shown.length > 1}
                   {@const l = lists.find((x) => x.slug === t.list)}
@@ -330,13 +317,6 @@
               </select>
             </label>
           {/if}
-          <label>
-            Project
-            <select bind:value={form.project}>
-              <option value="">none</option>
-              {#each projects as p (p.id)}<option value={p.id}>{p.title}</option>{/each}
-            </select>
-          </label>
         </div>
         <label>Notes <textarea rows="6" bind:value={form.body}></textarea></label>
         <div class="row">
@@ -581,9 +561,6 @@
   }
   :global(html.mobile) aside {
     border-left: none;
-  }
-  :global(html.mobile) .toolbar select {
-    max-width: 50%;
   }
   .task a {
     flex: 1;

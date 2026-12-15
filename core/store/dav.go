@@ -456,7 +456,8 @@ func (t *Tx) writeDav(o *model.DavObject) error {
 }
 
 // indexDav rebuilds a resource's search entry and links: [[id]] links in a
-// journal's Markdown body (section 5) and project:<id> categories of tasks.
+// journal's Markdown body (section 5). A task's project:<id> category is no
+// link since decision 0077.
 func (t *Tx) indexDav(o *model.DavObject, parsed *ical.Object) error {
 	if err := t.unindex(o.ID); err != nil {
 		return err
@@ -472,15 +473,6 @@ func (t *Tx) indexDav(o *model.DavObject, parsed *ical.Object) error {
 		for _, l := range doc.WikiLinks(body) {
 			if err := ins(l.String(), LinkWiki); err != nil {
 				return err
-			}
-		}
-	}
-	if o.Component == model.CompTodo {
-		for _, c := range o.Categories {
-			if id, ok := strings.CutPrefix(c, "project:"); ok && model.IsID(id) {
-				if err := ins(id, LinkProject); err != nil {
-					return err
-				}
 			}
 		}
 	}
