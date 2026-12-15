@@ -119,6 +119,66 @@ func Categorized(t ItemType) bool {
 // CategorizedTypes are the item types with a category, in schema order.
 var CategorizedTypes = []ItemType{TypeNote, TypeProject, TypeArticle}
 
+// CategoryOf returns the category of a categorized item's meta ("" for
+// other types).
+func CategoryOf(m Meta) string {
+	switch m := m.(type) {
+	case *NoteMeta:
+		return m.Category
+	case *ProjectMeta:
+		return m.Category
+	case *ArticleMeta:
+		return m.Category
+	}
+	return ""
+}
+
+// SetCategory sets the category of a categorized item's meta. It reports
+// false for a type without categories.
+func SetCategory(m Meta, c string) bool {
+	switch m := m.(type) {
+	case *NoteMeta:
+		m.Category = c
+	case *ProjectMeta:
+		m.Category = c
+	case *ArticleMeta:
+		m.Category = c
+	default:
+		return false
+	}
+	return true
+}
+
+// CategoryLevels splits a normalized category into its levels ("" has none).
+func CategoryLevels(c string) []string {
+	if c == "" {
+		return nil
+	}
+	return strings.Split(c, " / ")
+}
+
+// CategoryParent is the category one level up ("" at the top).
+func CategoryParent(c string) string {
+	l := CategoryLevels(c)
+	if len(l) < 2 {
+		return ""
+	}
+	return strings.Join(l[:len(l)-1], " / ")
+}
+
+// RewriteCategory moves category c from under the category from to under
+// to: from's levels at the start of c are replaced by to's, case ignored,
+// and the lower levels kept. "Home / Garden" rewritten from "home" to
+// "House" gives "House / Garden"; an empty to drops the levels. ok is false
+// when c is not from or under it (decision 0081).
+func RewriteCategory(c, from, to string) (string, bool) {
+	if !CategoryUnder(c, from) {
+		return c, false
+	}
+	rest := CategoryLevels(c)[len(CategoryLevels(NormalizeCategory(from))):]
+	return NormalizeCategory(strings.Join(append(CategoryLevels(NormalizeCategory(to)), rest...), " / ")), true
+}
+
 // MaxCategory is the longest category, in bytes.
 const MaxCategory = 200
 

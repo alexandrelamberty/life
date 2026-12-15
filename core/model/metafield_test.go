@@ -134,6 +134,42 @@ func TestCategory(t *testing.T) {
 	}
 }
 
+func TestRewriteCategory(t *testing.T) {
+	for _, c := range []struct {
+		c, from, to, want string
+		ok                bool
+	}{
+		{"Home", "home", "House", "House", true},
+		{"Home / Garden", "home", "House", "House / Garden", true},
+		{"Home / Garden / Tools", "home / garden", "Outside", "Outside / Tools", true},
+		{"Home / Garden", "home / garden", "home", "home", true},      // removed: to the parent
+		{"Home / Garden / Tools", "home / garden", "", "Tools", true}, // removed: none
+		{"Home / Garden", "home / garden", "", "", true},
+		{"Homes", "home", "House", "Homes", false},
+		{"Work", "home", "House", "Work", false},
+		{"Home", "", "House", "Home", false},
+		{"a / b", "A", "x / y", "x / y / b", true},
+	} {
+		got, ok := RewriteCategory(c.c, c.from, c.to)
+		if got != c.want || ok != c.ok {
+			t.Errorf("RewriteCategory(%q, %q, %q) = %q, %v; want %q, %v", c.c, c.from, c.to, got, ok, c.want, c.ok)
+		}
+	}
+	for c, want := range map[string]string{"": "", "a": "", "a / b": "a", "a / b / c": "a / b"} {
+		if got := CategoryParent(c); got != want {
+			t.Errorf("CategoryParent(%q) = %q, want %q", c, got, want)
+		}
+	}
+	for _, m := range []Meta{&NoteMeta{}, &ProjectMeta{}, &ArticleMeta{}} {
+		if !SetCategory(m, "x") || CategoryOf(m) != "x" {
+			t.Errorf("%T: SetCategory/CategoryOf", m)
+		}
+	}
+	if SetCategory(&IdeaMeta{}, "x") || CategoryOf(&IdeaMeta{}) != "" {
+		t.Error("an idea has no category")
+	}
+}
+
 func TestMetaFieldList(t *testing.T) {
 	m := &ProjectMeta{Status: ProjectActive}
 	f, ok := MetaFieldByName(m, "sources")

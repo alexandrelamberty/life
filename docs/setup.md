@@ -661,6 +661,10 @@ type has the same verbs.
 | `life <type> new [title] [--tag t]… [--collection c] [--no-edit]` | Create an item. Opens the editor, unless `--no-edit` is given or text is piped on stdin (it becomes the body) |
 | `life <type> list [--tag t]… [--status s] [--archived\|--all] [--sort order] [--pinned-first] [--limit n] [--collection c]` | List items, newest change first. `--sort` takes `updated` or `created` (newest first), `title` (A to Z), or `updated-asc`, `created-asc`, `title-desc` the other way round; `--pinned-first` lists pinned items before the others. Pinned items are marked `*`. Archived items are hidden unless `--archived` (only archived) or `--all`. For notes, `--category c` lists that category and those under it (case ignored), and the fourth column is the category |
 | `life note\|project\|article categories` | The categories of that type, with how many items each has |
+| `life note\|project\|article categories tree` | The same as a tree; each count includes the levels below |
+| `life note\|project\|article categories add <category>` | Make an empty category, to fill later. It is kept on this device only, until an item has it |
+| `life note\|project\|article categories mv <category> <new>` | Rename or move a category with everything below it. Into an existing category, the two merge |
+| `life note\|project\|article categories rm <category> [--to c\|--none]` | Remove a category. Its items go to the category above it, to `--to`, or to no category with `--none`; the levels below move up with them. No item is deleted |
 | `life <type> show <ref> [--raw\|--render]` | Print the item as Life Markdown. `--raw` prints only the body; `--render` formats it for the terminal |
 | `life <type> edit <ref>` | Edit the item in your editor (see below) |
 | `life <type> set <ref> key=value…` | Change fields without the editor |
@@ -745,6 +749,26 @@ A note's, project's or article's `category` places it in a topic tree:
 --category`, `life article categories`).
 Any `/` separates levels and spaces are tidied, so `Software/Go` is stored as
 `Software / Go`. Case is kept as you type it; filters ignore it.
+
+The category commands work on the whole tree:
+
+```console
+$ life note categories tree
+CATEGORY   NOTES
+Drafts     0 (empty)
+Home       3
+  Garden   2
+    Tools  1
+$ life note categories mv Home House
+moved category "Home": 3 notes now in "House"
+$ life note categories rm "House / Garden"
+removed category "House / Garden": 2 notes now in "House"
+```
+
+After the last command, `House / Garden / Tools` is `House / Tools`. A move or
+removal changes each item like an edit, so it syncs to your other devices.
+`Drafts` was made with `life note categories add Drafts`: an empty category
+exists only on the device that made it.
 
 #### Editing
 

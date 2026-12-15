@@ -137,6 +137,7 @@ and the app share them; they do not sync, and a restore keeps this device's own.
 | `backup.last`, `backup.last_try`, `backup.last_error` | The last backup made, the last daily attempt, why it (or its copy) failed | written by `life` and the app |
 | `share.<name>` | A network share (`life shares`, Settings → Network shares): its URL, user and trusted SFTP host key, as JSON. The password is not here: it is in the OS keyring (service `life-suite-share`, account the share's name), on Android in the Keystore (`wails_secure`, key `life-share:<name>`) | absent |
 | `sync.local_only` | `1`: used without a server on purpose (Settings → Sync → Use this device only); pairing clears it | absent |
+| `categories.empty.<type>` | The empty categories of notes, projects or articles made on this device (`life <type> categories add`), as a JSON list (decision 0081) | absent |
 
 `life` ignores unknown keys with a warning, so an older version can read a config
 written for a newer one. Secrets such as the device token never go in this file:

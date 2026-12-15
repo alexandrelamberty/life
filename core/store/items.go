@@ -119,6 +119,9 @@ func (db *DB) Items(ctx context.Context, f ItemFilter) ([]*model.Item, error) {
 	return listItems(ctx, db, f)
 }
 
+// Items lists live items inside the transaction.
+func (t *Tx) Items(f ItemFilter) ([]*model.Item, error) { return listItems(t.ctx, t.q(), f) }
+
 func listItems(ctx context.Context, q querier, f ItemFilter) ([]*model.Item, error) {
 	where := []string{"deleted = 0"}
 	if f.withDeleted {

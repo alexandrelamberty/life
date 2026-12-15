@@ -26,6 +26,10 @@ Android app. The section of a version is the text of its GitHub release
   `life article categories`, the category filter of the app's Projects and
   Articles lists, and MCP `project_categories` and `article_categories`
   (decision 0080).
+- `life note|project|article categories tree` shows the categories as a
+  tree; `mv` renames or moves a category with its lower levels, `rm` removes
+  one and moves its items up (or `--to` another, or `--none`), and `add`
+  makes an empty category on this device (decision 0081).
 
 ### Moving
 

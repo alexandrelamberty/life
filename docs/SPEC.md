@@ -374,7 +374,8 @@ CREATE TABLE sync_state (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 
 CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);  -- migration 0005, decision 0033
 -- keys: default.notebook, default.event, default.task, default.journal, default.contact
---       (a collection ID: this device's default collections; local, never synced, no outbox row)
+--       (a collection ID: this device's default collections; local, never synced, no outbox row);
+--       categories.empty.<type> (JSON list of empty note/project/article categories; decision 0081)
 ```
 
 The outbox holds the **whole object** after each change (several changes to one object collapse into the latest), not a list of operations. That keeps push simple and merging deterministic.
@@ -722,6 +723,10 @@ The same verbs apply to `memo`, `note`, `project`, `idea` and `article`.
 | `life <type> new [title] [--tag t] [--collection c] [--no-edit]` | Create; opens the editor unless `--no-edit` or text is piped on stdin |
 | `life <type> list [--tag] [--status] [--archived\|--all] [--sort updated\|updated-asc\|created\|created-asc\|title\|title-desc] [--pinned-first] [--limit n] [--collection c]` | Table output. `--archived` lists only archived items, `--all` both (decision 0012). `--pinned-first` lists pinned items first (decision 0061). Notes also take `--category c`, which includes its lower levels (decision 0041) |
 | `life note\|project\|article categories` | Categories of that type with counts (decisions 0041, 0080) |
+| `life note\|project\|article categories tree` | The categories as a tree, each with the items in it and below it; empty categories marked (decision 0081) |
+| `life note\|project\|article categories add <category>` | Make an empty category: kept in this device's `settings` table (key `categories.empty.<type>`), not synced, until an item has it |
+| `life note\|project\|article categories mv <category> <new>` | Rename or move a category with its lower levels (`Home` to `House` makes `Home / Garden` `House / Garden`); merges into an existing one; refuses a target inside itself. Rewrites each item's `category` with its outbox row, all in one transaction |
+| `life note\|project\|article categories rm <category> [--to c \| --none]` | Remove a category: its items go to the category above (default), to `--to`, or to none, and its lower levels move up with them. No item is deleted |
 | `life <type> show <ref> [--raw\|--render]` | Life Markdown to stdout; `--raw` = body only; `--render` = formatted for the terminal |
 | `life <type> edit <ref>` | Editor flow (section 10) |
 | `life <type> set <ref> key=value…` | Change fields without opening the editor (`status=active`, `tags+=go`, `sources+=https://…`; `+=`/`-=` on tags, links and list fields) |

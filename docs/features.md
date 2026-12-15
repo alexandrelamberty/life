@@ -16,6 +16,9 @@ What Life Suite does today, part by part. Planned features are in the
   (`sources`, `websites`), shown as links in the app and on the website.
 - Notes, projects and articles have a `category` (`Software / Go`), each type
   its own: `life note list --category`, `life project categories`.
+  `life <type> categories tree|add|mv|rm` shows the tree, makes an empty
+  category (kept on that device), and renames, moves or removes a category
+  with everything below it.
 - Attachments: `life <type> attach` adds files (up to 50 MB) to an item,
   `life attachment get|open|rm` uses them. Files sync through the server and are
   downloaded when first needed (or all of them, with `sync.attachments = "all"`);

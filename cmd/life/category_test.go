@@ -75,6 +75,51 @@ func TestProjectAndArticleCategory(t *testing.T) {
 	c.fails(exitUsage, "idea", "categories")
 }
 
+// The category tree and its commands (decision 0081): add makes an empty
+// category, mv and rm rewrite the items of one type only.
+func TestCategoryTreeCommands(t *testing.T) {
+	c := newCLI(t)
+	rake := strings.TrimSpace(c.ok("note", "new", "Rake", "--no-edit"))
+	saw := strings.TrimSpace(c.ok("note", "new", "Saw", "--no-edit"))
+	shed := strings.TrimSpace(c.ok("project", "new", "Shed", "--no-edit"))
+	c.ok("note", "set", rake, "category=Home / Garden")
+	c.ok("note", "set", saw, "category=Home / Garden / Tools")
+	c.ok("project", "set", shed, "category=Home")
+	c.ok("note", "categories", "add", "Drafts")
+
+	if got, want := c.ok("note", "categories", "tree", "--format", "plain"),
+		"Drafts\t0 (empty)\nHome\t2\n  Garden\t2\n    Tools\t1\n"; got != want {
+		t.Errorf("tree:\n%q\nwant\n%q", got, want)
+	}
+	var res struct {
+		From, To string
+		Items    int
+	}
+	json.Unmarshal([]byte(c.ok("note", "categories", "mv", "home", "House", "--json")), &res)
+	if res.From != "home" || res.To != "House" || res.Items != 2 {
+		t.Errorf("mv: %+v", res)
+	}
+	if got := c.ok("note", "show", saw); !strings.Contains(got, "category: House / Garden / Tools\n") {
+		t.Errorf("show after mv:\n%s", got)
+	}
+	if got := c.ok("project", "show", shed); !strings.Contains(got, "category: Home\n") {
+		t.Errorf("mv changed a project:\n%s", got)
+	}
+	c.ok("note", "categories", "rm", "House / Garden")
+	if got := c.ok("note", "show", saw); !strings.Contains(got, "category: House / Tools\n") {
+		t.Errorf("show after rm:\n%s", got)
+	}
+	c.ok("note", "categories", "rm", "House", "--to", "Drafts")
+	c.ok("note", "categories", "rm", "drafts", "--none")
+	if got, want := c.ok("note", "categories", "tree", "--format", "plain"), "Tools\t1\n"; got != want {
+		t.Errorf("tree after rm:\n%q", got)
+	}
+	c.fails(exitNotFound, "note", "categories", "rm", "Nowhere")
+	c.fails(exitUsage, "note", "categories", "rm", "Tools", "--to", "x", "--none")
+	c.fails(exitInvalid, "note", "categories", "mv", "Tools", "Tools / Old")
+	c.fails(exitUsage, "note", "categories", "mv", "Tools")
+}
+
 func TestImportMarkdown(t *testing.T) {
 	c := newCLI(t)
 	dir := t.TempDir()
