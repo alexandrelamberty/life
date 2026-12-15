@@ -235,7 +235,8 @@ var mimeByExt = map[string]string{
 	".csv": "text/csv; charset=utf-8", ".json": "application/json", ".zip": "application/zip",
 	".html": "text/html; charset=utf-8", ".htm": "text/html; charset=utf-8",
 	".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".ogg": "audio/ogg", ".mp4": "video/mp4", ".webm": "video/webm",
-	".oga": "audio/ogg", ".opus": "audio/ogg", ".wav": "audio/wav", ".flac": "audio/flac", ".aac": "audio/aac",
+	".oga": "audio/ogg", ".opus": "audio/ogg", ".weba": "audio/webm", // a recording made in the app (decision 0087)
+	".wav": "audio/wav", ".flac": "audio/flac", ".aac": "audio/aac",
 	".ogv": "video/ogg", ".m4v": "video/mp4", ".mov": "video/quicktime", ".stl": "model/stl",
 	".odt": "application/vnd.oasis.opendocument.text", ".ods": "application/vnd.oasis.opendocument.spreadsheet",
 	".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",

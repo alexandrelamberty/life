@@ -150,6 +150,9 @@ What Life Suite does today, part by part. Planned features are in the
 - Sketches: draw with a pen (pressure, palm rejection, the eraser end), a
   finger or the mouse, saved as an SVG attachment you can open and edit
   again.
+- Photos and sound recordings taken in the editor (camera and microphone
+  buttons), checked, then attached and inserted at the cursor; desktop,
+  phone and tablet.
 - ` ```html render `, ` ```markdown render ` and ` ```svg render ` blocks,
   and attached HTML, Markdown and SVG files, show what they render to,
   sanitised.

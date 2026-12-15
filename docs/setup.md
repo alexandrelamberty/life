@@ -2003,6 +2003,19 @@ at one for its name, as used below):
   text opens it again; saving puts the edited drawing in the old one's
   place (a new attachment, the old one removed). The website and exports
   show sketches as images.
+- **Photos and recordings** (decision 0087): the camera and microphone
+  buttons beside the pen in the editor's toolbar. The camera shows its
+  picture (the back camera first; *Switch* for another); *Take photo* or
+  Space keeps it, then *Retake* or *Insert*. The microphone records with
+  *Record* / *Stop* or Space, showing the time, then plays the recording
+  back: *Record again* or *Insert*. Insert attaches the file
+  (`photo-2026-12-15-221032.jpg`, `recording-2026-12-15-221032.ogg`, or
+  `.weba` on Android) and inserts it at the cursor: the photo as an image,
+  the recording as an audio player. Escape with a photo or recording not
+  inserted warns first, and discards it the second time. The first time,
+  the system asks to allow the app the camera or microphone; if it was
+  refused, allow it in the system's settings. The item must be saved once
+  (a new item has no attachments yet).
 - **Rendering code** (decision 0058): a fenced block marked
   ` ```html render `, ` ```markdown render ` (or `md`) or ` ```svg render `
   shows its code and, under it, what it renders to: HTML sanitised as a
@@ -2301,7 +2314,9 @@ The app uses a touch layout on Android (a tablet gets the same one):
   (each tap adds a level), bold, italic, list, task, link, `[[` (link to an
   item: a list of matching titles appears as you type) and code, plus 📎 to
   attach a file. While the keyboard is up the tabs hide, so the toolbar sits
-  on it. The pen button above it opens the sketch pad (see Sketches).
+  on it. The pen button above it opens the sketch pad (see Sketches); the
+  camera and microphone buttons beside it take a photo or record sound (see
+  Photos and recordings).
   *Preview* shows the rendered text instead of the editor; its
   checklist boxes tick in the text, as on the desktop.
 - **Calendar**: Day, Agenda (the next two weeks, day by day) and Month (dots

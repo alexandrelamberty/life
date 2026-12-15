@@ -23,6 +23,13 @@ Android app. The section of a version is the text of its GitHub release
   *Save…* and *Print* (pictures, PDFs, sheets, documents and text)
   (decision 0085).
 
+### Photos and recordings
+
+- Take a photo or record sound from the editor (camera and microphone
+  buttons beside the sketch pen), on the desktop, the phone and the tablet:
+  check it, then it is attached and inserted at the cursor. The Android app
+  asks for the microphone the first time (decision 0087).
+
 ### Files
 
 - Move files and folders inside a share: *Move to…* (a folder chooser, with

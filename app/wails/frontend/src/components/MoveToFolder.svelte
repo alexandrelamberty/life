@@ -66,7 +66,7 @@
   }
 </script>
 
-<Dialog labelledby="move-title" onclose={() => onanswer(null)} onkey={keys}>
+<Dialog labelledby="move-title" onclose={() => onanswer(null)} onkey={keys} width="32rem">
   <h2 id="move-title">Move {what} to…</h2>
   <div class="crumbs" aria-label="Folder">
     {#each crumbs(share, at) as c, i (c.path)}
@@ -133,7 +133,6 @@
     border-radius: var(--radius);
     height: 16rem;
     overflow: auto;
-    width: min(28rem, 80vw);
   }
   .folder {
     display: flex;

@@ -13,6 +13,8 @@
   import Eye from '@lucide/svelte/icons/eye'
   import LoaderCircle from '@lucide/svelte/icons/loader-circle'
   import Paperclip from '@lucide/svelte/icons/paperclip'
+  import Camera from '@lucide/svelte/icons/camera'
+  import Mic from '@lucide/svelte/icons/mic'
   import PenLine from '@lucide/svelte/icons/pen-line'
   import Save from '@lucide/svelte/icons/save'
   import X from '@lucide/svelte/icons/x'
@@ -30,6 +32,8 @@
   import { app, confirmDialog, draftHref, go } from '../lib/state.svelte'
   import { sketchName } from '../lib/sketch'
   import { openSketch, utf8Base64 } from '../lib/sketchpad.svelte'
+  import { openCapture } from '../lib/capturepad.svelte'
+  import type { CaptureKind } from '../lib/capture'
 
   let { id, embedded = false, panels = [] }: { id: string; embedded?: boolean; panels?: Panel[] } = $props()
 
@@ -324,6 +328,20 @@
     })
   }
 
+  /** capture takes a photo or records sound; the file is attached and inserted at the cursor (decision 0087). */
+  function capture(kind: CaptureKind) {
+    const d = draft
+    if (!d || d.new || d.kind) return
+    openCapture({
+      kind,
+      save: async (f) => {
+        const a = await ItemService.AttachData(d.id, f.name, toBase64(new Uint8Array(await f.arrayBuffer())), false)
+        if (a) editor?.insert([a.reference])
+        app.changed()
+      },
+    })
+  }
+
   // While an item is edited, the Attachments and Links panels beside it can insert at the cursor.
   $effect(() => {
     const d = draft
@@ -365,6 +383,8 @@
     {/if}
     {#if draft && !draft.kind}
       <IconButton icon={PenLine} label={draft.new ? noAttach(draft) : 'Draw a sketch, inserted at the cursor'} onclick={sketch} disabled={draft.new} />
+      <IconButton icon={Camera} label={draft.new ? noAttach(draft) : 'Take a photo, inserted at the cursor'} onclick={() => capture('photo')} disabled={draft.new} />
+      <IconButton icon={Mic} label={draft.new ? noAttach(draft) : 'Record sound, inserted at the cursor'} onclick={() => capture('audio')} disabled={draft.new} />
     {/if}
     {#if hidden}
       <IconButton icon={Braces} label="Metadata: the frontmatter (YAML) of the item" onclick={() => (showMeta = !showMeta)} pressed={showMeta} />
