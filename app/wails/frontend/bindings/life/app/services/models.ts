@@ -273,6 +273,11 @@ export interface ConfigView {
      */
     "defaults": { [_ in string]?: string } | null;
     "app_editor": string;
+
+    /**
+     * app.vim: Vim keys in the editor (decision 0095)
+     */
+    "vim": boolean;
     "run_enabled": boolean;
 
     /**

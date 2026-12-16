@@ -1891,10 +1891,17 @@ lists what is coming in the next two days; it changes `[notify]` in
 D-Bus session and a notification server (your desktop's, or dunst, mako…);
 without a session bus it runs without notifications.
 
+**Vim keys and word completion** (decision 0095). Settings → Editor → *Vim
+keys* (or `vim = true` under `[app]` in `config.toml`) gives the editor
+Vim's modes: `:w` saves (and leaves the editor, as Ctrl+S does), `:q`
+leaves an unchanged text, `:q!` drops the changes. With or without Vim
+keys, Ctrl+N, Ctrl+P or Ctrl+Space completes the word you are typing from
+the text's own words, then the dictionary's.
+
 **Spell checking** (decision 0094). The editor underlines words its
 dictionary does not know, in red; right-click one for suggestions or *Add
 “word” to your words*. Code, links, URLs, tags and the frontmatter are not
-checked. English is built in; Settings → Spelling turns checking off,
+checked. English is built in; Settings → Editor turns checking off,
 chooses the language, adds a LibreOffice or Hunspell dictionary (pick its
 `.aff` and `.dic`; an `.oxt` extension is a zip that holds them) and lists
 your words. Dictionaries in `/usr/share/hunspell` (the `hunspell-fr`

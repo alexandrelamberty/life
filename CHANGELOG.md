@@ -29,10 +29,19 @@ Android app. The section of a version is the text of its GitHub release
 
 - The desktop app's editor checks your spelling: unknown words are
   underlined, and a right-click gives suggestions or adds the word to your
-  words. English is built in; Settings → Spelling adds LibreOffice or
+  words. English is built in; Settings → Editor adds LibreOffice or
   Hunspell dictionaries and finds the system's. `lang: fr` in an item's
   frontmatter checks it in French. Code, links and tags are left alone. New
   `[app.spell]` keys in `config.toml` (decision 0094).
+- Vim keys in the editor, when you want them: Settings → Editor or
+  `vim = true` under `[app]`. `:w` saves, `:q` leaves, `:q!` drops the
+  changes. Ctrl+N or Ctrl+P completes the word you are typing from the
+  text and the dictionary (decision 0095).
+
+### Fixed
+
+- Saving right after typing could show "open …/edits/…: no such file";
+  the save itself was fine (decision 0095).
 
 ## v0.7.0 — Capture and attachments (unreleased)
 

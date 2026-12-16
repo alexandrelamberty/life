@@ -55,6 +55,7 @@ addressbook = ""
 
 [app]                  # the desktop app only
 editor = "foot -e nvim"  # "Edit in $EDITOR"; a terminal editor needs a terminal around it
+vim    = false           # Vim keys in the editor
 
 [app.calendar]         # the desktop and Android apps
 hours = "06:00-22:00"  # the part of the day the day and week views show; "" = all of it
@@ -98,7 +99,8 @@ read_only = false
 | `app.run.enabled` | `false` | Shows a Run button on code blocks marked `<language> run` (` ```bash run `) in the desktop app; the output shows under the block and is not saved (decision 0039). Per device: a synced note cannot turn it on. The block runs in the home directory without input, and stops after the timeout or 1 MB of output. Settings → Configuration changes it at once; a change made in the file shows the next time the settings are opened |
 | `app.run.timeout` | `60s` | A Go duration, more than 0 and at most `24h` |
 | `app.calendar.hours` | empty (the whole day) | The part of the day the calendar's day and week views show in the desktop and Android apps, `HH:MM-HH:MM` (`06:00-22:00`; also `6-22`, `7:30-19`): the start from `00:00`, the end up to `24:00`, at least an hour later. Those hours fit the window; events outside them are counted at the column's edges, and "Whole day" shows the rest (decision 0064) |
-| `app.spell.enabled` | `true` | Spell checking in the desktop app's editor (decision 0094). Settings → Spelling changes it |
+| `app.vim` | `false` | Vim keys in the desktop app's editor: normal, insert and visual modes; `:w` saves, `:q` leaves an unchanged text, `:q!` drops the changes (decision 0095). Settings → Editor changes it |
+| `app.spell.enabled` | `true` | Spell checking in the desktop app's editor (decision 0094). Settings → Editor changes it |
 | `app.spell.language` | `en` | The dictionary of items without a `lang:` field: `en`, `fr`, `en_GB`, `de-CH`… The same name wins, then the language's main country (`fr` → `fr_FR`, `en` → `en_US`), then any dictionary of the language; with none, nothing is underlined |
 | `app.run.languages.<lang>` | `bash = ["bash", "-c"]`, `sh = ["sh", "-c"]`, `python = ["python3", "-c"]` | The program and its first arguments; the block's code is appended as the last argument. A key here adds a language or replaces a default; `[]` turns one off. A language is `[a-z0-9_+-]`, 1–32 characters; the first word may not be empty |
 | `notify.events`, `tasks`, `memos`, `overdue` | `true` | Which reminders this device has (decision 0091): an event's alarms (VALARM `DISPLAY` or `AUDIO`, as Thunderbird or DAVx⁵ write them), a task's alarms or else its due time, a memo's due date, and each morning at `day_time` a count of the open tasks and memos past due. `life reminders` lists them; the desktop app notifies them while it runs (decision 0092), the Android app also while it is closed (decision 0093). Settings → Notifications changes these keys |
@@ -169,7 +171,7 @@ Keystore (encrypted app preferences `wails_secure`, key `life-token:<server URL>
 | Path (Linux) | Content |
 | --- | --- |
 | `~/.config/life/config.toml` | Settings (this page). Optional |
-| `~/.config/life/dictionaries/<name>.aff`, `<name>.dic` | Your Hunspell dictionaries for the desktop app's spell checking (decision 0094), named by language (`fr_FR`); Settings → Spelling → Add a dictionary… puts them here. They win over the system's (`/usr/share/hunspell`, `/usr/share/myspell`) and the bundled English one. Optional |
+| `~/.config/life/dictionaries/<name>.aff`, `<name>.dic` | Your Hunspell dictionaries for the desktop app's spell checking (decision 0094), named by language (`fr_FR`); Settings → Editor → Add a dictionary… puts them here. They win over the system's (`/usr/share/hunspell`, `/usr/share/myspell`) and the bundled English one. Optional |
 | `~/.config/life/words.txt` | Your words: right in every dictionary, one per line, `#` comments (the app rewrites the file sorted, without them). Optional |
 | `~/.config/life/templates/<type>.md` | Your template for `life <type> new` (`memo`, `note`, `project`, `idea`, `article`). Optional |
 | `~/.local/share/life/life.db` | The local database (plus `-wal` and `-shm` files while in use). It also holds the sync state (server, device, cursor, outbox, merge bases, recorded conflicts) and this device's default collections |

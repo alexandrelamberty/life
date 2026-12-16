@@ -1,7 +1,7 @@
 <script lang="ts">
-  // Settings → Spelling (decision 0094): spell checking on or off, the
-  // default language ([app.spell] in config.toml), the dictionaries and
-  // your words.
+  // Settings → Editor: Vim keys (app.vim, decision 0095); spell checking
+  // on or off, the default language ([app.spell] in config.toml), the
+  // dictionaries and your words (decision 0094).
   import Trash2 from '@lucide/svelte/icons/trash-2'
   import { SettingsService, SpellService, message, type Dictionary, type Settings, type SpellSettings } from '../lib/api'
   import { toBase64 } from '../lib/attach'
@@ -122,10 +122,23 @@
   }
 </script>
 
-<h2>Spelling</h2>
+<h2>Editor</h2>
 {#if app.mobile}
   <p class="muted">On the phone and tablet, the keyboard checks your spelling.</p>
 {:else if st}
+  <h3 class="first">Keys</h3>
+  <label class="check">
+    <input type="checkbox" checked={!!s.config.vim} onchange={(e) => save('app.vim', e.currentTarget.checked)} />
+    Vim keys
+    <span class="muted">— normal, insert and visual modes; <code>:w</code> saves, <code>:q</code> leaves, <code>:q!</code> drops the changes</span>
+    {#if saved === 'app.vim'}<span class="saved">saved</span>{/if}
+  </label>
+  <p class="muted">
+    <kbd>Ctrl</kbd>+<kbd>N</kbd> or <kbd>Ctrl</kbd>+<kbd>P</kbd> completes the word you are typing from the text's
+    words and the dictionary; <kbd>Ctrl</kbd>+<kbd>Space</kbd> too.
+  </p>
+
+  <h3>Spelling</h3>
   <p class="muted">
     The editor underlines words its dictionary does not know; right-click one for suggestions or to add it to your
     words. Code, links, tags and the frontmatter are not checked. An item with <code>lang: fr</code> in its
@@ -188,6 +201,9 @@
 <style>
   h3 {
     margin-top: 1.6rem;
+  }
+  h3.first {
+    margin-top: 0.5rem;
   }
   label.row {
     display: flex;

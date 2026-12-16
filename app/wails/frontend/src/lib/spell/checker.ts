@@ -79,11 +79,12 @@ export class SpellChecker {
 
   /**
    * dictionary names the loaded dictionary that checks lang ('' = the
-   * default language), or '' when spell checking is off or none fits.
+   * default language), or '' when spell checking is off (unless evenOff:
+   * completion) or none fits.
    */
-  async dictionary(lang: string): Promise<string> {
+  async dictionary(lang: string, evenOff = false): Promise<string> {
     const st = await this.settings()
-    if (!st.enabled) return ''
+    if (!st.enabled && !evenOff) return ''
     let p = this.resolved.get(lang)
     if (!p) {
       p = this.source.resolve(lang).catch(() => '')
@@ -128,6 +129,11 @@ export class SpellChecker {
     return (await this.backend.call({ op: 'suggest', dict, word })) as string[]
   }
 
+  /** complete returns dictionary words that start with prefix (decision 0095). */
+  async complete(dict: string, prefix: string, limit: number): Promise<string[]> {
+    return (await this.backend.call({ op: 'complete', dict, prefix, limit })) as string[]
+  }
+
   /** addWord puts word on your list: right in every dictionary from now on. */
   async addWord(word: string): Promise<void> {
     await this.source.addWord(word)
@@ -138,7 +144,7 @@ export class SpellChecker {
     this.changed()
   }
 
-  /** removeWord takes word off your list (Settings → Spelling removed it from the file). */
+  /** removeWord takes word off your list (Settings → Editor removed it from the file). */
   async removeWord(word: string): Promise<void> {
     await this.backend.call({ op: 'remove', word })
     const st = await this.settings()
@@ -149,7 +155,7 @@ export class SpellChecker {
 
   /**
    * reset forgets the settings, dictionaries and answers, the worker's
-   * too: after a change in Settings → Spelling.
+   * too: after a change in Settings → Editor.
    */
   reset(): void {
     void this.backend.call({ op: 'reset' }).catch(() => {})

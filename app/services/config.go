@@ -35,6 +35,7 @@ type ConfigView struct {
 	// task_list, journal, addressbook); they win over the Collections page.
 	Defaults   map[string]string `json:"defaults"`
 	AppEditor  string            `json:"app_editor"`
+	Vim        bool              `json:"vim"` // app.vim: Vim keys in the editor (decision 0095)
 	RunEnabled bool              `json:"run_enabled"`
 	RunTimeout string            `json:"run_timeout"` // "" = the default
 	// CalendarHours is app.calendar.hours as written ("" = the whole day).
@@ -79,7 +80,7 @@ var configKeys = map[string]string{
 	"defaults.notebook": "string", "defaults.calendar": "string", "defaults.task_list": "string",
 	"defaults.journal": "string", "defaults.addressbook": "string",
 	"app.editor": "string", "app.run.enabled": "bool", "app.run.timeout": "string",
-	"app.calendar.hours": "string", "app.spell.enabled": "bool", "app.spell.language": "string",
+	"app.calendar.hours": "string", "app.spell.enabled": "bool", "app.vim": "bool", "app.spell.language": "string",
 	"notify.events": "bool", "notify.tasks": "bool", "notify.memos": "bool", "notify.overdue": "bool",
 	"notify.sync": "bool", "notify.event_before": "string", "notify.day_time": "string",
 }
@@ -217,7 +218,7 @@ func configView(cfg *config.Loaded, getenv func(string) string) ConfigView {
 	c := cfg.Config
 	v := ConfigView{ServerURL: c.ServerURL, Editor: c.Editor, DateFormat: c.DateFormat, WeekStart: c.WeekStart,
 		Timezone: c.Timezone, SystemZone: dav.LocalZone(""), SyncAuto: c.Sync.Auto, SyncAttachments: c.Sync.Attachments,
-		Defaults: map[string]string{}, AppEditor: c.App.Editor, RunEnabled: c.App.Run.Enabled, RunTimeout: c.App.Run.Timeout, CalendarHours: c.App.Calendar.Hours,
+		Defaults: map[string]string{}, AppEditor: c.App.Editor, Vim: c.App.Vim, RunEnabled: c.App.Run.Enabled, RunTimeout: c.App.Run.Timeout, CalendarHours: c.App.Calendar.Hours,
 		Languages: map[string][]string{}, DefaultLanguages: maps.Clone(config.DefaultRunLanguages),
 		DefaultTimeout: fmt.Sprintf("%gs", config.DefaultRunTimeout.Seconds()), EnvEditor: firstSet(getenv("VISUAL"), getenv("EDITOR")),
 		Notify: NotifyConfig{Events: c.Notify.Events, Tasks: c.Notify.Tasks, Memos: c.Notify.Memos, Overdue: c.Notify.Overdue,

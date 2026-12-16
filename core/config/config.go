@@ -45,7 +45,9 @@ type MCP struct {
 type App struct {
 	// Editor is the external editor of "Edit in $EDITOR". A terminal editor
 	// needs a terminal around it ("foot -e nvim"); "" = the editor setting.
-	Editor   string   `toml:"editor"`
+	Editor string `toml:"editor"`
+	// Vim turns on Vim keys in the desktop app's editor (decision 0095).
+	Vim      bool     `toml:"vim"`
 	Run      Run      `toml:"run"`
 	Calendar Calendar `toml:"calendar"`
 	Spell    Spell    `toml:"spell"`

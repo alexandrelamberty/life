@@ -53,7 +53,7 @@ export function commands(): Command[] {
     ['sync', 'Sync'],
     ['appearance', 'Appearance'],
     ['notifications', 'Notifications'],
-    ['spelling', 'Spelling', (c) => !c.settings?.platform?.mobile],
+    ['editor', 'Editor', (c) => !c.settings?.platform?.mobile],
     ['collections', 'Collections'],
     ['tasks', 'Tasks'],
     ['import', 'Import', (c) => !!c.settings?.platform?.import_folder],

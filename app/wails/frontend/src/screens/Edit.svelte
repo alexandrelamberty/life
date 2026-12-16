@@ -182,6 +182,8 @@
   async function save() {
     if (!draft || saving) return
     saving = true
+    // A keep still waiting would write the buffer after Submit removed it.
+    keep.cancel()
     try {
       dirty = false
       const res = await ItemService.Submit(draft.id, text)
@@ -189,6 +191,7 @@
       switch (res.outcome) {
         case 'invalid':
           invalid = res
+          keep(text) // still being edited: the buffer keeps it
           // An error in the body is rare: show the frontmatter it is most likely in.
           if (hidden && res.field !== 'body') showMeta = true
           return
@@ -213,17 +216,29 @@
           leave(res.id)
       }
     } catch (e) {
+      keep(text)
       app.notify(message(e), true)
     } finally {
       saving = false
     }
   }
 
-  async function discard() {
+  /** Vim's :q (decision 0095): leaves an unchanged text; :q! drops the changes without asking. */
+  function quit(force: boolean) {
     if (!draft) return
-    if (draft.changed || text !== draft.content) {
+    if (!force && (draft.changed || text !== draft.content)) {
+      app.notify('No write since last change: :w saves, :q! drops the changes', true)
+      return
+    }
+    void discard(true)
+  }
+
+  async function discard(asked = false) {
+    if (!draft) return
+    if (!asked && (draft.changed || text !== draft.content)) {
       if (!(await confirmDialog({ title: 'Discard your changes?', confirm: 'Discard', cancel: 'Keep editing', danger: true }))) return
     }
+    keep.cancel()
     try {
       dirty = false
       await ItemService.Discard(draft.id)
@@ -404,7 +419,7 @@
         {/each}
       </div>
     {/if}
-    <IconButton kind="danger" icon={X} label="Discard the changes" onclick={discard} disabled={!draft} />
+    <IconButton kind="danger" icon={X} label="Discard the changes" onclick={() => discard()} disabled={!draft} />
     <IconButton kind="primary" icon={Save} label="Save (Ctrl+S)" onclick={save} disabled={!draft || saving} />
     <PanelToggles {panels} />
   </div>
@@ -445,6 +460,8 @@
             {attach}
             {attachPaths}
             spell={spellLang}
+            vim={!!app.settings?.config?.vim}
+            onquit={quit}
             attachments={draft.kind || draft.new ? undefined : () => ItemService.Attachments(draft!.id).then((v) => v ?? [])}
           />
         {/if}

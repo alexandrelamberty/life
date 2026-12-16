@@ -3,6 +3,7 @@
 // never waits on it.
 
 import { createHunspellFromStrings, type Hunspell } from 'hunspell-wasm'
+import { completeFrom, stemsOf, type Stems } from './stems'
 
 /** An operation of the worker. */
 export type Op =
@@ -10,6 +11,7 @@ export type Op =
   | { op: 'check'; dict: string; words: string[] }
   | { op: 'suggest'; dict: string; word: string }
   | { op: 'add' | 'remove'; word: string }
+  | { op: 'complete'; dict: string; prefix: string; limit: number }
   | { op: 'reset' }
 
 export type Request = Op & { id: number }
@@ -17,6 +19,7 @@ export type Request = Op & { id: number }
 export type Response = { id: number; result?: unknown; error?: string }
 
 const dicts = new Map<string, Hunspell>()
+const stems = new Map<string, { dic: string; list?: Stems }>() // made when first asked
 
 function get(dict: string): Hunspell {
   const h = dicts.get(dict)
@@ -31,6 +34,7 @@ async function handle(r: Request): Promise<unknown> {
       const h = await createHunspellFromStrings(r.aff, r.dic)
       for (const w of r.words) h.addWord(w)
       dicts.set(r.dict, h)
+      stems.set(r.dict, { dic: r.dic })
       return true
     }
     case 'check': {
@@ -45,9 +49,16 @@ async function handle(r: Request): Promise<unknown> {
     case 'remove':
       for (const h of dicts.values()) h.removeWord(r.word)
       return true
+    case 'complete': {
+      const st = stems.get(r.dict)
+      if (!st) throw new Error(`dictionary ${r.dict} is not loaded`)
+      st.list ??= stemsOf(st.dic)
+      return completeFrom(st.list, r.prefix, r.limit)
+    }
     case 'reset':
       for (const h of dicts.values()) h.dispose()
       dicts.clear()
+      stems.clear()
       return true
   }
 }

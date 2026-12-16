@@ -38,6 +38,8 @@ What Life Suite does today, part by part. Planned features are in the
   `life task add|list|done|…` (tasks belong to no project), `life journal today|new|list|…`
   and `life contact list|find|new|…`. Dates like `fri 2pm` or `+3d`; edits in
   `$EDITOR` change only the properties you touched.
+- Vim keys in the desktop app's editor (opt-in, `:w`, `:q`, `:q!`), and
+  word completion (Ctrl+N, Ctrl+P) from the text and the dictionary.
 - Spell checking in the desktop app's editor with Hunspell: English built
   in, LibreOffice and system dictionaries added, `lang: fr` per item,
   suggestions and your own words on right-click; code and links are left

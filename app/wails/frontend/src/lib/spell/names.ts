@@ -1,4 +1,4 @@
-// Names for Settings → Spelling (decision 0094).
+// Names for Settings → Editor (decision 0094).
 
 /** languageName names a dictionary for people: "fr_FR" → "French (France)"; the code when unknown. */
 export function languageName(code: string, locale?: string): string {

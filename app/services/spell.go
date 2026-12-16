@@ -219,7 +219,7 @@ func (s *SpellService) Load(lang string) (*DictionaryFiles, error) {
 		return nil, err
 	}
 	if !ok {
-		return nil, fmt.Errorf("no dictionary for %q: add one in Settings → Spelling", lang)
+		return nil, fmt.Errorf("no dictionary for %q: add one in Settings → Editor", lang)
 	}
 	var aff, dic []byte
 	if d.Source == DictBundled {
