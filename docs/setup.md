@@ -868,6 +868,9 @@ life journal list
 life contact new "Ann Lee" --email ann@example.org --phone "+32 470 12 34 56" --no-edit
 life contact find 0470                # name, e-mail or phone; spaces and +32/0 ignored
 life contact edit ann
+
+life reminders                        # what reminds you in the next 24 hours
+life reminders --from mon --days 7
 ```
 
 | Command | Does |
@@ -886,6 +889,8 @@ life contact edit ann
 | `life <cal\|task\|journal\|contact> edit <ref>` | Edit in your editor, like items |
 | `life <cal\|task\|journal\|contact> rm <ref> [--yes]` | Delete |
 | `life <cal\|task\|journal\|contact> mv <ref>… --to <slug>` | Move to another calendar (task list, journal) or address book that takes them. The iCalendar or vCard text is kept byte for byte. All or none: a ref that matches nothing, or a collection that does not take them, moves nothing. One already there is said and left. Prints the IDs; `--json` prints the objects |
+
+| `life reminders [--from d] [--days n]` | The reminders that come from `--from` (default now) for `--days` days (default 1), by time (decision 0091): an event's alarms (VALARM, as Thunderbird or DAVx⁵ set them), a task's alarms or else its due time, a memo's due date and, each morning, how many open tasks and memos are past due. `[notify]` in `config.toml` chooses which, a default reminder before events without an alarm, and the time of day reminders without a time come (`09:00`). It only lists them; the apps' notifications are *later* (v0.8.0) |
 
 `life event` is the same as `life cal`, `life todo` as `life task`.
 
@@ -1556,7 +1561,11 @@ and last date), `all_day` and `recurring` per occurrence. `life task list --json
 gives `id`, `list`, `summary`, `status`, `priority`, `due` (a date, or RFC 3339),
 `completed` and `project`. `life contact list --json` gives `id`,
 `addressbook`, `name`, `emails` and `phones`. `life journal list --json` gives
-`id`, `date`, `summary` and `words`.
+`id`, `date`, `summary` and `words`. `life reminders --json` gives `key` (the
+same for the same alarm of the same occurrence), `kind` (`event`, `task`,
+`memo`, `overdue`), `at` (RFC 3339), `title`, `when` (the event's start or the
+due time; a date for a day), `all_day`, `ref` (the event's, task's or memo's
+ID) and, for `overdue`, `count`.
 
 | Exit code | Meaning |
 | --- | --- |

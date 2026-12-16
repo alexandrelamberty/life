@@ -23,6 +23,15 @@ const Template = `# Life Suite client configuration. Every key is optional.
 # journal     = "personal"
 # addressbook = "contacts"
 
+[notify]               # reminders: notifications in the apps, life reminders (decision 0091)
+# events       = true                            # an event's alarms
+# tasks        = true                            # a task's alarms, else its due time
+# memos        = true                            # a memo's due date
+# overdue      = true                            # each morning, what is past due
+# sync         = true                            # conflicts, sync or backups failing (the apps)
+# event_before = "15m"                           # before events without an alarm; default: none
+# day_time     = "09:00"                         # when a day's reminders come (memos, tasks due on a day)
+
 [app]                  # the desktop and Android apps
 # editor = "foot -e nvim"                        # for "Edit in $EDITOR"; default: editor above
 

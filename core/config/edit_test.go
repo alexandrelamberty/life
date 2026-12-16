@@ -182,7 +182,8 @@ func TestEditTemplate(t *testing.T) {
 		Timezone: "Europe/Brussels", Sync: Sync{Auto: false, Attachments: "all"},
 		Defaults: Defaults{Notebook: "inbox", Calendar: "work"},
 		App: App{Editor: "foot -e nvim", Run: Run{Enabled: true, Timeout: "5m",
-			Languages: map[string][]string{"node": {"node", "-e"}, "sh": {}}}}}
+			Languages: map[string][]string{"node": {"node", "-e"}, "sh": {}}}},
+		Notify: Default().Notify}
 	if !reflect.DeepEqual(c, want) {
 		t.Errorf("got %+v\nwant %+v", c, want)
 	}

@@ -38,6 +38,9 @@ What Life Suite does today, part by part. Planned features are in the
   `life task add|list|done|…` (tasks belong to no project), `life journal today|new|list|…`
   and `life contact list|find|new|…`. Dates like `fri 2pm` or `+3d`; edits in
   `$EDITOR` change only the properties you touched.
+- `life reminders` lists what reminds you next: event and task alarms (as
+  other CalDAV clients set them), tasks and memos due, and each morning what
+  is past due; `[notify]` in `config.toml` chooses.
 - `life cal|task|journal|contact mv <ref>… --to <slug>` moves events, tasks,
   journal entries and contacts to another calendar or address book, several
   at once, their iCalendar and vCard text unchanged.

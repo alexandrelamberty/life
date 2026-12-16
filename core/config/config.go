@@ -28,6 +28,7 @@ type Config struct {
 	Sync       Sync     `toml:"sync"`
 	Defaults   Defaults `toml:"defaults"`
 	App        App      `toml:"app"`
+	Notify     Notify   `toml:"notify"`
 	MCP        MCP      `toml:"mcp"`
 }
 
@@ -47,6 +48,63 @@ type App struct {
 	Editor   string   `toml:"editor"`
 	Run      Run      `toml:"run"`
 	Calendar Calendar `toml:"calendar"`
+}
+
+// Notify is what reminds you (decision 0091): the desktop and Android apps
+// send notifications, life reminders lists them. config.toml is not synced,
+// so each device decides.
+type Notify struct {
+	Events  bool `toml:"events"`  // an event's alarms (VALARM)
+	Tasks   bool `toml:"tasks"`   // a task's alarms, else its due time
+	Memos   bool `toml:"memos"`   // a memo's due date
+	Overdue bool `toml:"overdue"` // each morning, the open tasks and memos past due
+	Sync    bool `toml:"sync"`    // new conflicts, sync or backups failing (the apps)
+	// EventBefore is a reminder before events that have no alarm of their
+	// own, such as "15m" (at most 7 days); "" = none.
+	EventBefore string `toml:"event_before"`
+	// DayTime is when a reminder of a day without a time comes: a memo's
+	// due date, a task due on a day, the morning's overdue list. "09:00".
+	DayTime string `toml:"day_time"`
+}
+
+// DefaultDayTime is Notify.DayTime when it is empty.
+const DefaultDayTime = "09:00"
+
+// MaxEventBefore is the longest Notify.EventBefore.
+const MaxEventBefore = 7 * 24 * time.Hour
+
+var clockPattern = regexp.MustCompile(`^(\d{1,2}):(\d{2})$`)
+
+// ParseClock reads a time of day, "09:00" or "9:30", as minutes from
+// midnight; "" is DefaultDayTime.
+func ParseClock(s string) (int, error) {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		s = DefaultDayTime
+	}
+	m := clockPattern.FindStringSubmatch(s)
+	if m == nil {
+		return 0, fmt.Errorf("%q: want a time of day such as 09:00", s)
+	}
+	h, _ := strconv.Atoi(m[1])
+	mm, _ := strconv.Atoi(m[2])
+	if h > 23 || mm > 59 {
+		return 0, fmt.Errorf("%q: want a time of day such as 09:00", s)
+	}
+	return h*60 + mm, nil
+}
+
+// ParseBefore reads Notify.EventBefore: "" is 0 (no reminder).
+func ParseBefore(s string) (time.Duration, error) {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return 0, nil
+	}
+	d, err := time.ParseDuration(s)
+	if err != nil || d <= 0 || d > MaxEventBefore {
+		return 0, fmt.Errorf("%q: want a duration such as 15m or 1h, at most 168h", s)
+	}
+	return d, nil
 }
 
 // Calendar is the app's calendar (decision 0064).
@@ -169,6 +227,7 @@ func Default() Config {
 		WeekStart:  "monday",
 		Sync:       Sync{Auto: true, Attachments: AttachmentsLazy},
 		Defaults:   Defaults{Notebook: "inbox"},
+		Notify:     Notify{Events: true, Tasks: true, Memos: true, Overdue: true, Sync: true},
 	}
 }
 
@@ -305,6 +364,12 @@ func (c *Config) Validate() error {
 		if len(cmd) > 0 && strings.TrimSpace(cmd[0]) == "" {
 			return &model.ValidationError{Field: "app.run.languages." + lang, Msg: "the program is empty; use [] to turn the language off"}
 		}
+	}
+	if _, err := ParseClock(c.Notify.DayTime); err != nil {
+		return &model.ValidationError{Field: "notify.day_time", Msg: err.Error()}
+	}
+	if _, err := ParseBefore(c.Notify.EventBefore); err != nil {
+		return &model.ValidationError{Field: "notify.event_before", Msg: err.Error()}
 	}
 	if _, _, err := ParseHours(c.App.Calendar.Hours); err != nil {
 		return &model.ValidationError{Field: "app.calendar.hours", Msg: err.Error()}

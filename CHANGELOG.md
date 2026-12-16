@@ -5,6 +5,17 @@ version covers the whole suite: `lifed`, `life`, the desktop app and the
 Android app. The section of a version is the text of its GitHub release
 (decision 0069); its pre-releases (`-rc.1`, …) use the same section.
 
+## v0.8.0 — Desktop and writing (unreleased)
+
+### Reminders
+
+- `life reminders` lists the reminders to come: an event's or task's alarms
+  (as Thunderbird or DAVx⁵ set them), a task's due time, a memo's due date,
+  and each morning how many open tasks and memos are past due. A new
+  `[notify]` section of `config.toml` chooses them, can add a reminder
+  before events that have none (`event_before = "15m"`) and sets when a
+  day's reminders come (`day_time = "09:00"`) (decision 0091).
+
 ## v0.7.0 — Capture and attachments (unreleased)
 
 ### Import

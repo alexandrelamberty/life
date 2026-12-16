@@ -66,6 +66,15 @@ timeout = "60s"
 node = ["node", "-e"]  # adds a language
 sh   = []              # an empty list turns a default language off
 
+[notify]               # reminders: `life reminders` and the apps' notifications
+events       = true    # an event's alarms
+tasks        = true    # a task's alarms, else its due time
+memos        = true    # a memo's due date
+overdue      = true    # each morning, what is past due
+sync         = true    # conflicts, sync or backups failing (the apps)
+event_before = ""      # e.g. "15m": before events without an alarm
+day_time     = "09:00" # when a day's reminders come
+
 [mcp]                  # `life mcp`, the MCP server for AI assistants
 toolsets  = []         # by name; empty = all
 read_only = false
@@ -86,6 +95,10 @@ read_only = false
 | `app.run.timeout` | `60s` | A Go duration, more than 0 and at most `24h` |
 | `app.calendar.hours` | empty (the whole day) | The part of the day the calendar's day and week views show in the desktop and Android apps, `HH:MM-HH:MM` (`06:00-22:00`; also `6-22`, `7:30-19`): the start from `00:00`, the end up to `24:00`, at least an hour later. Those hours fit the window; events outside them are counted at the column's edges, and "Whole day" shows the rest (decision 0064) |
 | `app.run.languages.<lang>` | `bash = ["bash", "-c"]`, `sh = ["sh", "-c"]`, `python = ["python3", "-c"]` | The program and its first arguments; the block's code is appended as the last argument. A key here adds a language or replaces a default; `[]` turns one off. A language is `[a-z0-9_+-]`, 1–32 characters; the first word may not be empty |
+| `notify.events`, `tasks`, `memos`, `overdue` | `true` | Which reminders this device has (decision 0091): an event's alarms (VALARM `DISPLAY` or `AUDIO`, as Thunderbird or DAVx⁵ write them), a task's alarms or else its due time, a memo's due date, and each morning at `day_time` a count of the open tasks and memos past due. `life reminders` lists them; the apps notify (*later*: phases C and D of v0.8.0) |
+| `notify.sync` | `true` | The apps notify new conflicts, a sync failing for a while and a failed backup (*later*) |
+| `notify.event_before` | empty (none) | A reminder this long before events that have no alarm, as a Go duration (`15m`, `1h30m`), more than 0 and at most `168h`; an all-day event gets it at `day_time` on its day. It is not written into the event |
+| `notify.day_time` | `09:00` | `HH:MM`, 24-hour: when a memo's due date, a task due on a day and the overdue count remind |
 | `mcp.toolsets` | `[]` (all) | The toolsets `life mcp` offers, by name; an unknown name makes `life mcp` exit with code 2. `--toolsets` overrides it. Toolsets: `articles`, `calendar`, `contacts`, `ideas`, `journal`, `memos`, `notes`, `projects`, `tasks`; `life mcp tools` lists what is offered |
 | `mcp.read_only` | `false` | Offer only the tools that change nothing; `--read-only` turns it on for one run |
 | `defaults.calendar`, `task_list`, `journal`, `addressbook` | empty | A valid slug if set. The collection for new events, tasks, journal entries and contacts when the command names none; it wins over this device's defaults (see *Default collections*) |
