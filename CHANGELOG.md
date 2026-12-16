@@ -62,6 +62,15 @@ Android app. The section of a version is the text of its GitHub release
 - Saving right after typing could show "open …/edits/…: no such file";
   the save itself was fine (decision 0095).
 
+### Upgrading
+
+- No database migration: update the server and the devices in any order.
+- `life` and the desktop app on one computer read the same `config.toml`.
+  An older `life` warns about the new keys (`[notify]`, `[app.spell]`,
+  `vim`, `palette_apps`) and ignores them: update both together.
+- Reminders are kept per device: each device that runs v0.8.0 notifies on
+  its own, so the phone and the computer both remind you.
+
 ## v0.7.0 — Capture and attachments (unreleased)
 
 ### Import
