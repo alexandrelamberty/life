@@ -12,6 +12,8 @@
   import Pin from '@lucide/svelte/icons/pin'
   import PinOff from '@lucide/svelte/icons/pin-off'
   import Plus from '@lucide/svelte/icons/plus'
+  import ListFilterPlus from '@lucide/svelte/icons/list-filter-plus'
+  import Chip from '../components/ui/Chip.svelte'
   import CategoryTree from '../components/CategoryTree.svelte'
   import ContextMenu, { type MenuEntry } from '../components/ContextMenu.svelte'
   import IconButton from '../components/IconButton.svelte'
@@ -31,6 +33,9 @@
   import { href } from '../lib/route'
   import { app, attempt, confirmDialog, go, openDraft } from '../lib/state.svelte'
   import { newBoard } from '../lib/boards'
+  import { defaultName, filterOf, filterQuery, hasFilter, isSavedRoute, periods } from '../lib/itemquery'
+  import { saveFilter, savedFilters } from '../lib/savedfilters.svelte'
+  import type { WeekStart } from '../lib/dates'
 
   let { type = '' }: { type?: string } = $props()
 
@@ -76,6 +81,12 @@
   let prompt: Prompt | null = $state(null)
   let removing: { path: string; count: number } | null = $state(null)
   let manage = $derived(!app.mobile)
+  // The name of a filter being saved in the menu (decision 0099).
+  let naming: string | null = $state(null)
+
+  async function keepFilter(name: string) {
+    if (await saveFilter(name, type, filterQuery(q))) app.notify(t('items.filter_saved', { name }))
+  }
 
   let q = $derived(app.route.query)
   let selected = $derived(q.id ?? '')
@@ -84,16 +95,18 @@
   let listShown = $derived(showList(app.hiddenPanels.list, !!selected || !!editing, app.mobile))
   let listWidth = $derived(app.columnWidths['items.list'])
 
-  // The filters, one by one, so that selecting an item (q.id) does not load the list again.
-  let tag = $derived(q.tag ?? '')
+  // The filters (lib/itemquery.ts, decision 0099), as one string, so that
+  // selecting an item (q.id) does not load the list again.
+  let fq = $derived(filterQuery(q))
   let status = $derived(q.status ?? '')
-  let notebook = $derived(q.notebook ?? '')
-  let archived = $derived(q.archived ?? '')
   let category = $derived(q.category ?? '')
+  let weekStart = $derived((app.settings?.week_start || 'monday') as WeekStart)
+  // The saved filter shown, if any: no need to offer to save it again.
+  let saved = $derived(savedFilters().some((f) => isSavedRoute('items', type ? [type] : [], q, f)))
   // The order: the address's, else the one last chosen for this type (decision 0061).
-  let saved = $state(0)
+  let orderSaved = $state(0)
   let order = $derived.by(() => {
-    void saved
+    void orderSaved
     return orderOf(q, parseStored(readStored(storageKey(type))))
   })
   let sort = $derived(order.sort)
@@ -103,8 +116,11 @@
   $effect(() => {
     void app.version
     // The tree shows every category: the category filter is the list's.
-    // Whiteboards are notes (decision 0089): their own list, not in Notes.
-    const f = { type: type === 'board' ? 'note' : type, boards: type === 'board' ? 'only' : type === 'note' ? 'exclude' : '', tags: tag ? [tag] : [], status, category: treeView ? '' : category, notebook, archived, pinned: false, pinned_first: pinnedFirst, sort, limit: treeView ? 5000 : 500 }
+    const f = { ...filterOf(type, Object.fromEntries(new URLSearchParams(fq)), new Date(), weekStart), pinned_first: pinnedFirst, sort, limit: treeView ? 5000 : 500 }
+    if (treeView) {
+      f.category = ''
+      f.no_category = false
+    }
     ItemService.List(f)
       .then((v) => {
         items = v ?? []
@@ -146,7 +162,7 @@
     } catch {
       // storage unavailable: the address keeps the order until the list is left
     }
-    saved++
+    orderSaved++
     const p = new URLSearchParams(q)
     p.set('sort', o.sort)
     p.set('pinned', o.pinnedFirst ? 'top' : 'off')
@@ -155,10 +171,17 @@
 
   /** with sets (or clears) a query parameter of this list. */
   function withQuery(key: string, value: string): string {
+    return withQueries({ [key]: value })
+  }
+
+  /** withQueries sets (or clears, with "") several query parameters at once. */
+  function withQueries(set: Record<string, string>): string {
     const p = new URLSearchParams(q)
-    if (value) p.set(key, value)
-    else p.delete(key)
-    if (key !== 'id') p.delete('id')
+    for (const [key, value] of Object.entries(set)) {
+      if (value) p.set(key, value)
+      else p.delete(key)
+    }
+    if (!('id' in set)) p.delete('id')
     p.delete('edit') // another item or another list leaves the editor; its text is kept
     const s = p.toString()
     return href('items', type || undefined) + (s ? '?' + s : '')
@@ -413,7 +436,7 @@
         <IconButton kind="primary" icon={Plus} label={t('nav.new', { type: typeName(type) })} onclick={() => openDraft(ItemService.New(type, q.notebook ?? ''))} />
       {/if}
     </div>
-    <div class="row filters" class:grid={(categorized(type) && !treeView) || !!statusChoices}>
+    <div class="row filters grid">
       <select value={q.notebook ?? ''} onchange={(e) => go(withQuery('notebook', e.currentTarget.value))} aria-label={t('items.notebook')}>
         <option value="">{t('items.all_notebooks')}</option>
         {#each notebooks as n (n.slug)}<option value={n.slug}>{n.name || n.slug}</option>{/each}
@@ -424,8 +447,16 @@
         {#if q.tag && !tags.some((t) => t.name === q.tag)}<option value={q.tag}>#{q.tag}</option>{/if}
       </select>
       {#if categorized(type) && !treeView}
-        <select value={category} onchange={(e) => go(withQuery('category', e.currentTarget.value))} aria-label={t('items.category')}>
+        <select
+          value={q.uncategorized ? '-' : category}
+          onchange={(e) => {
+            const v = e.currentTarget.value
+            go(v === '-' ? withQueries({ category: '', uncategorized: '1' }) : withQueries({ category: v, uncategorized: '' }))
+          }}
+          aria-label={t('items.category')}
+        >
           <option value="">{t('items.all_categories')}</option>
+          <option value="-">{t('items.no_category')}</option>
           {#each categoryOptions(categories) as c (c.name.toLowerCase())}
             <option value={c.name}>{'\u2003'.repeat(c.depth)}{c.label} ({c.count})</option>
           {/each}
@@ -444,6 +475,11 @@
         <option value="">{t('items.not_archived')}</option>
         <option value="only">{t('items.archived_only')}</option>
         <option value="include">{t('items.archived_both')}</option>
+      </select>
+      <select value={q.period ?? ''} onchange={(e) => go(withQuery('period', e.currentTarget.value))} aria-label={t('items.period')}>
+        <option value="">{t('items.period.any')}</option>
+        <!-- i18n: items.period.* -->
+        {#each periods as p (p)}<option value={p}>{tx(`items.period.${p}`)}</option>{/each}
       </select>
     </div>
     <div class="row order">
@@ -465,6 +501,14 @@
         pressed={pinnedFirst}
         onclick={() => setOrder({ sort, pinnedFirst: !pinnedFirst })}
       />
+      <Chip label={t('items.pinned_only')} icon={Pin} active={q.only === 'pinned'} onclick={() => go(withQuery('only', q.only === 'pinned' ? '' : 'pinned'))} />
+      {#if manage && hasFilter(q) && !saved}
+        <IconButton
+          icon={ListFilterPlus}
+          label={t('items.save_filter')}
+          onclick={() => (naming = defaultName(type, q, typesName, (slug) => notebooks.find((n) => n.slug === slug)?.name || slug))}
+        />
+      {/if}
       {/if}
     </div>
     {#if error}<p class="error">{error}</p>{/if}
@@ -550,6 +594,20 @@
       const answer = p.answer // p follows prompt: read it before closing
       prompt = null
       if (v !== null) answer(v)
+    }}
+  />
+{/if}
+{#if naming !== null}
+  <PromptDialog
+    title={t('items.save_filter')}
+    message={t('items.save_filter.message')}
+    value={naming}
+    action={t('common.save')}
+    requireChange={false}
+    check={(s) => (s.trim().length > 80 ? t('items.save_filter.long') : '')}
+    onanswer={(v) => {
+      naming = null
+      if (v !== null) keepFilter(v)
     }}
   />
 {/if}

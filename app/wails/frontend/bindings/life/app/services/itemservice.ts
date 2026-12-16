@@ -105,6 +105,14 @@ export function Convert(id: string, to: string): $CancellablePromise<$models.Ite
 }
 
 /**
+ * Counts counts what the menu shows, and the items each of filters selects
+ * (the saved filters, decision 0099).
+ */
+export function Counts(filters: $models.ItemFilter[] | null): $CancellablePromise<$models.Counts | null> {
+    return $Call.ByID(3713483506, filters);
+}
+
+/**
  * Create saves a new item without an editor (quick capture). The user's
  * template for the type applies, as in `life <type> new --no-edit`.
  */

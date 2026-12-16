@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { collectionColor, collectionColors, defaultColor, paletteNames, paletteVar, typeColor } from './colors'
+import { collectionColor, collectionColors, defaultColor, paletteHex, paletteNames, paletteVar, typeColor } from './colors'
 
 describe('typeColor', () => {
   it.each([
@@ -69,5 +69,18 @@ describe('collectionColor', () => {
     [{ slug: 'work', color: '#12345' }, defaultColor('work')],
   ])('%j → %s', (c, want) => {
     expect(collectionColor(c)).toBe(want)
+  })
+})
+
+describe('paletteHex', () => {
+  it('matches the light palette in app.css', async () => {
+    // Vitest blanks CSS imports, so read the file; the frontend has no Node
+    // types, hence the computed specifier and the local type.
+    const fs = (await import(/* @vite-ignore */ ['node', 'fs'].join(':'))) as { readFileSync(p: URL, enc: 'utf8'): string }
+    const css = fs.readFileSync(new URL('../app.css', import.meta.url), 'utf8')
+    for (const name of paletteNames) {
+      const m = css.match(new RegExp(`--c-${name}:\\s*(#[0-9a-f]{6})`, 'i'))
+      expect(m?.[1].toLowerCase(), name).toBe(paletteHex[name])
+    }
   })
 })

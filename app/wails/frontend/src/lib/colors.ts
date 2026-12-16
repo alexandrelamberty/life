@@ -7,6 +7,21 @@
 export const paletteNames = ['green', 'blue', 'orange', 'purple', 'red', 'teal', 'pink', 'yellow'] as const
 export type PaletteName = (typeof paletteNames)[number]
 
+/** paletteHex is the palette in light-theme hex: the presets a collection's
+ * colour picker offers, since its colour is stored as #RRGGBB (and synced
+ * to CalDAV and CardDAV clients that know no theme). Keep it in step with
+ * app.css. */
+export const paletteHex: Record<PaletteName, string> = {
+  green: '#2e6b53',
+  blue: '#4a72b0',
+  orange: '#b06a2e',
+  purple: '#8a5bb0',
+  red: '#b4413a',
+  teal: '#2f7f86',
+  pink: '#b04a7c',
+  yellow: '#a7861c',
+}
+
 /** paletteVar is the CSS colour of a palette name: var(--c-blue). */
 export const paletteVar = (name: PaletteName) => `var(--c-${name})`
 

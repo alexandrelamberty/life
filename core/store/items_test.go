@@ -286,6 +286,13 @@ func TestItemsFilter(t *testing.T) {
 		{"a category over every type (decision 0080)", ItemFilter{Category: "software"}, []*model.Item{goNote, devNote, art}},
 		{"lower level", ItemFilter{Category: "software/go"}, []*model.Item{goNote}},
 		{"a prefix is not a level", ItemFilter{Category: "soft"}, nil},
+		{"no category (decision 0099)", ItemFilter{NoCategory: true}, []*model.Item{idea, memo}},
+		{"no category, archived too", ItemFilter{NoCategory: true, Type: model.TypeNote, Archived: ArchivedInclude}, nil},
+		// Updated runs 10:59 (goNote) down to 10:54 (memo).
+		{"updated from", ItemFilter{UpdatedFrom: ts(56).Time}, []*model.Item{goNote, devNote, idea}},
+		{"updated before", ItemFilter{UpdatedBefore: ts(56).Time}, []*model.Item{art, memo}},
+		{"updated in a period", ItemFilter{UpdatedFrom: ts(55).Time, UpdatedBefore: ts(58).Time}, []*model.Item{idea, art}},
+		{"period and tag", ItemFilter{Tags: []string{"dev"}, UpdatedFrom: ts(59).Time}, []*model.Item{goNote}},
 	}
 	for _, c := range cases {
 		got, err := db.Items(ctx, c.f)
@@ -294,6 +301,13 @@ func TestItemsFilter(t *testing.T) {
 		}
 		if !reflect.DeepEqual(ids(got), ids(c.want)) {
 			t.Errorf("%s: got %v, want %v", c.name, ids(got), ids(c.want))
+		}
+		// The count of a filter is its list's length, before any limit.
+		if c.f.Limit > 0 {
+			continue
+		}
+		if n, err := db.CountItems(ctx, c.f); err != nil || n != len(c.want) {
+			t.Errorf("%s: count %d %v, want %d", c.name, n, err, len(c.want))
 		}
 	}
 	proj := mk(model.TypeProject, "Garden", 7)
@@ -337,6 +351,41 @@ func TestItemsFilter(t *testing.T) {
 	}
 	if want := map[string]string{"dev/go/README.md": goNote.ID}; !reflect.DeepEqual(byExtra, want) {
 		t.Errorf("by extra = %v", byExtra)
+	}
+}
+
+func TestItemCounts(t *testing.T) {
+	db := mustOpen(t, tempPath(t), RoleClient)
+	inbox := newNotebook(t, db, "inbox")
+	work := newNotebook(t, db, "work")
+	note := newItem(inbox.ID, model.TypeNote, "note")
+	board := newItem(inbox.ID, model.TypeNote, "board")
+	board.Extra = map[string]any{"board": true}
+	memo := newItem(work.ID, model.TypeMemo, "memo")
+	idea := newItem(work.ID, model.TypeIdea, "idea")
+	archived := newItem(work.ID, model.TypeIdea, "archived")
+	archived.Archived = true
+	gone := newItem(inbox.ID, model.TypeNote, "gone")
+	put(t, db, note, board, memo, idea, archived, gone)
+	if err := db.Update(ctx, func(tx *Tx) error { return tx.DeleteItem(gone.ID, ts(9)) }); err != nil {
+		t.Fatal(err)
+	}
+	got, err := db.ItemCounts(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := &ItemCounts{
+		Total:        4,
+		ByType:       map[model.ItemType]int{model.TypeNote: 1, model.TypeMemo: 1, model.TypeIdea: 1},
+		Boards:       1,
+		ByCollection: map[string]int{inbox.ID: 2, work.ID: 2},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("counts = %+v, want %+v", got, want)
+	}
+	empty, err := mustOpen(t, tempPath(t), RoleClient).ItemCounts(ctx)
+	if err != nil || empty.Total != 0 || empty.ByType == nil || empty.ByCollection == nil {
+		t.Errorf("empty database: %+v %v", empty, err)
 	}
 }
 

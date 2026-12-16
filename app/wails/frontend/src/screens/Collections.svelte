@@ -7,6 +7,7 @@
   import { defaultKeys } from '../lib/config'
   import { calendarPurposes, holdingText, kindLabel, kindOf, lockedHolds, purposeLabel } from '../lib/collections'
   import { app, attempt, confirmDialog } from '../lib/state.svelte'
+  import { collectionColors, paletteHex, paletteNames } from '../lib/colors'
 
   let list: CollectionInfo[] = $state([])
   let defaults: DefaultInfo[] = $state([])
@@ -153,10 +154,25 @@
       {/if}
       <label>{t('collections.description')} <input bind:value={form.description} /></label>
       <div class="row">
-        <label class="inline">
+        <label class="inline colour">
           {t('collections.colour')}
           <input type="color" value={form.color || '#888888'} oninput={(e) => form && (form.color = e.currentTarget.value)} />
         </label>
+        <span class="swatches">
+          {#each paletteNames as name (name)}
+            {@const hex = paletteHex[name]}
+            <button
+              type="button"
+              class="preset"
+              class:on={form.color.toLowerCase() === hex}
+              style:background={hex}
+              title={hex}
+              aria-label={hex}
+              aria-pressed={form.color.toLowerCase() === hex}
+              onclick={() => form && (form.color = hex)}
+            ></button>
+          {/each}
+        </span>
         {#if form.color}<button type="button" class="link" onclick={() => form && (form.color = '')}>{t('collections.no_colour')}</button>{/if}
       </div>
       {#if form.kind === 'calendar'}
@@ -228,6 +244,7 @@
 
   {#each groups as g (g)}
     {@const items = list.filter((c) => c.kind === g)}
+    {@const colors = collectionColors(items)}
     <section>
       <h2>{tx(`collections.group.${g}`)}</h2>
       {#if items.length === 0}
@@ -236,7 +253,7 @@
         <ul>
           {#each items as c (c.id)}
             <li>
-              <span class="swatch" style:background={c.color || 'transparent'}></span>
+              <span class="swatch" style:background={colors.get(c.id)}></span>
               <span class="name">
                 {c.name}
                 {#if c.name !== c.slug}<span class="muted">{c.slug}</span>{/if}
@@ -269,6 +286,27 @@
 </div>
 
 <style>
+  .form .row > label.colour {
+    flex: none;
+  }
+  .swatches {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+  }
+  .preset {
+    width: 1.25rem;
+    height: 1.25rem;
+    min-height: 0;
+    padding: 0;
+    border-radius: 50%;
+    border: 2px solid transparent;
+    box-shadow: 0 0 0 1px var(--border);
+  }
+  .preset.on {
+    border-color: var(--panel);
+    box-shadow: 0 0 0 2px var(--fg);
+  }
   section {
     margin-bottom: 1.75rem;
     max-width: 48rem;

@@ -567,6 +567,14 @@ type DavFilter struct {
 	Limit        int
 }
 
+// CountDav is how many live DAV objects of a component there are: the
+// menu's count of contacts (decision 0099).
+func (db *DB) CountDav(ctx context.Context, c model.Component) (int, error) {
+	var n int
+	err := db.QueryRowContext(ctx, `SELECT count(*) FROM dav_objects WHERE deleted = 0 AND component = ?`, c).Scan(&n)
+	return n, err
+}
+
 // FindDav lists live DAV objects matching f.
 func (db *DB) FindDav(ctx context.Context, f DavFilter) ([]*model.DavObject, error) {
 	where := []string{`deleted = 0`}

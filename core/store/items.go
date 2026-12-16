@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"life/core/model"
 )
@@ -79,6 +80,7 @@ type ItemFilter struct {
 	Tags         []string // every tag must match; a tag also matches its children (dev matches dev/go)
 	Status       string   // idea/project status, article read_status
 	Category     string   // a category; also matches its lower levels, case ignored (decisions 0041, 0080)
+	NoCategory   bool     // only items without a category (a saved filter, decision 0099)
 	CollectionID string
 	Archived     Archived
 	IDPrefix     string // upper-cased before matching
@@ -87,8 +89,13 @@ type ItemFilter struct {
 	PinnedFirst  bool   // pinned items before the others, each part in Sort's order (decision 0061)
 	Boards       Boards // whiteboards (notes with board: true, decision 0089): all, only, or none
 	DueBy        string // a YYYY-MM-DD date: only items with a meta due date on or before it (reminders, decision 0091)
-	Sort         string // one of ItemSorts; "" = "updated"
-	Limit        int
+	// UpdatedFrom and UpdatedBefore keep items changed in [from, before);
+	// a zero time leaves that side open (a period of a saved filter,
+	// decision 0099).
+	UpdatedFrom   time.Time
+	UpdatedBefore time.Time
+	Sort          string // one of ItemSorts; "" = "updated"
+	Limit         int
 
 	withDeleted bool // include tombstones (internal: moving a notebook's items)
 }
@@ -135,6 +142,83 @@ func (db *DB) Items(ctx context.Context, f ItemFilter) ([]*model.Item, error) {
 func (t *Tx) Items(f ItemFilter) ([]*model.Item, error) { return listItems(t.ctx, t.q(), f) }
 
 func listItems(ctx context.Context, q querier, f ItemFilter) ([]*model.Item, error) {
+	where, args := itemWhere(f)
+	if err := ValidItemSort(f.Sort); err != nil {
+		return nil, err
+	}
+	order := itemOrders[f.Sort]
+	if f.PinnedFirst {
+		order = "pinned DESC, " + order
+	}
+	query := `SELECT ` + itemCols + ` FROM items WHERE ` + strings.Join(where, " AND ") + ` ORDER BY ` + order
+	if f.Limit > 0 {
+		query += fmt.Sprintf(" LIMIT %d", f.Limit)
+	}
+	rows, err := q.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []*model.Item
+	for rows.Next() {
+		it, err := scanItem(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, it)
+	}
+	return out, rows.Err()
+}
+
+// CountItems is how many live items f selects; its Sort and Limit are
+// ignored.
+func (db *DB) CountItems(ctx context.Context, f ItemFilter) (int, error) {
+	where, args := itemWhere(f)
+	var n int
+	err := db.QueryRowContext(ctx, `SELECT count(*) FROM items WHERE `+strings.Join(where, " AND "), args...).Scan(&n)
+	return n, err
+}
+
+// ItemCounts are the sizes of the menu's lists (decision 0099): live,
+// unarchived items by type, whiteboards apart from the other notes, and by
+// notebook.
+type ItemCounts struct {
+	Total        int
+	ByType       map[model.ItemType]int // notes without the whiteboards
+	Boards       int
+	ByCollection map[string]int // by notebook ID, whiteboards included
+}
+
+// ItemCounts counts the live, unarchived items in one query.
+func (db *DB) ItemCounts(ctx context.Context) (*ItemCounts, error) {
+	rows, err := db.QueryContext(ctx, `SELECT type, json_extract(extra, '$.board') IS 1, collection_id, count(*)
+		FROM items WHERE deleted = 0 AND archived = 0 GROUP BY 1, 2, 3`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	c := &ItemCounts{ByType: map[model.ItemType]int{}, ByCollection: map[string]int{}}
+	for rows.Next() {
+		var typ model.ItemType
+		var board bool
+		var coll string
+		var n int
+		if err := rows.Scan(&typ, &board, &coll, &n); err != nil {
+			return nil, err
+		}
+		c.Total += n
+		c.ByCollection[coll] += n
+		if board {
+			c.Boards += n
+		} else {
+			c.ByType[typ] += n
+		}
+	}
+	return c, rows.Err()
+}
+
+// itemWhere is the WHERE clause of f, its conditions joined by AND.
+func itemWhere(f ItemFilter) ([]string, []any) {
 	where := []string{"deleted = 0"}
 	if f.withDeleted {
 		where = where[:0]
@@ -155,6 +239,17 @@ func listItems(ctx context.Context, q querier, f ItemFilter) ([]*model.Item, err
 	if c := strings.ToLower(model.NormalizeCategory(f.Category)); c != "" {
 		where = append(where, `(lower(json_extract(meta, '$.category')) = ? OR substr(lower(json_extract(meta, '$.category')), 1, ?) = ?)`)
 		args = append(args, c, len(c)+3, c+" / ")
+	}
+	if f.NoCategory {
+		where = append(where, `coalesce(json_extract(meta, '$.category'), '') = ''`)
+	}
+	if !f.UpdatedFrom.IsZero() {
+		where = append(where, "updated >= ?")
+		args = append(args, model.FormatTime(f.UpdatedFrom))
+	}
+	if !f.UpdatedBefore.IsZero() {
+		where = append(where, "updated < ?")
+		args = append(args, model.FormatTime(f.UpdatedBefore))
 	}
 	if f.CollectionID != "" {
 		where = append(where, "collection_id = ?")
@@ -188,34 +283,10 @@ func listItems(ctx context.Context, q querier, f ItemFilter) ([]*model.Item, err
 	case BoardsExclude:
 		where = append(where, "json_extract(extra, '$.board') IS NOT 1")
 	}
-	if err := ValidItemSort(f.Sort); err != nil {
-		return nil, err
-	}
-	order := itemOrders[f.Sort]
-	if f.PinnedFirst {
-		order = "pinned DESC, " + order
-	}
 	if len(where) == 0 {
 		where = append(where, "1")
 	}
-	query := `SELECT ` + itemCols + ` FROM items WHERE ` + strings.Join(where, " AND ") + ` ORDER BY ` + order
-	if f.Limit > 0 {
-		query += fmt.Sprintf(" LIMIT %d", f.Limit)
-	}
-	rows, err := q.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []*model.Item
-	for rows.Next() {
-		it, err := scanItem(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, it)
-	}
-	return out, rows.Err()
+	return where, args
 }
 
 // PutItem validates and inserts or replaces an item, then logs it (outbox

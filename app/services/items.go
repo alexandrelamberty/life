@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"life/core/collections"
 	"life/core/doc"
@@ -76,15 +77,22 @@ type ItemFilter struct {
 	Tags     []string `json:"tags"`
 	Status   string   `json:"status"`
 	Category string   `json:"category"` // items in it or a lower level of it (decisions 0041, 0080)
-	Notebook string   `json:"notebook"`
-	Archived string   `json:"archived"` // "" = hide archived, "include", "only"
-	Pinned   bool     `json:"pinned"`   // only pinned items
+	// NoCategory keeps items without a category (decision 0099).
+	NoCategory bool   `json:"no_category,omitempty"`
+	Notebook   string `json:"notebook"`
+	Archived   string `json:"archived"` // "" = hide archived, "include", "only"
+	Pinned     bool   `json:"pinned"`   // only pinned items
 	// Boards: "" = whiteboards with the other notes, "only", "exclude" (decision 0089).
 	Boards string `json:"boards"`
 	// PinnedFirst lists pinned items before the others (decision 0061).
-	PinnedFirst bool   `json:"pinned_first"`
-	Sort        string `json:"sort"` // store.ItemSorts: updated (default), updated-asc, created, created-asc, title, title-desc
-	Limit       int    `json:"limit"`
+	PinnedFirst bool `json:"pinned_first"`
+	// UpdatedFrom and UpdatedBefore keep items changed in [from, before),
+	// RFC 3339 times; "" leaves that side open (a saved filter's period,
+	// decision 0099).
+	UpdatedFrom   string `json:"updated_from,omitempty"`
+	UpdatedBefore string `json:"updated_before,omitempty"`
+	Sort          string `json:"sort"` // store.ItemSorts: updated (default), updated-asc, created, created-asc, title, title-desc
+	Limit         int    `json:"limit"`
 }
 
 func (s *ItemService) ctx() context.Context { return context.Background() }
@@ -101,14 +109,45 @@ func (s *ItemService) notebooks(ctx context.Context) map[string]string {
 // List lists items, newest first unless sorted otherwise.
 func (s *ItemService) List(f ItemFilter) ([]ItemSummary, error) {
 	ctx := s.ctx()
-	sf := store.ItemFilter{Tags: f.Tags, Status: f.Status, Category: f.Category, Pinned: f.Pinned, PinnedFirst: f.PinnedFirst,
-		Sort: f.Sort, Limit: f.Limit}
+	sf, err := s.storeFilter(ctx, f)
+	if err != nil {
+		return nil, err
+	}
+	list, err := s.a.c.DB.Items(ctx, sf)
+	if err != nil {
+		return nil, err
+	}
+	nb := s.notebooks(ctx)
+	out := []ItemSummary{}
+	for _, it := range list {
+		out = append(out, s.summary(it, nb))
+	}
+	return out, nil
+}
+
+// storeFilter is the store's filter for f.
+func (s *ItemService) storeFilter(ctx context.Context, f ItemFilter) (store.ItemFilter, error) {
+	sf := store.ItemFilter{Tags: f.Tags, Status: f.Status, Category: f.Category, NoCategory: f.NoCategory, Pinned: f.Pinned,
+		PinnedFirst: f.PinnedFirst, Sort: f.Sort, Limit: f.Limit}
 	if f.Type != "" {
 		t, err := model.ParseItemType(f.Type)
 		if err != nil {
-			return nil, err
+			return sf, err
 		}
 		sf.Type = t
+	}
+	for _, b := range []struct {
+		field, v string
+		to       *time.Time
+	}{{"updated_from", f.UpdatedFrom, &sf.UpdatedFrom}, {"updated_before", f.UpdatedBefore, &sf.UpdatedBefore}} {
+		if b.v == "" {
+			continue
+		}
+		t, err := time.Parse(time.RFC3339Nano, b.v)
+		if err != nil {
+			return sf, &model.ValidationError{Field: b.field, Msg: fmt.Sprintf("%q is not an RFC 3339 time", b.v)}
+		}
+		*b.to = t
 	}
 	switch f.Boards {
 	case "only":
@@ -125,20 +164,11 @@ func (s *ItemService) List(f ItemFilter) ([]ItemSummary, error) {
 	if f.Notebook != "" {
 		c, err := s.a.c.DB.CollectionBySlug(ctx, model.KindNotebook, f.Notebook)
 		if err != nil {
-			return nil, err
+			return sf, err
 		}
 		sf.CollectionID = c.ID
 	}
-	list, err := s.a.c.DB.Items(ctx, sf)
-	if err != nil {
-		return nil, err
-	}
-	nb := s.notebooks(ctx)
-	out := []ItemSummary{}
-	for _, it := range list {
-		out = append(out, s.summary(it, nb))
-	}
-	return out, nil
+	return sf, nil
 }
 
 func (s *ItemService) summary(it *model.Item, nb map[string]string) ItemSummary {

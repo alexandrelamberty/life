@@ -147,8 +147,17 @@ What Life Suite does today, part by part. Planned features are in the
 - Side columns you resize by dragging their edge, and hide: Ctrl+B the list,
   Ctrl+Alt+B an item's details.
 - Item lists sorted by change, creation or title, either way round, with
-  pinned items on top if you like, and filtered by status for ideas, projects
-  and articles; each type remembers its order.
+  pinned items on top if you like, and filtered by notebook, tag, category
+  (or none), status for ideas, projects and articles, archived state, when
+  they changed (today, this week, month or year) and pinned only; each type
+  remembers its order.
+- The menu counts what each entry holds (today's tasks, open tasks,
+  contacts, all items, each type, each notebook) and lists the notebooks in
+  their colours, with + to make one. *Save this filter in the menu* on a
+  filtered list adds it under Saved filters, with its count; right-click one
+  to rename, move or delete it. Saved filters stay on the device.
+- Settings → Collections offers the palette's colours for a notebook,
+  calendar or address book; one without a colour shows a palette colour.
 - A tray icon (also in XEmbed trays: polybar, i3bar, tint2), a quick-capture
   window (`life-desktop --capture`), a quick list of one item type with a quick
   viewer (`life-desktop --list memo`, `--view <id>`), and the palette in a

@@ -395,6 +395,37 @@ export interface ContactSummary {
 }
 
 /**
+ * Counts are the numbers of the desktop app's menu (decision 0099).
+ */
+export interface Counts {
+    /**
+     * All is every live, unarchived item; Types by type (note, memo, …, and
+     * board for whiteboards, which Notes leaves out); Notebooks by slug.
+     */
+    "all": number;
+    "types": { [_ in string]?: number } | null;
+    "notebooks": { [_ in string]?: number } | null;
+
+    /**
+     * Tasks are the open tasks, Today those due by the end of today
+     * (overdue ones too), shopping lists left out as in the task list
+     * (decision 0066).
+     */
+    "tasks": number;
+    "today": number;
+
+    /**
+     * Contacts are the contacts of every address book.
+     */
+    "contacts": number;
+
+    /**
+     * Filters are the counts of the filters asked for, in their order.
+     */
+    "filters": number[] | null;
+}
+
+/**
  * DefaultInfo is the default collection for one purpose.
  */
 export interface DefaultInfo {
@@ -685,6 +716,11 @@ export interface ItemFilter {
      * items in it or a lower level of it (decisions 0041, 0080)
      */
     "category": string;
+
+    /**
+     * NoCategory keeps items without a category (decision 0099).
+     */
+    "no_category"?: boolean;
     "notebook": string;
 
     /**
@@ -706,6 +742,14 @@ export interface ItemFilter {
      * PinnedFirst lists pinned items before the others (decision 0061).
      */
     "pinned_first": boolean;
+
+    /**
+     * UpdatedFrom and UpdatedBefore keep items changed in [from, before),
+     * RFC 3339 times; "" leaves that side open (a saved filter's period,
+     * decision 0099).
+     */
+    "updated_from"?: string;
+    "updated_before"?: string;
 
     /**
      * store.ItemSorts: updated (default), updated-asc, created, created-asc, title, title-desc
@@ -1057,6 +1101,12 @@ export interface Prefs {
      * notifications on Android. Only SetSystemLanguages changes them.
      */
     "system_languages"?: string[] | null;
+
+    /**
+     * SavedFilters are the menu's saved filters (decision 0099), on this
+     * device. Only SetSavedFilters changes them.
+     */
+    "saved_filters"?: SavedFilter[] | null;
 }
 
 /**
@@ -1120,6 +1170,32 @@ export interface SaveResult {
     "saved": boolean;
     "entries": number;
     "host_key"?: HostKey | null;
+}
+
+/**
+ * SavedFilter is a filter of the item lists kept under a name in the menu
+ * (decision 0099): the list it opens, by its address.
+ */
+export interface SavedFilter {
+    /**
+     * a ULID; SetSavedFilters gives one to a new filter
+     */
+    "id": string;
+
+    /**
+     * what the menu shows
+     */
+    "name": string;
+
+    /**
+     * Type is the list: "" for every item, an item type, or board.
+     */
+    "type": string;
+
+    /**
+     * Query is the list's query string, as in its address: tag=linux&period=month.
+     */
+    "query": string;
 }
 
 /**
