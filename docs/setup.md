@@ -2341,6 +2341,17 @@ marked `why="background, headless"` when the app was closed.
 Times and dates follow the phone's time zone, also after travelling, unless
 `timezone` is set in its `config.toml`.
 
+**Notifications** (decision 0093). The app reminds you as the desktop app
+does (event alarms, tasks and memos due, what is past due, sync problems),
+also while it is closed and after the phone restarts. Allow notifications
+when the app asks, on its first start (Android 13 and later). A tap opens
+what the notification is about; *Snooze 10 min* and a task's *Done* work
+without opening the app. Settings → Notifications chooses as on the
+desktop. Reminders come at their minute; a reminder synced from another
+device while the app is closed comes with the next background sync. On
+Xiaomi and other phones that stop apps hard, allow Life's *Autostart* in its
+app info, or reminders wait until you open the app.
+
 ### Screens on the phone
 
 What to try after building or updating the app, and the week-offline test,

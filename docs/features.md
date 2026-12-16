@@ -38,7 +38,7 @@ What Life Suite does today, part by part. Planned features are in the
   `life task add|list|done|…` (tasks belong to no project), `life journal today|new|list|…`
   and `life contact list|find|new|…`. Dates like `fri 2pm` or `+3d`; edits in
   `$EDITOR` change only the properties you touched.
-- Notifications in the desktop app: event and task alarms, tasks and memos
+- Notifications in the desktop and Android apps: event and task alarms, tasks and memos
   due, what is past due, and sync problems; open, snooze or complete a task
   from the notification; Settings → Notifications chooses.
 - `life reminders` lists what reminds you next: event and task alarms (as
@@ -198,6 +198,9 @@ What Life Suite does today, part by part. Planned features are in the
 - Pairs with `lifed` and syncs on start, on return to the app, after changes,
   when the network comes back, and about every 15 minutes while closed (a
   WorkManager job); the token is kept in the Android Keystore.
+- Notifications as on the desktop, also while the app is closed: event and
+  task alarms, tasks and memos due, sync problems; snooze or complete a task
+  from the notification.
 
 ## Website
 

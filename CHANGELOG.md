@@ -20,6 +20,10 @@ Android app. The section of a version is the text of its GitHub release
   it is about, *Snooze 10 min*, or *Done* on a task. Settings →
   Notifications chooses what reminds you and sends a test notification. On
   Linux it needs a D-Bus session and a notification server (decision 0092).
+- The Android app notifies them too, also while it is closed and after a
+  restart: alarms set at each reminder's minute, *Snooze 10 min* and *Done*
+  from the notification, a tap opens what it is about. It asks to allow
+  notifications on its first start (decision 0093).
 
 ## v0.7.0 — Capture and attachments (unreleased)
 

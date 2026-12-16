@@ -45,12 +45,16 @@ func jniString(env *C.JNIEnv, s C.jstring) string {
 	return C.GoString(c)
 }
 
-//export Java_com_wails_app_SyncWorker_nativeBackgroundSync
-func Java_com_wails_app_SyncWorker_nativeBackgroundSync(env *C.JNIEnv, _ C.jclass, jDir, jTokens C.jstring) C.jstring {
-	out := backgroundSync(jniString(env, jDir), jniString(env, jTokens))
-	cs := C.CString(out)
+// jniResult makes a Java string.
+func jniResult(env *C.JNIEnv, s string) C.jstring {
+	cs := C.CString(s)
 	defer C.free(unsafe.Pointer(cs))
 	return C.lifeNewString(env, cs)
+}
+
+//export Java_com_wails_app_SyncWorker_nativeBackgroundSync
+func Java_com_wails_app_SyncWorker_nativeBackgroundSync(env *C.JNIEnv, _ C.jclass, jDir, jTokens C.jstring) C.jstring {
+	return jniResult(env, backgroundSync(jniString(env, jDir), jniString(env, jTokens)))
 }
 
 // backgroundSync makes the daily backup when due, syncs once and returns a line for the log. entriesJSON is
@@ -94,6 +98,7 @@ func backgroundSync(root, entriesJSON string) (line string) {
 			Platform: services.AndroidPlatform,
 			Auth:     auth,
 			Secrets:  services.SharesFromStore(entries),
+			Poster:   services.QueuePoster(nil), // SyncWorker plans after the sync (decision 0093)
 		})
 		if err != nil {
 			return "open: " + err.Error()

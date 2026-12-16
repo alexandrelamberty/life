@@ -78,6 +78,7 @@ public class SyncWorker extends Worker {
         }
         String out = nativeBackgroundSync(ctx.getFilesDir().getAbsolutePath(), tokens.toString());
         Log.i(TAG, out);
+        Reminders.planAndWait(ctx); // what the sync brought, and its problems (decision 0093)
         return Result.success(); // a failed sync waits for the next period
     }
 }

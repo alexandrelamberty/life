@@ -73,12 +73,15 @@
 <h2>Notifications</h2>
 {#if available === false}
   <p class="muted">
-    This device shows no notifications{app.mobile ? ' yet' : ': the desktop app needs a D-Bus session (Linux) to show them'}.
+    This device shows no notifications{app.mobile ? '' : ': the desktop app needs a D-Bus session (Linux) to show them'}.
     These settings still choose what <code>life reminders</code> lists.
   </p>
 {:else if available}
   <p class="muted">
-    While Life runs (closing its window keeps it in the tray), it reminds you. A notification opens what it is about;
+    {app.mobile
+      ? 'Life reminds you, even while it is closed, if Android allows its notifications.'
+      : 'While Life runs (closing its window keeps it in the tray), it reminds you.'}
+    A notification opens what it is about;
     <em>Snooze</em> brings it back in 10 minutes, and a task's <em>Done</em> completes it.
   </p>
   <div class="test"><button onclick={test}><Bell size={16} /> Send a test notification</button></div>

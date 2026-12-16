@@ -30,11 +30,11 @@ const SnoozeFor = 10 * time.Minute
 
 // Notification is one notification for the program to show.
 type Notification struct {
-	ID      string   // the reminder's key; NotificationAction gets it back
-	Title   string   // what it is about
-	Body    string   // when: "today at 10:00", "due today"
-	Actions []string // the buttons besides opening: snooze, done
-	Route   string   // the page Open shows: "#/event/<id>"
+	ID      string   `json:"id"`                // the reminder's key; NotificationAction gets it back
+	Title   string   `json:"title"`             // what it is about
+	Body    string   `json:"body"`              // when: "today at 10:00", "due today"
+	Actions []string `json:"actions,omitempty"` // the buttons besides opening: snooze, done
+	Route   string   `json:"route,omitempty"`   // the page Open shows: "#/event/<id>"
 }
 
 // Poster shows notifications; nil = this device has none.
@@ -52,8 +52,6 @@ type NotifyService struct {
 
 	mu     gosync.Mutex
 	posted map[string]Notification // by ID: for the buttons
-	failed time.Time               // the first of the sync failures in a row; zero = sync works
-	told   bool                    // the user was told about this run of failures
 }
 
 func newNotifyService(a *App) *NotifyService {
@@ -105,11 +103,15 @@ func (s *NotifyService) service() *remind.Service {
 	return &remind.Service{DB: s.a.c.DB, Options: remind.OptionsFrom(s.a.c.Config().Config.Notify, s.a.loc())}
 }
 
-// poke makes the loop look again: data or settings changed.
+// poke makes the loop look again: data or settings changed. A program
+// that plans (QueuePoster) is asked for a new plan.
 func (s *NotifyService) poke() {
 	select {
 	case s.wake <- struct{}{}:
 	default:
+	}
+	if q, ok := s.a.opts.Poster.(*queuePoster); ok {
+		q.refresh()
 	}
 }
 
@@ -385,27 +387,44 @@ func (s *NotifyService) deliverSnoozed(ctx context.Context, now time.Time) {
 // failingFor is how long sync fails before the user is told.
 const failingFor = time.Hour
 
+// The settings that follow sync failures: when the failures in a row began
+// (RFC 3339), and "1" once the user was told. In the settings, as a
+// background job lives for one sync (decision 0093).
+const (
+	failedKey = "notify.sync.failed"
+	toldKey   = "notify.sync.told"
+)
+
 // syncFinished follows sync results: a sync failing for failingFor is told
 // once, until one works again.
 func (s *NotifyService) syncFinished(res SyncResult) {
 	if s.a.opts.Poster == nil || !s.a.c.Config().Config.Notify.Sync {
 		return
 	}
+	ctx := context.Background()
 	now := s.a.opts.Now()
 	s.mu.Lock()
-	if res.State != StateError {
-		s.failed, s.told = time.Time{}, false
+	kv, err := s.a.c.DB.SettingsPrefix(ctx, "notify.sync.")
+	if err != nil {
 		s.mu.Unlock()
 		return
 	}
-	if s.failed.IsZero() {
-		s.failed = now
+	if res.State != StateError {
+		if kv[failedKey] != "" || kv[toldKey] != "" {
+			_ = s.a.c.DB.SetSettings(ctx, map[string]string{failedKey: "", toldKey: ""})
+		}
+		s.mu.Unlock()
+		return
 	}
-	tell := !s.told && now.Sub(s.failed) >= failingFor
+	since, err := time.Parse(time.RFC3339, kv[failedKey])
+	if err != nil {
+		since = now
+		_ = s.a.c.DB.SetSettings(ctx, map[string]string{failedKey: now.UTC().Format(time.RFC3339)})
+	}
+	tell := kv[toldKey] == "" && now.Sub(since) >= failingFor
 	if tell {
-		s.told = true
+		_ = s.a.c.DB.SetSettings(ctx, map[string]string{toldKey: "1"})
 	}
-	since := s.failed
 	s.mu.Unlock()
 	if tell {
 		_ = s.post(Notification{ID: "sync:failing:" + since.UTC().Format(time.RFC3339), Title: "Sync is failing",

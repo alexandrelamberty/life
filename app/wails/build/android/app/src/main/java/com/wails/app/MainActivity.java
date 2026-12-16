@@ -73,6 +73,7 @@ public class MainActivity extends AppCompatActivity {
     private static final int PHOTO_CAPTURE_REQUEST = 7002;
     private static final int VIDEO_CAPTURE_REQUEST = 7003;
     private static final int CAMERA_PERMISSION_REQUEST = 7010;
+    private static final int NOTIFICATION_PERMISSION_REQUEST = 7012;
     // The page's own camera (getUserMedia), for scanning a pairing QR code
     // (decision 0071): the web view asks, the app asks the user once.
     private static final int WEBVIEW_MEDIA_REQUEST = 7011;
@@ -106,11 +107,38 @@ public class MainActivity extends AppCompatActivity {
         // Sync while the app is closed (decision 0034)
         SyncWorker.schedule(this);
 
+        // Notifications (decision 0093): Android 13 asks the user once.
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS")
+                != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},
+                    NOTIFICATION_PERMISSION_REQUEST);
+        }
+        Reminders.plan(this);
+
         // Set up WebView
         setupWebView();
 
-        // Load the application
-        loadApplication();
+        // Load the application, at the page of the notification that opened it
+        loadApplication(routeOf(getIntent()));
+    }
+
+    /** A tapped notification's page ("#/task/<id>"); null when none. */
+    @Nullable
+    private static String routeOf(@Nullable Intent intent) {
+        if (intent == null) return null;
+        String route = intent.getStringExtra(Reminders.EXTRA_ROUTE);
+        return route != null && route.startsWith("#/") ? route : null;
+    }
+
+    /** A notification tapped while the app runs: show its page. */
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        String route = routeOf(intent);
+        if (route != null) {
+            executeJavaScript("location.hash = " + JSONObject.quote(route));
+        }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -292,8 +320,8 @@ public class MainActivity extends AppCompatActivity {
         });
     }
 
-    private void loadApplication() {
-        String url = WAILS_SCHEME + "://" + WAILS_HOST + "/";
+    private void loadApplication(@Nullable String route) {
+        String url = WAILS_SCHEME + "://" + WAILS_HOST + "/" + (route != null ? route : "");
         if (DEBUG) Log.d(TAG, "Loading URL: " + url);
         webView.loadUrl(url);
     }
@@ -949,6 +977,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onPause() {
         super.onPause();
+        Reminders.plan(this); // what was added or changed in the app (decision 0093)
         if (bridge != null) {
             bridge.onPause();
         }

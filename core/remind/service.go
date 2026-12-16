@@ -142,6 +142,26 @@ func (s *Service) Pending(ctx context.Context, now time.Time) ([]Reminder, error
 	return out, nil
 }
 
+// Upcoming returns the reminders after now, within horizon, that were not
+// sent: what a program that sets alarms schedules (decision 0093).
+func (s *Service) Upcoming(ctx context.Context, now time.Time, horizon time.Duration) ([]Reminder, error) {
+	rs, err := s.Due(ctx, now.Add(time.Nanosecond), now.Add(horizon))
+	if err != nil {
+		return nil, err
+	}
+	sent, err := s.DB.SettingsPrefix(ctx, sentPrefix)
+	if err != nil {
+		return nil, err
+	}
+	out := rs[:0]
+	for _, r := range rs {
+		if _, ok := sent[sentPrefix+r.Key]; !ok {
+			out = append(out, r)
+		}
+	}
+	return out, nil
+}
+
 // MarkSent records keys as sent at now, and forgets those sent more than
 // keepSent ago.
 func (s *Service) MarkSent(ctx context.Context, keys []string, now time.Time) error {

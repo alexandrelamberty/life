@@ -233,6 +233,9 @@ func New(ctx context.Context, o Options) (*App, error) {
 	a.Shares = &ShareService{a: a}
 	a.Files = &FileService{a: a}
 	a.Notify = newNotifyService(a)
+	if q, ok := o.Poster.(*queuePoster); ok {
+		q.a = a
+	}
 	a.log.Info("opened", "program", o.Program, "version", Version())
 	return a, nil
 }

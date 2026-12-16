@@ -125,6 +125,17 @@ func TestService(t *testing.T) {
 	if err != nil || !ok || !next.Equal(bx(2026, 12, 16, 17, 0)) {
 		t.Errorf("next = %v %v %v", next, ok, err)
 	}
+	// Upcoming: after now, not sent; the task's reminder, until sent.
+	up, err := s.Upcoming(ctx, now, 24*time.Hour)
+	if err != nil || len(up) == 0 || up[0].Kind != Task {
+		t.Fatalf("upcoming %v %+v", err, up)
+	}
+	if err := s.MarkSent(ctx, []string{up[0].Key}, now); err != nil {
+		t.Fatal(err)
+	}
+	if up, _ = s.Upcoming(ctx, now, 24*time.Hour); len(up) > 0 && up[0].Kind == Task {
+		t.Errorf("upcoming after sending: %+v", up)
+	}
 	// Sent keys are forgotten after keepSent.
 	if err := s.MarkSent(ctx, nil, now.Add(keepSent+time.Hour)); err != nil {
 		t.Fatal(err)
