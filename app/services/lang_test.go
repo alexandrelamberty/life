@@ -14,12 +14,31 @@ func TestLanguage(t *testing.T) {
 	if got := a.Lang(); got != "fr" {
 		t.Errorf("French LANG: %q", got)
 	}
-	// The web view's languages come before the environment's.
+	// LANG comes before the web view's languages: WebKitGTK says en-US
+	// when LANG's locale is not installed.
+	if err := a.Settings.SetSystemLanguages([]string{"en-US"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := a.Lang(); got != "fr" {
+		t.Errorf("French LANG, web view en-US: %q", got)
+	}
+	// Without LANG (Android, Windows, macOS) the web view's languages count.
+	e.vars["LANG"] = ""
 	if err := a.Settings.SetSystemLanguages([]string{"en-GB", "fr"}); err != nil {
 		t.Fatal(err)
 	}
 	if got := a.Lang(); got != "en" {
 		t.Errorf("web view en-GB: %q", got)
+	}
+	e.vars["LANG"] = "C.UTF-8"
+	if err := a.Settings.SetSystemLanguages([]string{"fr-BE"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := a.Lang(); got != "fr" {
+		t.Errorf("LANG C, web view fr-BE: %q", got)
+	}
+	if err := a.Settings.SetSystemLanguages([]string{"en-GB", "fr"}); err != nil {
+		t.Fatal(err)
 	}
 	// The device's choice wins; SetPrefs keeps the system's languages.
 	p := must[Prefs](t)(a.Settings.Prefs())

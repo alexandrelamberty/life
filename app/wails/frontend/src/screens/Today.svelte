@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { locale, t, typeName } from '../lib/i18n.svelte'
+  import { locale, t, typeName, upperFirst } from '../lib/i18n.svelte'
   import {
     CalendarService,
     ItemService,
@@ -59,7 +59,7 @@
 </script>
 
 <div class="screen">
-  <h1>{today.toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</h1>
+  <h1>{upperFirst(today.toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}</h1>
 
   <form class="capture" onsubmit={capture}>
     <input bind:value={memo} placeholder={t('today.quick_memo')} aria-label={t('today.quick_memo.label')} />

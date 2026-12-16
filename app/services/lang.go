@@ -8,22 +8,23 @@ import (
 
 // The apps' language (decision 0097): Prefs.Language, else the system's.
 
-// systemLang is the system's language among the apps' languages: the web
-// view's languages, then LC_ALL, LC_MESSAGES and LANG; English when none
-// is spoken.
+// systemLang is the system's language among the apps' languages: LC_ALL,
+// LC_MESSAGES or LANG (on Linux the user's setting, even when its C locale
+// is not installed and the web view falls back to English), then the web
+// view's languages (Android, Windows, macOS); English when none is spoken.
 func (a *App) systemLang(p Prefs) string {
 	getenv := a.opts.Config.Getenv
 	if getenv == nil {
 		getenv = os.Getenv
 	}
-	tags := append([]string{}, p.SystemLanguages...)
+	var tags []string
 	for _, k := range []string{"LC_ALL", "LC_MESSAGES", "LANG"} {
 		if v := getenv(k); v != "" {
 			tags = append(tags, v)
 			break
 		}
 	}
-	return locales.Match(tags...)
+	return locales.Match(append(tags, p.SystemLanguages...)...)
 }
 
 // langOf is the language the apps speak with prefs p.

@@ -2,7 +2,7 @@
   // The calendar's day, week, month and agenda views. Calendar chips show one
   // calendar alone; Ctrl/Shift+click selects events, and the selection (or
   // one event) moves by Move to… or a drop on a chip (decision 0079).
-  import { locale, t, tx } from '../lib/i18n.svelte'
+  import { locale, t, tx, upperFirst } from '../lib/i18n.svelte'
   import CollectionChips from '../components/CollectionChips.svelte'
   import SelectionBar from '../components/SelectionBar.svelte'
   import { CalendarService, message, type Collection, type Occurrence } from '../lib/api'
@@ -133,7 +133,7 @@
 
 <div class="cal">
   <div class="toolbar">
-    <h1>{title(view, day, ws, locale())}</h1>
+    <h1>{upperFirst(title(view, day, ws, locale()))}</h1>
     <span class="spacer"></span>
     <a class="btn" href={to(view, step(view, day, -1))} aria-label={t('calendar.previous')}>‹</a>
     <a class="btn" href={to(view, today)}>{t('calendar.today')}</a>

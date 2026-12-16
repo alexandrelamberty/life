@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { locale, t } from '../lib/i18n.svelte'
+  import { locale, t, upperFirst } from '../lib/i18n.svelte'
   import Links from '../components/Links.svelte'
   import Markdown from '../components/Markdown.svelte'
   import PanelToggles from '../components/PanelToggles.svelte'
@@ -64,7 +64,7 @@
   <article class="screen">
     <div class="toolbar">
       <a href={shift(-1)} aria-label={t('journal.previous')}>‹</a>
-      <h1>{parseDate(day).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</h1>
+      <h1>{upperFirst(parseDate(day).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}</h1>
       <a href={shift(1)} aria-label={t('journal.next')}>›</a>
       <span class="spacer"></span>
       {#if entry}

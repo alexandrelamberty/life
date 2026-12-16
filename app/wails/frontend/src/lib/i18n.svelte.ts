@@ -130,3 +130,9 @@ export const typesName = (type: string) => tx(`types.${type}`, undefined, type)
 export function esc(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 }
+
+/** upperFirst starts a heading with a capital: French dates are lower-case
+ *  ("mercredi 16 décembre"). */
+export function upperFirst(s: string): string {
+  return s ? s[0].toLocaleUpperCase(locale()) + s.slice(1) : s
+}
