@@ -130,7 +130,7 @@ var dynamicRe = regexp.MustCompile(`i18n: ([a-z0-9_.]+)\.\*`)
 
 // usedRe finds keys passed to the translators: T(lang, "key"), T("key")
 // and t("key") in Go, t('key') in TypeScript and Svelte.
-var usedRe = regexp.MustCompile(`(?:\b[Tt]\((?:[^,()"']+, )?["'])([a-z0-9_]+(?:\.[a-z0-9_]+)+)["']`)
+var usedRe = regexp.MustCompile(`(?:\b(?:[Tt]|fail)\((?:[^,()"']+, )?["'])([a-z0-9_]+(?:\.[a-z0-9_]+)+)["']`)
 
 // TestKeysUsed checks that every key of en.json appears in the code, and
 // that every key the code translates is in en.json.

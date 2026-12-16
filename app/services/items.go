@@ -400,7 +400,7 @@ func (s *ItemService) SetTask(id, updated string, n int, checked bool) (*Item, e
 		return nil, err
 	}
 	if s.a.ts(it.Updated.Time) != updated {
-		return nil, ErrItemChanged
+		return nil, s.a.fail(ErrItemChanged, "items.err.changed")
 	}
 	body, err := s.a.render.ToggleTask(it.Body, n, checked)
 	if err != nil {

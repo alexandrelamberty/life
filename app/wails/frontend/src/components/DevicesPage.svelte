@@ -76,7 +76,7 @@
     if (await attempt(DeviceService.SetAdmin(d.id, on), on ? t('devices.is_admin', { name: d.name }) : t('devices.not_admin_now', { name: d.name }))) await load()
   }
 
-  const until = (ts: string) => new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  const until = (ts: string) => new Date(ts).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })
   const seen = (d: Device) => (d.last_seen ? new Date(d.last_seen).toLocaleString(locale()) : t('devices.never'))
 </script>
 

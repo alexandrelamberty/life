@@ -1,5 +1,6 @@
 // Running code blocks (decision 0039): the output panel's pure parts.
 
+import { t } from './i18n.svelte'
 import type { RunDone } from './api'
 
 export type Stream = 'stdout' | 'stderr'
@@ -29,7 +30,7 @@ export function elapsed(ms: number): string {
 
 /** runSummary is the panel's status line once a run ended. */
 export function runSummary(d: RunDone): string {
-  const how = d.error || `exit ${d.exit}`
+  const how = d.error || t('run.exit', { code: String(d.exit) })
   return `${how} · ${elapsed(d.millis)}`
 }
 

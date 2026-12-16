@@ -1,6 +1,7 @@
 // Attachments in the editor and the item view (section 13, decision 0032):
 // helpers that do not touch the editor or the backend.
 
+import { t } from './i18n.svelte'
 import { fileKind } from './embeds/filekind'
 
 /** MAX_ATTACHMENT is the size limit of one attached file (model.MaxBlobSize). */
@@ -47,7 +48,7 @@ export async function fileBase64(b: Blob): Promise<string> {
   const url = await new Promise<string>((resolve, reject) => {
     const r = new FileReader()
     r.onload = () => resolve(String(r.result))
-    r.onerror = () => reject(r.error ?? new Error('cannot read the file'))
+    r.onerror = () => reject(r.error ?? new Error(t('err.read_file')))
     r.readAsDataURL(b)
   })
   return url.slice(url.indexOf(',') + 1)

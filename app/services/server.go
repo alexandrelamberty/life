@@ -85,7 +85,7 @@ func (s *ServerService) SetSettings(set syncapi.BackupSettings) (*syncapi.Backup
 // name the user typed). Backups then tells how it goes.
 func (s *ServerService) Restore(name, confirm string) (*ServerBackups, error) {
 	if confirm != name {
-		return nil, errors.New("type the backup's name to restore it")
+		return nil, s.a.fail(nil, "backup.err.type_name")
 	}
 	ctx := context.Background()
 	h, err := s.transport(ctx)

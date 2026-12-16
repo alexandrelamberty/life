@@ -209,7 +209,7 @@
     {:else if r.name === 'settings'}
       <Settings section={r.params[0]} />
     {:else}
-      <div class="screen"><p class="error">Unknown page: {r.name}</p></div>
+      <div class="screen"><p class="error">{t('app.unknown_page', { name: r.name })}</p></div>
     {/if}
   {/key}
 {/snippet}

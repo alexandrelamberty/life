@@ -126,7 +126,7 @@ func (s *AppsService) Launch(id string) error {
 	}
 	app, ok := s.find(id)
 	if !ok {
-		return fmt.Errorf("%s: no such application", id)
+		return s.a.fail(nil, "apps.err.no_such", "id", id)
 	}
 	args, err := xdgapps.Command(app)
 	if err != nil {
@@ -135,7 +135,7 @@ func (s *AppsService) Launch(id string) error {
 	if app.Terminal {
 		term := s.terminal()
 		if term == nil {
-			return ErrNoTerminal
+			return s.a.fail(ErrNoTerminal, "apps.err.no_terminal")
 		}
 		args = append(append(term, "-e"), args...)
 	}

@@ -1,7 +1,7 @@
 <script lang="ts">
   // Field conflicts (the other device's value was kept, yours is recorded),
   // conflict copies, and changes the server rejected (section 9).
-  import { t } from '../lib/i18n.svelte'
+  import { locale, t } from '../lib/i18n.svelte'
   import { ConflictService, ItemService, message, type Conflict } from '../lib/api'
   import { routeFor } from '../lib/route'
   import { app, attempt, go } from '../lib/state.svelte'
@@ -68,7 +68,7 @@
         <div class="row">
           <button class="link" onclick={() => show(c.object_id)}><strong>{c.title || c.object_id}</strong></button>
           <span class="chip">{c.entity}</span>
-          <span class="muted">{new Date(c.created).toLocaleString()}</span>
+          <span class="muted">{new Date(c.created).toLocaleString(locale())}</span>
           <span class="spacer"></span>
           {#if c.kind === 'field' || c.kind === 'dav'}
             <button onclick={() => attempt(ConflictService.Resolve(c.id), t('conflicts.marked'))}>{t('conflicts.resolved')}</button>
@@ -103,7 +103,7 @@
       <p class="muted">{t('conflicts.copies.help')}</p>
       <ul class="list">
         {#each copies as c (c.id)}
-          <li><button class="entry" onclick={() => show(c.object_id)}>{c.title} <span class="muted">· {new Date(c.created).toLocaleString()}</span></button></li>
+          <li><button class="entry" onclick={() => show(c.object_id)}>{c.title} <span class="muted">· {new Date(c.created).toLocaleString(locale())}</span></button></li>
         {/each}
       </ul>
     {/if}

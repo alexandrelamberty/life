@@ -225,9 +225,11 @@ public final class Reminders {
     static void ensureChannel(Context ctx) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
         NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
-        if (nm.getNotificationChannel(CHANNEL) != null) return;
-        NotificationChannel ch = new NotificationChannel(CHANNEL, "Reminders", NotificationManager.IMPORTANCE_HIGH);
-        ch.setDescription("Event alarms, tasks and memos due, sync problems");
+        // Again each time: Android keeps the channel's settings and takes
+        // its name and description in the phone's language (res/values-fr).
+        NotificationChannel ch = new NotificationChannel(CHANNEL, ctx.getString(R.string.reminders_channel),
+                NotificationManager.IMPORTANCE_HIGH);
+        ch.setDescription(ctx.getString(R.string.reminders_channel_description));
         nm.createNotificationChannel(ch);
     }
 
@@ -263,7 +265,10 @@ public final class Reminders {
                 .setAutoCancel(true)
                 .setContentIntent(PendingIntent.getActivity(ctx, nid, open,
                         PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+        // The buttons' words come with the notification, in the app's
+        // language (decision 0097); English when an older plan has none.
         JSONArray actions = n.optJSONArray("actions");
+        JSONArray labels = n.optJSONArray("labels");
         for (int i = 0; actions != null && i < actions.length(); i++) {
             String a = actions.optString(i);
             String label;
@@ -277,6 +282,7 @@ public final class Reminders {
             } else {
                 continue;
             }
+            if (labels != null && !labels.optString(i).isEmpty()) label = labels.optString(i);
             Intent bi = new Intent(ctx, ReminderReceiver.class)
                     .setAction(what)
                     .setData(idUri(id))

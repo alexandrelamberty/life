@@ -219,7 +219,7 @@ func (s *SpellService) Load(lang string) (*DictionaryFiles, error) {
 		return nil, err
 	}
 	if !ok {
-		return nil, fmt.Errorf("no dictionary for %q: add one in Settings → Editor", lang)
+		return nil, s.a.fail(nil, "spell.err.no_dict", "lang", lang)
 	}
 	var aff, dic []byte
 	if d.Source == DictBundled {
@@ -302,15 +302,15 @@ func toUTF8(aff, dic []byte) (string, string, error) {
 	switch {
 	case name == "utf-8":
 		if !utf8.Valid(dic) {
-			return "", "", errors.New("the .dic file is not UTF-8, as the .aff says")
+			return "", "", errNotUTF8
 		}
 		a, d = string(aff), string(dic)
 	case name == "":
-		return "", "", fmt.Errorf("encoding %s is not supported", enc)
+		return "", "", encodingError(enc)
 	default:
 		e, err := htmlindex.Get(name)
 		if err != nil {
-			return "", "", fmt.Errorf("encoding %s is not supported", enc)
+			return "", "", encodingError(enc)
 		}
 		ab, err := e.NewDecoder().Bytes(aff)
 		if err != nil {
@@ -341,16 +341,24 @@ func toUTF8(aff, dic []byte) (string, string, error) {
 func (s *SpellService) AddDictionary(lang string, aff, dic []byte) (*Dictionary, error) {
 	lang = strings.TrimSpace(lang)
 	if lang == "" || !config.ValidSpellLanguage(lang) {
-		return nil, &model.ValidationError{Field: "lang", Msg: fmt.Sprintf("%q is not a dictionary name: use fr_FR, de_CH…", lang)}
+		return nil, &model.ValidationError{Field: "lang", Msg: s.a.t("spell.err.bad_name", "lang", lang)}
 	}
 	if len(aff) > MaxDictionary || len(dic) > MaxDictionary {
-		return nil, &model.ValidationError{Field: "dic", Msg: fmt.Sprintf("larger than %d MB", MaxDictionary>>20)}
+		return nil, &model.ValidationError{Field: "dic", Msg: s.a.t("spell.err.too_large", "mb", MaxDictionary>>20)}
 	}
 	if err := checkDic(dic); err != nil {
-		return nil, &model.ValidationError{Field: "dic", Msg: err.Error()}
+		return nil, &model.ValidationError{Field: "dic", Msg: s.a.t("spell.err.not_dic")}
 	}
 	if _, _, err := toUTF8(aff, dic); err != nil {
-		return nil, &model.ValidationError{Field: "aff", Msg: err.Error()}
+		msg := err.Error()
+		var enc encodingError
+		switch {
+		case errors.Is(err, errNotUTF8):
+			msg = s.a.t("spell.err.not_utf8")
+		case errors.As(err, &enc):
+			msg = s.a.t("spell.err.encoding", "encoding", string(enc))
+		}
+		return nil, &model.ValidationError{Field: "aff", Msg: msg}
 	}
 	dir := s.Folder()
 	if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -366,6 +374,14 @@ func (s *SpellService) AddDictionary(lang string, aff, dic []byte) (*Dictionary,
 	s.a.log.Info("dictionary added", "lang", lang, "bytes", len(dic))
 	return &Dictionary{Lang: lang, Source: DictYours, Path: base + ".aff"}, nil
 }
+
+// errNotUTF8: the .aff says UTF-8 and the .dic is not.
+var errNotUTF8 = errors.New("the .dic file is not UTF-8, as the .aff says")
+
+// encodingError: the .aff names an encoding Go cannot read.
+type encodingError string
+
+func (e encodingError) Error() string { return fmt.Sprintf("encoding %s is not supported", string(e)) }
 
 // checkDic checks that dic looks like a Hunspell .dic: its first line is
 // the number of words.
@@ -395,11 +411,11 @@ func writeAtomic(path string, b []byte) error {
 // RemoveDictionary deletes one of your dictionaries.
 func (s *SpellService) RemoveDictionary(lang string) error {
 	if !config.ValidSpellLanguage(lang) || lang == "" {
-		return fmt.Errorf("%q is not one of your dictionaries", lang)
+		return s.a.fail(nil, "spell.err.not_yours", "lang", lang)
 	}
 	base := filepath.Join(s.Folder(), lang)
 	if _, err := os.Stat(base + ".aff"); err != nil {
-		return fmt.Errorf("%q is not one of your dictionaries", lang)
+		return s.a.fail(nil, "spell.err.not_yours", "lang", lang)
 	}
 	if err := os.Remove(base + ".aff"); err != nil {
 		return err

@@ -51,3 +51,19 @@ func (a *App) t(key string, args ...any) string {
 // T translates key into the apps' language for the program around the
 // services: the tray menu, window titles, the notifications' buttons.
 func (a *App) T(key string, args ...any) string { return a.t(key, args...) }
+
+// userError is an error the apps show in their language; errors.Is still
+// finds the error it stands for.
+type userError struct {
+	err error
+	msg string
+}
+
+func (e *userError) Error() string { return e.msg }
+func (e *userError) Unwrap() error { return e.err }
+
+// fail is err worded for the apps: the text of key in their language. err
+// may be nil. Errors from core/ stay in English (decision 0097).
+func (a *App) fail(err error, key string, args ...any) error {
+	return &userError{err: err, msg: a.t(key, args...)}
+}

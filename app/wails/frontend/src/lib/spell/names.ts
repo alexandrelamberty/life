@@ -1,4 +1,5 @@
 // Names for Settings → Editor (decision 0094).
+import { t } from '../i18n.svelte'
 
 /** languageName names a dictionary for people: "fr_FR" → "French (France)"; the code when unknown. */
 export function languageName(code: string, locale?: string): string {
@@ -23,11 +24,11 @@ export function pairFiles<F extends { name: string }>(files: F[]): { name: strin
   const aff = files.filter((f) => f.name.toLowerCase().endsWith('.aff'))
   const dic = files.filter((f) => f.name.toLowerCase().endsWith('.dic'))
   if (aff.length !== 1 || dic.length !== 1) {
-    return { error: 'Pick the two files of one Hunspell dictionary: its .aff and its .dic.' }
+    return { error: t('spell.pick_two') }
   }
   const base = (f: F) => f.name.slice(0, -4)
   if (base(aff[0]) !== base(dic[0])) {
-    return { error: `${aff[0].name} and ${dic[0].name} are not the files of one dictionary.` }
+    return { error: t('spell.not_pair', { aff: aff[0].name, dic: dic[0].name }) }
   }
   return { name: base(aff[0]), aff: aff[0], dic: dic[0] }
 }

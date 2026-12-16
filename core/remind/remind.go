@@ -39,6 +39,9 @@ type Reminder struct {
 	Kind  Kind      `json:"kind"`
 	At    time.Time `json:"at"`    // when it comes
 	Title string    `json:"title"` // the event's or task's summary, the memo's title
+	// Untitled says Title is the fallback ("Untitled event"): the event or
+	// task has no summary, and the apps word it in their language.
+	Untitled bool `json:"untitled,omitempty"`
 	// When is the event's start or the due time; zero for Overdue. AllDay
 	// says it is a day, not a time.
 	When   time.Time `json:"when,omitzero"`
@@ -191,8 +194,11 @@ func EventReminders(o *ical.Object, id string, from, to time.Time, opt Options) 
 				end = inst.Start.AddDate(0, 0, 1)
 			}
 		}
-		r := Reminder{Kind: Event, Title: summary(inst.Comp, "Untitled event"), When: inst.Start, AllDay: inst.AllDay,
+		r := Reminder{Kind: Event, Title: summary(inst.Comp, ""), When: inst.Start, AllDay: inst.AllDay,
 			Ref: id, Until: end}
+		if r.Title == "" {
+			r.Title, r.Untitled = "Untitled event", true
+		}
 		base := "event:" + id + ":" + unix(inst.Start) + ":"
 		list := alarms(inst.Comp)
 		if len(list) == 0 {
@@ -253,7 +259,10 @@ func TaskReminders(o *ical.Object, id string, from, to time.Time, opt Options) [
 		if !ref.IsZero() && (ref.Before(from.Add(-Lead)) || !ref.Before(to.Add(Lead))) {
 			return true
 		}
-		r := Reminder{Kind: Task, Title: summary(inst.Comp, "Untitled task"), Ref: id}
+		r := Reminder{Kind: Task, Title: summary(inst.Comp, ""), Ref: id}
+		if r.Title == "" {
+			r.Title, r.Untitled = "Untitled task", true
+		}
 		if inst.HasDue {
 			r.When, r.AllDay = inst.Due, inst.DueDate
 		}

@@ -94,7 +94,7 @@ const languagePrefix = "app.run.languages."
 // error names the key.
 func (s *SettingsService) SetConfig(changes []ConfigChange) (*Settings, error) {
 	if err := s.a.reloadConfig(false); err != nil {
-		return nil, fmt.Errorf("config.toml has an error; fix it first: %w", err)
+		return nil, s.a.fail(err, "config.err.broken", "error", err)
 	}
 	cs := make([]config.Change, 0, len(changes))
 	for _, ch := range changes {

@@ -315,7 +315,7 @@ func (s *FileService) Mkdir(share, dir, name string) (*FileEntry, error) {
 	err = s.with(ctx, share, func(f shares.FS) error {
 		if ok, err := shares.Exists(ctx, f, p); err != nil || ok {
 			if ok {
-				return errNoRetry{fmt.Errorf("%s already exists", name)}
+				return errNoRetry{s.a.fail(nil, "files.err.exists", "name", name)}
 			}
 			return err
 		}
@@ -352,7 +352,7 @@ func (s *FileService) Rename(share, p, name string) (*FileEntry, error) {
 		if !strings.EqualFold(to, p) {
 			if ok, err := shares.Exists(ctx, f, to); err != nil || ok {
 				if ok {
-					return errNoRetry{fmt.Errorf("%s already exists", name)}
+					return errNoRetry{s.a.fail(nil, "files.err.exists", "name", name)}
 				}
 				return err
 			}
@@ -562,7 +562,7 @@ func (s *FileService) Upload(share, dir string, paths []string) ([]FileEntry, er
 			if err != nil || st.IsDir() {
 				f.Close()
 				if err == nil {
-					err = fmt.Errorf("%s is a folder", src)
+					err = s.a.fail(nil, "files.err.folder", "name", src)
 				}
 				return nil, 0, err
 			}
@@ -778,11 +778,11 @@ func (s *FileService) readBytes(share, p string, max int64) (shares.Entry, []byt
 	err := s.read(ctx, share, p, func(en shares.Entry, r io.Reader) (err error) {
 		e = en
 		if en.Size > max {
-			return fmt.Errorf("%s: larger than %d MB, not shown", en.Name, max>>20)
+			return s.a.fail(nil, "files.err.too_large", "name", en.Name, "mb", max>>20)
 		}
 		data, err = io.ReadAll(io.LimitReader(r, max+1))
 		if err == nil && int64(len(data)) > max {
-			err = fmt.Errorf("%s: larger than %d MB, not shown", en.Name, max>>20)
+			err = s.a.fail(nil, "files.err.too_large", "name", en.Name, "mb", max>>20)
 		}
 		return err
 	})

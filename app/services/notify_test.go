@@ -6,6 +6,9 @@ import (
 	gosync "sync"
 	"testing"
 	"time"
+
+	"life/app/locales"
+	"life/core/remind"
 )
 
 // fakePoster keeps what it is asked to show.
@@ -196,8 +199,40 @@ func TestDayWord(t *testing.T) {
 		{time.Date(2027, 1, 10, 12, 0, 0, 0, loc), "Sun 10 Jan 2027"},
 		{time.Date(2027, 3, 29, 12, 0, 0, 0, loc), "Mon 29 Mar 2027"},
 	} {
-		if got := dayWord(c.t, now, loc); got != c.want {
+		if got := dayWord("en", c.t, now, loc); got != c.want {
 			t.Errorf("%v: %q, want %q", c.t, got, c.want)
 		}
+	}
+	for _, c := range []struct {
+		t    time.Time
+		want string
+	}{
+		{time.Date(2026, 12, 8, 0, 30, 0, 0, loc), "demain"},
+		{time.Date(2026, 12, 10, 12, 0, 0, 0, loc), "jeu. 10 déc."},
+		{time.Date(2027, 2, 7, 12, 0, 0, 0, loc), "dim. 7 févr. 2027"},
+	} {
+		if got := dayWord("fr", c.t, now, loc); got != c.want {
+			t.Errorf("fr %v: %q, want %q", c.t, got, c.want)
+		}
+	}
+}
+
+func TestNotificationInFrench(t *testing.T) {
+	e := newEnv(t)
+	e.vars["LANG"] = "fr_BE.UTF-8"
+	a, _ := newApp(t, e, nil)
+	loc := a.loc()
+	now := time.Date(2026, 12, 7, 8, 0, 0, 0, loc)
+	n := a.Notify.notification(remind.Reminder{Kind: remind.Task, Title: "Untitled task", Untitled: true,
+		When: time.Date(2026, 12, 8, 17, 0, 0, 0, loc), Ref: "t1"}, now)
+	if n.Title != "Tâche sans titre" || n.Body != "Échéance demain à 17:00" {
+		t.Errorf("task: %q / %q", n.Title, n.Body)
+	}
+	if len(n.Labels) != 2 || n.Labels[0] != locales.T("fr", "notify.action.snooze") || n.Labels[1] != "Fait" {
+		t.Errorf("labels: %q", n.Labels)
+	}
+	n = a.Notify.notification(remind.Reminder{Kind: remind.Overdue, Title: "3 things past due", Count: 3}, now)
+	if n.Title != "3 choses en retard" || n.Labels != nil {
+		t.Errorf("overdue: %q %q", n.Title, n.Labels)
 	}
 }

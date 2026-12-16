@@ -105,7 +105,7 @@ func TestRunRefuses(t *testing.T) {
 	}{
 		"no such block":            {5, "no runnable block 6"},
 		"negative block":           {-1, "no runnable block 0"},
-		"language without program": {2, `no program runs "ruby"`},
+		"language without program": {2, `No program runs “ruby”`},
 	} {
 		if _, err := a.Run.Start(id, tc.block); err == nil || !strings.Contains(err.Error(), tc.want) {
 			t.Errorf("%s: err = %v, want %q", name, err, tc.want)

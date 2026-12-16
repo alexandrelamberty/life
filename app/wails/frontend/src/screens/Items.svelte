@@ -507,7 +507,7 @@
             </div>
             {#if it.excerpt}<div class="muted excerpt">{it.excerpt}</div>{/if}
             <div class="muted small">
-              {#if it.category}<span class="category">{it.category}</span>{' · '}{/if}{new Date(it.updated).toLocaleDateString(locale())} · {it.notebook}{#each it.tags as t (t)}&nbsp;#{t}{/each}
+              {#if it.category}<span class="category">{it.category}</span>{' · '}{/if}{new Date(it.updated).toLocaleDateString(locale())} · {it.notebook}{#each it.tags as tag (tag)}&nbsp;#{tag}{/each}
             </div>
           </a>
         </li>

@@ -127,6 +127,23 @@ func TestEventReminderFields(t *testing.T) {
 	}
 }
 
+func TestUntitled(t *testing.T) {
+	o := cal(t, "BEGIN:VEVENT", "UID:e2", "DTSTAMP:20261201T000000Z", "DTSTART;TZID=Europe/Brussels:20261216T100000", valarm(":-PT15M"), "END:VEVENT")
+	rs := EventReminders(o, "e2", bx(2026, 12, 16, 0, 0), bx(2026, 12, 17, 0, 0), all)
+	if len(rs) != 1 || rs[0].Title != "Untitled event" || !rs[0].Untitled {
+		t.Errorf("event: %+v", rs)
+	}
+	o = cal(t, "BEGIN:VTODO", "UID:t2", "DTSTAMP:20261201T000000Z", "DUE;TZID=Europe/Brussels:20261216T170000", "END:VTODO")
+	rs = TaskReminders(o, "t2", bx(2026, 12, 16, 0, 0), bx(2026, 12, 17, 0, 0), all)
+	if len(rs) != 1 || rs[0].Title != "Untitled task" || !rs[0].Untitled {
+		t.Errorf("task: %+v", rs)
+	}
+	o = cal(t, event("DTSTART;TZID=Europe/Brussels:20261216T100000", valarm(":-PT15M"))...)
+	if rs = EventReminders(o, "e1", bx(2026, 12, 16, 0, 0), bx(2026, 12, 17, 0, 0), all); len(rs) != 1 || rs[0].Untitled {
+		t.Errorf("titled: %+v", rs)
+	}
+}
+
 func TestTaskReminders(t *testing.T) {
 	from, to := bx(2026, 12, 16, 0, 0), bx(2026, 12, 17, 0, 0)
 	due := bx(2026, 12, 16, 17, 0)

@@ -106,7 +106,7 @@
           <strong class="title">{it.title || '(untitled)'}</strong>
           {#if it.excerpt && type !== 'memo'}<span class="muted excerpt">{it.excerpt}</span>{/if}
           <span class="muted small">
-            {#if it.category}<span class="category">{it.category}</span>{' · '}{/if}{new Date(it.updated).toLocaleDateString(locale())}{#each it.tags as t (t)}&nbsp;#{t}{/each}
+            {#if it.category}<span class="category">{it.category}</span>{' · '}{/if}{new Date(it.updated).toLocaleDateString(locale())}{#each it.tags as tag (tag)}&nbsp;#{tag}{/each}
           </span>
         </button>
       </li>

@@ -9,6 +9,7 @@ import (
 	gosync "sync"
 	"time"
 
+	"life/app/locales"
 	"life/core/remind"
 )
 
@@ -34,6 +35,7 @@ type Notification struct {
 	Title   string   `json:"title"`             // what it is about
 	Body    string   `json:"body"`              // when: "today at 10:00", "due today"
 	Actions []string `json:"actions,omitempty"` // the buttons besides opening: snooze, done
+	Labels  []string `json:"labels,omitempty"`  // the buttons' words in the apps' language, as Actions
 	Route   string   `json:"route,omitempty"`   // the page Open shows: "#/event/<id>"
 }
 
@@ -96,7 +98,7 @@ func (s *NotifyService) Test() error {
 		return ErrNotOnPlatform
 	}
 	return p.Post(Notification{ID: "test:" + s.a.opts.Now().UTC().Format(time.RFC3339Nano), Title: "Life",
-		Body: "Notifications work on this device.", Route: "#/settings/notifications"})
+		Body: s.a.t("notify.test.body"), Route: "#/settings/notifications"})
 }
 
 func (s *NotifyService) service() *remind.Service {
@@ -202,60 +204,80 @@ func (s *NotifyService) post(n Notification) error {
 	return s.a.opts.Poster.Post(n)
 }
 
-// notification words a reminder.
+// notification words a reminder, in the apps' language.
 func (s *NotifyService) notification(r remind.Reminder, now time.Time) Notification {
 	loc := s.a.loc()
+	lang := s.a.Lang()
+	t := func(key string, args ...any) string { return locales.T(lang, key, args...) }
 	n := Notification{ID: r.Key, Title: r.Title, Actions: []string{ActionSnooze}}
-	day := dayWord(r.When, now, loc)
+	day := dayWord(lang, r.When, now, loc)
 	clock := r.When.In(loc).Format("15:04")
 	switch r.Kind {
 	case remind.Event:
 		n.Route = "#/event/" + r.Ref
+		if r.Untitled {
+			n.Title = t("notify.untitled_event")
+		}
 		if r.AllDay {
-			n.Body = day + ", all day"
+			n.Body = t("notify.event.all_day", "day", day)
 		} else {
-			n.Body = day + " at " + clock
+			n.Body = t("notify.event.at", "day", day, "time", clock)
 		}
 	case remind.Task:
 		n.Route = "#/task/" + r.Ref
 		n.Actions = append(n.Actions, ActionDone)
+		if r.Untitled {
+			n.Title = t("notify.untitled_task")
+		}
 		switch {
 		case r.When.IsZero():
-			n.Body = "Task"
+			n.Body = t("notify.task")
 		case r.AllDay:
-			n.Body = "Due " + day
+			n.Body = t("notify.due", "day", day)
 		default:
-			n.Body = "Due " + day + " at " + clock
+			n.Body = t("notify.due_at", "day", day, "time", clock)
 		}
 	case remind.Memo:
 		n.Route = "#/item/" + r.Ref
-		n.Body = "Due " + day
+		n.Body = t("notify.due", "day", day)
 	case remind.Overdue:
 		n.Route = "#/tasks"
-		n.Body = "Open tasks and memos whose due date has passed"
+		n.Title = t("notify.overdue", "n", r.Count)
+		n.Body = t("notify.overdue.body")
 		n.Actions = nil
+	}
+	for _, a := range n.Actions {
+		n.Labels = append(n.Labels, t(actionKeys[a]))
 	}
 	return n
 }
 
-// dayWord names t's day from now's: today, tomorrow, yesterday, or the date.
-func dayWord(t, now time.Time, loc *time.Location) string {
+// actionKeys are the catalogue keys of the buttons' words.
+var actionKeys = map[string]string{ActionSnooze: "notify.action.snooze", ActionDone: "notify.action.done"}
+
+// dayWord names t's day from now's in lang: today, tomorrow, yesterday,
+// or the date ("Mon 2 Jan", with the year when it is another).
+func dayWord(lang string, t, now time.Time, loc *time.Location) string {
 	ty, tm, td := t.In(loc).Date()
 	d := time.Date(ty, tm, td, 0, 0, 0, 0, loc)
 	ny, nm, nd := now.In(loc).Date()
 	today := time.Date(ny, nm, nd, 0, 0, 0, 0, loc)
 	switch d.Sub(today).Round(time.Hour) / (24 * time.Hour) {
 	case 0:
-		return "today"
+		return locales.T(lang, "date.today")
 	case 1:
-		return "tomorrow"
+		return locales.T(lang, "date.tomorrow")
 	case -1:
-		return "yesterday"
+		return locales.T(lang, "date.yesterday")
 	}
+	// i18n: date.weekday.*
+	// i18n: date.month.*
+	wd := locales.T(lang, fmt.Sprintf("date.weekday.%d", d.Weekday()))
+	mon := locales.T(lang, fmt.Sprintf("date.month.%d", tm))
 	if ty == ny {
-		return t.In(loc).Format("Mon 2 Jan")
+		return locales.T(lang, "date.day", "weekday", wd, "day", td, "month", mon)
 	}
-	return t.In(loc).Format("Mon 2 Jan 2006")
+	return locales.T(lang, "date.day_year", "weekday", wd, "day", td, "month", mon, "year", ty)
 }
 
 // action is a notification's button (or a click on it: ActionOpen). open
@@ -427,8 +449,8 @@ func (s *NotifyService) syncFinished(res SyncResult) {
 	}
 	s.mu.Unlock()
 	if tell {
-		_ = s.post(Notification{ID: "sync:failing:" + since.UTC().Format(time.RFC3339), Title: "Sync is failing",
-			Body:  "Since " + since.In(s.a.loc()).Format("15:04") + ": " + res.Error + ". Changes wait on this device.",
+		_ = s.post(Notification{ID: "sync:failing:" + since.UTC().Format(time.RFC3339), Title: s.a.t("notify.sync_failing"),
+			Body:  s.a.t("notify.sync_failing.body", "time", since.In(s.a.loc()).Format("15:04"), "error", res.Error),
 			Route: "#/settings/sync"})
 	}
 }
@@ -439,8 +461,8 @@ func (s *NotifyService) syncConflicts(open int) {
 		return
 	}
 	_ = s.post(Notification{ID: "sync:conflicts:" + s.a.opts.Now().UTC().Format(time.RFC3339Nano),
-		Title: remind.Plural(open, "conflict to resolve", "conflicts to resolve"),
-		Body:  "Sync found changes made on two devices.", Route: "#/conflicts"})
+		Title: s.a.t("notify.conflicts", "n", open),
+		Body:  s.a.t("notify.conflicts.body"), Route: "#/conflicts"})
 }
 
 // backupFailed tells a failed scheduled backup, once a day.
@@ -460,5 +482,5 @@ func (s *NotifyService) backupFailed(err error) {
 		kv[k] = "" // an earlier day's: forgotten
 	}
 	_ = s.a.c.DB.SetSettings(ctx, kv)
-	_ = s.post(Notification{ID: key, Title: "Backup failed", Body: err.Error(), Route: "#/settings/backup"})
+	_ = s.post(Notification{ID: key, Title: s.a.t("notify.backup_failed"), Body: err.Error(), Route: "#/settings/backup"})
 }
