@@ -224,18 +224,20 @@ func ApplicationDirs(getenv func(string) string) []string {
 
 // DataDirs are the XDG data directories, the most important first.
 func DataDirs(getenv func(string) string) []string {
-	home := getenv("XDG_DATA_HOME")
-	if home == "" && getenv("HOME") != "" {
-		home = filepath.Join(getenv("HOME"), ".local", "share")
+	// XDG paths are slash paths; filepath.IsAbs alone refuses them on Windows.
+	abs := func(d string) bool { return d != "" && (path.IsAbs(d) || filepath.IsAbs(d)) }
+	var out []string
+	if home := getenv("XDG_DATA_HOME"); abs(home) {
+		out = append(out, home)
+	} else if h := getenv("HOME"); home == "" && abs(h) {
+		out = append(out, filepath.Join(h, ".local", "share"))
 	}
 	dirs := getenv("XDG_DATA_DIRS")
 	if dirs == "" {
 		dirs = "/usr/local/share:/usr/share"
 	}
-	var out []string
-	for _, d := range append([]string{home}, strings.Split(dirs, ":")...) {
-		// XDG paths are slash paths; filepath.IsAbs alone refuses them on Windows.
-		if d != "" && (path.IsAbs(d) || filepath.IsAbs(d)) && !slices.Contains(out, d) {
+	for _, d := range strings.Split(dirs, ":") {
+		if abs(d) && !slices.Contains(out, d) {
 			out = append(out, d)
 		}
 	}

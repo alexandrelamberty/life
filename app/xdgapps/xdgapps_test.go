@@ -145,7 +145,7 @@ func TestScan(t *testing.T) {
 func TestDataDirs(t *testing.T) {
 	env := map[string]string{"HOME": "/home/u", "XDG_DATA_DIRS": "/usr/share:relative::/usr/share:/var/lib/flatpak/exports/share"}
 	got := DataDirs(func(k string) string { return env[k] })
-	want := []string{"/home/u/.local/share", "/usr/share", "/var/lib/flatpak/exports/share"}
+	want := []string{filepath.Join("/home/u", ".local", "share"), "/usr/share", "/var/lib/flatpak/exports/share"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("%v", got)
 	}
