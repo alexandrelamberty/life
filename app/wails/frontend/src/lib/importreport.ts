@@ -1,4 +1,5 @@
 // What Settings → Import shows of an import report (decisions 0041, 0084).
+import { t, tx } from './i18n.svelte'
 import type { ImportNote, ImportReport } from './api'
 
 /** attention lists the notes that failed or were read with problems, failed first. */
@@ -9,12 +10,16 @@ export function attention(rep: ImportReport): ImportNote[] {
 
 /** summary is one line on what the import did, or would do in a dry run. */
 export function summary(rep: ImportReport): string {
-  const t = rep.type || 'note'
-  const n = (x: number) => `${x.toLocaleString()} ${x === 1 ? t : t + 's'}`
-  const parts = [`${n(rep.added)} ${rep.dry_run ? 'to add' : 'added'}`]
-  if (rep.existing) parts.push(`${n(rep.existing)} already imported`)
-  if (rep.failed) parts.push(`${n(rep.failed)} ${rep.dry_run ? 'would fail' : 'failed'}`)
+  const n = (x: number) => countText(rep.type || 'note', x)
+  const parts = [t(rep.dry_run ? 'import.sum.to_add' : 'import.sum.added', { what: n(rep.added) })]
+  if (rep.existing) parts.push(t('import.sum.existing', { what: n(rep.existing) }))
+  if (rep.failed) parts.push(t(rep.dry_run ? 'import.sum.would_fail' : 'import.sum.failed', { what: n(rep.failed) }))
   return parts.join(', ')
+}
+
+/** countText is "3 notes" for a type of item. */
+export function countText(type: string, n: number): string {
+  return tx(`count.${type}`, { n })
 }
 
 /** merged lists the category spellings made one, as [old, new], by old. */

@@ -2,6 +2,7 @@
   // Settings → Network shares (decision 0075): this device's SMB, WebDAV,
   // SFTP and local folder shares. A share is saved once it answers; an
   // SFTP server's host key is shown to trust the first time.
+  import { esc, t } from '../lib/i18n.svelte'
   import RefreshCw from '@lucide/svelte/icons/refresh-cw'
   import IconButton from './IconButton.svelte'
   import { ShareService, message, type HostKey, type ShareView } from '../lib/api'
@@ -65,7 +66,7 @@
   async function save(e?: SubmitEvent, trusted = '') {
     e?.preventDefault()
     if (!validShareName(name)) {
-      formError = 'A name is lower-case letters, digits and dashes, for example nas.'
+      formError = t('shares.bad_name')
       return
     }
     saving = true
@@ -76,7 +77,7 @@
         hostKey = r.host_key
         return
       }
-      app.notify(`Share ${name} saved: it answers, ${entriesText(r?.entries ?? 0)} in its folder`)
+      app.notify(t('shares.saved', { name, entries: entriesText(r?.entries ?? 0) }))
       open = false
       hostKey = null
       password = ''
@@ -92,7 +93,7 @@
     testing = s.name
     try {
       const n = await ShareService.Test(s.name)
-      app.notify(`Share ${s.name} answers: ${entriesText(n)} in its folder`)
+      app.notify(t('shares.answers', { name: s.name, entries: entriesText(n) }))
     } catch (e) {
       app.notify(message(e), true)
     } finally {
@@ -102,15 +103,15 @@
 
   async function remove(s: ShareView) {
     const ok = await confirmDialog({
-      title: `Forget share ${s.name}?`,
-      message: 'This device forgets the share and its password. The files on the share stay.',
-      confirm: 'Forget',
+      title: t('shares.forget.title', { name: s.name }),
+      message: t('shares.forget.message'),
+      confirm: t('shares.forget'),
       danger: true,
     })
     if (!ok) return
     try {
       await ShareService.Remove(s.name)
-      app.notify(`Share ${s.name} forgotten`)
+      app.notify(t('shares.forgotten', { name: s.name }))
       await load()
     } catch (e) {
       app.notify(message(e), true)
@@ -127,39 +128,37 @@
 
 <section>
   <div class="head">
-    <h2>Network shares</h2>
-    <IconButton icon={RefreshCw} size={16} label="Reload" onclick={load} disabled={loading} busy={loading} />
+    <h2>{t('shares.title')}</h2>
+    <IconButton icon={RefreshCw} size={16} label={t('devices.reload')} onclick={load} disabled={loading} busy={loading} />
   </div>
   <p class="muted">
-    Folders on a NAS or another machine that this device reaches by itself: SMB, WebDAV, SFTP, or a local folder
-    (another disk, a mounted share). Backups can be copied to one in <a href={href('settings', 'backup')}>Backup</a>.
-    Passwords stay on this device, in its keyring.
+    {@html t('shares.help', { link: `<a href="${href('settings', 'backup')}">${t('backup.title')}</a>` })}
   </p>
   {#if error}
     <p class="error">{error}</p>
   {:else if list}
     {#if list.length === 0}
-      <p class="muted">No shares yet.</p>
+      <p class="muted">{t('shares.none')}</p>
     {:else}
       <table>
-        <thead><tr><th>Name</th><th>Address</th><th>User</th><th></th></tr></thead>
+        <thead><tr><th>{t('shares.col.name')}</th><th>{t('shares.col.address')}</th><th>{t('shares.col.user')}</th><th></th></tr></thead>
         <tbody>
           {#each list as s (s.name)}
             <tr>
               <td>
-                <b>{s.name}</b>{#if s.backups}<span class="muted">{' · backups'}</span>{/if}
+                <b>{s.name}</b>{#if s.backups}<span class="muted">{t('shares.backups')}</span>{/if}
                 <div class="muted small">{kindLabel(s.kind)}</div>
               </td>
               <td class="url">
                 {s.url}
-                {#if s.host_key_fingerprint}<div class="muted small">host key {s.host_key_fingerprint}</div>{/if}
+                {#if s.host_key_fingerprint}<div class="muted small">{t('shares.host_key', { fp: s.host_key_fingerprint })}</div>{/if}
               </td>
               <td>{s.user || '—'}</td>
               <td>
                 <div class="actions">
-                  <button onclick={() => test(s)} disabled={!!testing}>{testing === s.name ? 'Testing…' : 'Test'}</button>
-                  <button onclick={() => startEdit(s)}>Edit</button>
-                  <button class="danger" onclick={() => remove(s)}>Forget</button>
+                  <button onclick={() => test(s)} disabled={!!testing}>{testing === s.name ? t('shares.testing') : t('shares.test')}</button>
+                  <button onclick={() => startEdit(s)}>{t('common.edit')}</button>
+                  <button class="danger" onclick={() => remove(s)}>{t('shares.forget')}</button>
                 </div>
               </td>
             </tr>
@@ -168,30 +167,29 @@
       </table>
     {/if}
     {#if !open}
-      <div><button class="primary" onclick={startNew}>Add a share</button></div>
+      <div><button class="primary" onclick={startNew}>{t('shares.add')}</button></div>
     {:else}
-      <h3>{editing ? `Edit ${editing}` : 'Add a share'}</h3>
+      <h3>{editing ? t('shares.edit', { name: editing }) : t('shares.add')}</h3>
       <form onsubmit={save}>
         <div class="row">
-          <label>Name <input bind:value={name} disabled={!!editing || saving} placeholder="nas" required autocomplete="off" spellcheck="false" /></label>
+          <label>{t('shares.col.name')} <input bind:value={name} disabled={!!editing || saving} placeholder="nas" required autocomplete="off" spellcheck="false" /></label>
         </div>
         <label class="wide"
-          ><span>Address{#if kind}<span class="muted">{' · ' + kindLabel(kind)}</span>{/if}</span>
+          ><span>{t('shares.col.address')}{#if kind}<span class="muted">{' · ' + kindLabel(kind)}</span>{/if}</span>
           <input bind:value={url} disabled={saving} placeholder={placeholder[kind] ?? 'smb://nas.local/backup/life'} required spellcheck="false" /></label
         >
         <p class="muted small">
-          SMB: <code>smb://host/share/folder</code> · WebDAV: <code>https://host/folder</code> · SFTP:
-          <code>sftp://host/folder</code> · a folder: <code>/mnt/nas</code>
+          {@html t('shares.forms', { smb: '<code>smb://host/share/folder</code>', dav: '<code>https://host/folder</code>', sftp: '<code>sftp://host/folder</code>', dir: '<code>/mnt/nas</code>' })}
         </p>
         {#if kind !== 'local'}
           <div class="row">
-            <label>User <input bind:value={user} disabled={saving} autocomplete="off" spellcheck="false" /></label>
+            <label>{t('shares.col.user')} <input bind:value={user} disabled={saving} autocomplete="off" spellcheck="false" /></label>
             <label
-              >Password <input
+              >{t('shares.password')} <input
                 type="password"
                 bind:value={password}
                 disabled={saving}
-                placeholder={editing ? 'unchanged' : ''}
+                placeholder={editing ? t('shares.unchanged') : ''}
                 autocomplete="new-password"
               /></label
             >
@@ -201,32 +199,30 @@
           <div class="banner" class:error={hostKey.changed}>
             {#if hostKey.changed}
               <p>
-                <b>The server's host key changed</b> to <code>{hostKey.fingerprint}</code>. If the server was not reinstalled,
-                someone may be in between: do not trust it.
+                {@html t('shares.key_changed', { changed: `<b>${t('shares.key_changed.bold')}</b>`, fp: `<code>${esc(hostKey.fingerprint)}</code>` })}
               </p>
             {:else}
               <p>
-                The SFTP server's host key is <code>{hostKey.fingerprint}</code>. Compare it with the server's
-                (<code>ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub</code> on it) before you trust it.
+                {@html t('shares.key_new', { fp: `<code>${esc(hostKey.fingerprint)}</code>`, cmd: '<code>ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub</code>' })}
               </p>
             {/if}
             <div class="buttons">
-              <button type="button" onclick={() => (hostKey = null)}>Cancel</button>
+              <button type="button" onclick={() => (hostKey = null)}>{t('common.cancel')}</button>
               <button type="button" class={hostKey.changed ? 'danger' : 'primary'} onclick={() => save(undefined, hostKey!.key)} disabled={saving}
-                >Trust this key</button
+                >{t('shares.trust')}</button
               >
             </div>
           </div>
         {/if}
         {#if formError}<p class="error">{formError}</p>{/if}
         <div class="buttons start">
-          <button type="submit" class="primary" disabled={saving || !!hostKey}>{saving ? 'Connecting…' : 'Save'}</button>
-          <button type="button" onclick={() => (open = false)} disabled={saving}>Cancel</button>
+          <button type="submit" class="primary" disabled={saving || !!hostKey}>{saving ? t('shares.connecting') : t('common.save')}</button>
+          <button type="button" onclick={() => (open = false)} disabled={saving}>{t('common.cancel')}</button>
         </div>
       </form>
     {/if}
   {:else}
-    <p class="muted">Loading…</p>
+    <p class="muted">{t('common.loading')}</p>
   {/if}
 </section>
 
