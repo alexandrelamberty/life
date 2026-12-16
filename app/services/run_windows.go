@@ -13,3 +13,6 @@ func killGroup(cmd *exec.Cmd) {
 		_ = cmd.Process.Kill()
 	}
 }
+
+// detach does nothing on Windows; applications open on Linux only.
+func detach(*exec.Cmd) {}

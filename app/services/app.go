@@ -159,6 +159,8 @@ type App struct {
 	Notify *NotifyService
 	// Spell serves the editor's dictionaries and your words (decision 0094).
 	Spell *SpellService
+	// Apps: the desktop's applications in the palette (decision 0096).
+	Apps *AppsService
 
 	log     *slog.Logger
 	logFile *logFile
@@ -239,6 +241,7 @@ func New(ctx context.Context, o Options) (*App, error) {
 	a.Files = &FileService{a: a}
 	a.Notify = newNotifyService(a)
 	a.Spell = &SpellService{a: a}
+	a.Apps = newAppsService(a)
 	if q, ok := o.Poster.(*queuePoster); ok {
 		q.a = a
 	}

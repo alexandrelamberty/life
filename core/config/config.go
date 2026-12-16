@@ -47,10 +47,13 @@ type App struct {
 	// needs a terminal around it ("foot -e nvim"); "" = the editor setting.
 	Editor string `toml:"editor"`
 	// Vim turns on Vim keys in the desktop app's editor (decision 0095).
-	Vim      bool     `toml:"vim"`
-	Run      Run      `toml:"run"`
-	Calendar Calendar `toml:"calendar"`
-	Spell    Spell    `toml:"spell"`
+	Vim bool `toml:"vim"`
+	// PaletteApps lists the Linux desktop's applications in the desktop
+	// app's command palette (decision 0096).
+	PaletteApps bool     `toml:"palette_apps"`
+	Run         Run      `toml:"run"`
+	Calendar    Calendar `toml:"calendar"`
+	Spell       Spell    `toml:"spell"`
 }
 
 // Spell is the desktop app's spell checking (decision 0094). The Android

@@ -140,6 +140,13 @@
     await reload()
   }
 
+  /** paletteApps turns the desktop's applications in the palette on or off (app.palette_apps, decision 0096). */
+  async function paletteApps(on: boolean) {
+    const next = await attempt(SettingsService.SetConfig([{ key: 'app.palette_apps', value: on }]))
+    if (next) app.settings = next
+    else await reload()
+  }
+
   async function keepViewers(on: boolean) {
     if (!s) return
     await attempt(SettingsService.SetPrefs({ ...s.prefs, keep_viewers: on }))
@@ -260,6 +267,13 @@
           </select>
           <span class="muted">(Shift+Enter the other way)</span>
         </label>
+        {#if s.platform.apps}
+          <label class="radio">
+            <input type="checkbox" checked={!!s.config?.palette_apps} onchange={(e) => paletteApps(e.currentTarget.checked)} />
+            Open your applications from the palette
+            <span class="muted">(Ctrl+K, two letters of the name)</span>
+          </label>
+        {/if}
       {:else if current === 'notifications'}
         <NotificationsPage {s} />
       {:else if current === 'editor'}

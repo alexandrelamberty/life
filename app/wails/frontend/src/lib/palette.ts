@@ -115,3 +115,34 @@ export function target(o: { quick: boolean; desktop: boolean; item: boolean; pre
   const viewer = (o.prefer === 'viewer') !== o.shift
   return viewer ? 'viewer' : 'here'
 }
+
+/** An application of the Linux desktop (decision 0096), as AppsService.List gives it. */
+export interface DesktopApp {
+  id: string
+  name: string
+  generic_name?: string
+  comment?: string
+  keywords?: string[] | null
+}
+
+/** An application as the palette ranks it: its group is "App", its id "app:" and the desktop file ID. */
+export interface AppEntry extends Rankable {
+  app: DesktopApp
+}
+
+/**
+ * appEntries makes applications rankable: found by name, else by generic name
+ * and keywords. Not by comment: letters scattered over a sentence match too much.
+ */
+export function appEntries(apps: DesktopApp[]): AppEntry[] {
+  return apps.map((a) => ({
+    id: 'app:' + a.id,
+    title: a.name,
+    group: 'App',
+    keywords: [a.generic_name, ...(a.keywords ?? [])].filter(Boolean).join(' '),
+    app: a,
+  }))
+}
+
+/** appsShown is how many applications the palette lists at most. */
+export const appsShown = 5

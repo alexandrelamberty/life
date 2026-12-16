@@ -1,6 +1,9 @@
 package services
 
-import "errors"
+import (
+	"errors"
+	"runtime"
+)
 
 // Platform is what the app can do on this device. Settings returns it, so
 // the frontend shows only what works here (decision 0034).
@@ -19,11 +22,15 @@ type Platform struct {
 	// Website: the Website page builds a Hugo site (decision 0042); it
 	// needs the hugo program.
 	Website bool `json:"website"`
+	// Apps: the desktop's applications can open from the command palette
+	// (decision 0096); Linux only.
+	Apps bool `json:"apps"`
 }
 
 // The platforms the app runs on.
 var (
-	DesktopPlatform = Platform{Name: "desktop", ExternalEditor: true, OpenFiles: true, RunCode: true, ImportFolder: true, Website: true}
+	DesktopPlatform = Platform{Name: "desktop", ExternalEditor: true, OpenFiles: true, RunCode: true, ImportFolder: true, Website: true,
+		Apps: runtime.GOOS == "linux"}
 	AndroidPlatform = Platform{Name: "android", Mobile: true}
 )
 

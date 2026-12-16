@@ -1,6 +1,7 @@
 // The services, as the generated bindings expose them, and small helpers.
 
 export {
+  AppsService,
   BackupService,
   CalendarService,
   CollectionService,

@@ -35,6 +35,7 @@ const Template = `# Life Suite client configuration. Every key is optional.
 [app]                  # the desktop and Android apps
 # editor = "foot -e nvim"                        # for "Edit in $EDITOR"; default: editor above
 # vim    = false                                 # Vim keys in the desktop app's editor
+# palette_apps = false                           # Linux: open your applications from the command palette
 
 [app.calendar]         # the calendar's day and week views (decision 0064)
 # hours = "06:00-22:00"                          # the part of the day they show; default: all of it

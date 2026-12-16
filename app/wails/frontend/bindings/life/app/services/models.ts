@@ -278,6 +278,11 @@ export interface ConfigView {
      * app.vim: Vim keys in the editor (decision 0095)
      */
     "vim": boolean;
+
+    /**
+     * PaletteApps: app.palette_apps, applications in the palette (decision 0096).
+     */
+    "palette_apps": boolean;
     "run_enabled": boolean;
 
     /**
@@ -406,6 +411,21 @@ export interface DefaultInfo {
      * config.toml's slug, also when missing
      */
     "config_slug": string;
+}
+
+/**
+ * DesktopApp is an application of the desktop's menu.
+ */
+export interface DesktopApp {
+    /**
+     * the desktop file ID: firefox.desktop
+     */
+    "id": string;
+    "name": string;
+    "generic_name"?: string;
+    "comment"?: string;
+    "keywords"?: string[] | null;
+    "terminal"?: boolean;
 }
 
 /**
@@ -979,6 +999,12 @@ export interface Platform {
      * needs the hugo program.
      */
     "website": boolean;
+
+    /**
+     * Apps: the desktop's applications can open from the command palette
+     * (decision 0096); Linux only.
+     */
+    "apps": boolean;
 }
 
 /**

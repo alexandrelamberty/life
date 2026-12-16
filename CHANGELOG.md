@@ -38,6 +38,14 @@ Android app. The section of a version is the text of its GitHub release
   changes. Ctrl+N or Ctrl+P completes the word you are typing from the
   text and the dictionary (decision 0095).
 
+### Desktop
+
+- On Linux the palette opens your applications too: turn on Settings →
+  Appearance → *Open your applications from the palette* (or
+  `palette_apps = true` under `[app]`), then type two letters of a name in
+  Ctrl+K or the palette window. Applications keep running when Life
+  closes; terminal ones open in `$TERMINAL` (decision 0096).
+
 ### Fixed
 
 - Saving right after typing could show "open …/edits/…: no such file";

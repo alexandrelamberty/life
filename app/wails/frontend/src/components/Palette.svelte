@@ -3,12 +3,14 @@
   // by Ctrl+K in the main window (SearchPalette) and the command palette
   // window (QuickPalette). Matching commands come first, then the search
   // results (the query syntax of section 13); ">" first lists commands only.
-  // Empty, it lists the commands, the recently used first.
+  // Empty, it lists the commands, the recently used first. On Linux, with
+  // app.palette_apps on, the desktop's applications come after the commands
+  // (decision 0096).
   import { onMount } from 'svelte'
-  import { ItemService, SearchService, UI, message, type SearchResult } from '../lib/api'
+  import { AppsService, ItemService, SearchService, SettingsService, UI, message, type SearchResult } from '../lib/api'
   import { offered, type Command, type Ctx } from '../lib/commands'
   import { debounce } from '../lib/debounce'
-  import { parseQuery, rank, target, used } from '../lib/palette'
+  import { appEntries, appsShown, parseQuery, rank, target, used, type AppEntry } from '../lib/palette'
   import { onShown } from '../lib/quicklist'
   import { itemTypes, routeFor } from '../lib/route'
   import { Cancelled, app, draftHref, go, openDraft } from '../lib/state.svelte'
@@ -30,6 +32,7 @@
   let error = $state('')
   let selected = $state(0)
   let recent = $state(readRecent())
+  let apps: AppEntry[] = $state([])
   let input: HTMLInputElement
   let list: HTMLElement
 
@@ -55,20 +58,46 @@
   }
 
   let parsed = $derived(parseQuery(text))
+  type Row = { kind: 'command'; c: Command } | { kind: 'app'; a: AppEntry } | { kind: 'result'; r: SearchResult }
   // In mixed mode, commands need two letters: one letter matches nearly all.
-  let shownCommands = $derived.by(() => {
+  // Applications need two letters everywhere and rank with the commands.
+  let shownCommands: Row[] = $derived.by(() => {
     const all = offered(ctx)
-    if (parsed.commandsOnly || !parsed.query) return rank(all, parsed.query, recent)
-    return parsed.query.length < 2 ? [] : rank(all, parsed.query, recent).slice(0, 5)
+    if (!parsed.query) return rank(all, '', recent).map((c): Row => ({ kind: 'command', c }))
+    if (!parsed.commandsOnly && parsed.query.length < 2) return []
+    const pool: (Command | AppEntry)[] = parsed.query.length < 2 ? all : [...all, ...apps]
+    let commands = 0
+    let shownApps = 0
+    const out: Row[] = []
+    for (const x of rank(pool, parsed.query, recent)) {
+      if ('app' in x) {
+        if (shownApps++ < appsShown) out.push({ kind: 'app', a: x })
+      } else if (parsed.commandsOnly || commands++ < 5) out.push({ kind: 'command', c: x })
+    }
+    return out
   })
-  type Row = { kind: 'command'; c: Command } | { kind: 'result'; r: SearchResult }
   let rows: Row[] = $derived([
-    ...shownCommands.map((c): Row => ({ kind: 'command', c })),
+    ...shownCommands,
     ...(parsed.commandsOnly ? [] : results.map((r): Row => ({ kind: 'result', r }))),
   ])
 
+  /** loadApps lists the desktop's applications when app.palette_apps is on (Linux). */
+  async function loadApps() {
+    const s = app.settings ?? (await SettingsService.Get().catch(() => null))
+    if (!s?.platform?.apps || !s.config?.palette_apps) {
+      apps = []
+      return
+    }
+    try {
+      apps = appEntries((await AppsService.List()) ?? [])
+    } catch {
+      apps = []
+    }
+  }
+
   onMount(() => {
     input?.focus()
+    loadApps()
     return onShown(shown_)
   })
 
@@ -80,6 +109,7 @@
     selected = 0
     recent = readRecent()
     input?.focus()
+    loadApps()
   }
 
   const search = debounce(async (q: string) => {
@@ -117,6 +147,20 @@
     if (quick) onclose()
   }
 
+  /** openApp opens a desktop application, detached from Life (decision 0096). */
+  async function openApp(a: AppEntry) {
+    recent = used(recent, a.id)
+    localStorage.setItem(recentKey, JSON.stringify(recent))
+    try {
+      await AppsService.Launch(a.app.id)
+    } catch (e) {
+      app.notify(message(e), true)
+      error = message(e)
+      return
+    }
+    onclose()
+  }
+
   /** Where Ctrl+K in the main window opens an item; Shift the other way (decision 0062). */
   let prefer = $derived(app.settings?.prefs?.palette_open ?? 'here')
 
@@ -145,6 +189,7 @@
 
   function run(row: Row, e: KeyboardEvent | MouseEvent) {
     if (row.kind === 'command') runCommand(row.c)
+    else if (row.kind === 'app') openApp(row.a)
     else openResult(row.r, { ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey })
   }
 
@@ -187,12 +232,25 @@
   <p class="muted">Nothing found.</p>
 {/if}
 <ul class="list" bind:this={list}>
-  {#each rows as row, i (row.kind === 'command' ? 'c:' + row.c.id : 'r:' + row.r.ref)}
-    <li class:selected={i === selected} class:first-result={row.kind === 'result' && i > 0 && rows[i - 1].kind === 'command'}>
+  {#each rows as row, i (row.kind === 'command' ? 'c:' + row.c.id : row.kind === 'app' ? row.a.id : 'r:' + row.r.ref)}
+    <li class:selected={i === selected} class:first-result={i > 0 && rows[i - 1].kind !== row.kind}>
       <button class="entry" onclick={(e) => run(row, e)} onmouseenter={() => (selected = i)}>
         {#if row.kind === 'command'}
           <span class="chip group">{row.c.group}</span>
           <strong>{row.c.title}</strong>
+        {:else if row.kind === 'app'}
+          <span class="chip group">App</span>
+          <span class="icon">
+            <img
+              src={'/appicon/' + encodeURIComponent(row.a.app.id)}
+              alt=""
+              onerror={(e) => ((e.currentTarget as HTMLElement).style.visibility = 'hidden')}
+            />
+          </span>
+          <strong>{row.a.app.name}</strong>
+          {#if row.a.app.generic_name && row.a.app.generic_name !== row.a.app.name}
+            <span class="muted">{row.a.app.generic_name}</span>
+          {/if}
         {:else}
           <span class="chip">{row.r.kind}</span>
           <strong>{row.r.title || '(untitled)'}</strong>
@@ -243,6 +301,18 @@
   }
   .group {
     color: var(--accent);
+  }
+  .icon {
+    display: inline-block;
+    width: 1.1rem;
+    height: 1.1rem;
+    margin-right: 0.3rem;
+    vertical-align: -0.2rem;
+  }
+  .icon img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
   }
   .snippet {
     font-size: 0.85em;

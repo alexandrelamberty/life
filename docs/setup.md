@@ -1898,6 +1898,16 @@ leaves an unchanged text, `:q!` drops the changes. With or without Vim
 keys, Ctrl+N, Ctrl+P or Ctrl+Space completes the word you are typing from
 the text's own words, then the dictionary's.
 
+**Your applications in the palette** (Linux, decision 0096). Settings →
+Appearance → *Open your applications from the palette* (or
+`palette_apps = true` under `[app]` in `config.toml`) lists the
+applications of your desktop's menu in the palette: type two letters of a
+name, a generic name ("browser") or a keyword, and Enter opens it. The
+application runs on its own, so closing Life leaves it open. One that runs
+in a terminal (htop) opens in `$TERMINAL`, else in `x-terminal-emulator`.
+Bound to a desktop shortcut, `life-desktop --palette` works as an
+application launcher.
+
 **Spell checking** (decision 0094). The editor underlines words its
 dictionary does not know, in red; right-click one for suggestions or *Add
 “word” to your words*. Code, links, URLs, tags and the frontmatter are not
