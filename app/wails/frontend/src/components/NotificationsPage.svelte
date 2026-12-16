@@ -1,6 +1,7 @@
 <script lang="ts">
   // Settings → Notifications (decisions 0091, 0092): what reminds you on this
   // device, the [notify] keys of config.toml, and what is coming.
+  import { esc, locale, t, tx } from '../lib/i18n.svelte'
   import Bell from '@lucide/svelte/icons/bell'
   import { NotifyService, SettingsService, message, type Settings, type UpcomingReminder } from '../lib/api'
   import { app, attempt } from '../lib/state.svelte'
@@ -14,22 +15,17 @@
   let saved = $state('')
   let savedTimer: ReturnType<typeof setTimeout> | undefined
 
-  const kinds: { key: 'events' | 'tasks' | 'memos' | 'overdue' | 'sync'; label: string; hint: string }[] = [
-    { key: 'events', label: 'Event alarms', hint: 'the reminders set in events, here or by other calendar apps' },
-    { key: 'tasks', label: 'Tasks', hint: 'their alarms, else when they are due' },
-    { key: 'memos', label: 'Memos due', hint: 'on their due date' },
-    { key: 'overdue', label: 'Past due', hint: 'each morning, how many open tasks and memos are past due' },
-    { key: 'sync', label: 'Sync problems', hint: 'new conflicts, sync failing for an hour, a failed backup' },
-  ]
-  const befores = [
-    ['', 'none'],
-    ['5m', '5 minutes'],
-    ['10m', '10 minutes'],
-    ['15m', '15 minutes'],
-    ['30m', '30 minutes'],
-    ['1h', '1 hour'],
-    ['2h', '2 hours'],
-    ['24h', '1 day'],
+  // i18n: notify.kind.*
+  const kinds = ['events', 'tasks', 'memos', 'overdue', 'sync'] as const
+  const befores: [string, () => string][] = [
+    ['', () => t('notify.before.none')],
+    ['5m', () => t('notify.minutes', { n: 5 })],
+    ['10m', () => t('notify.minutes', { n: 10 })],
+    ['15m', () => t('notify.minutes', { n: 15 })],
+    ['30m', () => t('notify.minutes', { n: 30 })],
+    ['1h', () => t('notify.hours', { n: 1 })],
+    ['2h', () => t('notify.hours', { n: 2 })],
+    ['24h', () => t('notify.days', { n: 1 })],
   ]
 
   $effect(() => {
@@ -60,66 +56,63 @@
   }
 
   async function test() {
-    if ((await attempt(NotifyService.Test())) !== undefined) app.notify('Notification sent')
+    if ((await attempt(NotifyService.Test())) !== undefined) app.notify(t('notify.sent'))
   }
 
   function when(r: UpcomingReminder): string {
     const d = new Date(r.at)
-    return d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }) + ' ' +
-      d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+    return d.toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short' }) + ' ' +
+      d.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })
   }
 </script>
 
-<h2>Notifications</h2>
+<h2>{t('notify.title')}</h2>
 {#if available === false}
   <p class="muted">
-    This device shows no notifications{app.mobile ? '' : ': the desktop app needs a D-Bus session (Linux) to show them'}.
-    These settings still choose what <code>life reminders</code> lists.
+    {app.mobile ? t('notify.none.mobile') : t('notify.none.desktop')}
+    {@html t('notify.none.still', { cmd: '<code>life reminders</code>' })}
   </p>
 {:else if available}
   <p class="muted">
-    {app.mobile
-      ? 'Life reminds you, even while it is closed, if Android allows its notifications.'
-      : 'While Life runs (closing its window keeps it in the tray), it reminds you.'}
-    A notification opens what it is about;
-    <em>Snooze</em> brings it back in 10 minutes, and a task's <em>Done</em> completes it.
+    {app.mobile ? t('notify.mobile') : t('notify.desktop')}
+    {@html t('notify.actions', { snooze: `<em>${t('notify.action.snooze')}</em>`, done: `<em>${t('notify.action.done')}</em>` })}
   </p>
-  <div class="test"><button onclick={test}><Bell size={16} /> Send a test notification</button></div>
+  <div class="test"><button onclick={test}><Bell size={16} /> {t('notify.test')}</button></div>
 {/if}
 
-<h3>Remind me of</h3>
-{#each kinds as k (k.key)}
+<h3>{t('notify.remind_of')}</h3>
+{#each kinds as k (k)}
   <label class="check">
-    <input type="checkbox" checked={n[k.key]} onchange={(e) => save('notify.' + k.key, e.currentTarget.checked)} />
-    {k.label} <span class="muted">— {k.hint}</span>
-    {#if saved === 'notify.' + k.key}<span class="saved">saved</span>{/if}
+    <input type="checkbox" checked={n[k]} onchange={(e) => save('notify.' + k, e.currentTarget.checked)} />
+    {tx(`notify.kind.${k}`)} <span class="muted">— {tx(`notify.kind.${k}.hint`)}</span>
+    {#if saved === 'notify.' + k}<span class="saved">{t('notify.saved')}</span>{/if}
   </label>
 {/each}
 
-<h3>Times</h3>
+<h3>{t('notify.times')}</h3>
 <div class="form">
   <label>
-    Before events that have no alarm
+    {t('notify.before')}
     <select value={n.event_before} onchange={(e) => save('notify.event_before', e.currentTarget.value || null)}>
-      {#each befores as [v, label] (v)}<option value={v}>{label}</option>{/each}
+      {#each befores as [v, label] (v)}<option value={v}>{label()}</option>{/each}
       {#if n.event_before && !befores.some(([v]) => v === n.event_before)}<option value={n.event_before}>{n.event_before}</option>{/if}
     </select>
-    {#if saved === 'notify.event_before'}<span class="saved">saved</span>{/if}
+    {#if saved === 'notify.event_before'}<span class="saved">{t('notify.saved')}</span>{/if}
   </label>
   <label>
-    Reminders of a day without a time (memos, tasks due on a day, past due) come at
+    {t('notify.day_time')}
     <input type="time" value={n.day_time || '09:00'} onchange={(e) => save('notify.day_time', e.currentTarget.value || null)} />
-    {#if saved === 'notify.day_time'}<span class="saved">saved</span>{/if}
+    {#if saved === 'notify.day_time'}<span class="saved">{t('notify.saved')}</span>{/if}
   </label>
 </div>
 {#if error}<p class="error">{error}</p>{/if}
-<p class="muted">Saved in <code>{s.config_file}</code> (<code>[notify]</code>), for this device only.</p>
+<p class="muted">{@html t('notify.saved_in', { file: `<code>${esc(s.config_file)}</code>`, section: '<code>[notify]</code>' })}</p>
 
-<h3>Coming</h3>
+<h3>{t('notify.coming')}</h3>
 {#if upcoming === null}
-  <p class="muted">Loading…</p>
+  <p class="muted">{t('common.loading')}</p>
 {:else if upcoming.length === 0}
-  <p class="muted">Nothing in the next two days.</p>
+  <p class="muted">{t('notify.nothing')}</p>
 {:else}
   <ul class="upcoming">
     {#each upcoming as r (r.at + r.route + r.title)}

@@ -2,6 +2,7 @@
   // Settings → Editor: Vim keys (app.vim, decision 0095); spell checking
   // on or off, the default language ([app.spell] in config.toml), the
   // dictionaries and your words (decision 0094).
+  import { esc, locale, t, tx } from '../lib/i18n.svelte'
   import Trash2 from '@lucide/svelte/icons/trash-2'
   import { SettingsService, SpellService, message, type Dictionary, type Settings, type SpellSettings } from '../lib/api'
   import { toBase64 } from '../lib/attach'
@@ -21,7 +22,8 @@
   let picker: HTMLInputElement | undefined = $state()
   let savedTimer: ReturnType<typeof setTimeout> | undefined
 
-  const sources: Record<string, string> = { yours: 'yours', system: 'the system’s', bundled: 'in the app' }
+  // i18n: editor.source.*
+  const langName = (code: string) => languageName(code, locale())
 
   async function load() {
     try {
@@ -45,10 +47,10 @@
     const out = new Map<string, string>()
     for (const d of dicts) {
       const primary = d.lang.split(/[_-]/)[0]
-      if (!out.has(primary)) out.set(primary, languageName(primary))
-      out.set(d.lang, languageName(d.lang))
+      if (!out.has(primary)) out.set(primary, langName(primary))
+      out.set(d.lang, langName(d.lang))
     }
-    if (st && !out.has(st.language)) out.set(st.language, `${st.language} (no dictionary)`)
+    if (st && !out.has(st.language)) out.set(st.language, t('editor.no_dict', { lang: st.language }))
     return [...out].sort((a, b) => a[1].localeCompare(b[1]))
   })
 
@@ -87,7 +89,7 @@
       await SpellService.AddDictionary(pair.name, toBase64(new Uint8Array(aff)), toBase64(new Uint8Array(dic)))
       spell().reset()
       await load()
-      app.notify(`Added ${languageName(pair.name)}`)
+      app.notify(t('editor.added', { name: langName(pair.name) }))
     } catch (e) {
       error = message(e)
     } finally {
@@ -122,76 +124,71 @@
   }
 </script>
 
-<h2>Editor</h2>
+<h2>{t('editor.title')}</h2>
 {#if app.mobile}
-  <p class="muted">On the phone and tablet, the keyboard checks your spelling.</p>
+  <p class="muted">{t('editor.mobile')}</p>
 {:else if st}
-  <h3 class="first">Keys</h3>
+  <h3 class="first">{t('editor.keys')}</h3>
   <label class="check">
     <input type="checkbox" checked={!!s.config.vim} onchange={(e) => save('app.vim', e.currentTarget.checked)} />
-    Vim keys
-    <span class="muted">— normal, insert and visual modes; <code>:w</code> saves, <code>:q</code> leaves, <code>:q!</code> drops the changes</span>
-    {#if saved === 'app.vim'}<span class="saved">saved</span>{/if}
+    {t('editor.vim')}
+    <span class="muted">{@html t('editor.vim.hint', { w: '<code>:w</code>', q: '<code>:q</code>', qq: '<code>:q!</code>' })}</span>
+    {#if saved === 'app.vim'}<span class="saved">{t('notify.saved')}</span>{/if}
   </label>
   <p class="muted">
-    <kbd>Ctrl</kbd>+<kbd>N</kbd> or <kbd>Ctrl</kbd>+<kbd>P</kbd> completes the word you are typing from the text's
-    words and the dictionary; <kbd>Ctrl</kbd>+<kbd>Space</kbd> too.
+    {@html t('editor.complete', { n: '<kbd>Ctrl</kbd>+<kbd>N</kbd>', p: '<kbd>Ctrl</kbd>+<kbd>P</kbd>', space: '<kbd>Ctrl</kbd>+<kbd>Space</kbd>' })}
   </p>
 
-  <h3>Spelling</h3>
+  <h3>{t('editor.spelling')}</h3>
   <p class="muted">
-    The editor underlines words its dictionary does not know; right-click one for suggestions or to add it to your
-    words. Code, links, tags and the frontmatter are not checked. An item with <code>lang: fr</code> in its
-    frontmatter is checked in French.
+    {@html t('editor.spelling.help', { lang: '<code>lang: fr</code>' })}
   </p>
   <label class="check">
     <input type="checkbox" checked={st.enabled} onchange={(e) => save('app.spell.enabled', e.currentTarget.checked)} />
-    Check spelling in the editor
-    {#if saved === 'app.spell.enabled'}<span class="saved">saved</span>{/if}
+    {t('editor.check')}
+    {#if saved === 'app.spell.enabled'}<span class="saved">{t('notify.saved')}</span>{/if}
   </label>
   <div>
     <label class="row">
-      Language of items without a <code>lang</code> field
+      {@html t('editor.language', { field: '<code>lang</code>' })}
       <select value={st.language} disabled={!st.enabled} onchange={(e) => save('app.spell.language', e.currentTarget.value)}>
         {#each languages as [code, name] (code)}<option value={code}>{name}</option>{/each}
       </select>
-      {#if saved === 'app.spell.language'}<span class="saved">saved</span>{/if}
+      {#if saved === 'app.spell.language'}<span class="saved">{t('notify.saved')}</span>{/if}
     </label>
   </div>
 
-  <h3>Dictionaries</h3>
+  <h3>{t('editor.dicts')}</h3>
   <ul class="list">
     {#each dicts as d (d.lang)}
       <li>
-        <span>{languageName(d.lang)}</span>
+        <span>{langName(d.lang)}</span>
         <code class="muted">{d.lang}</code>
-        <span class="muted">{sources[d.source] ?? d.source}</span>
+        <span class="muted">{tx(`editor.source.${d.source}`, undefined, d.source)}</span>
         {#if d.source === 'yours'}
-          <button class="icon" title="Remove {d.lang}" aria-label="Remove {d.lang}" onclick={() => removeDict(d)}><Trash2 size={15} /></button>
+          <button class="icon" title={t('editor.remove', { name: d.lang })} aria-label={t('editor.remove', { name: d.lang })} onclick={() => removeDict(d)}><Trash2 size={15} /></button>
         {/if}
       </li>
     {/each}
   </ul>
   <p class="muted">
-    LibreOffice and Hunspell dictionaries work: pick a dictionary's two files, its <code>.aff</code> and its
-    <code>.dic</code> (in a LibreOffice extension, an <code>.oxt</code> file, they are inside: it is a zip). They are
-    kept in <code>{folder}</code>; files you put there yourself count too.
+    {@html t('editor.dicts.help', { aff: '<code>.aff</code>', dic: '<code>.dic</code>', oxt: '<code>.oxt</code>', folder: `<code>${esc(folder)}</code>` })}
   </p>
   <input bind:this={picker} type="file" accept=".aff,.dic" multiple hidden onchange={(e) => addFiles(e.currentTarget.files)} />
-  <button disabled={adding} onclick={() => picker?.click()}>{adding ? 'Adding…' : 'Add a dictionary…'}</button>
+  <button disabled={adding} onclick={() => picker?.click()}>{adding ? t('editor.adding') : t('editor.add_dict')}</button>
 
-  <h3>Your words</h3>
-  <p class="muted">Right in every language. Kept in <code>words.txt</code> beside <code>{s.config_file}</code>.</p>
+  <h3>{t('editor.words')}</h3>
+  <p class="muted">{@html t('editor.words.help', { file: '<code>words.txt</code>', config: `<code>${esc(s.config_file)}</code>` })}</p>
   <form class="add" onsubmit={addWord}>
-    <input bind:value={newWord} placeholder="A word" aria-label="A word to add" spellcheck="false" autocomplete="off" />
-    <button type="submit" disabled={!newWord.trim()}>Add</button>
+    <input bind:value={newWord} placeholder={t('editor.word')} aria-label={t('editor.word.label')} spellcheck="false" autocomplete="off" />
+    <button type="submit" disabled={!newWord.trim()}>{t('common.add')}</button>
   </form>
   {#if !st.words?.length}
-    <p class="muted">None yet.</p>
+    <p class="muted">{t('editor.none_yet')}</p>
   {:else}
     <ul class="words">
       {#each st.words ?? [] as w (w)}
-        <li>{w} <button class="icon" title="Remove {w}" aria-label="Remove {w}" onclick={() => removeWord(w)}><Trash2 size={13} /></button></li>
+        <li>{w} <button class="icon" title={t('editor.remove', { name: w })} aria-label={t('editor.remove', { name: w })} onclick={() => removeWord(w)}><Trash2 size={13} /></button></li>
       {/each}
     </ul>
   {/if}

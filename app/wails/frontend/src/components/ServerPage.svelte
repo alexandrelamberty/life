@@ -2,6 +2,7 @@
   // Settings → Server (decision 0073), for an admin device: the server's
   // backups (list, back up now, download), where and when it backs itself
   // up, and restoring a backup while the server runs.
+  import { esc, locale, t } from '../lib/i18n.svelte'
   import Download from '@lucide/svelte/icons/download'
   import RefreshCw from '@lucide/svelte/icons/refresh-cw'
   import Dialog from './Dialog.svelte'
@@ -73,7 +74,7 @@
     if (!data) return
     const time = daily ? at : ''
     if (!validTime(time)) {
-      formError = 'The time is HH:MM, for example 03:30.'
+      formError = t('server.bad_time')
       return
     }
     saving = true
@@ -84,7 +85,7 @@
         data.settings = s
         fill(data)
       }
-      app.notify('Backup settings saved')
+      app.notify(t('server.settings_saved'))
     } catch (err) {
       formError = message(err)
     } finally {
@@ -96,7 +97,7 @@
     backingUp = true
     try {
       const b = await ServerService.BackupNow()
-      app.notify(`Backed up as ${b?.name}`)
+      app.notify(t('server.backed_up', { name: b?.name ?? '' }))
       await load()
     } catch (e) {
       app.notify(message(e), true)
@@ -108,7 +109,7 @@
   async function download(b: BackupInfo) {
     downloading = b.name
     try {
-      if (await UI.SaveServerBackup(b.name)) app.notify(`Saved backup ${b.name}`)
+      if (await UI.SaveServerBackup(b.name)) app.notify(t('server.saved_backup', { name: b.name }))
     } catch (e) {
       app.notify(message(e), true)
     } finally {
@@ -153,7 +154,7 @@
       }
       running = false
       restoring = null
-      app.notify(`Restored ${name}; syncing`)
+      app.notify(t('server.restored', { name }))
       await SyncService.SyncNow(false)
       app.changed()
     } catch (err) {
@@ -163,45 +164,43 @@
     }
   }
 
-  const when = (ts: string) => new Date(ts).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
+  const when = (ts: string) => new Date(ts).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' })
 </script>
 
 <section>
   <div class="head">
-    <h2>Server</h2>
-    <IconButton icon={RefreshCw} size={16} label="Reload" onclick={load} disabled={loading} busy={loading} />
+    <h2>{t('server.title')}</h2>
+    <IconButton icon={RefreshCw} size={16} label={t('devices.reload')} onclick={load} disabled={loading} busy={loading} />
   </div>
   {#if error}
     <p class="error">{error}</p>
   {:else if !self}
-    <p class="muted">{loading ? 'Loading…' : 'This device is not paired with a server: pair it in Sync.'}</p>
+    <p class="muted">{loading ? t('common.loading') : t('devices.not_paired')}</p>
   {:else if !self.admin}
     <p>
-      <b>{self.name}</b> is not an admin of the server, so it cannot see or restore its backups. Make it one on the
-      server with <code>lifed devices admin {self.id}</code>, or from an admin device.
+      {@html t('server.not_admin', { name: `<b>${esc(self.name)}</b>`, cmd: `<code>lifed devices admin ${esc(self.id)}</code>` })}
     </p>
   {:else if data}
     {#if data.restore}
       <p class:error={data.restore.state === 'failed'} class="banner">{restoreText(data.restore)}</p>
     {/if}
 
-    <h3>Backups</h3>
+    <h3>{t('server.backups')}</h3>
     <p class="muted">
-      The server backs up its database, its configuration and the attachment files, each file copied once. In
-      <code>{data.settings.dir}</code> on the server.
+      {@html t('server.backups.help', { dir: `<code>${esc(data.settings.dir)}</code>` })}
     </p>
-    {#if data.settings.last_error}<p class="error">The last daily backup failed: {data.settings.last_error}</p>{/if}
-    <div><button class="primary" onclick={backupNow} disabled={backingUp}>{backingUp ? 'Backing up…' : 'Back up now'}</button></div>
+    {#if data.settings.last_error}<p class="error">{t('server.last_failed', { error: data.settings.last_error })}</p>{/if}
+    <div><button class="primary" onclick={backupNow} disabled={backingUp}>{backingUp ? t('server.backing_up') : t('server.back_up_now')}</button></div>
     {#if (data.backups ?? []).length === 0}
-      <p class="muted">No backups yet.</p>
+      <p class="muted">{t('server.no_backups')}</p>
     {:else}
       <table>
-        <thead><tr><th>Made</th><th>Database</th><th>Attachments</th><th>Version</th><th></th></tr></thead>
+        <thead><tr><th>{t('server.col.made')}</th><th>{t('server.col.db')}</th><th>{t('server.col.attachments')}</th><th>{t('server.col.version')}</th><th></th></tr></thead>
         <tbody>
           {#each data.backups ?? [] as b (b.name)}
             <tr>
               <td>
-                {when(b.created)}{#if b.scheduled}<span class="muted">{' · daily'}</span>{/if}
+                {when(b.created)}{#if b.scheduled}<span class="muted">{t('server.daily')}</span>{/if}
                 <div class="muted name">{b.name}</div>
               </td>
               <td>{humanSize(b.db_bytes)}</td>
@@ -213,13 +212,13 @@
                     <IconButton
                       icon={Download}
                       size={16}
-                      label="Download"
+                      label={t('server.download')}
                       onclick={() => download(b)}
                       disabled={!!downloading}
                       busy={downloading === b.name}
                     />
                   {/if}
-                  <button class="danger" onclick={() => openRestore(b)}>Restore…</button>
+                  <button class="danger" onclick={() => openRestore(b)}>{t('server.restore_ellipsis')}</button>
                 </div>
               </td>
             </tr>
@@ -228,40 +227,38 @@
       </table>
     {/if}
 
-    <h3>Schedule</h3>
+    <h3>{t('server.schedule')}</h3>
     <form onsubmit={save}>
-      <label class="check"><input type="checkbox" bind:checked={daily} /> Back up every day at</label>
+      <label class="check"><input type="checkbox" bind:checked={daily} /> {t('server.every_day')}</label>
       <div class="row">
-        <label>Time (server) <input type="time" bind:value={at} disabled={!daily} required={daily} /></label>
-        <label>Keep (days) <input type="number" min="1" max="3650" bind:value={keep} required /></label>
+        <label>{t('server.time')} <input type="time" bind:value={at} disabled={!daily} required={daily} /></label>
+        <label>{t('server.keep')} <input type="number" min="1" max="3650" bind:value={keep} required /></label>
       </div>
       <label class="wide"
-        >Folder on the server <input bind:value={dir} placeholder={data.settings.default_dir} required spellcheck="false" /></label
+        >{t('server.folder')} <input bind:value={dir} placeholder={data.settings.default_dir} required spellcheck="false" /></label
       >
-      <p class="muted">An absolute path on the server, outside its data folder: another disk or a mounted NAS share.</p>
+      <p class="muted">{t('server.folder.help')}</p>
       {#if formError}<p class="error">{formError}</p>{/if}
-      <div><button type="submit" disabled={!changed || saving}>{saving ? 'Saving…' : 'Save'}</button></div>
+      <div><button type="submit" disabled={!changed || saving}>{saving ? t('server.saving') : t('common.save')}</button></div>
     </form>
   {:else}
-    <p class="muted">Loading…</p>
+    <p class="muted">{t('common.loading')}</p>
   {/if}
 </section>
 
 {#if restoring}
   <Dialog labelledby="restore-title" onclose={closeRestore}>
     <form onsubmit={restore}>
-      <h2 id="restore-title">Restore the backup of {when(restoring.created)}?</h2>
+      <h2 id="restore-title">{t('server.restore.title', { when: when(restoring.created) })}</h2>
       <p>
-        Everything on the server goes back to this backup. Each device then reloads the server's data on its next sync
-        and sends back the changes it made since, so nothing is lost. The devices stay paired. The server keeps its
-        current database next to it.
+        {t('server.restore.help')}
       </p>
-      <label class="wide"><span>Type <b>{restoring.name}</b> to restore it</span> <input bind:value={typed} disabled={running} autocomplete="off" spellcheck="false" /></label>
-      {#if running}<p class="muted">Restoring… the server checks the backup, then pauses a moment to swap it in.</p>{/if}
+      <label class="wide"><span>{@html t('server.restore.type', { name: `<b>${esc(restoring.name)}</b>` })}</span> <input bind:value={typed} disabled={running} autocomplete="off" spellcheck="false" /></label>
+      {#if running}<p class="muted">{t('server.restoring_help')}</p>{/if}
       {#if restoreError}<p class="error">{restoreError}</p>{/if}
       <div class="buttons">
-        <button type="button" onclick={closeRestore} disabled={running}>Cancel</button>
-        <button type="submit" class="danger" disabled={typed !== restoring.name || running}>{running ? 'Restoring…' : 'Restore'}</button>
+        <button type="button" onclick={closeRestore} disabled={running}>{t('common.cancel')}</button>
+        <button type="submit" class="danger" disabled={typed !== restoring.name || running}>{running ? t('server.restoring') : t('server.restore')}</button>
       </div>
     </form>
   </Dialog>

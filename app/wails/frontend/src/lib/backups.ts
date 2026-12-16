@@ -1,5 +1,6 @@
 // Settings → Server (decision 0073): words for the server's backups and
 // its last restore.
+import { t } from './i18n.svelte'
 import type { BackupInfo, RestoreStatus } from '../../bindings/life/core/syncapi/models'
 import { humanSize } from './attach'
 
@@ -12,8 +13,8 @@ export function validTime(at: string): boolean {
 
 /** filesText: "3 files (2.1 MB)", with the files the server lacked. */
 export function filesText(b: BackupInfo): string {
-  let s = `${b.blobs} ${b.blobs === 1 ? 'file' : 'files'} (${humanSize(b.blob_bytes)})`
-  if (b.missing_blobs) s += `, ${b.missing_blobs} missing`
+  let s = t('backups.files', { n: b.blobs, size: humanSize(b.blob_bytes) })
+  if (b.missing_blobs) s += t('backups.missing', { n: b.missing_blobs })
   return s
 }
 
@@ -21,12 +22,12 @@ export function filesText(b: BackupInfo): string {
 export function restoreText(r: RestoreStatus): string {
   switch (r.state) {
     case 'running':
-      return `Restoring ${r.name}…`
+      return t('backups.restoring', { name: r.name })
     case 'failed':
-      return `Restoring ${r.name} failed: ${r.error}. Nothing was changed.`
+      return t('backups.failed', { name: r.name, error: r.error ?? '' })
   }
-  let s = `Restored ${r.name}`
-  if (r.files) s += `; ${r.files} attachment ${r.files === 1 ? 'file' : 'files'} copied back`
+  let s = t('backups.restored', { name: r.name })
+  if (r.files) s += t('backups.copied_back', { n: r.files })
   if (r.error) s += `; ${r.error}`
   return s + '.'
 }
