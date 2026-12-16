@@ -5,7 +5,7 @@ version covers the whole suite: `lifed`, `life`, the desktop app and the
 Android app. The section of a version is the text of its GitHub release
 (decision 0069); its pre-releases (`-rc.1`, …) use the same section.
 
-## v0.7.0 — Capture and attachments (unreleased)
+## v0.7.0 — Capture and attachments (2026-12-16)
 
 ### Import
 
