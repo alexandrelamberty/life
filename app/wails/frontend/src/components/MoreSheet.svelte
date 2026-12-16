@@ -2,6 +2,7 @@
   // The phone's More tab: the screens without a tab of their own, the item
   // types with a "new" button each, conflicts, settings, and the sync state
   // with "sync now" (the desktop has these in its menu).
+  import { locale, t, typeName, typesName } from '../lib/i18n.svelte'
   import BookOpen from '@lucide/svelte/icons/book-open'
   import Cloud from '@lucide/svelte/icons/cloud'
   import CloudOff from '@lucide/svelte/icons/cloud-off'
@@ -25,17 +26,17 @@
   import { app, openDraft } from '../lib/state.svelte'
   import { syncLabel } from '../lib/sync'
 
-  const types: { type: ItemType | 'board'; label: string; icon: typeof Cloud }[] = [
-    { type: 'memo', label: 'Memos', icon: StickyNote },
-    { type: 'note', label: 'Notes', icon: FileText },
-    { type: 'project', label: 'Projects', icon: FolderKanban },
-    { type: 'idea', label: 'Ideas', icon: Lightbulb },
-    { type: 'article', label: 'Articles', icon: Newspaper },
-    { type: 'board', label: 'Whiteboards', icon: Presentation },
+  const types: { type: ItemType | 'board'; icon: typeof Cloud }[] = [
+    { type: 'memo', icon: StickyNote },
+    { type: 'note', icon: FileText },
+    { type: 'project', icon: FolderKanban },
+    { type: 'idea', icon: Lightbulb },
+    { type: 'article', icon: Newspaper },
+    { type: 'board', icon: Presentation },
   ]
 
   let s = $derived(app.status)
-  let last = $derived(s?.last_sync ? new Date(s.last_sync).toLocaleString() : '')
+  let last = $derived(s?.last_sync ? new Date(s.last_sync).toLocaleString(locale()) : '')
   let conflicts = $derived(s?.open_conflicts ?? 0)
 
   function close() {
@@ -51,45 +52,45 @@
   }
 </script>
 
-<Sheet title="More" onclose={close}>
+<Sheet title={t('nav.more')} onclose={close}>
   <div class="grid">
-    <a href={href('journal')}><BookOpen size={20} />Journal</a>
-    <a href={href('contacts')}><Contact size={20} />Contacts</a>
-    <a href={href('files')}><FolderOpen size={20} />Files</a>
+    <a href={href('journal')}><BookOpen size={20} />{t('nav.journal')}</a>
+    <a href={href('contacts')}><Contact size={20} />{t('nav.contacts')}</a>
+    <a href={href('files')}><FolderOpen size={20} />{t('nav.files')}</a>
     <a href={href('conflicts')}>
-      <GitCompareArrows size={20} />Conflicts
+      <GitCompareArrows size={20} />{t('nav.conflicts')}
       {#if conflicts}<span class="badge">{conflicts}</span>{/if}
     </a>
-    <a href={href('settings')}><Settings size={20} />Settings</a>
+    <a href={href('settings')}><Settings size={20} />{t('nav.settings')}</a>
   </div>
 
-  <h3>Items</h3>
+  <h3>{t('nav.items')}</h3>
   <ul class="types">
-    {#each types as t (t.type)}
+    {#each types as ty (ty.type)}
       <li>
-        <a href={href('items', t.type)}><t.icon size={18} />{t.label}</a>
-        <button aria-label="New {t.type === 'board' ? 'whiteboard' : t.type}" onclick={() => (close(), t.type === 'board' ? newBoard() : openDraft(ItemService.New(t.type, '')))}><Plus size={18} /></button>
+        <a href={href('items', ty.type)}><ty.icon size={18} />{typesName(ty.type)}</a>
+        <button aria-label={t('nav.new', { type: typeName(ty.type) })} onclick={() => (close(), ty.type === 'board' ? newBoard() : openDraft(ItemService.New(ty.type, '')))}><Plus size={18} /></button>
       </li>
     {/each}
   </ul>
 
   {#if s}
-    <h3>Sync</h3>
+    <h3>{t('settings.page.sync')}</h3>
     {#if s.state === 'not-paired'}
-      <a class="sync" href={href('settings', 'sync')}><CloudOff size={18} />Not paired: set up sync</a>
+      <a class="sync" href={href('settings', 'sync')}><CloudOff size={18} />{t('nav.not_paired')}</a>
     {:else if s.state === 'local'}
-      <a class="sync" href={href('settings', 'backup')}><HardDrive size={18} />This device only</a>
+      <a class="sync" href={href('settings', 'backup')}><HardDrive size={18} />{t('nav.device_only')}</a>
     {:else}
       <div class="sync" class:error={s.state === 'error'}>
         <span class="icon" class:spin={s.state === 'syncing'}>
           {#if s.state === 'syncing'}<RefreshCw size={18} />{:else}<Cloud size={18} />{/if}
         </span>
         <span class="text">
-          {syncLabel(s.state)}{#if s.pending}<span class="muted"> · {s.pending} waiting</span>{/if}
-          {#if last}<br /><span class="muted small">last {last}</span>{/if}
+          {syncLabel(s.state)}{#if s.pending}<span class="muted"> · {t('sync.waiting', { n: s.pending })}</span>{/if}
+          {#if last}<br /><span class="muted small">{t('sync.last', { when: last })}</span>{/if}
           {#if s.last_error}<br /><span class="error small">{s.last_error}</span>{/if}
         </span>
-        <button onclick={syncNow} disabled={s.state === 'syncing'}>Sync now</button>
+        <button onclick={syncNow} disabled={s.state === 'syncing'}>{t('sync.now')}</button>
       </div>
       {#if s.rejected?.length}<a href={href('conflicts')}>{s.rejected.length} rejected</a>{/if}
     {/if}

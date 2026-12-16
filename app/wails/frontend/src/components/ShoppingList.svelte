@@ -4,6 +4,7 @@
   // Enter adds it; ticking it off completes the task, which then leaves the
   // list. Each entry is a task of its own, so two devices adding and
   // ticking at the same time never conflict.
+  import { t } from '../lib/i18n.svelte'
   import Plus from '@lucide/svelte/icons/plus'
   import ShoppingCart from '@lucide/svelte/icons/shopping-cart'
   import IconButton from './IconButton.svelte'
@@ -78,7 +79,7 @@
     e.preventDefault()
     const name = newName.trim()
     if (!name) return
-    const next = await attempt(TaskService.NewShoppingList(name), `Shopping list ${name} created`)
+    const next = await attempt(TaskService.NewShoppingList(name), t('shopping.created', { name }))
     if (!next) return
     lists = next
     choose(next[next.length - 1].slug)
@@ -98,25 +99,25 @@
 
 <section class="shopping">
   <div class="toolbar">
-    <h2>Shopping</h2>
+    <h2>{t('shopping.title')}</h2>
     <span class="spacer"></span>
-    <IconButton flat icon={Plus} label="New shopping list" onclick={() => (naming = !naming)} pressed={naming} />
+    <IconButton flat icon={Plus} label={t('shopping.new')} onclick={() => (naming = !naming)} pressed={naming} />
   </div>
   {#if error}<p class="error">{error}</p>{/if}
   {#if naming || (loaded && lists.length === 0)}
     <form class="row new" onsubmit={create}>
-      <input use:focus bind:value={newName} placeholder={lists.length ? 'Name of the new list' : 'Make a shopping list: its name'} aria-label="Name of the new shopping list" />
-      <button class="primary" type="submit" disabled={!newName.trim()}>Create</button>
+      <input use:focus bind:value={newName} placeholder={lists.length ? t('shopping.new.name') : t('shopping.new.first')} aria-label={t('shopping.new.label')} />
+      <button class="primary" type="submit" disabled={!newName.trim()}>{t('common.create')}</button>
     </form>
     {#if lists.length === 0}
       <p class="muted small">
-        Or choose task lists to use as shopping lists in <a href={href('settings', 'tasks')}>Settings → Tasks</a>.
+        {t('shopping.choose')} <a href={href('settings', 'tasks')}>{t('shopping.settings')}</a>.
       </p>
     {/if}
   {/if}
   {#if lists.length}
     {#if lists.length > 1}
-      <div class="tabs" role="tablist" aria-label="Shopping lists">
+      <div class="tabs" role="tablist" aria-label={t('shopping.lists')}>
         {#each lists as l (l.id)}
           <button role="tab" aria-selected={l.slug === tab} class:active={l.slug === tab} onclick={() => choose(l.slug)}>
             <span class="dot" style={dot(l)}></span>{l.name}
@@ -127,19 +128,19 @@
     <form class="add" onsubmit={add}>
       <input
         bind:value={entry}
-        placeholder="Add to {lists.find((l) => l.slug === tab)?.name ?? 'the list'} — Enter"
-        aria-label="Add to the shopping list"
+        placeholder={t('shopping.add', { list: lists.find((l) => l.slug === tab)?.name ?? t('shopping.the_list') })}
+        aria-label={t('shopping.add.label')}
         enterkeyhint="done"
       />
     </form>
     <ul class="list">
-      {#each items as t (t.id)}
+      {#each items as task (task.id)}
         <li class="item">
-          <input type="checkbox" aria-label="Bought: {t.summary}" onchange={() => tick(t)} />
-          <span>{t.summary}</span>
+          <input type="checkbox" aria-label={t('shopping.bought', { item: task.summary })} onchange={() => tick(task)} />
+          <span>{task.summary}</span>
         </li>
       {:else}
-        <li class="muted pad"><ShoppingCart size={14} /> Nothing to buy.</li>
+        <li class="muted pad"><ShoppingCart size={14} /> {t('shopping.empty')}</li>
       {/each}
     </ul>
   {/if}

@@ -2,6 +2,7 @@
   // The collections of a screen as chips (decision 0079): a click shows only
   // that collection's events or contacts ("All" shows every one), and
   // events, tasks or contacts dropped on a chip move there.
+  import { t } from '../lib/i18n.svelte'
   import type { Collection } from '../lib/api'
   import { moveType, readMove, type MoveKind } from '../lib/move'
 
@@ -42,14 +43,14 @@
 
 {#if collections.length > 1}
   <div class="chips" role="toolbar" aria-label={label}>
-    <button class="chip-btn" class:active={active === ''} onclick={() => onpick('')} aria-pressed={active === ''}>All</button>
+    <button class="chip-btn" class:active={active === ''} onclick={() => onpick('')} aria-pressed={active === ''}>{t('collections.chip.all')}</button>
     {#each collections as c (c.slug)}
       <button
         class="chip-btn"
         class:active={active === c.slug}
         class:over={over === c.slug}
         aria-pressed={active === c.slug}
-        title="Show only {c.name || c.slug}; drop here to move to it"
+        title={t('collections.chip.title', { name: c.name || c.slug })}
         onclick={() => onpick(active === c.slug ? '' : c.slug)}
         ondragover={(e) => dragOver(e, c)}
         ondragleave={() => over === c.slug && (over = '')}

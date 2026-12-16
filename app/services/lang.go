@@ -47,3 +47,7 @@ func (a *App) Lang() string {
 func (a *App) t(key string, args ...any) string {
 	return locales.T(a.Lang(), key, args...)
 }
+
+// T translates key into the apps' language for the program around the
+// services: the tray menu, window titles, the notifications' buttons.
+func (a *App) T(key string, args ...any) string { return a.t(key, args...) }

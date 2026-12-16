@@ -1,6 +1,7 @@
 // Collections and their defaults (decision 0033): helpers for the
 // Collections page and the "which calendar?" chooser.
 
+import { t, tx } from './i18n.svelte'
 import type { Collection, Holding } from './api'
 
 /** What a default collection is for, as the services name it. */
@@ -10,17 +11,13 @@ export type Purpose = (typeof purposes)[number]
 /** What a calendar can hold. */
 export const calendarPurposes = ['event', 'task', 'journal'] as const
 
-const plural: Record<string, string> = {
-  notebook: 'items',
-  event: 'events',
-  task: 'tasks',
-  journal: 'journal entries',
-  contact: 'contacts',
-}
+// i18n: purpose.*
+// i18n: holding.*
+// i18n: collections.kind.*
 
 /** purposeLabel names what a purpose is about: "tasks", "journal entries"… */
 export function purposeLabel(p: string): string {
-  return plural[p] ?? p
+  return tx(`purpose.${p}`, undefined, p)
 }
 
 /** kindOf is the kind of collection that serves a purpose. */
@@ -30,11 +27,9 @@ export function kindOf(p: string): string {
   return 'calendar'
 }
 
-const kindNames: Record<string, string> = { notebook: 'notebook', calendar: 'calendar', addressbook: 'address book' }
-
 /** kindLabel names a collection kind for people. */
 export function kindLabel(kind: string): string {
-  return kindNames[kind] ?? kind
+  return tx(`collections.kind.${kind}`, undefined, kind)
 }
 
 /** ChooseCollection is the cause of a "choose a collection" error. */
@@ -61,8 +56,7 @@ export function chooseOf(e: unknown): ChooseCollection | null {
  */
 export function holdingText(h: Holding[]): string {
   const parts = h.map((x) => {
-    const n = x.count === 1 ? purposeLabel(x.purpose).replace(/s$/, '').replace(/ie$/, 'y') : purposeLabel(x.purpose)
-    return `${x.count} ${n}${x.takes ? '' : ' (no new ones)'}`
+    return tx(`holding.${x.purpose}`, { n: x.count }, `${x.count} ${x.purpose}`) + (x.takes ? '' : t('collections.no_new'))
   })
   return parts.join(', ')
 }

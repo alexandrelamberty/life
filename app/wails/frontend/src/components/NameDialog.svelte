@@ -1,6 +1,7 @@
 <script lang="ts">
   // Asks for a name: a new folder, or a file's new name (Files, decision
   // 0076). Enter saves, Escape cancels; the name is checked as it is typed.
+  import { t } from '../lib/i18n.svelte'
   import { onMount } from 'svelte'
   import Dialog from './Dialog.svelte'
   import { validFileName } from '../lib/files'
@@ -34,10 +35,10 @@
 
 <Dialog labelledby="name-title" onclose={() => onanswer(null)} onkey={keys}>
   <h2 id="name-title">{title}</h2>
-  <input bind:this={input} bind:value={name} aria-label="Name" spellcheck="false" />
-  {#if name.trim() && !validFileName(name)}<p class="error small">A name without / or \.</p>{/if}
+  <input bind:this={input} bind:value={name} aria-label={t('common.name')} spellcheck="false" />
+  {#if name.trim() && !validFileName(name)}<p class="error small">{t('files.name.invalid')}</p>{/if}
   <div class="row actions">
-    <button onclick={() => onanswer(null)}>Cancel</button>
+    <button onclick={() => onanswer(null)}>{t('common.cancel')}</button>
     <button class="primary" disabled={!ok} onclick={() => onanswer(name.trim())}>{action}</button>
   </div>
 </Dialog>

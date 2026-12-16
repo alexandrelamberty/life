@@ -1,6 +1,6 @@
 <script lang="ts">
   // Settings, one kind per page, chosen in the left column (#/settings/<section>).
-  import { t } from '../lib/i18n.svelte'
+  import { locale, t, tx } from '../lib/i18n.svelte'
   import Cloud from '@lucide/svelte/icons/cloud'
   import DatabaseBackup from '@lucide/svelte/icons/database-backup'
   import Network from '@lucide/svelte/icons/network'
@@ -43,21 +43,21 @@
   // can run (desktop).
   let sections = $derived(
     [
-      { id: 'sync', label: 'Sync', icon: Cloud },
-      { id: 'devices', label: 'Devices', icon: MonitorSmartphone, show: !!app.settings?.server },
-      { id: 'server', label: 'Server', icon: Server, show: !!app.settings?.server },
-      { id: 'backup', label: 'Backup', icon: DatabaseBackup },
-      { id: 'shares', label: 'Network shares', icon: Network },
-      { id: 'appearance', label: 'Appearance', icon: Palette },
-      { id: 'notifications', label: 'Notifications', icon: Bell },
-      { id: 'editor', label: 'Editor', icon: SquarePen, show: !app.mobile },
-      { id: 'collections', label: 'Collections', icon: Library },
-      { id: 'tasks', label: 'Tasks', icon: SquareCheck },
-      { id: 'import', label: 'Import', icon: FileInput, show: !!app.settings?.platform?.import_folder },
-      { id: 'website', label: 'Website', icon: Globe, show: !!app.settings?.platform?.website },
-      { id: 'config', label: 'Configuration', icon: FileCog },
-      { id: 'logs', label: 'Logs', icon: ScrollText },
-      { id: 'about', label: 'About', icon: Info },
+      { id: 'sync', label: t('settings.page.sync'), icon: Cloud },
+      { id: 'devices', label: t('settings.page.devices'), icon: MonitorSmartphone, show: !!app.settings?.server },
+      { id: 'server', label: t('settings.page.server'), icon: Server, show: !!app.settings?.server },
+      { id: 'backup', label: t('settings.page.backup'), icon: DatabaseBackup },
+      { id: 'shares', label: t('settings.page.shares'), icon: Network },
+      { id: 'appearance', label: t('settings.page.appearance'), icon: Palette },
+      { id: 'notifications', label: t('settings.page.notifications'), icon: Bell },
+      { id: 'editor', label: t('settings.page.editor'), icon: SquarePen, show: !app.mobile },
+      { id: 'collections', label: t('settings.page.collections'), icon: Library },
+      { id: 'tasks', label: t('settings.page.tasks'), icon: SquareCheck },
+      { id: 'import', label: t('settings.page.import'), icon: FileInput, show: !!app.settings?.platform?.import_folder },
+      { id: 'website', label: t('settings.page.website'), icon: Globe, show: !!app.settings?.platform?.website },
+      { id: 'config', label: t('settings.page.config'), icon: FileCog },
+      { id: 'logs', label: t('settings.page.logs'), icon: ScrollText },
+      { id: 'about', label: t('settings.page.about'), icon: Info },
     ].filter((x) => x.show !== false),
   )
   let current = $derived(sections.some((x) => x.id === section) ? section : 'sync')
@@ -89,7 +89,7 @@
     try {
       const res = await SettingsService.Pair(server.trim(), code.trim(), name.trim())
       code = ''
-      app.notify(res?.error ? `Paired; the first sync failed: ${res.error}` : 'Paired and synced', !!res?.error)
+      app.notify(res?.error ? t('settings.paired_failed', { error: res.error }) : t('settings.paired'), !!res?.error)
       await reload()
       app.changed()
     } catch (err) {
@@ -108,15 +108,15 @@
 
   async function unpair() {
     const ok = await confirmDialog({
-      title: 'Unpair this device?',
-      message: 'Local data stays; changes not yet synced wait until you pair again.',
-      confirm: 'Unpair',
+      title: t('settings.unpair.title'),
+      message: t('settings.unpair.message'),
+      confirm: t('settings.unpair'),
       danger: true,
     })
     if (!ok) return
     const n = await attempt(SettingsService.Unpair())
     if (n !== undefined) {
-      app.notify(n ? `Unpaired; ${n} change(s) still waiting` : 'Unpaired')
+      app.notify(n ? t('settings.unpaired_waiting', { n }) : t('settings.unpaired'))
       await reload()
     }
   }
@@ -170,7 +170,7 @@
   async function fullSync() {
     try {
       const r = await SyncService.SyncNow(true)
-      app.notify(r?.error ? `Sync failed: ${r.error}` : 'Full sync done', !!r?.error)
+      app.notify(r?.error ? t('settings.sync_failed', { error: r.error }) : t('settings.full_sync_done'), !!r?.error)
     } catch (e) {
       app.notify(message(e), true)
     }
@@ -178,8 +178,8 @@
 </script>
 
 <div class="settings">
-  <nav aria-label="Settings">
-    <h1>Settings</h1>
+  <nav aria-label={t('settings.title')}>
+    <h1>{t('settings.title')}</h1>
     {#each sections as x (x.id)}
       <a href={href('settings', x.id)} class:active={current === x.id}>
         <x.icon size={16} />
@@ -193,52 +193,51 @@
   {:else}
     <div class="screen">
       {#if !s}
-        <p class="muted">Loading…</p>
+        <p class="muted">{t('common.loading')}</p>
       {:else if current === 'sync'}
-        <h2>Sync</h2>
+        <h2>{t('settings.page.sync')}</h2>
         {#if s.server}
           <dl>
-            <dt>Server</dt><dd>{s.server}</dd>
-            <dt>This device</dt><dd>{s.device_name} <span class="muted">({s.device_id})</span></dd>
+            <dt>{t('settings.sync.server')}</dt><dd>{s.server}</dd>
+            <dt>{t('settings.sync.device')}</dt><dd>{s.device_name} <span class="muted">({s.device_id})</span></dd>
             {#if st}
-              <dt>State</dt><dd class:error={st.state === 'error'}>{syncLabel(st.state)}</dd>
-              {#if st.last_sync}<dt>Last sync</dt><dd>{new Date(st.last_sync).toLocaleString()}</dd>{/if}
-              {#if st.last_error}<dt>Last error</dt><dd class="error">{st.last_error}</dd>{/if}
-              <dt>Waiting to send</dt><dd>{st.pending ?? 0}</dd>
+              <dt>{t('settings.sync.state')}</dt><dd class:error={st.state === 'error'}>{syncLabel(st.state)}</dd>
+              {#if st.last_sync}<dt>{t('settings.sync.last')}</dt><dd>{new Date(st.last_sync).toLocaleString(locale())}</dd>{/if}
+              {#if st.last_error}<dt>{t('settings.sync.last_error')}</dt><dd class="error">{st.last_error}</dd>{/if}
+              <dt>{t('settings.sync.pending')}</dt><dd>{st.pending ?? 0}</dd>
             {/if}
           </dl>
           <div class="row">
-            <button onclick={fullSync} title="Replace the incremental pull with a full snapshot (life sync --full)">Full sync</button>
-            <button class="danger" onclick={unpair}>Unpair</button>
+            <button onclick={fullSync} title={t('settings.sync.full.title')}>{t('settings.sync.full')}</button>
+            <button class="danger" onclick={unpair}>{t('settings.unpair')}</button>
           </div>
         {:else if s.local_only}
           <p>
-            This device is used without a server: its data stays here. Back it up in
-            <a href={href('settings', 'backup')}>Backup</a>.
+            {t('settings.local.text')}
+            <a href={href('settings', 'backup')}>{t('settings.page.backup')}</a>.
           </p>
-          <div><button onclick={() => localOnly(false)}>Pair with a server…</button></div>
+          <div><button onclick={() => localOnly(false)}>{t('settings.local.pair')}</button></div>
         {:else}
           <p class="muted">
-            Scan the pairing code that a paired admin device shows (Settings → Devices), or run <code>lifed pair</code> on
-            the server and enter its code here. A pairing link pasted as the server URL carries the code too.
+            {@html t('settings.pair.help', { cmd: '<code>lifed pair</code>' })}
           </p>
-          <div><button class="primary" onclick={() => (scanning = true)} disabled={busy}><ScanQrCode size={16} /> Scan the code</button></div>
+          <div><button class="primary" onclick={() => (scanning = true)} disabled={busy}><ScanQrCode size={16} /> {t('settings.pair.scan')}</button></div>
           <form class="form" onsubmit={pair}>
-            <label>Server URL <input bind:value={server} placeholder="https://life.example.org" required /></label>
+            <label>{t('settings.pair.url')} <input bind:value={server} placeholder="https://life.example.org" required /></label>
             <div class="row">
-              <label hidden={isLink}>Pairing code <input bind:value={code} required={!isLink} autocomplete="off" /></label>
-              <label>Device name <input bind:value={name} placeholder="this computer's name" /></label>
+              <label hidden={isLink}>{t('settings.pair.code')} <input bind:value={code} required={!isLink} autocomplete="off" /></label>
+              <label>{t('settings.pair.device')} <input bind:value={name} placeholder={t('settings.pair.device.placeholder')} /></label>
             </div>
             {#if error}<p class="error">{error}</p>{/if}
-            <div><button class="primary" type="submit" disabled={busy}>{busy ? 'Pairing…' : 'Pair'}</button></div>
+            <div><button class="primary" type="submit" disabled={busy}>{busy ? t('settings.pair.pairing') : t('settings.pair.pair')}</button></div>
           </form>
           {#if scanning}<QrScanner onfound={scanned} onclose={() => (scanning = false)} />{/if}
-          <h3>No server</h3>
+          <h3>{t('settings.no_server')}</h3>
           <p class="muted">
-            Use this device alone: its data stays here, nothing syncs and the app stops asking to pair. Back it up in
-            <a href={href('settings', 'backup')}>Backup</a>. You can pair later.
+            {t('settings.no_server.text')}
+            <a href={href('settings', 'backup')}>{t('settings.page.backup')}</a>. {t('settings.no_server.later')}
           </p>
-          <div><button onclick={() => localOnly(true)}>Use this device only</button></div>
+          <div><button onclick={() => localOnly(true)}>{t('settings.no_server.use')}</button></div>
         {/if}
       {:else if current === 'devices'}
         <DevicesPage />
@@ -249,10 +248,10 @@
       {:else if current === 'shares'}
         <SharesPage />
       {:else if current === 'appearance'}
-        <h2>Appearance</h2>
+        <h2>{t('settings.page.appearance')}</h2>
         <div class="row">
-          {#each ['system', 'light', 'dark'] as t (t)}
-            <label class="radio"><input type="radio" name="theme" checked={s.prefs.theme === t} onchange={() => theme(t)} /> {t}</label>
+          {#each ['system', 'light', 'dark'] as th (th)}
+            <label class="radio"><input type="radio" name="theme" checked={s.prefs.theme === th} onchange={() => theme(th)} /> {tx(`theme.${th}`)}</label>
           {/each}
         </div>
         <label class="radio">
@@ -268,29 +267,29 @@
         </label>
         <label class="radio" hidden={app.mobile}>
           <input type="checkbox" checked={app.sidebarFolded} onchange={(e) => app.foldSidebar(e.currentTarget.checked)} />
-          Fold the menu to its icons
+          {t('settings.appearance.fold')}
         </label>
         <label class="radio" hidden={app.mobile}>
           <input type="checkbox" checked={s.prefs.keep_quick_list ?? false} onchange={(e) => keepQuickList(e.currentTarget.checked)} />
-          Keep the quick list open after opening an item
+          {t('settings.appearance.keep_list')}
         </label>
         <label class="radio" hidden={app.mobile}>
           <input type="checkbox" checked={s.prefs.keep_viewers ?? false} onchange={(e) => keepViewers(e.currentTarget.checked)} />
-          Keep quick viewers open: each item opens in a viewer of its own (the pin in a viewer)
+          {t('settings.appearance.keep_viewers')}
         </label>
         <label class="radio" hidden={app.mobile}>
-          Ctrl+K opens items
+          {t('settings.appearance.palette_open')}
           <select value={s.prefs.palette_open || 'here'} onchange={(e) => paletteOpen(e.currentTarget.value)}>
-            <option value="here">in this window</option>
-            <option value="viewer">in the quick viewer</option>
+            <option value="here">{t('settings.appearance.palette_here')}</option>
+            <option value="viewer">{t('settings.appearance.palette_viewer')}</option>
           </select>
-          <span class="muted">(Shift+Enter the other way)</span>
+          <span class="muted">{t('settings.appearance.palette_shift')}</span>
         </label>
         {#if s.platform.apps}
           <label class="radio">
             <input type="checkbox" checked={!!s.config?.palette_apps} onchange={(e) => paletteApps(e.currentTarget.checked)} />
-            Open your applications from the palette
-            <span class="muted">(Ctrl+K, two letters of the name)</span>
+            {t('settings.appearance.apps')}
+            <span class="muted">{t('settings.appearance.apps.hint')}</span>
           </label>
         {/if}
       {:else if current === 'notifications'}
@@ -298,21 +297,21 @@
       {:else if current === 'editor'}
         <EditorPage {s} />
       {:else if current === 'tasks'}
-        <h2>Tasks</h2>
+        <h2>{t('settings.page.tasks')}</h2>
         <TasksSettings />
       {:else if current === 'logs'}
         <LogsPage />
       {:else if current === 'config'}
-        <h2>Configuration</h2>
+        <h2>{t('settings.page.config')}</h2>
         <ConfigForm {s} />
       {:else if current === 'import'}
-        <h2>Import</h2>
+        <h2>{t('settings.page.import')}</h2>
         <ImportPage />
       {:else if current === 'website'}
-        <h2>Website</h2>
+        <h2>{t('settings.page.website')}</h2>
         <WebsitePage />
       {:else if current === 'about'}
-        <h2>About</h2>
+        <h2>{t('settings.page.about')}</h2>
         <AboutPage />
       {/if}
     </div>

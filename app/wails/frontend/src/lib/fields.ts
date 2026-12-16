@@ -1,10 +1,15 @@
 // Choices the properties panel offers (core/model; the service validates).
+import { tx } from './i18n.svelte'
 
 const status: Record<string, string[]> = {
   project: ['planned', 'active', 'paused', 'done', 'cancelled'],
   idea: ['seed', 'growing', 'ready', 'done', 'dropped'],
   article: ['unread', 'reading', 'read'],
 }
+
+// i18n: status.*
+/** statusName is a status value as the lists and the properties panel show it. */
+export const statusName = (v: string) => tx(`status.${v}`, undefined, v)
 
 /** choices lists the values of a field of an item type, or null for free text. */
 export function choices(type: string, field: string): string[] | null {

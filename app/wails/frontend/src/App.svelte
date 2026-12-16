@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { setLang } from './lib/i18n.svelte'
+  import { setLang, t } from './lib/i18n.svelte'
   import { onMount } from 'svelte'
   import ChooseCollection from './components/ChooseCollection.svelte'
   import ConfirmDialog from './components/ConfirmDialog.svelte'
@@ -148,7 +148,7 @@
       }),
       on(events.syncFinished, refreshStatus),
       on(events.syncConflict, (n: number) => {
-        app.notify(`Sync found ${n} conflict(s): see Conflicts`, true)
+        app.notify(t('sync.conflicts_found', { n }), true)
         refreshStatus()
       }),
       on(events.navigate, (route: string) => {

@@ -20,7 +20,7 @@ describe('commands', () => {
   })
   it('offer the windows on the desktop only', () => {
     expect(offered(ctx()).some((c) => c.id === 'win.list.memo')).toBe(true)
-    expect(offered(ctx({ desktop: false })).some((c) => c.group === 'Window')).toBe(false)
+    expect(offered(ctx({ desktop: false })).some((c) => c.id.startsWith('win.'))).toBe(false)
   })
   it('offer Open Life in the palette window only, folding the menu in the main window only', () => {
     expect(offered(ctx({ quick: true })).some((c) => c.id === 'win.main')).toBe(true)

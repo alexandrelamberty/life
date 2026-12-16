@@ -1,15 +1,13 @@
+import { t } from './i18n.svelte'
 // The phone's bottom tabs (section 12, "Screens", mobile column).
 
 export type Tab = 'today' | 'items' | 'calendar' | 'tasks' | 'search' | 'more'
 
-export const tabs: { tab: Tab; label: string }[] = [
-  { tab: 'today', label: 'Today' },
-  { tab: 'items', label: 'Items' },
-  { tab: 'calendar', label: 'Calendar' },
-  { tab: 'tasks', label: 'Tasks' },
-  { tab: 'search', label: 'Search' },
-  { tab: 'more', label: 'More' },
-]
+// i18n: nav.*
+export const tabs: { tab: Tab; label: () => string }[] = (['today', 'items', 'calendar', 'tasks', 'search', 'more'] as const).map((tab) => ({
+  tab,
+  label: () => t(`nav.${tab}`),
+}))
 
 /**
  * tabFor is the tab a route belongs to. Search is a palette over the

@@ -1,6 +1,7 @@
 <script lang="ts">
   // The short message after an action ("Saved", an error), at the bottom
   // right of the window. app.notify sets it; it goes away by itself.
+  import { t } from '../lib/i18n.svelte'
   import X from '@lucide/svelte/icons/x'
   import { app } from '../lib/state.svelte'
 </script>
@@ -8,7 +9,7 @@
 {#if app.notice}
   <div class="notice" class:error={app.noticeError} role="status">
     <span>{app.notice}</span>
-    <button title="Close" onclick={() => (app.notice = '')}><X size={14} /></button>
+    <button title={t('common.close')} onclick={() => (app.notice = '')}><X size={14} /></button>
   </div>
 {/if}
 

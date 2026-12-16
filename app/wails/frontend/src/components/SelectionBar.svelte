@@ -2,6 +2,7 @@
   // What is selected on a screen, and Move to… (decision 0079). Shown while
   // something is selected; Escape on the screen clears it. Files (decision
   // 0086) moves into a folder: onchoose opens its chooser instead of a list.
+  import { t } from '../lib/i18n.svelte'
   import type { Collection } from '../lib/api'
 
   let {
@@ -32,15 +33,15 @@
   <div class="selection" role="status">
     <strong>{count} selected</strong>
     {#if onchoose}
-      <button onclick={onchoose}>Move to…</button>
+      <button onclick={onchoose}>{t('common.move_to')}</button>
     {:else if collections.length > 1}
-      <select onchange={pick} aria-label="Move the selection to">
-        <option value="">Move to…</option>
+      <select onchange={pick} aria-label={t('selection.move_to.label')}>
+        <option value="">{t('common.move_to')}</option>
         {#each collections as c (c.slug)}<option value={c.slug}>{c.name || c.slug}</option>{/each}
       </select>
     {/if}
     <span class="spacer"></span>
-    <button onclick={onclear} title="Clear the selection (Escape)">Clear</button>
+    <button onclick={onclear} title={t('selection.clear.title')}>{t('selection.clear')}</button>
   </div>
 {/if}
 

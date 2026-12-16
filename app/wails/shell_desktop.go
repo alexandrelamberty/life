@@ -63,7 +63,7 @@ func (s *shell) openURL(url string) error { return s.app.Browser.OpenURL(url) }
 
 func (s *shell) attachFiles(itemID string, insert bool) ([]services.Attachment, error) {
 	paths, err := s.app.Dialog.OpenFile().
-		SetTitle("Attach files").
+		SetTitle(s.svc.T("files.attach.title")).
 		CanChooseFiles(true).
 		AttachToWindow(s.main).
 		PromptForMultipleSelection()
@@ -159,16 +159,16 @@ func (s *shell) tray() {
 	t.SetIcon(trayIcon)
 	t.SetTooltip("Life")
 	m := application.NewMenu()
-	m.Add("Search…").OnClick(func(*application.Context) { s.showPalette() })
-	m.Add("New memo…").OnClick(func(*application.Context) { s.showCapture() })
-	m.Add("Memos").OnClick(func(*application.Context) { s.showList("memo") })
-	m.Add("Notes").OnClick(func(*application.Context) { s.showList("note") })
-	m.Add("Open Life").OnClick(func(*application.Context) { s.showMain() })
-	m.Add("Sync now").OnClick(func(*application.Context) {
+	m.Add(s.svc.T("tray.search")).OnClick(func(*application.Context) { s.showPalette() })
+	m.Add(s.svc.T("tray.new_memo")).OnClick(func(*application.Context) { s.showCapture() })
+	m.Add(s.svc.T("types.memo")).OnClick(func(*application.Context) { s.showList("memo") })
+	m.Add(s.svc.T("types.note")).OnClick(func(*application.Context) { s.showList("note") })
+	m.Add(s.svc.T("tray.open")).OnClick(func(*application.Context) { s.showMain() })
+	m.Add(s.svc.T("sync.now")).OnClick(func(*application.Context) {
 		go s.svc.Sync.SyncNow(false)
 	})
 	m.AddSeparator()
-	m.Add("Quit").OnClick(func(*application.Context) { s.app.Quit() })
+	m.Add(s.svc.T("tray.quit")).OnClick(func(*application.Context) { s.app.Quit() })
 	t.SetMenu(m)
 	t.OnClick(func() { s.showMain() })
 }

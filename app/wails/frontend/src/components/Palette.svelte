@@ -6,6 +6,7 @@
   // Empty, it lists the commands, the recently used first. On Linux, with
   // app.palette_apps on, the desktop's applications come after the commands
   // (decision 0096).
+  import { t, typeName } from '../lib/i18n.svelte'
   import { onMount } from 'svelte'
   import { AppsService, ItemService, SearchService, SettingsService, UI, message, type SearchResult } from '../lib/api'
   import { offered, type Command, type Ctx } from '../lib/commands'
@@ -171,7 +172,7 @@
       const lo = await ItemService.Locate(r.ref)
       const to = lo && routeFor(lo.kind, lo.id)
       if (!lo || !to) {
-        app.notify(`Cannot open ${r.ref}`, true)
+        app.notify(t('palette.cannot_open', { ref: r.ref }), true)
         return
       }
       const item = (itemTypes as readonly string[]).includes(lo.kind)
@@ -221,15 +222,15 @@
     type="search"
     enterkeyhint="search"
     spellcheck="false"
-    placeholder={app.mobile ? 'Search or > command…' : 'Search…  or  > a command      type:note  tag:go  is:pinned'}
-    aria-label="Search or run a command"
+    placeholder={app.mobile ? t('palette.placeholder.mobile') : t('palette.placeholder')}
+    aria-label={t('palette.label')}
   />
-  {#if app.mobile}<button class="link" onclick={onclose}>Cancel</button>{/if}
+  {#if app.mobile}<button class="link" onclick={onclose}>{t('common.cancel')}</button>{/if}
 </div>
 {#if error}
   <p class="error">{error}</p>
 {:else if parsed.query && rows.length === 0}
-  <p class="muted">Nothing found.</p>
+  <p class="muted">{t('common.nothing_found')}</p>
 {/if}
 <ul class="list" bind:this={list}>
   {#each rows as row, i (row.kind === 'command' ? 'c:' + row.c.id : row.kind === 'app' ? row.a.id : 'r:' + row.r.ref)}
@@ -239,7 +240,7 @@
           <span class="chip group">{row.c.group}</span>
           <strong>{row.c.title}</strong>
         {:else if row.kind === 'app'}
-          <span class="chip group">App</span>
+          <span class="chip group">{t('commands.group.app')}</span>
           <span class="icon">
             <img
               src={'/appicon/' + encodeURIComponent(row.a.app.id)}
@@ -252,8 +253,8 @@
             <span class="muted">{row.a.app.generic_name}</span>
           {/if}
         {:else}
-          <span class="chip">{row.r.kind}</span>
-          <strong>{row.r.title || '(untitled)'}</strong>
+          <span class="chip">{typeName(row.r.kind)}</span>
+          <strong>{row.r.title || t('common.untitled')}</strong>
           {#if row.r.snippet}<div class="muted snippet">{row.r.snippet}</div>{/if}
         {/if}
       </button>
@@ -262,11 +263,9 @@
 </ul>
 {#if !app.mobile}
   <footer class="muted">
-    ↑↓ select · Enter {quick
-      ? 'opens (items in the viewer) · Ctrl+Enter in Life'
-      : prefer === 'viewer'
-        ? 'opens (items in the quick viewer) · Shift+Enter here'
-        : 'opens · Shift+Enter in the quick viewer'} · &gt; commands only · Esc {quick && text ? 'clears' : 'closes'}
+    {t(quick ? 'palette.footer.quick' : prefer === 'viewer' ? 'palette.footer.viewer' : 'palette.footer.here', {
+      esc: t(quick && text ? 'palette.esc.clears' : 'palette.esc.closes'),
+    })}
   </footer>
 {/if}
 

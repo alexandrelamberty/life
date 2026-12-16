@@ -1,5 +1,6 @@
 // Categories of notes, projects and articles (decisions 0041, 0080): levels separated by " / ".
 
+import { t } from './i18n.svelte'
 import type { Category } from './api'
 
 /** An option of the category filter: a category or a level above one. */
@@ -58,7 +59,7 @@ export function normalizeCategory(s: string): string {
 export function categoryProblem(s: string): string {
   const c = normalizeCategory(s)
   // eslint-disable-next-line no-control-regex
-  if (/[\u0000-\u001f\u007f-\u009f]/.test(c)) return 'A category without control characters.'
-  if (new TextEncoder().encode(c).length > 200) return 'At most 200 bytes.'
+  if (/[\u0000-\u001f\u007f-\u009f]/.test(c)) return t('categories.control')
+  if (new TextEncoder().encode(c).length > 200) return t('categories.too_long')
   return ''
 }

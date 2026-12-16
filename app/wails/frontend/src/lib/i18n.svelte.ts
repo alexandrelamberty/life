@@ -99,3 +99,17 @@ export function translate(l: string, key: Key, vars?: Record<string, string | nu
 export function t(key: Key, vars?: Record<string, string | number>): string {
   return translate(current.lang, key, vars)
 }
+
+/** has says whether key is in the catalogs, for keys the code builds. */
+export const has = (key: string): key is Key => key in en
+
+/** tx translates a key the code builds (`status.${v}`); one not in the catalogs gives fallback. */
+export function tx(key: string, vars?: Record<string, string | number>, fallback = key): string {
+  return has(key) ? t(key, vars) : fallback
+}
+
+// i18n: type.*
+// i18n: types.*
+/** typeName is an item type's name ("Memo"); typesName its plural, as a list's title ("Memos"). */
+export const typeName = (type: string) => tx(`type.${type}`, undefined, type)
+export const typesName = (type: string) => tx(`types.${type}`, undefined, type)

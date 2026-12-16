@@ -1,5 +1,6 @@
 // The command palette (decision 0048): matching and ranking commands, and
 // the list of recently used ones. Plain functions, tested on their own.
+import { t } from './i18n.svelte'
 import { fold } from './quicklist'
 
 /**
@@ -138,7 +139,7 @@ export function appEntries(apps: DesktopApp[]): AppEntry[] {
   return apps.map((a) => ({
     id: 'app:' + a.id,
     title: a.name,
-    group: 'App',
+    group: t('commands.group.app'),
     keywords: [a.generic_name, ...(a.keywords ?? [])].filter(Boolean).join(' '),
     app: a,
   }))

@@ -11,6 +11,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"life/core/model"
 )
 
 func TestT(t *testing.T) {
@@ -108,15 +110,27 @@ func TestCatalogs(t *testing.T) {
 	}
 }
 
+// TestTypeNames: every item type has a name and a plural for lists.
+func TestTypeNames(t *testing.T) {
+	cs, _ := Catalogs()
+	for _, typ := range model.ItemTypes {
+		for _, k := range []string{"type." + string(typ), "types." + string(typ)} {
+			if cs[Source][k].Text == "" {
+				t.Errorf("en.json: no %s", k)
+			}
+		}
+	}
+}
+
 // The code that uses the catalogs: the Go services and the frontend.
 var codeDirs = []string{"../services", "../wails", "../wails/frontend/src"}
 
 // dynamicRe finds "i18n: prefix.*" comments: keys the code builds.
 var dynamicRe = regexp.MustCompile(`i18n: ([a-z0-9_.]+)\.\*`)
 
-// usedRe finds keys passed to the translators: T(lang, "key") in Go,
-// t('key') in TypeScript and Svelte.
-var usedRe = regexp.MustCompile(`(?:\bT\([^,()]+, "|\bt\(')([a-z0-9_]+(?:\.[a-z0-9_]+)+)["']`)
+// usedRe finds keys passed to the translators: T(lang, "key"), T("key")
+// and t("key") in Go, t('key') in TypeScript and Svelte.
+var usedRe = regexp.MustCompile(`(?:\b[Tt]\((?:[^,()"']+, )?["'])([a-z0-9_]+(?:\.[a-z0-9_]+)+)["']`)
 
 // TestKeysUsed checks that every key of en.json appears in the code, and
 // that every key the code translates is in en.json.

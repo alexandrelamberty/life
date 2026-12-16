@@ -36,8 +36,8 @@ func (p *desktopPoster) service() application.Service { return application.NewSe
 // start registers the categories and sends the buttons to the app; the
 // service must have started (the application runs).
 func (p *desktopPoster) start(svc *services.App, open func(route string)) {
-	snooze := notifications.NotificationAction{ID: services.ActionSnooze, Title: "Snooze 10 min"}
-	done := notifications.NotificationAction{ID: services.ActionDone, Title: "Done"}
+	snooze := notifications.NotificationAction{ID: services.ActionSnooze, Title: svc.T("notify.action.snooze")}
+	done := notifications.NotificationAction{ID: services.ActionDone, Title: svc.T("notify.action.done")}
 	for _, c := range []notifications.NotificationCategory{
 		{ID: categoryOpen},
 		{ID: categorySnooze, Actions: []notifications.NotificationAction{snooze}},

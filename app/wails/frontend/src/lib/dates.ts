@@ -1,3 +1,4 @@
+import { locale as appLocale, t } from './i18n.svelte'
 // Date helpers. Dates cross to Go as YYYY-MM-DD in the local zone; times
 // come back as RFC 3339 strings in the local zone.
 
@@ -59,7 +60,7 @@ export function monthGrid(year: number, month: number, start: WeekStart = 'monda
 }
 
 /** weekdayNames are short names in week order, e.g. Mon … Sun. */
-export function weekdayNames(start: WeekStart = 'monday', locale?: string): string[] {
+export function weekdayNames(start: WeekStart = 'monday', locale = appLocale()): string[] {
   return weekDays(new Date(2026, 0, 5), start).map((d) => d.toLocaleDateString(locale, { weekday: 'short' }))
 }
 
@@ -70,10 +71,10 @@ export function timeOf(rfc3339: string): string {
 }
 
 /** dayLabel names a day relative to today: Today, Tomorrow, Yesterday, or the date. */
-export function dayLabel(d: Date, today: Date, locale?: string): string {
+export function dayLabel(d: Date, today: Date, locale = appLocale()): string {
   const diff = Math.round((startOfDay(d).getTime() - startOfDay(today).getTime()) / 86400000)
-  if (diff === 0) return 'Today'
-  if (diff === 1) return 'Tomorrow'
-  if (diff === -1) return 'Yesterday'
+  if (diff === 0) return t('dates.today')
+  if (diff === 1) return t('dates.tomorrow')
+  if (diff === -1) return t('dates.yesterday')
   return d.toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short' })
 }

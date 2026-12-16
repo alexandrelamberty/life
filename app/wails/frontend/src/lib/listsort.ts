@@ -2,14 +2,14 @@
 // in the list's address (?sort=, ?pinned=top) and remembered per item type
 // on this device, so a list opened again keeps the order last chosen.
 
-/** The orders store.ItemSorts takes, as the menu shows them; the first is the default. */
+/** The orders store.ItemSorts takes, with the key of their name in the menu; the first is the default. */
 export const sorts = [
-  ['updated', 'Updated, newest first'],
-  ['updated-asc', 'Updated, oldest first'],
-  ['created', 'Created, newest first'],
-  ['created-asc', 'Created, oldest first'],
-  ['title', 'Title, A to Z'],
-  ['title-desc', 'Title, Z to A'],
+  ['updated', 'sort.updated'],
+  ['updated-asc', 'sort.updated-asc'],
+  ['created', 'sort.created'],
+  ['created-asc', 'sort.created-asc'],
+  ['title', 'sort.title'],
+  ['title-desc', 'sort.title-desc'],
 ] as const
 
 export type Sort = (typeof sorts)[number][0]

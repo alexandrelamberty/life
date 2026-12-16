@@ -4,18 +4,19 @@
   // the tray icon opens under the pointer. It hides when it loses the focus
   // or on Escape (Wails), and after an entry runs. Its size is set in
   // tray_linux.go (trayMenuWidth, trayMenuHeight).
+  import { t, typesName } from '../lib/i18n.svelte'
   import { UI, message } from '../lib/api'
 
-  const entries = [
-    { label: 'Search…', action: 'palette' },
-    { label: 'New memo…', action: 'capture' },
-    { label: 'Memos', action: 'memos' },
-    { label: 'Notes', action: 'notes' },
-    { label: 'Open Life', action: 'open' },
-    { label: 'Sync now', action: 'sync' },
+  const entries = $derived([
+    { label: t('tray.search'), action: 'palette' },
+    { label: t('tray.new_memo'), action: 'capture' },
+    { label: typesName('memo'), action: 'memos' },
+    { label: typesName('note'), action: 'notes' },
+    { label: t('tray.open'), action: 'open' },
+    { label: t('sync.now'), action: 'sync' },
     null,
-    { label: 'Quit', action: 'quit' },
-  ]
+    { label: t('tray.quit'), action: 'quit' },
+  ])
 
   let menu: HTMLElement
   let error = $state('')
