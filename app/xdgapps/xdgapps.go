@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -233,7 +234,8 @@ func DataDirs(getenv func(string) string) []string {
 	}
 	var out []string
 	for _, d := range append([]string{home}, strings.Split(dirs, ":")...) {
-		if d != "" && filepath.IsAbs(d) && !slices.Contains(out, d) {
+		// XDG paths are slash paths; filepath.IsAbs alone refuses them on Windows.
+		if d != "" && (path.IsAbs(d) || filepath.IsAbs(d)) && !slices.Contains(out, d) {
 			out = append(out, d)
 		}
 	}

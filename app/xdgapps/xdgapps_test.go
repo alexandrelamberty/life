@@ -151,7 +151,7 @@ func TestDataDirs(t *testing.T) {
 	}
 	env = map[string]string{"XDG_DATA_HOME": "/data"}
 	if got := ApplicationDirs(func(k string) string { return env[k] }); !reflect.DeepEqual(got,
-		[]string{"/data/applications", "/usr/local/share/applications", "/usr/share/applications"}) {
+		[]string{filepath.Join("/data", "applications"), filepath.Join("/usr/local/share", "applications"), filepath.Join("/usr/share", "applications")}) {
 		t.Errorf("defaults %v", got)
 	}
 }
