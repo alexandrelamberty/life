@@ -4,6 +4,7 @@
   // column moves to that list; the selected task's form beside it. On the
   // phone, one list of those tasks and the form, one at a time, and a row
   // swiped right is completed (or reopened).
+  import { t, tx } from '../lib/i18n.svelte'
   import ChevronLeft from '@lucide/svelte/icons/chevron-left'
   import Columns3 from '@lucide/svelte/icons/columns-3'
   import Plus from '@lucide/svelte/icons/plus'
@@ -83,21 +84,21 @@
 
   let board = $derived(columns(shown, tasks))
 
-  function taskHref(t: Task): string {
-    return href('task', t.id) + (app.route.query.show ? '?show=' + show : '')
+  function taskHref(task: Task): string {
+    return href('task', task.id) + (app.route.query.show ? '?show=' + show : '')
   }
 
   async function addTo(e: SubmitEvent, list: Collection) {
     e.preventDefault()
     const summary = (quickIn[list.slug] ?? '').trim()
     if (!summary) return
-    const t = await attempt(TaskService.Save({ id: '', list: list.slug, summary, due: { date: '', time: '' }, priority: 0, body: '' }))
-    if (t) quickIn[list.slug] = ''
+    const task = await attempt(TaskService.Save({ id: '', list: list.slug, summary, due: { date: '', time: '' }, priority: 0, body: '' }))
+    if (task) quickIn[list.slug] = ''
   }
 
-  function dragStart(e: DragEvent, t: Task) {
+  function dragStart(e: DragEvent, task: Task) {
     if (!e.dataTransfer) return
-    dragging = dragged(sel, t.id)
+    dragging = dragged(sel, task.id)
     e.dataTransfer.setData(moveType('task'), moveData('task', dragging))
     e.dataTransfer.effectAllowed = 'move'
   }
@@ -124,14 +125,14 @@
     const d = readMove(e.dataTransfer?.getData(moveType('task')) ?? '', 'task')
     dragEnd()
     if (!d) return
-    const ids = d.ids.filter((id) => tasks.find((t) => t.id === id)?.list !== list.slug)
+    const ids = d.ids.filter((id) => tasks.find((task) => task.id === id)?.list !== list.slug)
     if (ids.length) await moveTo(ids, list)
   }
 
   /** moveTo moves tasks to a list: shown there at once, the reload after
    *  the move confirms it. */
   async function moveTo(ids: string[], list: Collection) {
-    tasks = tasks.map((t) => (ids.includes(t.id) ? { ...t, list: list.slug } : t))
+    tasks = tasks.map((task) => (ids.includes(task.id) ? { ...task, list: list.slug } : task))
     const n = await attempt(TaskService.Move(ids, list.slug))
     if (n === undefined) return load(show)
     app.notify(moveMessage(n, ids.length, list.name || list.slug))
@@ -140,17 +141,17 @@
 
   // The board's order, for Shift+click ranges; tasks no longer shown leave
   // the selection.
-  let order = $derived(board.flatMap((c) => c.tasks.map((t) => t.id)))
+  let order = $derived(board.flatMap((c) => c.tasks.map((task) => task.id)))
   $effect(() => {
     const k = kept(sel, order)
     if (k !== sel) sel = k
   })
 
-  function cardClick(e: MouseEvent, t: Task) {
+  function cardClick(e: MouseEvent, task: Task) {
     const m = mods(e)
     if (!selecting(m)) return void (sel = none)
     e.preventDefault()
-    sel = select(sel, t.id, order, m)
+    sel = select(sel, task.id, order, m)
   }
 
   function onKey(e: KeyboardEvent) {
@@ -173,13 +174,13 @@
     e.preventDefault()
     const summary = quick.trim()
     if (!summary) return
-    const t = await attempt(
+    const task = await attempt(
       withCollection(
         (list) => TaskService.Save({ id: '', list, summary, due: { date: '', time: '' }, priority: 0, body: '' }),
         quickList,
       ),
     )
-    if (t) quick = ''
+    if (task) quick = ''
   }
 
   async function save(e: SubmitEvent) {
@@ -194,28 +195,25 @@
         priority: Number(form.priority) || 0,
         body: form.body,
       }),
-      'Saved',
+      t('item.saved'),
     )
     if (d) detail = d
   }
 
-  async function toggle(t: { id: string; done: boolean }) {
-    if (t.done) await attempt(TaskService.Reopen(t.id))
-    else if (await attempt(TaskService.Complete(t.id))) app.notify('A repeating task is completed as a whole')
+  async function toggle(task: { id: string; done: boolean }) {
+    if (task.done) await attempt(TaskService.Reopen(task.id))
+    else if (await attempt(TaskService.Complete(task.id))) app.notify(t('tasks.repeating_completed'))
   }
 
   async function remove() {
     if (!detail) return
-    if (!(await confirmDialog({ title: `Delete “${detail.summary}”?`, message: 'It is deleted on every device at the next sync.', confirm: 'Delete', danger: true }))) return
-    if ((await attempt(TaskService.Delete(detail.id), 'Deleted')) !== undefined) go(query('', ''))
+    if (!(await confirmDialog({ title: t('item.delete.title', { title: detail.summary }), message: t('item.delete.message'), confirm: t('common.delete'), danger: true }))) return
+    if ((await attempt(TaskService.Delete(detail.id), t('item.deleted'))) !== undefined) go(query('', ''))
   }
 
-  const shows = [
-    ['open', 'Open'],
-    ['today', 'Due today'],
-    ['overdue', 'Overdue'],
-    ['all', 'All'],
-  ]
+  // i18n: tasks.show.*
+  // i18n: tasks.status.*
+  const shows = ['open', 'today', 'overdue', 'all']
 </script>
 
 <svelte:window onkeydown={onKey} />
@@ -223,18 +221,18 @@
 <div class="split" class:with-detail={!!detail} style:--details-w={app.columnWidths['task.details'] ? `${app.columnWidths['task.details']}px` : null}>
   <section class="screen list-pane" class:board-pane={!app.mobile}>
     <div class="toolbar">
-      <h1>Tasks</h1>
+      <h1>{t('tasks.title')}</h1>
       <span class="spacer"></span>
       {#if !app.mobile && sel.ids.length}
         <SelectionBar count={sel.ids.length} collections={lists} onmove={(to) => moveTo(sel.ids, to)} onclear={() => (sel = none)} />
       {/if}
       {#if !app.mobile}
-        <button class="with-icon" onclick={() => go(href('settings', 'tasks'))} title="Choose the lists shown as columns"><Columns3 size={16} />Columns</button>
+        <button class="with-icon" onclick={() => go(href('settings', 'tasks'))} title={t('tasks.columns.title')}><Columns3 size={16} />{t('tasks.columns')}</button>
       {/if}
     </div>
     <div class="row tabs">
-      {#each shows as [v, label] (v)}
-        <a href={query('show', v === 'open' ? '' : v)} class:active={show === v}>{label}</a>
+      {#each shows as v (v)}
+        <a href={query('show', v === 'open' ? '' : v)} class:active={show === v}>{tx(`tasks.show.${v}`)}</a>
       {/each}
     </div>
     {#if error}<p class="error">{error}</p>{/if}
@@ -255,100 +253,100 @@
               <span class="count">{col.tasks.length}</span>
             </header>
             <form class="quick" onsubmit={(e) => addTo(e, col.list)}>
-              <input bind:value={quickIn[col.list.slug]} placeholder="Add a task" aria-label="New task in {col.list.name}" />
+              <input bind:value={quickIn[col.list.slug]} placeholder={t('tasks.add')} aria-label={t('tasks.new_in', { list: col.list.name })} />
             </form>
             <ul class="cards">
-              {#each col.tasks as t (t.id)}
+              {#each col.tasks as task (task.id)}
                 <li
                   class="card"
-                  class:selected={t.id === selected}
-                  class:dragging={dragging.includes(t.id)}
-                  class:picked={sel.ids.includes(t.id)}
+                  class:selected={task.id === selected}
+                  class:dragging={dragging.includes(task.id)}
+                  class:picked={sel.ids.includes(task.id)}
                   draggable="true"
-                  ondragstart={(e) => dragStart(e, t)}
+                  ondragstart={(e) => dragStart(e, task)}
                   ondragend={dragEnd}
                 >
-                  <input type="checkbox" checked={t.done} aria-label="Done: {t.summary}" onchange={() => toggle(t)} />
-                  <a href={taskHref(t)} draggable="false" onclick={(e) => cardClick(e, t)}>
-                    <span class="summary" class:done={t.done}>{t.summary}</span>
+                  <input type="checkbox" checked={task.done} aria-label={t('tasks.done_label', { title: task.summary })} onchange={() => toggle(task)} />
+                  <a href={taskHref(task)} draggable="false" onclick={(e) => cardClick(e, task)}>
+                    <span class="summary" class:done={task.done}>{task.summary}</span>
                     <span class="meta">
-                      {#if t.priority}<span class="chip">P{t.priority}</span>{/if}
-                      {#if t.due.date}<span class="due" class:overdue={t.overdue}>{t.due.date}{t.due.time ? ' ' + t.due.time : ''}</span>{/if}
+                      {#if task.priority}<span class="chip">P{task.priority}</span>{/if}
+                      {#if task.due.date}<span class="due" class:overdue={task.overdue}>{task.due.date}{task.due.time ? ' ' + task.due.time : ''}</span>{/if}
                     </span>
                   </a>
                 </li>
               {:else}
-                <li class="empty">{over === col.list.slug ? 'Drop here' : 'No tasks.'}</li>
+                <li class="empty">{over === col.list.slug ? t('tasks.drop_here') : t('tasks.none')}</li>
               {/each}
             </ul>
           </section>
         {:else}
-          <p class="muted">No task lists yet: create a calendar that takes tasks in Settings → Collections.</p>
+          <p class="muted">{t('tasks.no_lists')}</p>
         {/each}
       </div>
     {:else}
       <form class="quick" onsubmit={add}>
         <input
           bind:value={quick}
-          placeholder={app.mobile ? 'Add a task' : 'Add a task — Enter to save'}
-          aria-label="New task"
+          placeholder={app.mobile ? t('tasks.add') : t('tasks.add_enter')}
+          aria-label={t('tasks.new')}
           enterkeyhint="send"
         />
         {#if shown.length > 1}
-          <select bind:value={quickList} aria-label="List for new tasks">
-            <option value="">{lists.find((l) => l.default)?.name ?? 'Ask'} (default)</option>
+          <select bind:value={quickList} aria-label={t('tasks.list_for_new')}>
+            <option value="">{t('event.default', { name: lists.find((l) => l.default)?.name ?? t('tasks.ask') })}</option>
             {#each shown as l (l.id)}<option value={l.slug}>{l.name}</option>{/each}
           </select>
         {/if}
         <!-- The phone's keyboard may keep Enter for a word suggestion: a button always adds. -->
-        {#if app.mobile}<button type="submit" class="primary add" aria-label="Add the task" disabled={!quick.trim()}><Plus size={18} /></button>{/if}
+        {#if app.mobile}<button type="submit" class="primary add" aria-label={t('tasks.add_the')} disabled={!quick.trim()}><Plus size={18} /></button>{/if}
       </form>
       <ul class="list">
-        {#each tasks as t (t.id)}
-          <li class="task" class:selected={t.id === selected}>
-            <span class="behind" aria-hidden="true">{t.done ? 'Reopen' : 'Done'}</span>
-            <div class="slide" use:swipeable={() => toggle(t)}>
-              <input type="checkbox" checked={t.done} aria-label="Done: {t.summary}" onchange={() => toggle(t)} />
-              <a href={taskHref(t)}>
-                <span class:done={t.done}>{t.summary}</span>
-                {#if t.priority}<span class="chip">P{t.priority}</span>{/if}
+        {#each tasks as task (task.id)}
+          <li class="task" class:selected={task.id === selected}>
+            <span class="behind" aria-hidden="true">{task.done ? t('tasks.reopen') : t('tasks.done')}</span>
+            <div class="slide" use:swipeable={() => toggle(task)}>
+              <input type="checkbox" checked={task.done} aria-label={t('tasks.done_label', { title: task.summary })} onchange={() => toggle(task)} />
+              <a href={taskHref(task)}>
+                <span class:done={task.done}>{task.summary}</span>
+                {#if task.priority}<span class="chip">P{task.priority}</span>{/if}
                 <!-- The task's list, when the phone's one list mixes several (decision 0064). -->
                 {#if shown.length > 1}
-                  {@const l = lists.find((x) => x.slug === t.list)}
+                  {@const l = lists.find((x) => x.slug === task.list)}
                   {#if l}<span class="list-name"><span class="dot" style={dot(l)}></span>{l.name}</span>{/if}
                 {/if}
-                {#if t.due.date}<span class="due" class:overdue={t.overdue}>{t.due.date}{t.due.time ? ' ' + t.due.time : ''}</span>{/if}
+                {#if task.due.date}<span class="due" class:overdue={task.overdue}>{task.due.date}{task.due.time ? ' ' + task.due.time : ''}</span>{/if}
               </a>
             </div>
           </li>
         {:else}
-          <li class="empty">No tasks.</li>
+          <li class="empty">{t('tasks.none')}</li>
         {/each}
       </ul>
     {/if}
   </section>
   {#if detail}
     <!-- in the grid, not the form: the form scrolls -->
-    {#if !app.mobile}<Splitter column="task.details" label="Resize the task form" gridColumn="2" target={aside} />{/if}
+    {#if !app.mobile}<Splitter column="task.details" label={t('tasks.resize')} gridColumn="2" target={aside} />{/if}
     <aside class="screen" bind:this={aside}>
-      {#if app.mobile}<a class="back" href={query('', '')}><ChevronLeft size={20} />Tasks</a>{/if}
+      {#if app.mobile}<a class="back" href={query('', '')}><ChevronLeft size={20} />{t('tasks.title')}</a>{/if}
       <form class="form" onsubmit={save}>
-        <label>Summary <input bind:value={form.summary} required /></label>
+        <label>{t('tasks.summary')} <input bind:value={form.summary} required /></label>
         <div class="row">
-          <label>Due <input type="date" bind:value={form.date} /></label>
-          <label>Time <input type="time" bind:value={form.time} disabled={!form.date} /></label>
+          <label>{t('tasks.due')} <input type="date" bind:value={form.date} /></label>
+          <label>{t('tasks.time')} <input type="time" bind:value={form.time} disabled={!form.date} /></label>
         </div>
         <div class="row">
           <label>
-            Priority
+            {t('tasks.priority')}
             <select bind:value={form.priority}>
-              <option value={0}>none</option>
-              {#each [1, 2, 3, 4, 5, 6, 7, 8, 9] as p (p)}<option value={p}>{p}{p === 1 ? ' (highest)' : ''}</option>{/each}
+              <option value={0}>{t('tasks.priority.none')}</option>
+              {#each [1, 2, 3, 4, 5, 6, 7, 8, 9] as p (p)}<option value={p}>{p === 1 ? t('tasks.priority.highest', { n: p }) : p}</option>{/each}
             </select>
           </label>
           {#if lists.length > 1 || !lists.some((l) => l.slug === form.list)}
             <label>
-              List
+              {t('tasks.list')}
               <select bind:value={form.list}>
                 {#if !lists.some((l) => l.slug === form.list)}<option value={form.list}>{form.list}</option>{/if}
                 {#each lists as l (l.id)}<option value={l.slug}>{l.name}</option>{/each}
@@ -356,18 +354,18 @@
             </label>
           {/if}
         </div>
-        <label>Notes <textarea rows="6" bind:value={form.body}></textarea></label>
+        <label>{t('event.notes')} <textarea rows="6" bind:value={form.body}></textarea></label>
         <div class="row">
-          <button class="primary" type="submit">Save</button>
-          <button type="button" onclick={() => detail && toggle(detail)}>{detail.done ? 'Reopen' : 'Complete'}</button>
+          <button class="primary" type="submit">{t('common.save')}</button>
+          <button type="button" onclick={() => detail && toggle(detail)}>{detail.done ? t('tasks.reopen') : t('tasks.complete_button')}</button>
           <span class="spacer"></span>
-          <button type="button" onclick={() => openDraft(TaskService.Edit(detail!.id))} title="Every property, as text">Edit as text</button>
-          <button type="button" class="danger" onclick={remove}>Delete</button>
+          <button type="button" onclick={() => openDraft(TaskService.Edit(detail!.id))} title={t('event.edit_text.title')}>{t('event.edit_text')}</button>
+          <button type="button" class="danger" onclick={remove}>{t('common.delete')}</button>
         </div>
       </form>
       <p class="muted small">
-        {detail.status.toLowerCase()}{detail.repeats ? ' · repeats' : ''}{detail.completed ? ` · completed ${detail.completed}` : ''}
-        · list {detail.list}
+        {tx(`tasks.status.${detail.status.toLowerCase().replace('-', '_')}`, undefined, detail.status.toLowerCase())}{detail.repeats ? t('tasks.repeats') : ''}{detail.completed ? t('tasks.completed', { date: detail.completed }) : ''}
+        {t('tasks.in_list', { list: detail.list })}
       </p>
       {#if detail.html.trim()}<Markdown html={detail.html} />{/if}
     </aside>

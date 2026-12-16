@@ -125,3 +125,8 @@ export function tx(key: string, vars?: Record<string, string | number>, fallback
 /** typeName is an item type's name ("Memo"); typesName its plural, as a list's title ("Memos"). */
 export const typeName = (type: string) => tx(`type.${type}`, undefined, type)
 export const typesName = (type: string) => tx(`types.${type}`, undefined, type)
+
+/** esc makes a value safe to put in a translated text shown with {@html}. */
+export function esc(s: string): string {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+}

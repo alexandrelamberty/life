@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../lib/i18n.svelte'
   import Links from '../components/Links.svelte'
   import Markdown from '../components/Markdown.svelte'
   import PanelToggles from '../components/PanelToggles.svelte'
@@ -33,8 +34,8 @@
 
   async function remove() {
     if (!entry) return
-    if (!(await confirmDialog({ title: `Delete the entry of ${entry.date}?`, message: 'It is deleted on every device at the next sync.', confirm: 'Delete', danger: true }))) return
-    await attempt(JournalService.Delete(entry.id), 'Deleted')
+    if (!(await confirmDialog({ title: t('journal.delete.title', { date: entry.date }), message: t('item.delete.message'), confirm: t('common.delete'), danger: true }))) return
+    await attempt(JournalService.Delete(entry.id), t('item.deleted'))
   }
 
   const shift = (n: number) => href('journal', isoDate(addDays(parseDate(day), n)))
@@ -43,8 +44,8 @@
 <div class="split" class:nolist={!listShown} style:--list-w={listWidth ? `${listWidth}px` : null}>
   {#if listShown}
   <nav>
-    {#if !app.mobile}<Splitter column="journal.list" label="Resize the list" />{/if}
-    <input type="date" value={day} aria-label="Go to date" onchange={(e) => e.currentTarget.value && (location.hash = href('journal', e.currentTarget.value))} />
+    {#if !app.mobile}<Splitter column="journal.list" label={t('journal.resize')} />{/if}
+    <input type="date" value={day} aria-label={t('journal.go_to')} onchange={(e) => e.currentTarget.value && (location.hash = href('journal', e.currentTarget.value))} />
     <ul class="list">
       {#each entries as j (j.id)}
         <li class:selected={j.date === day}>
@@ -55,20 +56,20 @@
           </a>
         </li>
       {:else}
-        <li class="empty">No entries yet.</li>
+        <li class="empty">{t('journal.empty')}</li>
       {/each}
     </ul>
   </nav>
   {/if}
   <article class="screen">
     <div class="toolbar">
-      <a href={shift(-1)} aria-label="Previous day">‹</a>
+      <a href={shift(-1)} aria-label={t('journal.previous')}>‹</a>
       <h1>{parseDate(day).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</h1>
-      <a href={shift(1)} aria-label="Next day">›</a>
+      <a href={shift(1)} aria-label={t('journal.next')}>›</a>
       <span class="spacer"></span>
       {#if entry}
-        <button class="primary" onclick={() => openDraft(JournalService.Edit(entry!.id))}>Edit</button>
-        <button class="danger" onclick={remove}>Delete</button>
+        <button class="primary" onclick={() => openDraft(JournalService.Edit(entry!.id))}>{t('common.edit')}</button>
+        <button class="danger" onclick={remove}>{t('common.delete')}</button>
       {/if}
       <PanelToggles panels={['list']} />
     </div>
@@ -81,8 +82,8 @@
       <Links refId={entry.id} outgoing />
     {:else}
       <p class="empty">
-        No entry for this day.<br /><br />
-        <button class="primary" onclick={() => openDraft(withCollection((j) => JournalService.New(day, j)))}>Write one</button>
+        {t('journal.none')}<br /><br />
+        <button class="primary" onclick={() => openDraft(withCollection((j) => JournalService.New(day, j)))}>{t('journal.write')}</button>
       </p>
     {/if}
   </article>

@@ -5,6 +5,7 @@
   // folder; the chevron opens or closes it without going there. While files
   // of the share shown are dragged (decision 0086), its folders take the
   // drop; one held over a while opens.
+  import { t } from '../lib/i18n.svelte'
   import ChevronDown from '@lucide/svelte/icons/chevron-down'
   import ChevronRight from '@lucide/svelte/icons/chevron-right'
   import Folder from '@lucide/svelte/icons/folder'
@@ -116,9 +117,9 @@
 {#snippet children(sh: string, p: string, depth: number)}
   {@const f = folders.get(treeKey(sh, p))}
   {#if f === 'loading'}
-    <li class="note muted" style:--depth={depth}>Reading…</li>
+    <li class="note muted" style:--depth={depth}>{t('movefolder.reading')}</li>
   {:else if f && 'error' in f}
-    <li class="note error" style:--depth={depth} title={f.error}>Cannot read it</li>
+    <li class="note error" style:--depth={depth} title={f.error}>{t('filetree.cannot_read')}</li>
   {:else if f}
     {#each f.nodes as n (n.path)}
       {@render folder(sh, n, depth)}
@@ -142,7 +143,7 @@
       ondragleave={(e) => leave(e, n.path)}
       ondrop={(e) => drop(e, sh, n.path)}
     >
-      <button class="twist" class:hidden={leaf} onclick={() => toggle(sh, n.path)} aria-label={expanded ? `Close ${n.name}` : `Open ${n.name}`} tabindex="-1">
+      <button class="twist" class:hidden={leaf} onclick={() => toggle(sh, n.path)} aria-label={expanded ? t('filetree.close', { name: n.name }) : t('movefolder.open', { name: n.name })} tabindex="-1">
         {#if expanded}<ChevronDown size={14} />{:else}<ChevronRight size={14} />{/if}
       </button>
       <a href={filesHref(sh, n.path)} title={n.name}>
@@ -154,7 +155,7 @@
   </li>
 {/snippet}
 
-<nav class="tree" aria-label="Folders">
+<nav class="tree" aria-label={t('filetree.folders')}>
   <ul>
     {#each shares as s (s.name)}
       {@const key = treeKey(s.name, '')}
@@ -170,7 +171,7 @@
           ondragleave={(e) => leave(e, '')}
           ondrop={(e) => drop(e, s.name, '')}
         >
-          <button class="twist" onclick={() => toggle(s.name, '')} aria-label={expanded ? `Close ${s.name}` : `Open ${s.name}`} tabindex="-1">
+          <button class="twist" onclick={() => toggle(s.name, '')} aria-label={expanded ? t('filetree.close', { name: s.name }) : t('movefolder.open', { name: s.name })} tabindex="-1">
             {#if expanded}<ChevronDown size={14} />{:else}<ChevronRight size={14} />{/if}
           </button>
           <a href={filesHref(s.name)} title="{s.name} · {kindLabel(s.kind)} · {s.url}">

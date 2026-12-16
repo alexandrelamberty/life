@@ -2,6 +2,7 @@
 // (decision 0079): Ctrl+click (⌘ on macOS) adds or removes one, Shift+click
 // a range, and what is dragged is the selection when the row dragged is in
 // it. Pure, so the screens share it and it is tested here.
+import { t } from './i18n.svelte'
 
 export type MoveKind = 'event' | 'task' | 'contact' | 'item' | 'file' // item: notes, projects, articles to a category (decision 0082); file: Files (decision 0086)
 
@@ -94,6 +95,6 @@ export function kept(sel: Selection, shown: string[]): Selection {
 /** moveMessage is the notice after a move of asked objects, n of which
  *  moved (the rest were already there). */
 export function moveMessage(n: number, asked: number, to: string): string {
-  if (n === 0) return asked === 1 ? `Already in ${to}` : `All already in ${to}`
-  return `Moved ${n === 1 ? '1' : n} to ${to}` + (n < asked ? ` (${asked - n} already there)` : '')
+  if (n === 0) return asked === 1 ? t('move.already_one', { to }) : t('move.already_all', { to })
+  return n < asked ? t('move.moved_some', { n, to, rest: asked - n }) : t('move.moved', { n, to })
 }

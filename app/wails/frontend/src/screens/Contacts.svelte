@@ -3,6 +3,7 @@
   // phone numbers and e-mail addresses open the dialer or the mail app.
   // Address book chips filter the list, Ctrl/Shift+click selects contacts,
   // and the selection moves by Move to… or a drop on a chip (decision 0079).
+  import { t } from '../lib/i18n.svelte'
   import ChevronLeft from '@lucide/svelte/icons/chevron-left'
   import CollectionChips from '../components/CollectionChips.svelte'
   import SelectionBar from '../components/SelectionBar.svelte'
@@ -132,7 +133,7 @@
         (book) => ContactService.Save({ id: contact?.id ?? '', ...form, book, addresses: contact?.addresses ?? [] }),
         form.book,
       ),
-      'Saved',
+      t('item.saved'),
     )
     if (saved) {
       editing = false
@@ -143,8 +144,8 @@
 
   async function remove() {
     if (!contact) return
-    if (!(await confirmDialog({ title: `Delete ${contact.name}?`, message: 'It is deleted on every device at the next sync.', confirm: 'Delete', danger: true }))) return
-    if ((await attempt(ContactService.Delete(contact.id), 'Deleted')) !== undefined) go(href('contacts'))
+    if (!(await confirmDialog({ title: t('contacts.delete.title', { name: contact.name }), message: t('item.delete.message'), confirm: t('common.delete'), danger: true }))) return
+    if ((await attempt(ContactService.Delete(contact.id), t('item.deleted'))) !== undefined) go(href('contacts'))
   }
 
   /** dial is a phone number as a tel: link wants it: digits, + * #, no spaces. */
@@ -162,14 +163,14 @@
 <div class="split" class:open={!!id} class:nolist={!listShown} style:--list-w={listWidth ? `${listWidth}px` : null}>
   {#if listShown}
   <nav>
-    {#if !app.mobile}<Splitter column="contacts.list" label="Resize the list" />{/if}
+    {#if !app.mobile}<Splitter column="contacts.list" label={t('journal.resize')} />{/if}
     <div class="row top">
-      <input bind:value={query} placeholder="Search name, e-mail, phone" aria-label="Search contacts" />
-      <button class="primary" onclick={() => go(href('contacts', 'new'))}>New</button>
+      <input bind:value={query} placeholder={t('contacts.search')} aria-label={t('contacts.search.label')} />
+      <button class="primary" onclick={() => go(href('contacts', 'new'))}>{t('calendar.new')}</button>
     </div>
     {#if books.length > 1}
       <div class="filters">
-        <CollectionChips collections={books} active={book} kind="contact" label="Address books" onpick={(s) => (book = s)} onmove={moveTo} />
+        <CollectionChips collections={books} active={book} kind="contact" label={t('contacts.books')} onpick={(s) => (book = s)} onmove={moveTo} />
       </div>
     {/if}
     <ul class="list">
@@ -186,7 +187,7 @@
           </a>
         </li>
       {:else}
-        <li class="empty">No contacts.</li>
+        <li class="empty">{t('contacts.none')}</li>
       {/each}
     </ul>
     {#if sel.ids.length}
@@ -198,71 +199,71 @@
   </nav>
   {/if}
   <section class="screen">
-    {#if app.mobile}<a class="back" href={href('contacts')}><ChevronLeft size={20} />Contacts</a>{/if}
+    {#if app.mobile}<a class="back" href={href('contacts')}><ChevronLeft size={20} />{t('contacts.title')}</a>{/if}
     {#if error}
       <p class="error">{error}</p>
     {:else if editing}
       <form class="form" onsubmit={save}>
-        <h1>{contact ? 'Edit contact' : 'New contact'}</h1>
-        <label>Display name <input bind:value={form.name} required /></label>
+        <h1>{contact ? t('contacts.edit') : t('contacts.new')}</h1>
+        <label>{t('contacts.display_name')} <input bind:value={form.name} required /></label>
         <div class="row">
-          <label>Given name <input bind:value={form.given} /></label>
-          <label>Family name <input bind:value={form.family} /></label>
+          <label>{t('contacts.given')} <input bind:value={form.given} /></label>
+          <label>{t('contacts.family')} <input bind:value={form.family} /></label>
         </div>
         <div class="row">
-          <label>Organisation <input bind:value={form.org} /></label>
-          <label>Job title <input bind:value={form.title} /></label>
+          <label>{t('contacts.org')} <input bind:value={form.org} /></label>
+          <label>{t('contacts.job')} <input bind:value={form.title} /></label>
         </div>
         {#each form.emails as _, i (i)}
-          <label>E-mail <input type="email" bind:value={form.emails[i]} /></label>
+          <label>{t('contacts.email')} <input type="email" bind:value={form.emails[i]} /></label>
         {/each}
-        <button type="button" class="link" onclick={() => form.emails.push('')}>+ e-mail</button>
+        <button type="button" class="link" onclick={() => form.emails.push('')}>{t('contacts.add_email')}</button>
         {#each form.phones as _, i (i)}
-          <label>Phone <input type="tel" bind:value={form.phones[i]} /></label>
+          <label>{t('contacts.phone')} <input type="tel" bind:value={form.phones[i]} /></label>
         {/each}
-        <button type="button" class="link" onclick={() => form.phones.push('')}>+ phone</button>
+        <button type="button" class="link" onclick={() => form.phones.push('')}>{t('contacts.add_phone')}</button>
         <div class="row">
-          <label>Birthday <input bind:value={form.birthday} placeholder="1815-12-10 or --12-10" /></label>
+          <label>{t('contacts.birthday')} <input bind:value={form.birthday} placeholder={t('contacts.birthday.placeholder')} /></label>
           {#if !contact}
             <label>
-              Address book
+              {t('contacts.book')}
               <select bind:value={form.book}>
-                <option value="">{books.find((b) => b.default)?.name ?? 'ask'} (default)</option>
+                <option value="">{t('event.default', { name: books.find((b) => b.default)?.name ?? t('event.ask') })}</option>
                 {#each books as b (b.slug)}<option value={b.slug}>{b.name || b.slug}</option>{/each}
               </select>
             </label>
           {/if}
         </div>
-        <label>Note <textarea rows="4" bind:value={form.note}></textarea></label>
+        <label>{t('contacts.note')} <textarea rows="4" bind:value={form.note}></textarea></label>
         <div class="row">
-          <button class="primary" type="submit">Save</button>
-          <button type="button" onclick={() => (contact ? (editing = false) : history.back())}>Cancel</button>
+          <button class="primary" type="submit">{t('common.save')}</button>
+          <button type="button" onclick={() => (contact ? (editing = false) : history.back())}>{t('common.cancel')}</button>
         </div>
       </form>
     {:else if contact}
       <div class="toolbar">
         <h1>{contact.name}</h1>
         <span class="spacer"></span>
-        <button onclick={() => openDraft(ContactService.Edit(contact!.id))} title="Every property, as text">Edit as text</button>
-        <button class="primary" onclick={edit}>Edit</button>
-        <button class="danger" onclick={remove}>Delete</button>
+        <button onclick={() => openDraft(ContactService.Edit(contact!.id))} title={t('event.edit_text.title')}>{t('event.edit_text')}</button>
+        <button class="primary" onclick={edit}>{t('common.edit')}</button>
+        <button class="danger" onclick={remove}>{t('common.delete')}</button>
         <PanelToggles panels={['list']} />
       </div>
       {#if contact.org || contact.title}<p>{[contact.title, contact.org].filter(Boolean).join(', ')}</p>{/if}
       <dl>
-        {#each contact.emails ?? [] as e (e)}<dt>E-mail</dt><dd><a href="mailto:{e}" onclick={(ev) => (ev.preventDefault(), UI.OpenURL('mailto:' + e))}>{e}</a></dd>{/each}
+        {#each contact.emails ?? [] as e (e)}<dt>{t('contacts.email')}</dt><dd><a href="mailto:{e}" onclick={(ev) => (ev.preventDefault(), UI.OpenURL('mailto:' + e))}>{e}</a></dd>{/each}
         {#each contact.phones ?? [] as p (p)}
-          <dt>Phone</dt>
+          <dt>{t('contacts.phone')}</dt>
           <dd><a href="tel:{dial(p)}" onclick={(ev) => (ev.preventDefault(), UI.OpenURL('tel:' + dial(p)))}>{p}</a></dd>
         {/each}
-        {#each contact.addresses ?? [] as a, i (i)}<dt>Address{a.type ? ` (${a.type})` : ''}</dt><dd>{address(a)}</dd>{/each}
-        {#if contact.birthday.date}<dt>Birthday</dt><dd>{contact.birthday.date}</dd>{/if}
-        <dt>Address book</dt>
+        {#each contact.addresses ?? [] as a, i (i)}<dt>{a.type ? t('contacts.address_typed', { type: a.type }) : t('contacts.address')}</dt><dd>{address(a)}</dd>{/each}
+        {#if contact.birthday.date}<dt>{t('contacts.birthday')}</dt><dd>{contact.birthday.date}</dd>{/if}
+        <dt>{t('contacts.book')}</dt>
         <dd>
           {#if books.length > 1}
             <select
               value={contact.book}
-              aria-label="Address book: choose another to move the contact"
+              aria-label={t('contacts.book.move')}
               onchange={(e) => {
                 const to = books.find((b) => b.slug === e.currentTarget.value)
                 if (to && contact) moveTo([contact.id], to)
@@ -279,7 +280,7 @@
       <hr />
       <Links refId={contact.id} />
     {:else}
-      <p class="empty">Select a contact.</p>
+      <p class="empty">{t('contacts.select')}</p>
     {/if}
   </section>
 </div>
