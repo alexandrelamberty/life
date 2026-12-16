@@ -8,6 +8,7 @@
   // note and places them, pictures as previews and the rest as cards; Files
   // places one already attached; Card / preview switches the selected ones;
   // a click on a file's link shows it over the board.
+  import { t } from '../lib/i18n.svelte'
   import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right'
   import Files from '@lucide/svelte/icons/files'
   import LoaderCircle from '@lucide/svelte/icons/loader-circle'
@@ -53,7 +54,7 @@
   async function addFiles(list: FileList | null) {
     if (!board || !pad || !list?.length) return
     const big = [...list].filter((f) => f.size > MAX_ATTACHMENT).map((f) => f.name)
-    if (big.length) return app.notify(`Larger than ${humanSize(MAX_ATTACHMENT)}, not attached: ${big.join(', ')}`, true)
+    if (big.length) return app.notify(t('edit.attach.too_big', { size: humanSize(MAX_ATTACHMENT), files: big.join(', ') }), true)
     adding = true
     try {
       for (const f of list) {
@@ -85,7 +86,7 @@
     if (!pad) return
     try {
       const n = await pad.switchSelected(new Map(files.map((f) => [f.id, f])))
-      if (!n) app.notify(pad.selectedFiles().length ? 'Only pictures show as previews; other files stay cards.' : 'Select a file on the board first.')
+      if (!n) app.notify(pad.selectedFiles().length ? t('pad.only_pictures') : t('pad.select_first'))
     } catch (e) {
       app.notify(message(e), true)
     }
@@ -114,7 +115,7 @@
         if (gone) p.destroy()
         else pad = p
       })
-      .catch((e) => (error = 'Cannot open the drawing: ' + message(e)))
+      .catch((e) => (error = t('pad.cannot_open', { error: message(e) })))
       .finally(() => (loading = false))
     loadFiles().catch((e) => app.notify(message(e), true))
     return () => {
@@ -131,7 +132,7 @@
     try {
       const svg = await pad.svg()
       if (!svg) {
-        error = 'Nothing drawn yet.'
+        error = t('pad.nothing')
         return
       }
       await request.save(svg)
@@ -144,7 +145,7 @@
   }
 
   async function cancel() {
-    if (pad?.changed() && !(await confirmDialog({ title: 'Discard the drawing?', message: 'What you drew since it opened is lost.', confirm: 'Discard', danger: true }))) {
+    if (pad?.changed() && !(await confirmDialog({ title: t('pad.discard.title'), message: t('pad.discard.message'), confirm: t('edit.discard'), danger: true }))) {
       return
     }
     onclose()
@@ -172,48 +173,48 @@
   class="pad"
   role="dialog"
   aria-modal="true"
-  aria-label={board ? 'Whiteboard' : request.svg ? 'Edit the drawing' : 'New drawing'}
+  aria-label={board ? t('pad.board') : request.svg ? t('pad.edit') : t('pad.new')}
   tabindex="-1"
   onkeydowncapture={keysFirst}
   onkeydown={(e) => e.stopPropagation()}
 >
   <div class="bar">
-    <strong>{board ? 'Whiteboard' : request.svg ? 'Edit the drawing' : 'New drawing'}</strong>
+    <strong>{board ? t('pad.board') : request.svg ? t('pad.edit') : t('pad.new')}</strong>
     {#if board}
       <input bind:this={input} type="file" multiple hidden onchange={(e) => addFiles(e.currentTarget.files)} />
-      <IconButton icon={adding ? LoaderCircle : Paperclip} busy={adding} label="Add files: attached to the whiteboard and placed on it" onclick={() => input?.click()} disabled={adding || !pad} />
+      <IconButton icon={adding ? LoaderCircle : Paperclip} busy={adding} label={t('pad.add_files')} onclick={() => input?.click()} disabled={adding || !pad} />
       <span class="menu">
-        <IconButton icon={Files} label="The whiteboard's files: place one" pressed={listing} onclick={() => (listing = !listing)} disabled={!pad} />
+        <IconButton icon={Files} label={t('pad.files')} pressed={listing} onclick={() => (listing = !listing)} disabled={!pad} />
         {#if listing}
           <div class="list" role="menu">
             {#each files as f (f.id)}
               <button role="menuitem" onclick={() => placeFile(f)}><FileIcon mime={f.mime} name={f.name} /><span class="name">{f.name}</span><span class="muted">{humanSize(f.size)}</span></button>
             {:else}
-              <p class="muted">No files yet: Add files attaches them.</p>
+              <p class="muted">{t('pad.no_files')}</p>
             {/each}
           </div>
         {/if}
       </span>
-      <IconButton icon={ArrowLeftRight} label="Card or preview: switch the selected files" onclick={switchSelected} disabled={!pad} />
+      <IconButton icon={ArrowLeftRight} label={t('pad.switch')} onclick={switchSelected} disabled={!pad} />
     {/if}
     <span class="spacer"></span>
     {#if error}<span class="error" role="alert">{error}</span>{/if}
-    <IconButton kind="danger" icon={X} label="Cancel" onclick={cancel} />
-    <IconButton kind="primary" icon={saving ? LoaderCircle : Save} busy={saving} label="Save (Ctrl+S)" onclick={save} disabled={saving || loading || !pad} />
+    <IconButton kind="danger" icon={X} label={t('common.cancel')} onclick={cancel} />
+    <IconButton kind="primary" icon={saving ? LoaderCircle : Save} busy={saving} label={t('edit.save')} onclick={save} disabled={saving || loading || !pad} />
   </div>
   <div class="area">
     <!-- React owns this element: nothing of Svelte's inside it. -->
     <div class="host" bind:this={host}></div>
-    {#if loading}<p class="muted loading">Opening the drawing pad…</p>{/if}
+    {#if loading}<p class="muted loading">{t('pad.opening')}</p>{/if}
     {#if viewing || viewError}
-      <div class="viewer" role="dialog" aria-label={viewing?.filename ?? 'File'}>
+      <div class="viewer" role="dialog" aria-label={viewing?.filename ?? t('pad.file')}>
         <div class="viewbar">
           {#if viewing}<FileIcon mime={viewing.mime} name={viewing.filename} /><strong class="name">{viewing.filename}</strong>{/if}
           <span class="spacer"></span>
-          <IconButton icon={X} label="Close (Escape)" onclick={() => ((viewing = null), (viewError = ''))} />
+          <IconButton icon={X} label={t('common.close_esc')} onclick={() => ((viewing = null), (viewError = ''))} />
         </div>
         <div class="viewbody">
-          {#if viewError}<p class="error">{viewError}</p>{:else if viewing?.viewer === 'file'}<p class="muted">No viewer for this file here.</p>{:else if viewing}<Markdown html={viewing.html} />{/if}
+          {#if viewError}<p class="error">{viewError}</p>{:else if viewing?.viewer === 'file'}<p class="muted">{t('pad.no_viewer')}</p>{:else if viewing}<Markdown html={viewing.html} />{/if}
         </div>
       </div>
     {/if}

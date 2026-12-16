@@ -67,6 +67,13 @@ export function locale(): string {
   return sys.find((s) => match([s]) === l && s.toLowerCase().startsWith(l)) ?? l
 }
 
+const formats = new Map<string, Intl.NumberFormat>()
+function numbers(l: string): Intl.NumberFormat {
+  let f = formats.get(l)
+  if (!f) formats.set(l, (f = new Intl.NumberFormat(l)))
+  return f
+}
+
 const plurals = new Map<string, Intl.PluralRules>()
 function pluralRule(l: string, n: number): Intl.LDMLPluralRule {
   let r = plurals.get(l)
@@ -91,6 +98,11 @@ export function translate(l: string, key: Key, vars?: Record<string, string | nu
   if (typeof m !== 'string') {
     const n = Number(vars?.n)
     m = (Number.isFinite(n) ? m[pluralRule(l, n)] : undefined) ?? m.other ?? ''
+  }
+  // Numbers are written the language's way: 12,480 or 12 480.
+  if (vars && Object.values(vars).some((v) => typeof v === 'number')) {
+    const nf = numbers(l === current.lang ? locale() : l)
+    vars = Object.fromEntries(Object.entries(vars).map(([k, v]) => [k, typeof v === 'number' ? nf.format(v) : v]))
   }
   return fill(m, vars)
 }

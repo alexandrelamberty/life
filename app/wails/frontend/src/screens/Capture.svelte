@@ -4,6 +4,7 @@
   // kind buttons: Tab or ←/→ move among them, Enter takes one and goes to
   // the text (opened on a kind, ?kind=task, it opens on the text). In the
   // text, Enter saves and closes; Escape closes.
+  import { t, typeName } from '../lib/i18n.svelte'
   import { onMount, untrack } from 'svelte'
   import { ItemService, TaskService, UI, message } from '../lib/api'
   import { href, routeFor } from '../lib/route'
@@ -151,9 +152,9 @@
 
 <div class="capture">
   <!-- svelte-ignore a11y_interactive_supports_focus -->
-  <div class="row kinds" role="radiogroup" aria-label="Kind" bind:this={kindButtons} onkeydown={kindKeys}>
+  <div class="row kinds" role="radiogroup" aria-label={t('quick.kind')} bind:this={kindButtons} onkeydown={kindKeys}>
     {#each kinds as k (k)}
-      <button class:active={kind === k} role="radio" aria-checked={kind === k} onclick={() => take(k)}>{k}</button>
+      <button class:active={kind === k} role="radio" aria-checked={kind === k} onclick={() => take(k)}>{typeName(k)}</button>
     {/each}
   </div>
   <textarea
@@ -161,17 +162,17 @@
     bind:value={text}
     onkeydown={key}
     rows="3"
-    placeholder={kind === 'task' ? 'What needs doing?' : kind === 'memo' ? 'Jot it down…' : 'Title, then details on the next lines (Shift+Enter)'}
-    aria-label="Text"
+    placeholder={kind === 'task' ? t('quick.task') : kind === 'memo' ? t('quick.memo') : t('quick.other')}
+    aria-label={t('quick.text')}
   ></textarea>
   {#if kind !== 'task'}
-    <input bind:value={tags} placeholder="tags (optional)" aria-label="Tags" onkeydown={key} />
+    <input bind:value={tags} placeholder={t('quick.tags')} aria-label={t('quick.tags.label')} onkeydown={key} />
   {/if}
   {#if error}<p class="error">{error}</p>{/if}
   <div class="row hint muted">
-    <span>Tab/←→ kind, Enter to write · Enter saves · Ctrl+Enter saves and opens · Esc closes</span>
+    <span>{t('quick.hint')}</span>
     <span class="spacer"></span>
-    <button class="primary" onclick={saveAndClose} disabled={busy || !text.trim()}>Save</button>
+    <button class="primary" onclick={saveAndClose} disabled={busy || !text.trim()}>{t('common.save')}</button>
   </div>
 </div>
 

@@ -3,6 +3,7 @@
   // {{< stl … >}}): an STL file in 3D; drag to turn it, click then wheel or
   // pinch to zoom, right-drag or two fingers to pan. Loaded, with three.js,
   // when it first comes into view.
+  import { t } from '../../lib/i18n.svelte'
   import { onMount } from 'svelte'
   import RotateCcw from '@lucide/svelte/icons/rotate-ccw'
   import EmbedFrame from './EmbedFrame.svelte'
@@ -39,7 +40,7 @@
         reset = view.reset
         info = modelSize(...view.size) + ' · ' + triangleCount(view.triangles)
       } catch (e) {
-        note = 'cannot show it: ' + message(e)
+        note = t('embed.cannot_show', { error: message(e) })
       } finally {
         loading = false
       }
@@ -54,11 +55,11 @@
 
 <EmbedFrame {embed} {info} {note} flush>
   {#snippet tools()}
-    {#if reset}<IconButton flat icon={RotateCcw} size={15} label="Reset the view" onclick={() => reset?.()} />{/if}
+    {#if reset}<IconButton flat icon={RotateCcw} size={15} label={t('embed.reset_view')} onclick={() => reset?.()} />{/if}
   {/snippet}
   <div class="stage" bind:this={box} style:height={cssLength(embed.args.height) ?? '20rem'} class:failed={!!note}>
     <canvas bind:this={canvas}></canvas>
-    {#if loading}<span class="status">Loading…</span>{/if}
+    {#if loading}<span class="status">{t('common.loading')}</span>{/if}
   </div>
 </EmbedFrame>
 

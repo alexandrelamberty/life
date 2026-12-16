@@ -2,6 +2,7 @@
   // A CodeMirror editor for Life Markdown, with `[[` completion by title
   // that inserts the item's ID (section 13). Files pasted or dropped in are
   // handed to attach, and the references it returns are inserted.
+  import { t } from '../lib/i18n.svelte'
   import { onMount } from 'svelte'
   import { Compartment, EditorState, Prec } from '@codemirror/state'
   import { EditorView, keymap, placeholder as ph, drawSelection, highlightActiveLine } from '@codemirror/view'
@@ -131,8 +132,8 @@
 
   function spellEntries(m: SpellMenu): MenuEntry[] {
     const list: MenuEntry[] = m.suggestions.map((s) => ({ label: s, action: () => m.replace(s) }))
-    if (list.length === 0) list.push({ label: 'No suggestions', action: () => {}, disabled: true })
-    list.push(null, { label: `Add “${m.word}” to your words`, action: m.add })
+    if (list.length === 0) list.push({ label: t('spell.no_suggestions'), action: () => {}, disabled: true })
+    list.push(null, { label: t('spell.add_word', { word: m.word }), action: m.add })
     return list
   }
 

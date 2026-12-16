@@ -72,7 +72,7 @@
         {#each drafts as p (p.id)}
           <li>
             {#if p.in_use}
-              <span class="entry muted">{t('today.draft.in_use', { name: draftLabel(p), program: p.in_use.program, pid: p.in_use.pid })}</span>
+              <span class="entry muted">{t('today.draft.in_use', { name: draftLabel(p), program: p.in_use.program, pid: String(p.in_use.pid) })}</span>
             {:else}
               <a href={draftHref(p)}>{draftLabel(p)} <span class="muted">· {p.changed ? t('today.draft.unsaved') : t('today.draft.unchanged')}</span></a>
             {/if}

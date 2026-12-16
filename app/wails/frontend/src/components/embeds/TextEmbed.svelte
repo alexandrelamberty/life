@@ -2,6 +2,7 @@
   // {{< text <id> lang=go height=30rem >}}: a text file, highlighted as
   // code, or rendered when it is Markdown. Go renders both (a fenced block
   // through ItemService.Preview), so they look like the rest of the text.
+  import { t } from '../../lib/i18n.svelte'
   import EmbedFrame from './EmbedFrame.svelte'
   import Markdown from '../Markdown.svelte'
   import { ItemService, message } from '../../lib/api'
@@ -25,12 +26,12 @@
       const buf = await res.arrayBuffer()
       const text = new TextDecoder().decode(buf.slice(0, MAX))
       const lines = text.split('\n').length - (text.endsWith('\n') ? 1 : 0)
-      info = (lines === 1 ? '1 line' : `${lines.toLocaleString('en-US')} lines`) + (buf.byteLength > MAX ? ', the first megabyte' : '')
+      info = t('embed.lines', { n: lines }) + (buf.byteLength > MAX ? t('embed.first_mb') : '')
       const markdown = e.mime === 'text/markdown' || /\.(md|markdown)$/i.test(e.name)
       const src = markdown && !e.args.lang ? text : fence(text, e.args.lang ?? languageOf(e.name))
       html = (await ItemService.Preview(src))?.html ?? ''
     } catch (err) {
-      note = 'cannot show it: ' + message(err)
+      note = t('embed.cannot_show', { error: message(err) })
     }
   }
 </script>

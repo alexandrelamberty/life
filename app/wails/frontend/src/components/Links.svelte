@@ -5,6 +5,7 @@
   // changed by editing the text. While the item is edited, Insert and
   // dragging a link onto the text put a wikilink to it in the text, as the
   // Attachments panel does with files.
+  import { t } from '../lib/i18n.svelte'
   import TextCursorInput from '@lucide/svelte/icons/text-cursor-input'
   import X from '@lucide/svelte/icons/x'
   import IconButton from './IconButton.svelte'
@@ -28,7 +29,7 @@
   let selected = $state(0)
   /** The editor of this item, when it is being edited beside this panel. */
   let ed = $derived(editable && app.editor?.id === refId ? app.editor : null)
-  const notEditing = 'Edit the item to insert links into the text'
+  const notEditing = $derived(t('links.not_editing'))
 
   function drag(e: DragEvent, l: LinkedObject) {
     if (!e.dataTransfer) return
@@ -62,11 +63,11 @@
   async function add(r: SearchResult) {
     query = ''
     found = []
-    await attempt(ItemService.Link(refId, r.ref), `Linked to “${r.title}”`)
+    await attempt(ItemService.Link(refId, r.ref), t('links.linked', { title: r.title }))
   }
 
   async function remove(l: LinkedObject) {
-    await attempt(ItemService.Unlink(refId, l.ref), 'Link removed')
+    await attempt(ItemService.Unlink(refId, l.ref), t('links.removed'))
   }
 
   function key(e: KeyboardEvent) {
@@ -84,27 +85,27 @@
   <section>
     <h3>{title}</h3>
     {#if list.length === 0}
-      <p class="muted">None</p>
+      <p class="muted">{t('common.none')}</p>
     {:else}
       <ul>
         {#each list as l (l.ref + l.via)}
           {@const to = routeFor(l.kind, l.id)}
           {@const via = viaLabel(l.via)}
           {@const canDrag = !!ed && !!to}
-          <li draggable={canDrag} ondragstart={(e) => drag(e, l)} title={canDrag ? 'Drag onto the text to insert a link there' : undefined}>
+          <li draggable={canDrag} ondragstart={(e) => drag(e, l)} title={canDrag ? t('links.drag') : undefined}>
             <span class="what">
-              {#if to}<a href={to}>{l.title || l.ref}</a>{:else}<span class="error" title="not found">{l.ref}</span>{/if}
+              {#if to}<a href={to}>{l.title || l.ref}</a>{:else}<span class="error" title={t('links.not_found')}>{l.ref}</span>{/if}
               <span class="muted">· {l.kind || 'missing'}{via ? ` · ${via}` : ''}</span>
             </span>
             {#if removable && l.via === 'explicit'}
-              <button class="remove" title="Remove this link" onclick={() => remove(l)}><X size={13} /></button>
+              <button class="remove" title={t('links.remove')} onclick={() => remove(l)}><X size={13} /></button>
             {/if}
             {#if editable && !app.mobile && to}
               <IconButton
                 flat
                 icon={TextCursorInput}
                 size={15}
-                label={ed ? 'Insert a link to it at the cursor' : notEditing}
+                label={ed ? t('links.insert') : notEditing}
                 onclick={() => ed?.insertLink(l.ref)}
                 disabled={!ed}
               />
@@ -116,17 +117,17 @@
   </section>
 {/snippet}
 
-{@render links('Linked from', back, false)}
+{@render links(t('links.from'), back, false)}
 {#if outgoing}
-  {@render links('Links to', out, editable)}
+  {@render links(t('links.to'), out, editable)}
   {#if editable}
     <div class="add">
       <input
         bind:value={query}
         oninput={() => search(query)}
         onkeydown={key}
-        placeholder="Add a link…"
-        aria-label="Add a link"
+        placeholder={t('links.add')}
+        aria-label={t('links.add.label')}
         autocomplete="off"
       />
       {#if found.length}

@@ -8,6 +8,7 @@
   // the default program) and Pop out (decision 0063); the error lines of
   // shortcodes a warning icon. Code blocks marked "<language> run"
   // (div.life-run) get a Run bar on the desktop (decision 0039).
+  import { t } from '../lib/i18n.svelte'
   import { mount, onDestroy, unmount } from 'svelte'
   import Code from '@lucide/svelte/icons/code'
   import Copy from '@lucide/svelte/icons/copy'
@@ -95,7 +96,7 @@
     if (!root || !tick) return
     for (const box of root.querySelectorAll<HTMLInputElement>('input[type=checkbox][data-task]')) {
       box.disabled = false
-      box.title = box.checked ? 'Untick' : 'Tick'
+      box.title = box.checked ? t('md.untick') : t('md.tick')
     }
   })
 
@@ -129,7 +130,7 @@
           if (!box.isConnected) return
           const img = document.createElement('img')
           img.className = 'life-diagram-image'
-          img.alt = `${kind === 'dot' ? 'Graphviz' : 'Mermaid'} diagram`
+          img.alt = t('md.diagram', { kind: kind === 'dot' ? 'Graphviz' : 'Mermaid' })
           img.src = url
           box.append(img)
           box.classList.add('drawn')
@@ -183,7 +184,7 @@
         a.append(s)
       }
       if (a.classList.contains('missing')) {
-        a.title = 'This attachment no longer exists'
+        a.title = t('md.missing')
         continue
       }
       // Beside the link: open it in its program, or pop the app's viewer out.
@@ -196,11 +197,11 @@
       actions.className = 'life-file-actions'
       const act = (f: () => Promise<unknown>) => () => f().catch((err) => app.notify(message(err), true))
       if (open) {
-        const props = { icon: ExternalLink, label: `Open ${name} in its default program`, size: 14, flat: true, onclick: act(() => ItemService.OpenAttachment(id)) }
+        const props = { icon: ExternalLink, label: t('md.open_file', { name }), size: 14, flat: true, onclick: act(() => ItemService.OpenAttachment(id)) }
         marks.push(mount(IconButton, { target: actions, props }))
       }
       if (pop) {
-        const props = { icon: PictureInPicture2, label: `Pop ${name} out into a window of its own`, size: 14, flat: true, onclick: act(() => UI.OpenFile(id)) }
+        const props = { icon: PictureInPicture2, label: t('md.pop_out', { name }), size: 14, flat: true, onclick: act(() => UI.OpenFile(id)) }
         marks.push(mount(IconButton, { target: actions, props }))
       }
       a.after(actions)
@@ -222,7 +223,7 @@
       const copy = async () => {
         try {
           await navigator.clipboard.writeText(pre.textContent ?? '')
-          app.notify('Code copied')
+          app.notify(t('md.copied'))
         } catch (e) {
           app.notify(message(e), true)
         }
@@ -230,9 +231,9 @@
       if (box.classList.contains('life-diagram')) {
         // The diagram or its source: Markdown.svelte draws it (drawDiagrams).
         const source = () => box.classList.toggle('show-source')
-        marks.push(mount(IconButton, { target: tools, props: { icon: Code, label: 'Show the source', size: 14, flat: true, onclick: source } }))
+        marks.push(mount(IconButton, { target: tools, props: { icon: Code, label: t('md.source'), size: 14, flat: true, onclick: source } }))
       }
-      marks.push(mount(IconButton, { target: tools, props: { icon: Copy, label: 'Copy the code', size: 14, flat: true, onclick: copy } }))
+      marks.push(mount(IconButton, { target: tools, props: { icon: Copy, label: t('md.copy'), size: 14, flat: true, onclick: copy } }))
       box.prepend(tools)
     }
     // Headings with an id (h-<slug>): a # link to themselves, shown on hover.
@@ -308,7 +309,7 @@
       if (ref) {
         const lo = await ItemService.Locate(ref)
         const to = lo && routeFor(lo.kind, lo.id)
-        if (!to) app.notify(`Not found: ${ref}`, true)
+        if (!to) app.notify(t('md.not_found', { ref }), true)
         else if (follow) await follow(lo.kind, lo.id)
         else go(to)
       } else if (href.startsWith('#')) {

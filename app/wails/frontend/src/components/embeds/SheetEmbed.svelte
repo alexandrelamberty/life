@@ -2,6 +2,7 @@
   // {{< sheet <id> sheet="Budget" rows=20 header=false height=20rem >}}:
   // one sheet of a CSV or XLSX file as a table, its stored values (formulas
   // are not computed again); core/sheet reads it.
+  import { t } from '../../lib/i18n.svelte'
   import EmbedFrame from './EmbedFrame.svelte'
   import { message } from '../../lib/api'
   import { readSheet } from '../../lib/embeds/source'
@@ -21,9 +22,9 @@
   let info = $derived.by(() => {
     if (!book) return ''
     const n = all.length - (header && all.length ? 1 : 0)
-    if (book.cut) return 'the first 500 rows and 50 columns'
-    if (limit && all.length > limit) return `the first ${limit} of ${n} rows`
-    return n === 1 ? '1 row' : `${n.toLocaleString('en-US')} rows`
+    if (book.cut) return t('embed.sheet.cut')
+    if (limit && all.length > limit) return t('embed.sheet.limit', { limit, n })
+    return t('embed.rows', { n })
   })
 
   $effect(() => {
@@ -37,7 +38,7 @@
       .then((b) => {
         book = b
       })
-      .catch((err) => (note = 'cannot show it: ' + message(err)))
+      .catch((err) => (note = t('embed.cannot_show', { error: message(err) })))
   })
 
   /** pad makes every row as wide as the widest, so the grid lines line up. */

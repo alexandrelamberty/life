@@ -1,5 +1,6 @@
 // The 3D model viewer's arguments and caption (decision 0038). These helpers
 // are pure; scene.ts draws the model with three.js.
+import { t } from '../i18n.svelte'
 
 /** View is where the camera starts. STL files are Z-up, as 3D printers use them. */
 export type View = 'iso' | 'front' | 'top' | 'side'
@@ -48,5 +49,5 @@ export function modelSize(x: number, y: number, z: number): string {
 
 /** triangleCount is "1 triangle" or "12,480 triangles". */
 export function triangleCount(n: number): string {
-  return n === 1 ? '1 triangle' : `${n.toLocaleString('en-US')} triangles`
+  return t('embed.triangles', { n })
 }

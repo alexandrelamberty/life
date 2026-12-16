@@ -1,5 +1,6 @@
 // Taking a photo or recording sound into the item being edited (decision
 // 0087): the parts the capture dialog decides with, pure and tested here.
+import { t, tx } from './i18n.svelte'
 
 export type CaptureKind = 'photo' | 'audio'
 
@@ -85,20 +86,24 @@ export function linuxDesktop(userAgent: string): boolean {
  */
 export function mediaError(kind: CaptureKind, e: unknown, linux = false): string {
   const device = kind === 'photo' ? 'camera' : 'microphone'
+  // i18n: capture.err.denied.*
+  // i18n: capture.err.none.*
+  // i18n: capture.err.busy.*
+  // i18n: capture.err.other.*
   const name = e && typeof e === 'object' && 'name' in e ? String((e as { name: unknown }).name) : ''
   switch (name) {
     case 'NotAllowedError':
     case 'SecurityError':
-      return `Life may not use the ${device}: allow it in the system's settings, or attach a file instead.`
+      return tx(`capture.err.denied.${device}`)
     case 'NotFoundError':
     case 'OverconstrainedError':
       if (linux && kind === 'photo')
-        return 'No camera found: the app reaches cameras through PipeWire (packages pipewire, wireplumber and gstreamer1.0-pipewire). Attach a file instead.'
-      return `No ${device} found: attach a file instead.`
+        return t('capture.err.pipewire')
+      return tx(`capture.err.none.${device}`)
     case 'NotReadableError':
     case 'AbortError':
-      return `The ${device} is in use by another program, or could not start.`
+      return tx(`capture.err.busy.${device}`)
     default:
-      return `Cannot use the ${device}: ${e instanceof Error ? e.message : String(e)}`
+      return tx(`capture.err.other.${device}`, { error: e instanceof Error ? e.message : String(e) })
   }
 }

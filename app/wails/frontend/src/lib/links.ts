@@ -1,4 +1,5 @@
 // Helpers for the links panel.
+import { t } from './i18n.svelte'
 
 /**
  * linkQuery turns what the user typed in "Add a link" into a search query:
@@ -14,7 +15,7 @@ export function linkQuery(text: string): string {
 export function viaLabel(via: string): string {
   switch (via) {
     case 'wikilink':
-      return 'in the text'
+      return t('links.via.wikilink')
   }
   return ''
 }

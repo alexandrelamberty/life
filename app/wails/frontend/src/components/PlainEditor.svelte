@@ -3,6 +3,7 @@
   // toolbar): a text area, a row of buttons above the keyboard, and `[[`
   // completion by title that inserts the item's ID, as in the desktop
   // editor. It has the same props and the same insert and set as Editor.
+  import { t, tx } from '../lib/i18n.svelte'
   import Bold from '@lucide/svelte/icons/bold'
   import Code from '@lucide/svelte/icons/code'
   import Heading from '@lucide/svelte/icons/heading'
@@ -41,15 +42,16 @@
   let found: ItemSummary[] = $state([])
   let asked = 0
 
-  const buttons: { action: Action; label: string; icon: typeof Bold }[] = [
-    { action: 'heading', label: 'Heading', icon: Heading },
-    { action: 'bold', label: 'Bold', icon: Bold },
-    { action: 'italic', label: 'Italic', icon: Italic },
-    { action: 'list', label: 'List', icon: List },
-    { action: 'task', label: 'Task', icon: ListChecks },
-    { action: 'link', label: 'Link', icon: Link },
-    { action: 'wikilink', label: 'Link to an item', icon: Brackets },
-    { action: 'code', label: 'Code', icon: Code },
+  const buttons: { action: Action; icon: typeof Bold }[] = [
+    // i18n: toolbar.*
+    { action: 'heading', icon: Heading },
+    { action: 'bold', icon: Bold },
+    { action: 'italic', icon: Italic },
+    { action: 'list', icon: List },
+    { action: 'task', icon: ListChecks },
+    { action: 'link', icon: Link },
+    { action: 'wikilink', icon: Brackets },
+    { action: 'code', icon: Code },
   ]
 
   onMount(() => {
@@ -181,7 +183,7 @@
     onblur={() => setTimeout(close, 150)}
   ></textarea>
   {#if trigger && found.length}
-    <ul class="found" role="listbox" aria-label="Items">
+    <ul class="found" role="listbox" aria-label={t('nav.items')}>
       {#each found as s (s.id)}
         <!-- pointerdown keeps the focus (and the keyboard) in the text area -->
         <li role="option" aria-selected="false" onpointerdown={(e) => (e.preventDefault(), pick(s))}>
@@ -190,14 +192,14 @@
       {/each}
     </ul>
   {/if}
-  <div class="bar" role="toolbar" aria-label="Formatting">
+  <div class="bar" role="toolbar" aria-label={t('toolbar.label')}>
     {#each buttons as b (b.action)}
-      <button title={b.label} aria-label={b.label} onpointerdown={(e) => e.preventDefault()} onclick={() => run(b.action)}>
+      <button title={tx(`toolbar.${b.action}`)} aria-label={tx(`toolbar.${b.action}`)} onpointerdown={(e) => e.preventDefault()} onclick={() => run(b.action)}>
         <b.icon size={18} />
       </button>
     {/each}
     {#if attach}
-      <button title="Attach a file" aria-label="Attach a file" onclick={() => picker?.click()}><Paperclip size={18} /></button>
+      <button title={t('toolbar.attach')} aria-label={t('toolbar.attach')} onclick={() => picker?.click()}><Paperclip size={18} /></button>
       <input bind:this={picker} type="file" multiple hidden onchange={(e) => files(e.currentTarget.files)} />
     {/if}
   </div>

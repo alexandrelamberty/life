@@ -6,6 +6,7 @@
   // the frontmatter stays as it was, behind "Metadata", and the title has
   // its own field (decision 0036). Events, tasks, journal entries and
   // contacts are edited as the whole text on their own page.
+  import { t, typeName, type Key } from '../lib/i18n.svelte'
   import { onDestroy } from 'svelte'
   import Braces from '@lucide/svelte/icons/braces'
   import Code from '@lucide/svelte/icons/code'
@@ -116,9 +117,9 @@
       .catch((e) => (loadError = message(e)))
   })
 
-  const keep = debounce((t: string) => {
+  const keep = debounce((text: string) => {
     if (!draft) return
-    ItemService.Keep(draft.id, t).catch((e) => app.notify(message(e), true))
+    ItemService.Keep(draft.id, text).catch((e) => app.notify(message(e), true))
     dirty = false
   }, 800)
 
@@ -197,10 +198,10 @@
           return
         case 'saved': {
           app.changed()
-          let note = 'Saved'
-          if (res.merged) note += ', merged with a change made elsewhere'
-          if (res.conflicts?.length) note += `; conflicting: ${res.conflicts.join(', ')} (your version kept, see Conflicts)`
-          if (res.conflict_copy) note += '; a conflict copy was made'
+          let note = t('item.saved')
+          if (res.merged) note += t('edit.saved.merged')
+          if (res.conflicts?.length) note += t('edit.saved.conflicting', { fields: res.conflicts.join(', ') })
+          if (res.conflict_copy) note += t('edit.saved.copy')
           app.notify(note, !!(res.conflicts?.length || res.conflict_copy))
           const to = target(res.id)
           if (to) go(to)
@@ -208,11 +209,11 @@
           return
         }
         case 'aborted':
-          app.notify('Empty text: nothing saved')
+          app.notify(t('edit.empty'))
           leave(res.id)
           return
         default:
-          app.notify('No changes')
+          app.notify(t('edit.no_changes'))
           leave(res.id)
       }
     } catch (e) {
@@ -227,7 +228,7 @@
   function quit(force: boolean) {
     if (!draft) return
     if (!force && (draft.changed || text !== draft.content)) {
-      app.notify('No write since last change: :w saves, :q! drops the changes', true)
+      app.notify(t('edit.vim.no_write'), true)
       return
     }
     void discard(true)
@@ -236,7 +237,7 @@
   async function discard(asked = false) {
     if (!draft) return
     if (!asked && (draft.changed || text !== draft.content)) {
-      if (!(await confirmDialog({ title: 'Discard your changes?', confirm: 'Discard', cancel: 'Keep editing', danger: true }))) return
+      if (!(await confirmDialog({ title: t('edit.discard.title'), confirm: t('edit.discard'), cancel: t('edit.keep_editing'), danger: true }))) return
     }
     keep.cancel()
     try {
@@ -251,8 +252,8 @@
 
   /** Why the draft cannot take attachments, or '' when it can. */
   function noAttach(d: Draft): string {
-    if (d.kind) return `Attachments belong to notes, tasks and other items, not to a ${d.kind}`
-    if (d.new) return 'Save the new item first, then attach files to it'
+    if (d.kind) return t('edit.attach.kind', { kind: typeName(d.kind).toLowerCase() })
+    if (d.new) return t('edit.attach.new')
     return ''
   }
 
@@ -270,7 +271,7 @@
     }
     const big = tooLarge(files)
     if (big.length) {
-      app.notify(`Larger than ${humanSize(MAX_ATTACHMENT)}, not attached: ${big.join(', ')}`, true)
+      app.notify(t('edit.attach.too_big', { size: humanSize(MAX_ATTACHMENT), files: big.join(', ') }), true)
       return []
     }
     attaching = true
@@ -377,50 +378,50 @@
     }
   })
 
-  const views: [View, string, typeof Code][] = [
-    ['markdown', 'Markdown', Code],
-    ['split', 'Split: Markdown and rendered side by side', Columns2],
-    ['preview', 'Preview', Eye],
+  const views: [View, Key, typeof Code][] = [
+    ['markdown', 'edit.view.markdown', Code],
+    ['split', 'edit.view.split', Columns2],
+    ['preview', 'edit.view.preview', Eye],
   ]
 </script>
 
 <div class="edit" class:embedded>
   <div class="toolbar">
-    <h1>{draft?.new ? 'New' : 'Edit'} {draft?.kind || draft?.type || ''}</h1>
-    {#if draft?.changed}<span class="chip" title="Recovered from an earlier session">unsaved text</span>{/if}
+    <h1>{t(draft?.new ? 'edit.title.new' : 'edit.title.edit', { type: typeName(draft?.kind || draft?.type || '') })}</h1>
+    {#if draft?.changed}<span class="chip" title={t('edit.recovered')}>{t('today.draft.unsaved')}</span>{/if}
     <span class="spacer"></span>
     {#if draft && !draft.kind && !app.mobile}
       <IconButton
         icon={attaching ? LoaderCircle : Paperclip}
-        label={attaching ? 'Attaching…' : draft.new ? noAttach(draft) : 'Attach files at the cursor (or paste or drop them into the text)'}
+        label={attaching ? t('edit.attaching') : draft.new ? noAttach(draft) : t('edit.attach')}
         onclick={attachFromDialog}
         disabled={attaching || draft.new}
         busy={attaching}
       />
     {/if}
     {#if draft && !draft.kind}
-      <IconButton icon={PenLine} label={draft.new ? noAttach(draft) : 'Draw a sketch, inserted at the cursor'} onclick={sketch} disabled={draft.new} />
-      <IconButton icon={Camera} label={draft.new ? noAttach(draft) : 'Take a photo, inserted at the cursor'} onclick={() => capture('photo')} disabled={draft.new} />
-      <IconButton icon={Mic} label={draft.new ? noAttach(draft) : 'Record sound, inserted at the cursor'} onclick={() => capture('audio')} disabled={draft.new} />
+      <IconButton icon={PenLine} label={draft.new ? noAttach(draft) : t('edit.sketch')} onclick={sketch} disabled={draft.new} />
+      <IconButton icon={Camera} label={draft.new ? noAttach(draft) : t('edit.photo')} onclick={() => capture('photo')} disabled={draft.new} />
+      <IconButton icon={Mic} label={draft.new ? noAttach(draft) : t('edit.audio')} onclick={() => capture('audio')} disabled={draft.new} />
     {/if}
     {#if hidden}
-      <IconButton icon={Braces} label="Metadata: the frontmatter (YAML) of the item" onclick={() => (showMeta = !showMeta)} pressed={showMeta} />
+      <IconButton icon={Braces} label={t('edit.meta')} onclick={() => (showMeta = !showMeta)} pressed={showMeta} />
     {/if}
     {#if app.mobile}
       <IconButton
         icon={showPreview ? Code : Eye}
-        label={showPreview ? 'Text' : 'Preview'}
+        label={showPreview ? t('edit.text') : t('edit.view.preview')}
         onclick={() => setView(view === 'markdown' ? 'preview' : 'markdown')}
       />
     {:else}
-      <div class="views" role="group" aria-label="View">
+      <div class="views" role="group" aria-label={t('edit.views')}>
         {#each views as [v, label, icon] (v)}
-          <IconButton {icon} {label} onclick={() => setView(v)} pressed={view === v} />
+          <IconButton {icon} label={t(label)} onclick={() => setView(v)} pressed={view === v} />
         {/each}
       </div>
     {/if}
-    <IconButton kind="danger" icon={X} label="Discard the changes" onclick={() => discard()} disabled={!draft} />
-    <IconButton kind="primary" icon={Save} label="Save (Ctrl+S)" onclick={save} disabled={!draft || saving} />
+    <IconButton kind="danger" icon={X} label={t('edit.discard_changes')} onclick={() => discard()} disabled={!draft} />
+    <IconButton kind="primary" icon={Save} label={t('edit.save')} onclick={save} disabled={!draft || saving} />
     <PanelToggles {panels} />
   </div>
   {#if loadError}
@@ -435,8 +436,8 @@
         value={title}
         oninput={(e) => changeTitle(e.currentTarget.value)}
         onkeydown={(e) => (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's' && (e.preventDefault(), save())}
-        placeholder="Title"
-        aria-label="Title"
+        placeholder={t('edit.title')}
+        aria-label={t('edit.title')}
       />
       {#if showMeta}
         <div class="meta">

@@ -4,6 +4,7 @@
   // sanitised, SVG as an image. HTML and SVG attachments get it by type.
   // A drawing (an SVG the drawing pad made, or an old sketch: decisions
   // 0059, 0088) gets an Edit button: the edited drawing takes its place.
+  import { t } from '../../lib/i18n.svelte'
   import PenLine from '@lucide/svelte/icons/pen-line'
   import EmbedFrame from './EmbedFrame.svelte'
   import IconButton from '../IconButton.svelte'
@@ -29,7 +30,7 @@
         html = r?.html ?? ''
         loaded = true
       })
-      .catch((err) => (note = 'cannot show it: ' + message(err)))
+      .catch((err) => (note = t('embed.cannot_show', { error: message(err) })))
     drawing = ''
     // A share's SVG is not edited here: the pad replaces attachments. A
     // whiteboard's picture opens with its board tools from the note's
@@ -59,11 +60,11 @@
 
 <EmbedFrame {embed} info={drawing ? 'drawing' : loaded ? 'rendered' : ''} {note} flush>
   {#snippet tools()}
-    {#if drawing}<IconButton flat icon={PenLine} size={15} label="Edit the drawing" onclick={edit} />{/if}
+    {#if drawing}<IconButton flat icon={PenLine} size={15} label={t('pad.edit')} onclick={edit} />{/if}
   {/snippet}
   {#if loaded}
     <div class="rendered" style:max-height={cssLength(embed.args.height) ?? '32rem'}>
-      {#if html.trim()}<Markdown {html} embeds={false} />{:else}<p class="muted">Nothing to show.</p>{/if}
+      {#if html.trim()}<Markdown {html} embeds={false} />{:else}<p class="muted">{t('embed.nothing')}</p>{/if}
     </div>
   {/if}
 </EmbedFrame>

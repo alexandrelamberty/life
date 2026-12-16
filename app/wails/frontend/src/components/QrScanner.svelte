@@ -4,6 +4,7 @@
   // (DeviceService.ScanFrame), which reads the code; onfound gets the
   // pairing link. On Android the app grants the web view the camera after
   // asking the user. Closing it stops the camera.
+  import { t } from '../lib/i18n.svelte'
   import Dialog from './Dialog.svelte'
   import { DeviceService, message } from '../lib/api'
   import { frameSize } from '../lib/devices'
@@ -46,7 +47,7 @@
 
     ;(async () => {
       if (!navigator.mediaDevices?.getUserMedia) {
-        error = 'This device offers no camera to the app. Paste the pairing link instead.'
+        error = t('qr.no_camera')
         waiting = false
         return
       }
@@ -62,7 +63,7 @@
         timer = window.setInterval(tick, 400)
       } catch (e) {
         waiting = false
-        error = `The camera could not start: ${message(e)}. Allow the camera for Life, or paste the pairing link instead.`
+        error = t('qr.camera_failed', { error: message(e) })
       }
     })()
 
@@ -75,16 +76,15 @@
 </script>
 
 <Dialog labelledby="qr-scan-title" {onclose}>
-  <h2 id="qr-scan-title">Scan the pairing code</h2>
+  <h2 id="qr-scan-title">{t('qr.title')}</h2>
   <p class="muted">
-    On a paired admin device, open Settings → Devices → Pair a device; or on the server, run
-    <code>lifed pair --qr --url https://…</code>. Hold the code in the frame.
+    {@html t('qr.help', { cmd: '<code>lifed pair --qr --url https://…</code>' })}
   </p>
   <!-- svelte-ignore a11y_media_has_caption -->
   <video bind:this={video} playsinline muted class:hidden={waiting && !error}></video>
-  {#if waiting && !error}<p class="muted">Starting the camera…</p>{/if}
+  {#if waiting && !error}<p class="muted">{t('capture.starting.camera')}</p>{/if}
   {#if error}<p class="error">{error}</p>{/if}
-  <div class="row"><button onclick={onclose}>Cancel</button></div>
+  <div class="row"><button onclick={onclose}>{t('common.cancel')}</button></div>
 </Dialog>
 
 <style>

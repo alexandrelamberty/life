@@ -1,5 +1,5 @@
 // Choices the properties panel offers (core/model; the service validates).
-import { tx } from './i18n.svelte'
+import { t, tx } from './i18n.svelte'
 
 const status: Record<string, string[]> = {
   project: ['planned', 'active', 'paused', 'done', 'cancelled'],
@@ -57,7 +57,11 @@ export function shortURL(u: string): string {
 }
 
 /** Labels of the list fields, which the properties column edits one URL at a time. */
-export const listLabels: Record<string, { add: string; placeholder: string }> = {
-  sources: { add: 'Add a source code URL', placeholder: 'https://git.example.org/me/project' },
-  websites: { add: 'Add a website', placeholder: 'https://example.org' },
+export const listLabels: Record<string, { add: () => string; placeholder: string }> = {
+  sources: { add: () => t('props.sources.add'), placeholder: 'https://git.example.org/me/project' },
+  websites: { add: () => t('props.websites.add'), placeholder: 'https://example.org' },
 }
+
+// i18n: field.*
+/** fieldName is a field's name as the properties panel shows it. */
+export const fieldName = (name: string) => tx(`field.${name}`, undefined, name)

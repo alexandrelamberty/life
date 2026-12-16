@@ -1,6 +1,7 @@
 <script lang="ts">
   // The player of the audio and video viewers: the file as a blob: URL
   // (lib/embeds/media.ts), fetched when the player comes into view.
+  import { t } from '../../lib/i18n.svelte'
   import { onMount } from 'svelte'
   import EmbedFrame from './EmbedFrame.svelte'
   import { attachmentSrc, cssLength, flag, seconds, type Embed } from '../../lib/embeds/embed'
@@ -26,9 +27,9 @@
           if (gone) return URL.revokeObjectURL(u)
           url = u
           src = u
-          timer = setTimeout(() => (note ||= stalled), stallAfter)
+          timer = setTimeout(() => (note ||= stalled()), stallAfter)
         })
-        .catch((e) => (note = 'cannot load it: ' + message(e)))
+        .catch((e) => (note = t('embed.cannot_load', { error: message(e) })))
     })
     return () => {
       gone = true
@@ -40,7 +41,7 @@
 
   function ready(e: Event) {
     clearTimeout(timer)
-    if (note === stalled) note = ''
+    if (note === stalled()) note = ''
     const m = e.currentTarget as HTMLMediaElement
     info = duration(m.duration)
     if (start && m.currentTime < start) m.currentTime = start

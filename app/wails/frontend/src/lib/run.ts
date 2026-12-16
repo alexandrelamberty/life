@@ -37,7 +37,3 @@ export function runSummary(d: RunDone): string {
 export function runFailed(d: RunDone): boolean {
   return !!d.error || d.exit !== 0
 }
-
-/** The Run button's tooltip when it cannot run. */
-export const runOff = 'Running code is off: set enabled = true under [app.run] in config.toml'
-export const saveFirst = 'Save the item to run this block'

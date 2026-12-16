@@ -3,9 +3,10 @@
   // (ItemService.Set), so validation is the same. placement "top": type,
   // notebook and status in a row above the text; "side": the rest, for the
   // side panel.
+  import { locale, t, typeName } from '../lib/i18n.svelte'
   import X from '@lucide/svelte/icons/x'
   import { ItemService, UI, message, type Item, type Collection } from '../lib/api'
-  import { choices, listLabels, setExpr, shortURL, splitFields, tagList } from '../lib/fields'
+  import { choices, fieldName, listLabels, setExpr, shortURL, splitFields, statusName, tagList } from '../lib/fields'
   import IconButton from './IconButton.svelte'
   import { categorized } from '../lib/categories'
   import { itemTypes } from '../lib/route'
@@ -41,7 +42,7 @@
 
   async function convert(to: string) {
     if (to === item.type) return
-    const it = await attempt(ItemService.Convert(item.id, to), `Converted to ${to}`)
+    const it = await attempt(ItemService.Convert(item.id, to), t('props.converted', { type: typeName(to) }))
     if (it) onchange(it)
   }
 
@@ -80,7 +81,7 @@
       {#each f.values ?? [] as u (u)}
         <li>
           <a href={u} title={u} onclick={(e) => (e.preventDefault(), openURL(u))}>{shortURL(u)}</a>
-          <IconButton flat icon={X} size={14} label="Remove {u}" onclick={() => set(`${f.name}-=${u}`)} />
+          <IconButton flat icon={X} size={14} label={t('props.remove', { value: u })} onclick={() => set(`${f.name}-=${u}`)} />
         </li>
       {/each}
     </ul>
@@ -89,7 +90,7 @@
         type="url"
         bind:value={newURL[f.name]}
         placeholder={listLabels[f.name]?.placeholder ?? 'https://…'}
-        aria-label={listLabels[f.name]?.add ?? `Add to ${f.name}`}
+        aria-label={listLabels[f.name]?.add() ?? t('props.add_to', { field: fieldName(f.name) })}
         spellcheck="false"
       />
     </form>
@@ -97,20 +98,20 @@
     <SuggestInput
       value={f.value}
       options={categories}
-      label="category"
+      label={fieldName('category')}
       placeholder="Software / Go"
       onchange={(v) => set(setExpr('category', v))}
     />
   {:else if opts}
-    <select value={f.value} onchange={(e) => set(setExpr(f.name, e.currentTarget.value))} aria-label={f.name}>
+    <select value={f.value} onchange={(e) => set(setExpr(f.name, e.currentTarget.value))} aria-label={fieldName(f.name)}>
       {#if !f.value}<option value="">—</option>{/if}
-      {#each opts as o (o)}<option value={o}>{o}</option>{/each}
+      {#each opts as o (o)}<option value={o}>{f.name === 'status' ? statusName(o) : o}</option>{/each}
     </select>
   {:else}
     <input
       type={f.kind === 'date' ? 'date' : f.kind === 'int' ? 'number' : 'text'}
       value={f.value}
-      aria-label={f.name}
+      aria-label={fieldName(f.name)}
       onchange={(e) => set(setExpr(f.name, e.currentTarget.value))}
     />
   {/if}
@@ -119,48 +120,48 @@
 {#if placement === 'top'}
   <div class="top">
     <label>
-      <span>Type</span>
+      <span>{t('props.type')}</span>
       <select value={item.type} onchange={(e) => convert(e.currentTarget.value)}>
-        {#each itemTypes as t (t)}<option value={t}>{t}</option>{/each}
+        {#each itemTypes as ty (ty)}<option value={ty}>{typeName(ty)}</option>{/each}
       </select>
     </label>
     <label>
-      <span>Notebook</span>
+      <span>{t('props.notebook')}</span>
       <select value={item.notebook} onchange={(e) => set(setExpr('notebook', e.currentTarget.value))}>
         {#each notebooks as n (n.slug)}<option value={n.slug}>{n.name || n.slug}</option>{/each}
         {#if !notebooks.some((n) => n.slug === item.notebook)}<option value={item.notebook}>{item.notebook}</option>{/if}
       </select>
     </label>
     {#each fields.top as f (f.name)}
-      <label><span>{f.name}</span>{@render field(f)}</label>
+      <label><span>{fieldName(f.name)}</span>{@render field(f)}</label>
     {/each}
   </div>
 {:else}
 <dl>
   {#each fields.side as f (f.name)}
-    <dt>{f.name}</dt>
+    <dt>{fieldName(f.name)}</dt>
     <dd>{@render field(f)}</dd>
   {/each}
-  <dt>Tags</dt>
+  <dt>{t('props.tags')}</dt>
   <dd>
     <div class="row">
-      {#each item.tags as t (t)}
+      {#each item.tags as tag (tag)}
         <span class="chip">
-          <a href="#/items?tag={encodeURIComponent(t)}">#{t}</a>
-          <button class="link" title="Remove {t}" onclick={() => set(`tags-=${t}`)}>×</button>
+          <a href="#/items?tag={encodeURIComponent(tag)}">#{tag}</a>
+          <button class="link" title={t('props.remove', { value: tag })} onclick={() => set(`tags-=${tag}`)}>×</button>
         </span>
       {/each}
     </div>
-    <form onsubmit={addTags}><input bind:value={newTag} placeholder="Add tags" aria-label="Add tags" /></form>
+    <form onsubmit={addTags}><input bind:value={newTag} placeholder={t('props.add_tags')} aria-label={t('props.add_tags')} /></form>
   </dd>
-  <dt>Flags</dt>
+  <dt>{t('props.flags')}</dt>
   <dd class="row">
-    <label class="check"><input type="checkbox" checked={item.pinned} onchange={(e) => set(`pinned=${e.currentTarget.checked}`)} /> pinned</label>
-    <label class="check"><input type="checkbox" checked={item.archived} onchange={(e) => set(`archived=${e.currentTarget.checked}`)} /> archived</label>
+    <label class="check"><input type="checkbox" checked={item.pinned} onchange={(e) => set(`pinned=${e.currentTarget.checked}`)} /> {t('props.pinned')}</label>
+    <label class="check"><input type="checkbox" checked={item.archived} onchange={(e) => set(`archived=${e.currentTarget.checked}`)} /> {t('props.archived')}</label>
   </dd>
-  <dt>Dates</dt>
+  <dt>{t('props.dates')}</dt>
   <dd class="muted small">
-    Created {new Date(item.created).toLocaleString()}<br />Updated {new Date(item.updated).toLocaleString()}
+    {t('props.created', { when: new Date(item.created).toLocaleString(locale()) })}<br />{t('props.updated', { when: new Date(item.updated).toLocaleString(locale()) })}
   </dd>
 </dl>
 {/if}

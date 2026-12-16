@@ -9,6 +9,7 @@
   // In a file's own window (decisions 0063, 0085) the viewer fills the
   // window, edge to edge, and the header's text and buttons go to a status
   // bar under it, with Save… and Print.
+  import { t } from '../../lib/i18n.svelte'
   import type { Snippet } from 'svelte'
   import Download from '@lucide/svelte/icons/download'
   import ExternalLink from '@lucide/svelte/icons/external-link'
@@ -56,7 +57,7 @@
 
   async function saveCopy() {
     try {
-      if (await save?.()) app.notify(`Saved ${embed.name}`)
+      if (await save?.()) app.notify(t('embed.saved', { name: embed.name }))
     } catch (e) {
       app.notify(message(e), true)
     }
@@ -97,22 +98,22 @@
         {@render tools?.()}
         {#if canOpen}
           {#if embed.open}
-            <button class="act" onclick={embed.open} title="Open in its default program"><ExternalLink size={14} /> Open</button>
+            <button class="act" onclick={embed.open} title={t('embed.open.title')}><ExternalLink size={14} /> {t('embed.open')}</button>
           {:else}
-            <a class="act" href={embed.src} title="Open in its default program"><ExternalLink size={14} /> Open</a>
+            <a class="act" href={embed.src} title={t('embed.open.title')}><ExternalLink size={14} /> {t('embed.open')}</a>
           {/if}
         {/if}
         {#if save}
-          <button class="act" onclick={saveCopy} title="Save a copy of the file"><Download size={14} /> Save…</button>
+          <button class="act" onclick={saveCopy} title={t('embed.save.title')}><Download size={14} /> {t('embed.save')}</button>
         {/if}
         {#if canPrint(embed.kind)}
-          <button class="act" onclick={printFile} disabled={printing} title="Print the file">
+          <button class="act" onclick={printFile} disabled={printing} title={t('embed.print.title')}>
             <Printer size={14} />
-            {printing ? 'Preparing…' : 'Print'}
+            {printing ? t('embed.preparing') : t('embed.print')}
           </button>
         {/if}
       </span>
-      <span class="hint">Esc closes</span>
+      <span class="hint">{t('embed.esc')}</span>
     </div>
   </figure>
 {:else}
@@ -120,21 +121,21 @@
   <div class="head">
     <FileIcon mime={embed.mime} name={embed.name} />
     {#if embed.open}
-      <button class="name" onclick={embed.open} title={canOpen ? 'Open in its default program' : embed.name}>{embed.name}</button>
+      <button class="name" onclick={embed.open} title={canOpen ? t('embed.open.title') : embed.name}>{embed.name}</button>
     {:else}
-      <a class="name" href={embed.src} title={canOpen ? 'Open in its default program' : embed.name}>{embed.name}</a>
+      <a class="name" href={embed.src} title={canOpen ? t('embed.open.title') : embed.name}>{embed.name}</a>
     {/if}
     {#if facts}<span class="facts">{facts}</span>{/if}
     {#if note}<span class="note">{note}</span>{/if}
     <span class="tools">
       {@render tools?.()}
       {#if canPop && (embed.id || embed.popOut)}
-        <button class="open" onclick={popOut} title="Pop out into a window of its own" aria-label="Pop out into a window of its own"><PictureInPicture2 size={15} /></button>
+        <button class="open" onclick={popOut} title={t('embed.pop_out')} aria-label={t('embed.pop_out')}><PictureInPicture2 size={15} /></button>
       {/if}
       {#if canOpen && embed.open}
-        <button class="open" onclick={embed.open} title="Open in its default program" aria-label="Open in its default program"><ExternalLink size={15} /></button>
+        <button class="open" onclick={embed.open} title={t('embed.open.title')} aria-label={t('embed.open.title')}><ExternalLink size={15} /></button>
       {:else if canOpen}
-        <a class="open" href={embed.src} title="Open in its default program" aria-label="Open in its default program"><ExternalLink size={15} /></a>
+        <a class="open" href={embed.src} title={t('embed.open.title')} aria-label={t('embed.open.title')}><ExternalLink size={15} /></a>
       {/if}
     </span>
   </div>
