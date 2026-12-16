@@ -13,6 +13,7 @@
   import { SiteService, UI, message, type SitePageFile, type SitePageText } from '../lib/api'
   import { app, confirmDialog } from '../lib/state.svelte'
   import { isPageFile, pageFolders, pageURL, shortcodeFor } from '../lib/website'
+  import { humanSize } from '../lib/attach'
 
   let {
     section,
@@ -145,10 +146,6 @@
     app.notify(t('pagefiles.copied', { text: s }))
   }
 
-  function size(n: number): string {
-    return n < 1024 ? `${n} B` : n < 1 << 20 ? `${(n / 1024).toFixed(0)} KB` : `${(n / (1 << 20)).toFixed(1)} MB`
-  }
-
   function href(path: string): string | null {
     const u = pageURL(path, section, domains)
     return u && preview ? preview.replace(/\/$/, '') + u : null
@@ -181,7 +178,7 @@
             <a class="muted small" href={link} onclick={(e) => { e.preventDefault(); UI.OpenURL(link) }}>{url}</a>
           {:else}<span class="muted small">{url}</span>{/if}
         {:else if f.size || !isPageFile(f.path)}
-          <span class="muted small">{size(f.size)}</span>
+          <span class="muted small">{humanSize(f.size)}</span>
         {/if}
         <span class="spacer"></span>
         {#if sc}<IconButton icon={Copy} size={14} label={t('pagefiles.copy', { text: sc })} onclick={() => copy(sc)} />{/if}

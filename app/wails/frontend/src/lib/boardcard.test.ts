@@ -45,7 +45,7 @@ describe('board files (decision 0089)', () => {
   it('draws a card with the name escaped', () => {
     const svg = cardSVG({ id, name: 'a<b>&"c".pdf', size: 30720, mime: 'application/pdf' })
     expect(svg).toContain('a&lt;b&gt;&amp;&quot;c&quot;.pdf')
-    expect(svg).toContain('PDF · 30.0 KB')
+    expect(svg).toContain('PDF · 30 KB')
     expect(svg).toMatch(/^<svg xmlns="http:\/\/www.w3.org\/2000\/svg" width="260" height="72"/)
   })
 })
