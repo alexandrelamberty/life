@@ -38,7 +38,7 @@ Hunspell files of SCOWL and of LibreOffice's French dictionary.
   - English: 0.4 s and 25 MB (Node), 1 µs per checked word.
   - French: 12.5 s and 367 MB. That is unusable on a phone.
 - **Hunspell compiled to WebAssembly does.** The package is `hunspell-wasm`
-  0.3.0: Hunspell 1.7, an 800 KB `.wasm` file and no dependencies. Its
+  0.3.0: Hunspell with an 800 KB `.wasm` file and no dependencies. Its
   licence is MPL 1.1 / LGPL 2 / GPL 2; the app takes it under MPL 1.1 and
   says so in About. It reads LibreOffice's `.aff`/`.dic` files as they are.
 
