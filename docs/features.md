@@ -25,9 +25,11 @@ What Life Suite does today, part by part. Planned features are in the
   exports include them; `lifed check --blobs` verifies them.
 - `life export` writes everything as Markdown files (optionally committed to git);
   `life import` reads them back without overwriting anything.
-- `life import --markdown <dir>` brings a folder of Markdown files in as notes:
-  frontmatter fields, a category from the folders, attachments and links between
-  them; the desktop app does it from Settings → Import.
+- `life import --markdown <dir>` brings a folder of Markdown files in as notes,
+  or with `--type` as memos, projects, ideas or articles: frontmatter fields
+  (a project's status, an article's url), a category from the folders (a tag on
+  memos and ideas), attachments and links between them; the desktop app does it
+  from Settings → Import, with an "Import as" picker.
 - `life doctor`, `life config`, shell completion, `--json` output.
 
 ## Calendars, tasks, journal and contacts
@@ -106,7 +108,8 @@ What Life Suite does today, part by part. Planned features are in the
   day/week/month calendar, journal, contacts, a Ctrl+K palette (commands and
   search), conflicts, pairing and background sync.
 - Attachments in the text open in their program, or pop out into a floating
-  window of their own with Life's viewer (sheets, PDFs, documents, text…).
+  window of their own with Life's viewer (sheets, PDFs, documents, text…),
+  edge to edge, with a status bar to open, save a copy or print the file.
 - Ctrl+K opens a found item in the window or in the floating quick viewer
   (your choice; Shift+Enter the other way); pin the viewers to keep several
   notes open side by side, each in its own small window.
@@ -114,7 +117,10 @@ What Life Suite does today, part by part. Planned features are in the
   folders in a tree, see a file in the viewer an attachment gets (sheets,
   documents, PDFs, media, code; Markdown rendered as an item), open it in its program, pop it out,
   save a copy, attach it to an item, upload (or drop files on the list), make
-  folders, rename and delete; on the phone too, without open, pop out and save.
+  folders, rename, move and delete; on the phone too, without open, pop out and save.
+  Move to… picks a folder of the share; on the desktop select rows with
+  Ctrl/Shift+click and drag them onto a folder of the list, the tree or the
+  path.
 - Settings → Backup: this device's backups, made daily while the app runs or
   on demand, copied to a network share if you like, and restored (also from
   the share) after typing the backup's name; Settings → Network shares adds
@@ -141,9 +147,15 @@ What Life Suite does today, part by part. Planned features are in the
 - The rendered text has a reading layout of its own: GitHub-style alerts
   (`> [!NOTE]`, `[!TIP]`, `[!WARNING]`…), code blocks with their language and
   a Copy button, and `#` links on headings that `[see](#heading)` links follow.
-- Sketches: draw with a pen (pressure, palm rejection, the eraser end), a
-  finger or the mouse, saved as an SVG attachment you can open and edit
-  again.
+- Drawings on Excalidraw: a pen (pressure, palm rejection), a finger or the
+  mouse, shapes, arrows, text and pictures, saved as an SVG attachment you
+  can open and edit again; older sketches open as freehand lines.
+- Whiteboards: Excalidraw boards that hold the note's files as cards or
+  previews, each opening in the app's viewer; a board is a note, so it
+  syncs, exports and shows everywhere as a picture.
+- Photos and sound recordings taken in the editor (camera and microphone
+  buttons), checked, then attached and inserted at the cursor; desktop,
+  phone and tablet.
 - ` ```html render `, ` ```markdown render ` and ` ```svg render ` blocks,
   and attached HTML, Markdown and SVG files, show what they render to,
   sanitised.

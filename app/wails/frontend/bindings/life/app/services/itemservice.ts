@@ -66,6 +66,14 @@ export function Backlinks(ref: string): $CancellablePromise<$models.LinkedObject
 }
 
 /**
+ * BoardPicture returns a whiteboard's picture (board.svg), or nil before
+ * its first save.
+ */
+export function BoardPicture(id: string): $CancellablePromise<$models.Attachment | null> {
+    return $Call.ByID(117894436, id);
+}
+
+/**
  * Categories lists the categories of items of type t, or of every type
  * with categories when t is "" (decisions 0041, 0080).
  */
@@ -226,6 +234,14 @@ export function New(t: string, notebook: string): $CancellablePromise<editflow$0
 }
 
 /**
+ * NewBoard creates a whiteboard (a note marked board: true, decision 0089)
+ * titled title in notebook ("" = the default one).
+ */
+export function NewBoard(title: string, notebook: string): $CancellablePromise<$models.Item | null> {
+    return $Call.ByID(129656816, title, notebook);
+}
+
+/**
  * Notebooks lists the notebooks.
  */
 export function Notebooks(): $CancellablePromise<$models.Collection[] | null> {
@@ -336,6 +352,15 @@ export function ReplaceAttachment(attID: string, name: string, data: string): $C
  */
 export function SaveAttachment(attID: string, dest: string): $CancellablePromise<void> {
     return $Call.ByID(1895766030, attID, dest);
+}
+
+/**
+ * SaveBoard stores data, the board's SVG in base64, as the picture of
+ * whiteboard id: in place of the one before, or at the top of its body the
+ * first time.
+ */
+export function SaveBoard(id: string, data: string): $CancellablePromise<$models.Attachment | null> {
+    return $Call.ByID(1661911833, id, data);
 }
 
 /**

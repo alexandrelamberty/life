@@ -162,6 +162,7 @@ func TestDetectMIME(t *testing.T) {
 	cases := []struct{ name, head, want string }{
 		{"a.PNG", "", "image/png"},
 		{"a.svg", "", "image/svg+xml"},
+		{"recording.weba", "", "audio/webm"},
 		{"part.STL", "solid part", "model/stl"},
 		{"noext", "%PDF-1.7", "application/pdf"},
 		{"noext", "\x89PNG\r\n\x1a\n", "image/png"},

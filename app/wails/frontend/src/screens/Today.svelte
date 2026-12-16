@@ -34,7 +34,7 @@
     CalendarService.Agenda(d, isoDate(addDays(today, 1)), []).then((v) => (agenda = v ?? []))
     TaskService.List({ show: 'today', lists: [], category: '' }).then((v) => (tasks = v ?? []))
     JournalService.ForDate(d).then((v) => (journal = v))
-    ItemService.List({ type: '', tags: [], status: '', category: '', notebook: '', archived: '', pinned: true, pinned_first: false, sort: '', limit: 20 }).then(
+    ItemService.List({ type: '', boards: '', tags: [], status: '', category: '', notebook: '', archived: '', pinned: true, pinned_first: false, sort: '', limit: 20 }).then(
       (v) => (pinned = v ?? []),
     )
     ItemService.Drafts().then((v) => (drafts = v ?? []))

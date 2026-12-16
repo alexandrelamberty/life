@@ -6,7 +6,8 @@
   import MoreSheet from './components/MoreSheet.svelte'
   import Notice from './components/Notice.svelte'
   import SearchPalette from './components/SearchPalette.svelte'
-  import SketchPad from './components/SketchPad.svelte'
+  import DrawingPad from './components/DrawingPad.svelte'
+  import CaptureDialog from './components/CaptureDialog.svelte'
   import Sidebar from './components/Sidebar.svelte'
   import TabBar from './components/TabBar.svelte'
   import Calendar from './screens/Calendar.svelte'
@@ -32,6 +33,7 @@
   import { debounce } from './lib/debounce'
   import { app, go } from './lib/state.svelte'
   import { sketchpad } from './lib/sketchpad.svelte'
+  import { capturepad } from './lib/capturepad.svelte'
   import { href, itemHref } from './lib/route'
   import { filesPlace, quickShareFile as quickShareFileOf } from './lib/files'
   import { applyTheme } from './lib/theme'
@@ -231,7 +233,8 @@
   </div>
   {#if app.searchOpen}<SearchPalette />{/if}
 {/if}
-{#if sketchpad.request}{#key sketchpad.request}<SketchPad request={sketchpad.request} onclose={() => (sketchpad.request = null)} />{/key}{/if}
+{#if sketchpad.request}{#key sketchpad.request}<DrawingPad request={sketchpad.request} onclose={() => (sketchpad.request = null)} />{/key}{/if}
+{#if capturepad.request}{#key capturepad.request}<CaptureDialog request={capturepad.request} onclose={() => (capturepad.request = null)} />{/key}{/if}
 {#if app.chooser}<ChooseCollection chooser={app.chooser} />{/if}
 {#if app.confirm}{#key app.confirm}<ConfirmDialog request={app.confirm} />{/key}{/if}
 <Notice />

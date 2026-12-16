@@ -13,19 +13,22 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as mdimport$0 from "../../core/mdimport/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as model$0 from "../../core/model/models.js";
 
 /**
- * Import imports dir into the notebook (created when missing). Notes
- * imported before are left alone.
+ * Import imports dir as items of type typ into the notebook (created when
+ * missing). Files imported before are left alone.
  */
-export function Import(dir: string, notebook: string): $CancellablePromise<mdimport$0.Report | null> {
-    return $Call.ByID(3112156421, dir, notebook);
+export function Import(dir: string, notebook: string, typ: model$0.ItemType): $CancellablePromise<mdimport$0.Report | null> {
+    return $Call.ByID(3112156421, dir, notebook, typ);
 }
 
 /**
- * Preview reads dir and returns what importing it into the notebook would
- * do, writing nothing.
+ * Preview reads dir and returns what importing it as items of type typ
+ * into the notebook would do, writing nothing.
  */
-export function Preview(dir: string, notebook: string): $CancellablePromise<mdimport$0.Report | null> {
-    return $Call.ByID(3086328444, dir, notebook);
+export function Preview(dir: string, notebook: string, typ: model$0.ItemType): $CancellablePromise<mdimport$0.Report | null> {
+    return $Call.ByID(3086328444, dir, notebook, typ);
 }

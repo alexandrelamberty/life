@@ -147,4 +147,30 @@ func TestImportMarkdown(t *testing.T) {
 		t.Errorf("again: %+v", rep)
 	}
 	c.fails(exitUsage, "import", dir, "--notebook", "kb")
+	c.fails(exitUsage, "import", dir, "--type", "project")
+	c.fails(exitUsage, "import", "--markdown", dir, "--type", "board")
+}
+
+// --type imports the files as another item type (decision 0084).
+func TestImportMarkdownType(t *testing.T) {
+	c := newCLI(t)
+	dir := t.TempDir()
+	os.MkdirAll(filepath.Join(dir, "home", "garden"), 0o755)
+	os.MkdirAll(filepath.Join(dir, "work"), 0o755)
+	os.WriteFile(filepath.Join(dir, "home", "garden", "shed.md"), []byte("---\nstatus: active\n---\n# Shed\n\nBuild it.\n"), 0o644)
+	os.WriteFile(filepath.Join(dir, "work", "plan.md"), []byte("# Plan\n"), 0o644)
+
+	c.ok("import", "--markdown", dir, "--type", "project")
+	if got := c.ok("project", "list", "--format", "plain"); !strings.Contains(got, "Shed") || !strings.Contains(got, "active") {
+		t.Errorf("projects:\n%s", got)
+	}
+	dir2 := t.TempDir()
+	os.MkdirAll(filepath.Join(dir2, "home", "garden"), 0o755)
+	os.MkdirAll(filepath.Join(dir2, "work"), 0o755)
+	os.WriteFile(filepath.Join(dir2, "home", "garden", "pond.md"), []byte("# Pond\n"), 0o644)
+	os.WriteFile(filepath.Join(dir2, "work", "desk.md"), []byte("# Desk\n"), 0o644)
+	c.ok("import", "--markdown", dir2, "--type", "idea")
+	if got := c.ok("idea", "list", "--tag", "home/garden", "--format", "plain"); !strings.Contains(got, "Pond") {
+		t.Errorf("ideas:\n%s", got)
+	}
 }

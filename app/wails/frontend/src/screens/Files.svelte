@@ -5,11 +5,16 @@
   // program, pop it out, save it elsewhere, attach it to an item, rename or
   // delete it. Files are uploaded with the button or dropped on the list
   // (desktop). On the phone, the folder or the file, one at a time.
+  //
+  // Moving inside a share (decision 0086): Move to… on a row or the file
+  // picks a folder; on the desktop Ctrl/Shift+click selects rows, and rows
+  // drag onto a folder of the list, the tree or the path above.
   import ChevronLeft from '@lucide/svelte/icons/chevron-left'
   import ChevronRight from '@lucide/svelte/icons/chevron-right'
   import Download from '@lucide/svelte/icons/download'
   import ExternalLink from '@lucide/svelte/icons/external-link'
   import Folder from '@lucide/svelte/icons/folder'
+  import FolderInput from '@lucide/svelte/icons/folder-input'
   import FolderPlus from '@lucide/svelte/icons/folder-plus'
   import Paperclip from '@lucide/svelte/icons/paperclip'
   import Pencil from '@lucide/svelte/icons/pencil'
@@ -22,15 +27,18 @@
   import FileIcon from '../components/FileIcon.svelte'
   import FileTree from '../components/FileTree.svelte'
   import IconButton from '../components/IconButton.svelte'
+  import MoveToFolder from '../components/MoveToFolder.svelte'
   import NameDialog from '../components/NameDialog.svelte'
+  import SelectionBar from '../components/SelectionBar.svelte'
   import PanelToggles from '../components/PanelToggles.svelte'
   import Splitter from '../components/Splitter.svelte'
   import { FileService, ShareService, UI, events, message, on, type FileEntry, type FileListing, type SearchResult, type ShareView } from '../lib/api'
-  import { humanSize, toBase64 } from '../lib/attach'
+  import { humanSize, fileBase64 } from '../lib/attach'
   import { showList } from '../lib/columns'
   import type { Embed } from '../lib/embeds/embed'
   import { viewers } from '../lib/embeds/viewers'
-  import { countText, crumbs, fileEmbed, filesHref, joinPath } from '../lib/files'
+  import { baseName, canMoveInto, countText, crumbs, fileEmbed, filesHref, joinPath, moveNotice } from '../lib/files'
+  import { dragged, kept, moveData, moveType, mods, none, select, selecting, type Selection } from '../lib/move'
   import { href } from '../lib/route'
   import { kindLabel } from '../lib/shares'
   import { app, confirmDialog, go } from '../lib/state.svelte'
@@ -46,6 +54,12 @@
   // The dialogs: a name for a new folder or a rename, an item to attach to.
   let naming: { title: string; value: string; action: string; done: (name: string) => Promise<void> } | null = $state(null)
   let attaching: FileEntry | null = $state(null)
+  // Moving (decision 0086): the rows selected (their paths), the paths
+  // being dragged and the folder under them, the paths Move to… is for.
+  let sel: Selection = $state(none)
+  let dragging: string[] | null = $state(null)
+  let dropAt: string | null = $state(null)
+  let moving: string[] | null = $state(null)
 
   let canOpen = $derived(app.settings?.platform?.open_files ?? true)
   let desktop = $derived(!app.mobile)
@@ -58,6 +72,13 @@
   let tree: FileTree | undefined = $state()
   let withTree = $derived(desktop && listShown && !!shareList?.length)
   let current = $derived(shareList?.find((s) => s.name === share) ?? null)
+  let order = $derived(entries.map((e) => e.path))
+
+  // Rows no longer listed (another folder, a refresh) leave the selection.
+  $effect(() => {
+    const k = kept(sel, order)
+    if (k !== sel) sel = k
+  })
 
   // The shares; without one in the route, the first.
   $effect(() => {
@@ -221,7 +242,7 @@
     if (!files?.length) return
     const done: (FileEntry | null)[] = []
     for (const f of files) {
-      const data = toBase64(new Uint8Array(await f.arrayBuffer()))
+      const data = await fileBase64(f)
       const e = await act('upload', () => FileService.UploadData(share, path, f.name, data))
       if (!e) break
       done.push(e)
@@ -239,6 +260,71 @@
     })
   })
 
+  function rowClick(ev: MouseEvent, e: FileEntry) {
+    const m = mods(ev)
+    if (desktop && selecting(m)) {
+      ev.preventDefault()
+      sel = select(sel, e.path, order, m)
+      return
+    }
+    sel = none
+    opened(e)
+  }
+
+  function dragStart(ev: DragEvent, e: FileEntry) {
+    if (!desktop || !ev.dataTransfer) return
+    const paths = dragged(sel, e.path)
+    ev.dataTransfer.setData(moveType('file'), moveData('file', paths))
+    ev.dataTransfer.effectAllowed = 'move'
+    dragging = paths
+  }
+
+  function dragEnd() {
+    dragging = null
+    dropAt = null
+  }
+
+  // A folder of the list or of the path above, while rows are dragged.
+  function dragOver(ev: DragEvent, dir: string) {
+    if (!dragging || !canMoveInto(dragging, dir)) return
+    ev.preventDefault()
+    if (ev.dataTransfer) ev.dataTransfer.dropEffect = 'move'
+    dropAt = dir
+  }
+
+  function dragLeave(ev: DragEvent, dir: string) {
+    const to = ev.relatedTarget as Node | null
+    if (to && (ev.currentTarget as Node).contains(to)) return
+    if (dropAt === dir) dropAt = null
+  }
+
+  function dropOn(ev: DragEvent, dir: string) {
+    const paths = dragging
+    dragEnd()
+    if (!paths || !canMoveInto(paths, dir)) return
+    ev.preventDefault()
+    move(paths, dir)
+  }
+
+  async function move(paths: string[], dir: string) {
+    const r = await act('move', () => FileService.Move(share, paths, dir))
+    if (!r) return
+    const n = moveNotice(r, dir ? baseName(dir) : share)
+    if (n.text) app.notify(n.text, n.error)
+    sel = none
+    await load()
+    // The tree: the folders moved from and to, when folders moved.
+    if (r.entries?.some((e) => e.dir)) {
+      tree?.reload(share, path)
+      tree?.reload(share, dir)
+    }
+    if (file && paths.includes(joinPath(path, file)) && r.entries?.some((e) => e.name === file)) go(filesHref(share, path))
+  }
+
+  function onKey(ev: KeyboardEvent) {
+    if (ev.key === 'Escape' && sel.ids.length && !ev.defaultPrevented && !moving && !naming) sel = none
+  }
+
   function opened(e: FileEntry) {
     if (e.dir) go(filesHref(share, e.path))
     else go(filesHref(share, path, e.name))
@@ -251,6 +337,8 @@
   }
 </script>
 
+<svelte:window onkeydown={onKey} />
+
 <div
   class="split"
   class:open={!!selected}
@@ -262,7 +350,7 @@
   {#if withTree && shareList}
     <aside class="tree-col">
       <Splitter column="files.tree" label="Resize the folders" />
-      <FileTree bind:this={tree} shares={shareList} {share} {path} />
+      <FileTree bind:this={tree} shares={shareList} {share} {path} {dragging} ondropto={(dir) => dragging && move(dragging, dir)} />
     </aside>
   {/if}
   {#if listShown}
@@ -287,7 +375,14 @@
           <div class="crumbs" aria-label="Folder">
             {#each crumbs(share, path) as c, i (c.path)}
               {#if i}<ChevronRight size={13} />{/if}
-              <a href={filesHref(share, c.path)} class:here={c.path === path}>{c.label}</a>
+              <a
+                href={filesHref(share, c.path)}
+                class:here={c.path === path}
+                class:drop={dropAt === c.path && c.path !== path}
+                ondragover={(ev) => c.path !== path && dragOver(ev, c.path)}
+                ondragleave={(ev) => dragLeave(ev, c.path)}
+                ondrop={(ev) => dropOn(ev, c.path)}>{c.label}</a
+              >
             {/each}
           </div>
         {/if}
@@ -305,14 +400,29 @@
       {:else if listing}
         <ul class="list files">
           {#each entries as e (e.name)}
-            <li class:selected={e.name === file && !e.dir}>
-              <button class="entry" onclick={() => opened(e)} ondblclick={() => !e.dir && canOpen && openFile(e)}>
+            <li
+              class:selected={e.name === file && !e.dir}
+              class:picked={sel.ids.includes(e.path)}
+              class:drop={e.dir && dropAt === e.path}
+              ondragover={(ev) => e.dir && dragOver(ev, e.path)}
+              ondragleave={(ev) => dragLeave(ev, e.path)}
+              ondrop={(ev) => e.dir && dropOn(ev, e.path)}
+            >
+              <button
+                class="entry"
+                onclick={(ev) => rowClick(ev, e)}
+                ondblclick={() => !e.dir && canOpen && openFile(e)}
+                draggable={desktop}
+                ondragstart={(ev) => dragStart(ev, e)}
+                ondragend={dragEnd}
+              >
                 <span class="icon">{#if e.dir}<Folder size={16} />{:else}<FileIcon mime={e.mime} name={e.name} />{/if}</span>
                 <span class="name">{e.name}</span>
                 <span class="facts muted">{e.dir ? '' : humanSize(e.size)}</span>
                 <span class="facts muted when">{when(e.modified)}</span>
               </button>
               <span class="row-tools">
+                <IconButton icon={FolderInput} label="Move {e.name} to…" onclick={() => (moving = [e.path])} size={14} flat />
                 <IconButton icon={Pencil} label="Rename {e.name}" onclick={() => rename(e)} size={14} flat />
                 <IconButton icon={Trash2} label="Delete {e.name}" onclick={() => remove(e)} size={14} flat />
               </span>
@@ -321,7 +431,14 @@
             <li class="empty">This folder is empty.{desktop ? ' Drop files here to upload them.' : ''}</li>
           {/each}
         </ul>
-        <p class="muted count">{countText(entries)}</p>
+        {#if sel.ids.length}
+          <!-- In the count's place, so the rows do not move while Shift+clicking. -->
+          <div class="selbar">
+            <SelectionBar count={sel.ids.length} onchoose={() => (moving = [...sel.ids])} onclear={() => (sel = none)} />
+          </div>
+        {:else}
+          <p class="muted count">{countText(entries)}</p>
+        {/if}
       {:else if loading}
         <p class="muted pad">Connecting to {share}…</p>
       {/if}
@@ -339,6 +456,7 @@
         {#if desktop && selected.viewer !== 'file'}<IconButton icon={PictureInPicture2} label="Pop out into a window of its own" onclick={() => popOut(selected!)} />{/if}
         {#if desktop}<IconButton icon={Download} label="Save a copy on this device" onclick={() => save(selected!)} busy={busy === 'save'} />{/if}
         <IconButton icon={Paperclip} label="Attach to an item" onclick={() => (attaching = selected)} busy={busy === 'attach'} />
+        <IconButton icon={FolderInput} label="Move to…" onclick={() => (moving = [selected!.path])} busy={busy === 'move'} />
         <IconButton icon={Pencil} label="Rename" onclick={() => rename(selected!)} />
         <IconButton icon={Trash2} label="Delete" kind="danger" onclick={() => remove(selected!)} />
         {#if desktop}<PanelToggles panels={['list']} />{/if}
@@ -366,6 +484,18 @@
       const n = naming
       naming = null
       if (name && n) n.done(name)
+    }}
+  />
+{/if}
+{#if moving}
+  <MoveToFolder
+    {share}
+    start={path}
+    paths={moving}
+    onanswer={(dir) => {
+      const paths = moving
+      moving = null
+      if (dir !== null && paths) move(paths, dir)
     }}
   />
 {/if}
@@ -494,6 +624,18 @@
   .files > li:hover .row-tools,
   .files > li:focus-within .row-tools {
     display: flex;
+  }
+  /* Selected rows, and the folder rows are dragged onto (decision 0086). */
+  .files > li.picked > button.entry {
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+  }
+  .files > li.drop > button.entry,
+  .crumbs a.drop {
+    box-shadow: inset 0 0 0 2px var(--accent);
+  }
+  .selbar {
+    padding: 0.25rem 0.5rem;
+    border-top: 1px solid var(--border);
   }
   .count {
     margin: 0;

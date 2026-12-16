@@ -1,10 +1,10 @@
 <script lang="ts">
-  // Settings → Import: a folder of Markdown notes into a notebook (decision
-  // 0041). Preview reads the folder and writes nothing; Import writes, with
-  // a progress bar. Notes imported before are left alone, so importing the
-  // same folder again adds only the new ones.
+  // Settings → Import: a folder of Markdown files into a notebook, as items
+  // of the type chosen (decisions 0041, 0084). Preview reads the folder and
+  // writes nothing; Import writes, with a progress bar. Files imported before
+  // are left alone, so importing the same folder again adds only the new ones.
   import FolderOpen from '@lucide/svelte/icons/folder-open'
-  import { ImportService, ItemService, UI, events, message, on, type Collection, type ImportReport } from '../lib/api'
+  import { ImportService, ItemService, UI, events, message, on, type Collection, type ImportReport, type ItemType } from '../lib/api'
   import { attention, merged, summary } from '../lib/importreport'
   import { humanSize } from '../lib/attach'
   import SuggestInput from './SuggestInput.svelte'
@@ -13,6 +13,16 @@
 
   let dir = $state('')
   let notebook = $state('notes')
+  const types = [
+    { value: 'note', label: 'Notes' },
+    { value: 'memo', label: 'Memos' },
+    { value: 'project', label: 'Projects' },
+    { value: 'idea', label: 'Ideas' },
+    { value: 'article', label: 'Articles' },
+  ]
+  let type = $state('note')
+  // Memos and ideas have no category: their folders become one tag (decision 0084).
+  let foldersAsTag = $derived(type === 'memo' || type === 'idea')
   let notebooks: Collection[] = $state([])
   let report = $state<ImportReport | null>(null)
   let busy: '' | 'preview' | 'import' = $state('')
@@ -45,8 +55,8 @@
     progress = { done: 0, total: 0 }
     try {
       report = write
-        ? await ImportService.Import(dir, notebook.trim())
-        : await ImportService.Preview(dir, notebook.trim())
+        ? await ImportService.Import(dir, notebook.trim(), type as ItemType)
+        : await ImportService.Preview(dir, notebook.trim(), type as ItemType)
       if (write && report) {
         app.notify(summary(report), report.failed > 0)
         app.changed()
@@ -62,13 +72,15 @@
   let problems = $derived(report ? attention(report) : [])
   let merges = $derived(report ? merged(report) : [])
   let lenient = $derived((report?.notes ?? []).filter((n) => n.lenient))
+  const summaryCount = (r: ImportReport) => `${r.added} ${r.type || 'note'}${r.added === 1 ? '' : 's'}`
 </script>
 
 <div class="import">
   <p class="muted">
-    Brings a folder of Markdown files into a notebook, like <code>life import --markdown</code>. The YAML frontmatter gives
-    each note its title, tags, category and dates; the folders give a category to notes without one; linked images and
-    files become attachments. Notes imported before are skipped.
+    Brings a folder of Markdown files into a notebook as notes, memos, projects, ideas or articles, like
+    <code>life import --markdown --type</code>. The YAML frontmatter gives each item its title, tags, category and dates,
+    and fills the fields of the type (a project's status, an article's url); the folders give the category, or one tag on
+    memos and ideas; linked images and files become attachments. Files imported before are skipped.
   </p>
 
   <form
@@ -84,6 +96,15 @@
         <input bind:value={dir} placeholder="~/notes" oninput={() => (report = null)} required />
         <button type="button" onclick={choose}><FolderOpen size={14} /> Choose folder…</button>
       </div>
+    </label>
+    <label>
+      Import as
+      <select bind:value={type} onchange={() => (report = null)}>
+        {#each types as t (t.value)}<option value={t.value}>{t.label}</option>{/each}
+      </select>
+      <span class="muted small">
+        {foldersAsTag ? 'Folders become one tag: home/garden.' : 'Folders become the category: Home / Garden.'}
+      </span>
     </label>
     <label>
       Notebook
@@ -108,7 +129,7 @@
         title={report?.dry_run ? '' : 'Preview first'}
         onclick={() => run(true)}
       >
-        {busy === 'import' ? 'Importing…' : report?.dry_run ? `Import ${report.added} notes` : 'Import'}
+        {busy === 'import' ? 'Importing…' : report?.dry_run ? `Import ${summaryCount(report)}` : 'Import'}
       </button>
     </div>
   </form>
@@ -125,14 +146,17 @@
       <p>
         {summary(report)}.
         {#if !report.dry_run && report.added}
-          <a href={href('items', 'note') + '?notebook=' + encodeURIComponent(report.notebook)}>Open the notes</a>
+          <a href={href('items', report.type || 'note') + '?notebook=' + encodeURIComponent(report.notebook)}>
+            Open the {report.type || 'note'}s
+          </a>
         {/if}
       </p>
       <dl>
         <dt>Folder</dt><dd><code>{report.dir}</code></dd>
+        <dt>Type</dt><dd>{report.type || 'note'}</dd>
         <dt>Notebook</dt><dd>{report.notebook}</dd>
         <dt>Attachments</dt><dd>{report.attachments} files, {humanSize(report.attachment_bytes)}</dd>
-        <dt>Links</dt><dd>{report.links} links to other notes made wikilinks</dd>
+        <dt>Links</dt><dd>{report.links} links to other files made wikilinks</dd>
         <dt>Frontmatter</dt><dd>{report.lenient} read leniently (not valid YAML)</dd>
       </dl>
     </section>
@@ -179,7 +203,7 @@
     {/if}
 
     <details>
-      <summary>All notes ({report.notes?.length ?? 0})</summary>
+      <summary>All files ({report.notes?.length ?? 0})</summary>
       <table>
         <thead><tr><th></th><th>Title</th><th>Category</th><th>Path</th></tr></thead>
         <tbody>

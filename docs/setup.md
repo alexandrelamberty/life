@@ -1166,10 +1166,11 @@ life import --markdown ~/notes --dry-run      # what would happen, one line per 
 life import --markdown ~/notes                # into the notebook "notes"
 life import --markdown ~/notes --notebook kb  # another notebook (created when missing)
 life note categories                          # the categories it found
+life import --markdown ~/projects-md --type project  # as projects (memo, note, project, idea, article)
 ```
 
-Every `.md` file becomes a note (`.git`, `.github`, `.obsidian` and
-`node_modules` are skipped):
+Every `.md` file becomes a note, or an item of the `--type` given (`.git`,
+`.github`, `.obsidian` and `node_modules` are skipped):
 
 - **Frontmatter.** `title`, `category` (or `categories`), `tags`, `source` (a
   URL), `created` or `date`, `updated` or `lastmod` fill the note's fields. Any
@@ -1194,10 +1195,20 @@ Every `.md` file becomes a note (`.git`, `.github`, `.obsidian` and
   one note to another become `[[…]]` links.
 - **Again.** Each note keeps its path in the field `imported_from`. Running the
   import again adds only files not imported before; it never changes a note.
+- **Other types** (`--type`, decision 0084). Frontmatter keys named as a field
+  of the type fill it: a project's `status`, `start`, `due`, `area`; an
+  article's `url`, `author`, `site`, `published`, `read_status`, `rating`; an
+  idea's `status`; a memo's `due`. A value the field refuses (`status: someday`
+  on a project) stays a field of the item and the line says why, ending in
+  `kept as an extra key`. Projects and articles get the category like
+  notes; memos and ideas have none, so the folders become one tag:
+  `home/garden/pond.md` → `home/garden`. `source` is a plain field except on
+  notes. A memo's title becomes the first line of its text. A file imported
+  before is skipped whatever the type it was imported as.
 
 The table shows each file's action (`add`, `exists`, `failed`), title,
 category and anything to look at; the summary goes to stderr. The exit code is
-1 if a note could not be imported.
+1 if a file could not be imported, 2 for an unknown `--type`.
 
 All your devices and the server need a build with categories (decision 0041)
 before notes with one sync: an older build cannot read them.
@@ -1819,7 +1830,11 @@ program. GStreamer 1.26 (Debian 13) also stalls on some MP4 files whose audio
 and video are stored in long runs (as some phones and cameras write them): the
 player shows "this file does not load here" after 10 seconds. Rewriting the
 file without re-encoding fixes it: `ffmpeg -i in.mp4 -c copy out.mp4`, then
-attach `out.mp4`. Emoji in notes need an emoji font (`fonts-noto-color-emoji`).
+attach `out.mp4`. To take photos in the editor, WebKitGTK reaches the camera
+through PipeWire: on Debian 13 `pipewire wireplumber gstreamer1.0-pipewire`
+(PipeWire 0.3.64 or newer, running in the session); without it the photo
+dialog says no camera was found. Recording sound needs no more than the
+sound server. Emoji in notes need an emoji font (`fonts-noto-color-emoji`).
 Unlike `life` and `lifed`, the app needs a C compiler (cgo, for the webview).
 
 ```sh
@@ -1979,19 +1994,50 @@ at one for its name, as used below):
   pointer is over it (always on the phone). Headings get a `#` on hover, and a
   link to a heading of the same text, `[see](#set-up)` for `## Set up`,
   scrolls to it.
-- **Sketches** (decision 0059): the pen button in the editor's toolbar (or
-  "New → Sketch" in the Ctrl+K palette while an item is edited) opens a
-  sheet to draw on with a pen, a finger or the mouse: pen and marker, seven
-  colours, four widths, an eraser that removes whole strokes, undo and redo
-  (Ctrl+Z, Ctrl+Shift+Z), Clear; P, M and E pick the tool, Ctrl+S saves,
-  Escape cancels. A pen's pressure makes its line thinner or thicker; once a
-  pen has touched the sheet, touches are ignored (a resting hand draws
-  nothing), and the pen's eraser end erases whatever tool is chosen. Saving
-  attaches the drawing as an SVG image and inserts it at the cursor. The
-  SVG keeps the strokes, so the pen button over a sketch in the rendered
-  text opens it again; saving puts the edited drawing in the old one's
-  place (a new attachment, the old one removed). The website and exports
-  show sketches as images.
+- **Drawings** (decisions 0059, 0088): the pen button in the editor's
+  toolbar (or "New → Sketch" in the Ctrl+K palette while an item is edited)
+  opens the drawing pad, Excalidraw, over the window: draw with a pen, a
+  finger or the mouse, add shapes, arrows, lines, text and pictures, erase,
+  undo and redo with Excalidraw's tools and keys (its *?* button lists
+  them). A pen's pressure makes its line thinner or thicker, and once a pen
+  is used, touches no longer draw. *Save* (Ctrl+S) attaches the drawing as
+  an SVG image and inserts it at the cursor; *Cancel* asks first when
+  something changed. The SVG keeps the drawing, so the pen button over it
+  in the rendered text opens it again; saving puts the edited drawing in
+  the old one's place (a new attachment, the old one removed). Sketches
+  made before v0.7.0 open as freehand lines and are saved as drawings. The
+  website and exports show drawings as images. Everything works offline but
+  the shapes library's *Browse libraries* link.
+- **Photos and recordings** (decision 0087): the camera and microphone
+  buttons beside the pen in the editor's toolbar. The camera shows its
+  picture (the back camera first; *Switch* for another); *Take photo* or
+  Space keeps it, then *Retake* or *Insert*. The microphone records with
+  *Record* / *Stop* or Space, showing the time, then plays the recording
+  back: *Record again* or *Insert*. Insert attaches the file
+  (`photo-2026-12-15-221032.jpg`, up to 2048 pixels on its longest side;
+  `recording-2026-12-15-221032.m4a` on Linux, `.weba` on Android) and inserts it at the cursor: the photo as an image,
+  the recording as an audio player. Escape with a photo or recording not
+  inserted warns first, and discards it the second time. The first time,
+  the system asks to allow the app the camera or microphone; if it was
+  refused, allow it in the system's settings. The item must be saved once
+  (a new item has no attachments yet). On Linux the desktop app reaches the
+  camera through PipeWire (see *Build* under the desktop app).
+- **Whiteboards** (decision 0089): *Whiteboards* in the menu (on the phone
+  and tablet under More) lists them; its + makes one, named *Whiteboard*
+  (rename it like any note), and opens it; so do Go to → Whiteboards and
+  New → Whiteboard in the Ctrl+K palette. A whiteboard's page has *Open
+  the whiteboard*: the drawing pad with three more buttons in its bar.
+  *Add files* attaches files to the board's note and places them in the
+  middle of the view: pictures as a preview, other files as a card with
+  the file's icon, name and size. The files button lists the note's files
+  to place one again. *Card or preview* switches the selected files. A
+  placed file's link (the arrow at its corner) opens it in the app's viewer
+  over the board; Escape closes it. *Save* (Ctrl+S) stores the board as
+  `board.svg`, shown at the top of the note. Everything under it is the
+  note's own text, edited with Edit. A whiteboard is a note marked
+  `board: true`: Notes leaves it out, All shows it. The CLI and older apps
+  show it as a note with its picture (`life note set <id> board=` makes it
+  a plain note). Removing a file from the board keeps it on the note.
 - **Rendering code** (decision 0058): a fenced block marked
   ` ```html render `, ` ```markdown render ` (or `md`) or ` ```svg render `
   shows its code and, under it, what it renders to: HTML sanitised as a
@@ -2057,9 +2103,13 @@ at one for its name, as used below):
   editor offers the item's attachments. Images show in the text; clicking any
   attachment link opens the file. Beside each attachment link, *Open* opens it
   in its default program and *Pop out* shows it with Life's own viewer in a
-  floating window of its own, the viewer filling the window (960×760, resize it
-  as you like; Escape closes it; popping out the same
-  file again brings its window back); a viewer's frame has *Pop out* beside its
+  floating window of its own, the viewer filling the window edge to edge
+  (960×760, resize it as you like; Escape closes it; popping out the same
+  file again brings its window back). The status bar under it shows the
+  file's name, size and what the viewer knows (pages, length, dimensions),
+  the viewer's tools, *Open*, *Save…* (a copy, where you choose) and *Print*
+  (pictures, PDFs, sheets, documents and text, in the system's print dialog;
+  a PDF is prepared page by page first, "Preparing…"); a viewer's frame has *Pop out* beside its
   Open button. Pop out is offered for files Life can show, not for archives. Links to websites, mail addresses and phone
   numbers open in the system's browser or program, with a middle click too;
   the app's window never loads another page. A file attached on another device is
@@ -2093,10 +2143,20 @@ at one for its name, as used below):
   item* (search and pick a memo, note, project, idea or article; the file is
   copied into Life and referenced at the end of the item's text), *Rename* and
   *Delete*. Over the list: *Upload* (a file dialog; or drop files from the file
-  manager on the list), *New folder* and *Refresh*; hovering a row shows Rename
-  and Delete for it, for a folder too. An upload never replaces a file: a
+  manager on the list), *New folder* and *Refresh*; hovering a row shows Move
+  to…, Rename and Delete for it, for a folder too. An upload never replaces a file: a
   name the folder has gets a number, `photo (2).jpg`. Deleting asks first and
   is for good: a share has no bin; deleting a folder deletes all it holds.
+  Moving stays inside the share (decision 0086). *Move to…* (on a row, over
+  the file, or for the selection) opens a folder chooser that starts in the
+  folder shown: click a folder to go in, the path to go up, *New folder…* to
+  make one, *Move here* to move. On the desktop, Ctrl+click and Shift+click
+  select rows (Escape clears; the bar at the bottom has Move to… and Clear),
+  and rows drag, the selection with them, onto a folder of the list, a folder
+  of the tree (a closed one opens when you hold the files over it) or a
+  folder in the path above the list. A folder moves with all it holds; a name
+  the folder already has is not moved (nothing is replaced), and the notice
+  says so. Moving to another share is *later*.
 - **The palette**, Ctrl+K (there is no search button): commands and search in one
   input. Commands whose name matches come first (up to five; letters in order
   are enough: "nn" finds New → Note, "cal w" Calendar: week), then the search
@@ -2151,8 +2211,9 @@ at one for its name, as used below):
   removes the key from the file, so its default applies. A change made to the
   file by hand or with `life config edit` shows the next time you open the
   page (decision 0040). Import (desktop only) imports a folder of Markdown
-  notes as `life import --markdown` does: type a folder or use "Choose
-  folder…", pick the notebook, then Preview shows what would happen (counts,
+  files as `life import --markdown` does: type a folder or use "Choose
+  folder…", pick the type in "Import as" (notes, memos, projects, ideas,
+  articles) and the notebook, then Preview shows what would happen (counts,
   categories, merged spellings, files to look at, every note) and Import runs
   it with a progress bar. Website (desktop only) does what `life site` does:
   choose the site folder (an empty one gets "Create site", with a title, an
@@ -2275,7 +2336,9 @@ The app uses a touch layout on Android (a tablet gets the same one):
   (each tap adds a level), bold, italic, list, task, link, `[[` (link to an
   item: a list of matching titles appears as you type) and code, plus 📎 to
   attach a file. While the keyboard is up the tabs hide, so the toolbar sits
-  on it. The pen button above it opens the sketch pad (see Sketches).
+  on it. The pen button above it opens the drawing pad (see Drawings); the
+  camera and microphone buttons beside it take a photo or record sound (see
+  Photos and recordings).
   *Preview* shows the rendered text instead of the editor; its
   checklist boxes tick in the text, as on the desktop.
 - **Calendar**: Day, Agenda (the next two weeks, day by day) and Month (dots

@@ -5,12 +5,18 @@
   // it (pages, length, dimensions…), a note when something went wrong, the
   // viewer's own tools and an Open button; then the viewer; then the
   // shortcode's caption.
+  //
+  // In a file's own window (decisions 0063, 0085) the viewer fills the
+  // window, edge to edge, and the header's text and buttons go to a status
+  // bar under it, with Save… and Print.
   import type { Snippet } from 'svelte'
+  import Download from '@lucide/svelte/icons/download'
   import ExternalLink from '@lucide/svelte/icons/external-link'
   import PictureInPicture2 from '@lucide/svelte/icons/picture-in-picture-2'
+  import Printer from '@lucide/svelte/icons/printer'
   import FileIcon from '../FileIcon.svelte'
   import { UI, message } from '../../lib/api'
-  import { canPopOut, humanSize } from '../../lib/attach'
+  import { canPopOut, canPrint, humanSize, inFileWindow } from '../../lib/attach'
   import type { Embed } from '../../lib/embeds/embed'
   import { app } from '../../lib/state.svelte'
 
@@ -19,6 +25,7 @@
     info = '',
     note = '',
     flush = false,
+    print,
     tools,
     children,
   }: {
@@ -29,6 +36,8 @@
     note?: string
     /** no padding around the viewer: it fills the frame (video, PDF, tables) */
     flush?: boolean
+    /** prints the file, for a viewer that cannot print the page as it is (PDF); else the page prints */
+    print?: () => Promise<void>
     /** buttons of the viewer, before Open */
     tools?: Snippet
     children: Snippet
@@ -40,6 +49,31 @@
   // Pop the viewer out into a window of its own (decision 0063).
   let canPop = $derived(canPopOut({ mobile: app.mobile, route: app.route.name, mime: embed.mime, name: embed.name }))
 
+  // A file's own window: status bar, Save… and Print (decision 0085).
+  let win = $derived(inFileWindow(app.route.name))
+  let save = $derived(embed.save ?? (embed.id ? () => UI.SaveAttachment(embed.id, embed.name) : undefined))
+  let printing = $state(false)
+
+  async function saveCopy() {
+    try {
+      if (await save?.()) app.notify(`Saved ${embed.name}`)
+    } catch (e) {
+      app.notify(message(e), true)
+    }
+  }
+
+  async function printFile() {
+    printing = true
+    try {
+      if (print) await print()
+      else window.print()
+    } catch (e) {
+      app.notify(message(e), true)
+    } finally {
+      printing = false
+    }
+  }
+
   async function popOut() {
     if (embed.popOut) return embed.popOut()
     try {
@@ -50,6 +84,38 @@
   }
 </script>
 
+{#if win}
+  <figure class="frame window">
+    <div class="body">{@render children()}</div>
+    {#if embed.args.caption}<figcaption>{embed.args.caption}</figcaption>{/if}
+    <div class="status">
+      <FileIcon mime={embed.mime} name={embed.name} />
+      <span class="name" title={embed.share ? `${embed.share.share}: ${embed.share.path}` : embed.name}>{embed.name}</span>
+      {#if facts}<span class="facts">{facts}</span>{/if}
+      {#if note}<span class="note">{note}</span>{/if}
+      <span class="tools">
+        {@render tools?.()}
+        {#if canOpen}
+          {#if embed.open}
+            <button class="act" onclick={embed.open} title="Open in its default program"><ExternalLink size={14} /> Open</button>
+          {:else}
+            <a class="act" href={embed.src} title="Open in its default program"><ExternalLink size={14} /> Open</a>
+          {/if}
+        {/if}
+        {#if save}
+          <button class="act" onclick={saveCopy} title="Save a copy of the file"><Download size={14} /> Save…</button>
+        {/if}
+        {#if canPrint(embed.kind)}
+          <button class="act" onclick={printFile} disabled={printing} title="Print the file">
+            <Printer size={14} />
+            {printing ? 'Preparing…' : 'Print'}
+          </button>
+        {/if}
+      </span>
+      <span class="hint">Esc closes</span>
+    </div>
+  </figure>
+{:else}
 <figure class="frame">
   <div class="head">
     <FileIcon mime={embed.mime} name={embed.name} />
@@ -75,6 +141,7 @@
   <div class="body" class:pad={!flush}>{@render children()}</div>
   {#if embed.args.caption}<figcaption>{embed.args.caption}</figcaption>{/if}
 </figure>
+{/if}
 
 <style>
   .frame {
@@ -146,6 +213,52 @@
   }
   .body.pad {
     padding: 0.6rem;
+  }
+  /* A file's own window (decision 0085): no border, no padding; the
+     status bar holds what the header did. */
+  .frame.window {
+    border: none;
+    border-radius: 0;
+  }
+  .status {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2rem;
+    padding: 0.2rem 0.5rem 0.2rem 0.6rem;
+    background: var(--bg-alt);
+    border-top: 1px solid var(--border);
+    font-size: 0.82em;
+    line-height: 1.3;
+  }
+  .act {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3em;
+    border: none;
+    background: none;
+    cursor: pointer;
+    padding: 0.25rem 0.45rem;
+    border-radius: 4px;
+    color: var(--fg-muted);
+    font: inherit;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .act:hover:not(:disabled) {
+    background: var(--bg-hover);
+    color: var(--fg);
+  }
+  .hint {
+    flex: none;
+    color: var(--fg-muted);
+    white-space: nowrap;
+  }
+  @media print {
+    .status {
+      display: none;
+    }
   }
   figcaption {
     padding: 0.4rem 0.6rem;

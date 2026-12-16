@@ -36,6 +36,7 @@ export type { Share } from '../../bindings/life/core/shares/models'
 export type { Book } from '../../bindings/life/core/sheet/models'
 export type { Document as OfficeDocument } from '../../bindings/life/core/office/models'
 export type { Report as ImportReport, Note as ImportNote } from '../../bindings/life/core/mdimport/models'
+export type { ItemType } from '../../bindings/life/core/model/models'
 
 import { Events } from '@wailsio/runtime'
 

@@ -27,7 +27,7 @@
   $effect(() => {
     void app.version
     const want = type
-    ItemService.List({ type: want, tags: [], status: '', category: '', notebook: '', archived: '', pinned: false, pinned_first: false, sort: '', limit: 500 })
+    ItemService.List({ type: want, boards: want === 'note' ? 'exclude' : '', tags: [], status: '', category: '', notebook: '', archived: '', pinned: false, pinned_first: false, sort: '', limit: 500 })
       .then((v) => {
         if (want === type) (items = v ?? []), (error = '')
       })

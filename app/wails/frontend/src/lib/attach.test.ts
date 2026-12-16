@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canPopOut, humanSize, MAX_ATTACHMENT, placeRefs, toBase64, tooLarge } from './attach'
+import { canPopOut, canPrint, fileBase64, humanSize, inFileWindow, MAX_ATTACHMENT, placeRefs, toBase64, tooLarge } from './attach'
 
 describe('placeRefs', () => {
   const r = '![a.png](attachment:01A)'
@@ -61,4 +61,34 @@ describe('canPopOut', () => {
     ['not a file the app cannot show', { mime: 'application/octet-stream', name: 'disk.img' }, false],
   ]
   for (const [name, over, want] of cases) it(name, () => expect(canPopOut({ ...base, ...over })).toBe(want))
+})
+
+describe('file windows', () => {
+  it('inFileWindow', () => {
+    expect(inFileWindow('quick-file')).toBe(true)
+    expect(inFileWindow('quick-sharefile')).toBe(true)
+    expect(inFileWindow('quick-view')).toBe(false)
+    expect(inFileWindow('items')).toBe(false)
+  })
+  it.each([
+    ['pdf', true],
+    ['image', true],
+    ['sheet', true],
+    ['doc', true],
+    ['text', true],
+    ['render', true],
+    ['audio', false],
+    ['video', false],
+    ['model', false],
+    ['file', false],
+    ['', false],
+  ])('canPrint(%s)', (kind, want) => expect(canPrint(kind)).toBe(want))
+})
+
+describe('fileBase64', () => {
+  it('encodes a file as toBase64 does', async () => {
+    const bytes = new Uint8Array(70000).map((_, i) => i % 251)
+    expect(await fileBase64(new Blob([bytes]))).toBe(toBase64(bytes))
+    expect(await fileBase64(new Blob([]))).toBe('')
+  })
 })

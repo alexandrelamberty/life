@@ -12,7 +12,7 @@
   import FileIcon from './FileIcon.svelte'
   import IconButton from './IconButton.svelte'
   import { ItemService, UI, message, type Attachment } from '../lib/api'
-  import { humanSize, MAX_ATTACHMENT, refMime, toBase64, tooLarge } from '../lib/attach'
+  import { humanSize, MAX_ATTACHMENT, refMime, fileBase64, tooLarge } from '../lib/attach'
   import { app, attempt, confirmDialog } from '../lib/state.svelte'
 
   let { itemId }: { itemId: string } = $props()
@@ -82,7 +82,7 @@
       const target = ed
       const refs: string[] = []
       for (const f of fs) {
-        const a = await ItemService.AttachData(itemId, f.name, toBase64(new Uint8Array(await f.arrayBuffer())), !target)
+        const a = await ItemService.AttachData(itemId, f.name, await fileBase64(f), !target)
         if (a) refs.push(a.reference)
       }
       target?.insert(refs)

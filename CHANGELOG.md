@@ -5,6 +5,68 @@ version covers the whole suite: `lifed`, `life`, the desktop app and the
 Android app. The section of a version is the text of its GitHub release
 (decision 0069); its pre-releases (`-rc.1`, …) use the same section.
 
+## v0.7.0 — Capture and attachments (unreleased)
+
+### Import
+
+- `life import --markdown <dir> --type memo|note|project|idea|article`
+  imports a folder of Markdown files as any item type, and Settings → Import
+  in the desktop app has an "Import as" picker. Frontmatter fills the type's
+  fields (a project's `status` and `due`, an article's `url` and `rating`);
+  the folders become the category of notes, projects and articles, and one
+  tag on memos and ideas (`home/garden`) (decision 0084).
+
+### Attachments
+
+- A popped-out attachment or file of a share fills its window edge to edge,
+  with a status bar under it: the file's name, size and details, *Open*,
+  *Save…* and *Print* (pictures, PDFs, sheets, documents and text)
+  (decision 0085).
+
+### Drawings
+
+- The drawing pad is Excalidraw: shapes, arrows, lines, text and pictures
+  besides the pen (pressure kept), on the desktop, the phone and the tablet,
+  offline. A drawing is still one SVG attachment that shows as an image and
+  opens again; sketches made before open as freehand lines (decision 0088).
+
+### Whiteboards
+
+- A Whiteboards section on the desktop, the phone and the tablet: draw on an
+  Excalidraw board and place files on it, pictures as previews and other
+  files as cards that open in the app's viewer. A whiteboard is a note
+  marked `board: true`, so older apps and the CLI show it as a note with its
+  picture (decision 0089).
+
+### Photos and recordings
+
+- Take a photo or record sound from the editor (camera and microphone
+  buttons beside the sketch pen), on the desktop, the phone and the tablet:
+  check it, then it is attached and inserted at the cursor. The Android app
+  asks for the microphone the first time (decision 0087). Photos are up to
+  2048 pixels on their longest side. On Linux the camera needs PipeWire
+  (`pipewire wireplumber gstreamer1.0-pipewire` on Debian 13).
+
+### Files
+
+- Move files and folders inside a share: *Move to…* (a folder chooser, with
+  New folder…), Ctrl/Shift+click to select rows, and dragging onto a folder
+  of the list, the folder tree or the path. Nothing is replaced: a name the
+  folder already has stays where it was (decision 0086).
+
+### Fixed
+
+- The desktop app: an item's or a journal entry's text fills its pane at
+  every window width; below 1600 pixels it stopped at a reading width and
+  left a gap on the right.
+
+### Upgrading
+
+- No database migration: update the server and the devices in any order.
+- A whiteboard is a note marked `board: true`: an older app shows it as a
+  note with its picture. A drawing made in v0.7.0 shows as a picture there
+  too, but opens for editing only in v0.7.0 or newer.
+
 ## v0.6.0 — Tasks, projects and collections (2026-12-15)
 
 The data model, before the features built on it: tasks are plain CalDAV

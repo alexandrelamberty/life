@@ -127,16 +127,6 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  article {
-    max-width: 52rem;
-  }
-
-  /* Wide screens (1920×1080): the content takes the full width. */
-  @media (min-width: 1600px) {
-    article {
-      max-width: none;
-    }
-  }
   .toolbar a {
     font-size: 1.4rem;
     padding: 0 0.3rem;

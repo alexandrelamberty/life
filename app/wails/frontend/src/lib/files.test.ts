@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { attachable, baseName, treeKey, countText, crumbs, fileEmbed, filesHref, filesPlace, joinPath, parentPath, quickShareFile, validFileName } from './files'
+import { attachable, baseName, canMoveInto, moveNotice, treeKey, countText, crumbs, fileEmbed, filesHref, filesPlace, joinPath, parentPath, quickShareFile, validFileName } from './files'
 import { parseRoute } from './route'
 
 describe('files', () => {
@@ -66,4 +66,28 @@ describe('files', () => {
     expect(attachable('note')).toBe(true)
     expect(attachable('event')).toBe(false)
   })
+})
+
+describe('moving files (decision 0086)', () => {
+  it.each([
+    ['a file into a folder', ['a.txt'], 'docs', true],
+    ['up to the root', ['docs/a.txt'], '', true],
+    ['a folder into a sibling', ['photos'], 'docs', true],
+    ['a folder onto itself', ['docs'], 'docs', false],
+    ['a folder below itself', ['docs'], 'docs/old', false],
+    ['a name that starts the same is not below', ['doc'], 'docs', true],
+    ['all there already', ['docs/a.txt', 'docs/b.txt'], 'docs', false],
+    ['some there already', ['docs/a.txt', 'b.txt'], 'docs', true],
+    ['the root', [''], 'docs', false],
+    ['nothing', [], 'docs', false],
+  ])('%s', (_, paths, to, want) => expect(canMoveInto(paths as string[], to as string)).toBe(want))
+
+  it.each([
+    ['moved', { moved: 3, there: 0, exists: [], failed: [] }, 'Moved 3 items to docs', false],
+    ['one', { moved: 1, there: 1, exists: null, failed: null }, 'Moved 1 item to docs; 1 already there', false],
+    ['there', { moved: 0, there: 2, exists: [], failed: [] }, 'Already in docs', false],
+    ['exists', { moved: 0, there: 0, exists: ['b.txt'], failed: [] }, 'docs already has b.txt: not moved', true],
+    ['failed', { moved: 1, there: 0, exists: [], failed: [{ path: 'x/c.txt', error: 'denied' }] }, 'Moved 1 item to docs; c.txt was not moved: denied', false],
+    ['failed two', { moved: 0, there: 0, exists: [], failed: [{ path: 'a', error: 'e' }, { path: 'b', error: 'f' }] }, '2 were not moved: e', true],
+  ])('notice: %s', (_, r, text, error) => expect(moveNotice(r, 'docs')).toEqual({ text, error }))
 })

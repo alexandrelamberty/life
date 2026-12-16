@@ -595,6 +595,11 @@ export interface Item {
      * Published: marked for the website (extra key publish, decision 0042).
      */
     "published": boolean;
+
+    /**
+     * Board: a whiteboard, a note marked board: true (decision 0089).
+     */
+    "board": boolean;
     "fields": Field[] | null;
     "body": string;
     "created": string;
@@ -635,6 +640,11 @@ export interface ItemFilter {
     "pinned": boolean;
 
     /**
+     * Boards: "" = whiteboards with the other notes, "only", "exclude" (decision 0089).
+     */
+    "boards": string;
+
+    /**
      * PinnedFirst lists pinned items before the others (decision 0061).
      */
     "pinned_first": boolean;
@@ -658,6 +668,11 @@ export interface ItemSummary {
     "pinned": boolean;
     "archived": boolean;
     "published": boolean;
+
+    /**
+     * a whiteboard (decision 0089)
+     */
+    "board": boolean;
 
     /**
      * idea/project status, article read_status
@@ -769,6 +784,41 @@ export interface LogEntry {
      * the key=value part, as written
      */
     "attrs": string;
+}
+
+/**
+ * MoveFailure is a file or folder Move could not move, and why.
+ */
+export interface MoveFailure {
+    "path": string;
+    "error": string;
+}
+
+/**
+ * MoveResult is what a Move did (decision 0086).
+ */
+export interface MoveResult {
+    "moved": number;
+
+    /**
+     * already in the folder: left alone
+     */
+    "there": number;
+
+    /**
+     * the folder holds a file or folder of that name: not moved
+     */
+    "exists": string[] | null;
+
+    /**
+     * could not be moved
+     */
+    "failed": MoveFailure[] | null;
+
+    /**
+     * the moved files and folders, where they are now
+     */
+    "entries": FileEntry[] | null;
 }
 
 /**

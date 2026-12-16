@@ -326,3 +326,84 @@ func TestHumanize(t *testing.T) {
 		}
 	}
 }
+
+// Importing as each item type (decision 0084): fields of the type from the
+// frontmatter, the folders as a category or as a tag.
+func TestImportTypes(t *testing.T) {
+	src := map[string]string{
+		"home/garden/shed.md": "---\ntitle: Shed\nstatus: active\ndue: 2027-03-01\nsource: https://example.org/shed\nmood: calm\n---\nBuild it.\n",
+		"home/garden/pond.md": "---\nstatus: someday\nrating: 4\nurl: https://example.org/pond\n---\n# Pond\n\nDig.\n",
+		"work/plan.md":        "# Plan\n", // a second top folder, so home/garden is the category
+	}
+	for _, c := range []struct {
+		typ   model.ItemType
+		check func(t *testing.T, shed, pond *model.Item)
+	}{
+		{model.TypeProject, func(t *testing.T, shed, pond *model.Item) {
+			m := shed.Meta.(*model.ProjectMeta)
+			if m.Status != model.ProjectActive || m.Due != "2027-03-01" || m.Category != "Home / Garden" {
+				t.Errorf("project meta %+v", m)
+			}
+			if shed.Extra["source"] != "https://example.org/shed" || shed.Extra["mood"] != "calm" {
+				t.Errorf("project extra %+v", shed.Extra)
+			}
+			if pm := pond.Meta.(*model.ProjectMeta); pm.Status != model.ProjectPlanned || pond.Extra["status"] != "someday" {
+				t.Errorf("a status the type refuses stays extra: %+v %+v", pm, pond.Extra)
+			}
+		}},
+		{model.TypeArticle, func(t *testing.T, shed, pond *model.Item) {
+			m := pond.Meta.(*model.ArticleMeta)
+			if m.URL != "https://example.org/pond" || m.Rating != 4 || m.Category != "Home / Garden" || m.ReadStatus != model.ReadUnread {
+				t.Errorf("article meta %+v", m)
+			}
+		}},
+		{model.TypeIdea, func(t *testing.T, shed, pond *model.Item) {
+			if !reflect.DeepEqual(shed.Tags, []string{"home/garden"}) || shed.Meta.(*model.IdeaMeta).Status != model.IdeaSeed {
+				t.Errorf("idea %+v %+v", shed.Tags, shed.Meta)
+			}
+		}},
+		{model.TypeMemo, func(t *testing.T, shed, pond *model.Item) {
+			if shed.Title != "" || !strings.HasPrefix(shed.Body, "Shed\n\nBuild it.") || shed.Meta.(*model.MemoMeta).Due != "2027-03-01" {
+				t.Errorf("memo %q %q %+v", shed.Title, shed.Body, shed.Meta)
+			}
+			if !reflect.DeepEqual(pond.Tags, []string{"home/garden"}) {
+				t.Errorf("memo tags %q", pond.Tags)
+			}
+		}},
+		{model.TypeNote, func(t *testing.T, shed, pond *model.Item) {
+			m := shed.Meta.(*model.NoteMeta)
+			if m.Source != "https://example.org/shed" || m.Category != "Home / Garden" || shed.Extra["status"] != "active" {
+				t.Errorf("note %+v %+v", m, shed.Extra)
+			}
+		}},
+	} {
+		t.Run(string(c.typ), func(t *testing.T) {
+			dir := files(t, src)
+			db, bs := testDB(t)
+			rep, err := Import(ctx, db, bs, Options{Dir: dir, Notebook: "notes", Type: c.typ})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if rep.Added != 3 || rep.Type != c.typ {
+				t.Fatalf("report %+v", rep)
+			}
+			byPath := map[string]*model.Item{}
+			its, _ := db.Items(ctx, store.ItemFilter{Type: c.typ, Archived: store.ArchivedInclude})
+			for _, it := range its {
+				byPath[it.Extra[ExtraImportedFrom].(string)] = it
+			}
+			shed, pond := byPath["home/garden/shed.md"], byPath["home/garden/pond.md"]
+			if shed == nil || pond == nil {
+				t.Fatalf("imported %d items of type %s", len(its), c.typ)
+			}
+			c.check(t, shed, pond)
+		})
+	}
+	db, bs := testDB(t)
+	if _, err := Import(ctx, db, bs, Options{Dir: t.TempDir(), Notebook: "notes", Type: "board"}); err == nil {
+		t.Error("unknown type accepted")
+	}
+	if got := categoryTag("Software / Go Tools"); got != "software/go-tools" {
+		t.Errorf("categoryTag = %q", got)
+	}
+}

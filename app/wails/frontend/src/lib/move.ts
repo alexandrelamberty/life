@@ -3,7 +3,7 @@
 // a range, and what is dragged is the selection when the row dragged is in
 // it. Pure, so the screens share it and it is tested here.
 
-export type MoveKind = 'event' | 'task' | 'contact' | 'item' // item: notes, projects, articles to a category (decision 0082)
+export type MoveKind = 'event' | 'task' | 'contact' | 'item' | 'file' // item: notes, projects, articles to a category (decision 0082); file: Files (decision 0086)
 
 /** moveType is the MIME type a drag of objects of kind carries: the kind is
  *  in the type, since a drop target only sees the types while dragging. */

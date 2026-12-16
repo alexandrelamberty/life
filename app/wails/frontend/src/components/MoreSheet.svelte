@@ -20,15 +20,18 @@
   import Sheet from './Sheet.svelte'
   import { ItemService, SyncService, message } from '../lib/api'
   import { href, type ItemType } from '../lib/route'
+  import Presentation from '@lucide/svelte/icons/presentation'
+  import { newBoard } from '../lib/boards'
   import { app, openDraft } from '../lib/state.svelte'
   import { syncLabel } from '../lib/sync'
 
-  const types: { type: ItemType; label: string; icon: typeof Cloud }[] = [
+  const types: { type: ItemType | 'board'; label: string; icon: typeof Cloud }[] = [
     { type: 'memo', label: 'Memos', icon: StickyNote },
     { type: 'note', label: 'Notes', icon: FileText },
     { type: 'project', label: 'Projects', icon: FolderKanban },
     { type: 'idea', label: 'Ideas', icon: Lightbulb },
     { type: 'article', label: 'Articles', icon: Newspaper },
+    { type: 'board', label: 'Whiteboards', icon: Presentation },
   ]
 
   let s = $derived(app.status)
@@ -65,7 +68,7 @@
     {#each types as t (t.type)}
       <li>
         <a href={href('items', t.type)}><t.icon size={18} />{t.label}</a>
-        <button aria-label="New {t.type}" onclick={() => (close(), openDraft(ItemService.New(t.type, '')))}><Plus size={18} /></button>
+        <button aria-label="New {t.type === 'board' ? 'whiteboard' : t.type}" onclick={() => (close(), t.type === 'board' ? newBoard() : openDraft(ItemService.New(t.type, '')))}><Plus size={18} /></button>
       </li>
     {/each}
   </ul>

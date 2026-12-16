@@ -12,8 +12,16 @@
     labelledby,
     onclose,
     onkey,
+    width,
     children,
-  }: { labelledby: string; onclose: () => void; onkey?: (e: KeyboardEvent) => void; children: Snippet } = $props()
+  }: {
+    labelledby: string
+    onclose: () => void
+    onkey?: (e: KeyboardEvent) => void
+    /** a wider panel than the default 26rem, as a CSS width (kept within the window) */
+    width?: string
+    children: Snippet
+  } = $props()
 
   let panel: HTMLDivElement | undefined = $state()
 
@@ -40,7 +48,7 @@
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div class="backdrop" onclick={onclose}>
   <!-- svelte-ignore a11y_click_events_have_key_events -->
-  <div bind:this={panel} class="dialog" role="dialog" aria-modal="true" aria-labelledby={labelledby} tabindex="-1" onclick={(e) => e.stopPropagation()}>
+  <div bind:this={panel} class="dialog" role="dialog" aria-modal="true" aria-labelledby={labelledby} tabindex="-1" style:width={width ? `min(${width}, 94vw)` : null} onclick={(e) => e.stopPropagation()}>
     {@render children()}
   </div>
 </div>

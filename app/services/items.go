@@ -41,8 +41,10 @@ type Item struct {
 	Pinned   bool     `json:"pinned"`
 	Archived bool     `json:"archived"`
 	// Published: marked for the website (extra key publish, decision 0042).
-	Published bool    `json:"published"`
-	Fields    []Field `json:"fields"`
+	Published bool `json:"published"`
+	// Board: a whiteboard, a note marked board: true (decision 0089).
+	Board  bool    `json:"board"`
+	Fields []Field `json:"fields"`
 	Body      string  `json:"body"`
 	Created   string  `json:"created"`
 	Updated   string  `json:"updated"`
@@ -60,6 +62,7 @@ type ItemSummary struct {
 	Pinned    bool     `json:"pinned"`
 	Archived  bool     `json:"archived"`
 	Published bool     `json:"published"`
+	Board     bool     `json:"board"`              // a whiteboard (decision 0089)
 	Status    string   `json:"status,omitempty"`   // idea/project status, article read_status
 	Due       string   `json:"due,omitempty"`      // memo/project due date
 	Category  string   `json:"category,omitempty"` // notes, projects, articles (decisions 0041, 0080)
@@ -76,6 +79,8 @@ type ItemFilter struct {
 	Notebook string   `json:"notebook"`
 	Archived string   `json:"archived"` // "" = hide archived, "include", "only"
 	Pinned   bool     `json:"pinned"`   // only pinned items
+	// Boards: "" = whiteboards with the other notes, "only", "exclude" (decision 0089).
+	Boards string `json:"boards"`
 	// PinnedFirst lists pinned items before the others (decision 0061).
 	PinnedFirst bool   `json:"pinned_first"`
 	Sort        string `json:"sort"` // store.ItemSorts: updated (default), updated-asc, created, created-asc, title, title-desc
@@ -105,6 +110,12 @@ func (s *ItemService) List(f ItemFilter) ([]ItemSummary, error) {
 		}
 		sf.Type = t
 	}
+	switch f.Boards {
+	case "only":
+		sf.Boards = store.BoardsOnly
+	case "exclude":
+		sf.Boards = store.BoardsExclude
+	}
 	switch f.Archived {
 	case "include":
 		sf.Archived = store.ArchivedInclude
@@ -133,7 +144,7 @@ func (s *ItemService) List(f ItemFilter) ([]ItemSummary, error) {
 func (s *ItemService) summary(it *model.Item, nb map[string]string) ItemSummary {
 	sum := ItemSummary{ID: it.ID, Type: string(it.Type), Title: it.DisplayTitle(), Notebook: nb[it.CollectionID],
 		Tags: nonNil(it.Tags), Pinned: it.Pinned, Archived: it.Archived, Published: site.IsPublished(it),
-		Updated: s.a.ts(it.Updated.Time), Excerpt: excerpt(it)}
+		Board: items.IsBoard(it), Updated: s.a.ts(it.Updated.Time), Excerpt: excerpt(it)}
 	for _, name := range []string{"status", "read_status"} {
 		if f, ok := model.MetaFieldByName(it.Meta, name); ok {
 			sum.Status = f.String()
@@ -150,11 +161,13 @@ func (s *ItemService) summary(it *model.Item, nb map[string]string) ItemSummary 
 
 // excerpt is the start of the body as plain-ish text, for list rows.
 func excerpt(it *model.Item) string {
+	board := items.IsBoard(it)
 	var parts []string
 	n := 0
 	for _, line := range strings.Split(it.Body, "\n") {
 		line = strings.TrimSpace(strings.TrimLeft(strings.TrimSpace(line), "#>-*"))
-		if line == "" || (it.Title == "" && n == 0 && line == it.DisplayTitle()) {
+		// A whiteboard's picture (decision 0089) is no text to show.
+		if line == "" || (it.Title == "" && n == 0 && line == it.DisplayTitle()) || (board && strings.HasPrefix(line, "{{<")) {
 			continue
 		}
 		parts = append(parts, line)
@@ -182,7 +195,7 @@ func (s *ItemService) Get(id string) (*Item, error) {
 func (s *ItemService) item(ctx context.Context, it *model.Item) *Item {
 	slug, _ := s.a.c.Items.CollectionSlug(ctx, it.CollectionID)
 	out := &Item{ID: it.ID, Type: string(it.Type), Title: it.DisplayTitle(), RawTitle: it.Title, Notebook: slug,
-		Tags: nonNil(it.Tags), Links: []string{}, Pinned: it.Pinned, Archived: it.Archived, Published: site.IsPublished(it), Fields: []Field{},
+		Tags: nonNil(it.Tags), Links: []string{}, Pinned: it.Pinned, Archived: it.Archived, Published: site.IsPublished(it), Board: items.IsBoard(it), Fields: []Field{},
 		Body: it.Body, Created: s.a.ts(it.Created.Time), Updated: s.a.ts(it.Updated.Time), Rev: it.Rev,
 		Editing: s.a.c.Flow.HasBuffer(it.ID)}
 	for _, l := range it.Links {

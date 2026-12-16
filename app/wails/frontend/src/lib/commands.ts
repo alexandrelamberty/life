@@ -3,6 +3,7 @@
 // hides where the palette is: in the main window a route is a page here; in
 // the palette window it shows the main window there.
 import { ItemService, JournalService, SettingsService, SyncService, UI, type Settings } from './api'
+import { newBoard } from './boards'
 import { isoDate } from './dates'
 import { href, itemTypes } from './route'
 import { app, withCollection } from './state.svelte'
@@ -71,6 +72,7 @@ export function commands(): Command[] {
         run: (c) => (c.quick ? UI.Quick('list', t) : c.open(href('items', t))),
       }),
     ),
+    { id: 'go.boards', title: 'Whiteboards', group: 'Go to', keywords: 'list board drawing', run: (c) => c.open(href('items', 'board')) },
     { id: 'go.items', title: 'All items', group: 'Go to', run: (c) => c.open(href('items')) },
     { id: 'go.tasks', title: 'Tasks', group: 'Go to', keywords: 'todo', run: (c) => c.open(href('tasks')) },
     { id: 'go.calendar.day', title: 'Calendar: day', group: 'Go to', keywords: 'agenda events', run: (c) => c.open(href('calendar', 'day')) },
@@ -117,6 +119,8 @@ export function commands(): Command[] {
     ...itemTypes
       .filter((t) => t !== 'memo')
       .map((t): Command => ({ id: `new.${t}`, title: single(t), group: 'New', keywords: 'create write item', run: (c) => c.draft(ItemService.New(t, '')) })),
+    // A whiteboard opens in this window's drawing pad (decision 0089).
+    { id: 'new.board', title: 'Whiteboard', group: 'New', keywords: 'create board draw', when: mainWindow, run: () => newBoard() },
     {
       id: 'new.event',
       title: 'Event',

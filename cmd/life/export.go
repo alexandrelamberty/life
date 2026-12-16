@@ -12,6 +12,7 @@ import (
 	"life/core/client"
 	"life/core/exportfmt"
 	"life/core/mdimport"
+	"life/core/model"
 )
 
 func (e *env) exportCommand() *cobra.Command {
@@ -74,7 +75,7 @@ var errImportIncomplete = errors.New("some objects were not imported (see above)
 
 func (e *env) importCommand() *cobra.Command {
 	var dryRun, markdown bool
-	var notebook string
+	var notebook, typ string
 	cmd := &cobra.Command{
 		Use:   "import <dir>",
 		Short: "Read an export folder, or a folder of Markdown notes, into the database; never overwrites",
@@ -85,7 +86,13 @@ and left alone. The exit code is 1 when anything was not imported.
 With --markdown, import a folder of Markdown files as notes (decision 0041): the
 YAML frontmatter gives the title, category, tags and times, files next to a note
 become its attachments, and links between the files become wikilinks. A file
-imported before is not imported again.`,
+imported before is not imported again.
+
+--type imports the files as another item type (decision 0084): memo, note,
+project, idea or article. Frontmatter keys named as a field of the type fill it
+(a project's status and due, an article's url and rating); a value the field
+refuses stays an extra key. Folders give notes, projects and articles their
+category, and memos and ideas one tag ("Home / Garden" becomes home/garden).`,
 		Args: exactArgs(1, "<dir>"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := cmd.Context()
@@ -94,10 +101,17 @@ imported before is not imported again.`,
 				return err
 			}
 			if markdown {
-				return e.importMarkdown(ctx, a, args[0], notebook, dryRun)
+				t := model.ItemType(typ)
+				if !t.Valid() {
+					return usagef("--type: unknown item type %q (memo, note, project, idea, article)", typ)
+				}
+				return e.importMarkdown(ctx, a, args[0], notebook, t, dryRun)
 			}
 			if cmd.Flags().Changed("notebook") {
 				return usagef("--notebook goes with --markdown")
+			}
+			if cmd.Flags().Changed("type") {
+				return usagef("--type goes with --markdown")
 			}
 			rep, err := exportfmt.Import(ctx, a.db, args[0], dryRun, a.c.Blobs)
 			if err != nil {
@@ -138,15 +152,24 @@ imported before is not imported again.`,
 		},
 	}
 	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "print the plan without writing")
-	cmd.Flags().BoolVar(&markdown, "markdown", false, "import a folder of Markdown files as notes")
-	cmd.Flags().StringVar(&notebook, "notebook", "notes", "with --markdown: the notebook the notes go to (created when missing)")
+	cmd.Flags().BoolVar(&markdown, "markdown", false, "import a folder of Markdown files as items (notes unless --type)")
+	cmd.Flags().StringVar(&notebook, "notebook", "notes", "with --markdown: the notebook the items go to (created when missing)")
+	cmd.Flags().StringVar(&typ, "type", "note", "with --markdown: the item type the files become (memo, note, project, idea, article)")
 	e.completeNotebooks(cmd, "notebook")
+	cmd.RegisterFlagCompletionFunc("type", func(*cobra.Command, []string, string) ([]string, cobra.ShellCompDirective) {
+		var out []string
+		for _, t := range model.ItemTypes {
+			out = append(out, string(t))
+		}
+		return out, cobra.ShellCompDirectiveNoFileComp
+	})
 	return cmd
 }
 
-// importMarkdown imports a folder of Markdown notes (decision 0041).
-func (e *env) importMarkdown(ctx context.Context, a *app, dir, notebook string, dryRun bool) error {
-	rep, err := mdimport.Import(ctx, a.db, a.c.Blobs, mdimport.Options{Dir: dir, Notebook: notebook,
+// importMarkdown imports a folder of Markdown files as items of type typ
+// (decisions 0041, 0084).
+func (e *env) importMarkdown(ctx context.Context, a *app, dir, notebook string, typ model.ItemType, dryRun bool) error {
+	rep, err := mdimport.Import(ctx, a.db, a.c.Blobs, mdimport.Options{Dir: dir, Notebook: notebook, Type: typ,
 		NotebookName: notebook, DryRun: dryRun, Loc: a.c.Location()})
 	if err != nil {
 		return err
@@ -176,8 +199,8 @@ func (e *env) importMarkdown(ctx context.Context, a *app, dir, notebook string, 
 		if dryRun {
 			verb = "would import"
 		}
-		fmt.Fprintf(e.stderr, "%s %d note(s) into %s, %d attachment(s), %d link(s); %d imported before, %d failed; %d categories\n",
-			verb, rep.Added, notebook, rep.Attachments, rep.Links, rep.Existing, rep.Failed, len(rep.Categories))
+		fmt.Fprintf(e.stderr, "%s %d %s(s) into %s, %d attachment(s), %d link(s); %d imported before, %d failed; %d categories\n",
+			verb, rep.Added, typ, notebook, rep.Attachments, rep.Links, rep.Existing, rep.Failed, len(rep.Categories))
 	}
 	if rep.Failed > 0 {
 		return errImportIncomplete

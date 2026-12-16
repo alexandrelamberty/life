@@ -85,11 +85,22 @@ type ItemFilter struct {
 	TitleLike    string // case-insensitive substring of the title (or memo first line)
 	Pinned       bool   // only pinned items
 	PinnedFirst  bool   // pinned items before the others, each part in Sort's order (decision 0061)
+	Boards       Boards // whiteboards (notes with board: true, decision 0089): all, only, or none
 	Sort         string // one of ItemSorts; "" = "updated"
 	Limit        int
 
 	withDeleted bool // include tombstones (internal: moving a notebook's items)
 }
+
+// Boards selects whiteboards in an item list (decision 0089): notes whose
+// extra holds board: true.
+type Boards int
+
+const (
+	BoardsInclude Boards = iota // boards and other items alike
+	BoardsOnly                  // only whiteboards
+	BoardsExclude               // no whiteboards
+)
 
 // ItemSorts are the orders of an item list (ItemFilter.Sort), the default
 // first: updated and created newest first, title A to Z (a memo by its
@@ -165,6 +176,12 @@ func listItems(ctx context.Context, q querier, f ItemFilter) ([]*model.Item, err
 	}
 	if f.Pinned {
 		where = append(where, "pinned = 1")
+	}
+	switch f.Boards {
+	case BoardsOnly:
+		where = append(where, "json_extract(extra, '$.board') IS 1")
+	case BoardsExclude:
+		where = append(where, "json_extract(extra, '$.board') IS NOT 1")
 	}
 	if err := ValidItemSort(f.Sort); err != nil {
 		return nil, err

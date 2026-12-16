@@ -1,18 +1,22 @@
 <script lang="ts">
   // What is selected on a screen, and Move to… (decision 0079). Shown while
-  // something is selected; Escape on the screen clears it.
+  // something is selected; Escape on the screen clears it. Files (decision
+  // 0086) moves into a folder: onchoose opens its chooser instead of a list.
   import type { Collection } from '../lib/api'
 
   let {
     count,
-    collections,
+    collections = [],
     onmove,
+    onchoose,
     onclear,
   }: {
     count: number
     /** Where the selection may move. */
-    collections: Collection[]
-    onmove: (to: Collection) => void
+    collections?: Collection[]
+    onmove?: (to: Collection) => void
+    /** Move to… asks where (a folder): a button instead of the list of collections */
+    onchoose?: () => void
     onclear: () => void
   } = $props()
 
@@ -20,14 +24,16 @@
     const sel = e.currentTarget as HTMLSelectElement
     const c = collections.find((x) => x.slug === sel.value)
     sel.value = ''
-    if (c) onmove(c)
+    if (c) onmove?.(c)
   }
 </script>
 
 {#if count > 0}
   <div class="selection" role="status">
     <strong>{count} selected</strong>
-    {#if collections.length > 1}
+    {#if onchoose}
+      <button onclick={onchoose}>Move to…</button>
+    {:else if collections.length > 1}
       <select onchange={pick} aria-label="Move the selection to">
         <option value="">Move to…</option>
         {#each collections as c (c.slug)}<option value={c.slug}>{c.name || c.slug}</option>{/each}

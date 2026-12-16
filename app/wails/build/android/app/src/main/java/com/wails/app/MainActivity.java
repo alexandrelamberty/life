@@ -75,8 +75,8 @@ public class MainActivity extends AppCompatActivity {
     private static final int CAMERA_PERMISSION_REQUEST = 7010;
     // The page's own camera (getUserMedia), for scanning a pairing QR code
     // (decision 0071): the web view asks, the app asks the user once.
-    private static final int WEBVIEW_CAMERA_REQUEST = 7011;
-    private PermissionRequest pendingWebCamera;
+    private static final int WEBVIEW_MEDIA_REQUEST = 7011;
+    private PermissionRequest pendingWebMedia;
 
     // In-flight callback for an HTML <input type="file"> chooser opened by the
     // WebView's WebChromeClient (null when idle).
@@ -232,34 +232,32 @@ public class MainActivity extends AppCompatActivity {
         // A WebChromeClient is required for HTML <input type="file"> elements to
         // work; without onShowFileChooser the WebView silently ignores clicks on
         // file inputs. It also forwards JS console messages to logcat for
-        // debugging. onPermissionRequest grants the page the camera only
-        // (getUserMedia video, for the pairing QR scanner, decision 0071),
-        // after the user allowed the app the camera; everything else is denied.
+        // debugging. onPermissionRequest grants the page the camera and the
+        // microphone (getUserMedia: the pairing QR scanner, decision 0071;
+        // photos and recordings in the editor, decision 0087), each once the
+        // user allowed the app CAMERA or RECORD_AUDIO; anything else is denied.
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
             public void onPermissionRequest(final PermissionRequest request) {
                 runOnUiThread(() -> {
-                    boolean videoOnly = true;
-                    for (String r : request.getResources()) {
-                        if (!PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(r)) videoOnly = false;
-                    }
-                    if (!videoOnly) {
+                    String[] missing = mediaPermissionsMissing(request.getResources());
+                    if (missing == null) {
                         request.deny();
                         return;
                     }
-                    if (checkSelfPermission("android.permission.CAMERA") == PackageManager.PERMISSION_GRANTED) {
-                        request.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+                    if (missing.length == 0) {
+                        request.grant(request.getResources());
                         return;
                     }
-                    if (pendingWebCamera != null) pendingWebCamera.deny();
-                    pendingWebCamera = request;
-                    requestPermissions(new String[]{"android.permission.CAMERA"}, WEBVIEW_CAMERA_REQUEST);
+                    if (pendingWebMedia != null) pendingWebMedia.deny();
+                    pendingWebMedia = request;
+                    requestPermissions(missing, WEBVIEW_MEDIA_REQUEST);
                 });
             }
 
             @Override
             public void onPermissionRequestCanceled(PermissionRequest request) {
-                if (request == pendingWebCamera) pendingWebCamera = null;
+                if (request == pendingWebMedia) pendingWebMedia = null;
             }
 
             @Override
@@ -332,15 +330,34 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
+    /**
+     * The Android permissions the page's media request still needs: CAMERA
+     * for video, RECORD_AUDIO for audio (decision 0087). Empty when the app
+     * has them all; null when the request asks for anything else, which is
+     * denied.
+     */
+    private String[] mediaPermissionsMissing(String[] resources) {
+        java.util.ArrayList<String> missing = new java.util.ArrayList<>();
+        for (String r : resources) {
+            String perm;
+            if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(r)) perm = "android.permission.CAMERA";
+            else if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r)) perm = "android.permission.RECORD_AUDIO";
+            else return null;
+            if (checkSelfPermission(perm) != PackageManager.PERMISSION_GRANTED && !missing.contains(perm)) missing.add(perm);
+        }
+        return missing.toArray(new String[0]);
+    }
+
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == WEBVIEW_CAMERA_REQUEST) {
-            PermissionRequest r = pendingWebCamera;
-            pendingWebCamera = null;
+        if (requestCode == WEBVIEW_MEDIA_REQUEST) {
+            PermissionRequest r = pendingWebMedia;
+            pendingWebMedia = null;
             if (r != null) {
-                if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                    r.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+                String[] missing = mediaPermissionsMissing(r.getResources());
+                if (missing != null && missing.length == 0) {
+                    r.grant(r.getResources());
                 } else {
                     r.deny();
                 }
