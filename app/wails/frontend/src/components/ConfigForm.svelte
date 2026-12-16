@@ -3,6 +3,7 @@
   // Each field saves when it changes; the Go side changes only that key's
   // lines in the file, checks the result and applies it at once. A field
   // the file sets has a button that removes it, so its default applies.
+  import { esc, locale, t } from '../lib/i18n.svelte'
   import RotateCcw from '@lucide/svelte/icons/rotate-ccw'
   import Trash2 from '@lucide/svelte/icons/trash-2'
   import Plus from '@lucide/svelte/icons/plus'
@@ -28,6 +29,11 @@
   let langError = $state('')
   const allZones = zones()
   const weekdays = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']
+  /** dayName is a weekday's name in the app's language (5 January 2026 was a Monday). */
+  function dayName(i: number): string {
+    const n = new Date(2026, 0, 5 + i).toLocaleDateString(locale(), { weekday: 'long' })
+    return n[0].toUpperCase() + n.slice(1)
+  }
 
   $effect(() => {
     format = v.date_format
@@ -65,9 +71,9 @@
     const name = newLang.trim()
     const cmd = splitCommand(newCmd)
     langError = !validLanguage(name)
-      ? 'A language is a-z, 0-9, _, + or -, at most 32 characters'
+      ? t('config.bad_language')
       : cmd.length === 0
-        ? 'Type the program that runs it, e.g. node -e'
+        ? t('config.need_program')
         : ''
     if (langError) return
     if (await save(languagePrefix + name, cmd)) {
@@ -79,15 +85,15 @@
   }
 
   function zoneHint(): string {
-    return v.timezone ? '' : `Automatic: ${s.timezone || v.system_zone || 'the system’s'}`
+    return v.timezone ? '' : t('config.automatic', { zone: s.timezone || v.system_zone || t('config.systems') })
   }
 </script>
 
 {#snippet reset(key: string)}
   {#if isSet(v, key)}
-    <IconButton flat icon={RotateCcw} size={14} label="Remove from config.toml (use the default)" onclick={() => save(key, null)} />
+    <IconButton flat icon={RotateCcw} size={14} label={t('config.reset')} onclick={() => save(key, null)} />
   {/if}
-  {#if saved === key}<span class="saved" aria-live="polite"><Check size={14} /> saved</span>{/if}
+  {#if saved === key}<span class="saved" aria-live="polite"><Check size={14} /> {t('config.saved')}</span>{/if}
 {/snippet}
 
 {#snippet problem(key: string)}
@@ -96,18 +102,17 @@
 
 <div class="config">
   <p class="muted">
-    Saved in <code>{s.config_file}</code>, which the CLI on this {app.mobile ? 'device' : 'computer'} reads too; only the
-    changed lines are written, your comments stay. Changes apply at once.
+    {@html t(app.mobile ? 'config.saved_in.device' : 'config.saved_in.computer', { file: `<code>${esc(s.config_file)}</code>` })}
   </p>
   {#if v.error}
-    <p class="error">config.toml has an error, so the settings below are the ones in use: {v.error}. Fix the file to change them here.</p>
+    <p class="error">{t('config.has_error', { error: v.error })}</p>
   {/if}
 
   <fieldset disabled={!!v.error}>
     <section>
-      <h3>Dates and times</h3>
+      <h3>{t('config.dates')}</h3>
       <div class="field">
-        <label for="cfg-date">Date format</label>
+        <label for="cfg-date">{t('config.date_format')}</label>
         <div class="row">
           <input
             id="cfg-date"
@@ -120,31 +125,30 @@
           {@render reset('date_format')}
         </div>
         <p class="hint">
-          A Go layout: <code>2006</code> year, <code>01</code> month, <code>02</code> day, <code>Jan</code>, <code>Mon</code>
-          (<code>02.01.2006</code>, <code>Jan 2, 2006</code>). Dates you type may use it too.
+          {@html t('config.date_format.hint', { y: '<code>2006</code>', m: '<code>01</code>', d: '<code>02</code>', mon: '<code>Jan</code>', wd: '<code>Mon</code>', ex1: '<code>02.01.2006</code>', ex2: '<code>Jan 2, 2006</code>' })}
         </p>
         {@render problem('date_format')}
       </div>
       <div class="field">
-        <label for="cfg-week">Week starts on</label>
+        <label for="cfg-week">{t('config.week_start')}</label>
         <div class="row">
           <select id="cfg-week" value={v.week_start} onchange={text('week_start')}>
-            {#each weekdays as d (d)}<option value={d}>{d[0].toUpperCase() + d.slice(1)}</option>{/each}
+            {#each weekdays as d, i (d)}<option value={d}>{dayName(i)}</option>{/each}
           </select>
           {@render reset('week_start')}
         </div>
-        <p class="hint">The calendar's first column, and the first day of “this week” and “next week”.</p>
+        <p class="hint">{t('config.week_start.hint')}</p>
         {@render problem('week_start')}
       </div>
       <div class="field">
-        <label for="cfg-zone">Time zone</label>
+        <label for="cfg-zone">{t('config.zone')}</label>
         <div class="row">
           <div class="zone">
             <SuggestInput
               id="cfg-zone"
               value={v.timezone ?? ''}
               options={allZones}
-              placeholder="automatic"
+              placeholder={t('config.automatic_ph')}
               spellcheck={false}
               onchange={(x) => save('timezone', x.trim() === '' ? null : x.trim())}
             />
@@ -152,26 +156,25 @@
           {@render reset('timezone')}
         </div>
         <p class="hint">
-          For times you type without a zone. Empty: {app.mobile ? 'the phone’s, which follows it when it travels' : 'the system’s'}.
+          {app.mobile ? t('config.zone.hint.mobile') : t('config.zone.hint.desktop')}
           {zoneHint()}
         </p>
         {@render problem('timezone')}
       </div>
       <div class="field">
-        <label for="cfg-hours">Calendar hours</label>
+        <label for="cfg-hours">{t('config.hours')}</label>
         <div class="row">
           <input
             id="cfg-hours"
             value={v.calendar_hours ?? ''}
-            placeholder="the whole day"
+            placeholder={t('config.hours.ph')}
             onchange={text('app.calendar.hours')}
             spellcheck="false"
           />
           {@render reset('app.calendar.hours')}
         </div>
         <p class="hint">
-          The part of the day the day and week views show, such as <code>06:00-22:00</code>; events outside it are counted at
-          the edges, and “Whole day” shows the rest. Empty: the whole day.
+          {@html t('config.hours.hint', { ex: '<code>06:00-22:00</code>' })}
         </p>
         {@render problem('app.calendar.hours')}
       </div>
@@ -179,9 +182,9 @@
 
     {#if desktop}
       <section>
-        <h3>Editors</h3>
+        <h3>{t('config.editors')}</h3>
         <div class="field">
-          <label for="cfg-app-editor">Edit in the external editor</label>
+          <label for="cfg-app-editor">{t('config.app_editor')}</label>
           <div class="row">
             <input
               id="cfg-app-editor"
@@ -193,13 +196,12 @@
             {@render reset('app.editor')}
           </div>
           <p class="hint">
-            The app has no terminal: a terminal editor needs one around it (<code>foot -e nvim</code>, <code>kitty nvim</code>); a
-            GUI editor needs its wait flag (<code>code --wait</code>). Empty: the CLI's editor below.
+            {@html t('config.app_editor.hint', { ex1: '<code>foot -e nvim</code>', ex2: '<code>kitty nvim</code>', ex3: '<code>code --wait</code>' })}
           </p>
           {@render problem('app.editor')}
         </div>
         <div class="field">
-          <label for="cfg-editor">The CLI's editor</label>
+          <label for="cfg-editor">{t('config.cli_editor')}</label>
           <div class="row">
             <input
               id="cfg-editor"
@@ -210,39 +212,39 @@
             />
             {@render reset('editor')}
           </div>
-          <p class="hint">For <code>life note edit</code> and the others. Empty: <code>$VISUAL</code>, then <code>$EDITOR</code>, then vi.</p>
+          <p class="hint">{@html t('config.cli_editor.hint', { cmd: '<code>life note edit</code>', visual: '<code>$VISUAL</code>', editor: '<code>$EDITOR</code>' })}</p>
           {@render problem('editor')}
         </div>
       </section>
     {/if}
 
     <section>
-      <h3>Sync</h3>
+      <h3>{t('config.sync')}</h3>
       <div class="field">
-        <label for="cfg-att">Attachment files</label>
+        <label for="cfg-att">{t('config.attachments')}</label>
         <div class="row">
           <select id="cfg-att" value={v.sync_attachments} onchange={text('sync.attachments')}>
-            <option value="lazy">When first needed</option>
-            <option value="all">All, after every sync</option>
+            <option value="lazy">{t('config.att.lazy')}</option>
+            <option value="all">{t('config.att.all')}</option>
           </select>
           {@render reset('sync.attachments')}
         </div>
-        <p class="hint">“All” keeps every file on this device, for working offline.</p>
+        <p class="hint">{t('config.att.hint')}</p>
         {@render problem('sync.attachments')}
       </div>
       {#if desktop}
         <div class="field">
           <label class="check">
             <input type="checkbox" checked={v.sync_auto} onchange={(e) => save('sync.auto', e.currentTarget.checked)} />
-            The CLI syncs after each command that changes something
+            {t('config.sync_auto')}
             {@render reset('sync.auto')}
           </label>
-          <p class="hint">The app syncs by itself either way.</p>
+          <p class="hint">{t('config.sync_auto.hint')}</p>
           {@render problem('sync.auto')}
         </div>
       {/if}
       <div class="field">
-        <label for="cfg-server">Server URL for <code>life login</code></label>
+        <label for="cfg-server">{@html t('config.server', { cmd: '<code>life login</code>' })}</label>
         <div class="row">
           <input
             id="cfg-server"
@@ -253,28 +255,27 @@
           />
           {@render reset('server_url')}
         </div>
-        <p class="hint">Only fills in the pairing form; the paired server is on the <a href={href('settings', 'sync')}>Sync</a> page.</p>
+        <p class="hint">{@html t('config.server.hint', { link: `<a href="${href('settings', 'sync')}">${t('config.sync_link')}</a>` })}</p>
         {@render problem('server_url')}
       </div>
     </section>
 
     {#if runs}
       <section>
-        <h3>Code blocks</h3>
+        <h3>{t('config.code')}</h3>
         <div class="field">
           <label class="check">
             <input type="checkbox" checked={v.run_enabled} onchange={(e) => save('app.run.enabled', e.currentTarget.checked)} />
-            Run code blocks marked <code>```bash run</code>
+            {@html t('config.run', { mark: '<code>```bash run</code>' })}
             {@render reset('app.run.enabled')}
           </label>
           <p class="hint">
-            A Run button on those blocks; the code runs in your home folder with your rights, and its output shows below it. Only
-            on this computer: a synced note cannot turn it on.
+            {t('config.run.hint')}
           </p>
           {@render problem('app.run.enabled')}
         </div>
         <div class="field">
-          <label for="cfg-timeout">Stop a block after</label>
+          <label for="cfg-timeout">{t('config.timeout')}</label>
           <div class="row">
             <input
               id="cfg-timeout"
@@ -286,14 +287,14 @@
             />
             {@render reset('app.run.timeout')}
           </div>
-          <p class="hint">A duration such as <code>30s</code>, <code>5m</code> or <code>1h</code>; at most 24h.</p>
+          <p class="hint">{@html t('config.timeout.hint', { a: '<code>30s</code>', b: '<code>5m</code>', c: '<code>1h</code>' })}</p>
           {@render problem('app.run.timeout')}
         </div>
 
-        <h4>Languages</h4>
+        <h4>{t('config.languages')}</h4>
         <table class="langs">
           <thead>
-            <tr><th>On</th><th>Language</th><th>Program; the code is its last argument</th><th></th></tr>
+            <tr><th>{t('config.col.on')}</th><th>{t('config.col.language')}</th><th>{t('config.col.program')}</th><th></th></tr>
           </thead>
           <tbody>
             {#each languages(v) as l (l.name)}
@@ -304,7 +305,7 @@
                     type="checkbox"
                     checked={!l.off}
                     disabled={l.off && l.source === 'added'}
-                    aria-label="Run {l.name} blocks"
+                    aria-label={t('config.run_lang', { name: l.name })}
                     onchange={(e) => save(key, e.currentTarget.checked ? null : [])}
                   />
                 </td>
@@ -312,8 +313,8 @@
                 <td>
                   <input
                     value={l.off ? '' : joinCommand(l.command)}
-                    placeholder={l.off ? 'off' : ''}
-                    aria-label="Program for {l.name}"
+                    placeholder={l.off ? t('config.off') : ''}
+                    aria-label={t('config.program_for', { name: l.name })}
                     spellcheck="false"
                     onchange={(e) => save(key, splitCommand(e.currentTarget.value))}
                   />
@@ -321,11 +322,11 @@
                 </td>
                 <td class="actions">
                   {#if l.source === 'changed'}
-                    <IconButton flat icon={RotateCcw} size={14} label="Back to the built-in command" onclick={() => save(key, null)} />
+                    <IconButton flat icon={RotateCcw} size={14} label={t('config.builtin_back')} onclick={() => save(key, null)} />
                   {:else if l.source === 'added'}
-                    <IconButton flat kind="danger" icon={Trash2} size={14} label="Remove {l.name}" onclick={() => save(key, null)} />
+                    <IconButton flat kind="danger" icon={Trash2} size={14} label={t('config.remove_lang', { name: l.name })} onclick={() => save(key, null)} />
                   {:else}
-                    <span class="muted small">built in</span>
+                    <span class="muted small">{t('config.builtin')}</span>
                   {/if}
                   {#if saved === key}<span class="saved"><Check size={14} /></span>{/if}
                 </td>
@@ -334,10 +335,10 @@
           </tbody>
         </table>
         <form class="row add" onsubmit={addLanguage}>
-          <input bind:value={newLang} placeholder="language, e.g. node" aria-label="New language" spellcheck="false" class="short" />
-          <input bind:value={newCmd} placeholder="program, e.g. node -e" aria-label="Its program" spellcheck="false" />
+          <input bind:value={newLang} placeholder={t('config.new_lang.ph')} aria-label={t('config.new_lang')} spellcheck="false" class="short" />
+          <input bind:value={newCmd} placeholder={t('config.new_cmd.ph')} aria-label={t('config.new_cmd')} spellcheck="false" />
           <!-- a button in a form submits it -->
-          <IconButton icon={Plus} size={14} label="Add the language" onclick={() => {}} />
+          <IconButton icon={Plus} size={14} label={t('config.add_lang')} onclick={() => {}} />
         </form>
         {#if langError}<p class="error small">{langError}</p>{/if}
       </section>
@@ -345,21 +346,24 @@
 
     {#if Object.keys(v.defaults ?? {}).length}
       <section>
-        <h3>Collection defaults</h3>
+        <h3>{t('config.defaults')}</h3>
         <p class="hint">
-          config.toml sets
-          {#each Object.entries(v.defaults ?? {}) as [k, slug], i (k)}{i ? ', ' : ''}<code>{k} = {slug}</code>{/each}; that wins over the
-          <a href={href('settings', 'collections')}>Collections</a> page, where you can remove it.
+          {@html t('config.defaults.hint', {
+            list: Object.entries(v.defaults ?? {})
+              .map(([k, slug]) => `<code>${esc(k)} = ${esc(String(slug))}</code>`)
+              .join(', '),
+            link: `<a href="${href('settings', 'collections')}">${t('collections.title')}</a>`,
+          })}
         </p>
       </section>
     {/if}
   </fieldset>
 
   <section>
-    <h3>Files</h3>
+    <h3>{t('config.files')}</h3>
     <dl>
-      <dt>Config file</dt><dd><code>{s.config_file}</code></dd>
-      <dt>Database</dt><dd><code>{s.database}</code></dd>
+      <dt>{t('config.config_file')}</dt><dd><code>{s.config_file}</code></dd>
+      <dt>{t('config.database')}</dt><dd><code>{s.database}</code></dd>
     </dl>
   </section>
 </div>

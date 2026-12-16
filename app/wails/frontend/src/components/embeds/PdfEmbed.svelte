@@ -3,6 +3,7 @@
   // (lib/embeds/pdfframe.ts). pdf.js is loaded only when a PDF is shown.
   // The frame may not print: Print (a file's window, decision 0085) asks it
   // for its pages as images, shows them only on paper, and prints.
+  import { t } from '../../lib/i18n.svelte'
   import { onMount, tick } from 'svelte'
   import EmbedFrame from './EmbedFrame.svelte'
   import { cssLength, positive, type Embed } from '../../lib/embeds/embed'
@@ -29,7 +30,7 @@
           const data = await res.arrayBuffer()
           frame.contentWindow?.postMessage({ lib: lib.default, worker: worker.default, data, page: positive(embed.args.page) ?? 1 }, '*', [data])
         } catch (e) {
-          note = 'cannot show it: ' + (e instanceof Error ? e.message : String(e))
+          note = t('embed.cannot_show', { error: e instanceof Error ? e.message : String(e) })
         }
       } else if (typeof ev.data.pages === 'number') {
         pages = ev.data.pages
@@ -37,7 +38,7 @@
         printed?.(ev.data.printPages.filter((b: unknown) => b instanceof Blob))
         printed = null
       } else if (ev.data.error) {
-        note = 'cannot show it here: open it'
+        note = t('embed.pdf.open_it')
       }
     }
     addEventListener('message', onMessage)
@@ -57,7 +58,7 @@
       printed = resolve
       frame.contentWindow?.postMessage({ print: true }, '*')
     })
-    if (!blobs.length) throw new Error('This PDF cannot be printed here: open it in its program')
+    if (!blobs.length) throw new Error(t('embed.pdf.no_print'))
     clear()
     printPages = blobs.map((b) => URL.createObjectURL(b))
     await tick()
@@ -70,7 +71,7 @@
 
 <EmbedFrame
   {embed}
-  info={pages ? (pages === 1 ? '1 page' : `${pages} pages`) + (pages > maxPages ? `, the first ${maxPages} shown` : '') : ''}
+  info={pages ? t('embed.pages', { n: pages }) + (pages > maxPages ? t('embed.pages.shown', { n: maxPages }) : '') : ''}
   {note}
   print={pages ? print : undefined}
   flush
@@ -79,7 +80,7 @@
     bind:this={frame}
     title={embed.name}
     sandbox="allow-scripts"
-    srcdoc={pdfFrame}
+    srcdoc={pdfFrame()}
     style:height={cssLength(embed.args.height) ?? '40rem'}
   ></iframe>
   {#if printPages.length}

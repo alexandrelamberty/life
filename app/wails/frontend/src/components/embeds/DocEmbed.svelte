@@ -3,6 +3,7 @@
   // (core/office, decision 0057) into simple HTML, sanitised there: its
   // headings, paragraphs, lists, tables, links and pictures, not its
   // layout. The Open button opens it in the program that edits it.
+  import { locale, t } from '../../lib/i18n.svelte'
   import EmbedFrame from './EmbedFrame.svelte'
   import Markdown from '../Markdown.svelte'
   import { message, type OfficeDocument } from '../../lib/api'
@@ -14,8 +15,8 @@
   let note = $state('')
   let info = $derived.by(() => {
     if (!doc) return ''
-    const words = doc.words === 1 ? '1 word' : `${doc.words.toLocaleString('en-US')} words`
-    return doc.cut ? `${words}, the first part` : words
+    const words = t('embed.words', { n: doc.words.toLocaleString(locale()) })
+    return doc.cut ? t('embed.first_part', { what: words }) : words
   })
 
   $effect(() => {
@@ -23,14 +24,14 @@
     note = ''
     readDocument(e)
       .then((d) => (doc = d))
-      .catch((err) => (note = 'cannot show it: ' + message(err)))
+      .catch((err) => (note = t('embed.cannot_show', { error: message(err) })))
   })
 </script>
 
 <EmbedFrame {embed} {info} {note} flush>
   {#if doc}
     <div class="doc" style:max-height={cssLength(embed.args.height) ?? '32rem'}>
-      {#if doc.html.trim()}<Markdown html={doc.html} embeds={false} />{:else}<p class="muted">No text.</p>{/if}
+      {#if doc.html.trim()}<Markdown html={doc.html} embeds={false} />{:else}<p class="muted">{t('item.no_text')}</p>{/if}
     </div>
   {/if}
 </EmbedFrame>

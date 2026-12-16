@@ -7,6 +7,7 @@
 // image cannot run script or reach the page, whatever the SVG holds, so a
 // crafted diagram in a synced note can do no more than look wrong. Math is
 // KaTeX's HTML, with trust off (no \href, \url, \htmlClass…).
+import { t } from './i18n.svelte'
 
 export type DiagramKind = 'mermaid' | 'dot'
 
@@ -91,7 +92,7 @@ async function drawDot(src: string): Promise<string> {
   vizLib ??= import('@viz-js/viz').then((m) => m.instance())
   const viz = await vizLib
   const r = viz.render(src, { format: 'svg' })
-  if (r.status !== 'success') throw new Error(r.errors.map((e) => e.message).join('\n') || 'The diagram has an error')
+  if (r.status !== 'success') throw new Error(r.errors.map((e) => e.message).join('\n') || t('err.diagram'))
   return svgURL(r.output)
 }
 

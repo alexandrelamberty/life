@@ -2,6 +2,7 @@
   // Settings → Tasks: the task lists shown as columns of the Tasks board, in
   // order (decision 0043), and the shopping lists of Today (decision 0066).
   // Device settings: other devices keep their own.
+  import { t } from '../lib/i18n.svelte'
   import ArrowDown from '@lucide/svelte/icons/arrow-down'
   import ArrowUp from '@lucide/svelte/icons/arrow-up'
   import { TaskService, message, type Collection } from '../lib/api'
@@ -56,10 +57,10 @@
         </label>
         <span class="spacer"></span>
         {#if r.on}
-          <button class="icon" title="Up: {up}" aria-label="Move {r.list.name} up" disabled={i === 0} onclick={() => save(moved(rs, i, -1))}>
+          <button class="icon" title={t('tasks.settings.up', { where: up })} aria-label={t('tasks.settings.move_up', { list: r.list.name })} disabled={i === 0} onclick={() => save(moved(rs, i, -1))}>
             <ArrowUp size={16} />
           </button>
-          <button class="icon" title="Down: {down}" aria-label="Move {r.list.name} down" disabled={!rs[i + 1]?.on} onclick={() => save(moved(rs, i, 1))}>
+          <button class="icon" title={t('tasks.settings.down', { where: down })} aria-label={t('tasks.settings.move_down', { list: r.list.name })} disabled={!rs[i + 1]?.on} onclick={() => save(moved(rs, i, 1))}>
             <ArrowDown size={16} />
           </button>
         {/if}
@@ -69,32 +70,29 @@
 {/snippet}
 
 <p class="muted">
-  The task lists shown as columns on the <a href={href('tasks')}>Tasks</a> board, from left to right. Drag a task
-  to another column to move it to that list. This choice is kept on this device only.
+  {@html t('tasks.settings.columns.help', { link: `<a href="${href('tasks')}">${t('tasks.title')}</a>` })}
 </p>
 {#if error}<p class="error">{error}</p>{/if}
 {#if rows.length === 0 && !error}
-  <p class="muted">No task lists yet: create a calendar that takes tasks in Collections.</p>
+  <p class="muted">{t('tasks.settings.no_lists')}</p>
 {:else}
-  {@render chooser(rows, store, 'further left', 'further right')}
+  {@render chooser(rows, store, t('tasks.settings.further_left'), t('tasks.settings.further_right'))}
   <p class="muted small">
     {#if chosen}
-      Showing the lists ticked above.
-      <button class="link" onclick={() => store(rows.map((r) => ({ ...r, on: false })))}>Show every list</button>
+      {t('tasks.settings.showing')}
+      <button class="link" onclick={() => store(rows.map((r) => ({ ...r, on: false })))}>{t('tasks.settings.show_every')}</button>
     {:else}
-      Nothing chosen: the board shows every task list but the shopping lists, by name.
+      {t('tasks.settings.nothing')}
     {/if}
   </p>
 {/if}
 
-<h3>Shopping lists on Today</h3>
+<h3>{t('tasks.settings.shopping')}</h3>
 <p class="muted">
-  Task lists shown on <a href={href('today')}>Today</a> as shopping lists, a tab each: type what to buy, tick it off
-  in the shop. They are left out of Today's tasks and of the board unless you choose them as columns. “New shopping
-  list” on Today creates one. This choice is kept on this device only.
+  {@html t('tasks.settings.shopping.help', { link: `<a href="${href('today')}">${t('nav.today')}</a>` })}
 </p>
 {#if shopRows.length}
-  {@render chooser(shopRows, storeShopping, 'first tab', 'later tab')}
+  {@render chooser(shopRows, storeShopping, t('tasks.settings.first_tab'), t('tasks.settings.later_tab'))}
 {/if}
 
 <style>

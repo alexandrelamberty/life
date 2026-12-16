@@ -72,6 +72,15 @@ export function SetPrefs(p: $models.Prefs): $CancellablePromise<void> {
 }
 
 /**
+ * SetSystemLanguages keeps the languages the web view reports
+ * (navigator.languages, best first), so Go speaks the system's language
+ * too where the environment does not say it (Android).
+ */
+export function SetSystemLanguages(tags: string[] | null): $CancellablePromise<void> {
+    return $Call.ByID(1386550764, tags);
+}
+
+/**
  * Unpair forgets the server and the token (life logout). Local data and
  * waiting changes stay. It returns the number of changes still waiting.
  */

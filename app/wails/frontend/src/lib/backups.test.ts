@@ -22,8 +22,8 @@ const info = (blobs: number, bytes: number, missing = 0) =>
 describe('filesText', () => {
   it.each([
     [info(0, 0), '0 files (0 B)'],
-    [info(1, 2048), '1 file (2.0 KB)'],
-    [info(3, 3 << 20, 1), '3 files (3.0 MB), 1 missing'],
+    [info(1, 2048), '1 file (2 KB)'],
+    [info(3, 3 << 20, 1), '3 files (3 MB), 1 missing'],
   ])('%j', (b, want) => expect(filesText(b)).toBe(want))
 })
 

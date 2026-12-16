@@ -3,7 +3,7 @@ import { svelte } from '@sveltejs/vite-plugin-svelte'
 import wails from '@wailsio/runtime/plugins/vite'
 import { cpSync, createReadStream, existsSync, statSync } from 'node:fs'
 import { join, normalize, resolve } from 'node:path'
-import type { Plugin } from 'vite'
+import { searchForWorkspaceRoot, type Plugin } from 'vite'
 
 // Excalidraw's fonts (decision 0088), served at /fonts/ in development and
 // copied into the build, so drawings need no network. Xiaolai (13 MB, for
@@ -30,13 +30,33 @@ function excalidrawFonts(): Plugin {
   }
 }
 
+// hunspell-wasm (decision 0094) imports fs/promises and module on its Node
+// path only: in the app they are empty, without the build's warnings.
+function hunspellNodeStubs(): Plugin {
+  const stub = '\0life-node-stub'
+  return {
+    name: 'life-hunspell-node-stubs',
+    enforce: 'pre',
+    resolveId(id, importer) {
+      if ((id === 'fs/promises' || id === 'module') && importer?.includes('/node_modules/hunspell-wasm/')) return stub
+      return null
+    },
+    load(id) {
+      return id === stub ? 'export default {}; export const readFile = undefined; export const createRequire = undefined;' : null
+    },
+  }
+}
+
 export default defineConfig({
   server: {
     host: '127.0.0.1',
     port: Number(process.env.WAILS_VITE_PORT) || 9245,
     strictPort: true,
+    // The translations are app/locales, shared with the Go services (decision 0097).
+    fs: { allow: [searchForWorkspaceRoot(process.cwd()), resolve('../../locales')] },
   },
-  plugins: [svelte(), wails('./bindings'), excalidrawFonts()],
+  plugins: [svelte(), wails('./bindings'), excalidrawFonts(), hunspellNodeStubs()],
+  worker: { format: 'es', plugins: () => [hunspellNodeStubs()] },
   // Loaded from the app's own assets: size is not a network cost. The
   // drawing pad (Excalidraw, React) is a chunk of its own, loaded when opened.
   build: {

@@ -8,12 +8,13 @@
 // (Debian 13) never gets an MP4 whose audio and video are interleaved in
 // long runs (some cameras and phones write them so) ready to play. A player
 // that has no metadata after stallAfter says so instead of staying blank.
+import { t } from '../i18n.svelte'
 
 /** stallAfter is how long a player waits for the file's metadata, in ms. */
 export const stallAfter = 10_000
 
 /** stalled is the note a player shows when it got no metadata in time. */
-export const stalled = 'this file does not load here: open it'
+export const stalled = () => t('embed.media.stalled')
 
 /** blobURL fetches src and returns an object URL for it (revoke it when done). */
 export async function blobURL(src: string): Promise<string> {
@@ -52,12 +53,12 @@ export function duration(s: number): string {
 export function mediaProblem(code: number | undefined): string {
   switch (code) {
     case 2:
-      return 'the file could not be loaded'
+      return t('embed.media.network')
     case 3:
-      return 'this file cannot be decoded here: open it'
+      return t('embed.media.decode')
     case 4:
-      return 'this format cannot be played here: open it'
+      return t('embed.media.format')
     default:
-      return 'cannot play this file here: open it'
+      return t('embed.media.other')
   }
 }

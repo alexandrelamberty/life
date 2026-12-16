@@ -3,6 +3,7 @@
   // column beside it, or in a "Details" sheet on the phone. While it is
   // edited (edit names the buffer), the editor takes the text's place and
   // the column stays (decision 0036).
+  import { t } from '../lib/i18n.svelte'
   import Attachments from '../components/Attachments.svelte'
   import Edit from './Edit.svelte'
   import ExternalLink from '@lucide/svelte/icons/external-link'
@@ -70,8 +71,8 @@
     external = true
     try {
       const res = await ItemService.OpenExternal(id)
-      if (res?.outcome === 'invalid') app.notify(res.error ?? 'invalid', true)
-      else if (res?.outcome === 'saved') app.notify(res.merged ? 'Saved, merged with a change made elsewhere' : 'Saved')
+      if (res?.outcome === 'invalid') app.notify(res.error ?? t('item.invalid'), true)
+      else if (res?.outcome === 'saved') app.notify(res.merged ? t('item.saved_merged') : t('item.saved'))
       app.changed()
     } catch (e) {
       app.notify(message(e), true)
@@ -89,7 +90,7 @@
 
   async function promote() {
     if (!item) return
-    const p = await attempt(ItemService.Promote(item.id), 'Project created from the idea')
+    const p = await attempt(ItemService.Promote(item.id), t('item.promoted'))
     if (p) go(itemHref('project', p.id))
   }
 
@@ -97,14 +98,14 @@
   async function togglePublish() {
     if (!item) return
     const on = !item.published
-    const it = await attempt(ItemService.Publish(item.id, on), on ? 'Published: on the website at the next life site build' : 'Taken off the website')
+    const it = await attempt(ItemService.Publish(item.id, on), on ? t('item.published') : t('item.unpublished'))
     if (it) item = it
   }
 
   async function remove() {
     if (!item) return
-    if (!(await confirmDialog({ title: `Delete “${item.title}”?`, message: 'It is deleted on every device at the next sync.', confirm: 'Delete', danger: true }))) return
-    if ((await attempt(ItemService.Delete(item.id), 'Deleted')) !== undefined) go(href('items', item.type))
+    if (!(await confirmDialog({ title: t('item.delete.title', { title: item.title }), message: t('item.delete.message'), confirm: t('common.delete'), danger: true }))) return
+    if ((await attempt(ItemService.Delete(item.id), t('item.deleted'))) !== undefined) go(href('items', item.type))
   }
 </script>
 
@@ -120,42 +121,42 @@
         <Properties {item} onchange={(it) => (item = it)} placement="top" />
         <span class="spacer"></span>
         {#if item.board}
-          <IconButton kind="primary" icon={Presentation} label="Open the whiteboard: draw, place files" onclick={() => attempt(openBoard(id))} />
+          <IconButton kind="primary" icon={Presentation} label={t('item.open_board')} onclick={() => attempt(openBoard(id))} />
         {/if}
         {#if item.type === 'idea'}
           {#if promotedTo}
-            <IconButton icon={FolderKanban} label="Open project: the project made from this idea" onclick={() => go(itemHref('project', promotedTo))} />
+            <IconButton icon={FolderKanban} label={t('item.open_project')} onclick={() => go(itemHref('project', promotedTo))} />
           {:else}
-            <IconButton icon={FolderPlus} label="Promote to project: create a project from this idea and link both" onclick={promote} />
+            <IconButton icon={FolderPlus} label={t('item.promote')} onclick={promote} />
           {/if}
         {/if}
         <IconButton
           icon={Globe}
-          label={item.published ? 'Published on the website: click to take it off' : 'Publish on the website (life site build)'}
+          label={item.published ? t('item.publish.on') : t('item.publish.off')}
           pressed={item.published}
           onclick={togglePublish}
         />
         {#if canExternal}
           <IconButton
             icon={external ? LoaderCircle : ExternalLink}
-            label={external ? 'Editing in the external editor…' : 'Edit in the external editor (app.editor)'}
+            label={external ? t('item.external.editing') : t('item.external.edit')}
             onclick={editExternal}
             disabled={external}
             busy={external}
           />
         {/if}
-        {#if app.mobile}<IconButton icon={PanelRightOpen} label="Details" onclick={() => (details = true)} />{/if}
+        {#if app.mobile}<IconButton icon={PanelRightOpen} label={t('item.details')} onclick={() => (details = true)} />{/if}
         <IconButton
           kind={item.board ? undefined : 'primary'}
           icon={item.editing ? FilePenLine : Pencil}
-          label={item.editing ? 'Continue editing' : 'Edit'}
+          label={item.editing ? t('item.continue_editing') : t('common.edit')}
           onclick={() => openDraft(ItemService.Edit(id))}
         />
-        {#if !app.mobile}<IconButton kind="danger" icon={Trash} label="Delete" onclick={remove} />{/if}
+        {#if !app.mobile}<IconButton kind="danger" icon={Trash} label={t('common.delete')} onclick={remove} />{/if}
         <PanelToggles panels={['list', 'details']} />
       </div>
       {#if item.editing}
-        <p class="muted">An edit of this item is in progress; its text is kept until it is saved or discarded.</p>
+        <p class="muted">{t('item.edit_in_progress')}</p>
       {/if}
       <div class="title">
         {#if item.pinned}<span class="chip">pinned</span>{/if}
@@ -163,12 +164,12 @@
         {#if item.published}<span class="chip">published</span>{/if}
         <h1>{item.title}</h1>
       </div>
-      {#if html.trim()}<Markdown {html} runItem={item.id} {tick} />{:else}<p class="muted">No text.</p>{/if}
+      {#if html.trim()}<Markdown {html} runItem={item.id} {tick} />{:else}<p class="muted">{t('item.no_text')}</p>{/if}
     </article>
     {/if}
     {#if detailsShown}
       <!-- in the grid, not the column: the column scrolls -->
-      <Splitter column="item.details" label="Resize the details" gridColumn="2" target={aside} />
+      <Splitter column="item.details" label={t('item.resize_details')} gridColumn="2" target={aside} />
       <aside bind:this={aside}>
         <Properties {item} onchange={(it) => (item = it)} />
         <hr />
@@ -179,14 +180,14 @@
     {/if}
   </div>
   {#if app.mobile && details}
-    <Sheet title="Details" onclose={() => (details = false)}>
+    <Sheet title={t('item.details')} onclose={() => (details = false)}>
       <Properties {item} onchange={(it) => (item = it)} />
       <hr />
       <Attachments itemId={item.id} />
       <hr />
       <Links refId={item.id} outgoing editable />
       <hr />
-      <button class="danger" onclick={remove}>Delete</button>
+      <button class="danger" onclick={remove}>{t('common.delete')}</button>
     </Sheet>
   {/if}
 {/if}

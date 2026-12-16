@@ -3,6 +3,9 @@
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as locales$0 from "../locales/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as client$0 from "../../core/client/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -273,6 +276,16 @@ export interface ConfigView {
      */
     "defaults": { [_ in string]?: string } | null;
     "app_editor": string;
+
+    /**
+     * app.vim: Vim keys in the editor (decision 0095)
+     */
+    "vim": boolean;
+
+    /**
+     * PaletteApps: app.palette_apps, applications in the palette (decision 0096).
+     */
+    "palette_apps": boolean;
     "run_enabled": boolean;
 
     /**
@@ -297,6 +310,11 @@ export interface ConfigView {
      * the editor when editor is empty
      */
     "env_editor": string;
+
+    /**
+     * Notify is [notify]: the reminders of this device (decision 0091).
+     */
+    "notify": NotifyConfig;
 
     /**
      * Set lists the dotted keys the file sets.
@@ -396,6 +414,46 @@ export interface DefaultInfo {
      * config.toml's slug, also when missing
      */
     "config_slug": string;
+}
+
+/**
+ * DesktopApp is an application of the desktop's menu.
+ */
+export interface DesktopApp {
+    /**
+     * the desktop file ID: firefox.desktop
+     */
+    "id": string;
+    "name": string;
+    "generic_name"?: string;
+    "comment"?: string;
+    "keywords"?: string[] | null;
+    "terminal"?: boolean;
+}
+
+/**
+ * Dictionary is a dictionary the editor can use.
+ */
+export interface Dictionary {
+    /**
+     * the file's name: en_US, fr, de_CH_frami
+     */
+    "lang": string;
+
+    /**
+     * yours, system, bundled
+     */
+    "source": string;
+    "path"?: string;
+}
+
+/**
+ * DictionaryFiles are a dictionary's two files, in UTF-8 (SET UTF-8).
+ */
+export interface DictionaryFiles {
+    "lang": string;
+    "aff": string;
+    "dic": string;
 }
 
 /**
@@ -841,6 +899,27 @@ export interface NewItem {
 }
 
 /**
+ * NotifyConfig is config.toml's [notify] for the form.
+ */
+export interface NotifyConfig {
+    "events": boolean;
+    "tasks": boolean;
+    "memos": boolean;
+    "overdue": boolean;
+    "sync": boolean;
+
+    /**
+     * "" = none
+     */
+    "event_before": string;
+
+    /**
+     * "" = 09:00
+     */
+    "day_time": string;
+}
+
+/**
  * Occurrence is one occurrence of an event in a range.
  */
 export interface Occurrence {
@@ -923,6 +1002,12 @@ export interface Platform {
      * needs the hugo program.
      */
     "website": boolean;
+
+    /**
+     * Apps: the desktop's applications can open from the command palette
+     * (decision 0096); Linux only.
+     */
+    "apps": boolean;
 }
 
 /**
@@ -959,6 +1044,19 @@ export interface Prefs {
      * opens it the other way (decision 0062).
      */
     "palette_open"?: string;
+
+    /**
+     * Language is the apps' language on this device: a code of
+     * locales.Languages, or "" for the system's (decision 0097).
+     */
+    "language"?: string;
+
+    /**
+     * SystemLanguages are the languages the web view reports
+     * (navigator.languages), kept for what Go writes while no page runs:
+     * notifications on Android. Only SetSystemLanguages changes them.
+     */
+    "system_languages"?: string[] | null;
 }
 
 /**
@@ -1104,6 +1202,14 @@ export interface Settings {
      * Config: config.toml's keys, for the form that changes them (decision 0040).
      */
     "config": ConfigView;
+
+    /**
+     * Language is the language the apps speak now: Prefs.Language, else
+     * the system's (decision 0097). SystemLanguage is the system's alone.
+     */
+    "language": string;
+    "system_language": string;
+    "languages": locales$0.Language[] | null;
 }
 
 /**
@@ -1353,6 +1459,26 @@ export interface SiteState {
 }
 
 /**
+ * SpellSettings are what the editor needs to check spelling.
+ */
+export interface SpellSettings {
+    /**
+     * app.spell.enabled
+     */
+    "enabled": boolean;
+
+    /**
+     * app.spell.language, or "en"
+     */
+    "language": string;
+
+    /**
+     * yours
+     */
+    "words": string[] | null;
+}
+
+/**
  * SubmitResult is how saving an editor's text ended.
  */
 export interface SubmitResult {
@@ -1533,6 +1659,19 @@ export interface TaskInput {
     "due": When;
     "priority": number;
     "body": string;
+}
+
+/**
+ * UpcomingReminder is a reminder for the Notifications page.
+ */
+export interface UpcomingReminder {
+    "kind": string;
+    "at": string;
+    "title": string;
+    "body": string;
+    "route": string;
+    "count"?: number;
+    "all_day"?: boolean;
 }
 
 /**

@@ -28,6 +28,7 @@ type Config struct {
 	Sync       Sync     `toml:"sync"`
 	Defaults   Defaults `toml:"defaults"`
 	App        App      `toml:"app"`
+	Notify     Notify   `toml:"notify"`
 	MCP        MCP      `toml:"mcp"`
 }
 
@@ -44,9 +45,93 @@ type MCP struct {
 type App struct {
 	// Editor is the external editor of "Edit in $EDITOR". A terminal editor
 	// needs a terminal around it ("foot -e nvim"); "" = the editor setting.
-	Editor   string   `toml:"editor"`
-	Run      Run      `toml:"run"`
-	Calendar Calendar `toml:"calendar"`
+	Editor string `toml:"editor"`
+	// Vim turns on Vim keys in the desktop app's editor (decision 0095).
+	Vim bool `toml:"vim"`
+	// PaletteApps lists the Linux desktop's applications in the desktop
+	// app's command palette (decision 0096).
+	PaletteApps bool     `toml:"palette_apps"`
+	Run         Run      `toml:"run"`
+	Calendar    Calendar `toml:"calendar"`
+	Spell       Spell    `toml:"spell"`
+}
+
+// Spell is the desktop app's spell checking (decision 0094). The Android
+// app leaves it to the keyboard.
+type Spell struct {
+	Enabled bool `toml:"enabled"`
+	// Language is the dictionary of items without a lang: field, such as
+	// "en", "fr" or "en_GB"; "" = DefaultSpellLanguage.
+	Language string `toml:"language"`
+}
+
+// DefaultSpellLanguage is Spell.Language when it is empty: the bundled
+// English dictionary.
+const DefaultSpellLanguage = "en"
+
+// ValidSpellLanguage reports whether lang names a dictionary: "en", "fr",
+// "en_GB", "de-CH", "sr_Latn_RS"; "" is allowed (the default).
+func ValidSpellLanguage(lang string) bool {
+	return lang == "" || spellLanguage.MatchString(lang)
+}
+
+var spellLanguage = regexp.MustCompile(`^[A-Za-z]{2,3}([_-][A-Za-z0-9]{2,8}){0,3}$`)
+
+// Notify is what reminds you (decision 0091): the desktop and Android apps
+// send notifications, life reminders lists them. config.toml is not synced,
+// so each device decides.
+type Notify struct {
+	Events  bool `toml:"events"`  // an event's alarms (VALARM)
+	Tasks   bool `toml:"tasks"`   // a task's alarms, else its due time
+	Memos   bool `toml:"memos"`   // a memo's due date
+	Overdue bool `toml:"overdue"` // each morning, the open tasks and memos past due
+	Sync    bool `toml:"sync"`    // new conflicts, sync or backups failing (the apps)
+	// EventBefore is a reminder before events that have no alarm of their
+	// own, such as "15m" (at most 7 days); "" = none.
+	EventBefore string `toml:"event_before"`
+	// DayTime is when a reminder of a day without a time comes: a memo's
+	// due date, a task due on a day, the morning's overdue list. "09:00".
+	DayTime string `toml:"day_time"`
+}
+
+// DefaultDayTime is Notify.DayTime when it is empty.
+const DefaultDayTime = "09:00"
+
+// MaxEventBefore is the longest Notify.EventBefore.
+const MaxEventBefore = 7 * 24 * time.Hour
+
+var clockPattern = regexp.MustCompile(`^(\d{1,2}):(\d{2})$`)
+
+// ParseClock reads a time of day, "09:00" or "9:30", as minutes from
+// midnight; "" is DefaultDayTime.
+func ParseClock(s string) (int, error) {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		s = DefaultDayTime
+	}
+	m := clockPattern.FindStringSubmatch(s)
+	if m == nil {
+		return 0, fmt.Errorf("%q: want a time of day such as 09:00", s)
+	}
+	h, _ := strconv.Atoi(m[1])
+	mm, _ := strconv.Atoi(m[2])
+	if h > 23 || mm > 59 {
+		return 0, fmt.Errorf("%q: want a time of day such as 09:00", s)
+	}
+	return h*60 + mm, nil
+}
+
+// ParseBefore reads Notify.EventBefore: "" is 0 (no reminder).
+func ParseBefore(s string) (time.Duration, error) {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return 0, nil
+	}
+	d, err := time.ParseDuration(s)
+	if err != nil || d <= 0 || d > MaxEventBefore {
+		return 0, fmt.Errorf("%q: want a duration such as 15m or 1h, at most 168h", s)
+	}
+	return d, nil
 }
 
 // Calendar is the app's calendar (decision 0064).
@@ -169,6 +254,8 @@ func Default() Config {
 		WeekStart:  "monday",
 		Sync:       Sync{Auto: true, Attachments: AttachmentsLazy},
 		Defaults:   Defaults{Notebook: "inbox"},
+		App:        App{Spell: Spell{Enabled: true}},
+		Notify:     Notify{Events: true, Tasks: true, Memos: true, Overdue: true, Sync: true},
 	}
 }
 
@@ -305,6 +392,15 @@ func (c *Config) Validate() error {
 		if len(cmd) > 0 && strings.TrimSpace(cmd[0]) == "" {
 			return &model.ValidationError{Field: "app.run.languages." + lang, Msg: "the program is empty; use [] to turn the language off"}
 		}
+	}
+	if !ValidSpellLanguage(c.App.Spell.Language) {
+		return &model.ValidationError{Field: "app.spell.language", Msg: fmt.Sprintf("%q is not a language: use en, fr, en_GB…", c.App.Spell.Language)}
+	}
+	if _, err := ParseClock(c.Notify.DayTime); err != nil {
+		return &model.ValidationError{Field: "notify.day_time", Msg: err.Error()}
+	}
+	if _, err := ParseBefore(c.Notify.EventBefore); err != nil {
+		return &model.ValidationError{Field: "notify.event_before", Msg: err.Error()}
 	}
 	if _, _, err := ParseHours(c.App.Calendar.Hours); err != nil {
 		return &model.ValidationError{Field: "app.calendar.hours", Msg: err.Error()}

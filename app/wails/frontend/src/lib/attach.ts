@@ -1,6 +1,7 @@
 // Attachments in the editor and the item view (section 13, decision 0032):
 // helpers that do not touch the editor or the backend.
 
+import { t } from './i18n.svelte'
 import { fileKind } from './embeds/filekind'
 
 /** MAX_ATTACHMENT is the size limit of one attached file (model.MaxBlobSize). */
@@ -47,18 +48,19 @@ export async function fileBase64(b: Blob): Promise<string> {
   const url = await new Promise<string>((resolve, reject) => {
     const r = new FileReader()
     r.onload = () => resolve(String(r.result))
-    r.onerror = () => reject(r.error ?? new Error('cannot read the file'))
+    r.onerror = () => reject(r.error ?? new Error(t('err.read_file')))
     r.readAsDataURL(b)
   })
   return url.slice(url.indexOf(',') + 1)
 }
 
-/** humanSize formats a byte count as the CLI does. */
+/** humanSize formats a byte count as the CLI does, in the app's language (1.5 KB, 1,5 Ko). */
 export function humanSize(n: number): string {
-  if (n < 1 << 10) return `${n} B`
-  if (n < 1 << 20) return `${(n / (1 << 10)).toFixed(1)} KB`
-  if (n < 1 << 30) return `${(n / (1 << 20)).toFixed(1)} MB`
-  return `${(n / (1 << 30)).toFixed(1)} GB`
+  const one = (x: number) => Math.round(x * 10) / 10
+  if (n < 1 << 10) return t('size.b', { size: n })
+  if (n < 1 << 20) return t('size.kb', { size: one(n / (1 << 10)) })
+  if (n < 1 << 30) return t('size.mb', { size: one(n / (1 << 20)) })
+  return t('size.gb', { size: one(n / (1 << 30)) })
 }
 
 /** tooLarge lists the names of files over the limit. */

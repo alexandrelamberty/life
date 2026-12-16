@@ -3,6 +3,7 @@
   // It starts in the folder shown; a folder's name goes into it, the path
   // above goes back up, "New folder…" makes one here. A folder the move
   // cannot go into (one being moved, or below one) is shown but not offered.
+  import { t } from '../lib/i18n.svelte'
   import ChevronRight from '@lucide/svelte/icons/chevron-right'
   import Folder from '@lucide/svelte/icons/folder'
   import FolderPlus from '@lucide/svelte/icons/folder-plus'
@@ -43,7 +44,7 @@
   })
 
   let ok = $derived(canMoveInto(paths, at))
-  let what = $derived(paths.length === 1 ? (paths[0].split('/').pop() ?? '') : `${paths.length} items`)
+  let what = $derived(paths.length === 1 ? (paths[0].split('/').pop() ?? '') : t('movefolder.items', { n: paths.length }))
 
   async function mkdir() {
     const n = name.trim()
@@ -67,8 +68,8 @@
 </script>
 
 <Dialog labelledby="move-title" onclose={() => onanswer(null)} onkey={keys} width="32rem">
-  <h2 id="move-title">Move {what} to…</h2>
-  <div class="crumbs" aria-label="Folder">
+  <h2 id="move-title">{t('movefolder.title', { what })}</h2>
+  <div class="crumbs" aria-label={t('files.folder')}>
     {#each crumbs(share, at) as c, i (c.path)}
       {#if i}<ChevronRight size={13} />{/if}
       <button class="link" class:here={c.path === at} onclick={() => (at = c.path)}>{c.label}</button>
@@ -79,28 +80,28 @@
       {@const p = joinPath(at, f)}
       {@const moving = paths.some((x) => p === x || p.startsWith(x + '/'))}
       <li>
-        <button class="folder" disabled={moving} title={moving ? 'Being moved' : `Open ${f}`} onclick={() => (at = p)}>
+        <button class="folder" disabled={moving} title={moving ? t('movefolder.being_moved') : t('movefolder.open', { name: f })} onclick={() => (at = p)}>
           <Folder size={15} />
           <span>{f}</span>
         </button>
       </li>
     {:else}
-      <li class="muted none">{loading ? 'Reading…' : 'No folders here.'}</li>
+      <li class="muted none">{loading ? t('movefolder.reading') : t('movefolder.none')}</li>
     {/each}
   </ul>
   {#if error}<p class="error small">{error}</p>{/if}
   {#if naming}
     <div class="row">
       <!-- svelte-ignore a11y_autofocus -->
-      <input bind:value={name} placeholder="New folder" aria-label="New folder name" spellcheck="false" autofocus />
-      <button onclick={mkdir} disabled={!validFileName(name)}>Make</button>
+      <input bind:value={name} placeholder={t('files.new_folder')} aria-label={t('movefolder.name')} spellcheck="false" autofocus />
+      <button onclick={mkdir} disabled={!validFileName(name)}>{t('files.make')}</button>
     </div>
   {/if}
   <div class="row actions">
-    {#if !naming}<button onclick={() => (naming = true)}><FolderPlus size={14} /> New folder…</button>{/if}
+    {#if !naming}<button onclick={() => (naming = true)}><FolderPlus size={14} /> {t('movefolder.new')}</button>{/if}
     <span class="spacer"></span>
-    <button onclick={() => onanswer(null)}>Cancel</button>
-    <button class="primary" disabled={!ok} onclick={() => onanswer(at)}>Move here</button>
+    <button onclick={() => onanswer(null)}>{t('common.cancel')}</button>
+    <button class="primary" disabled={!ok} onclick={() => onanswer(at)}>{t('movefolder.here')}</button>
   </div>
 </Dialog>
 

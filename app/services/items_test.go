@@ -1,6 +1,7 @@
 package services
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -438,7 +439,7 @@ func TestItemSetTask(t *testing.T) {
 		t.Errorf("no-op saved: %q, outbox %d → %d", same.Body, seq, outboxSeq(t, a))
 	}
 	// The page's copy is stale: refused, nothing saved.
-	if _, err := s.SetTask(it.ID, "2000-01-01T00:00:00Z", 1, false); err != ErrItemChanged {
+	if _, err := s.SetTask(it.ID, "2000-01-01T00:00:00Z", 1, false); !errors.Is(err, ErrItemChanged) {
 		t.Errorf("stale: err %v", err)
 	}
 	if _, err := s.SetTask(it.ID, got.Updated, 5, true); err != render.ErrNoTask {

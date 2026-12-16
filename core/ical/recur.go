@@ -25,8 +25,9 @@ type Instance struct {
 	End     time.Time
 	EndKind EndKind
 	// Due is DUE of the occurrence (VTODO).
-	Due    time.Time
-	HasDue bool
+	Due     time.Time
+	HasDue  bool
+	DueDate bool // DUE is a DATE
 	// RecurrenceID is set for occurrences of a recurring component.
 	RecurrenceID time.Time
 	Recurring    bool
@@ -88,7 +89,7 @@ func (b base) instance(c *goical.Component, wall time.Time, loc *time.Location) 
 	in := Instance{Comp: c}
 	if !b.hasStart {
 		if b.hasDue {
-			in.Due, in.HasDue = b.due.At(loc), true
+			in.Due, in.HasDue, in.DueDate = b.due.At(loc), true, b.due.Date
 		}
 		return in
 	}
@@ -114,7 +115,7 @@ func (b base) instance(c *goical.Component, wall time.Time, loc *time.Location) 
 		in.End, in.EndKind = ev.At(loc), EndDuration
 	}
 	if b.hasDue {
-		in.Due, in.HasDue = in.Start.Add(b.due.At(loc).Sub(origStart)), true
+		in.Due, in.HasDue, in.DueDate = in.Start.Add(b.due.At(loc).Sub(origStart)), true, b.due.Date
 	}
 	return in
 }

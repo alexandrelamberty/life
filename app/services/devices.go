@@ -33,7 +33,7 @@ type PairCode struct {
 func (s *DeviceService) session(ctx context.Context) (*client.Session, error) {
 	ss, err := s.a.c.Session(ctx, s.a.auth)
 	if errors.Is(err, client.ErrNotLoggedIn) {
-		return nil, errors.New("this device is not paired with a server")
+		return nil, s.a.fail(nil, "devices.err.not_paired")
 	}
 	return ss, err
 }

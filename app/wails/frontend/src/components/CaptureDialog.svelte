@@ -5,6 +5,7 @@
   // The file is attached and its reference inserted at the cursor by the
   // request's save. Closing with a take not inserted asks first (Escape or
   // the backdrop once more discards it).
+  import { t } from '../lib/i18n.svelte'
   import Camera from '@lucide/svelte/icons/camera'
   import Circle from '@lucide/svelte/icons/circle'
   import RefreshCw from '@lucide/svelte/icons/refresh-cw'
@@ -81,7 +82,7 @@
     starting = true
     error = ''
     try {
-      if (!navigator.mediaDevices?.getUserMedia) throw new Error(`this system gives the app no ${kind === 'photo' ? 'camera' : 'microphone'}`)
+      if (!navigator.mediaDevices?.getUserMedia) throw new Error(t(kind === 'photo' ? 'capture.no_device.camera' : 'capture.no_device.microphone'))
       if (kind === 'photo') {
         stream = await navigator.mediaDevices.getUserMedia({
           video: camera
@@ -95,7 +96,7 @@
         camera = stream.getVideoTracks()[0]?.getSettings().deviceId ?? camera
       } else {
         type = typeof MediaRecorder === 'undefined' ? null : recordingType((m) => MediaRecorder.isTypeSupported(m))
-        if (!type) throw new Error('this system cannot record sound here')
+        if (!type) throw new Error(t('capture.cannot_record'))
         stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true }, video: false })
         meter(stream)
       }
@@ -202,7 +203,7 @@
   async function insert() {
     if (!take || saving) return
     if (take.file.size > MAX_ATTACHMENT) {
-      error = `Larger than ${humanSize(MAX_ATTACHMENT)}: record a shorter one.`
+      error = t('capture.too_big', { size: humanSize(MAX_ATTACHMENT) })
       return
     }
     saving = true
@@ -248,11 +249,11 @@
 </script>
 
 <Dialog labelledby="capture-title" onclose={close} onkey={keys} width={kind === 'photo' ? '44rem' : '30rem'}>
-  <h2 id="capture-title">{kind === 'photo' ? 'Take a photo' : 'Record sound'}</h2>
+  <h2 id="capture-title">{kind === 'photo' ? t('capture.photo') : t('capture.audio')}</h2>
   {#if !(error && kind === 'photo' && !take)}
   <div class="stage" class:photo={kind === 'photo'}>
     {#if take && kind === 'photo'}
-      <img src={take.url} alt="Taken just now" />
+      <img src={take.url} alt={t('capture.taken')} />
     {:else if take}
       <!-- svelte-ignore a11y_media_has_caption -->
       <audio src={take.url} controls></audio>
@@ -260,31 +261,31 @@
     {:else if kind === 'photo'}
       <!-- svelte-ignore a11y_media_has_caption -->
       <video bind:this={video} autoplay playsinline muted></video>
-      {#if starting}<p class="muted over">Starting the camera…</p>{/if}
+      {#if starting}<p class="muted over">{t('capture.starting.camera')}</p>{/if}
     {:else}
       {#if heard}<div class="meter" aria-hidden="true"><span style:width="{Math.round(level * 100)}%"></span></div>{/if}
       <p class="time" class:on={recording}>{#if recording}<Circle size={12} fill="currentColor" />{/if}{clock(elapsed)}</p>
-      {#if starting}<p class="muted small">Starting the microphone…</p>{/if}
+      {#if starting}<p class="muted small">{t('capture.starting.microphone')}</p>{/if}
     {/if}
   </div>
   {/if}
   {#if error}<p class="error small">{error}</p>{/if}
-  {#if warn}<p class="warn small">Not inserted yet: Escape again (or Cancel) discards the {kind === 'photo' ? 'photo' : 'recording'}.</p>{/if}
+  {#if warn}<p class="warn small">{t(kind === 'photo' ? 'capture.warn.photo' : 'capture.warn.audio')}</p>{/if}
   <div class="row actions">
     {#if kind === 'photo' && !take && cameras.length > 1}
-      <button onclick={nextCamera} title="Use another camera"><SwitchCamera size={15} /> Switch</button>
+      <button onclick={nextCamera} title={t('capture.switch.title')}><SwitchCamera size={15} /> {t('capture.switch')}</button>
     {/if}
     <span class="spacer"></span>
-    <button onclick={onclose}>Cancel</button>
+    <button onclick={onclose}>{t('common.cancel')}</button>
     {#if take}
-      <button onclick={again}><RefreshCw size={15} /> {kind === 'photo' ? 'Retake' : 'Record again'}</button>
-      <button class="primary" onclick={insert} disabled={saving}>{saving ? 'Inserting…' : 'Insert'}</button>
+      <button onclick={again}><RefreshCw size={15} /> {kind === 'photo' ? t('capture.retake') : t('capture.record_again')}</button>
+      <button class="primary" onclick={insert} disabled={saving}>{saving ? t('capture.inserting') : t('capture.insert')}</button>
     {:else if kind === 'photo'}
-      <button class="primary" onclick={snap} disabled={starting || taking || !!error}><Camera size={15} /> {taking ? 'Taking…' : 'Take photo'}</button>
+      <button class="primary" onclick={snap} disabled={starting || taking || !!error}><Camera size={15} /> {taking ? t('capture.taking') : t('capture.take')}</button>
     {:else if recording}
-      <button class="primary" onclick={finish}><Square size={14} fill="currentColor" /> Stop</button>
+      <button class="primary" onclick={finish}><Square size={14} fill="currentColor" /> {t('capture.stop')}</button>
     {:else}
-      <button class="primary" onclick={record} disabled={starting || !!error}><Circle size={14} fill="currentColor" /> Record</button>
+      <button class="primary" onclick={record} disabled={starting || !!error}><Circle size={14} fill="currentColor" /> {t('capture.record')}</button>
     {/if}
   </div>
 </Dialog>

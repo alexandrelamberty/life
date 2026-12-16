@@ -1,6 +1,7 @@
 <script lang="ts">
   // The phone's bottom tabs (section 12): Today, Items, Calendar, Tasks,
   // Search (the search palette) and More (a sheet with the rest).
+  import { t as tr } from '../lib/i18n.svelte'
   import CalendarDays from '@lucide/svelte/icons/calendar-days'
   import Ellipsis from '@lucide/svelte/icons/ellipsis'
   import Layers from '@lucide/svelte/icons/layers'
@@ -30,7 +31,7 @@
   }
 </script>
 
-<nav class="tabs" aria-label="Tabs">
+<nav class="tabs" aria-label={tr('nav.tabs')}>
   {#each tabs as t (t.tab)}
     {@const Icon = icons[t.tab]}
     <a
@@ -43,7 +44,7 @@
         <Icon size={22} />
         {#if t.tab === 'more' && attention}<span class="dot"></span>{/if}
       </span>
-      <span class="label">{t.label}</span>
+      <span class="label">{t.label()}</span>
     </a>
   {/each}
 </nav>

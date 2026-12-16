@@ -3,6 +3,7 @@
 // idle model costs nothing, and dispose() gives the WebGL context back:
 // a page can hold only about 16 at once.
 
+import { t } from '../i18n.svelte'
 import {
   BufferGeometry,
   Color,
@@ -45,11 +46,11 @@ export function readSTL(data: ArrayBuffer): BufferGeometry {
   try {
     geometry = new STLLoader().parse(data)
   } catch {
-    throw new Error('this is not an STL file')
+    throw new Error(t('embed.stl.not'))
   }
   if (!geometry.attributes.position || geometry.attributes.position.count < 3) {
     geometry.dispose()
-    throw new Error('the file holds no triangles')
+    throw new Error(t('embed.stl.empty'))
   }
   // Many files carry zero normals: work them out from the triangles.
   geometry.computeVertexNormals()
@@ -63,7 +64,7 @@ export function showModel(canvas: HTMLCanvasElement, geometry: BufferGeometry, o
     renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true })
   } catch {
     geometry.dispose()
-    throw new Error('3D is not available here (no WebGL): open it')
+    throw new Error(t('embed.stl.no_webgl'))
   }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
 

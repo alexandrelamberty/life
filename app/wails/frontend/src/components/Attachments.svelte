@@ -3,6 +3,7 @@
   // remove, and attach more (a reference is added at the end of the body).
   // While the item is edited, Attach, Insert and dragging a file onto the
   // text put references in the text being edited instead.
+  import { t } from '../lib/i18n.svelte'
   import Download from '@lucide/svelte/icons/download'
   import ListPlus from '@lucide/svelte/icons/list-plus'
   import LoaderCircle from '@lucide/svelte/icons/loader-circle'
@@ -25,7 +26,7 @@
   let canOpen = $derived(app.settings?.platform?.open_files ?? true)
   /** The editor of this item, when it is being edited beside this panel. */
   let ed = $derived(app.editor?.id === itemId ? app.editor : null)
-  const notEditing = 'Edit the item to insert its files into the text'
+  const notEditing = $derived(t('attachments.not_editing'))
 
   function drag(e: DragEvent, a: Attachment) {
     if (!e.dataTransfer) return
@@ -57,18 +58,18 @@
 
   const save = (a: Attachment) =>
     run(a.id, async () => {
-      if (await UI.SaveAttachment(a.id, a.filename)) app.notify(`Saved ${a.filename}`)
+      if (await UI.SaveAttachment(a.id, a.filename)) app.notify(t('attachments.saved', { name: a.filename }))
     })
 
   async function remove(a: Attachment) {
     const ok = await confirmDialog({
-      title: `Delete the attachment “${a.filename}”?`,
-      message: 'References to it in the text will show it as missing.',
-      confirm: 'Delete',
+      title: t('attachments.delete.title', { name: a.filename }),
+      message: t('attachments.delete.message'),
+      confirm: t('common.delete'),
       danger: true,
     })
     if (!ok) return
-    await attempt(ItemService.RemoveAttachment(a.id), 'Attachment deleted')
+    await attempt(ItemService.RemoveAttachment(a.id), t('attachments.deleted'))
     app.changed()
   }
 
@@ -78,7 +79,7 @@
       const fs = Array.from(files ?? [])
       if (picker) picker.value = ''
       const big = tooLarge(fs)
-      if (big.length) throw new Error(`Larger than ${humanSize(MAX_ATTACHMENT)}, not attached: ${big.join(', ')}`)
+      if (big.length) throw new Error(t('edit.attach.too_big', { size: humanSize(MAX_ATTACHMENT), files: big.join(', ') }))
       const target = ed
       const refs: string[] = []
       for (const f of fs) {
@@ -87,7 +88,7 @@
       }
       target?.insert(refs)
       if (fs.length) {
-        app.notify(fs.length === 1 ? `Attached ${fs[0].name}` : `Attached ${fs.length} files`)
+        app.notify(t('attachments.attached', { n: fs.length, name: fs[0].name }))
         app.changed()
       }
     })
@@ -100,7 +101,7 @@
       const added = await UI.AttachFiles(itemId, !target)
       if (added?.length) {
         target?.insert(added.map((a) => a.reference))
-        app.notify(added.length === 1 ? `Attached ${added[0].filename}` : `Attached ${added.length} files`)
+        app.notify(t('attachments.attached', { n: added.length, name: added[0]?.filename ?? '' }))
         app.changed()
       }
     })
@@ -108,12 +109,12 @@
 
 <section>
   <div class="head">
-    <h3>Attachments</h3>
+    <h3>{t('attachments.title')}</h3>
     {#if !app.mobile && list.length > 1}
       <IconButton
         icon={ListPlus}
         size={16}
-        label={ed ? 'Insert all: every file into the text at the cursor' : notEditing}
+        label={ed ? t('attachments.insert_all') : notEditing}
         onclick={() => ed?.insert(list.map((a) => a.reference))}
         disabled={!ed}
       />
@@ -121,7 +122,7 @@
     <IconButton
       icon={busy === 'add' ? LoaderCircle : Paperclip}
       size={16}
-      label={busy === 'add' ? 'Attaching…' : ed ? 'Attach files and insert them at the cursor' : 'Attach files and add them to the text'}
+      label={busy === 'add' ? t('edit.attaching') : ed ? t('attachments.attach_insert') : t('attachments.attach_add')}
       onclick={() => (app.mobile ? picker?.click() : add())}
       disabled={busy === 'add'}
       busy={busy === 'add'}
@@ -129,32 +130,32 @@
   </div>
   {#if app.mobile}<input bind:this={picker} type="file" multiple hidden onchange={(e) => pick(e.currentTarget.files)} />{/if}
   {#if list.length === 0}
-    <p class="muted">None</p>
+    <p class="muted">{t('common.none')}</p>
   {:else}
     <!-- A long list scrolls in place, under its heading, so Links stay in view. -->
     <ul class:long={list.length > 8}>
       {#each list as a (a.id)}
-        <li draggable={!!ed} ondragstart={(e) => drag(e, a)} title={ed ? 'Drag onto the text to insert it there' : undefined}>
+        <li draggable={!!ed} ondragstart={(e) => drag(e, a)} title={ed ? t('attachments.drag') : undefined}>
           <span class="icon"><FileIcon mime={a.mime} name={a.filename} size={15} /></span>
           {#if canOpen}
-            <button class="link name" onclick={() => open(a)} disabled={busy === a.id} title="Open in its default program">
+            <button class="link name" onclick={() => open(a)} disabled={busy === a.id} title={t('attachments.open')}>
               {a.filename}
             </button>
           {:else}
             <span class="name">{a.filename}</span>
           {/if}
           <span class="muted size">
-            {humanSize(a.size)}{#if !a.local}<span title="Downloaded from the server when opened"> · not here</span>{/if}
+            {humanSize(a.size)}{#if !a.local}<span title={t('attachments.remote')}>{t('attachments.not_here')}</span>{/if}
           </span>
           <span class="actions">
-            {#if canOpen}<IconButton flat icon={Download} size={15} label="Save a copy…" onclick={() => save(a)} disabled={busy === a.id} />{/if}
-            <IconButton flat kind="danger" icon={Trash} size={15} label="Delete" onclick={() => remove(a)} disabled={busy === a.id} />
+            {#if canOpen}<IconButton flat icon={Download} size={15} label={t('attachments.save_copy')} onclick={() => save(a)} disabled={busy === a.id} />{/if}
+            <IconButton flat kind="danger" icon={Trash} size={15} label={t('common.delete')} onclick={() => remove(a)} disabled={busy === a.id} />
             {#if !app.mobile}
               <IconButton
                 flat
                 icon={TextCursorInput}
                 size={15}
-                label={ed ? 'Insert into the text at the cursor' : notEditing}
+                label={ed ? t('attachments.insert') : notEditing}
                 onclick={() => ed?.insert([a.reference])}
                 disabled={!ed}
               />

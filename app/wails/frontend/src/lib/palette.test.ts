@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fuzzy, parseQuery, rank, score, target, used } from './palette'
+import { appEntries, fuzzy, parseQuery, rank, score, target, used } from './palette'
 
 describe('fuzzy', () => {
   it.each([
@@ -104,4 +104,28 @@ describe('target', () => {
     ['palette window: not an item, in Life', { quick: true, item: false }, 'main'],
   ]
   for (const [name, over, want] of cases) it(name, () => expect(target({ ...base, ...over })).toBe(want))
+})
+
+describe('appEntries', () => {
+  const apps = appEntries([
+    { id: 'org.mozilla.firefox.desktop', name: 'Firefox', generic_name: 'Web Browser', keywords: ['internet', 'www'] },
+    { id: 'org.gnome.Nautilus.desktop', name: 'Files', comment: 'Access and organize files' },
+    { id: 'foot.desktop', name: 'Foot', keywords: null },
+  ])
+  const found = (q: string, recent: string[] = []) => rank(apps, q, recent).map((a) => a.app.name)
+  it('finds an application by name first', () => {
+    expect(found('fi').sort()).toEqual(['Files', 'Firefox'])
+    expect(found('fire')).toEqual(['Firefox'])
+  })
+  it('finds it by generic name or keywords, not by comment', () => {
+    expect(found('browser')).toEqual(['Firefox'])
+    expect(found('www')).toEqual(['Firefox'])
+    expect(found('organize')).toEqual([])
+  })
+  it('puts the recently opened first among equals', () => {
+    expect(found('f', ['app:foot.desktop'])[0]).toBe('Foot')
+  })
+  it('groups them as App', () => {
+    expect(apps[2]).toMatchObject({ id: 'app:foot.desktop', group: 'App', keywords: '' })
+  })
 })

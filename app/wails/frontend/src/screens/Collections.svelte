@@ -2,6 +2,7 @@
   // Notebooks, calendars and address books, and the default ones (decision
   // 0033). Slugs are not renamed here: they are part of the DAV address
   // phones use (`life collections rename` can).
+  import { esc, t, tx } from '../lib/i18n.svelte'
   import { CollectionService, SettingsService, message, type CollectionInfo, type DefaultInfo } from '../lib/api'
   import { defaultKeys } from '../lib/config'
   import { calendarPurposes, holdingText, kindLabel, kindOf, lockedHolds, purposeLabel } from '../lib/collections'
@@ -37,11 +38,10 @@
       .catch((e) => (error = message(e)))
   })
 
-  const groups = [
-    { kind: 'notebook', title: 'Notebooks' },
-    { kind: 'calendar', title: 'Calendars' },
-    { kind: 'addressbook', title: 'Address books' },
-  ]
+  // i18n: collections.group.*
+  // i18n: collections.new.*
+  // i18n: collections.source.*
+  const groups = ['notebook', 'calendar', 'addressbook']
 
   /** fits lists the collections that can serve a purpose. */
   function fits(p: string): CollectionInfo[] {
@@ -52,12 +52,12 @@
 
   /** unsetConfig removes a [defaults] key from config.toml, so the choice here applies (decision 0040). */
   async function unsetConfig(p: string) {
-    const s = await attempt(SettingsService.SetConfig([{ key: `defaults.${defaultKeys[p]}`, value: null }]), 'Removed from config.toml')
+    const s = await attempt(SettingsService.SetConfig([{ key: `defaults.${defaultKeys[p]}`, value: null }]), t('collections.removed_config'))
     if (s) app.settings = s
   }
 
   async function setDefault(p: string, id: string) {
-    await attempt(CollectionService.SetDefault(p, id), id ? `Default for ${purposeLabel(p)} set` : 'Default cleared')
+    await attempt(CollectionService.SetDefault(p, id), id ? t('collections.default_set', { purpose: purposeLabel(p) }) : t('collections.default_cleared'))
   }
 
   function edit(c: CollectionInfo) {
@@ -108,7 +108,7 @@
     try {
       if (form.id) await CollectionService.Update(form.id, input)
       else await CollectionService.Create(input)
-      app.notify(form.id ? 'Saved' : `Created ${kindLabel(form.kind)} “${form.name}”`)
+      app.notify(form.id ? t('item.saved') : t('collections.created', { kind: kindLabel(form.kind), name: form.name }))
       form = null
       app.changed()
     } catch (err) {
@@ -120,60 +120,51 @@
 
   async function remove(c: CollectionInfo) {
     const ok = await confirmDialog({
-      title: `Delete the ${kindLabel(c.kind)} “${c.name}”?`,
-      message: 'Only an empty one can be deleted. It is deleted on every device at the next sync.',
-      confirm: 'Delete',
+      title: t('collections.delete.title', { kind: kindLabel(c.kind), name: c.name }),
+      message: t('collections.delete.message'),
+      confirm: t('common.delete'),
       danger: true,
     })
     if (!ok) return
-    if ((await attempt(CollectionService.Delete(c.id), 'Deleted')) !== undefined && form?.id === c.id) form = null
+    if ((await attempt(CollectionService.Delete(c.id), t('item.deleted'))) !== undefined && form?.id === c.id) form = null
   }
 
   function sourceText(d: DefaultInfo): string {
-    switch (d.source) {
-      case 'config':
-        return 'set in config.toml'
-      case 'only':
-        return 'the only one'
-    }
-    return ''
+    return d.source === 'config' || d.source === 'only' ? tx(`collections.source.${d.source}`) : ''
   }
 </script>
 
 <div class="screen">
   <div class="toolbar">
-    <h2>Collections</h2>
+    <h2>{t('collections.title')}</h2>
     <span class="spacer"></span>
-    <button onclick={() => create('notebook')}>New notebook</button>
-    <button onclick={() => create('calendar')}>New calendar</button>
-    <button onclick={() => create('addressbook')}>New address book</button>
+    {#each groups as k (k)}<button onclick={() => create(k)}>{tx(`collections.new.${k}`)}</button>{/each}
   </div>
   {#if error}<p class="error">{error}</p>{/if}
 
   {#if form}
     <form class="form panel" onsubmit={save}>
-      <h2>{form.id ? `Edit ${kindLabel(form.kind)}` : `New ${kindLabel(form.kind)}`}</h2>
-      <label>Name <input bind:value={form.name} required /></label>
+      <h2>{form.id ? t('collections.edit_kind', { kind: kindLabel(form.kind) }) : t('collections.new_kind', { kind: kindLabel(form.kind) })}</h2>
+      <label>{t('common.name')} <input bind:value={form.name} required /></label>
       {#if form.id}
         <p class="muted">
-          Address name <code>{form.slug}</code> stays: phones and other calendar apps use it
-          (<code>life collections rename</code> changes it).
+          {@html t('collections.slug_stays', { slug: `<code>${esc(form.slug)}</code>`, cmd: '<code>life collections rename</code>' })}
         </p>
       {/if}
-      <label>Description <input bind:value={form.description} /></label>
+      <label>{t('collections.description')} <input bind:value={form.description} /></label>
       <div class="row">
         <label class="inline">
-          Colour
+          {t('collections.colour')}
           <input type="color" value={form.color || '#888888'} oninput={(e) => form && (form.color = e.currentTarget.value)} />
         </label>
-        {#if form.color}<button type="button" class="link" onclick={() => form && (form.color = '')}>No colour</button>{/if}
+        {#if form.color}<button type="button" class="link" onclick={() => form && (form.color = '')}>{t('collections.no_colour')}</button>{/if}
       </div>
       {#if form.kind === 'calendar'}
         <fieldset>
-          <legend>Holds</legend>
+          <legend>{t('collections.holds')}</legend>
           {#each calendarPurposes as p (p)}
             {@const locked = form.locked.includes(p)}
-            <label class="inline" title={locked ? `It holds ${purposeLabel(p)}: move or delete them first` : ''}>
+            <label class="inline" title={locked ? t('collections.locked', { purpose: purposeLabel(p) }) : ''}>
               <input
                 type="checkbox"
                 checked={form.holds.includes(p)}
@@ -183,20 +174,20 @@
               {purposeLabel(p)}
             </label>
           {/each}
-          <p class="muted small">Only these can be added to it. A kind it still has entries of cannot be removed.</p>
+          <p class="muted small">{t('collections.holds.help')}</p>
         </fieldset>
       {/if}
       {#if formError}<p class="error" role="alert">{formError}</p>{/if}
       <div class="row">
-        <button type="button" onclick={() => (form = null)}>Cancel</button>
-        <button class="primary" type="submit" disabled={saving}>{form.id ? 'Save' : 'Create'}</button>
+        <button type="button" onclick={() => (form = null)}>{t('common.cancel')}</button>
+        <button class="primary" type="submit" disabled={saving}>{form.id ? t('common.save') : t('common.create')}</button>
       </div>
     </form>
   {/if}
 
   <section>
-    <h2>Defaults on this device</h2>
-    <p class="muted">Where new entries go when you do not choose. The CLI on this computer uses them too.</p>
+    <h2>{t('collections.defaults')}</h2>
+    <p class="muted">{t('collections.defaults.help')}</p>
     <table>
       <tbody>
         {#each defaults as d (d.purpose)}
@@ -206,17 +197,18 @@
             <td>
               {#if d.source === 'config'}
                 <code>{d.config_slug}</code>
-                {#if !d.collection}<span class="error">missing</span>{/if}
-                <button class="link" onclick={() => unsetConfig(d.purpose)}>Remove from config.toml</button>
+                {#if !d.collection}<span class="error">{t('collections.missing')}</span>{/if}
+                <button class="link" onclick={() => unsetConfig(d.purpose)}>{t('collections.remove_config')}</button>
               {:else}
                 <select
                   value={d.source === 'stored' ? (d.collection?.id ?? '') : ''}
                   onchange={(e) => setDefault(d.purpose, e.currentTarget.value)}
-                  aria-label="Default for {purposeLabel(d.purpose)}"
+                  aria-label={t('collections.default_for', { purpose: purposeLabel(d.purpose) })}
                 >
                   <option value="">
-                    {#if d.purpose === 'notebook'}inbox (built in){:else if d.collection}{d.collection.name} (the only one){:else}Ask
-                      each time{/if}
+                    {#if d.purpose === 'notebook'}{t('collections.inbox_builtin')}{:else if d.collection}{t('collections.only_one', { name: d.collection.name })}{:else}{t(
+                        'collections.ask_each',
+                      )}{/if}
                   </option>
                   {#each options as c (c.id)}
                     <option value={c.id}>{c.name}</option>
@@ -230,16 +222,16 @@
       </tbody>
     </table>
     {#if defaults.some((d) => d.source === 'config')}
-      <p class="muted small">A default set in config.toml (<code>[defaults]</code>) wins; remove it to choose here.</p>
+      <p class="muted small">{@html t('collections.config_wins', { section: '<code>[defaults]</code>' })}</p>
     {/if}
   </section>
 
-  {#each groups as g (g.kind)}
-    {@const items = list.filter((c) => c.kind === g.kind)}
+  {#each groups as g (g)}
+    {@const items = list.filter((c) => c.kind === g)}
     <section>
-      <h2>{g.title}</h2>
+      <h2>{tx(`collections.group.${g}`)}</h2>
       {#if items.length === 0}
-        <p class="muted">None.</p>
+        <p class="muted">{t('common.none')}</p>
       {:else}
         <ul>
           {#each items as c (c.id)}
@@ -248,23 +240,24 @@
               <span class="name">
                 {c.name}
                 {#if c.name !== c.slug}<span class="muted">{c.slug}</span>{/if}
-                {#each c.default_for ?? [] as p (p)}<span class="chip" title="The default for new {purposeLabel(p)}"
-                    >default · {purposeLabel(p)}</span
+                {#each c.default_for ?? [] as p (p)}<span class="chip" title={t('collections.default_new', { purpose: purposeLabel(p) })}
+                    >{t('collections.default_chip', { purpose: purposeLabel(p) })}</span
                   >{/each}
                 <br />
                 <span class="muted small">
-                  {#if c.kind === 'calendar'}{holdingText(c.holding ?? []) || 'empty'}{:else}{c.count}
-                    {c.kind === 'notebook' ? 'items' : 'contacts'}{/if}
+                  {#if c.kind === 'calendar'}{holdingText(c.holding ?? []) || t('collections.empty')}{:else}{t(c.kind === 'notebook' ? 'collections.items' : 'collections.contacts', {
+                      n: c.count,
+                    })}{/if}
                   {#if c.description}· {c.description}{/if}
                 </span>
               </span>
               <span class="actions">
-                <button class="link" onclick={() => edit(c)}>Edit</button>
+                <button class="link" onclick={() => edit(c)}>{t('common.edit')}</button>
                 <button
                   class="link danger"
                   onclick={() => remove(c)}
                   disabled={c.count > 0}
-                  title={c.count > 0 ? 'Not empty: move or delete what it holds first' : ''}>Delete</button
+                  title={c.count > 0 ? t('collections.not_empty') : ''}>{t('common.delete')}</button
                 >
               </span>
             </li>

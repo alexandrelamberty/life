@@ -181,7 +181,7 @@ Every item has these fields, rendered first in frontmatter, in this order.
 | `updated` | timestamp | no | Set on every local change |
 | `rev` | int | no | Server revision of the base version; `0` = never synced |
 
-Any other frontmatter key is kept in `extra` and written back unchanged. `board: true` on a note makes it a whiteboard (decision 0089).
+Any other frontmatter key is kept in `extra` and written back unchanged. `board: true` on a note makes it a whiteboard (decision 0089). `lang: fr` names the language the desktop app checks the item's spelling in (decision 0094).
 
 ### Type-specific fields (`meta`)
 
@@ -747,6 +747,7 @@ The same verbs apply to `memo`, `note`, `project`, `idea` and `article`.
 | Command | Behaviour |
 | --- | --- |
 | `life cal agenda [--from] [--to] [--days 7] [--calendar c]` | Expanded occurrences, offline |
+| `life reminders [--from] [--days 1]` | The reminders to come (`core/remind`): event and task alarms, tasks and memos due, the morning's count of what is past due, per `[notify]`; sends nothing (decision 0091) |
 | `life cal add "Dentist" --start "2026-12-01 14:00" [--end\|--duration 1h] [--rrule "FREQ=WEEKLY"]` | Natural forms like `tomorrow 9:00` accepted |
 | `life cal show\|edit\|rm <ref>` |  |
 | `life cal\|task\|journal\|contact mv <ref>… --to <slug>` | Move to another collection of the kind; raw text kept, all or none (decision 0078) |
@@ -827,7 +828,7 @@ Paths follow XDG on Linux and the platform conventions on macOS and Windows (dec
 
 `XDG_*_HOME`, when set to an absolute path, wins on every platform. The database path is `--db`, else `LIFE_DB`, else the default. The editor is `editor` in `config.toml`, else `$VISUAL`, else `$EDITOR`, else `vi` (`notepad` on Windows).
 
-`config.toml` keys: `server_url` (https only), `editor`, `date_format` (Go layout, default `2006-01-02`), `week_start` (`monday`…`sunday`), `timezone` (IANA name; default: detected, decision 0026), `[sync] auto` (default true), `attachments` (`lazy`, the default: download a file when it is needed; `all`: after each sync), `[defaults] notebook` (default `inbox`), `calendar`, `task_list`, `journal`, `addressbook`: a key set here wins over the device's defaults (`life collections default`, decision 0033). Without either, the only collection that fits is used, and with several the command asks for one. Unknown keys produce a warning, not an error, so an older `life` can read a newer file. `[app] editor` and `[app.run]` are for the desktop app (decision 0039); `[app.calendar] hours` (`06:00-22:00`, default the whole day) is the part of the day the apps' day and week views show (decision 0064). The app's Configuration page changes the keys in the file, one at a time, keeping its comments (decision 0040). `[mcp] toolsets` (empty = all) and `read_only` choose what `life mcp` offers (decision 0044).
+`config.toml` keys: `server_url` (https only), `editor`, `date_format` (Go layout, default `2006-01-02`), `week_start` (`monday`…`sunday`), `timezone` (IANA name; default: detected, decision 0026), `[sync] auto` (default true), `attachments` (`lazy`, the default: download a file when it is needed; `all`: after each sync), `[defaults] notebook` (default `inbox`), `calendar`, `task_list`, `journal`, `addressbook`: a key set here wins over the device's defaults (`life collections default`, decision 0033). Without either, the only collection that fits is used, and with several the command asks for one. Unknown keys produce a warning, not an error, so an older `life` can read a newer file. `[app] editor` and `[app.run]` are for the desktop app (decision 0039); `[app.calendar] hours` (`06:00-22:00`, default the whole day) is the part of the day the apps' day and week views show (decision 0064). The app's Configuration page changes the keys in the file, one at a time, keeping its comments (decision 0040). `[mcp] toolsets` (empty = all) and `read_only` choose what `life mcp` offers (decision 0044). `[notify]` chooses the reminders of this device: `events`, `tasks`, `memos`, `overdue`, `sync` (all `true`), `event_before` (a reminder before events without an alarm, at most `168h`; default none) and `day_time` (when date-only reminders come, default `09:00`) (decision 0091).
 
 ### MCP server (`life mcp`)
 
@@ -856,7 +857,7 @@ One Wails v3 project (`app/wails`) builds the desktop app (Linux first; macOS an
 | `ConflictService` | `List(all)`, `Resolve(id)` |
 | `ImportService` | `Preview(dir, notebook)` (the dry run) and `Import(dir, notebook)` of a folder of Markdown notes, with `import:progress` events; desktop only (decision 0041). `UIService.ChooseFolder(title)` opens the folder picker |
 | `SiteService` | The website of this device (decision 0042), desktop only: `State` (folder, sections, theme, hugo, warnings, the pages a build writes), `SetDir`, `Create(title, baseURL, notebooks)` (none = a section per type), `SaveSections`, `InstallTheme(source)`, `Build`, `Serve(port)` / `Refresh` / `StopServe` (hugo server on 127.0.0.1, event `site:server`), `OpenFolder` |
-| `SettingsService` | `Get` (server, device, editor, config file, every `config.toml` key and which ones the file sets, and the platform: what works on this device, decision 0034), `SetConfig(changes)` (writes keys of `config.toml`, changing only their lines, and applies them at once; decision 0040), `About` (version, commit, Go and Wails versions, this device, counts of its data), `Pair(url, code, name)`, `Unpair`, `SetPrefs` (theme; the site folder is kept, `SiteService.SetDir` changes it) |
+| `SettingsService` | `Get` (server, device, editor, config file, every `config.toml` key and which ones the file sets, and the platform: what works on this device, decision 0034), `SetConfig(changes)` (writes keys of `config.toml`, changing only their lines, and applies them at once; decision 0040), `About` (version, commit, Go and Wails versions, this device, counts of its data), `Pair(url, code, name)`, `Unpair`, `SetPrefs` (theme, language; the site folder is kept, `SiteService.SetDir` changes it), `SetSystemLanguages` (the web view's languages, for what Go writes while no page runs) |
 
 Saving a form changes only the fields it changed: DAV objects through `davdoc` (only touched properties are rewritten, D2), items through the `set` rules. `data:changed` fires after every write, by the app or by another process on the same database.
 
@@ -870,13 +871,14 @@ Bindings are generated by Wails into TypeScript. Every method works offline.
 | Whiteboards | The list of whiteboards (notes with `board: true`, left out of Notes; `ItemFilter.Boards`), + makes one; a board's view has *Open the whiteboard*: the drawing pad with *Add files* (attached, placed as a preview for pictures, downscaled to 1600 px, or as a card the app draws), the note's files to place, *Card or preview*, and a placed file's link opening it in the viewer over the board; *Save* stores the board as `board.svg` with the scene in it, referenced at the top of the body (`ItemService.NewBoard`, `BoardPicture`, `SaveBoard`; decision 0089) | Same, in More |
 | Item list per type | Three panes: list (filters by notebook/tag/archived, category for notes, projects and articles, status for ideas, projects and articles; a Sort menu and "pinned on top", remembered per type on the device, decision 0061), the selected item's view, its properties; every item link opens here | List with the same filters and order; tap to open |
 | Item view | Rendered Markdown with type, notebook and status above it; properties panel from the rest of the frontmatter, backlinks; publish toggle (decision 0042) | Rendered view; properties in a sheet; publish toggle |
-| Item editor | In the item list, in place of the item's text, properties column kept; the body in a Markdown editor (CodeMirror 6), title field above it, frontmatter behind "Metadata"; Markdown, Split or Preview view; optional "open in external editor" (decision 0036) | Plain Markdown editor with toolbar; Text/Preview |
+| Item editor | In the item list, in place of the item's text, properties column kept; the body in a Markdown editor (CodeMirror 6), title field above it, frontmatter behind "Metadata"; Markdown, Split or Preview view; optional "open in external editor" (decision 0036); spell checking: Hunspell in WebAssembly in a worker, unknown words underlined in the visible text, suggestions and *Add to your words* on right-click, the item's `lang` or `app.spell.language`, Settings → Editor (decision 0094); Vim keys when `app.vim` (`:w`, `:q`, `:q!`) and word completion with Ctrl+N/Ctrl+P from the text and the dictionary (decision 0095) | Plain Markdown editor with toolbar; Text/Preview; the keyboard checks spelling |
 | Calendar | Day / week / month; day and week show the hours of `app.calendar.hours` fitted to the window, with the events outside counted at the edges and "Whole day" for the rest (decision 0064) | Day / agenda; month overview; Day as on the desktop |
 | Tasks | A board: one column per task list chosen in Settings → Tasks (all by default), filtered by show and project; drag a task to another column to move it to that list (decision 0043) | One list of the chosen lists' tasks, each naming its list when there are several (decision 0064); swipe to complete |
 | Journal | Calendar strip + entry | Same |
 | Contacts | List + detail | List + detail; tap to call/email |
-| Search | Global, `Ctrl/Cmd+K`: the palette, commands and search (decision 0048); a found item opens in this window or in the quick viewer, as Settings → Appearance says, Shift+Enter the other way (decision 0062); `life-desktop --palette` in a window of its own | Search tab |
+| Search | Global, `Ctrl/Cmd+K`: the palette, commands and search (decision 0048); a found item opens in this window or in the quick viewer, as Settings → Appearance says, Shift+Enter the other way (decision 0062); `life-desktop --palette` in a window of its own; on Linux with `app.palette_apps`, the desktop's applications (their `.desktop` files) too, opened detached (decision 0096) | Search tab |
 | Sync & conflicts | Sync state at the bottom of the menu, conflicts view | Status in settings, conflict banner |
+| Notifications | While the app runs, reminders (`core/remind`, decision 0091) and sync problems (new conflicts, sync failing for an hour, a failed backup) as notifications through Wails' notifications service (D-Bus, Windows toasts; only with a session bus): a click opens what it is about, *Snooze 10 min*, *Done* on a task. Settings → Notifications: the `[notify]` keys, a test notification, what is coming in two days (`NotifyService`, decision 0092) | The same reminders, also while the app is closed: Go plans them (`App.NotificationPlan`), `AlarmManager` alarms post them at their minute, after a reboot too; *Snooze 10 min* and *Done* without opening the app; a tap opens the page (decision 0093) |
 | Logs | Settings → Logs: the app's log (`app.log` in the state directory, capped), newest first, with a level filter, Copy and Open the file (decision 0067) | Same, without Open |
 | Devices | Settings → Sync pairs by scanning a QR code (camera) or with a code; Settings → Devices shows whether this device is an admin, and on an admin device lists the server's devices (revoke, admin) and pairs another one with a QR code (decisions 0070, 0071) | Same; the phone is the usual scanner |
 | Backup | Settings → Backup: this device's backups (back up now, daily time, days kept, folder, the share each is copied to) and, when not paired, restoring one, here or on the share, after typing its name; made daily while the app runs; Settings → Sync → Use this device only (decisions 0074, 0075) | Same; also made by the background job |
@@ -894,6 +896,14 @@ Bindings are generated by Wails into TypeScript. Every method works offline.
 - "Edit in $EDITOR" uses the same edit-buffer code as the CLI; so does the app's own editor (decision 0031).
 - The app notices writes by the CLI (SQLite `PRAGMA data_version`), refreshes what it shows and schedules a sync (decision 0029).
 - The CLI and desktop app share the **same local database** on one machine. SQLite WAL mode plus short write transactions make that safe; both run sync with a lock file so only one syncs at a time.
+
+### Languages
+
+The desktop and Android apps speak English and French (decision 0097); `life` and `lifed` stay in English, since scripts read their output.
+
+- One JSON catalogue per language in `app/locales/` (`en.json` the source), read by the Go services (`locales.T`: notifications, tray, window titles, errors the user sees) and by the frontend (`t('key', vars)`, keys typed from `en.json`). Values are texts with `{name}` placeholders, or CLDR plural forms for counts. A key a language lacks shows in English. Errors from `core/` stay in English.
+- The language is the one chosen in Settings → Appearance (kept per device in `desktop.json`), else the system's: `LC_ALL`, `LC_MESSAGES` or `LANG`, then the web view's languages; else English. Dates and numbers follow the language's locale.
+- Tests check every language against English (keys, plural forms, placeholders), that each key is used and each used key exists. `go run ./app/locales/i18n new|missing|fmt` helps translators (`docs/translating.md`).
 
 ### Mobile specifics
 

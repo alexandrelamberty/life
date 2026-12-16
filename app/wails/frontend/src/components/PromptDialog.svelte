@@ -2,6 +2,7 @@
   // Asks for a line of text with suggestions under it: a category, a tag
   // (decision 0082). Enter saves, Escape cancels; check says what is wrong
   // with the text ('' when nothing), and normalize what is answered.
+  import { t } from '../lib/i18n.svelte'
   import { onMount } from 'svelte'
   import Dialog from './Dialog.svelte'
   import { suggest } from '../lib/suggest'
@@ -53,12 +54,12 @@
   <input bind:this={input} bind:value={text} aria-label={title} spellcheck="false" />
   {#if problem}<p class="error small">{problem}</p>{/if}
   {#if matches.length}
-    <ul class="options" aria-label="Suggestions">
+    <ul class="options" aria-label={t('common.suggestions')}>
       {#each matches as m (m)}<li><button onclick={() => (text = m)}>{m}</button></li>{/each}
     </ul>
   {/if}
   <div class="row actions">
-    <button onclick={() => onanswer(null)}>Cancel</button>
+    <button onclick={() => onanswer(null)}>{t('common.cancel')}</button>
     <button class="primary" disabled={!ok} onclick={() => onanswer(normalize(text))}>{action}</button>
   </div>
 </Dialog>

@@ -1,10 +1,11 @@
 // Settings → Network shares (decision 0075): words and checks for shares.
+import { t } from './i18n.svelte'
 
-const kinds: Record<string, string> = { smb: 'SMB', webdav: 'WebDAV', sftp: 'SFTP', local: 'Folder' }
+const kinds: Record<string, string> = { smb: 'SMB', webdav: 'WebDAV', sftp: 'SFTP', local: '' }
 
 /** kindLabel names a share's protocol. */
 export function kindLabel(kind: string): string {
-  return kinds[kind] ?? kind
+  return kind === 'local' ? t('shares.kind.local') : (kinds[kind] ?? kind)
 }
 
 /** validShareName: lower-case letters, digits and dashes, at most 32 (shares.ValidName). */
@@ -24,5 +25,5 @@ export function shareKind(url: string): string {
 
 /** entriesText is "1 entry", "3 entries". */
 export function entriesText(n: number): string {
-  return n === 1 ? '1 entry' : `${n} entries`
+  return t('shares.entries', { n })
 }

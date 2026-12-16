@@ -15,6 +15,7 @@
 // { print: true }; the frame draws each page again, printWidth pixels
 // across, and answers { printPages: Blob[] } (PNG), which the parent prints
 // as images. A PDF that could not be read answers { printPages: [] }.
+import { t } from '../i18n.svelte'
 
 /** maxPages is how many pages the frame draws. */
 export const maxPages = 200
@@ -22,8 +23,8 @@ export const maxPages = 200
 /** printWidth is how many pixels across a page is drawn for printing: about 240 dpi on A4. */
 export const printWidth = 2000
 
-/** pdfFrame is the frame's document (srcdoc). */
-export const pdfFrame = `<!doctype html>
+/** pdfFrame is the frame's document (srcdoc), with its texts in the apps' language. */
+export const pdfFrame = () => `<!doctype html>
 <html><head><meta charset="utf-8"><style>
 html,body{margin:0;background:#525659}
 canvas{display:block;width:calc(100% - 16px);height:auto;margin:8px auto;box-shadow:0 1px 3px #0008;background:#fff}
@@ -98,11 +99,11 @@ async function draw(msg) {
     }
     if (doc.numPages > n) {
       const more = document.createElement('p')
-      more.textContent = 'The first ' + n + ' of ' + doc.numPages + ' pages: open the file for the rest.'
+      more.textContent = ${JSON.stringify(t('embed.pdf.more'))}.replace('{n}', n).replace('{total}', doc.numPages)
       document.body.append(more)
     }
   } catch (e) {
-    s.textContent = 'Cannot show this PDF: ' + ((e && e.message) || e)
+    s.textContent = ${JSON.stringify(t('embed.pdf.failed'))}.replace('{error}', (e && e.message) || e)
     doc = null
     say({ error: String((e && e.message) || e) })
   }

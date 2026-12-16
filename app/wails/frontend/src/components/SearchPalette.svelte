@@ -2,6 +2,7 @@
   // Ctrl/Cmd+K in the main window: the palette (commands and search,
   // decision 0048) over the page. On the phone it is the Search tab, full
   // screen.
+  import { t } from '../lib/i18n.svelte'
   import Palette from './Palette.svelte'
   import { app } from '../lib/state.svelte'
 
@@ -13,7 +14,7 @@
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div class="backdrop" onclick={close}>
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-  <div class="palette" role="dialog" aria-label="Search and commands" tabindex="-1" onclick={(e) => e.stopPropagation()}>
+  <div class="palette" role="dialog" aria-label={t('palette.dialog')} tabindex="-1" onclick={(e) => e.stopPropagation()}>
     <Palette onclose={close} />
   </div>
 </div>

@@ -55,9 +55,14 @@ addressbook = ""
 
 [app]                  # the desktop app only
 editor = "foot -e nvim"  # "Edit in $EDITOR"; a terminal editor needs a terminal around it
+vim    = false           # Vim keys in the editor
 
 [app.calendar]         # the desktop and Android apps
 hours = "06:00-22:00"  # the part of the day the day and week views show; "" = all of it
+
+[app.spell]            # spell checking in the editor (desktop app only)
+enabled  = true
+language = "en"        # en, fr, en_GB…; an item's lang: field wins
 
 [app.run]              # code blocks marked "<language> run" (desktop app only)
 enabled = false
@@ -65,6 +70,15 @@ timeout = "60s"
 [app.run.languages]    # the program for each language; the code is its last argument
 node = ["node", "-e"]  # adds a language
 sh   = []              # an empty list turns a default language off
+
+[notify]               # reminders: `life reminders` and the apps' notifications
+events       = true    # an event's alarms
+tasks        = true    # a task's alarms, else its due time
+memos        = true    # a memo's due date
+overdue      = true    # each morning, what is past due
+sync         = true    # conflicts, sync or backups failing (the apps)
+event_before = ""      # e.g. "15m": before events without an alarm
+day_time     = "09:00" # when a day's reminders come
 
 [mcp]                  # `life mcp`, the MCP server for AI assistants
 toolsets  = []         # by name; empty = all
@@ -85,7 +99,15 @@ read_only = false
 | `app.run.enabled` | `false` | Shows a Run button on code blocks marked `<language> run` (` ```bash run `) in the desktop app; the output shows under the block and is not saved (decision 0039). Per device: a synced note cannot turn it on. The block runs in the home directory without input, and stops after the timeout or 1 MB of output. Settings → Configuration changes it at once; a change made in the file shows the next time the settings are opened |
 | `app.run.timeout` | `60s` | A Go duration, more than 0 and at most `24h` |
 | `app.calendar.hours` | empty (the whole day) | The part of the day the calendar's day and week views show in the desktop and Android apps, `HH:MM-HH:MM` (`06:00-22:00`; also `6-22`, `7:30-19`): the start from `00:00`, the end up to `24:00`, at least an hour later. Those hours fit the window; events outside them are counted at the column's edges, and "Whole day" shows the rest (decision 0064) |
+| `app.vim` | `false` | Vim keys in the desktop app's editor: normal, insert and visual modes; `:w` saves, `:q` leaves an unchanged text, `:q!` drops the changes (decision 0095). Settings → Editor changes it |
+| `app.palette_apps` | `false` | Linux: the palette (Ctrl+K, `life-desktop --palette`) also lists the applications of your desktop's menu, their `.desktop` files, and opens them (decision 0096). Settings → Appearance changes it |
+| `app.spell.enabled` | `true` | Spell checking in the desktop app's editor (decision 0094). Settings → Editor changes it |
+| `app.spell.language` | `en` | The dictionary of items without a `lang:` field: `en`, `fr`, `en_GB`, `de-CH`… The same name wins, then the language's main country (`fr` → `fr_FR`, `en` → `en_US`), then any dictionary of the language; with none, nothing is underlined |
 | `app.run.languages.<lang>` | `bash = ["bash", "-c"]`, `sh = ["sh", "-c"]`, `python = ["python3", "-c"]` | The program and its first arguments; the block's code is appended as the last argument. A key here adds a language or replaces a default; `[]` turns one off. A language is `[a-z0-9_+-]`, 1–32 characters; the first word may not be empty |
+| `notify.events`, `tasks`, `memos`, `overdue` | `true` | Which reminders this device has (decision 0091): an event's alarms (VALARM `DISPLAY` or `AUDIO`, as Thunderbird or DAVx⁵ write them), a task's alarms or else its due time, a memo's due date, and each morning at `day_time` a count of the open tasks and memos past due. `life reminders` lists them; the desktop app notifies them while it runs (decision 0092), the Android app also while it is closed (decision 0093). Settings → Notifications changes these keys |
+| `notify.sync` | `true` | The desktop and Android apps notify new conflicts, a sync failing for an hour (once, until it works again) and a failed scheduled backup (once a day) (decisions 0092, 0093) |
+| `notify.event_before` | empty (none) | A reminder this long before events that have no alarm, as a Go duration (`15m`, `1h30m`), more than 0 and at most `168h`; an all-day event gets it at `day_time` on its day. It is not written into the event |
+| `notify.day_time` | `09:00` | `HH:MM`, 24-hour: when a memo's due date, a task due on a day and the overdue count remind |
 | `mcp.toolsets` | `[]` (all) | The toolsets `life mcp` offers, by name; an unknown name makes `life mcp` exit with code 2. `--toolsets` overrides it. Toolsets: `articles`, `calendar`, `contacts`, `ideas`, `journal`, `memos`, `notes`, `projects`, `tasks`; `life mcp tools` lists what is offered |
 | `mcp.read_only` | `false` | Offer only the tools that change nothing; `--read-only` turns it on for one run |
 | `defaults.calendar`, `task_list`, `journal`, `addressbook` | empty | A valid slug if set. The collection for new events, tasks, journal entries and contacts when the command names none; it wins over this device's defaults (see *Default collections*) |
@@ -150,6 +172,8 @@ Keystore (encrypted app preferences `wails_secure`, key `life-token:<server URL>
 | Path (Linux) | Content |
 | --- | --- |
 | `~/.config/life/config.toml` | Settings (this page). Optional |
+| `~/.config/life/dictionaries/<name>.aff`, `<name>.dic` | Your Hunspell dictionaries for the desktop app's spell checking (decision 0094), named by language (`fr_FR`); Settings → Editor → Add a dictionary… puts them here. They win over the system's (`/usr/share/hunspell`, `/usr/share/myspell`) and the bundled English one. Optional |
+| `~/.config/life/words.txt` | Your words: right in every dictionary, one per line, `#` comments (the app rewrites the file sorted, without them). Optional |
 | `~/.config/life/templates/<type>.md` | Your template for `life <type> new` (`memo`, `note`, `project`, `idea`, `article`). Optional |
 | `~/.local/share/life/life.db` | The local database (plus `-wal` and `-shm` files while in use). It also holds the sync state (server, device, cursor, outbox, merge bases, recorded conflicts) and this device's default collections |
 | `~/.local/share/life/life.db.lock` | Lock file next to the database: only one process syncs it at a time. Safe to delete when no `life` runs |
@@ -158,7 +182,7 @@ Keystore (encrypted app preferences `wails_secure`, key `life-token:<server URL>
 | `~/.local/share/life/life.db.before-restore-<time>` | The database a restore replaced (`life restore` it to undo). Delete it when you no longer need it |
 | `~/.local/share/life/life.db.restoring` | The backup being restored, while `life restore` runs; removed after |
 | `~/.local/share/life/blobs/` | Attachment files, named by SHA-256 (`blobs/ab/cd/<sha256>`). Always in the folder of the database, so `--db` and `LIFE_DB` move it too. Files are never removed from it automatically |
-| `~/.local/state/life/desktop.json` | The desktop app's own preferences (theme, `site_dir`: the folder of Settings → Website, `keep_quick_list`: Settings → Appearance → Keep the quick list open after opening an item, `palette_open`: `viewer` when Ctrl+K opens items in the quick viewer, absent for this window, `keep_viewers`: the quick viewers' pin, each item in a viewer of its own). Written by the app |
+| `~/.local/state/life/desktop.json` | The desktop app's own preferences (theme, `site_dir`: the folder of Settings → Website, `keep_quick_list`: Settings → Appearance → Keep the quick list open after opening an item, `palette_open`: `viewer` when Ctrl+K opens items in the quick viewer, absent for this window, `keep_viewers`: the quick viewers' pin, each item in a viewer of its own, `language`: Settings → Appearance → Language, absent for the system's, `system_languages`: the web view's languages, for notifications written while no page runs). Written by the app |
 | `~/.local/state/life/app.log`, `app.log.1` | The app's log (decision 0067): what the desktop or Android app reports about itself, sync runs that changed something or failed, and errors, one line each, shown in Settings → Logs. Past 256 KiB it becomes `app.log.1` and a new one starts. Written by the app; the CLI writes nothing to it. Safe to delete |
 | `~/.local/state/life/edits/` | Edit buffers in progress: `<id>.md` and `<id>.json`. Kept after a crash until `life recover` handles them |
 | `~/.local/state/life/open/<id>/<name>` | Copies of attachments opened in another program (`life attachment open`, the app's open), under their own names. Safe to delete |
@@ -210,6 +234,7 @@ the change applies without restarting the app. A key inside an inline table
 | `SSL_CERT_FILE`, `SSL_CERT_DIR` | Extra trusted CA certificates on Linux, for a server certificate your system does not trust (Go standard behaviour) |
 | `VISUAL`, `EDITOR` | Editor (see *Overrides*) |
 | `NO_COLOR` | Any value turns off colours in `show --render` |
+| `LC_ALL`, `LC_MESSAGES`, `LANG` | The desktop app's language when Settings → Appearance → Language is *System*: the first of them that is set (`fr_BE.UTF-8` → French), else the web view's languages; English when the app does not speak it (decision 0097). `life` and `lifed` are always in English |
 | `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_STATE_HOME` | Base directories (see *File locations*) |
 
 ### Website (`site.toml`)

@@ -1,6 +1,7 @@
 <script lang="ts">
   // Field conflicts (the other device's value was kept, yours is recorded),
   // conflict copies, and changes the server rejected (section 9).
+  import { locale, t } from '../lib/i18n.svelte'
   import { ConflictService, ItemService, message, type Conflict } from '../lib/api'
   import { routeFor } from '../lib/route'
   import { app, attempt, go } from '../lib/state.svelte'
@@ -22,7 +23,7 @@
       const lo = await ItemService.Locate(id)
       const to = lo && routeFor(lo.kind, lo.id)
       if (to) go(to)
-      else app.notify('That object no longer exists', true)
+      else app.notify(t('conflicts.gone'), true)
     } catch (e) {
       app.notify(message(e), true)
     }
@@ -39,16 +40,16 @@
 
 <div class="screen">
   <div class="toolbar">
-    <h1>Conflicts</h1>
+    <h1>{t('conflicts.title')}</h1>
     <span class="spacer"></span>
-    <label class="check"><input type="checkbox" bind:checked={all} /> Show resolved</label>
+    <label class="check"><input type="checkbox" bind:checked={all} /> {t('conflicts.show_resolved')}</label>
   </div>
   {#if error}<p class="error">{error}</p>{/if}
 
   {#if app.status?.rejected?.length}
     <section>
-      <h2>Rejected by the server</h2>
-      <p class="muted">These changes were refused and are not on the server. Fix the object and it syncs again.</p>
+      <h2>{t('conflicts.rejected')}</h2>
+      <p class="muted">{t('conflicts.rejected.help')}</p>
       <ul class="list">
         {#each app.status.rejected as r (r.entity + r.id)}
           <li><button class="entry" onclick={() => show(r.id)}><strong>{r.entity} {r.id}</strong> <span class="error">{r.error}</span></button></li>
@@ -58,24 +59,24 @@
   {/if}
 
   <section>
-    <h2>Changed on two devices</h2>
+    <h2>{t('conflicts.two_devices')}</h2>
     {#if fields.length === 0}
-      <p class="muted">None. When two devices change the same field, the last sync’s value is kept and yours is listed here.</p>
+      <p class="muted">{t('conflicts.two_devices.none')}</p>
     {/if}
     {#each fields as c (c.id)}
       <article class="card">
         <div class="row">
           <button class="link" onclick={() => show(c.object_id)}><strong>{c.title || c.object_id}</strong></button>
           <span class="chip">{c.entity}</span>
-          <span class="muted">{new Date(c.created).toLocaleString()}</span>
+          <span class="muted">{new Date(c.created).toLocaleString(locale())}</span>
           <span class="spacer"></span>
           {#if c.kind === 'field' || c.kind === 'dav'}
-            <button onclick={() => attempt(ConflictService.Resolve(c.id), 'Marked resolved')}>Resolved</button>
+            <button onclick={() => attempt(ConflictService.Resolve(c.id), t('conflicts.marked'))}>{t('conflicts.resolved')}</button>
           {/if}
         </div>
         {#if c.fields?.length}
           <table>
-            <thead><tr><th>Field</th><th>Kept</th><th>Yours (replaced)</th></tr></thead>
+            <thead><tr><th>{t('conflicts.field')}</th><th>{t('conflicts.kept')}</th><th>{t('conflicts.yours')}</th></tr></thead>
             <tbody>
               {#each c.fields as f (f.field)}
                 <tr><td>{f.field}</td><td>{value(f.remote)}</td><td>{value(f.local)}</td></tr>
@@ -84,10 +85,10 @@
           </table>
         {/if}
         {#if c.properties?.length}
-          <p>Both devices changed: {c.properties.join(', ')}</p>
+          <p>{t('conflicts.both', { fields: c.properties.join(', ') })}</p>
         {/if}
         {#if c.local}
-          <button class="link" onclick={() => (open[c.id] = !open[c.id])}>{open[c.id] ? 'Hide' : 'Show'} your version</button>
+          <button class="link" onclick={() => (open[c.id] = !open[c.id])}>{open[c.id] ? t('conflicts.hide_yours') : t('conflicts.show_yours')}</button>
           {#if open[c.id]}<pre>{c.local}</pre>{/if}
         {/if}
       </article>
@@ -95,14 +96,14 @@
   </section>
 
   <section>
-    <h2>Conflict copies</h2>
+    <h2>{t('conflicts.copies')}</h2>
     {#if copies.length === 0}
-      <p class="muted">None. A copy is made when one device deletes what another changed, or text could not be merged.</p>
+      <p class="muted">{t('conflicts.copies.none')}</p>
     {:else}
-      <p class="muted">Keep the text you want and delete the other item.</p>
+      <p class="muted">{t('conflicts.copies.help')}</p>
       <ul class="list">
         {#each copies as c (c.id)}
-          <li><button class="entry" onclick={() => show(c.object_id)}>{c.title} <span class="muted">· {new Date(c.created).toLocaleString()}</span></button></li>
+          <li><button class="entry" onclick={() => show(c.object_id)}>{c.title} <span class="muted">· {new Date(c.created).toLocaleString(locale())}</span></button></li>
         {/each}
       </ul>
     {/if}

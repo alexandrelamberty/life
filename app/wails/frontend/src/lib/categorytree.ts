@@ -2,6 +2,7 @@
 // 0081, 0082): categories with their items under them, folders before
 // files; dragging a category onto another moves it there. Pure, tested.
 
+import { t } from './i18n.svelte'
 import type { CategoryNode, ItemSummary } from './api'
 
 /** A row of the tree view. */
@@ -70,7 +71,7 @@ export function treeRows(nodes: CategoryNode[], items: ItemSummary[], open: Set<
   add(nodes, 0)
   if (loose.length) {
     const isOpen = open.has('none')
-    rows.push({ key: 'none', kind: 'none', depth: 0, path: '', name: 'No category', count: loose.length, empty: false, open: isOpen, parent: true })
+    rows.push({ key: 'none', kind: 'none', depth: 0, path: '', name: t('categories.none'), count: loose.length, empty: false, open: isOpen, parent: true })
     if (isOpen) for (const it of loose) rows.push(itemRow(it, 1))
   }
   return rows

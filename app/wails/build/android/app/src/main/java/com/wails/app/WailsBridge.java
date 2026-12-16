@@ -721,6 +721,16 @@ public class WailsBridge {
      * POST_NOTIFICATIONS runtime permission on Android 13+.
      */
     public void postNotification(final String json) {
+        // Life's services ask for a new plan of notifications this way
+        // (decision 0093): {"life":"plan"}.
+        try {
+            if (new JSONObject(json).has("life")) {
+                Reminders.plan(activity);
+                return;
+            }
+        } catch (Exception ignored) {
+            // not JSON: the default notification below logs it
+        }
         mainHandler.post(() -> {
             try {
                 JSONObject opts = new JSONObject(json);

@@ -1,6 +1,7 @@
 // Files (decision 0076): a file manager over the network shares. Where a
 // folder is in the route, its breadcrumbs, and the viewer of a file.
 
+import { t } from './i18n.svelte'
 import type { Embed } from './embeds/embed'
 import { href, itemTypes } from './route'
 
@@ -87,13 +88,18 @@ export interface MoveOutcome {
 /** moveNotice is the notice after a move into the folder named to; error when nothing moved and something failed. */
 export function moveNotice(r: MoveOutcome, to: string): { text: string; error: boolean } {
   const parts: string[] = []
-  if (r.moved) parts.push(`Moved ${r.moved === 1 ? '1 item' : `${r.moved} items`} to ${to}`)
-  else if (r.there && !r.exists?.length && !r.failed?.length) parts.push(`Already in ${to}`)
-  if (r.moved && r.there) parts.push(`${r.there} already there`)
+  if (r.moved) parts.push(t('files.moved', { n: r.moved, to }))
+  else if (r.there && !r.exists?.length && !r.failed?.length) parts.push(t('move.already_one', { to }))
+  if (r.moved && r.there) parts.push(t('files.there', { n: r.there }))
   const exists = r.exists ?? []
-  if (exists.length) parts.push(`${to} already has ${exists.join(', ')}: not moved`)
+  if (exists.length) parts.push(t('files.exists', { to, names: exists.join(', ') }))
   const failed = r.failed ?? []
-  if (failed.length) parts.push(`${failed.length === 1 ? `${baseName(failed[0].path)} was` : `${failed.length} were`} not moved: ${failed[0].error}`)
+  if (failed.length)
+    parts.push(
+      failed.length === 1
+        ? t('files.failed_one', { name: baseName(failed[0].path), error: failed[0].error })
+        : t('files.failed', { n: failed.length, error: failed[0].error }),
+    )
   return { text: parts.join('; '), error: !r.moved && (exists.length > 0 || failed.length > 0) }
 }
 
@@ -120,9 +126,9 @@ export function countText(entries: { dir: boolean }[]): string {
   const dirs = entries.filter((e) => e.dir).length
   const files = entries.length - dirs
   const parts = []
-  if (dirs) parts.push(dirs === 1 ? '1 folder' : `${dirs} folders`)
-  if (files) parts.push(files === 1 ? '1 file' : `${files} files`)
-  return parts.join(', ') || 'Empty'
+  if (dirs) parts.push(t('files.folders', { n: dirs }))
+  if (files) parts.push(t('files.files', { n: files }))
+  return parts.join(', ') || t('files.empty')
 }
 
 /** attachable says whether a search result is an item a file can be attached to. */

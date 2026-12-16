@@ -3,9 +3,10 @@
   // of the type chosen (decisions 0041, 0084). Preview reads the folder and
   // writes nothing; Import writes, with a progress bar. Files imported before
   // are left alone, so importing the same folder again adds only the new ones.
+  import { t, tx, typeName, typesName } from '../lib/i18n.svelte'
   import FolderOpen from '@lucide/svelte/icons/folder-open'
   import { ImportService, ItemService, UI, events, message, on, type Collection, type ImportReport, type ItemType } from '../lib/api'
-  import { attention, merged, summary } from '../lib/importreport'
+  import { attention, countText, merged, summary } from '../lib/importreport'
   import { humanSize } from '../lib/attach'
   import SuggestInput from './SuggestInput.svelte'
   import { href } from '../lib/route'
@@ -13,13 +14,9 @@
 
   let dir = $state('')
   let notebook = $state('notes')
-  const types = [
-    { value: 'note', label: 'Notes' },
-    { value: 'memo', label: 'Memos' },
-    { value: 'project', label: 'Projects' },
-    { value: 'idea', label: 'Ideas' },
-    { value: 'article', label: 'Articles' },
-  ]
+  // i18n: import.type.*
+  // i18n: import.status.*
+  const types = ['note', 'memo', 'project', 'idea', 'article']
   let type = $state('note')
   // Memos and ideas have no category: their folders become one tag (decision 0084).
   let foldersAsTag = $derived(type === 'memo' || type === 'idea')
@@ -38,7 +35,7 @@
 
   async function choose() {
     try {
-      const d = await UI.ChooseFolder('Folder of Markdown notes')
+      const d = await UI.ChooseFolder(t('import.choose_folder'))
       if (d) {
         dir = d
         report = null
@@ -72,15 +69,12 @@
   let problems = $derived(report ? attention(report) : [])
   let merges = $derived(report ? merged(report) : [])
   let lenient = $derived((report?.notes ?? []).filter((n) => n.lenient))
-  const summaryCount = (r: ImportReport) => `${r.added} ${r.type || 'note'}${r.added === 1 ? '' : 's'}`
+  const summaryCount = (r: ImportReport) => countText(r.type || 'note', r.added)
 </script>
 
 <div class="import">
   <p class="muted">
-    Brings a folder of Markdown files into a notebook as notes, memos, projects, ideas or articles, like
-    <code>life import --markdown --type</code>. The YAML frontmatter gives each item its title, tags, category and dates,
-    and fills the fields of the type (a project's status, an article's url); the folders give the category, or one tag on
-    memos and ideas; linked images and files become attachments. Files imported before are skipped.
+    {@html t('import.help', { cmd: '<code>life import --markdown --type</code>' })}
   </p>
 
   <form
@@ -91,79 +85,79 @@
     }}
   >
     <label>
-      Folder
+      {t('import.folder')}
       <div class="row">
         <input bind:value={dir} placeholder="~/notes" oninput={() => (report = null)} required />
-        <button type="button" onclick={choose}><FolderOpen size={14} /> Choose folder…</button>
+        <button type="button" onclick={choose}><FolderOpen size={14} /> {t('import.choose')}</button>
       </div>
     </label>
     <label>
-      Import as
+      {t('import.as')}
       <select bind:value={type} onchange={() => (report = null)}>
-        {#each types as t (t.value)}<option value={t.value}>{t.label}</option>{/each}
+        {#each types as ty (ty)}<option value={ty}>{tx(`import.type.${ty}`)}</option>{/each}
       </select>
       <span class="muted small">
-        {foldersAsTag ? 'Folders become one tag: home/garden.' : 'Folders become the category: Home / Garden.'}
+        {foldersAsTag ? t('import.folders_tag') : t('import.folders_category')}
       </span>
     </label>
     <label>
-      Notebook
+      {t('import.notebook')}
       <SuggestInput
         value={notebook}
         options={notebooks.map((n) => n.slug)}
-        label="Notebook"
+        label={t('import.notebook')}
         required
         onchange={(v) => {
           notebook = v
           report = null
         }}
       />
-      <span class="muted small">Created when missing.</span>
+      <span class="muted small">{t('import.created_missing')}</span>
     </label>
     <div class="row">
-      <button type="submit" disabled={!!busy || !dir.trim()}>{busy === 'preview' ? 'Reading…' : 'Preview'}</button>
+      <button type="submit" disabled={!!busy || !dir.trim()}>{busy === 'preview' ? t('import.reading') : t('import.preview')}</button>
       <button
         type="button"
         class="primary"
         disabled={!!busy || !report?.dry_run || report.added === 0}
-        title={report?.dry_run ? '' : 'Preview first'}
+        title={report?.dry_run ? '' : t('import.preview_first')}
         onclick={() => run(true)}
       >
-        {busy === 'import' ? 'Importing…' : report?.dry_run ? `Import ${summaryCount(report)}` : 'Import'}
+        {busy === 'import' ? t('import.importing') : report?.dry_run ? t('import.import_what', { what: summaryCount(report) }) : t('import.import')}
       </button>
     </div>
   </form>
 
   {#if busy === 'import' && progress.total}
     <progress max={progress.total} value={progress.done}></progress>
-    <p class="muted small">{progress.done} of {progress.total}</p>
+    <p class="muted small">{t('import.progress', { done: progress.done, total: progress.total })}</p>
   {/if}
   {#if error}<p class="error">{error}</p>{/if}
 
   {#if report && !busy}
     <section>
-      <h3>{report.dry_run ? 'Preview' : 'Imported'}</h3>
+      <h3>{report.dry_run ? t('import.preview') : t('import.imported')}</h3>
       <p>
         {summary(report)}.
         {#if !report.dry_run && report.added}
           <a href={href('items', report.type || 'note') + '?notebook=' + encodeURIComponent(report.notebook)}>
-            Open the {report.type || 'note'}s
+            {t('import.open', { type: typesName(report.type || 'note').toLowerCase() })}
           </a>
         {/if}
       </p>
       <dl>
-        <dt>Folder</dt><dd><code>{report.dir}</code></dd>
-        <dt>Type</dt><dd>{report.type || 'note'}</dd>
-        <dt>Notebook</dt><dd>{report.notebook}</dd>
-        <dt>Attachments</dt><dd>{report.attachments} files, {humanSize(report.attachment_bytes)}</dd>
-        <dt>Links</dt><dd>{report.links} links to other files made wikilinks</dd>
-        <dt>Frontmatter</dt><dd>{report.lenient} read leniently (not valid YAML)</dd>
+        <dt>{t('import.folder')}</dt><dd><code>{report.dir}</code></dd>
+        <dt>{t('import.type')}</dt><dd>{typeName(report.type || 'note')}</dd>
+        <dt>{t('import.notebook')}</dt><dd>{report.notebook}</dd>
+        <dt>{t('import.attachments')}</dt><dd>{t('import.files', { n: report.attachments, size: humanSize(report.attachment_bytes) })}</dd>
+        <dt>{t('import.links')}</dt><dd>{t('import.links.text', { n: report.links })}</dd>
+        <dt>{t('import.frontmatter')}</dt><dd>{t('import.lenient', { n: report.lenient })}</dd>
       </dl>
     </section>
 
     {#if report.categories?.length}
       <section>
-        <h3>Categories <span class="muted">({report.categories.length})</span></h3>
+        <h3>{t('import.categories')} <span class="muted">({report.categories.length})</span></h3>
         <ul class="cats">
           {#each report.categories as c (c.category)}
             <li><span class="cat">{c.category}</span> <span class="muted">{c.count}</span></li>
@@ -171,7 +165,7 @@
         </ul>
         {#if merges.length}
           <p class="muted small">
-            Spellings made one:
+            {t('import.merged')}
             {#each merges as [from, to], i (from)}{i ? ', ' : ''}{from} → {to}{/each}
           </p>
         {/if}
@@ -180,12 +174,12 @@
 
     {#if problems.length}
       <section>
-        <h3>To look at <span class="muted">({problems.length})</span></h3>
+        <h3>{t('import.look_at')} <span class="muted">({problems.length})</span></h3>
         <ul class="notes">
           {#each problems as n (n.path)}
             <li>
               <code>{n.path}</code>
-              {#if n.status === 'failed'}<strong class="error">failed</strong>{/if}
+              {#if n.status === 'failed'}<strong class="error">{t('import.failed')}</strong>{/if}
               <span class="muted">{(n.problems ?? []).join('; ')}</span>
             </li>
           {/each}
@@ -195,7 +189,7 @@
 
     {#if lenient.length}
       <details>
-        <summary>Read leniently ({lenient.length})</summary>
+        <summary>{t('import.lenient_title', { n: lenient.length })}</summary>
         <ul class="notes">
           {#each lenient as n (n.path)}<li><code>{n.path}</code></li>{/each}
         </ul>
@@ -203,13 +197,13 @@
     {/if}
 
     <details>
-      <summary>All files ({report.notes?.length ?? 0})</summary>
+      <summary>{t('import.all', { n: report.notes?.length ?? 0 })}</summary>
       <table>
-        <thead><tr><th></th><th>Title</th><th>Category</th><th>Path</th></tr></thead>
+        <thead><tr><th></th><th>{t('import.col.title')}</th><th>{t('import.col.category')}</th><th>{t('import.col.path')}</th></tr></thead>
         <tbody>
           {#each report.notes ?? [] as n (n.path)}
             <tr>
-              <td class="muted">{n.status}</td>
+              <td class="muted">{tx(`import.status.${n.status}`, undefined, n.status)}</td>
               <td>{n.title}</td>
               <td class="cat">{n.category}</td>
               <td class="muted"><code>{n.path}</code></td>

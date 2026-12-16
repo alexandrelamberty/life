@@ -55,7 +55,7 @@ func (s *ImportService) run(dir, notebook string, typ model.ItemType, dry bool) 
 	s.mu.Lock()
 	if s.running {
 		s.mu.Unlock()
-		return nil, ErrImportRunning
+		return nil, s.a.fail(ErrImportRunning, "import.err.running")
 	}
 	s.running = true
 	s.mu.Unlock()

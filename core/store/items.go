@@ -86,6 +86,7 @@ type ItemFilter struct {
 	Pinned       bool   // only pinned items
 	PinnedFirst  bool   // pinned items before the others, each part in Sort's order (decision 0061)
 	Boards       Boards // whiteboards (notes with board: true, decision 0089): all, only, or none
+	DueBy        string // a YYYY-MM-DD date: only items with a meta due date on or before it (reminders, decision 0091)
 	Sort         string // one of ItemSorts; "" = "updated"
 	Limit        int
 
@@ -176,6 +177,10 @@ func listItems(ctx context.Context, q querier, f ItemFilter) ([]*model.Item, err
 	}
 	if f.Pinned {
 		where = append(where, "pinned = 1")
+	}
+	if f.DueBy != "" {
+		where = append(where, "coalesce(json_extract(meta, '$.due'), '') != '' AND json_extract(meta, '$.due') <= ?")
+		args = append(args, f.DueBy)
 	}
 	switch f.Boards {
 	case BoardsOnly:

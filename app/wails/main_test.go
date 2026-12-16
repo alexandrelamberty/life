@@ -4,8 +4,6 @@ package main
 
 import (
 	"testing"
-
-	"life/core/model"
 )
 
 func TestParseLaunch(t *testing.T) {
@@ -56,14 +54,6 @@ func TestLaunchQuick(t *testing.T) {
 	} {
 		if got := c.l.quick(); got != c.want {
 			t.Errorf("%+v.quick() = %v, want %v", c.l, got, c.want)
-		}
-	}
-}
-
-func TestListTitles(t *testing.T) {
-	for _, typ := range model.ItemTypes {
-		if listTitles[string(typ)] == "" {
-			t.Errorf("no quick list title for %s", typ)
 		}
 	}
 }

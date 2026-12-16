@@ -138,3 +138,16 @@ func placeWindow(xid uint32, x, y, w, h int) {
 		}
 	}
 }
+
+// canNotify reports whether notifications can be shown: Wails' service
+// needs the session bus, and fails the app's start without one (decision
+// 0092). A notification server need not run: a notification then fails
+// alone, and the log says so.
+func canNotify() bool {
+	conn, err := dbus.ConnectSessionBus()
+	if err != nil {
+		return false
+	}
+	conn.Close()
+	return true
+}

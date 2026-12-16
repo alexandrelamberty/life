@@ -26,6 +26,7 @@ the day-to-day mechanics.
 | `task cross` | What the CI cross job does: vet, link tests and build for every release target; vet and link tests for android/arm64 (no binaries: `core` and `app/services` only go into the Android app) |
 | `task sim` | The sync simulation at M2 acceptance size (5 clients × 10,000 operations, about an hour) |
 | `task fuzz` | Fuzz the merge code (`FUZZTIME=10m task fuzz` for longer) |
+| `task i18n:fmt`, `task i18n:missing CODE=fr` | Sort and indent the translations; list what a language still lacks (`go run ./app/locales/i18n`, see [translating.md](translating.md)) |
 
 The desktop app is its own Go module in `app/wails` (outside `./...`):
 
@@ -111,6 +112,9 @@ server/          lifed only
 cmd/life/        CLI: one file per command group, output.go, picker.go, render.go
 cmd/lifed/       server: serve, pair, devices, migrate, import, and maint.go: collections,
                  export, check, backup, restore (decision 0027)
+app/locales/     the apps' translations (decision 0097): en.json (the source), fr.json, one
+                 file per language, shared by the services (locales.T) and the frontend
+                 (src/lib/i18n.svelte.ts); i18n/ is the translators' tool
 app/services/    the Go side of the desktop and Android apps: the services the frontend
                  calls, as plain Go without Wails; sync scheduler, phone lifecycle,
                  platform, running code blocks in run.go, config.toml from Settings
@@ -308,6 +312,12 @@ To inspect a database, use any SQLite shell, for example
   [desktop-checklist.md](desktop-checklist.md); on Android (the lifecycle, the
   background job, gestures, the file picker, the week offline) in
   [android-checklist.md](android-checklist.md).
+- `app/locales` checks the translations: every language has English's keys,
+  plural forms and placeholders; every key is used in the code (`t('…')`, `T("…")`,
+  `fail(…)`, or a `// i18n: prefix.*` comment for keys the code builds) and every
+  key used exists; the files are in their sorted form (`task i18n:fmt`). A new text
+  in the apps needs its key in every `app/locales/*.json`; see
+  [translating.md](translating.md).
 - `core/site` builds real Hugo sites in `TestHugoBuild` and `TestHugoDomainsBuild`
   (minimal themes made by the tests; the second checks the generated menu, `params.content`
   and config merging of a site per section), and `app/services` builds and previews

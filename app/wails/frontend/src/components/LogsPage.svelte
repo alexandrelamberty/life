@@ -4,6 +4,7 @@
   // that changed something or failed, errors. A level filter, Copy (the
   // lines shown, as text, for a bug report) and, on the desktop, the file
   // in the system's text program. It reads again after each sync.
+  import { esc, locale, t } from '../lib/i18n.svelte'
   import Copy from '@lucide/svelte/icons/copy'
   import ExternalLink from '@lucide/svelte/icons/external-link'
   import RefreshCw from '@lucide/svelte/icons/refresh-cw'
@@ -42,7 +43,7 @@
   async function copy() {
     try {
       await navigator.clipboard.writeText(logText(entries))
-      app.notify(`${entries.length} lines copied`)
+      app.notify(t('logs.copied', { n: entries.length }))
     } catch (e) {
       app.notify(message(e), true)
     }
@@ -56,26 +57,25 @@
     }
   }
 
-  const when = (t: string) => new Date(t).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'medium' })
+  const when = (t: string) => new Date(t).toLocaleString(locale(), { dateStyle: 'short', timeStyle: 'medium' })
 </script>
 
 <div class="toolbar">
-  <h2>Logs</h2>
+  <h2>{t('logs.title')}</h2>
   <span class="spacer"></span>
-  <select bind:value={level} aria-label="Level">
-    <option value="info">Everything</option>
-    <option value="warn">Warnings and errors</option>
-    <option value="error">Errors</option>
+  <select bind:value={level} aria-label={t('logs.level')}>
+    <option value="info">{t('logs.everything')}</option>
+    <option value="warn">{t('logs.warnings')}</option>
+    <option value="error">{t('logs.errors')}</option>
   </select>
-  <IconButton icon={RefreshCw} label="Read again" onclick={load} busy={loading} />
-  <IconButton icon={Copy} label="Copy the lines shown" onclick={copy} disabled={!entries.length} />
+  <IconButton icon={RefreshCw} label={t('logs.read_again')} onclick={load} busy={loading} />
+  <IconButton icon={Copy} label={t('logs.copy')} onclick={copy} disabled={!entries.length} />
   {#if app.settings?.platform?.open_files}
-    <IconButton icon={ExternalLink} label="Open the log file" onclick={open} />
+    <IconButton icon={ExternalLink} label={t('logs.open')} onclick={open} />
   {/if}
 </div>
 <p class="muted small">
-  What the app reports about itself, newest first: sync runs that changed something or failed, and errors. Kept in
-  <code>{file || 'app.log'}</code>, at most twice 256 KB; the last {shown} lines show here.
+  {@html t('logs.help', { file: `<code>${esc(file || 'app.log')}</code>`, n: shown })}
 </p>
 {#if error}<p class="error">{error}</p>{/if}
 <ul class="log">
@@ -86,7 +86,7 @@
       <span class="msg">{e.message}{#if e.attrs}<span class="attrs">{e.attrs}</span>{/if}</span>
     </li>
   {:else}
-    <li class="empty muted">{level === 'info' ? 'Nothing logged yet.' : 'Nothing at this level.'}</li>
+    <li class="empty muted">{level === 'info' ? t('logs.empty') : t('logs.empty_level')}</li>
   {/each}
 </ul>
 
@@ -100,7 +100,7 @@
   .small {
     font-size: 0.85em;
   }
-  code {
+  .small :global(code) {
     overflow-wrap: anywhere;
   }
   .log {

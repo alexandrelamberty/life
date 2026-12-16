@@ -5,6 +5,72 @@ version covers the whole suite: `lifed`, `life`, the desktop app and the
 Android app. The section of a version is the text of its GitHub release
 (decision 0069); its pre-releases (`-rc.1`, …) use the same section.
 
+## v0.8.0 — Desktop and writing (unreleased)
+
+### Reminders
+
+- `life reminders` lists the reminders to come: an event's or task's alarms
+  (as Thunderbird or DAVx⁵ set them), a task's due time, a memo's due date,
+  and each morning how many open tasks and memos are past due. A new
+  `[notify]` section of `config.toml` chooses them, can add a reminder
+  before events that have none (`event_before = "15m"`) and sets when a
+  day's reminders come (`day_time = "09:00"`) (decision 0091).
+- The desktop app notifies them while it runs, and sync problems too: new
+  conflicts, sync failing for an hour, a failed backup. Click to open what
+  it is about, *Snooze 10 min*, or *Done* on a task. Settings →
+  Notifications chooses what reminds you and sends a test notification. On
+  Linux it needs a D-Bus session and a notification server (decision 0092).
+- The Android app notifies them too, also while it is closed and after a
+  restart: alarms set at each reminder's minute, *Snooze 10 min* and *Done*
+  from the notification, a tap opens what it is about. It asks to allow
+  notifications on its first start (decision 0093).
+
+### Writing
+
+- The desktop app's editor checks your spelling: unknown words are
+  underlined, and a right-click gives suggestions or adds the word to your
+  words. English is built in; Settings → Editor adds LibreOffice or
+  Hunspell dictionaries and finds the system's. `lang: fr` in an item's
+  frontmatter checks it in French. Code, links and tags are left alone. New
+  `[app.spell]` keys in `config.toml` (decision 0094).
+- Vim keys in the editor, when you want them: Settings → Editor or
+  `vim = true` under `[app]`. `:w` saves, `:q` leaves, `:q!` drops the
+  changes. Ctrl+N or Ctrl+P completes the word you are typing from the
+  text and the dictionary (decision 0095).
+
+### Desktop
+
+- On Linux the palette opens your applications too: turn on Settings →
+  Appearance → *Open your applications from the palette* (or
+  `palette_apps = true` under `[app]`), then type two letters of a name in
+  Ctrl+K or the palette window. Applications keep running when Life
+  closes; terminal ones open in `$TERMINAL` (decision 0096).
+
+### Languages
+
+- The desktop and Android apps speak French: screens, notifications, the
+  tray and error messages, with dates and numbers written the French way.
+  They follow the system's language; Settings → Appearance → *Language*
+  chooses another on that device. `life` and `lifed` stay in English
+  (decision 0097).
+- Translating into another language is a JSON file to fill in:
+  `docs/translating.md` explains how, and `go run ./app/locales/i18n
+  missing <code>` lists what is left.
+
+### Fixed
+
+- Saving right after typing could show "open …/edits/…: no such file";
+  the save itself was fine (decision 0095).
+
+### Upgrading
+
+- No database migration: update the server and the devices in any order.
+- `life` and the desktop app on one computer read the same `config.toml`.
+  An older `life` warns about the new keys (`[notify]`, `[app.spell]`,
+  `vim`, `palette_apps`) and ignores them: update both together.
+- Reminders are kept per device: each device that runs v0.8.0 notifies on
+  its own, so the phone and the computer both remind you.
+
 ## v0.7.0 — Capture and attachments (2026-12-16)
 
 ### Import

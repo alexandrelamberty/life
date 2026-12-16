@@ -3,6 +3,7 @@
   // pages under it (content/cv/index.md, at /cv/), the files they show, and
   // data files for the theme's shortcodes (data/movies.json). All are the
   // user's: builds never change them. Text files open in the editor below.
+  import { esc, t } from '../lib/i18n.svelte'
   import Copy from '@lucide/svelte/icons/copy'
   import FilePen from '@lucide/svelte/icons/file-pen'
   import FilePlus from '@lucide/svelte/icons/file-plus'
@@ -12,6 +13,7 @@
   import { SiteService, UI, message, type SitePageFile, type SitePageText } from '../lib/api'
   import { app, confirmDialog } from '../lib/state.svelte'
   import { isPageFile, pageFolders, pageURL, shortcodeFor } from '../lib/website'
+  import { humanSize } from '../lib/attach'
 
   let {
     section,
@@ -60,7 +62,7 @@
   })
 
   const dropChanges = (path: string) =>
-    confirmDialog({ title: `Drop the changes to ${path}?`, confirm: 'Drop', cancel: 'Keep editing', danger: true })
+    confirmDialog({ title: t('pagefiles.drop.title', { path }), confirm: t('pagefiles.drop'), cancel: t('pagefiles.keep'), danger: true })
 
   async function close() {
     if (open && (text === open.text || (await dropChanges(open.path)))) open = null
@@ -81,7 +83,7 @@
     if (f) {
       open = f
       text = f.text
-      app.notify(preview ? `${f.path} saved: the preview shows it` : `${f.path} saved: the next build uses it`)
+      app.notify(t(preview ? 'pagefiles.saved_preview' : 'pagefiles.saved_build', { path: f.path }))
       list()
     }
   }
@@ -120,15 +122,15 @@
   }
 
   async function addFiles() {
-    const paths = await act('choose', () => UI.ChooseFiles(folder === 'data' ? 'Data files (.json, .yaml, .toml)' : 'Files for the page'))
+    const paths = await act('choose', () => UI.ChooseFiles(folder === 'data' ? t('pagefiles.data_files') : t('pagefiles.page_files')))
     if (!paths?.length) return
     const added = await act('add', () => SiteService.AddPageFiles(section, folder, paths))
     await list()
-    if (added?.length) app.notify(`Added ${added.join(', ')}`)
+    if (added?.length) app.notify(t('pagefiles.added', { names: added.join(', ') }))
   }
 
   async function remove(path: string) {
-    if (!(await confirmDialog({ title: `Delete ${path}?`, message: 'It is not in the trash afterwards.', confirm: 'Delete', danger: true }))) return
+    if (!(await confirmDialog({ title: t('files.delete.title', { name: path }), message: t('pagefiles.delete.message'), confirm: t('common.delete'), danger: true }))) return
     const ok = await act('remove', async () => {
       await SiteService.RemovePageFile(section, path)
       return true
@@ -141,17 +143,16 @@
 
   async function copy(s: string) {
     await navigator.clipboard.writeText(s)
-    app.notify(`Copied ${s}`)
-  }
-
-  function size(n: number): string {
-    return n < 1024 ? `${n} B` : n < 1 << 20 ? `${(n / 1024).toFixed(0)} KB` : `${(n / (1 << 20)).toFixed(1)} MB`
+    app.notify(t('pagefiles.copied', { text: s }))
   }
 
   function href(path: string): string | null {
     const u = pageURL(path, section, domains)
     return u && preview ? preview.replace(/\/$/, '') + u : null
   }
+
+  /** code shows a snippet as code in a translated text. */
+  const code = (s: string) => `<code>${esc(s)}</code>`
 
   /** depth indents a file under its folder. */
   function depth(path: string): number {
@@ -177,13 +178,13 @@
             <a class="muted small" href={link} onclick={(e) => { e.preventDefault(); UI.OpenURL(link) }}>{url}</a>
           {:else}<span class="muted small">{url}</span>{/if}
         {:else if f.size || !isPageFile(f.path)}
-          <span class="muted small">{size(f.size)}</span>
+          <span class="muted small">{humanSize(f.size)}</span>
         {/if}
         <span class="spacer"></span>
-        {#if sc}<IconButton icon={Copy} size={14} label={`Copy ${sc}`} onclick={() => copy(sc)} />{/if}
-        {#if f.text}<IconButton icon={FilePen} size={14} label="Edit" onclick={() => edit(f.path)} disabled={!!busy} />{/if}
+        {#if sc}<IconButton icon={Copy} size={14} label={t('pagefiles.copy', { text: sc })} onclick={() => copy(sc)} />{/if}
+        {#if f.text}<IconButton icon={FilePen} size={14} label={t('common.edit')} onclick={() => edit(f.path)} disabled={!!busy} />{/if}
         {#if f.size || f.path !== 'content/_index.md'}
-          <IconButton icon={Trash} size={14} kind="danger" label="Delete" onclick={() => remove(f.path)} disabled={!!busy} />
+          <IconButton icon={Trash} size={14} kind="danger" label={t('common.delete')} onclick={() => remove(f.path)} disabled={!!busy} />
         {/if}
       </li>
     {/each}
@@ -191,24 +192,27 @@
 
   <div class="row adds">
     <form class="row" onsubmit={addPage}>
-      <input bind:value={newPage} placeholder="cv" aria-label="New page name" />
-      <button type="submit" disabled={!!busy || !newPage.trim()}><FilePlus size={14} /> New page</button>
+      <input bind:value={newPage} placeholder="cv" aria-label={t('pagefiles.new_page_name')} />
+      <button type="submit" disabled={!!busy || !newPage.trim()}><FilePlus size={14} /> {t('pagefiles.new_page')}</button>
     </form>
     <form class="row" onsubmit={addData}>
-      <input bind:value={newData} placeholder="movies.json" aria-label="New data file name" />
-      <button type="submit" disabled={!!busy || !newData.trim()}><FilePlus size={14} /> New data file</button>
+      <input bind:value={newData} placeholder="movies.json" aria-label={t('pagefiles.new_data_name')} />
+      <button type="submit" disabled={!!busy || !newData.trim()}><FilePlus size={14} /> {t('pagefiles.new_data')}</button>
     </form>
     <span class="row">
-      <select bind:value={folder} aria-label="Folder to add files to">
+      <select bind:value={folder} aria-label={t('pagefiles.folder')}>
         {#each folders as d (d)}<option value={d}>{d}/</option>{/each}
       </select>
-      <button onclick={addFiles} disabled={!!busy}><Paperclip size={14} /> Add files…</button>
+      <button onclick={addFiles} disabled={!!busy}><Paperclip size={14} /> {t('pagefiles.add_files')}</button>
     </span>
   </div>
   <p class="muted small">
-    A new page is a folder of its own, at {domains ? '/name/' : `/${section}/name/`}: add its files (images, PDFs, sheets…)
-    to that folder and copy their shortcode into the page. A data file in <code>data/</code> is read by the theme's
-    shortcodes: <code>data/movies.json</code> by <code>{'{{< favorites type="movies" >}}'}</code>.
+    {@html t('pagefiles.help', {
+      at: esc(domains ? '/name/' : `/${section}/name/`),
+      data: '<code>data/</code>',
+      file: '<code>data/movies.json</code>',
+      sc: '<code>{{&lt; favorites type="movies" &gt;}}</code>',
+    })}
   </p>
 
   {#if open}
@@ -217,38 +221,48 @@
         <strong>{open.path}</strong>
         <span class="muted small" title={open.file}>{open.file}</span>
       </div>
-      <textarea class="config" bind:value={text} spellcheck={open.path.endsWith('.md')} rows="18" aria-label={`Text of ${open.path}`}></textarea>
+      <textarea class="config" bind:value={text} spellcheck={open.path.endsWith('.md')} rows="18" aria-label={t('pagefiles.text_of', { path: open.path })}></textarea>
       {#if open.path.endsWith('.md')}
         <details class="muted small">
-          <summary>Markdown and shortcodes</summary>
+          <summary>{t('pagefiles.md')}</summary>
           <p>
-            Between the <code>---</code> lines: the page's settings (<code>title</code>, <code>description</code>). Below
-            them, Markdown. Copy a file's shortcode with its <Copy size={12} /> button. Shortcodes of the lunar theme:
+            {@html t('pagefiles.md.intro', { dashes: '<code>---</code>', title: '<code>title</code>', description: '<code>description</code>' })}
           </p>
           <ul>
-            <li><code>{'{{< build >}}'}</code> the build (<code>release · #12 · a1b2c3d</code>); one part:
-              <code>{'{{< build "number" >}}'}</code>, <code>"commit"</code>, <code>"type"</code>, <code>"hugo"</code>,
-              <code>"theme"</code>, <code>{'{{< build "date" "2 January 2006" >}}'}</code></li>
-            <li><code>{'{{< config "website" >}}'}</code> a setting of the Hugo config's <code>params</code>;
-              <code>{'{{< config "name" >}}'}</code> the site's title</li>
-            <li><code>{'{{< image src="photo.jpg" caption="…" >}}'}</code> and <code>audio</code>, <code>video</code>,
-              <code>pdf</code>, <code>sheet</code>, <code>text</code>, <code>model</code>, <code>file</code>: a file of the
-              page's folder</li>
-            <li><code>{'{{< favorites type="movies" >}}'}</code> (books, games, movies, tv_shows): a list from
-              <code>data/movies.json</code>, or from a JSON file of the page's folder with
-              <code>src="movies.json"</code>; <code>title="…"</code> names it</li>
+            <li>
+              {@html t('pagefiles.md.build', {
+                sc: code('{{< build >}}'),
+                ex: code('release · #12 · a1b2c3d'),
+                parts: ['{{< build "number" >}}', '"commit"', '"type"', '"hugo"', '"theme"', '{{< build "date" "2 January 2006" >}}'].map(code).join(', '),
+              })}
+            </li>
+            <li>{@html t('pagefiles.md.config', { sc: code('{{< config "website" >}}'), params: code('params'), name: code('{{< config "name" >}}') })}</li>
+            <li>
+              {@html t('pagefiles.md.image', {
+                sc: code('{{< image src="photo.jpg" caption="…" >}}'),
+                kinds: ['audio', 'video', 'pdf', 'sheet', 'text', 'model', 'file'].map(code).join(', '),
+              })}
+            </li>
+            <li>
+              {@html t('pagefiles.md.favorites', {
+                sc: code('{{< favorites type="movies" >}}'),
+                data: code('data/movies.json'),
+                src: code('src="movies.json"'),
+                title: code('title="…"'),
+              })}
+            </li>
             <li><code>{'{{< callout type="note" title="…" >}}…{{< /callout >}}'}</code>,
               <code>{'{{< details title="…" >}}…{{< /details >}}'}</code></li>
-            <li>A link to a page under this one: <code>[My CV](cv/)</code></li>
+            <li>{@html t('pagefiles.md.link', { ex: code('[My CV](cv/)') })}</li>
           </ul>
         </details>
       {/if}
       <div class="row">
         <button class="primary" onclick={save} disabled={!!busy || text === open.text}>
-          {busy === 'save' ? 'Saving…' : 'Save'}
+          {busy === 'save' ? t('pagefiles.saving') : t('common.save')}
         </button>
-        <button onclick={close} disabled={!!busy}>Close</button>
-        <span class="muted small">Once saved the file is yours: builds never change it.</span>
+        <button onclick={close} disabled={!!busy}>{t('common.close')}</button>
+        <span class="muted small">{t('pagefiles.yours')}</span>
       </div>
     </div>
   {/if}

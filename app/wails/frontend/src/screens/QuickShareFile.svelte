@@ -3,6 +3,7 @@
   // (decision 0076), as QuickFile does an attachment: the viewer fills the
   // window, its frame's status bar opens, saves and prints the file
   // (decision 0085), Escape closes it.
+  import { t } from '../lib/i18n.svelte'
   import { Window } from '@wailsio/runtime'
   import type { Component } from 'svelte'
   import EmbedFrame from '../components/embeds/EmbedFrame.svelte'
@@ -61,7 +62,7 @@
   {:else if entry && embed}
     <div class="body">
       <EmbedFrame {embed}>
-        <p class="muted none">Life cannot show this kind of file{canOpen ? ': open it in its default program.' : '.'}</p>
+        <p class="muted none">{canOpen ? t('file.cannot_show.open') : t('file.cannot_show')}</p>
       </EmbedFrame>
     </div>
   {/if}

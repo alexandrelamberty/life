@@ -229,14 +229,14 @@ func (a *App) attachmentFile(ctx context.Context, attID string) (*model.Attachme
 	}
 	sess, err := a.c.Session(ctx, a.auth)
 	if notPaired(err) {
-		return nil, "", errFileNotPaired
+		return nil, "", a.fail(errFileNotPaired, "attachments.err.not_paired")
 	}
 	if err != nil {
 		return nil, "", err
 	}
 	err = a.c.Fetch(ctx, sess, m.SHA256)
 	if errors.Is(err, lsync.ErrNoBlob) {
-		return nil, "", errFileNotOnServer
+		return nil, "", a.fail(errFileNotOnServer, "attachments.err.not_on_server")
 	}
 	if err != nil {
 		return nil, "", fmt.Errorf("download %s: %w", m.Filename, err)

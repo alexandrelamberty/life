@@ -2,6 +2,7 @@
   // The calendar's day, week, month and agenda views. Calendar chips show one
   // calendar alone; Ctrl/Shift+click selects events, and the selection (or
   // one event) moves by Move to… or a drop on a chip (decision 0079).
+  import { locale, t, tx, upperFirst } from '../lib/i18n.svelte'
   import CollectionChips from '../components/CollectionChips.svelte'
   import SelectionBar from '../components/SelectionBar.svelte'
   import { CalendarService, message, type Collection, type Occurrence } from '../lib/api'
@@ -17,6 +18,7 @@
 
   // The phone shows day, agenda (the next two weeks) and month (section 12).
   let view: View = $derived(asView(v, app.mobile))
+  // i18n: calendar.view.*
   let offered = $derived(app.mobile ? mobileViews : views)
   let day = $derived(/^\d{4}-\d{2}-\d{2}$/.test(date) ? parseDate(date) : new Date())
   let ws = $derived((app.settings?.week_start || 'monday') as WeekStart)
@@ -131,28 +133,28 @@
 
 <div class="cal">
   <div class="toolbar">
-    <h1>{title(view, day, ws)}</h1>
+    <h1>{upperFirst(title(view, day, ws, locale()))}</h1>
     <span class="spacer"></span>
-    <a class="btn" href={to(view, step(view, day, -1))} aria-label="Previous">‹</a>
-    <a class="btn" href={to(view, today)}>Today</a>
-    <a class="btn" href={to(view, step(view, day, 1))} aria-label="Next">›</a>
+    <a class="btn" href={to(view, step(view, day, -1))} aria-label={t('calendar.previous')}>‹</a>
+    <a class="btn" href={to(view, today)}>{t('calendar.today')}</a>
+    <a class="btn" href={to(view, step(view, day, 1))} aria-label={t('calendar.next')}>›</a>
     {#if ranged && (view === 'day' || view === 'week')}
       <button
         class="btn"
         class:active={wholeDay}
         aria-pressed={wholeDay}
         onclick={() => (wholeDay = !wholeDay)}
-        title={wholeDay ? `Show ${hhmm(hours.from)}–${hhmm(hours.to)} only (app.calendar.hours)` : 'Show the whole day'}
-      >{app.mobile ? '24h' : 'Whole day'}</button>
+        title={wholeDay ? t('calendar.show_hours', { from: hhmm(hours.from), to: hhmm(hours.to) }) : t('calendar.show_whole_day')}
+      >{app.mobile ? t('calendar.24h') : t('calendar.whole_day')}</button>
     {/if}
     <div class="seg">
-      {#each offered as vw (vw)}<a class="btn" class:active={vw === view} href={to(vw, day)}>{vw}</a>{/each}
+      {#each offered as vw (vw)}<a class="btn" class:active={vw === view} href={to(vw, day)}>{tx(`calendar.view.${vw}`)}</a>{/each}
     </div>
-    <button class="primary" onclick={() => newAt(day)}>{app.mobile ? 'New' : 'New event'}</button>
+    <button class="primary" onclick={() => newAt(day)}>{app.mobile ? t('calendar.new') : t('calendar.new_event')}</button>
   </div>
   {#if calendars.length > 1 || sel.ids.length}
     <div class="filters">
-      <CollectionChips collections={calendars} active={only} kind="event" label="Calendars" onpick={(s) => (only = s)} onmove={moveTo} />
+      <CollectionChips collections={calendars} active={only} kind="event" label={t('calendar.calendars')} onpick={(s) => (only = s)} onmove={moveTo} />
       {#if sel.ids.length}
         <SelectionBar count={sel.ids.length} collections={calendars} onmove={(to) => moveTo(sel.ids, to)} onclear={() => (sel = none)} />
       {/if}
@@ -167,23 +169,23 @@
         {#if list.length || sameDay(d, today)}
           <section>
             <h3 class:today={sameDay(d, today)}>
-              <a href={to('day', d)}>{d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</a>
+              <a href={to('day', d)}>{d.toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' })}</a>
             </h3>
             {#each list as o (o.id + o.start)}
               <a class="row-ev" style:--c={color(o)} href={href('event', o.id)} onclick={(e) => evClick(e, o)} ondragstart={(e) => evDrag(e, o)} draggable={!app.mobile} class:picked={sel.ids.includes(o.id)}>
-                <span class="when">{o.all_day ? 'all day' : timeOf(o.start)}</span>
+                <span class="when">{o.all_day ? t('common.all_day') : timeOf(o.start)}</span>
                 <span class="what">
                   {o.summary}
                   {#if o.location}<span class="muted small">{o.location}</span>{/if}
                 </span>
               </a>
             {:else}
-              <p class="muted small">Nothing today.</p>
+              <p class="muted small">{t('calendar.nothing_today')}</p>
             {/each}
           </section>
         {/if}
       {/each}
-      {#if !occ.length && !shown.some((d) => sameDay(d, today))}<p class="empty">Nothing in these two weeks.</p>{/if}
+      {#if !occ.length && !shown.some((d) => sameDay(d, today))}<p class="empty">{t('calendar.nothing_two_weeks')}</p>{/if}
     </div>
   {:else if view === 'month' && app.mobile}
     <div class="month dots">
@@ -211,7 +213,7 @@
               {o.summary}
             </a>
           {/each}
-          {#if onDay(d).length > 4}<a class="more muted" href={to('day', d)}>+{onDay(d).length - 4} more</a>{/if}
+          {#if onDay(d).length > 4}<a class="more muted" href={to('day', d)}>{t('calendar.more', { n: onDay(d).length - 4 })}</a>{/if}
         </div>
       {/each}
     </div>
@@ -220,7 +222,7 @@
       <div class="corner"></div>
       {#each shown as d (d.getTime())}
         <div class="head" class:today={sameDay(d, today)}>
-          <a href={to('day', d)}>{d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' })}</a>
+          <a href={to('day', d)}>{d.toLocaleDateString(locale(), { weekday: 'short', day: 'numeric' })}</a>
           {#each allDay.filter((o) => allDayOn(d, o.start, o.end)) as o (o.id + o.start)}
             <a class="ev allday" style:--c={color(o)} href={href('event', o.id)} onclick={(e) => evClick(e, o)} ondragstart={(e) => evDrag(e, o)} draggable={!app.mobile} class:picked={sel.ids.includes(o.id)}>{o.summary}</a>
           {/each}
@@ -250,13 +252,13 @@
             {#if win}
               {@const out = beyond(d, timed, win.from, win.to)}
               {#if out.before}
-                <button class="beyond before" style:top="{(win.from / 60) * hour}px" onclick={() => (wholeDay = true)} title="Show the whole day">
-                  ▲ {out.before} earlier
+                <button class="beyond before" style:top="{(win.from / 60) * hour}px" onclick={() => (wholeDay = true)} title={t('calendar.show_whole_day')}>
+                  {t('calendar.earlier', { n: out.before })}
                 </button>
               {/if}
               {#if out.after}
-                <button class="beyond after" style:top="{(win.to / 60) * hour}px" onclick={() => (wholeDay = true)} title="Show the whole day">
-                  ▼ {out.after} later
+                <button class="beyond after" style:top="{(win.to / 60) * hour}px" onclick={() => (wholeDay = true)} title={t('calendar.show_whole_day')}>
+                  {t('calendar.later', { n: out.after })}
                 </button>
               {/if}
             {/if}

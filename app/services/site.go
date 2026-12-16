@@ -110,7 +110,7 @@ func (s *SiteService) begin() (func(), error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.busy {
-		return nil, ErrSiteBusy
+		return nil, s.a.fail(ErrSiteBusy, "site.err.busy")
 	}
 	s.busy = true
 	return func() { s.mu.Lock(); s.busy = false; s.mu.Unlock() }, nil
@@ -243,7 +243,7 @@ func (s *SiteService) Create(title, baseURL string, notebooks []string, layout s
 		return nil, err
 	}
 	if dir == "" {
-		return nil, ErrNoSite
+		return nil, s.a.fail(ErrNoSite, "site.err.no_site")
 	}
 	var secs []site.Section
 	for _, nb := range notebooks {
@@ -363,11 +363,11 @@ func (s *SiteService) config() (string, *site.Config, error) {
 		return "", nil, err
 	}
 	if dir == "" {
-		return "", nil, ErrNoSite
+		return "", nil, s.a.fail(ErrNoSite, "site.err.no_site")
 	}
 	c, err := site.LoadConfig(dir)
 	if errors.Is(err, site.ErrNoConfig) {
-		return "", nil, ErrNoSite
+		return "", nil, s.a.fail(ErrNoSite, "site.err.no_site")
 	}
 	if c == nil {
 		return "", nil, err
@@ -393,7 +393,7 @@ func (s *SiteService) InstallTheme(src string) (*SiteState, error) {
 	}
 	if src == "" {
 		end()
-		return nil, errors.New("give a git URL, an archive or a folder")
+		return nil, s.a.fail(nil, "site.err.theme_source")
 	}
 	if local := expandHome(src); local != src || filepath.IsAbs(local) {
 		src = local
@@ -430,7 +430,7 @@ func (s *SiteService) Build() (*SiteBuild, error) {
 		return nil, err
 	}
 	if len(c.Sections) == 0 {
-		return nil, errors.New("add a section first: it says which types or notebooks go on the site")
+		return nil, s.a.fail(nil, "site.err.no_section")
 	}
 	ctx := context.Background()
 	res, err := site.Generate(ctx, s.a.c.DB, dir, c, s.files(), false)
@@ -444,7 +444,7 @@ func (s *SiteService) Build() (*SiteBuild, error) {
 		return nil, err
 	}
 	if len(ts) == 0 {
-		return nil, errors.New("nothing to build: no section has published items or is a page section")
+		return nil, s.a.fail(nil, "site.err.nothing_build")
 	}
 	var log bytes.Buffer
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
@@ -516,7 +516,7 @@ func (s *SiteService) Serve(port int) (string, error) {
 		return "", err
 	}
 	if len(ts) == 0 {
-		return "", errors.New("nothing to preview: no section has published items or is a page section")
+		return "", s.a.fail(nil, "site.err.nothing_preview")
 	}
 	if port <= 0 {
 		port = 1313
@@ -882,7 +882,7 @@ func (s *SiteService) OpenFolder() error {
 		return err
 	}
 	if dir == "" {
-		return ErrNoSite
+		return s.a.fail(ErrNoSite, "site.err.no_site")
 	}
 	if st, err := os.Stat(filepath.Join(dir, "public")); err == nil && st.IsDir() {
 		dir = filepath.Join(dir, "public")

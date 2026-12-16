@@ -868,6 +868,9 @@ life journal list
 life contact new "Ann Lee" --email ann@example.org --phone "+32 470 12 34 56" --no-edit
 life contact find 0470                # name, e-mail or phone; spaces and +32/0 ignored
 life contact edit ann
+
+life reminders                        # what reminds you in the next 24 hours
+life reminders --from mon --days 7
 ```
 
 | Command | Does |
@@ -886,6 +889,8 @@ life contact edit ann
 | `life <cal\|task\|journal\|contact> edit <ref>` | Edit in your editor, like items |
 | `life <cal\|task\|journal\|contact> rm <ref> [--yes]` | Delete |
 | `life <cal\|task\|journal\|contact> mv <ref>… --to <slug>` | Move to another calendar (task list, journal) or address book that takes them. The iCalendar or vCard text is kept byte for byte. All or none: a ref that matches nothing, or a collection that does not take them, moves nothing. One already there is said and left. Prints the IDs; `--json` prints the objects |
+
+| `life reminders [--from d] [--days n]` | The reminders that come from `--from` (default now) for `--days` days (default 1), by time (decision 0091): an event's alarms (VALARM, as Thunderbird or DAVx⁵ set them), a task's alarms or else its due time, a memo's due date and, each morning, how many open tasks and memos are past due. `[notify]` in `config.toml` chooses which, a default reminder before events without an alarm, and the time of day reminders without a time come (`09:00`). It only lists them; the apps' notifications are *later* (v0.8.0) |
 
 `life event` is the same as `life cal`, `life todo` as `life task`.
 
@@ -1556,7 +1561,11 @@ and last date), `all_day` and `recurring` per occurrence. `life task list --json
 gives `id`, `list`, `summary`, `status`, `priority`, `due` (a date, or RFC 3339),
 `completed` and `project`. `life contact list --json` gives `id`,
 `addressbook`, `name`, `emails` and `phones`. `life journal list --json` gives
-`id`, `date`, `summary` and `words`.
+`id`, `date`, `summary` and `words`. `life reminders --json` gives `key` (the
+same for the same alarm of the same occurrence), `kind` (`event`, `task`,
+`memo`, `overdue`), `at` (RFC 3339), `title`, `when` (the event's start or the
+due time; a date for a day), `all_day`, `ref` (the event's, task's or memo's
+ID) and, for `overdue`, `count`.
 
 | Exit code | Meaning |
 | --- | --- |
@@ -1867,6 +1876,48 @@ The app runs once per user: a second `life-desktop` hands its request to the
 running app and exits. The main window opens where the system places it, as
 any other window. Closing the main window hides it; the app keeps syncing
 from its tray icon (Search…, New memo…, Memos, Notes, Open Life, Sync now, Quit).
+
+**Notifications** (decisions 0091, 0092). While the app runs, it reminds
+you: an event's alarms, a task's alarms or due time, a memo's due date, each
+morning how many open tasks and memos are past due, and sync problems (new
+conflicts, sync failing for an hour, a failed backup). A click on a
+notification opens what it is about; *Snooze 10 min* shows it again later;
+a task's *Done* completes it. A reminder that came while the app was closed
+shows when it starts, up to 12 hours late. Settings → Notifications turns
+each kind on or off, adds a reminder before events without an alarm, sets
+the time of a day's reminders (`09:00`), sends a test notification and
+lists what is coming in the next two days; it changes `[notify]` in
+`config.toml` (see [configuration](configuration.md)). On Linux the app needs a
+D-Bus session and a notification server (your desktop's, or dunst, mako…);
+without a session bus it runs without notifications.
+
+**Vim keys and word completion** (decision 0095). Settings → Editor → *Vim
+keys* (or `vim = true` under `[app]` in `config.toml`) gives the editor
+Vim's modes: `:w` saves (and leaves the editor, as Ctrl+S does), `:q`
+leaves an unchanged text, `:q!` drops the changes. With or without Vim
+keys, Ctrl+N, Ctrl+P or Ctrl+Space completes the word you are typing from
+the text's own words, then the dictionary's.
+
+**Your applications in the palette** (Linux, decision 0096). Settings →
+Appearance → *Open your applications from the palette* (or
+`palette_apps = true` under `[app]` in `config.toml`) lists the
+applications of your desktop's menu in the palette: type two letters of a
+name, a generic name ("browser") or a keyword, and Enter opens it. The
+application runs on its own, so closing Life leaves it open. One that runs
+in a terminal (htop) opens in `$TERMINAL`, else in `x-terminal-emulator`.
+Bound to a desktop shortcut, `life-desktop --palette` works as an
+application launcher.
+
+**Spell checking** (decision 0094). The editor underlines words its
+dictionary does not know, in red; right-click one for suggestions or *Add
+“word” to your words*. Code, links, URLs, tags and the frontmatter are not
+checked. English is built in; Settings → Editor turns checking off,
+chooses the language, adds a LibreOffice or Hunspell dictionary (pick its
+`.aff` and `.dic`; an `.oxt` extension is a zip that holds them) and lists
+your words. Dictionaries in `/usr/share/hunspell` (the `hunspell-fr`
+package and the like) are found too. An item with `lang: fr` in its
+frontmatter is checked in French. See `[app.spell]` in
+[configuration](configuration.md).
 
 **The tray icon on i3, polybar, tint2…** Desktops with a StatusNotifierItem host
 (KDE, GNOME with the AppIndicator extension, waybar, xfce4-panel) show the
@@ -2198,9 +2249,10 @@ at one for its name, as used below):
   code or with a code, unpair, a full sync, the sync state), Devices (when
   paired: whether this device is an admin; on an admin device the server's
   devices, revoke one, make one an admin, and Pair a device, which shows a QR
-  code for the new device to scan; decisions 0070, 0071), Appearance (theme: system, light, dark; folded menu;
+  code for the new device to scan; decisions 0070, 0071), Appearance (theme: system, light, dark; language: the system's, English
+  or French, decision 0097; folded menu;
   keeping the quick list open; keeping quick viewers open; where Ctrl+K opens items),
-  Collections, Logs (the app's log, newest first: sync runs that changed
+  Notifications (what reminds you, see *Notifications* above), Collections, Logs (the app's log, newest first: sync runs that changed
   something or failed, errors; a level filter, Copy for a bug report, and Open
   the log file; decision 0067), and Configuration: every setting of `config.toml` as a form
   (date format with a preview, week start, time zone, the editors, attachment
@@ -2317,6 +2369,17 @@ in the app's log, Settings → Logs (`files/state/app.log` in the app's storage)
 marked `why="background, headless"` when the app was closed.
 Times and dates follow the phone's time zone, also after travelling, unless
 `timezone` is set in its `config.toml`.
+
+**Notifications** (decision 0093). The app reminds you as the desktop app
+does (event alarms, tasks and memos due, what is past due, sync problems),
+also while it is closed and after the phone restarts. Allow notifications
+when the app asks, on its first start (Android 13 and later). A tap opens
+what the notification is about; *Snooze 10 min* and a task's *Done* work
+without opening the app. Settings → Notifications chooses as on the
+desktop. Reminders come at their minute; a reminder synced from another
+device while the app is closed comes with the next background sync. On
+Xiaomi and other phones that stop apps hard, allow Life's *Autostart* in its
+app info, or reminders wait until you open the app.
 
 ### Screens on the phone
 

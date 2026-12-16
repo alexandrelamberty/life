@@ -2,7 +2,6 @@ package services
 
 import (
 	"context"
-	"errors"
 	"strings"
 	"time"
 
@@ -113,7 +112,7 @@ func (s *BackupService) BackupNow() (*client.BackupInfo, error) {
 // (RestoreResult.Kept). A paired device refuses.
 func (s *BackupService) Restore(name, confirm string) (*client.RestoreResult, error) {
 	if _, bare, ok := strings.Cut(name, ":"); confirm != name && (!ok || confirm != bare) {
-		return nil, errors.New("type the backup's name to restore it")
+		return nil, s.a.fail(nil, "backup.err.type_name")
 	}
 	res, err := s.a.c.Restore(context.Background(), name, false, s.a.opts.Now())
 	if res != nil {
@@ -133,6 +132,7 @@ func (a *App) BackupIfDue(ctx context.Context) (*client.BackupInfo, error) {
 	switch {
 	case err != nil:
 		a.log.Error("backup", "why", "scheduled", "error", err)
+		a.Notify.backupFailed(err)
 	case info != nil:
 		a.log.Info("backup", "why", "scheduled", "name", info.Name, "files", info.Blobs)
 	}

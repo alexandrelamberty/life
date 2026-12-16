@@ -63,6 +63,7 @@ func process(root string) (*services.App, error) {
 		Zone:       zone,
 		Platform:   services.AndroidPlatform,
 		DeviceName: deviceName(),
+		Poster:     services.QueuePoster(planKick), // Reminders.java posts them (decision 0093)
 	})
 	if err != nil {
 		return nil, err

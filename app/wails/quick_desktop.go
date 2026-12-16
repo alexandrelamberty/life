@@ -46,10 +46,10 @@ var quickSpecs = map[string]quickSpec{
 	"palette": {name: "quickpalette", title: "Search — Life", width: 640, height: 460, route: "#/quick-palette", hideOnBlur: true},
 }
 
-// listTitles name the quick list's window by what it lists, for the window
-// manager (its bar, Alt+Tab); the page sets the same (QuickList.svelte), and
-// the viewer the item's title.
-var listTitles = map[string]string{"memo": "Memos", "note": "Notes", "project": "Projects", "idea": "Ideas", "article": "Articles"}
+// quickTitles are the catalog keys of the windows' first titles, in the
+// apps' language (decision 0097); the page then sets its own: the quick list
+// by what it lists, the viewer the item's title.
+var quickTitles = map[string]string{"capture": "window.capture", "palette": "window.search"}
 
 // warmQuick makes the small windows ahead of use, a moment after the app
 // starts so that it does not slow the start.
@@ -69,9 +69,15 @@ func (s *shell) quickWindow(key string) *application.WebviewWindow {
 		return w
 	}
 	sp := quickSpecs[key]
+	title := sp.title
+	if k, ok := quickTitles[key]; ok {
+		title = s.svc.T(k)
+	} else if key == "list" {
+		title = s.svc.T("window.list", "type", s.svc.T("types.memo"))
+	}
 	w := s.app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Name:             sp.name,
-		Title:            sp.title,
+		Title:            title,
 		Width:            sp.width,
 		Height:           sp.height,
 		AlwaysOnTop:      sp.fixed,
@@ -174,7 +180,7 @@ func (s *shell) showCaptureKind(kind string) {
 
 // showList opens the quick list of an item type.
 func (s *shell) showList(typ string) {
-	s.showQuick("list", "#/quick-list/"+url.PathEscape(typ), listTitles[typ]+" — Life")
+	s.showQuick("list", "#/quick-list/"+url.PathEscape(typ), s.svc.T("window.list", "type", s.svc.T("types."+typ)))
 }
 
 // showViewer opens the reusable quick viewer on an item.

@@ -1,6 +1,7 @@
 <script lang="ts">
   // A sheet that slides up from the bottom of the phone's screen (the
   // item's properties, the More menu). Tapping outside or Escape closes it.
+  import { t } from '../lib/i18n.svelte'
   import type { Snippet } from 'svelte'
   import X from '@lucide/svelte/icons/x'
 
@@ -20,7 +21,7 @@
     <span class="grip"></span>
     {#if title}<h2>{title}</h2>{/if}
     <span class="spacer"></span>
-    <button class="close" onclick={onclose} aria-label="Close"><X size={18} /></button>
+    <button class="close" onclick={onclose} aria-label={t('common.close')}><X size={18} /></button>
   </div>
   <div class="body">{@render children()}</div>
 </div>

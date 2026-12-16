@@ -2,6 +2,7 @@
   // A yes/no question from confirmDialog (decision 0045). For a deletion the
   // confirm button is red and the focus starts on Cancel, so a reflex Enter
   // deletes nothing; otherwise it starts on the confirm button.
+  import { t } from '../lib/i18n.svelte'
   import { onMount } from 'svelte'
   import Dialog from './Dialog.svelte'
   import type { ConfirmRequest } from '../lib/dialog'
@@ -18,13 +19,13 @@
   <h2 id="confirm-title">{request.title}</h2>
   {#if request.message}<p class="muted">{request.message}</p>{/if}
   <div class="row actions">
-    <button bind:this={cancelButton} onclick={() => request.answer(false)}>{request.cancel ?? 'Cancel'}</button>
+    <button bind:this={cancelButton} onclick={() => request.answer(false)}>{request.cancel ?? t('common.cancel')}</button>
     <button
       class={request.danger ? 'destroy' : 'primary'}
       bind:this={okButton}
       onclick={() => request.answer(true)}
     >
-      {request.confirm ?? 'OK'}
+      {request.confirm ?? t('common.ok')}
     </button>
   </div>
 </Dialog>

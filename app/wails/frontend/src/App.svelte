@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { setLang, t } from './lib/i18n.svelte'
   import { onMount } from 'svelte'
   import ChooseCollection from './components/ChooseCollection.svelte'
   import ConfirmDialog from './components/ConfirmDialog.svelte'
@@ -122,11 +123,20 @@
     }
   }, 100)
 
+  // The language follows the settings wherever they are loaded again (decision 0097).
+  $effect(() => {
+    if (app.settings?.language) setLang(app.settings.language)
+  })
+
   onMount(() => {
-    SettingsService.Get().then((s) => {
-      app.settings = s
-      applyTheme(s?.prefs.theme ?? 'system')
-    })
+    // The web view's languages first, so Go knows the system's (Android).
+    SettingsService.SetSystemLanguages([...(navigator.languages ?? [navigator.language])])
+      .catch(() => {})
+      .then(() => SettingsService.Get())
+      .then((s) => {
+        app.settings = s
+        applyTheme(s?.prefs.theme ?? 'system')
+      })
     refreshStatus()
     const offs = [
       on(events.dataChanged, () => {
@@ -138,7 +148,7 @@
       }),
       on(events.syncFinished, refreshStatus),
       on(events.syncConflict, (n: number) => {
-        app.notify(`Sync found ${n} conflict(s): see Conflicts`, true)
+        app.notify(t('sync.conflicts_found', { n }), true)
         refreshStatus()
       }),
       on(events.navigate, (route: string) => {
@@ -199,7 +209,7 @@
     {:else if r.name === 'settings'}
       <Settings section={r.params[0]} />
     {:else}
-      <div class="screen"><p class="error">Unknown page: {r.name}</p></div>
+      <div class="screen"><p class="error">{t('app.unknown_page', { name: r.name })}</p></div>
     {/if}
   {/key}
 {/snippet}

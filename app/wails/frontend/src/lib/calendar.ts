@@ -1,5 +1,6 @@
 // The calendar's views: which days each shows and how it pages.
 
+import { type Key } from './i18n.svelte'
 import { addDays, monthGrid, startOfDay, weekDays, type WeekStart } from './dates'
 
 export type View = 'day' | 'week' | 'month' | 'agenda'
@@ -88,12 +89,12 @@ export function endAfter(date: string, time: string): { date: string; time: stri
 }
 
 /** Repetition presets for the event form; anything else is kept as typed. */
-export const repeats: [string, string][] = [
-  ['', 'Does not repeat'],
-  ['FREQ=DAILY', 'Every day'],
-  ['FREQ=WEEKLY', 'Every week'],
-  ['FREQ=MONTHLY', 'Every month'],
-  ['FREQ=YEARLY', 'Every year'],
+export const repeats: [string, Key][] = [
+  ['', 'repeat.none'],
+  ['FREQ=DAILY', 'repeat.daily'],
+  ['FREQ=WEEKLY', 'repeat.weekly'],
+  ['FREQ=MONTHLY', 'repeat.monthly'],
+  ['FREQ=YEARLY', 'repeat.yearly'],
 ]
 
 /** The whole day in minutes, the default of app.calendar.hours (decision 0064). */

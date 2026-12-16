@@ -1,6 +1,7 @@
 <script lang="ts">
   // {{< image <id> width=60% alt="…" >}}: the picture, with its dimensions
   // in the header. ![…](attachment:…) images stay plain pictures in the text.
+  import { t } from '../../lib/i18n.svelte'
   import EmbedFrame from './EmbedFrame.svelte'
   import { cssLength, type Embed } from '../../lib/embeds/embed'
 
@@ -14,7 +15,7 @@
   }
 </script>
 
-<EmbedFrame {embed} {info} note={failed ? 'cannot show this image here' : ''} flush>
+<EmbedFrame {embed} {info} note={failed ? t('embed.image_failed') : ''} flush>
   <div class="pic">
     <img src={embed.src} alt={embed.args.alt ?? embed.name} style:width={cssLength(embed.args.width)} onload={loaded} onerror={() => (failed = true)} />
   </div>

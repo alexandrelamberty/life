@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { locale, t, typeName, upperFirst } from '../lib/i18n.svelte'
   import {
     CalendarService,
     ItemService,
@@ -44,36 +45,36 @@
     e.preventDefault()
     const text = memo.trim()
     if (!text) return
-    if (await attempt(ItemService.Create({ type: 'memo', title: text, body: '', notebook: '', tags: [] }), 'Memo saved')) memo = ''
+    if (await attempt(ItemService.Create({ type: 'memo', title: text, body: '', notebook: '', tags: [] }), t('today.memo_saved'))) memo = ''
   }
 
-  async function complete(t: Task) {
-    const repeats = await attempt(TaskService.Complete(t.id))
-    if (repeats) app.notify('A repeating task is completed as a whole')
+  async function complete(task: Task) {
+    const repeats = await attempt(TaskService.Complete(task.id))
+    if (repeats) app.notify(t('tasks.repeating_completed'))
   }
 
   function draftLabel(p: Pending): string {
-    return p.title || (p.new ? `new ${p.kind || p.type}` : p.id)
+    return p.title || (p.new ? t('today.draft.new', { type: typeName(p.kind || p.type || '') }) : p.id)
   }
 </script>
 
 <div class="screen">
-  <h1>{today.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</h1>
+  <h1>{upperFirst(today.toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}</h1>
 
   <form class="capture" onsubmit={capture}>
-    <input bind:value={memo} placeholder="Quick memo — Enter to save" aria-label="Quick memo" />
+    <input bind:value={memo} placeholder={t('today.quick_memo')} aria-label={t('today.quick_memo.label')} />
   </form>
 
   {#if drafts.length}
     <section>
-      <h2>Edits in progress</h2>
+      <h2>{t('today.edits')}</h2>
       <ul class="list">
         {#each drafts as p (p.id)}
           <li>
             {#if p.in_use}
-              <span class="entry muted">{draftLabel(p)} — open in {p.in_use.program} (pid {p.in_use.pid})</span>
+              <span class="entry muted">{t('today.draft.in_use', { name: draftLabel(p), program: p.in_use.program, pid: String(p.in_use.pid) })}</span>
             {:else}
-              <a href={draftHref(p)}>{draftLabel(p)} <span class="muted">· {p.changed ? 'unsaved text' : 'unchanged'}</span></a>
+              <a href={draftHref(p)}>{draftLabel(p)} <span class="muted">· {p.changed ? t('today.draft.unsaved') : t('today.draft.unchanged')}</span></a>
             {/if}
           </li>
         {/each}
@@ -83,35 +84,35 @@
 
   <div class="grid">
     <section>
-      <div class="toolbar"><h2>Agenda</h2><span class="spacer"></span><a href={href('calendar', 'day', day)}>Day view</a></div>
+      <div class="toolbar"><h2>{t('today.agenda')}</h2><span class="spacer"></span><a href={href('calendar', 'day', day)}>{t('today.day_view')}</a></div>
       <ul class="list">
         {#each agenda as o (o.id + o.start)}
           <li>
             <a href={href('event', o.id)}>
-              <span class="time">{o.all_day ? 'all day' : `${timeOf(o.start)}–${timeOf(o.end)}`}</span>
+              <span class="time">{o.all_day ? t('common.all_day') : `${timeOf(o.start)}–${timeOf(o.end)}`}</span>
               {o.summary}
               {#if o.location}<span class="muted">· {o.location}</span>{/if}
             </a>
           </li>
         {:else}
-          <li class="muted pad">Nothing planned.</li>
+          <li class="muted pad">{t('today.nothing_planned')}</li>
         {/each}
       </ul>
     </section>
 
     <section>
-      <div class="toolbar"><h2>Tasks</h2><span class="spacer"></span><a href={href('tasks')}>All tasks</a></div>
+      <div class="toolbar"><h2>{t('nav.tasks')}</h2><span class="spacer"></span><a href={href('tasks')}>{t('today.all_tasks')}</a></div>
       <ul class="list">
-        {#each tasks as t (t.id)}
+        {#each tasks as task (task.id)}
           <li class="task">
-            <input type="checkbox" aria-label="Complete {t.summary}" onchange={() => complete(t)} />
-            <a href={href('task', t.id)} class:overdue={t.overdue}>
-              {t.summary}
-              {#if t.due.date}<span class="muted">· {t.due.date}{t.due.time ? ' ' + t.due.time : ''}</span>{/if}
+            <input type="checkbox" aria-label={t('tasks.complete', { task: task.summary })} onchange={() => complete(task)} />
+            <a href={href('task', task.id)} class:overdue={task.overdue}>
+              {task.summary}
+              {#if task.due.date}<span class="muted">· {task.due.date}{task.due.time ? ' ' + task.due.time : ''}</span>{/if}
             </a>
           </li>
         {:else}
-          <li class="muted pad">Nothing due.</li>
+          <li class="muted pad">{t('today.nothing_due')}</li>
         {/each}
       </ul>
     </section>
@@ -119,26 +120,26 @@
     <ShoppingList />
 
     <section>
-      <h2>Journal</h2>
+      <h2>{t('nav.journal')}</h2>
       {#if journal}
         <a href={href('journal', day)}>{journal.summary || 'Today’s entry'}</a>
       {:else}
-        <button onclick={() => openDraft(withCollection((j) => JournalService.New(day, j)))}>Write today’s entry</button>
+        <button onclick={() => openDraft(withCollection((j) => JournalService.New(day, j)))}>{t('today.write_entry')}</button>
       {/if}
     </section>
 
     <section>
-      <h2>Pinned</h2>
+      <h2>{t('today.pinned')}</h2>
       <ul class="list">
         {#each pinned as it (it.id)}
           <li><a href={itemHref(it.type, it.id)}><span class="chip">{it.type}</span> {it.title}</a></li>
         {:else}
-          <li class="muted pad">Pin items to keep them here.</li>
+          <li class="muted pad">{t('today.pin_hint')}</li>
         {/each}
       </ul>
     </section>
   </div>
-  <p class="muted"><button class="link" onclick={() => go(href('items', 'memo'))}>All memos</button></p>
+  <p class="muted"><button class="link" onclick={() => go(href('items', 'memo'))}>{t('today.all_memos')}</button></p>
 </div>
 
 <style>

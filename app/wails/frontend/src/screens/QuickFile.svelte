@@ -5,6 +5,7 @@
   // it. The viewer fills the window; its frame's status bar names the file
   // and opens, saves and prints it (decision 0085). A file the app has no
   // viewer for gets the same frame around a note.
+  import { t } from '../lib/i18n.svelte'
   import { Window } from '@wailsio/runtime'
   import EmbedFrame from '../components/embeds/EmbedFrame.svelte'
   import Markdown from '../components/Markdown.svelte'
@@ -60,7 +61,7 @@
       <EmbedFrame
         embed={{ kind: 'file', id: view.id, mime: view.mime, args: {}, name: view.filename, size: 0, src: attachmentSrc(view.id), open }}
       >
-        <p class="muted none">Life cannot show this kind of file{canOpen ? ': open it in its default program.' : '.'}</p>
+        <p class="muted none">{canOpen ? t('file.cannot_show.open') : t('file.cannot_show')}</p>
       </EmbedFrame>
     </div>
   {:else if view}

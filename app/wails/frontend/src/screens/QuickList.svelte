@@ -4,6 +4,7 @@
   // to filter; ↑/↓ select; Enter or a click opens the item in the quick
   // viewer, and Go closes the list then unless Settings keeps it
   // (keep_quick_list); Escape clears the filter, then closes.
+  import { locale, t, typesName } from '../lib/i18n.svelte'
   import { onMount, tick } from 'svelte'
   import { ItemService, UI, message, type ItemSummary } from '../lib/api'
   import { Window } from '@wailsio/runtime'
@@ -12,7 +13,6 @@
 
   let { type }: { type: string } = $props()
 
-  const titles: Record<string, string> = { memo: 'Memos', note: 'Notes', project: 'Projects', idea: 'Ideas', article: 'Articles' }
 
   let items: ItemSummary[] = $state([])
   let query = $state('')
@@ -40,7 +40,7 @@
     query = ''
     selected = ''
     // The window's title says what it lists (the window manager's bar, Alt+Tab).
-    Window.SetTitle(windowTitle(titles[type] ?? type)).catch(() => {})
+    Window.SetTitle(windowTitle(typesName(type))).catch(() => {})
   })
 
   // The selection follows the filter: the first row when it falls out.
@@ -92,29 +92,29 @@
 
 <div class="quick">
   <header class="row">
-    <h1>{titles[type] ?? type}</h1>
+    <h1>{typesName(type)}</h1>
     <span class="spacer"></span>
-    <span class="muted small">{shown.length}{shown.length !== items.length ? ` of ${items.length}` : ''}</span>
+    <span class="muted small">{shown.length !== items.length ? t('quick.of', { shown: shown.length, total: items.length }) : shown.length}</span>
   </header>
   <!-- svelte-ignore a11y_autofocus -->
-  <input bind:this={input} bind:value={query} placeholder="Filter…" aria-label="Filter" autofocus spellcheck="false" />
+  <input bind:this={input} bind:value={query} placeholder={t('quick.filter')} aria-label={t('quick.filter.label')} autofocus spellcheck="false" />
   {#if error}<p class="error">{error}</p>{/if}
-  <ul bind:this={list} class:memo={type === 'memo'} role="listbox" aria-label={titles[type] ?? type}>
+  <ul bind:this={list} class:memo={type === 'memo'} role="listbox" aria-label={typesName(type)}>
     {#each shown as it (it.id)}
       <li class:selected={it.id === selected} role="option" aria-selected={it.id === selected}>
         <button onclick={() => open(it.id)} tabindex="-1">
           <strong class="title">{it.title || '(untitled)'}</strong>
           {#if it.excerpt && type !== 'memo'}<span class="muted excerpt">{it.excerpt}</span>{/if}
           <span class="muted small">
-            {#if it.category}<span class="category">{it.category}</span>{' · '}{/if}{new Date(it.updated).toLocaleDateString()}{#each it.tags as t (t)}&nbsp;#{t}{/each}
+            {#if it.category}<span class="category">{it.category}</span>{' · '}{/if}{new Date(it.updated).toLocaleDateString(locale())}{#each it.tags as tag (tag)}&nbsp;#{tag}{/each}
           </span>
         </button>
       </li>
     {:else}
-      <li class="empty muted">{items.length ? 'No match.' : 'Nothing here yet.'}</li>
+      <li class="empty muted">{items.length ? t('quick.no_match') : t('items.empty')}</li>
     {/each}
   </ul>
-  <footer class="muted small">↑↓ select · Enter opens · Esc {query ? 'clears' : 'closes'}</footer>
+  <footer class="muted small">{t('quick.list.footer', { esc: t(query ? 'palette.esc.clears' : 'palette.esc.closes') })}</footer>
 </div>
 
 <style>

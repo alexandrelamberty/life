@@ -23,11 +23,26 @@ const Template = `# Life Suite client configuration. Every key is optional.
 # journal     = "personal"
 # addressbook = "contacts"
 
+[notify]               # reminders: notifications in the apps, life reminders (decision 0091)
+# events       = true                            # an event's alarms
+# tasks        = true                            # a task's alarms, else its due time
+# memos        = true                            # a memo's due date
+# overdue      = true                            # each morning, what is past due
+# sync         = true                            # conflicts, sync or backups failing (the apps)
+# event_before = "15m"                           # before events without an alarm; default: none
+# day_time     = "09:00"                         # when a day's reminders come (memos, tasks due on a day)
+
 [app]                  # the desktop and Android apps
 # editor = "foot -e nvim"                        # for "Edit in $EDITOR"; default: editor above
+# vim    = false                                 # Vim keys in the desktop app's editor
+# palette_apps = false                           # Linux: open your applications from the command palette
 
 [app.calendar]         # the calendar's day and week views (decision 0064)
 # hours = "06:00-22:00"                          # the part of the day they show; default: all of it
+
+[app.spell]            # spell checking in the desktop app's editor (decision 0094)
+# enabled  = true
+# language = "en"                                # en, fr, en_GB…; an item's lang: field wins
 
 [app.run]              # code blocks marked "<language> run" in the desktop app (decision 0039)
 # enabled = false

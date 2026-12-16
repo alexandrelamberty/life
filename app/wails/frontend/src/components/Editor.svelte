@@ -2,8 +2,9 @@
   // A CodeMirror editor for Life Markdown, with `[[` completion by title
   // that inserts the item's ID (section 13). Files pasted or dropped in are
   // handed to attach, and the references it returns are inserted.
+  import { t } from '../lib/i18n.svelte'
   import { onMount } from 'svelte'
-  import { EditorState } from '@codemirror/state'
+  import { Compartment, EditorState, Prec } from '@codemirror/state'
   import { EditorView, keymap, placeholder as ph, drawSelection, highlightActiveLine } from '@codemirror/view'
   import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands'
   import { markdown } from '@codemirror/lang-markdown'
@@ -14,6 +15,9 @@
     completionKeymap,
     closeBrackets,
     closeBracketsKeymap,
+    completionStatus,
+    moveCompletionSelection,
+    startCompletion,
     type CompletionContext,
     type CompletionResult,
   } from '@codemirror/autocomplete'
@@ -21,6 +25,12 @@
   import { closedAfter, linkMime, placeLink, wikiLink, wikiTrigger } from '../lib/wikilink'
   import { placeRefs, refMime } from '../lib/attach'
   import { shortcode, shortcodeTrigger } from '../lib/embeds/embed'
+  import { spell as spellChecker } from '../lib/spell/checker'
+  import { spellcheck, type SpellMenu } from '../lib/spell/extension'
+  import { wordCompletion } from '../lib/spell/complete'
+  import { inVimNormal, vimKeys } from '../lib/vim'
+  import { app } from '../lib/state.svelte'
+  import ContextMenu, { type MenuEntry } from './ContextMenu.svelte'
 
   let {
     value,
@@ -31,6 +41,9 @@
     attach,
     attachPaths,
     attachments,
+    spell,
+    vim = false,
+    onquit,
   }: {
     value: string
     onchange?: (text: string) => void
@@ -47,10 +60,82 @@
     attachPaths?: (paths: string[]) => Promise<string[]>
     /** attachments lists the files `{{<` offers to embed; without it there is no such completion. */
     attachments?: () => Promise<{ id: string; filename: string; mime: string }[]>
+    /**
+     * spell checks spelling in this language: an item's lang field, '' for
+     * the default one (decision 0094). Without it nothing is checked.
+     */
+    spell?: string
+    /** vim turns on Vim keys (app.vim, decision 0095). */
+    vim?: boolean
+    /** onquit is Vim's :q (force: :q!). */
+    onquit?: (force: boolean) => void
   } = $props()
 
   let host: HTMLDivElement
   let view: EditorView | undefined
+  const spelling = new Compartment()
+  const keys = new Compartment()
+
+  function vimExtension(on: boolean) {
+    return on ? vimKeys({ save: () => onsave?.(), quit: (force) => onquit?.(force) }) : []
+  }
+
+  // Vim keys turned on or off in Settings.
+  $effect(() => {
+    const on = vim
+    view?.dispatch({ effects: keys.reconfigure(vimExtension(on)) })
+  })
+
+  /**
+   * Ctrl+N and Ctrl+P complete the word (decision 0095), or move in the
+   * open list; in Vim's normal mode they stay Vim's.
+   */
+  const completeKeys = Prec.highest(
+    keymap.of([
+      { key: 'Ctrl-n', run: (v) => !inVimNormal(v) && (completionStatus(v.state) === 'active' ? moveCompletionSelection(true)(v) : startCompletion(v)) },
+      { key: 'Ctrl-p', run: (v) => !inVimNormal(v) && (completionStatus(v.state) === 'active' ? moveCompletionSelection(false)(v) : startCompletion(v)) },
+    ]),
+  )
+  let spellMenu = $state<SpellMenu | null>(null)
+
+  function spellExtension(lang: string | undefined) {
+    if (lang === undefined) return []
+    const checker = spellChecker()
+    return spellcheck(checker, lang, (m) => {
+      spellMenu = m
+    })
+  }
+
+  // A new language (the lang field changed): check again with it.
+  $effect(() => {
+    const lang = spell
+    view?.dispatch({ effects: spelling.reconfigure(spellExtension(lang)) })
+  })
+
+  // A dictionary that does not load is told once.
+  $effect(() => {
+    if (spell === undefined) return
+    return spellChecker().onChange(() => {
+      const c = spellChecker()
+      if (c.error) {
+        app.notify(c.error, true)
+        c.error = ''
+      }
+    })
+  })
+
+  /** The menu closed (a pick, Escape, a click elsewhere): typing goes on in the editor. */
+  function closeSpellMenu() {
+    spellMenu = null
+    view?.focus()
+  }
+
+  function spellEntries(m: SpellMenu): MenuEntry[] {
+    const list: MenuEntry[] = m.suggestions.map((s) => ({ label: s, action: () => m.replace(s) }))
+    if (list.length === 0) list.push({ label: t('spell.no_suggestions'), action: () => {}, disabled: true })
+    list.push(null, { label: t('spell.add_word', { word: m.word }), action: m.add })
+    return list
+  }
 
   async function wikilinks(ctx: CompletionContext): Promise<CompletionResult | null> {
     const line = ctx.state.doc.lineAt(ctx.pos)
@@ -142,6 +227,8 @@
       state: EditorState.create({
         doc: value,
         extensions: [
+          keys.of(vimExtension(vim)), // before the other keymaps
+          completeKeys,
           history(),
           drawSelection(),
           highlightActiveLine(),
@@ -153,7 +240,8 @@
           // setext heading: Life Markdown uses ATX headings only in the editor.
           markdown({ extensions: [{ remove: ['SetextHeading'] }] }),
           syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
-          autocompletion({ override: [wikilinks, shortcodes], activateOnTyping: true }),
+          autocompletion({ override: [wikilinks, shortcodes, wordCompletion(spellChecker(), () => spell ?? '')], activateOnTyping: true }),
+          spelling.of(spellExtension(spell)),
           EditorView.lineWrapping,
           ph(placeholder),
           keymap.of([
@@ -226,6 +314,9 @@
 </script>
 
 <div class="editor" bind:this={host} data-file-drop-target={attachPaths ? 'editor' : undefined}></div>
+{#if spellMenu}
+  <ContextMenu x={spellMenu.x} y={spellMenu.y} entries={spellEntries(spellMenu)} onclose={closeSpellMenu} />
+{/if}
 
 <style>
   .editor {

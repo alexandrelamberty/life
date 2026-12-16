@@ -7,6 +7,7 @@
   // item opens in a viewer of its own and none is replaced (decision 0068),
   // for every viewer at once. A viewer of its own (?own=1) closes its own
   // window; the reusable one hides.
+  import { locale, t, typeName } from '../lib/i18n.svelte'
   import ExternalLink from '@lucide/svelte/icons/external-link'
   import Pencil from '@lucide/svelte/icons/pencil'
   import Pin from '@lucide/svelte/icons/pin'
@@ -130,23 +131,23 @@
       <div class="head">
         <h1>{item.title || '(untitled)'}</h1>
         <div class="muted small">
-          {item.type} · {new Date(item.updated).toLocaleString()}{item.notebook ? ` · ${item.notebook}` : ''}{#each item.tags as t (t)}&nbsp;#{t}{/each}
+          {typeName(item.type)} · {new Date(item.updated).toLocaleString(locale())}{item.notebook ? ` · ${item.notebook}` : ''}{#each item.tags as t (t)}&nbsp;#{t}{/each}
         </div>
       </div>
       <span class="spacer"></span>
       <IconButton
         icon={keep ? Pin : PinOff}
-        label={keep ? 'Viewers kept open: each item opens in a viewer of its own (P to turn off)' : 'Keep viewers open: the next item opens in a new viewer (P)'}
+        label={keep ? t('quick.keep.on') : t('quick.keep.off')}
         pressed={keep}
         onclick={togglePin}
       />
-      <IconButton icon={Pencil} label="Edit in Life (E)" onclick={() => openInLife(true)} />
-      <IconButton icon={ExternalLink} label="Open in Life (Ctrl+Enter)" onclick={() => openInLife()} />
+      <IconButton icon={Pencil} label={t('quick.edit')} onclick={() => openInLife(true)} />
+      <IconButton icon={ExternalLink} label={t('quick.open')} onclick={() => openInLife()} />
     </header>
     <div class="body" bind:this={body}>
-      {#if html.trim()}<Markdown {html} runItem={item.id} {follow} />{:else if item.type !== 'memo'}<p class="muted">No text.</p>{/if}
+      {#if html.trim()}<Markdown {html} runItem={item.id} {follow} />{:else if item.type !== 'memo'}<p class="muted">{t('item.no_text')}</p>{/if}
     </div>
-    <footer class="muted small">Esc closes · E edits in Life · Ctrl+Enter opens in Life · P {keep ? 'lets the next item replace a viewer' : 'keeps viewers open'}</footer>
+    <footer class="muted small">{t(keep ? 'quick.view.footer.keep' : 'quick.view.footer.replace')}</footer>
   {/if}
 </div>
 

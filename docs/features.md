@@ -38,6 +38,18 @@ What Life Suite does today, part by part. Planned features are in the
   `life task add|list|done|…` (tasks belong to no project), `life journal today|new|list|…`
   and `life contact list|find|new|…`. Dates like `fri 2pm` or `+3d`; edits in
   `$EDITOR` change only the properties you touched.
+- Vim keys in the desktop app's editor (opt-in, `:w`, `:q`, `:q!`), and
+  word completion (Ctrl+N, Ctrl+P) from the text and the dictionary.
+- Spell checking in the desktop app's editor with Hunspell: English built
+  in, LibreOffice and system dictionaries added, `lang: fr` per item,
+  suggestions and your own words on right-click; code and links are left
+  alone.
+- Notifications in the desktop and Android apps: event and task alarms, tasks and memos
+  due, what is past due, and sync problems; open, snooze or complete a task
+  from the notification; Settings → Notifications chooses.
+- `life reminders` lists what reminds you next: event and task alarms (as
+  other CalDAV clients set them), tasks and memos due, and each morning what
+  is past due; `[notify]` in `config.toml` chooses.
 - `life cal|task|journal|contact mv <ref>… --to <slug>` moves events, tasks,
   journal entries and contacts to another calendar or address book, several
   at once, their iCalendar and vCard text unchanged.
@@ -141,6 +153,13 @@ What Life Suite does today, part by part. Planned features are in the
   window (`life-desktop --capture`), a quick list of one item type with a quick
   viewer (`life-desktop --list memo`, `--view <id>`), and the palette in a
   window of its own (`life-desktop --palette`).
+- In English or French: the system's language, or the one chosen in
+  Settings → Appearance → Language on this device. Dates, numbers and
+  notifications follow it. Other languages can be added: see
+  [translating.md](translating.md).
+- On Linux, if you like, the palette opens your applications too: two
+  letters of a name, a generic name or a keyword, and Enter. Bound to a
+  shortcut, `life-desktop --palette` is an application launcher.
 - Paste or drop files into the editor to attach them; images show in the text,
   and `{{< attachment <id> >}}` shortcodes play audio and video and show PDFs,
   CSV/XLSX/ODS/XLS sheets, DOCX/ODT documents, text files and STL 3D models.
@@ -192,6 +211,11 @@ What Life Suite does today, part by part. Planned features are in the
 - Pairs with `lifed` and syncs on start, on return to the app, after changes,
   when the network comes back, and about every 15 minutes while closed (a
   WorkManager job); the token is kept in the Android Keystore.
+- Notifications as on the desktop, also while the app is closed: event and
+  task alarms, tasks and memos due, sync problems; snooze or complete a task
+  from the notification.
+- In the phone's language when it is French, or the one chosen in
+  Settings → Appearance.
 
 ## Website
 

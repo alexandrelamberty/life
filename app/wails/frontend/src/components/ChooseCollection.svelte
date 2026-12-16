@@ -1,8 +1,10 @@
 <script lang="ts">
   // "Which calendar for tasks?": shown by withCollection when several
   // collections fit and none is the default (decision 0033).
+  import { t, tx } from '../lib/i18n.svelte'
   import { onMount } from 'svelte'
-  import { kindLabel, kindOf, purposeLabel } from '../lib/collections'
+  // i18n: collections.which.*
+  // i18n: collections.use_for.*
   import Dialog from './Dialog.svelte'
   import { app, type Chooser } from '../lib/state.svelte'
 
@@ -31,8 +33,8 @@
 </script>
 
 <Dialog labelledby="choose-title" onclose={() => answer(false)} onkey={keys}>
-  <h2 id="choose-title">Which {kindLabel(kindOf(req.purpose))} for {purposeLabel(req.purpose)}?</h2>
-  <p class="muted">Several take them and none is the default.</p>
+  <h2 id="choose-title">{tx(`collections.which.${req.purpose}`)}</h2>
+  <p class="muted">{t('collections.several')}</p>
   <ul>
     {#each req.candidates as c, i (c.id)}
       <li>
@@ -46,11 +48,11 @@
   </ul>
   <label class="check">
     <input type="checkbox" bind:checked={makeDefault} />
-    Use it from now on for new {purposeLabel(req.purpose)}
+    {tx(`collections.use_for.${req.purpose}`)}
   </label>
   <div class="row actions">
-    <button onclick={() => answer(false)}>Cancel</button>
-    <button class="primary" bind:this={first} onclick={() => answer(true)}>Use it</button>
+    <button onclick={() => answer(false)}>{t('common.cancel')}</button>
+    <button class="primary" bind:this={first} onclick={() => answer(true)}>{t('collections.use_it')}</button>
   </div>
 </Dialog>
 

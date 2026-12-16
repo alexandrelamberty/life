@@ -43,13 +43,13 @@ type Item struct {
 	// Published: marked for the website (extra key publish, decision 0042).
 	Published bool `json:"published"`
 	// Board: a whiteboard, a note marked board: true (decision 0089).
-	Board  bool    `json:"board"`
-	Fields []Field `json:"fields"`
-	Body      string  `json:"body"`
-	Created   string  `json:"created"`
-	Updated   string  `json:"updated"`
-	Rev       int64   `json:"rev"`
-	Editing   bool    `json:"editing"` // an edit buffer exists (open here, elsewhere, or left by a crash)
+	Board   bool    `json:"board"`
+	Fields  []Field `json:"fields"`
+	Body    string  `json:"body"`
+	Created string  `json:"created"`
+	Updated string  `json:"updated"`
+	Rev     int64   `json:"rev"`
+	Editing bool    `json:"editing"` // an edit buffer exists (open here, elsewhere, or left by a crash)
 }
 
 // ItemSummary is a row of an item list.
@@ -400,7 +400,7 @@ func (s *ItemService) SetTask(id, updated string, n int, checked bool) (*Item, e
 		return nil, err
 	}
 	if s.a.ts(it.Updated.Time) != updated {
-		return nil, ErrItemChanged
+		return nil, s.a.fail(ErrItemChanged, "items.err.changed")
 	}
 	body, err := s.a.render.ToggleTask(it.Body, n, checked)
 	if err != nil {

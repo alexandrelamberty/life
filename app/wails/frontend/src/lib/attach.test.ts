@@ -29,9 +29,9 @@ describe('toBase64', () => {
 describe('humanSize', () => {
   it.each([
     [0, '0 B'],
-    [1023, '1023 B'],
+    [1023, '1,023 B'],
     [1536, '1.5 KB'],
-    [5 << 20, '5.0 MB'],
+    [5 << 20, '5 MB'],
   ])('%i', (n, want) => {
     expect(humanSize(n)).toBe(want)
   })

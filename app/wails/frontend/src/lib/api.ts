@@ -1,6 +1,7 @@
 // The services, as the generated bindings expose them, and small helpers.
 
 export {
+  AppsService,
   BackupService,
   CalendarService,
   CollectionService,
@@ -12,12 +13,14 @@ export {
   ItemService,
   JournalService,
   LogService,
+  NotifyService,
   RunService,
   SearchService,
   ServerService,
   SettingsService,
   ShareService,
   SiteService,
+  SpellService,
   SyncService,
   TaskService,
 } from '../../bindings/life/app/services'

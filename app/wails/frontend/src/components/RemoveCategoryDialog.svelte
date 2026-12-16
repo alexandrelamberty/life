@@ -1,6 +1,7 @@
 <script lang="ts">
   // Asks where the items of a category go when it is removed (decision
   // 0081): the category above it, or none. No item is deleted.
+  import { t, tx, typesName } from '../lib/i18n.svelte'
   import { onMount } from 'svelte'
   import Dialog from './Dialog.svelte'
   import { parentOf } from '../lib/categorytree'
@@ -8,9 +9,9 @@
   let {
     path,
     count,
-    noun,
+    kind,
     onanswer,
-  }: { path: string; count: number; noun: string; onanswer: (to: string | null) => void } = $props()
+  }: { path: string; count: number; kind: string; onanswer: (to: string | null) => void } = $props()
 
   let parent = $derived(parentOf(path))
   // svelte-ignore state_referenced_locally
@@ -25,19 +26,19 @@
 </script>
 
 <Dialog labelledby="rm-title" onclose={() => onanswer(null)}>
-  <h2 id="rm-title">Remove “{path}”?</h2>
+  <h2 id="rm-title">{t('categories.remove.title', { path })}</h2>
   {#if count === 0}
-    <p class="muted">It holds no {noun}s; its lower levels, if any, move up.</p>
+    <p class="muted">{t('categories.remove.empty', { items: typesName(kind).toLowerCase() })}</p>
   {:else}
-    <p class="muted">No {noun} is deleted. Its {count === 1 ? noun : `${count} ${noun}s`} and its lower levels go to:</p>
+    <p class="muted">{t('categories.remove.where', { count: tx(`count.${kind}`, { n: count }) })}</p>
     {#if parent}
-      <label><input type="radio" bind:group={to} value="parent" /> {parent} <span class="muted">(the category above)</span></label>
+      <label><input type="radio" bind:group={to} value="parent" /> {parent} <span class="muted">{t('categories.remove.parent')}</span></label>
     {/if}
-    <label><input type="radio" bind:group={to} value="none" /> No category</label>
+    <label><input type="radio" bind:group={to} value="none" /> {t('categories.none')}</label>
   {/if}
   <div class="row actions">
-    <button onclick={() => onanswer(null)}>Cancel</button>
-    <button class="primary" bind:this={removeButton} onclick={answer}>Remove</button>
+    <button onclick={() => onanswer(null)}>{t('common.cancel')}</button>
+    <button class="primary" bind:this={removeButton} onclick={answer}>{t('common.remove')}</button>
   </div>
 </Dialog>
 

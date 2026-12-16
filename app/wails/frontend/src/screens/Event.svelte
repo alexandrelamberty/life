@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../lib/i18n.svelte'
   import Links from '../components/Links.svelte'
   import Markdown from '../components/Markdown.svelte'
   import { CalendarService, message, type Collection, type Event } from '../lib/api'
@@ -86,16 +87,16 @@
           }),
         f.calendar,
       ),
-      'Saved',
+      t('item.saved'),
     )
     if (saved) go(href('calendar', 'week', saved.start.date))
   }
 
   async function remove() {
     if (!ev) return
-    const what = ev.rrule ? `“${ev.summary}” and all its occurrences` : `“${ev.summary}”`
-    if (!(await confirmDialog({ title: `Delete ${what}?`, message: 'It is deleted on every device at the next sync.', confirm: 'Delete', danger: true }))) return
-    if ((await attempt(CalendarService.DeleteEvent(ev.id), 'Deleted')) !== undefined) go(href('calendar', 'week', ev.start.date))
+    const title = ev.rrule ? t('event.delete.series', { title: ev.summary }) : t('item.delete.title', { title: ev.summary })
+    if (!(await confirmDialog({ title, message: t('item.delete.message'), confirm: t('common.delete'), danger: true }))) return
+    if ((await attempt(CalendarService.DeleteEvent(ev.id), t('item.deleted'))) !== undefined) go(href('calendar', 'week', ev.start.date))
   }
 
   function startChanged() {
@@ -105,11 +106,11 @@
 
 <div class="screen">
   <div class="toolbar">
-    <a href={href('calendar', 'week', form.startDate)}>‹ Calendar</a>
+    <a href={href('calendar', 'week', form.startDate)}>{t('event.back')}</a>
     <span class="spacer"></span>
     {#if ev}
-      <button onclick={() => openDraft(CalendarService.EditEvent(ev!.id))} title="Every property, as text">Edit as text</button>
-      <button class="danger" onclick={remove}>Delete</button>
+      <button onclick={() => openDraft(CalendarService.EditEvent(ev!.id))} title={t('event.edit_text.title')}>{t('event.edit_text')}</button>
+      <button class="danger" onclick={remove}>{t('common.delete')}</button>
     {/if}
   </div>
   {#if error}
@@ -117,39 +118,37 @@
   {:else}
     <form class="form" onsubmit={save}>
       <!-- svelte-ignore a11y_autofocus -->
-      <input class="big" bind:value={form.summary} placeholder="Title" aria-label="Title" required autofocus={isNew} />
-      <label>Location <input bind:value={form.location} /></label>
-      <label class="check"><input type="checkbox" bind:checked={form.allDay} /> All day</label>
+      <input class="big" bind:value={form.summary} placeholder={t('event.title')} aria-label={t('event.title')} required autofocus={isNew} />
+      <label>{t('event.location')} <input bind:value={form.location} /></label>
+      <label class="check"><input type="checkbox" bind:checked={form.allDay} /> {t('event.all_day')}</label>
       <div class="row">
-        <label>Starts <input type="date" bind:value={form.startDate} onchange={startChanged} required /></label>
+        <label>{t('event.starts')} <input type="date" bind:value={form.startDate} onchange={startChanged} required /></label>
         {#if !form.allDay}<label>&nbsp;<input type="time" bind:value={form.startTime} required /></label>{/if}
-        <label>Ends <input type="date" bind:value={form.endDate} min={form.startDate} /></label>
+        <label>{t('event.ends')} <input type="date" bind:value={form.endDate} min={form.startDate} /></label>
         {#if !form.allDay}<label>&nbsp;<input type="time" bind:value={form.endTime} required /></label>{/if}
       </div>
       <div class="row">
         <label>
-          Repeats
+          {t('event.repeats')}
           <select bind:value={form.rrule}>
-            {#each repeats as [v, l] (v)}<option value={v}>{l}</option>{/each}
+            {#each repeats as [v, l] (v)}<option value={v}>{t(l)}</option>{/each}
             {#if !repeats.some(([v]) => v === form.rrule)}<option value={form.rrule}>{form.rrule}</option>{/if}
           </select>
         </label>
         <label>
-          Calendar
+          {t('event.calendar')}
           <select bind:value={form.calendar}>
-            {#if isNew}<option value="">{calendars.find((c) => c.default)?.name ?? 'ask'} (default)</option>{/if}
+            {#if isNew}<option value="">{t('event.default', { name: calendars.find((c) => c.default)?.name ?? t('event.ask') })}</option>{/if}
             {#each calendars as c (c.slug)}<option value={c.slug}>{c.name || c.slug}</option>{/each}
           </select>
         </label>
       </div>
-      <label>Notes <textarea rows="6" bind:value={form.body}></textarea></label>
+      <label>{t('event.notes')} <textarea rows="6" bind:value={form.body}></textarea></label>
       <div class="row">
-        <button class="primary" type="submit">{isNew ? 'Create' : 'Save'}</button>
+        <button class="primary" type="submit">{isNew ? t('common.create') : t('common.save')}</button>
         {#if ev && (ev.overrides || ev.alarms)}
           <span class="muted">
-            {ev.overrides ? `${ev.overrides} changed occurrence(s)` : ''}{ev.overrides && ev.alarms ? ' · ' : ''}{ev.alarms
-              ? `${ev.alarms} alarm(s)`
-              : ''} — kept; use “Edit as text” to change them
+            {t('event.kept', { what: [ev.overrides ? t('event.overrides', { n: ev.overrides }) : '', ev.alarms ? t('event.alarms', { n: ev.alarms }) : ''].filter(Boolean).join(' · ') })}
           </span>
         {/if}
       </div>

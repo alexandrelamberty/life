@@ -1,6 +1,7 @@
 <script lang="ts">
   // The menu: screens at the top, item types, then sync, conflicts and
   // settings at the bottom. Folded, it shows only the icons.
+  import { locale, t, typeName, typesName } from '../lib/i18n.svelte'
   import BookOpen from '@lucide/svelte/icons/book-open'
   import CalendarDays from '@lucide/svelte/icons/calendar-days'
   import Cloud from '@lucide/svelte/icons/cloud'
@@ -30,26 +31,26 @@
   import { syncLabel } from '../lib/sync'
 
   const screens = [
-    { name: 'today', label: 'Today', icon: Sun, also: [] as string[] },
-    { name: 'tasks', label: 'Tasks', icon: SquareCheck, also: ['task'] },
-    { name: 'calendar', label: 'Calendar', icon: CalendarDays, also: ['event'] },
-    { name: 'journal', label: 'Journal', icon: BookOpen, also: ['entry'] },
-    { name: 'contacts', label: 'Contacts', icon: Contact, also: [] },
-    { name: 'files', label: 'Files', icon: FolderOpen, also: [] },
+    { name: 'today', label: () => t('nav.today'), icon: Sun, also: [] as string[] },
+    { name: 'tasks', label: () => t('nav.tasks'), icon: SquareCheck, also: ['task'] },
+    { name: 'calendar', label: () => t('nav.calendar'), icon: CalendarDays, also: ['event'] },
+    { name: 'journal', label: () => t('nav.journal'), icon: BookOpen, also: ['entry'] },
+    { name: 'contacts', label: () => t('nav.contacts'), icon: Contact, also: [] },
+    { name: 'files', label: () => t('nav.files'), icon: FolderOpen, also: [] },
   ]
-  const types: { type: ItemType | 'board'; label: string; icon: typeof Sun }[] = [
-    { type: 'memo', label: 'Memos', icon: StickyNote },
-    { type: 'note', label: 'Notes', icon: FileText },
-    { type: 'project', label: 'Projects', icon: FolderKanban },
-    { type: 'idea', label: 'Ideas', icon: Lightbulb },
-    { type: 'article', label: 'Articles', icon: Newspaper },
-    { type: 'board', label: 'Whiteboards', icon: Presentation },
+  const types: { type: ItemType | 'board'; icon: typeof Sun }[] = [
+    { type: 'memo', icon: StickyNote },
+    { type: 'note', icon: FileText },
+    { type: 'project', icon: FolderKanban },
+    { type: 'idea', icon: Lightbulb },
+    { type: 'article', icon: Newspaper },
+    { type: 'board', icon: Presentation },
   ]
 
   let folded = $derived(app.sidebarFolded)
   let r = $derived(app.route)
   let s = $derived(app.status)
-  let last = $derived(s?.last_sync ? new Date(s.last_sync).toLocaleString() : '')
+  let last = $derived(s?.last_sync ? new Date(s.last_sync).toLocaleString(locale()) : '')
   let conflicts = $derived(s?.open_conflicts ?? 0)
 
   function active(name: string, also: string[] = []): boolean {
@@ -65,34 +66,34 @@
   }
 </script>
 
-<nav class:folded aria-label="Menu">
+<nav class:folded aria-label={t('nav.menu')}>
   <div class="top">
     {#if !folded}<span class="app-name">Life</span>{/if}
-    <button class="icon-btn" onclick={() => app.foldSidebar(!folded)} title={folded ? 'Show the menu' : 'Fold the menu'}>
+    <button class="icon-btn" onclick={() => app.foldSidebar(!folded)} title={folded ? t('nav.show_menu') : t('nav.fold_menu')}>
       {#if folded}<PanelLeftOpen size={14} />{:else}<PanelLeftClose size={14} />{/if}
     </button>
   </div>
 
   {#each screens as sc (sc.name)}
-    <a class="item" href={href(sc.name)} class:active={active(sc.name, sc.also)} title={folded ? sc.label : undefined}>
+    <a class="item" href={href(sc.name)} class:active={active(sc.name, sc.also)} title={folded ? sc.label() : undefined}>
       <sc.icon size={16} />
-      {#if !folded}<span class="label">{sc.label}</span>{/if}
+      {#if !folded}<span class="label">{sc.label()}</span>{/if}
     </a>
   {/each}
 
-  {#if folded}<hr />{:else}<h3>Items</h3>{/if}
-  <a class="item" href={href('items')} class:active={r.name === 'items' && !r.params[0]} title={folded ? 'All items' : undefined}>
+  {#if folded}<hr />{:else}<h3>{t('nav.items')}</h3>{/if}
+  <a class="item" href={href('items')} class:active={r.name === 'items' && !r.params[0]} title={folded ? t('nav.all_items') : undefined}>
     <Layers size={16} />
-    {#if !folded}<span class="label">All</span>{/if}
+    {#if !folded}<span class="label">{t('nav.all')}</span>{/if}
   </a>
-  {#each types as t (t.type)}
+  {#each types as ty (ty.type)}
     <div class="with-add">
-      <a class="item" href={href('items', t.type)} class:active={r.name === 'items' && r.params[0] === t.type} title={folded ? t.label : undefined}>
-        <t.icon size={16} />
-        {#if !folded}<span class="label">{t.label}</span>{/if}
+      <a class="item" href={href('items', ty.type)} class:active={r.name === 'items' && r.params[0] === ty.type} title={folded ? typesName(ty.type) : undefined}>
+        <ty.icon size={16} />
+        {#if !folded}<span class="label">{typesName(ty.type)}</span>{/if}
       </a>
       {#if !folded}
-        <button class="add" title="New {t.type === 'board' ? 'whiteboard' : t.type}" onclick={() => (t.type === 'board' ? newBoard() : openDraft(ItemService.New(t.type, '')))}><Plus size={14} /></button>
+        <button class="add" title={t('nav.new', { type: typeName(ty.type) })} onclick={() => (ty.type === 'board' ? newBoard() : openDraft(ItemService.New(ty.type, '')))}><Plus size={14} /></button>
       {/if}
     </div>
   {/each}
@@ -103,21 +104,21 @@
     {#if s}
       <div class="sync" class:error={s.state === 'error'}>
         {#if s.state === 'not-paired'}
-          <a class="item" href={href('settings', 'sync')} title={folded ? 'Not paired: set up sync' : undefined}>
+          <a class="item" href={href('settings', 'sync')} title={folded ? t('nav.not_paired') : undefined}>
             <CloudOff size={16} />
-            {#if !folded}<span class="label">Not paired: set up sync</span>{/if}
+            {#if !folded}<span class="label">{t('nav.not_paired')}</span>{/if}
           </a>
         {:else if s.state === 'local'}
-          <a class="item" href={href('settings', 'backup')} title={folded ? 'This device only: backup' : undefined}>
+          <a class="item" href={href('settings', 'backup')} title={folded ? t('nav.device_only.title') : undefined}>
             <HardDrive size={16} />
-            {#if !folded}<span class="label">This device only</span>{/if}
+            {#if !folded}<span class="label">{t('nav.device_only')}</span>{/if}
           </a>
         {:else}
           <button
             class="item"
             onclick={syncNow}
             disabled={s.state === 'syncing'}
-            title={[syncLabel(s.state), last && 'last ' + last, s.last_error, 'Sync now'].filter(Boolean).join(' · ')}
+            title={[syncLabel(s.state), last && t('sync.last', { when: last }), s.last_error, t('sync.now')].filter(Boolean).join(' · ')}
           >
             <span class="sync-icon" class:spin={s.state === 'syncing'}>
               {#if s.state === 'syncing'}<RefreshCw size={16} />{:else}<Cloud size={16} />{/if}
@@ -125,27 +126,27 @@
             {#if !folded}
               <span class="label">
                 {syncLabel(s.state)}
-                {#if s.pending}<span class="muted"> · {s.pending} waiting</span>{/if}
+                {#if s.pending}<span class="muted"> · {t('sync.waiting', { n: s.pending })}</span>{/if}
                 {#if last}<span class="muted small">{last}</span>{/if}
               </span>
             {/if}
             {#if s.pending && folded}<span class="dot"></span>{/if}
           </button>
           {#if s.rejected?.length && !folded}
-            <a class="rejected" href={href('conflicts')}>{s.rejected.length} rejected</a>
+            <a class="rejected" href={href('conflicts')}>{t('sync.rejected', { n: s.rejected.length })}</a>
           {/if}
         {/if}
       </div>
     {/if}
 
-    <a class="item" href={href('conflicts')} class:active={active('conflicts')} title={folded ? 'Conflicts' : undefined}>
+    <a class="item" href={href('conflicts')} class:active={active('conflicts')} title={folded ? t('nav.conflicts') : undefined}>
       <GitCompareArrows size={16} />
-      {#if !folded}<span class="label">Conflicts</span>{/if}
+      {#if !folded}<span class="label">{t('nav.conflicts')}</span>{/if}
       {#if conflicts}<span class="badge">{conflicts}</span>{/if}
     </a>
-    <a class="item" href={href('settings')} class:active={active('settings', ['collections'])} title={folded ? 'Settings' : undefined}>
+    <a class="item" href={href('settings')} class:active={active('settings', ['collections'])} title={folded ? t('nav.settings') : undefined}>
       <Settings size={16} />
-      {#if !folded}<span class="label">Settings</span>{/if}
+      {#if !folded}<span class="label">{t('nav.settings')}</span>{/if}
     </a>
   </div>
 </nav>

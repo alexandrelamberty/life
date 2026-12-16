@@ -153,7 +153,8 @@ editor = "foot -e nvim"
 		ServerURL: "https://lifed.example.ts.net", Editor: "nvim", DateFormat: "02.01.2006", WeekStart: "sunday",
 		Sync:     Sync{Auto: false, Attachments: AttachmentsAll},
 		Defaults: Defaults{Notebook: "notes", Calendar: "personal", TaskList: "tasks", Journal: "journal", Addressbook: "contacts"},
-		App:      App{Editor: "foot -e nvim"},
+		App:      App{Editor: "foot -e nvim", Spell: Default().App.Spell},
+		Notify:   Default().Notify,
 	}
 	if !reflect.DeepEqual(l.Config, want) {
 		t.Fatalf("got  %+v\nwant %+v", l.Config, want)
@@ -369,6 +370,83 @@ func TestParseHours(t *testing.T) {
 		from, to, err := ParseHours(c.in)
 		if (err == nil) != c.ok || (c.ok && (from != c.from || to != c.to)) {
 			t.Errorf("%q: %d, %d, %v; want %d, %d, ok %v", c.in, from, to, err, c.from, c.to, c.ok)
+		}
+	}
+}
+
+func TestParseClock(t *testing.T) {
+	for _, c := range []struct {
+		in   string
+		want int
+		ok   bool
+	}{
+		{"", 9 * 60, true},
+		{"09:00", 9 * 60, true},
+		{"7:30", 7*60 + 30, true},
+		{" 23:59 ", 23*60 + 59, true},
+		{"00:00", 0, true},
+		{"24:00", 0, false},
+		{"9", 0, false},
+		{"9:5", 0, false},
+		{"12:60", 0, false},
+		{"noon", 0, false},
+	} {
+		got, err := ParseClock(c.in)
+		if (err == nil) != c.ok || (c.ok && got != c.want) {
+			t.Errorf("ParseClock(%q) = %d, %v; want %d, ok %v", c.in, got, err, c.want, c.ok)
+		}
+	}
+}
+
+func TestParseBefore(t *testing.T) {
+	for _, c := range []struct {
+		in   string
+		want time.Duration
+		ok   bool
+	}{
+		{"", 0, true},
+		{"15m", 15 * time.Minute, true},
+		{"1h30m", 90 * time.Minute, true},
+		{"168h", MaxEventBefore, true},
+		{"169h", 0, false},
+		{"0s", 0, false},
+		{"-5m", 0, false},
+		{"15", 0, false},
+	} {
+		got, err := ParseBefore(c.in)
+		if (err == nil) != c.ok || (c.ok && got != c.want) {
+			t.Errorf("ParseBefore(%q) = %v, %v; want %v, ok %v", c.in, got, err, c.want, c.ok)
+		}
+	}
+}
+
+func TestValidateNotify(t *testing.T) {
+	for field, n := range map[string]Notify{
+		"notify.day_time":     {DayTime: "25:00"},
+		"notify.event_before": {EventBefore: "soon"},
+	} {
+		c := Default()
+		c.Notify = n
+		var ve *model.ValidationError
+		if err := c.Validate(); !errors.As(err, &ve) || ve.Field != field {
+			t.Errorf("%+v: got %v, want a %s error", n, err, field)
+		}
+	}
+}
+
+func TestSpellLanguage(t *testing.T) {
+	for lang, ok := range map[string]bool{
+		"": true, "en": true, "fr": true, "en_GB": true, "de-CH": true, "sr_Latn_RS": true, "ast": true,
+		"e": false, "english": false, "en_": false, "en GB": false, "../en": false, "en/x": false,
+	} {
+		if got := ValidSpellLanguage(lang); got != ok {
+			t.Errorf("ValidSpellLanguage(%q) = %v", lang, got)
+		}
+		c := Default()
+		c.App.Spell.Language = lang
+		var ve *model.ValidationError
+		if err := c.Validate(); ok != (err == nil) || (!ok && (!errors.As(err, &ve) || ve.Field != "app.spell.language")) {
+			t.Errorf("Validate %q: %v", lang, err)
 		}
 	}
 }

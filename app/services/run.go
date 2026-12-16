@@ -86,7 +86,7 @@ func (s *RunService) Start(itemID string, block int) (string, error) {
 	cfg := s.a.c.Config()
 	rc := cfg.Config.App.Run
 	if !rc.Enabled {
-		return "", fmt.Errorf("%w: set enabled = true under [app.run] in %s", ErrRunOff, cfg.File)
+		return "", s.a.fail(ErrRunOff, "run.err.off", "file", cfg.File)
 	}
 	it, err := s.a.c.DB.Item(context.Background(), itemID)
 	if err != nil {
@@ -94,12 +94,12 @@ func (s *RunService) Start(itemID string, block int) (string, error) {
 	}
 	blocks := s.a.render.RunBlocks(it.Body)
 	if block < 0 || block >= len(blocks) {
-		return "", fmt.Errorf("the item has no runnable block %d (save the item first?)", block+1)
+		return "", s.a.fail(nil, "run.err.no_block", "n", block+1)
 	}
 	b := blocks[block]
 	argv, ok := rc.Command(b.Lang)
 	if !ok {
-		return "", fmt.Errorf("no program runs %q: add it under [app.run.languages] in %s", b.Lang, cfg.File)
+		return "", s.a.fail(nil, "run.err.no_program", "lang", b.Lang, "file", cfg.File)
 	}
 	if _, err := exec.LookPath(argv[0]); err != nil {
 		return "", fmt.Errorf("%s: %w", argv[0], err)

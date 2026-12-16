@@ -4,6 +4,7 @@
   // selected item full screen with a way back. Notes, projects and articles
   // also have a tree of their categories (decisions 0081, 0082); on the
   // desktop, Ctrl+ and Shift+click select items for the Actions menu.
+  import { has, locale, t, tx, type Key, typeName, typesName } from '../lib/i18n.svelte'
   import ChevronLeft from '@lucide/svelte/icons/chevron-left'
   import Globe from '@lucide/svelte/icons/globe'
   import List from '@lucide/svelte/icons/list'
@@ -25,7 +26,7 @@
   import { joinPath, levelOf, openTo, parentOf, renamed, treeKey, under, type TreeRow } from '../lib/categorytree'
   import { kept, mods, none, select, selecting, type Mods, type Selection } from '../lib/move'
   import { showList } from '../lib/columns'
-  import { choices } from '../lib/fields'
+  import { choices, statusName } from '../lib/fields'
   import { orderOf, parseStored, sorts, storageKey, type Order } from '../lib/listsort'
   import { href } from '../lib/route'
   import { app, attempt, confirmDialog, go, openDraft } from '../lib/state.svelte'
@@ -191,10 +192,11 @@
     sel = select(base, id, order, m)
   }
 
-  const nouns: Record<string, string> = { memo: 'memo', note: 'note', project: 'project', idea: 'idea', article: 'article', board: 'whiteboard' }
-  let noun = $derived(nouns[type] ?? 'item')
+  // i18n: count.*
+  // i18n: this.*
+  let kind = $derived(type && has(`count.${type}`) ? type : 'item')
   function counted(n: number): string {
-    return `${n} ${noun}${n === 1 ? '' : 's'}`
+    return tx(`count.${kind}`, { n })
   }
 
   /** paths are every category in the tree, for suggestions. */
@@ -213,57 +215,58 @@
   async function setMany(ids: string[], exprs: string[], done: (n: number) => string) {
     const n = await attempt(ItemService.SetMany(ids, exprs))
     if (n === undefined) return
-    app.notify(n === 0 ? 'Nothing to change' : done(n))
+    app.notify(n === 0 ? t('items.nothing_to_change') : done(n))
   }
 
   /** act runs an action of the Actions menu on ids. */
   async function act(action: string, ids: string[]) {
-    const which = ids.length === 1 ? `this ${noun}` : counted(ids.length)
+    const which = ids.length === 1 ? tx(`this.${kind}`) : counted(ids.length)
     if (action.startsWith('notebook:')) {
       const slug = action.slice('notebook:'.length)
-      return setMany(ids, ['collection=' + slug], (n) => `Moved ${counted(n)} to ${slug}`)
+      return setMany(ids, ['collection=' + slug], (n) => t('items.moved_to', { count: counted(n), to: slug }))
     }
     switch (action) {
       case 'category':
         return ask({
-          title: `Move ${which} to a category`,
-          message: 'An existing category or a new one; levels are separated by /.',
-          action: 'Move',
+          title: t('items.move_to_category', { which }),
+          message: t('items.category.hint'),
+          action: t('common.move'),
           options: paths,
           category: true,
           answer: (c) => {
             if (treeView) open = openTo(open, joinPath(c, 'x'))
-            setMany(ids, ['category=' + c], (n) => `Moved ${counted(n)} to ${c}`)
+            setMany(ids, ['category=' + c], (n) => t('items.moved_to', { count: counted(n), to: c }))
           },
         })
       case 'nocategory':
-        return setMany(ids, ['category='], (n) => `${counted(n)} without a category`)
+        return setMany(ids, ['category='], (n) => t('items.without_category', { count: counted(n) }))
       case 'tag':
       case 'untag': {
         const add = action === 'tag'
-        const own = [...new Set(items.filter((it) => ids.includes(it.id)).flatMap((it) => it.tags ?? []))].filter((t): t is string => !!t).sort()
+        const own = [...new Set(items.filter((it) => ids.includes(it.id)).flatMap((it) => it.tags ?? []))].filter((tag): tag is string => !!tag).sort()
         return ask({
-          title: add ? `Add a tag to ${which}` : `Remove a tag from ${which}`,
-          action: add ? 'Add' : 'Remove',
-          options: add ? tags.map((t) => t.name) : own,
-          answer: (t) => setMany(ids, [(add ? 'tags+=' : 'tags-=') + t], (n) => `${add ? 'Tagged' : 'Untagged'} ${counted(n)}`),
+          title: add ? t('items.tag.add', { which }) : t('items.tag.remove', { which }),
+          action: add ? t('common.add') : t('common.remove'),
+          options: add ? tags.map((tag) => tag.name) : own,
+          answer: (tag) =>
+            setMany(ids, [(add ? 'tags+=' : 'tags-=') + tag], (n) => t(add ? 'items.tagged' : 'items.untagged', { count: counted(n) })),
         })
       }
       case 'pin':
       case 'unpin':
-        return setMany(ids, ['pinned=' + (action === 'pin')], (n) => `${action === 'pin' ? 'Pinned' : 'Unpinned'} ${counted(n)}`)
+        return setMany(ids, ['pinned=' + (action === 'pin')], (n) => t(action === 'pin' ? 'items.pinned' : 'items.unpinned', { count: counted(n) }))
       case 'archive':
       case 'unarchive':
-        return setMany(ids, ['archived=' + (action === 'archive')], (n) => `${action === 'archive' ? 'Archived' : 'Unarchived'} ${counted(n)}`)
+        return setMany(ids, ['archived=' + (action === 'archive')], (n) => t(action === 'archive' ? 'items.archived' : 'items.unarchived', { count: counted(n) }))
       case 'delete': {
         const ok = await confirmDialog({
-          title: `Delete ${which}?`,
-          message: 'They are deleted on every device. A device that edits one before it syncs keeps it.',
-          confirm: 'Delete',
+          title: t('items.delete.title', { which }),
+          message: t('items.delete.message'),
+          confirm: t('common.delete'),
           danger: true,
         })
         if (!ok) return
-        if ((await attempt(ItemService.DeleteMany(ids), `Deleted ${counted(ids.length)}`)) === undefined) return
+        if ((await attempt(ItemService.DeleteMany(ids), t('items.deleted', { count: counted(ids.length) }))) === undefined) return
         sel = none
         if (ids.includes(selected)) go(withQuery('id', ''))
       }
@@ -284,30 +287,35 @@
       x,
       y,
       entries: [
-        ...(one ? [{ label: 'Open', action: () => go(withQuery('id', it.id)) }] : []),
+        ...(one ? [{ label: t('common.open'), action: () => go(withQuery('id', it.id)) }] : []),
         ...(categorized(type)
-          ? [{ label: 'Move to category…', action: () => act('category', ids) }, { label: 'Remove from its category', action: () => act('nocategory', ids) }]
+          ? [
+              { label: t('items.menu.move_category'), action: () => act('category', ids) },
+              { label: t('items.menu.remove_category'), action: () => act('nocategory', ids) },
+            ]
           : []),
         null,
-        { label: 'Add a tag…', action: () => act('tag', ids) },
-        one && it.pinned ? { label: 'Unpin', action: () => act('unpin', ids) } : { label: 'Pin', action: () => act('pin', ids) },
-        one && it.archived ? { label: 'Unarchive', action: () => act('unarchive', ids) } : { label: 'Archive', action: () => act('archive', ids) },
+        { label: t('items.menu.add_tag'), action: () => act('tag', ids) },
+        one && it.pinned ? { label: t('items.menu.unpin'), action: () => act('unpin', ids) } : { label: t('items.menu.pin'), action: () => act('pin', ids) },
+        one && it.archived
+          ? { label: t('items.menu.unarchive'), action: () => act('unarchive', ids) }
+          : { label: t('items.menu.archive'), action: () => act('archive', ids) },
         null,
-        { label: one ? 'Delete…' : `Delete ${counted(ids.length)}…`, action: () => act('delete', ids), danger: true },
+        { label: one ? t('items.menu.delete') : t('items.menu.delete_n', { count: counted(ids.length) }), action: () => act('delete', ids), danger: true },
       ],
     }
   }
 
   function newCategory(parent: string) {
     ask({
-      title: parent ? `New category in ${parent}` : 'New category',
-      message: 'It is kept on this device until a ' + noun + ' has it.',
-      action: 'Create',
+      title: parent ? t('categories.new_in', { parent }) : t('categories.new'),
+      message: t('categories.kept', { type: typeName(kind).toLowerCase() }),
+      action: t('common.create'),
       category: true,
       answer: async (name) => {
         const path = joinPath(parent, name)
         const added = await attempt(ItemService.AddCategory(type, path))
-        if (added === false) app.notify(`“${path}” exists already`)
+        if (added === false) app.notify(t('categories.exists', { path }))
         open = openTo(open, joinPath(path, 'x'))
       },
     })
@@ -317,12 +325,12 @@
     const n = await attempt(ItemService.MoveCategory(type, from, to))
     if (n === undefined) return
     open = openTo(renamed(open, from, to), to)
-    app.notify(`Moved “${from}” to “${to}”` + (n ? ` (${counted(n)})` : ''))
+    app.notify(t('categories.moved', { from, to }) + (n ? ` (${counted(n)})` : ''))
   }
 
   function categoryMenu(r: TreeRow | null, x: number, y: number) {
     if (!r || r.kind === 'none') {
-      menu = { x, y, entries: [{ label: 'New category…', action: () => newCategory('') }] }
+      menu = { x, y, entries: [{ label: t('categories.menu.new'), action: () => newCategory('') }] }
       return
     }
     if (r.kind === 'item' && r.item) return itemMenu(r.item, x, y)
@@ -332,41 +340,41 @@
       x,
       y,
       entries: [
-        { label: 'New category inside…', action: () => newCategory(path) },
+        { label: t('categories.menu.new_inside'), action: () => newCategory(path) },
         {
-          label: 'Rename…',
+          label: t('common.rename_ellipsis'),
           action: () =>
             ask({
-              title: `Rename “${path}”`,
+              title: t('categories.rename', { path }),
               value: levelOf(path),
-              action: 'Rename',
+              action: t('common.rename'),
               category: true,
               answer: (name) => moveCategory(path, joinPath(parentOf(path), name)),
             }),
         },
         {
-          label: 'Move to…',
+          label: t('common.move_to'),
           action: () =>
             ask({
-              title: `Move “${path}”`,
-              message: 'Its whole path: what is below it moves with it.',
+              title: t('categories.move', { path }),
+              message: t('categories.move.hint'),
               value: path,
-              action: 'Move',
+              action: t('common.move'),
               options: paths.filter((p) => !under(p, path)).map((p) => joinPath(p, levelOf(path))),
               category: true,
               answer: (to) => moveCategory(path, to),
             }),
         },
-        { label: `Select its ${noun}s`, action: () => (sel = { ids: inIt, anchor: inIt[0] ?? '' }), disabled: inIt.length === 0 },
+        { label: t('categories.select', { type: typesName(kind).toLowerCase() }), action: () => (sel = { ids: inIt, anchor: inIt[0] ?? '' }), disabled: inIt.length === 0 },
         null,
-        { label: 'Remove…', action: () => (removing = { path, count: r.count }), danger: true },
+        { label: t('common.remove_ellipsis'), action: () => (removing = { path, count: r.count }), danger: true },
       ],
     }
   }
 
   async function dropItems(ids: string[], c: string) {
     if (c) open = openTo(open, joinPath(c, 'x'))
-    await setMany(ids, ['category=' + c], (n) => (c ? `Moved ${counted(n)} to ${c}` : `${counted(n)} without a category`))
+    await setMany(ids, ['category=' + c], (n) => (c ? t('items.moved_to', { count: counted(n), to: c }) : t('items.without_category', { count: counted(n) })))
     sel = none
   }
 
@@ -375,10 +383,15 @@
     if (n === undefined) return
     open = new Set([...open].filter((k) => !(k.startsWith('c:') && under(k.slice(2), path))))
     if (n) open = openTo(renamed(open, path, to), to ? joinPath(to, 'x') : '')
-    app.notify(`Removed “${path}”` + (n ? `: ${counted(n)} now in ${to ? '“' + to + '”' : 'no category'}` : ''))
+    app.notify(
+      !n
+        ? t('categories.removed', { path })
+        : to
+          ? t('categories.removed_into', { path, count: counted(n), to })
+          : t('categories.removed_none', { path, count: counted(n) }),
+    )
   }
 
-  const titles: Record<string, string> = { memo: 'Memos', note: 'Notes', project: 'Projects', idea: 'Ideas', article: 'Articles', board: 'Whiteboards' }
 
 
 </script>
@@ -386,33 +399,33 @@
 <div class="split" class:open={!!selected || !!editing} class:nolist={!listShown} style:--list-w={listWidth ? `${listWidth}px` : null}>
   {#if listShown}
   <section class="pane">
-    {#if !app.mobile}<Splitter column="items.list" label="Resize the list" />{/if}
+    {#if !app.mobile}<Splitter column="items.list" label={t('items.resize_list')} />{/if}
     <div class="toolbar">
-      <h1>{titles[type] ?? 'Items'}</h1>
+      <h1>{type ? typesName(type) : t('nav.items')}</h1>
       <span class="spacer"></span>
       {#if categorized(type)}
-        <IconButton icon={List} label="List" pressed={!treeView} onclick={() => setView(false)} />
-        <IconButton icon={ListTree} label="Tree of categories" pressed={treeView} onclick={() => setView(true)} />
+        <IconButton icon={List} label={t('items.view.list')} pressed={!treeView} onclick={() => setView(false)} />
+        <IconButton icon={ListTree} label={t('items.view.tree')} pressed={treeView} onclick={() => setView(true)} />
       {/if}
       {#if type === 'board'}
-        <IconButton kind="primary" icon={Plus} label="New whiteboard" onclick={() => newBoard(q.notebook ?? '')} />
+        <IconButton kind="primary" icon={Plus} label={t('nav.new', { type: typeName('board') })} onclick={() => newBoard(q.notebook ?? '')} />
       {:else if type}
-        <IconButton kind="primary" icon={Plus} label="New {type}" onclick={() => openDraft(ItemService.New(type, q.notebook ?? ''))} />
+        <IconButton kind="primary" icon={Plus} label={t('nav.new', { type: typeName(type) })} onclick={() => openDraft(ItemService.New(type, q.notebook ?? ''))} />
       {/if}
     </div>
     <div class="row filters" class:grid={(categorized(type) && !treeView) || !!statusChoices}>
-      <select value={q.notebook ?? ''} onchange={(e) => go(withQuery('notebook', e.currentTarget.value))} aria-label="Notebook">
-        <option value="">All notebooks</option>
+      <select value={q.notebook ?? ''} onchange={(e) => go(withQuery('notebook', e.currentTarget.value))} aria-label={t('items.notebook')}>
+        <option value="">{t('items.all_notebooks')}</option>
         {#each notebooks as n (n.slug)}<option value={n.slug}>{n.name || n.slug}</option>{/each}
       </select>
-      <select value={q.tag ?? ''} onchange={(e) => go(withQuery('tag', e.currentTarget.value))} aria-label="Tag">
-        <option value="">All tags</option>
+      <select value={q.tag ?? ''} onchange={(e) => go(withQuery('tag', e.currentTarget.value))} aria-label={t('items.tag')}>
+        <option value="">{t('items.all_tags')}</option>
         {#each tags as t (t.name)}<option value={t.name}>#{t.name} ({t.count})</option>{/each}
         {#if q.tag && !tags.some((t) => t.name === q.tag)}<option value={q.tag}>#{q.tag}</option>{/if}
       </select>
       {#if categorized(type) && !treeView}
-        <select value={category} onchange={(e) => go(withQuery('category', e.currentTarget.value))} aria-label="Category">
-          <option value="">All categories</option>
+        <select value={category} onchange={(e) => go(withQuery('category', e.currentTarget.value))} aria-label={t('items.category')}>
+          <option value="">{t('items.all_categories')}</option>
           {#each categoryOptions(categories) as c (c.name.toLowerCase())}
             <option value={c.name}>{'\u2003'.repeat(c.depth)}{c.label} ({c.count})</option>
           {/each}
@@ -422,15 +435,15 @@
         </select>
       {/if}
       {#if statusChoices}
-        <select value={status} onchange={(e) => go(withQuery('status', e.currentTarget.value))} aria-label={type === 'article' ? 'Read status' : 'Status'}>
-          <option value="">{type === 'article' ? 'Any read status' : 'Any status'}</option>
-          {#each statusChoices as s (s)}<option value={s}>{s}</option>{/each}
+        <select value={status} onchange={(e) => go(withQuery('status', e.currentTarget.value))} aria-label={type === 'article' ? t('items.read_status') : t('items.status')}>
+          <option value="">{type === 'article' ? t('items.any_read_status') : t('items.any_status')}</option>
+          {#each statusChoices as s (s)}<option value={s}>{statusName(s)}</option>{/each}
         </select>
       {/if}
-      <select value={q.archived ?? ''} onchange={(e) => go(withQuery('archived', e.currentTarget.value))} aria-label="Archived">
-        <option value="">Not archived</option>
-        <option value="only">Archived</option>
-        <option value="include">Both</option>
+      <select value={q.archived ?? ''} onchange={(e) => go(withQuery('archived', e.currentTarget.value))} aria-label={t('items.archived_filter')}>
+        <option value="">{t('items.not_archived')}</option>
+        <option value="only">{t('items.archived_only')}</option>
+        <option value="include">{t('items.archived_both')}</option>
       </select>
     </div>
     <div class="row order">
@@ -443,12 +456,12 @@
         onclear={() => (sel = none)}
       />
       {:else}
-      <select value={sort} onchange={(e) => setOrder({ sort: e.currentTarget.value as Order['sort'], pinnedFirst })} aria-label="Sort">
-        {#each sorts as [v, label] (v)}<option value={v}>{label}</option>{/each}
+      <select value={sort} onchange={(e) => setOrder({ sort: e.currentTarget.value as Order['sort'], pinnedFirst })} aria-label={t('items.sort')}>
+        {#each sorts as [v, label] (v)}<option value={v}>{t(label)}</option>{/each}
       </select>
       <IconButton
         icon={pinnedFirst ? Pin : PinOff}
-        label={pinnedFirst ? 'Pinned items on top: click to sort them with the others' : 'Put pinned items on top'}
+        label={pinnedFirst ? t('items.pinned_top.on') : t('items.pinned_top.off')}
         pressed={pinnedFirst}
         onclick={() => setOrder({ sort, pinnedFirst: !pinnedFirst })}
       />
@@ -485,8 +498,8 @@
             }}
           >
             <div class="row">
-              {#if it.pinned}<span class="pin" title="Pinned" aria-label="Pinned"><Pin size={14} /></span>{/if}
-              {#if it.published}<span class="pin" title="Published on the website" aria-label="Published"><Globe size={14} /></span>{/if}
+              {#if it.pinned}<span class="pin" title={t('items.pin.label')} aria-label={t('items.pin.label')}><Pin size={14} /></span>{/if}
+              {#if it.published}<span class="pin" title={t('items.published')} aria-label={t('items.published.label')}><Globe size={14} /></span>{/if}
               <strong class="title">{it.title || '(untitled)'}</strong>
               <span class="spacer"></span>
               {#if !type}<span class="chip">{it.board ? 'whiteboard' : it.type}</span>{/if}
@@ -494,12 +507,12 @@
             </div>
             {#if it.excerpt}<div class="muted excerpt">{it.excerpt}</div>{/if}
             <div class="muted small">
-              {#if it.category}<span class="category">{it.category}</span>{' · '}{/if}{new Date(it.updated).toLocaleDateString()} · {it.notebook}{#each it.tags as t (t)}&nbsp;#{t}{/each}
+              {#if it.category}<span class="category">{it.category}</span>{' · '}{/if}{new Date(it.updated).toLocaleDateString(locale())} · {it.notebook}{#each it.tags as tag (tag)}&nbsp;#{tag}{/each}
             </div>
           </a>
         </li>
       {:else}
-        <li class="empty">Nothing here yet.</li>
+        <li class="empty">{t('items.empty')}</li>
       {/each}
     </ul>
     {/if}
@@ -508,7 +521,7 @@
   <section class="detail">
     {#if selected || editing}
       {#if app.mobile}
-        <a class="back" href={withQuery('id', '')}><ChevronLeft size={20} />{titles[type] ?? 'Items'}</a>
+        <a class="back" href={withQuery('id', '')}><ChevronLeft size={20} />{type ? typesName(type) : t('nav.items')}</a>
       {/if}
       {#if selected}
         {#key selected}<ItemView id={selected} edit={editing} />{/key}
@@ -517,7 +530,7 @@
         {#key editing}<Edit id={editing} embedded panels={['list']} />{/key}
       {/if}
     {:else}
-      <p class="empty">Select an item.</p>
+      <p class="empty">{t('items.select')}</p>
     {/if}
   </section>
 </div>
@@ -531,7 +544,7 @@
     value={p.value}
     action={p.action}
     options={p.options}
-    check={p.category ? categoryProblem : (s) => (s.includes(',') ? 'One tag, without a comma.' : '')}
+    check={p.category ? categoryProblem : (s) => (s.includes(',') ? t('items.tag.one') : '')}
     normalize={p.category ? normalizeCategory : (s) => s.trim()}
     onanswer={(v) => {
       const answer = p.answer // p follows prompt: read it before closing
@@ -545,7 +558,7 @@
   <RemoveCategoryDialog
     path={r.path}
     count={r.count}
-    {noun}
+    {kind}
     onanswer={(to) => {
       const path = r.path // r follows removing: read it before closing
       removing = null

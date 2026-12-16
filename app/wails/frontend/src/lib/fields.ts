@@ -1,10 +1,15 @@
 // Choices the properties panel offers (core/model; the service validates).
+import { t, tx } from './i18n.svelte'
 
 const status: Record<string, string[]> = {
   project: ['planned', 'active', 'paused', 'done', 'cancelled'],
   idea: ['seed', 'growing', 'ready', 'done', 'dropped'],
   article: ['unread', 'reading', 'read'],
 }
+
+// i18n: status.*
+/** statusName is a status value as the lists and the properties panel show it. */
+export const statusName = (v: string) => tx(`status.${v}`, undefined, v)
 
 /** choices lists the values of a field of an item type, or null for free text. */
 export function choices(type: string, field: string): string[] | null {
@@ -52,7 +57,11 @@ export function shortURL(u: string): string {
 }
 
 /** Labels of the list fields, which the properties column edits one URL at a time. */
-export const listLabels: Record<string, { add: string; placeholder: string }> = {
-  sources: { add: 'Add a source code URL', placeholder: 'https://git.example.org/me/project' },
-  websites: { add: 'Add a website', placeholder: 'https://example.org' },
+export const listLabels: Record<string, { add: () => string; placeholder: string }> = {
+  sources: { add: () => t('props.sources.add'), placeholder: 'https://git.example.org/me/project' },
+  websites: { add: () => t('props.websites.add'), placeholder: 'https://example.org' },
 }
+
+// i18n: field.*
+/** fieldName is a field's name as the properties panel shows it. */
+export const fieldName = (name: string) => tx(`field.${name}`, undefined, name)

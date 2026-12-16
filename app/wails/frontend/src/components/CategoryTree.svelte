@@ -5,6 +5,7 @@
   // a right click opens a menu, and dragging moves: items onto a category
   // (or No category), a category onto another (or the empty space: the top
   // level). The phone gets the tree to browse, nothing else.
+  import { t } from '../lib/i18n.svelte'
   import ChevronRight from '@lucide/svelte/icons/chevron-right'
   import FolderClosed from '@lucide/svelte/icons/folder-closed'
   import FolderOpen from '@lucide/svelte/icons/folder-open'
@@ -137,9 +138,9 @@
           ondragstart={(e) => startItems(e, it.id)}
           oncontextmenu={(e) => context(e, r)}
         >
-          {#if it.pinned}<span class="pin" aria-label="Pinned"><Pin size={13} /></span>{/if}
-          <span class="name">{it.title || '(untitled)'}</span>
-          {#if it.archived}<span class="muted small">archived</span>{/if}
+          {#if it.pinned}<span class="pin" aria-label={t('items.pin.label')}><Pin size={13} /></span>{/if}
+          <span class="name">{it.title || t('common.untitled')}</span>
+          {#if it.archived}<span class="muted small">{t('props.archived')}</span>{/if}
         </a>
       </li>
     {:else}
@@ -157,12 +158,12 @@
           <span class="chevron" class:open={r.open} class:hidden={!r.parent}><ChevronRight size={14} /></span>
           {#if r.open}<FolderOpen size={15} />{:else}<FolderClosed size={15} />{/if}
           <span class="name" class:muted={r.kind === 'none' || r.empty}>{r.name}</span>
-          <span class="count muted">{r.empty ? 'empty' : r.count}</span>
+          <span class="count muted">{r.empty ? t('categories.empty') : r.count}</span>
         </button>
       </li>
     {/if}
   {:else}
-    <li class="empty">Nothing here yet.</li>
+    <li class="empty">{t('items.empty')}</li>
   {/each}
 </ul>
 

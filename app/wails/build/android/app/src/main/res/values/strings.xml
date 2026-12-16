@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Life</string>
+    <string name="reminders_channel">Reminders</string>
+    <string name="reminders_channel_description">Event alarms, tasks and memos due, sync problems</string>
 </resources>

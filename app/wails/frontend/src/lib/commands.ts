@@ -2,6 +2,7 @@
 // palette window can do besides search. Each runs through a Ctx, which
 // hides where the palette is: in the main window a route is a page here; in
 // the palette window it shows the main window there.
+import { t, typeName, typesName, type Key } from './i18n.svelte'
 import { ItemService, JournalService, SettingsService, SyncService, UI, type Settings } from './api'
 import { newBoard } from './boards'
 import { isoDate } from './dates'
@@ -24,16 +25,14 @@ export interface Ctx {
 export interface Command {
   id: string
   title: string
-  group: 'Go to' | 'New' | 'Sync' | 'Window' | 'View'
+  /** the group's name, translated: Go to, New, Sync, Window, View */
+  group: string
   /** other words it is found by */
   keywords?: string
   /** whether it is offered (default: always) */
   when?: (c: Ctx) => boolean
   run: (c: Ctx) => unknown
 }
-
-const plural: Record<string, string> = { memo: 'Memos', note: 'Notes', project: 'Projects', idea: 'Ideas', article: 'Articles' }
-const single = (t: string) => t[0].toUpperCase() + t.slice(1)
 
 const desktop = (c: Ctx) => c.desktop
 const mainWindow = (c: Ctx) => !c.quick
@@ -49,44 +48,51 @@ async function setTheme(c: Ctx, theme: string) {
 /** commands lists every command, in the order the palette shows them with no query. */
 export function commands(): Command[] {
   const today = () => isoDate(new Date())
+  const go = t('commands.group.go')
+  const nu = t('commands.group.new')
+  const sync = t('commands.group.sync')
+  const win = t('commands.group.window')
+  const view = t('commands.group.view')
   const settingsPages: [string, string, ((c: Ctx) => boolean)?][] = [
-    ['sync', 'Sync'],
-    ['appearance', 'Appearance'],
-    ['collections', 'Collections'],
-    ['tasks', 'Tasks'],
-    ['import', 'Import', (c) => !!c.settings?.platform?.import_folder],
-    ['website', 'Website', (c) => !!c.settings?.platform?.website],
-    ['config', 'Configuration'],
-    ['logs', 'Logs'],
-    ['about', 'About'],
+    ['sync', t('settings.page.sync')],
+    ['appearance', t('settings.page.appearance')],
+    ['notifications', t('settings.page.notifications')],
+    ['editor', t('settings.page.editor'), (c) => !c.settings?.platform?.mobile],
+    ['collections', t('settings.page.collections')],
+    ['tasks', t('settings.page.tasks')],
+    ['import', t('settings.page.import'), (c) => !!c.settings?.platform?.import_folder],
+    ['website', t('settings.page.website'), (c) => !!c.settings?.platform?.website],
+    ['config', t('settings.page.config')],
+    ['logs', t('settings.page.logs')],
+    ['about', t('settings.page.about')],
   ]
   return [
-    { id: 'go.today', title: 'Today', group: 'Go to', keywords: 'home agenda', run: (c) => c.open(href('today')) },
+    { id: 'go.today', title: t('commands.today'), group: go, keywords: t('commands.today.keywords'), run: (c) => c.open(href('today')) },
     // In the palette window a type's list is the quick list (decision 0047).
     ...itemTypes.map(
-      (t): Command => ({
-        id: `go.${t}`,
-        title: plural[t],
-        group: 'Go to',
-        keywords: 'list',
-        run: (c) => (c.quick ? UI.Quick('list', t) : c.open(href('items', t))),
+      (ty): Command => ({
+        id: `go.${ty}`,
+        title: typesName(ty),
+        group: go,
+        keywords: t('commands.list.keywords'),
+        run: (c) => (c.quick ? UI.Quick('list', ty) : c.open(href('items', ty))),
       }),
     ),
-    { id: 'go.boards', title: 'Whiteboards', group: 'Go to', keywords: 'list board drawing', run: (c) => c.open(href('items', 'board')) },
-    { id: 'go.items', title: 'All items', group: 'Go to', run: (c) => c.open(href('items')) },
-    { id: 'go.tasks', title: 'Tasks', group: 'Go to', keywords: 'todo', run: (c) => c.open(href('tasks')) },
-    { id: 'go.calendar.day', title: 'Calendar: day', group: 'Go to', keywords: 'agenda events', run: (c) => c.open(href('calendar', 'day')) },
-    { id: 'go.calendar.week', title: 'Calendar: week', group: 'Go to', keywords: 'agenda events', run: (c) => c.open(href('calendar', 'week')) },
-    { id: 'go.calendar.month', title: 'Calendar: month', group: 'Go to', keywords: 'agenda events', run: (c) => c.open(href('calendar', 'month')) },
-    { id: 'go.journal', title: 'Journal', group: 'Go to', keywords: 'diary', run: (c) => c.open(href('journal')) },
-    { id: 'go.contacts', title: 'Contacts', group: 'Go to', keywords: 'people address', run: (c) => c.open(href('contacts')) },
-    { id: 'go.conflicts', title: 'Conflicts', group: 'Go to', keywords: 'sync merge', run: (c) => c.open(href('conflicts')) },
+    { id: 'go.boards', title: typesName('board'), group: go, keywords: t('commands.boards.keywords'), run: (c) => c.open(href('items', 'board')) },
+    { id: 'go.items', title: t('commands.all_items'), group: go, run: (c) => c.open(href('items')) },
+    { id: 'go.tasks', title: typesName('task'), group: go, keywords: t('commands.tasks.keywords'), run: (c) => c.open(href('tasks')) },
+    { id: 'go.calendar.day', title: t('commands.calendar.day'), group: go, keywords: t('commands.calendar.keywords'), run: (c) => c.open(href('calendar', 'day')) },
+    { id: 'go.calendar.week', title: t('commands.calendar.week'), group: go, keywords: t('commands.calendar.keywords'), run: (c) => c.open(href('calendar', 'week')) },
+    { id: 'go.calendar.month', title: t('commands.calendar.month'), group: go, keywords: t('commands.calendar.keywords'), run: (c) => c.open(href('calendar', 'month')) },
+    { id: 'go.journal', title: t('commands.journal'), group: go, keywords: t('commands.journal.keywords'), run: (c) => c.open(href('journal')) },
+    { id: 'go.contacts', title: typesName('contact'), group: go, keywords: t('commands.contacts.keywords'), run: (c) => c.open(href('contacts')) },
+    { id: 'go.conflicts', title: t('commands.conflicts'), group: go, keywords: t('commands.conflicts.keywords'), run: (c) => c.open(href('conflicts')) },
     ...settingsPages.map(
       ([id, label, when]): Command => ({
         id: `go.settings.${id}`,
-        title: `Settings: ${label}`,
-        group: 'Go to',
-        keywords: 'preferences options',
+        title: t('commands.settings', { page: label }),
+        group: go,
+        keywords: t('commands.settings.keywords'),
         when,
         run: (c) => c.open(href('settings', id)),
       }),
@@ -95,97 +101,104 @@ export function commands(): Command[] {
     // A memo and a task are quick to write: quick capture on the desktop.
     {
       id: 'new.memo',
-      title: 'Memo',
-      group: 'New',
-      keywords: 'create capture jot item',
+      title: typeName('memo'),
+      group: nu,
+      keywords: t('commands.new.memo.keywords'),
       run: (c) => (c.desktop ? UI.Quick('capture', 'memo') : c.draft(ItemService.New('memo', ''))),
     },
     {
       id: 'new.task',
-      title: 'Task',
-      group: 'New',
-      keywords: 'create todo add',
+      title: typeName('task'),
+      group: nu,
+      keywords: t('commands.new.task.keywords'),
       run: (c) => (c.desktop ? UI.Quick('capture', 'task') : c.open(href('tasks'))),
     },
     // While an item is edited in this window: a drawing at the cursor (decision 0059).
     {
       id: 'new.sketch',
-      title: 'Sketch',
-      group: 'New',
-      keywords: 'draw drawing pen paint',
+      title: t('commands.sketch'),
+      group: nu,
+      keywords: t('commands.sketch.keywords'),
       when: (c) => !c.quick && !!app.editor,
       run: () => app.editor?.sketch(),
     },
     ...itemTypes
-      .filter((t) => t !== 'memo')
-      .map((t): Command => ({ id: `new.${t}`, title: single(t), group: 'New', keywords: 'create write item', run: (c) => c.draft(ItemService.New(t, '')) })),
+      .filter((ty) => ty !== 'memo')
+      .map((ty): Command => ({
+        id: `new.${ty}`,
+        title: typeName(ty),
+        group: nu,
+        keywords: t('commands.new.keywords'),
+        run: (c) => c.draft(ItemService.New(ty, '')),
+      })),
     // A whiteboard opens in this window's drawing pad (decision 0089).
-    { id: 'new.board', title: 'Whiteboard', group: 'New', keywords: 'create board draw', when: mainWindow, run: () => newBoard() },
+    { id: 'new.board', title: typeName('board'), group: nu, keywords: t('commands.new.board.keywords'), when: mainWindow, run: () => newBoard() },
     {
       id: 'new.event',
-      title: 'Event',
-      group: 'New',
-      keywords: 'create appointment meeting calendar',
+      title: typeName('event'),
+      group: nu,
+      keywords: t('commands.new.event.keywords'),
       run: (c) => c.open(href('event', 'new') + `?date=${today()}`),
     },
     {
       id: 'new.journal',
-      title: 'Journal entry for today',
-      group: 'New',
-      keywords: 'create diary write',
+      title: t('commands.new.journal'),
+      group: nu,
+      keywords: t('commands.new.journal.keywords'),
       run: (c) => c.draft(withCollection((j) => JournalService.New(today(), j))),
     },
-    { id: 'new.contact', title: 'Contact', group: 'New', keywords: 'create person', run: (c) => c.open(href('contacts', 'new')) },
+    { id: 'new.contact', title: typeName('contact'), group: nu, keywords: t('commands.new.contact.keywords'), run: (c) => c.open(href('contacts', 'new')) },
 
-    { id: 'sync.now', title: 'Sync now', group: 'Sync', run: () => void SyncService.SyncNow(false) },
-    { id: 'sync.full', title: 'Full sync', group: 'Sync', keywords: 'snapshot resync', run: () => void SyncService.SyncNow(true) },
+    { id: 'sync.now', title: t('commands.sync.now'), group: sync, run: () => void SyncService.SyncNow(false) },
+    { id: 'sync.full', title: t('commands.sync.full'), group: sync, keywords: t('commands.sync.full.keywords'), run: () => void SyncService.SyncNow(true) },
 
-    { id: 'win.capture', title: 'Quick capture', group: 'Window', keywords: 'memo jot', when: desktop, run: () => UI.Quick('capture', '') },
+    { id: 'win.capture', title: t('commands.capture'), group: win, keywords: t('commands.capture.keywords'), when: desktop, run: () => UI.Quick('capture', '') },
     // Go to → Memos… is the quick list already in the palette window.
     ...itemTypes.map(
-      (t): Command => ({
-        id: `win.list.${t}`,
-        title: `Quick list: ${plural[t]}`,
-        group: 'Window',
+      (ty): Command => ({
+        id: `win.list.${ty}`,
+        title: t('commands.quick_list', { type: typesName(ty) }),
+        group: win,
         when: (c) => c.desktop && mainWindow(c),
-        run: () => UI.Quick('list', t),
+        run: () => UI.Quick('list', ty),
       }),
     ),
-    { id: 'win.main', title: 'Open Life', group: 'Window', keywords: 'main window show', when: (c) => c.quick, run: (c) => c.open('') },
+    { id: 'win.main', title: t('commands.open_life'), group: win, keywords: t('commands.open_life.keywords'), when: (c) => c.quick, run: (c) => c.open('') },
 
     ...['system', 'light', 'dark'].map(
       // The main window's only: it applies the theme to the window it runs in.
-      (t): Command => ({
-        id: `view.theme.${t}`,
-        title: `Theme: ${t}`,
-        group: 'View',
-        keywords: 'appearance colours dark mode',
+      // i18n: theme.*
+      (th): Command => ({
+        id: `view.theme.${th}`,
+        title: t('commands.theme', { theme: t(`theme.${th}` as Key) }),
+        group: view,
+        keywords: t('commands.theme.keywords'),
         when: mainWindow,
-        run: (c) => setTheme(c, t),
+        run: (c) => setTheme(c, th),
       }),
     ),
     {
       id: 'view.fold',
-      title: 'Fold or unfold the menu',
-      group: 'View',
-      keywords: 'sidebar collapse expand',
+      title: t('commands.fold'),
+      group: view,
+      keywords: t('commands.fold.keywords'),
       when: (c) => c.desktop && mainWindow(c),
       run: () => app.foldSidebar(!app.sidebarFolded),
     },
     // The side columns of the list screens (decision 0060).
     {
       id: 'view.panel.list',
-      title: 'Hide or show the list column',
-      group: 'View',
-      keywords: 'panel sidebar left collapse expand focus',
+      title: t('commands.panel.list'),
+      group: view,
+      keywords: t('commands.panel.list.keywords'),
       when: (c) => c.desktop && mainWindow(c),
       run: () => app.togglePanel('list'),
     },
     {
       id: 'view.panel.details',
-      title: 'Hide or show the details column',
-      group: 'View',
-      keywords: 'panel properties right collapse expand focus',
+      title: t('commands.panel.details'),
+      group: view,
+      keywords: t('commands.panel.details.keywords'),
       when: (c) => c.desktop && mainWindow(c),
       run: () => app.togglePanel('details'),
     },

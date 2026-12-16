@@ -3,6 +3,7 @@
   // whether it is an admin; an admin device also sees the server's devices
   // (revoke one, give or take the admin right) and pairs another device with
   // a QR code that the other device scans in Settings → Sync.
+  import { esc, locale, t } from '../lib/i18n.svelte'
   import QrCode from '@lucide/svelte/icons/qr-code'
   import RefreshCw from '@lucide/svelte/icons/refresh-cw'
   import Dialog from './Dialog.svelte'
@@ -62,50 +63,49 @@
 
   async function revoke(d: Device) {
     const ok = await confirmDialog({
-      title: `Revoke “${d.name}”?`,
-      message: 'Its token stops working at once. To use it again, pair it again.',
-      confirm: 'Revoke',
+      title: t('devices.revoke.title', { name: d.name }),
+      message: t('devices.revoke.message'),
+      confirm: t('devices.revoke'),
       danger: true,
     })
     if (!ok) return
-    if (await attempt(DeviceService.Revoke(d.id), `Revoked ${d.name}`)) await load()
+    if (await attempt(DeviceService.Revoke(d.id), t('devices.revoked_name', { name: d.name }))) await load()
   }
 
   async function setAdmin(d: Device, on: boolean) {
-    if (await attempt(DeviceService.SetAdmin(d.id, on), on ? `${d.name} is an admin` : `${d.name} is no longer an admin`)) await load()
+    if (await attempt(DeviceService.SetAdmin(d.id, on), on ? t('devices.is_admin', { name: d.name }) : t('devices.not_admin_now', { name: d.name }))) await load()
   }
 
-  const until = (ts: string) => new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-  const seen = (d: Device) => (d.last_seen ? new Date(d.last_seen).toLocaleString() : 'never')
+  const until = (ts: string) => new Date(ts).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })
+  const seen = (d: Device) => (d.last_seen ? new Date(d.last_seen).toLocaleString(locale()) : t('devices.never'))
 </script>
 
 <section>
   <div class="head">
-    <h2>Devices</h2>
-    <IconButton icon={RefreshCw} size={16} label="Reload" onclick={load} disabled={loading} busy={loading} />
+    <h2>{t('devices.title')}</h2>
+    <IconButton icon={RefreshCw} size={16} label={t('devices.reload')} onclick={load} disabled={loading} busy={loading} />
   </div>
   {#if error}
     <p class="error">{error}</p>
   {:else if !self}
-    <p class="muted">{loading ? 'Loading…' : 'This device is not paired with a server: pair it in Sync.'}</p>
+    <p class="muted">{loading ? t('common.loading') : t('devices.not_paired')}</p>
   {:else if !self.admin}
     <p>
-      <b>{self.name}</b> is not an admin of the server, so it cannot pair other devices or manage them. Make it one on
-      the server with <code>lifed devices admin {self.id}</code>, or from an admin device.
+      {@html t('devices.not_admin', { name: `<b>${esc(self.name)}</b>`, cmd: `<code>lifed devices admin ${esc(self.id)}</code>` })}
     </p>
   {:else}
-    <p class="muted">This device is an admin: it pairs other devices and manages them.</p>
-    <div><button class="primary" onclick={openPairing}><QrCode size={16} /> Pair a device</button></div>
+    <p class="muted">{t('devices.admin_here')}</p>
+    <div><button class="primary" onclick={openPairing}><QrCode size={16} /> {t('devices.pair')}</button></div>
     <table>
-      <thead><tr><th>Name</th><th>Kind</th><th>Last seen</th><th>Admin</th><th></th></tr></thead>
+      <thead><tr><th>{t('devices.col.name')}</th><th>{t('devices.col.kind')}</th><th>{t('devices.col.seen')}</th><th>{t('devices.col.admin')}</th><th></th></tr></thead>
       <tbody>
         {#each devices as d (d.id)}
           <tr class:revoked={d.revoked}>
             <td>
-              {d.name}{#if d.self}<span class="muted">{' (this device)'}</span>{/if}
+              {d.name}{#if d.self}<span class="muted">{t('devices.this')}</span>{/if}
               <div class="muted id">{d.id}</div>
             </td>
-            <td>{d.scope === 'dav' ? 'DAV password' : 'app'}{#if d.revoked}<span class="muted"> · revoked</span>{/if}</td>
+            <td>{d.scope === 'dav' ? t('devices.dav') : t('devices.app')}{#if d.revoked}<span class="muted">{t('devices.revoked')}</span>{/if}</td>
             <td>{seen(d)}</td>
             <td>
               {#if d.scope === 'app' && !d.revoked}
@@ -113,13 +113,13 @@
                   type="checkbox"
                   checked={d.admin}
                   disabled={d.self}
-                  title={d.self ? 'Change it from another admin device or with lifed devices' : 'Admin: may pair and manage devices'}
+                  title={d.self ? t('devices.admin.self') : t('devices.admin.title')}
                   onchange={(e) => setAdmin(d, e.currentTarget.checked)}
                 />
               {/if}
             </td>
             <td>
-              {#if !d.self && !d.revoked}<button class="danger" onclick={() => revoke(d)}>Revoke</button>{/if}
+              {#if !d.self && !d.revoked}<button class="danger" onclick={() => revoke(d)}>{t('devices.revoke')}</button>{/if}
             </td>
           </tr>
         {/each}
@@ -130,21 +130,21 @@
 
 {#if pairing}
   <Dialog labelledby="pair-title" onclose={closePairing}>
-    <h2 id="pair-title">Pair a device</h2>
-    <p class="muted">On the new device, open Settings → Sync → Scan the code. The code works once, for 10 minutes.</p>
+    <h2 id="pair-title">{t('devices.pair')}</h2>
+    <p class="muted">{t('devices.pair.help')}</p>
     <label class="check">
-      <input type="checkbox" bind:checked={asAdmin} onchange={newCode} /> The new device is an admin
+      <input type="checkbox" bind:checked={asAdmin} onchange={newCode} /> {t('devices.pair.admin')}
     </label>
     {#if codeError}
       <p class="error">{codeError}</p>
     {:else if code}
       <div class="qr">{@html code.svg}</div>
       <p class="code"><b>{code.code}</b> <span class="muted">until {until(code.expires)}</span></p>
-      <p class="muted link">Or on the device: <code>life login '{code.link}'</code></p>
+      <p class="muted link">{@html t('devices.pair.or', { cmd: `<code>life login '${esc(code.link)}'</code>` })}</p>
     {:else}
-      <p class="muted">Making a code…</p>
+      <p class="muted">{t('devices.pair.making')}</p>
     {/if}
-    <div class="row"><button onclick={closePairing}>Done</button></div>
+    <div class="row"><button onclick={closePairing}>{t('devices.done')}</button></div>
   </Dialog>
 {/if}
 

@@ -34,7 +34,17 @@ const titleLine = /^title:[ \t]*(.*?)[ \t]*$/m
 
 /** titleOf reads the frontmatter's top-level title ('' when absent or null). */
 export function titleOf(meta: string): string {
-  const m = titleLine.exec(meta)
+  return fieldOf(meta, 'title')
+}
+
+/** langOf reads the frontmatter's lang: the item's spelling language (decision 0094); '' when absent. */
+export function langOf(meta: string): string {
+  return fieldOf(meta, 'lang')
+}
+
+/** fieldOf reads a top-level scalar of the frontmatter ('' when absent or null); key is a plain name. */
+export function fieldOf(meta: string, key: string): string {
+  const m = (key === 'title' ? titleLine : new RegExp(`^${key}:[ \\t]*(.*?)[ \\t]*$`, 'm')).exec(meta)
   if (!m) return ''
   const v = m[1].replace(/\r$/, '')
   if (v.startsWith('"')) {

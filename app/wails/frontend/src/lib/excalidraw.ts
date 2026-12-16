@@ -2,6 +2,7 @@
 // mounted into an element of the Svelte pad. This module is imported only
 // when the pad opens, so Excalidraw and React (about 2 MB) load then.
 
+import { t } from './i18n.svelte'
 import { createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
@@ -49,7 +50,7 @@ type Element = { id: string; type: string; x: number; y: number; width: number; 
 /** previewData is a picture made smaller for the board, as a data URL. */
 async function previewData(f: BoardFile): Promise<{ url: string; mime: string; width: number; height: number }> {
   const res = await fetch(attachmentSrc(f.id))
-  if (!res.ok) throw new Error(`cannot read ${f.name}`)
+  if (!res.ok) throw new Error(t('err.read_name', { name: f.name }))
   const blob = await res.blob()
   const url = URL.createObjectURL(blob)
   try {
@@ -63,7 +64,7 @@ async function previewData(f: BoardFile): Promise<{ url: string; mime: string; w
     c.width = Math.max(1, Math.round(w * k))
     c.height = Math.max(1, Math.round(h * k))
     const ctx = c.getContext('2d')
-    if (!ctx) throw new Error('cannot draw the picture')
+    if (!ctx) throw new Error(t('err.draw_picture'))
     // PNG keeps transparency; a photo is smaller as JPEG.
     const mime = f.mime === 'image/jpeg' ? 'image/jpeg' : 'image/png'
     if (mime === 'image/jpeg') {

@@ -2,6 +2,7 @@
   // The actions on the items selected in a list (decision 0082): shown while
   // something is selected, compact so showing it moves nothing. Escape on
   // the list clears the selection.
+  import { t } from '../lib/i18n.svelte'
   import type { Collection } from '../lib/api'
 
   let {
@@ -31,27 +32,27 @@
 {#if count > 0}
   <div class="selection" role="status">
     <strong>{count} selected</strong>
-    <select onchange={pick} aria-label="Actions on the selection">
-      <option value="">Actions…</option>
+    <select onchange={pick} aria-label={t('selection.actions')}>
+      <option value="">{t('selection.actions.placeholder')}</option>
       {#if categorized}
-        <option value="category">Move to category…</option>
-        <option value="nocategory">Remove from its category</option>
+        <option value="category">{t('items.menu.move_category')}</option>
+        <option value="nocategory">{t('items.menu.remove_category')}</option>
       {/if}
       {#if notebooks.length > 1}
-        <optgroup label="Move to notebook">
+        <optgroup label={t('selection.move_to_notebook')}>
           {#each notebooks as n (n.slug)}<option value="notebook:{n.slug}">{n.name || n.slug}</option>{/each}
         </optgroup>
       {/if}
-      <option value="tag">Add a tag…</option>
-      <option value="untag">Remove a tag…</option>
-      <option value="pin">Pin</option>
-      <option value="unpin">Unpin</option>
-      <option value="archive">Archive</option>
-      <option value="unarchive">Unarchive</option>
-      <option value="delete">Delete…</option>
+      <option value="tag">{t('items.menu.add_tag')}</option>
+      <option value="untag">{t('items.menu.remove_tag')}</option>
+      <option value="pin">{t('items.menu.pin')}</option>
+      <option value="unpin">{t('items.menu.unpin')}</option>
+      <option value="archive">{t('items.menu.archive')}</option>
+      <option value="unarchive">{t('items.menu.unarchive')}</option>
+      <option value="delete">{t('items.menu.delete')}</option>
     </select>
     <span class="spacer"></span>
-    <button onclick={onclear} title="Clear the selection (Escape)">Clear</button>
+    <button onclick={onclear} title={t('selection.clear.title')}>{t('selection.clear')}</button>
   </div>
 {/if}
 

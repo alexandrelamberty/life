@@ -9,6 +9,7 @@
   // Moving inside a share (decision 0086): Move to… on a row or the file
   // picks a folder; on the desktop Ctrl/Shift+click selects rows, and rows
   // drag onto a folder of the list, the tree or the path above.
+  import { locale, t } from '../lib/i18n.svelte'
   import ChevronLeft from '@lucide/svelte/icons/chevron-left'
   import ChevronRight from '@lucide/svelte/icons/chevron-right'
   import Download from '@lucide/svelte/icons/download'
@@ -163,14 +164,14 @@
 
   async function save(e: FileEntry) {
     const ok = await act('save', () => UI.SaveShareFile(share, e.path))
-    if (ok) app.notify(`Saved ${e.name}`)
+    if (ok) app.notify(t('files.saved', { name: e.name }))
   }
 
   function newFolder() {
     naming = {
-      title: 'New folder',
+      title: t('files.new_folder'),
       value: '',
-      action: 'Make',
+      action: t('files.make'),
       done: async (name) => {
         if (await act('mkdir', () => FileService.Mkdir(share, path, name))) {
           await load()
@@ -182,9 +183,9 @@
 
   function rename(e: FileEntry) {
     naming = {
-      title: `Rename ${e.name}`,
+      title: t('files.rename', { name: e.name }),
       value: e.name,
-      action: 'Rename',
+      action: t('common.rename'),
       done: async (name) => {
         const n = await act('rename', () => FileService.Rename(share, e.path, name))
         if (!n) return
@@ -196,15 +197,14 @@
   }
 
   async function remove(e: FileEntry) {
-    const what = e.dir ? `the folder ${e.name} and all it holds` : e.name
     const ok = await confirmDialog({
-      title: `Delete ${e.name}?`,
-      message: `This deletes ${what} on ${share} for good: a network share has no bin.`,
-      confirm: 'Delete',
+      title: t('files.delete.title', { name: e.name }),
+      message: t(e.dir ? 'files.delete.folder' : 'files.delete.file', { name: e.name, share }),
+      confirm: t('common.delete'),
       danger: true,
     })
     if (!ok) return
-    if ((await act('delete', () => FileService.Remove(share, e.path), `Deleted ${e.name}`)) === undefined) return
+    if ((await act('delete', () => FileService.Remove(share, e.path), t('files.deleted', { name: e.name }))) === undefined) return
     await load()
     if (e.dir) tree?.reload(share, path)
     if (file === e.name) go(filesHref(share, path))
@@ -217,17 +217,17 @@
     const a = await act('attach', () => FileService.AttachTo(item.ref, share, e.path))
     if (!a) return
     app.changed()
-    app.notify(`Attached ${e.name} to ${item.title || 'the item'}`)
+    app.notify(t('files.attached', { name: e.name, item: item.title || t('files.the_item') }))
   }
 
   function uploaded(list: (FileEntry | null)[]) {
     const n = list.filter(Boolean).length
-    if (n) app.notify(n === 1 ? `Uploaded ${list.find(Boolean)!.name}` : `Uploaded ${n} files`)
+    if (n) app.notify(n === 1 ? t('files.uploaded_one', { name: list.find(Boolean)!.name }) : t('files.uploaded', { n }))
   }
 
   async function upload() {
     if (!desktop) return picker?.click()
-    const paths = await act('choose', () => UI.ChooseFiles(`Upload to ${joinPath(share, path)}`))
+    const paths = await act('choose', () => UI.ChooseFiles(t('files.upload_to', { where: joinPath(share, path) })))
     if (paths?.length) await uploadPaths(paths)
   }
 
@@ -333,7 +333,7 @@
   function when(s: string): string {
     if (!s) return ''
     const d = new Date(s)
-    return d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) + ' ' + d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+    return d.toLocaleDateString(locale(), { year: 'numeric', month: 'short', day: 'numeric' }) + ' ' + d.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })
   }
 </script>
 
@@ -349,30 +349,30 @@
 >
   {#if withTree && shareList}
     <aside class="tree-col">
-      <Splitter column="files.tree" label="Resize the folders" />
+      <Splitter column="files.tree" label={t('files.resize_folders')} />
       <FileTree bind:this={tree} shares={shareList} {share} {path} {dragging} ondropto={(dir) => dragging && move(dragging, dir)} />
     </aside>
   {/if}
   {#if listShown}
     <nav data-file-drop-target={desktop && share ? 'files' : undefined}>
-      {#if desktop}<Splitter column="files.list" label="Resize the list" />{/if}
+      {#if desktop}<Splitter column="files.list" label={t('journal.resize')} />{/if}
       <div class="top">
         <div class="row heading">
-          <h1>Files</h1>
+          <h1>{t('files.title')}</h1>
           {#if !desktop && shareList && shareList.length > 1}
-            <select value={share} onchange={(e) => go(filesHref(e.currentTarget.value))} aria-label="Share">
+            <select value={share} onchange={(e) => go(filesHref(e.currentTarget.value))} aria-label={t('files.share')}>
               {#each shareList as s (s.name)}<option value={s.name}>{s.name} ({kindLabel(s.kind)})</option>{/each}
             </select>
           {/if}
           <span class="spacer"></span>
           {#if share}
-            <IconButton icon={Upload} label="Upload files" onclick={upload} busy={busy === 'upload' || busy === 'choose'} />
-            <IconButton icon={FolderPlus} label="New folder" onclick={newFolder} />
-            <IconButton icon={RefreshCw} label="Refresh" onclick={() => (load(), tree?.reload(share, path))} busy={loading} />
+            <IconButton icon={Upload} label={t('files.upload')} onclick={upload} busy={busy === 'upload' || busy === 'choose'} />
+            <IconButton icon={FolderPlus} label={t('files.new_folder')} onclick={newFolder} />
+            <IconButton icon={RefreshCw} label={t('files.refresh')} onclick={() => (load(), tree?.reload(share, path))} busy={loading} />
           {/if}
         </div>
         {#if share}
-          <div class="crumbs" aria-label="Folder">
+          <div class="crumbs" aria-label={t('files.folder')}>
             {#each crumbs(share, path) as c, i (c.path)}
               {#if i}<ChevronRight size={13} />{/if}
               <a
@@ -389,13 +389,13 @@
       </div>
       {#if shareList && !shareList.length}
         <div class="empty">
-          <p>No network shares on this device.</p>
-          <p><a href={href('settings', 'shares')}>Add one in Settings → Network shares</a>: an SMB, WebDAV or SFTP server, or a folder.</p>
+          <p>{t('files.no_shares')}</p>
+          <p>{@html t('files.add_share', { link: `<a href="${href('settings', 'shares')}">${t('files.add_share.link')}</a>` })}</p>
         </div>
       {:else if error}
         <div class="empty">
           <p class="error">{error}</p>
-          {#if current}<p><a href={href('settings', 'shares')}>Check the share in Settings → Network shares</a></p>{/if}
+          {#if current}<p><a href={href('settings', 'shares')}>{t('files.check_share')}</a></p>{/if}
         </div>
       {:else if listing}
         <ul class="list files">
@@ -422,13 +422,13 @@
                 <span class="facts muted when">{when(e.modified)}</span>
               </button>
               <span class="row-tools">
-                <IconButton icon={FolderInput} label="Move {e.name} to…" onclick={() => (moving = [e.path])} size={14} flat />
-                <IconButton icon={Pencil} label="Rename {e.name}" onclick={() => rename(e)} size={14} flat />
-                <IconButton icon={Trash2} label="Delete {e.name}" onclick={() => remove(e)} size={14} flat />
+                <IconButton icon={FolderInput} label={t('files.move_name', { name: e.name })} onclick={() => (moving = [e.path])} size={14} flat />
+                <IconButton icon={Pencil} label={t('files.rename_name', { name: e.name })} onclick={() => rename(e)} size={14} flat />
+                <IconButton icon={Trash2} label={t('files.delete_name', { name: e.name })} onclick={() => remove(e)} size={14} flat />
               </span>
             </li>
           {:else}
-            <li class="empty">This folder is empty.{desktop ? ' Drop files here to upload them.' : ''}</li>
+            <li class="empty">{t('files.folder_empty')}{desktop ? t('files.drop_upload') : ''}</li>
           {/each}
         </ul>
         {#if sel.ids.length}
@@ -440,7 +440,7 @@
           <p class="muted count">{countText(entries)}</p>
         {/if}
       {:else if loading}
-        <p class="muted pad">Connecting to {share}…</p>
+        <p class="muted pad">{t('files.connecting', { share })}</p>
       {/if}
       {#if !desktop}<input bind:this={picker} type="file" multiple hidden onchange={(e) => picked(e.currentTarget.files)} />{/if}
     </nav>
@@ -452,25 +452,25 @@
         <FileIcon mime={selected.mime} name={selected.name} size={20} />
         <h1 title={selected.name}>{selected.name}</h1>
         <span class="spacer"></span>
-        {#if canOpen}<IconButton icon={ExternalLink} label="Open in its default program" onclick={() => openFile(selected!)} busy={busy === 'open'} />{/if}
-        {#if desktop && selected.viewer !== 'file'}<IconButton icon={PictureInPicture2} label="Pop out into a window of its own" onclick={() => popOut(selected!)} />{/if}
-        {#if desktop}<IconButton icon={Download} label="Save a copy on this device" onclick={() => save(selected!)} busy={busy === 'save'} />{/if}
-        <IconButton icon={Paperclip} label="Attach to an item" onclick={() => (attaching = selected)} busy={busy === 'attach'} />
-        <IconButton icon={FolderInput} label="Move to…" onclick={() => (moving = [selected!.path])} busy={busy === 'move'} />
-        <IconButton icon={Pencil} label="Rename" onclick={() => rename(selected!)} />
-        <IconButton icon={Trash2} label="Delete" kind="danger" onclick={() => remove(selected!)} />
+        {#if canOpen}<IconButton icon={ExternalLink} label={t('embed.open.title')} onclick={() => openFile(selected!)} busy={busy === 'open'} />{/if}
+        {#if desktop && selected.viewer !== 'file'}<IconButton icon={PictureInPicture2} label={t('embed.pop_out')} onclick={() => popOut(selected!)} />{/if}
+        {#if desktop}<IconButton icon={Download} label={t('files.save_copy')} onclick={() => save(selected!)} busy={busy === 'save'} />{/if}
+        <IconButton icon={Paperclip} label={t('files.attach')} onclick={() => (attaching = selected)} busy={busy === 'attach'} />
+        <IconButton icon={FolderInput} label={t('common.move_to')} onclick={() => (moving = [selected!.path])} busy={busy === 'move'} />
+        <IconButton icon={Pencil} label={t('common.rename')} onclick={() => rename(selected!)} />
+        <IconButton icon={Trash2} label={t('common.delete')} kind="danger" onclick={() => remove(selected!)} />
         {#if desktop}<PanelToggles panels={['list']} />{/if}
       </div>
       <p class="muted facts-line">{humanSize(selected.size)}{selected.modified ? ' · ' + when(selected.modified) : ''} · {joinPath(share, selected.path)}</p>
       {#if selected.viewer === 'file'}
-        <p class="muted">Life cannot show this kind of file{canOpen ? ': open it in its default program, or save a copy.' : '. Attach it to an item to have it on every device.'}</p>
+        <p class="muted">{canOpen ? t('files.cannot_show.open') : t('files.cannot_show.attach')}</p>
       {:else if Viewer}
         {#key selected.url}
           <div class="body"><Viewer {embed} /></div>
         {/key}
       {/if}
     {:else if share && listing}
-      <p class="empty">Select a file to see it.</p>
+      <p class="empty">{t('files.select')}</p>
     {/if}
   </section>
 </div>
@@ -500,7 +500,7 @@
   />
 {/if}
 {#if attaching}
-  <ChooseItem title="Attach {attaching.name} to…" onanswer={attachTo} />
+  <ChooseItem title={t('files.attach_to', { name: attaching.name })} onanswer={attachTo} />
 {/if}
 
 <style>

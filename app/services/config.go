@@ -33,10 +33,13 @@ type ConfigView struct {
 	SyncAttachments string `json:"sync_attachments"`
 	// Defaults are the [defaults] keys the file sets (notebook, calendar,
 	// task_list, journal, addressbook); they win over the Collections page.
-	Defaults   map[string]string `json:"defaults"`
-	AppEditor  string            `json:"app_editor"`
-	RunEnabled bool              `json:"run_enabled"`
-	RunTimeout string            `json:"run_timeout"` // "" = the default
+	Defaults  map[string]string `json:"defaults"`
+	AppEditor string            `json:"app_editor"`
+	Vim       bool              `json:"vim"` // app.vim: Vim keys in the editor (decision 0095)
+	// PaletteApps: app.palette_apps, applications in the palette (decision 0096).
+	PaletteApps bool   `json:"palette_apps"`
+	RunEnabled  bool   `json:"run_enabled"`
+	RunTimeout  string `json:"run_timeout"` // "" = the default
 	// CalendarHours is app.calendar.hours as written ("" = the whole day).
 	CalendarHours string `json:"calendar_hours"`
 	// Languages are the [app.run.languages] the file sets; an empty list
@@ -45,11 +48,24 @@ type ConfigView struct {
 	DefaultLanguages map[string][]string `json:"default_languages"`
 	DefaultTimeout   string              `json:"default_timeout"`
 	EnvEditor        string              `json:"env_editor"` // the editor when editor is empty
+	// Notify is [notify]: the reminders of this device (decision 0091).
+	Notify NotifyConfig `json:"notify"`
 	// Set lists the dotted keys the file sets.
 	Set []string `json:"set"`
 	// Error: the file has an error since it was last read; the values are
 	// those of before. Saving from the form is refused until it is fixed.
 	Error string `json:"error,omitempty"`
+}
+
+// NotifyConfig is config.toml's [notify] for the form.
+type NotifyConfig struct {
+	Events      bool   `json:"events"`
+	Tasks       bool   `json:"tasks"`
+	Memos       bool   `json:"memos"`
+	Overdue     bool   `json:"overdue"`
+	Sync        bool   `json:"sync"`
+	EventBefore string `json:"event_before"` // "" = none
+	DayTime     string `json:"day_time"`     // "" = 09:00
 }
 
 // ConfigChange sets Key to Value: a string, a boolean, a list of strings
@@ -66,7 +82,9 @@ var configKeys = map[string]string{
 	"defaults.notebook": "string", "defaults.calendar": "string", "defaults.task_list": "string",
 	"defaults.journal": "string", "defaults.addressbook": "string",
 	"app.editor": "string", "app.run.enabled": "bool", "app.run.timeout": "string",
-	"app.calendar.hours": "string",
+	"app.calendar.hours": "string", "app.spell.enabled": "bool", "app.vim": "bool", "app.palette_apps": "bool", "app.spell.language": "string",
+	"notify.events": "bool", "notify.tasks": "bool", "notify.memos": "bool", "notify.overdue": "bool",
+	"notify.sync": "bool", "notify.event_before": "string", "notify.day_time": "string",
 }
 
 const languagePrefix = "app.run.languages."
@@ -76,7 +94,7 @@ const languagePrefix = "app.run.languages."
 // error names the key.
 func (s *SettingsService) SetConfig(changes []ConfigChange) (*Settings, error) {
 	if err := s.a.reloadConfig(false); err != nil {
-		return nil, fmt.Errorf("config.toml has an error; fix it first: %w", err)
+		return nil, s.a.fail(err, "config.err.broken", "error", err)
 	}
 	cs := make([]config.Change, 0, len(changes))
 	for _, ch := range changes {
@@ -202,9 +220,11 @@ func configView(cfg *config.Loaded, getenv func(string) string) ConfigView {
 	c := cfg.Config
 	v := ConfigView{ServerURL: c.ServerURL, Editor: c.Editor, DateFormat: c.DateFormat, WeekStart: c.WeekStart,
 		Timezone: c.Timezone, SystemZone: dav.LocalZone(""), SyncAuto: c.Sync.Auto, SyncAttachments: c.Sync.Attachments,
-		Defaults: map[string]string{}, AppEditor: c.App.Editor, RunEnabled: c.App.Run.Enabled, RunTimeout: c.App.Run.Timeout, CalendarHours: c.App.Calendar.Hours,
+		Defaults: map[string]string{}, AppEditor: c.App.Editor, Vim: c.App.Vim, PaletteApps: c.App.PaletteApps, RunEnabled: c.App.Run.Enabled, RunTimeout: c.App.Run.Timeout, CalendarHours: c.App.Calendar.Hours,
 		Languages: map[string][]string{}, DefaultLanguages: maps.Clone(config.DefaultRunLanguages),
-		DefaultTimeout: fmt.Sprintf("%gs", config.DefaultRunTimeout.Seconds()), EnvEditor: firstSet(getenv("VISUAL"), getenv("EDITOR"))}
+		DefaultTimeout: fmt.Sprintf("%gs", config.DefaultRunTimeout.Seconds()), EnvEditor: firstSet(getenv("VISUAL"), getenv("EDITOR")),
+		Notify: NotifyConfig{Events: c.Notify.Events, Tasks: c.Notify.Tasks, Memos: c.Notify.Memos, Overdue: c.Notify.Overdue,
+			Sync: c.Notify.Sync, EventBefore: c.Notify.EventBefore, DayTime: c.Notify.DayTime}}
 	for k, x := range map[string]string{"notebook": cfg.FileDefaults.Notebook, "calendar": cfg.FileDefaults.Calendar,
 		"task_list": cfg.FileDefaults.TaskList, "journal": cfg.FileDefaults.Journal, "addressbook": cfg.FileDefaults.Addressbook} {
 		if x != "" {

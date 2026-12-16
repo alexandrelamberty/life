@@ -2,6 +2,7 @@
   // "Attach to which item?" (Files, decision 0076): search the items as the
   // search palette does, the most recent first; Enter or a double click
   // picks one.
+  import { t, typeName } from '../lib/i18n.svelte'
   import { onMount } from 'svelte'
   import Dialog from './Dialog.svelte'
   import { SearchService, type SearchResult } from '../lib/api'
@@ -39,22 +40,22 @@
 
 <Dialog labelledby="item-title" onclose={() => onanswer(null)} onkey={keys}>
   <h2 id="item-title">{title}</h2>
-  <input bind:this={input} bind:value={query} placeholder="Search memos, notes, projects, ideas, articles" aria-label="Search items" />
+  <input bind:this={input} bind:value={query} placeholder={t('choose_item.placeholder')} aria-label={t('choose_item.label')} />
   <ul>
     {#each results as r, i (r.ref)}
       <li>
         <button class="choice" class:selected={i === picked} onclick={() => (picked = i)} ondblclick={() => onanswer(r)}>
-          <span class="title">{r.title || 'Untitled'}</span>
-          <span class="muted">{r.kind}</span>
+          <span class="title">{r.title || t('common.untitled_plain')}</span>
+          <span class="muted">{typeName(r.kind)}</span>
         </button>
       </li>
     {:else}
-      <li class="muted none">{query ? 'No item found.' : 'No items.'}</li>
+      <li class="muted none">{query ? t('choose_item.none_found') : t('choose_item.none')}</li>
     {/each}
   </ul>
   <div class="row actions">
-    <button onclick={() => onanswer(null)}>Cancel</button>
-    <button class="primary" disabled={!results[picked]} onclick={() => onanswer(results[picked])}>Attach</button>
+    <button onclick={() => onanswer(null)}>{t('common.cancel')}</button>
+    <button class="primary" disabled={!results[picked]} onclick={() => onanswer(results[picked])}>{t('common.attach')}</button>
   </div>
 </Dialog>
 
