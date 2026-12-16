@@ -1,5 +1,6 @@
 // Helpers of Settings → Website (decision 0042): the section editor's
 // checks, as site.toml's rules (core/site Config.Validate) say.
+import { t } from './i18n.svelte'
 import type { SiteSection } from './api'
 import { itemTypes } from './route'
 
@@ -48,17 +49,17 @@ export function sectionProblems(secs: SiteSection[], domains = false): string[] 
   const ports = new Map<number, string>()
   secs.forEach((s, i) => {
     const name = s.name.trim()
-    const label = name ? `“${name}”` : `Section ${i + 1}`
-    if (!sectionName.test(name)) out.push(`${label}: the path takes lower-case letters, digits, - and _`)
-    else if (seen.has(name)) out.push(`${label} is used twice`)
+    const label = name ? t('site.quoted', { name }) : t('site.section_n', { n: i + 1 })
+    if (!sectionName.test(name)) out.push(t('site.bad_path', { label }))
+    else if (seen.has(name)) out.push(t('site.twice', { label }))
     seen.add(name)
-    if (!isPage(s) && !s.types?.length && !s.notebooks?.length) out.push(`${label}: choose a type or a notebook`)
+    if (!isPage(s) && !s.types?.length && !s.notebooks?.length) out.push(t('site.choose_type', { label }))
     const port = s.port || 0
-    if (port < 0 || port > 65535 || !Number.isInteger(port)) out.push(`${label}: the port is a number from 1 to 65535`)
+    if (port < 0 || port > 65535 || !Number.isInteger(port)) out.push(t('site.bad_port', { label }))
     else if (domains) {
       const p = previewPort(secs, i)
       const other = ports.get(p)
-      if (other !== undefined) out.push(`${label}: port ${p} is “${other}”'s too`)
+      if (other !== undefined) out.push(t('site.port_taken', { label, port: String(p), other }))
       ports.set(p, name)
     }
   })

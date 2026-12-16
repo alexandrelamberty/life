@@ -36,7 +36,7 @@ it('sectionProblems follows site.toml rules', () => {
   // Ports matter with layout domains only.
   const clash = [sec('a', [], '', false, [], 'page', 1314), sec('b', [], '', false, [], 'page')]
   expect(sectionProblems(clash)).toEqual([])
-  expect(sectionProblems(clash, true)).toEqual(["“b”: port 1314 is “a”'s too"])
+  expect(sectionProblems(clash, true)).toEqual(['“b”: port 1314 is “a”’s too'])
   expect(previewPort(clash, 0)).toBe(1314)
   expect(previewPort(clash, 1)).toBe(1314)
 })
