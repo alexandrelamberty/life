@@ -140,7 +140,8 @@ app/wails/       Wails v3 program (own Go module), desktop and Android: main.go 
                  screens/ (one per page), components/ (editor, PlainEditor, Sheet,
                  TabBar, Markdown, Palette (commands and search, its commands in
                  lib/commands.ts), Dialog and ConfirmDialog…; embeds/: the
-                 shortcode viewers, three.js for 3D models),
+                 shortcode viewers, three.js for 3D models; ui/: the design
+                 components of decision 0098), app.css (the theme's variables),
                  lib/ (plain TypeScript with Vitest tests next to it; embeds/: the
                  viewer registry, decision 0037), bindings/ (generated)
 internal/buildinfo/  version string for both binaries
@@ -213,6 +214,15 @@ Parts planned for later milestones are listed in spec section 4.
   thresholds) goes in `src/lib/*.ts` with a test; components stay thin.
   Rendering Markdown is Go's job (`ItemService.Render` and `Preview`), never the
   frontend's.
+- Colours, sizes and radii come from the variables at the top of `src/app.css`
+  (decision 0098), which hold the light and the dark value: never write a colour
+  in a component. Collections and item types take theirs from `src/lib/colors.ts`
+  (`collectionColors` for a list of notebooks or calendars, `typeColor`).
+  Before writing a new chip, count, tab bar, segmented control, switch,
+  property list, titled section, popover, banner or empty state, use the one in
+  `src/components/ui/`. Dev builds (any `--mode` but `production`, so
+  `wails3 task dev` too) show them all at `#/ui` (`--open ui`), in both
+  themes; production builds leave that page out.
 - Ask the user with `confirmDialog` (`src/lib/state.svelte.ts`), never
   `window.confirm`, `alert` or `prompt`: it shows `ConfirmDialog` in the app's
   theme. Pass `danger: true` and a verb ("Delete") for anything that loses

@@ -208,6 +208,10 @@
       <!-- redirected to settings/collections above -->
     {:else if r.name === 'settings'}
       <Settings section={r.params[0]} />
+    {:else if import.meta.env.MODE !== 'production' && r.name === 'ui'}
+      <!-- The components of decision 0098, in dev builds only (#/ui; MODE, as
+           vite build --mode development leaves DEV false). -->
+      {#await import('./screens/UiGallery.svelte') then m}<m.default />{/await}
     {:else}
       <div class="screen"><p class="error">{t('app.unknown_page', { name: r.name })}</p></div>
     {/if}

@@ -320,6 +320,7 @@
   "common.open": "Ouvrir",
   "common.remove": "Retirer",
   "common.remove_ellipsis": "Retirer…",
+  "common.remove_named": "Retirer {name}",
   "common.rename": "Renommer",
   "common.rename_ellipsis": "Renommer…",
   "common.save": "Enregistrer",
