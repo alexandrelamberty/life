@@ -99,6 +99,12 @@ public final class Reminders {
 
     /** Asks Go for a plan, posts what is due and replaces the alarms. Call on the plans' thread. */
     static void planNow(Context ctx) {
+        if (!allowed(ctx)) {
+            // A plan marks what it posts as sent: wait until the user
+            // allows notifications (MainActivity plans then).
+            Log.i(TAG, "notifications not allowed: no plan");
+            return;
+        }
         JSONObject plan;
         try {
             plan = new JSONObject(nativePlan(dir(ctx), HORIZON_MIN));
@@ -225,11 +231,17 @@ public final class Reminders {
         nm.createNotificationChannel(ch);
     }
 
+    /** Whether Android lets the app post notifications. */
+    static boolean allowed(Context ctx) {
+        return NotificationManagerCompat.from(ctx).areNotificationsEnabled()
+                && (Build.VERSION.SDK_INT < 33 || ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                        == PackageManager.PERMISSION_GRANTED);
+    }
+
     /** Posts a notification of the plan: {id, title, body, actions, route}. */
     static void post(Context ctx, JSONObject n) {
         if (n == null) return;
-        if (Build.VERSION.SDK_INT >= 33 && ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
-                != PackageManager.PERMISSION_GRANTED) {
+        if (!allowed(ctx)) {
             Log.w(TAG, "notifications not allowed: " + n.optString("id"));
             return;
         }

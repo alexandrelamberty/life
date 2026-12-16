@@ -61,8 +61,9 @@ string.
   buttons run on one Java thread, and plans and `ReminderShown` hold one
   Go lock. A reminder is never posted twice in one process.
 - **Permission.** Android 13 and later ask the user once, when the app
-  starts. When it is refused, nothing is posted, and the alarms still mark
-  reminders sent.
+  starts. No plan is made while notifications are not allowed, because a
+  plan marks what it posts as sent. Once they are allowed, the next plan
+  posts the reminders of the last 12 hours (decision 0091's catch-up).
 - **Channel.** Notifications use one channel, "Reminders", with high
   importance, so they show as heads-up notifications. Android's settings
   can change that. The status bar icon is a bell.

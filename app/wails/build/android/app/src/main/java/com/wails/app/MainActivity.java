@@ -392,6 +392,10 @@ public class MainActivity extends AppCompatActivity {
             }
             return;
         }
+        if (requestCode == NOTIFICATION_PERMISSION_REQUEST) {
+            Reminders.plan(this); // allowed: what is due now, and the alarms (decision 0093)
+            return;
+        }
         if (requestCode == CAMERA_PERMISSION_REQUEST) {
             if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
                 launchCameraCapture(pendingCaptureIsVideo);
