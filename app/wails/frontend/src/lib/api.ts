@@ -19,6 +19,7 @@ export {
   SettingsService,
   ShareService,
   SiteService,
+  SpellService,
   SyncService,
   TaskService,
 } from '../../bindings/life/app/services'

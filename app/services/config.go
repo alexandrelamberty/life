@@ -79,8 +79,8 @@ var configKeys = map[string]string{
 	"defaults.notebook": "string", "defaults.calendar": "string", "defaults.task_list": "string",
 	"defaults.journal": "string", "defaults.addressbook": "string",
 	"app.editor": "string", "app.run.enabled": "bool", "app.run.timeout": "string",
-	"app.calendar.hours": "string",
-	"notify.events":      "bool", "notify.tasks": "bool", "notify.memos": "bool", "notify.overdue": "bool",
+	"app.calendar.hours": "string", "app.spell.enabled": "bool", "app.spell.language": "string",
+	"notify.events": "bool", "notify.tasks": "bool", "notify.memos": "bool", "notify.overdue": "bool",
 	"notify.sync": "bool", "notify.event_before": "string", "notify.day_time": "string",
 }
 

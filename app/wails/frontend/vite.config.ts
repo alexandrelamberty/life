@@ -30,13 +30,31 @@ function excalidrawFonts(): Plugin {
   }
 }
 
+// hunspell-wasm (decision 0094) imports fs/promises and module on its Node
+// path only: in the app they are empty, without the build's warnings.
+function hunspellNodeStubs(): Plugin {
+  const stub = '\0life-node-stub'
+  return {
+    name: 'life-hunspell-node-stubs',
+    enforce: 'pre',
+    resolveId(id, importer) {
+      if ((id === 'fs/promises' || id === 'module') && importer?.includes('/node_modules/hunspell-wasm/')) return stub
+      return null
+    },
+    load(id) {
+      return id === stub ? 'export default {}; export const readFile = undefined; export const createRequire = undefined;' : null
+    },
+  }
+}
+
 export default defineConfig({
   server: {
     host: '127.0.0.1',
     port: Number(process.env.WAILS_VITE_PORT) || 9245,
     strictPort: true,
   },
-  plugins: [svelte(), wails('./bindings'), excalidrawFonts()],
+  plugins: [svelte(), wails('./bindings'), excalidrawFonts(), hunspellNodeStubs()],
+  worker: { format: 'es', plugins: () => [hunspellNodeStubs()] },
   // Loaded from the app's own assets: size is not a network cost. The
   // drawing pad (Excalidraw, React) is a chunk of its own, loaded when opened.
   build: {

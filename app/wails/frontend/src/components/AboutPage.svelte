@@ -1,13 +1,14 @@
 <script lang="ts">
   // Settings → About: the build, this device and what its database holds.
   import Copy from '@lucide/svelte/icons/copy'
-  import { SettingsService, message, type About } from '../lib/api'
+  import { SettingsService, SpellService, message, type About } from '../lib/api'
   import { aboutText, builtOn, versionLine } from '../lib/about'
   import { humanSize } from '../lib/attach'
   import { app } from '../lib/state.svelte'
 
   let a: About | null = $state(null)
   let error = $state('')
+  let license = $state('')
 
   $effect(() => {
     void app.version
@@ -84,10 +85,32 @@
         <dt>Config file</dt><dd><code>{a.config_file}</code></dd>
       </dl>
     </section>
+
+    <section>
+      <h3>Included</h3>
+      <dl>
+        <dt>Spell checking</dt>
+        <dd>Hunspell, compiled to WebAssembly (<code>hunspell-wasm</code>), under the Mozilla Public License 1.1</dd>
+        <dt>English dictionary</dt>
+        <dd>
+          SCOWL en_US (wordlist.sourceforge.net), under MIT- and BSD-style licences
+          <details ontoggle={(e) => e.currentTarget.open && !license && SpellService.License().then((t) => (license = t))}>
+            <summary>Licence text</summary>
+            <pre class="license">{license || 'Loading…'}</pre>
+          </details>
+        </dd>
+      </dl>
+    </section>
   </div>
 {/if}
 
 <style>
+  .license {
+    max-height: 20rem;
+    overflow: auto;
+    white-space: pre-wrap;
+    font-size: 0.8em;
+  }
   .about {
     display: grid;
     gap: 0.5rem;

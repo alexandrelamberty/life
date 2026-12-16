@@ -113,6 +113,9 @@ type Options struct {
 	Secrets shares.Secrets
 	// Poster shows notifications (decision 0092); nil = none on this device.
 	Poster Poster
+	// SpellDirs are where the system's Hunspell dictionaries are (tests);
+	// nil = SystemDictionaryDirs on Linux.
+	SpellDirs []string
 }
 
 // App owns the client and every service.
@@ -154,6 +157,8 @@ type App struct {
 	Files *FileService
 	// Notify: reminders and sync problems as notifications (decision 0092).
 	Notify *NotifyService
+	// Spell serves the editor's dictionaries and your words (decision 0094).
+	Spell *SpellService
 
 	log     *slog.Logger
 	logFile *logFile
@@ -233,6 +238,7 @@ func New(ctx context.Context, o Options) (*App, error) {
 	a.Shares = &ShareService{a: a}
 	a.Files = &FileService{a: a}
 	a.Notify = newNotifyService(a)
+	a.Spell = &SpellService{a: a}
 	if q, ok := o.Poster.(*queuePoster); ok {
 		q.a = a
 	}

@@ -404,6 +404,31 @@ export interface DefaultInfo {
 }
 
 /**
+ * Dictionary is a dictionary the editor can use.
+ */
+export interface Dictionary {
+    /**
+     * the file's name: en_US, fr, de_CH_frami
+     */
+    "lang": string;
+
+    /**
+     * yours, system, bundled
+     */
+    "source": string;
+    "path"?: string;
+}
+
+/**
+ * DictionaryFiles are a dictionary's two files, in UTF-8 (SET UTF-8).
+ */
+export interface DictionaryFiles {
+    "lang": string;
+    "aff": string;
+    "dic": string;
+}
+
+/**
  * Event is an event for the event form.
  */
 export interface Event {
@@ -1376,6 +1401,26 @@ export interface SiteState {
      * every preview server
      */
     "previews": SitePreview[] | null;
+}
+
+/**
+ * SpellSettings are what the editor needs to check spelling.
+ */
+export interface SpellSettings {
+    /**
+     * app.spell.enabled
+     */
+    "enabled": boolean;
+
+    /**
+     * app.spell.language, or "en"
+     */
+    "language": string;
+
+    /**
+     * yours
+     */
+    "words": string[] | null;
 }
 
 /**

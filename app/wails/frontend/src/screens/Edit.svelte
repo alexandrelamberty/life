@@ -27,7 +27,7 @@
   import { humanSize, MAX_ATTACHMENT, fileBase64, tooLarge } from '../lib/attach'
   import type { Panel } from '../lib/columns'
   import { debounce } from '../lib/debounce'
-  import { join, setTitle, split, titleOf } from '../lib/frontmatter'
+  import { join, langOf, setTitle, split, titleOf } from '../lib/frontmatter'
   import { itemHref, itemTypes, routeFor } from '../lib/route'
   import { app, confirmDialog, draftHref, go } from '../lib/state.svelte'
   import { sketchName } from '../lib/sketch'
@@ -48,6 +48,8 @@
   let hidden = $state(false)
   let showMeta = $state(false)
   let title = $derived(titleOf(meta))
+  // The spelling language: the item's lang field, else the default (decision 0094).
+  let spellLang = $derived(langOf(hidden ? meta : split(body).meta))
 
   // Markdown, side by side, or the rendered text. The phone has room for
   // one pane: the text, or the preview instead of it.
@@ -442,6 +444,7 @@
             onsave={save}
             {attach}
             {attachPaths}
+            spell={spellLang}
             attachments={draft.kind || draft.new ? undefined : () => ItemService.Attachments(draft!.id).then((v) => v ?? [])}
           />
         {/if}

@@ -25,6 +25,15 @@ Android app. The section of a version is the text of its GitHub release
   from the notification, a tap opens what it is about. It asks to allow
   notifications on its first start (decision 0093).
 
+### Writing
+
+- The desktop app's editor checks your spelling: unknown words are
+  underlined, and a right-click gives suggestions or adds the word to your
+  words. English is built in; Settings → Spelling adds LibreOffice or
+  Hunspell dictionaries and finds the system's. `lang: fr` in an item's
+  frontmatter checks it in French. Code, links and tags are left alone. New
+  `[app.spell]` keys in `config.toml` (decision 0094).
+
 ## v0.7.0 — Capture and attachments (unreleased)
 
 ### Import

@@ -1891,6 +1891,17 @@ lists what is coming in the next two days; it changes `[notify]` in
 D-Bus session and a notification server (your desktop's, or dunst, mako…);
 without a session bus it runs without notifications.
 
+**Spell checking** (decision 0094). The editor underlines words its
+dictionary does not know, in red; right-click one for suggestions or *Add
+“word” to your words*. Code, links, URLs, tags and the frontmatter are not
+checked. English is built in; Settings → Spelling turns checking off,
+chooses the language, adds a LibreOffice or Hunspell dictionary (pick its
+`.aff` and `.dic`; an `.oxt` extension is a zip that holds them) and lists
+your words. Dictionaries in `/usr/share/hunspell` (the `hunspell-fr`
+package and the like) are found too. An item with `lang: fr` in its
+frontmatter is checked in French. See `[app.spell]` in
+[configuration](configuration.md).
+
 **The tray icon on i3, polybar, tint2…** Desktops with a StatusNotifierItem host
 (KDE, GNOME with the AppIndicator extension, waybar, xfce4-panel) show the
 app's icon and native menu. Panels with only the older XEmbed tray (polybar's

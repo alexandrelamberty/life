@@ -19,6 +19,7 @@ import * as ServerService from "./serverservice.js";
 import * as SettingsService from "./settingsservice.js";
 import * as ShareService from "./shareservice.js";
 import * as SiteService from "./siteservice.js";
+import * as SpellService from "./spellservice.js";
 import * as SyncService from "./syncservice.js";
 import * as TaskService from "./taskservice.js";
 export {
@@ -40,6 +41,7 @@ export {
     SettingsService,
     ShareService,
     SiteService,
+    SpellService,
     SyncService,
     TaskService
 };
@@ -59,6 +61,8 @@ export type {
     ContactInput,
     ContactSummary,
     DefaultInfo,
+    Dictionary,
+    DictionaryFiles,
     Event,
     EventInput,
     Field,
@@ -102,6 +106,7 @@ export type {
     SitePreview,
     SiteSection,
     SiteState,
+    SpellSettings,
     SubmitResult,
     SyncResult,
     SyncStatus,

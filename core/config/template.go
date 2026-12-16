@@ -38,6 +38,10 @@ const Template = `# Life Suite client configuration. Every key is optional.
 [app.calendar]         # the calendar's day and week views (decision 0064)
 # hours = "06:00-22:00"                          # the part of the day they show; default: all of it
 
+[app.spell]            # spell checking in the desktop app's editor (decision 0094)
+# enabled  = true
+# language = "en"                                # en, fr, en_GB…; an item's lang: field wins
+
 [app.run]              # code blocks marked "<language> run" in the desktop app (decision 0039)
 # enabled = false
 # timeout = "60s"                                # at most 24h

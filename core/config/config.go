@@ -48,7 +48,29 @@ type App struct {
 	Editor   string   `toml:"editor"`
 	Run      Run      `toml:"run"`
 	Calendar Calendar `toml:"calendar"`
+	Spell    Spell    `toml:"spell"`
 }
+
+// Spell is the desktop app's spell checking (decision 0094). The Android
+// app leaves it to the keyboard.
+type Spell struct {
+	Enabled bool `toml:"enabled"`
+	// Language is the dictionary of items without a lang: field, such as
+	// "en", "fr" or "en_GB"; "" = DefaultSpellLanguage.
+	Language string `toml:"language"`
+}
+
+// DefaultSpellLanguage is Spell.Language when it is empty: the bundled
+// English dictionary.
+const DefaultSpellLanguage = "en"
+
+// ValidSpellLanguage reports whether lang names a dictionary: "en", "fr",
+// "en_GB", "de-CH", "sr_Latn_RS"; "" is allowed (the default).
+func ValidSpellLanguage(lang string) bool {
+	return lang == "" || spellLanguage.MatchString(lang)
+}
+
+var spellLanguage = regexp.MustCompile(`^[A-Za-z]{2,3}([_-][A-Za-z0-9]{2,8}){0,3}$`)
 
 // Notify is what reminds you (decision 0091): the desktop and Android apps
 // send notifications, life reminders lists them. config.toml is not synced,
@@ -227,6 +249,7 @@ func Default() Config {
 		WeekStart:  "monday",
 		Sync:       Sync{Auto: true, Attachments: AttachmentsLazy},
 		Defaults:   Defaults{Notebook: "inbox"},
+		App:        App{Spell: Spell{Enabled: true}},
 		Notify:     Notify{Events: true, Tasks: true, Memos: true, Overdue: true, Sync: true},
 	}
 }
@@ -364,6 +387,9 @@ func (c *Config) Validate() error {
 		if len(cmd) > 0 && strings.TrimSpace(cmd[0]) == "" {
 			return &model.ValidationError{Field: "app.run.languages." + lang, Msg: "the program is empty; use [] to turn the language off"}
 		}
+	}
+	if !ValidSpellLanguage(c.App.Spell.Language) {
+		return &model.ValidationError{Field: "app.spell.language", Msg: fmt.Sprintf("%q is not a language: use en, fr, en_GB…", c.App.Spell.Language)}
 	}
 	if _, err := ParseClock(c.Notify.DayTime); err != nil {
 		return &model.ValidationError{Field: "notify.day_time", Msg: err.Error()}
