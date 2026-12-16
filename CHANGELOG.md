@@ -54,6 +54,19 @@ Android app. The section of a version is the text of its GitHub release
   of the list, the folder tree or the path. Nothing is replaced: a name the
   folder already has stays where it was (decision 0086).
 
+### Fixed
+
+- The desktop app: an item's or a journal entry's text fills its pane at
+  every window width; below 1600 pixels it stopped at a reading width and
+  left a gap on the right.
+
+### Upgrading
+
+- No database migration: update the server and the devices in any order.
+- A whiteboard is a note marked `board: true`: an older app shows it as a
+  note with its picture. A drawing made in v0.7.0 shows as a picture there
+  too, but opens for editing only in v0.7.0 or newer.
+
 ## v0.6.0 — Tasks, projects and collections (2026-12-15)
 
 The data model, before the features built on it: tasks are plain CalDAV
