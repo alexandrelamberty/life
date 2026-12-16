@@ -7,8 +7,10 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
+	"life/app/locales"
 	"life/core/client"
 	"life/core/config"
 	"life/core/pairing"
@@ -106,6 +108,11 @@ type Settings struct {
 	LocalOnly bool `json:"local_only"`
 	// Config: config.toml's keys, for the form that changes them (decision 0040).
 	Config ConfigView `json:"config"`
+	// Language is the language the apps speak now: Prefs.Language, else
+	// the system's (decision 0097). SystemLanguage is the system's alone.
+	Language       string             `json:"language"`
+	SystemLanguage string             `json:"system_language"`
+	Languages      []locales.Language `json:"languages"`
 }
 
 // Prefs are the app's own preferences, kept in desktop.json in the state
@@ -125,6 +132,13 @@ type Prefs struct {
 	// (the default, also written "") or "viewer", the quick viewer; Shift
 	// opens it the other way (decision 0062).
 	PaletteOpen string `json:"palette_open,omitempty"`
+	// Language is the apps' language on this device: a code of
+	// locales.Languages, or "" for the system's (decision 0097).
+	Language string `json:"language,omitempty"`
+	// SystemLanguages are the languages the web view reports
+	// (navigator.languages), kept for what Go writes while no page runs:
+	// notifications on Android. Only SetSystemLanguages changes them.
+	SystemLanguages []string `json:"system_languages,omitempty"`
 }
 
 // Get returns the settings.
@@ -166,6 +180,7 @@ func (s *SettingsService) Get() (*Settings, error) {
 		return nil, err
 	}
 	out.Prefs = prefs
+	out.Language, out.SystemLanguage, out.Languages = s.a.langOf(prefs), s.a.systemLang(prefs), locales.Languages()
 	return out, nil
 }
 
@@ -202,7 +217,26 @@ func (s *SettingsService) SetPrefs(p Prefs) error {
 		return err
 	}
 	p.SiteDir = cur.SiteDir
+	p.SystemLanguages = cur.SystemLanguages
 	return s.savePrefs(p)
+}
+
+// SetSystemLanguages keeps the languages the web view reports
+// (navigator.languages, best first), so Go speaks the system's language
+// too where the environment does not say it (Android).
+func (s *SettingsService) SetSystemLanguages(tags []string) error {
+	cur, err := s.prefs()
+	if err != nil {
+		return err
+	}
+	if len(tags) > 8 {
+		tags = tags[:8]
+	}
+	if slices.Equal(cur.SystemLanguages, tags) {
+		return nil
+	}
+	cur.SystemLanguages = tags
+	return s.savePrefs(cur)
 }
 
 // paletteOpen keeps a known palette_open value; anything else is the default.
@@ -221,6 +255,9 @@ func (s *SettingsService) savePrefs(p Prefs) error {
 	}
 	if p.PaletteOpen = paletteOpen(p.PaletteOpen); p.PaletteOpen == "here" {
 		p.PaletteOpen = "" // the default is not written
+	}
+	if p.Language != "" && locales.Match(p.Language) != p.Language {
+		p.Language = "" // not a language of the apps: the system's
 	}
 	b, err := json.MarshalIndent(p, "", "  ")
 	if err != nil {

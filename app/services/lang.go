@@ -1,0 +1,49 @@
+package services
+
+import (
+	"os"
+
+	"life/app/locales"
+)
+
+// The apps' language (decision 0097): Prefs.Language, else the system's.
+
+// systemLang is the system's language among the apps' languages: the web
+// view's languages, then LC_ALL, LC_MESSAGES and LANG; English when none
+// is spoken.
+func (a *App) systemLang(p Prefs) string {
+	getenv := a.opts.Config.Getenv
+	if getenv == nil {
+		getenv = os.Getenv
+	}
+	tags := append([]string{}, p.SystemLanguages...)
+	for _, k := range []string{"LC_ALL", "LC_MESSAGES", "LANG"} {
+		if v := getenv(k); v != "" {
+			tags = append(tags, v)
+			break
+		}
+	}
+	return locales.Match(tags...)
+}
+
+// langOf is the language the apps speak with prefs p.
+func (a *App) langOf(p Prefs) string {
+	if p.Language != "" {
+		return locales.Match(p.Language)
+	}
+	return a.systemLang(p)
+}
+
+// Lang is the language the apps speak now.
+func (a *App) Lang() string {
+	p, err := a.Settings.prefs()
+	if err != nil {
+		return locales.Source
+	}
+	return a.langOf(p)
+}
+
+// t translates key into the apps' language (locales.T).
+func (a *App) t(key string, args ...any) string {
+	return locales.T(a.Lang(), key, args...)
+}

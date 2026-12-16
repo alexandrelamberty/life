@@ -3,7 +3,7 @@ import { svelte } from '@sveltejs/vite-plugin-svelte'
 import wails from '@wailsio/runtime/plugins/vite'
 import { cpSync, createReadStream, existsSync, statSync } from 'node:fs'
 import { join, normalize, resolve } from 'node:path'
-import type { Plugin } from 'vite'
+import { searchForWorkspaceRoot, type Plugin } from 'vite'
 
 // Excalidraw's fonts (decision 0088), served at /fonts/ in development and
 // copied into the build, so drawings need no network. Xiaolai (13 MB, for
@@ -52,6 +52,8 @@ export default defineConfig({
     host: '127.0.0.1',
     port: Number(process.env.WAILS_VITE_PORT) || 9245,
     strictPort: true,
+    // The translations are app/locales, shared with the Go services (decision 0097).
+    fs: { allow: [searchForWorkspaceRoot(process.cwd()), resolve('../../locales')] },
   },
   plugins: [svelte(), wails('./bindings'), excalidrawFonts(), hunspellNodeStubs()],
   worker: { format: 'es', plugins: () => [hunspellNodeStubs()] },

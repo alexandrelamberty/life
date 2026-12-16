@@ -3,6 +3,9 @@
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as locales$0 from "../locales/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as client$0 from "../../core/client/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -1041,6 +1044,19 @@ export interface Prefs {
      * opens it the other way (decision 0062).
      */
     "palette_open"?: string;
+
+    /**
+     * Language is the apps' language on this device: a code of
+     * locales.Languages, or "" for the system's (decision 0097).
+     */
+    "language"?: string;
+
+    /**
+     * SystemLanguages are the languages the web view reports
+     * (navigator.languages), kept for what Go writes while no page runs:
+     * notifications on Android. Only SetSystemLanguages changes them.
+     */
+    "system_languages"?: string[] | null;
 }
 
 /**
@@ -1186,6 +1202,14 @@ export interface Settings {
      * Config: config.toml's keys, for the form that changes them (decision 0040).
      */
     "config": ConfigView;
+
+    /**
+     * Language is the language the apps speak now: Prefs.Language, else
+     * the system's (decision 0097). SystemLanguage is the system's alone.
+     */
+    "language": string;
+    "system_language": string;
+    "languages": locales$0.Language[] | null;
 }
 
 /**

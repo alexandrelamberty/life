@@ -21,6 +21,16 @@ tasks:
       - go test ./core/ical -run '^$' -fuzz '^FuzzParse$' -fuzztime {{.FUZZTIME | default "1m"}}
       - go test ./core/ical -run '^$' -fuzz '^FuzzLines$' -fuzztime {{.FUZZTIME | default "1m"}}
 
+  i18n:fmt:
+    desc: Sort and indent the translations (app/locales/*.json)
+    cmds:
+      - go run ./app/locales/i18n fmt
+
+  i18n:missing:
+    desc: "What a language still lacks (CODE=fr)"
+    cmds:
+      - go run ./app/locales/i18n missing {{.CODE}}
+
   fmt:
     desc: Check formatting
     cmds:

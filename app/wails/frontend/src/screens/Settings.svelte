@@ -1,5 +1,6 @@
 <script lang="ts">
   // Settings, one kind per page, chosen in the left column (#/settings/<section>).
+  import { t } from '../lib/i18n.svelte'
   import Cloud from '@lucide/svelte/icons/cloud'
   import DatabaseBackup from '@lucide/svelte/icons/database-backup'
   import Network from '@lucide/svelte/icons/network'
@@ -127,6 +128,13 @@
     app.status = (await SyncService.Status()) ?? app.status
   }
 
+  /** language sets this device's language, "" = the system's (decision 0097). */
+  async function language(code: string) {
+    if (!s) return
+    await attempt(SettingsService.SetPrefs({ ...s.prefs, language: code }))
+    await reload()
+  }
+
   async function theme(t: string) {
     if (!s) return
     await attempt(SettingsService.SetPrefs({ ...s.prefs, theme: t }))
@@ -247,6 +255,17 @@
             <label class="radio"><input type="radio" name="theme" checked={s.prefs.theme === t} onchange={() => theme(t)} /> {t}</label>
           {/each}
         </div>
+        <label class="radio">
+          {t('settings.appearance.language')}
+          <select value={s.prefs.language ?? ''} onchange={(e) => language(e.currentTarget.value)}>
+            <option value="">
+              {t('language.system', { name: (s.languages ?? []).find((l) => l.code === s?.system_language)?.name ?? s.system_language })}
+            </option>
+            {#each s.languages ?? [] as l (l.code)}
+              <option value={l.code}>{l.name}</option>
+            {/each}
+          </select>
+        </label>
         <label class="radio" hidden={app.mobile}>
           <input type="checkbox" checked={app.sidebarFolded} onchange={(e) => app.foldSidebar(e.currentTarget.checked)} />
           Fold the menu to its icons
