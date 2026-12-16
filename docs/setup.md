@@ -1877,6 +1877,20 @@ running app and exits. The main window opens where the system places it, as
 any other window. Closing the main window hides it; the app keeps syncing
 from its tray icon (Search…, New memo…, Memos, Notes, Open Life, Sync now, Quit).
 
+**Notifications** (decisions 0091, 0092). While the app runs, it reminds
+you: an event's alarms, a task's alarms or due time, a memo's due date, each
+morning how many open tasks and memos are past due, and sync problems (new
+conflicts, sync failing for an hour, a failed backup). A click on a
+notification opens what it is about; *Snooze 10 min* shows it again later;
+a task's *Done* completes it. A reminder that came while the app was closed
+shows when it starts, up to 12 hours late. Settings → Notifications turns
+each kind on or off, adds a reminder before events without an alarm, sets
+the time of a day's reminders (`09:00`), sends a test notification and
+lists what is coming in the next two days; it changes `[notify]` in
+`config.toml` (see [configuration](configuration.md)). On Linux the app needs a
+D-Bus session and a notification server (your desktop's, or dunst, mako…);
+without a session bus it runs without notifications.
+
 **The tray icon on i3, polybar, tint2…** Desktops with a StatusNotifierItem host
 (KDE, GNOME with the AppIndicator extension, waybar, xfce4-panel) show the
 app's icon and native menu. Panels with only the older XEmbed tray (polybar's
@@ -2209,7 +2223,7 @@ at one for its name, as used below):
   devices, revoke one, make one an admin, and Pair a device, which shows a QR
   code for the new device to scan; decisions 0070, 0071), Appearance (theme: system, light, dark; folded menu;
   keeping the quick list open; keeping quick viewers open; where Ctrl+K opens items),
-  Collections, Logs (the app's log, newest first: sync runs that changed
+  Notifications (what reminds you, see *Notifications* above), Collections, Logs (the app's log, newest first: sync runs that changed
   something or failed, errors; a level filter, Copy for a bug report, and Open
   the log file; decision 0067), and Configuration: every setting of `config.toml` as a form
   (date format with a preview, week start, time zone, the editors, attachment

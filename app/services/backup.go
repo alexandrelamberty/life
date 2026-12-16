@@ -133,6 +133,7 @@ func (a *App) BackupIfDue(ctx context.Context) (*client.BackupInfo, error) {
 	switch {
 	case err != nil:
 		a.log.Error("backup", "why", "scheduled", "error", err)
+		a.Notify.backupFailed(err)
 	case info != nil:
 		a.log.Info("backup", "why", "scheduled", "name", info.Name, "files", info.Blobs)
 	}

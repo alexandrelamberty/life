@@ -12,6 +12,7 @@ export {
   ItemService,
   JournalService,
   LogService,
+  NotifyService,
   RunService,
   SearchService,
   ServerService,

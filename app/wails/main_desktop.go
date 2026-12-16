@@ -120,19 +120,29 @@ func run(l launch) error {
 	em := &emitter{}
 	var app *application.App
 	openFile := func(path string) error { return app.Browser.OpenFile(path) }
-	svc, err := services.New(ctx, services.Options{Emitter: em, Config: config.Options{DBFlag: dbPath, Getenv: os.Getenv},
-		OpenFile: openFile, LogStderr: true})
+	opts := services.Options{Emitter: em, Config: config.Options{DBFlag: dbPath, Getenv: os.Getenv},
+		OpenFile: openFile, LogStderr: true}
+	var poster *desktopPoster
+	if canNotify() {
+		poster = newDesktopPoster()
+		opts.Poster = poster
+	}
+	svc, err := services.New(ctx, opts)
 	if err != nil {
 		return err
 	}
 	// The tray's and the windows' log.Printf go to app.log too (decision 0067).
 	slog.SetDefault(svc.Logger())
 	ui := &shell{svc: svc}
+	bound := boundServices(svc, ui)
+	if poster != nil {
+		bound = append(bound, poster.service())
+	}
 	app = application.New(application.Options{
 		Name:        "life-desktop",
 		Description: "Life Suite",
 		// Running code blocks is the desktop's only (decision 0039).
-		Services: boundServices(svc, ui),
+		Services: bound,
 		Assets:   application.AssetOptions{Handler: assetHandler(svc)},
 		SingleInstance: &application.SingleInstanceOptions{
 			UniqueID: uniqueID,
@@ -187,6 +197,9 @@ func run(l launch) error {
 	app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
 		l.showQuick(ui)
 		ui.warmQuick()
+		if poster != nil {
+			poster.start(svc, ui.OpenMain)
+		}
 	})
 	if err := svc.Start(ctx); err != nil {
 		return err

@@ -299,6 +299,11 @@ export interface ConfigView {
     "env_editor": string;
 
     /**
+     * Notify is [notify]: the reminders of this device (decision 0091).
+     */
+    "notify": NotifyConfig;
+
+    /**
      * Set lists the dotted keys the file sets.
      */
     "set": string[] | null;
@@ -838,6 +843,27 @@ export interface NewItem {
      */
     "notebook": string;
     "tags": string[] | null;
+}
+
+/**
+ * NotifyConfig is config.toml's [notify] for the form.
+ */
+export interface NotifyConfig {
+    "events": boolean;
+    "tasks": boolean;
+    "memos": boolean;
+    "overdue": boolean;
+    "sync": boolean;
+
+    /**
+     * "" = none
+     */
+    "event_before": string;
+
+    /**
+     * "" = 09:00
+     */
+    "day_time": string;
 }
 
 /**
@@ -1533,6 +1559,19 @@ export interface TaskInput {
     "due": When;
     "priority": number;
     "body": string;
+}
+
+/**
+ * UpcomingReminder is a reminder for the Notifications page.
+ */
+export interface UpcomingReminder {
+    "kind": string;
+    "at": string;
+    "title": string;
+    "body": string;
+    "route": string;
+    "count"?: number;
+    "all_day"?: boolean;
 }
 
 /**

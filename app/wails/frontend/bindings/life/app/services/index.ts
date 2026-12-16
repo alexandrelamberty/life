@@ -12,6 +12,7 @@ import * as ImportService from "./importservice.js";
 import * as ItemService from "./itemservice.js";
 import * as JournalService from "./journalservice.js";
 import * as LogService from "./logservice.js";
+import * as NotifyService from "./notifyservice.js";
 import * as RunService from "./runservice.js";
 import * as SearchService from "./searchservice.js";
 import * as ServerService from "./serverservice.js";
@@ -32,6 +33,7 @@ export {
     ItemService,
     JournalService,
     LogService,
+    NotifyService,
     RunService,
     SearchService,
     ServerService,
@@ -77,6 +79,7 @@ export type {
     MoveFailure,
     MoveResult,
     NewItem,
+    NotifyConfig,
     Occurrence,
     PairCode,
     Platform,
@@ -109,5 +112,6 @@ export type {
     TaskEdit,
     TaskFilter,
     TaskInput,
+    UpcomingReminder,
     When
 } from "./models.js";

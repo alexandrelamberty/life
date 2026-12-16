@@ -52,6 +52,7 @@ export function commands(): Command[] {
   const settingsPages: [string, string, ((c: Ctx) => boolean)?][] = [
     ['sync', 'Sync'],
     ['appearance', 'Appearance'],
+    ['notifications', 'Notifications'],
     ['collections', 'Collections'],
     ['tasks', 'Tasks'],
     ['import', 'Import', (c) => !!c.settings?.platform?.import_folder],

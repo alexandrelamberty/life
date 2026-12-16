@@ -41,6 +41,43 @@ type Emitter interface {
 	Emit(name string, data any)
 }
 
+// notifyTap passes the app's events on, and lets the notifications follow
+// them: a change makes the notifier look again, a sync result or new
+// conflicts may be told (decision 0092).
+type notifyTap struct {
+	a    *App
+	next Emitter
+}
+
+func (t notifyTap) Emit(name string, data any) {
+	t.next.Emit(name, data)
+	if t.a.Notify == nil {
+		return
+	}
+	switch name {
+	case EventDataChanged:
+		t.a.Notify.poke()
+	case EventSyncFinished:
+		if res, ok := data.(SyncResult); ok {
+			t.a.Notify.syncFinished(res)
+		}
+	case EventSyncConflict:
+		if n, ok := data.(int); ok {
+			t.a.Notify.syncConflicts(n)
+		}
+	}
+}
+
+// NotificationsReady tells the app that Options.Poster can post: the
+// notifications start (decision 0092). Until then nothing is sent.
+func (a *App) NotificationsReady() { a.Notify.once.Do(func() { close(a.Notify.ready) }) }
+
+// NotificationAction handles a notification's button (decision 0092): the
+// program passes it what was clicked, and open to show a page.
+func (a *App) NotificationAction(id, action string, open func(route string)) error {
+	return a.Notify.action(id, action, open)
+}
+
 type nopEmitter struct{}
 
 func (nopEmitter) Emit(string, any) {}
@@ -74,6 +111,8 @@ type Options struct {
 	// Secrets keeps network share passwords (decision 0075); nil = the OS
 	// keyring.
 	Secrets shares.Secrets
+	// Poster shows notifications (decision 0092); nil = none on this device.
+	Poster Poster
 }
 
 // App owns the client and every service.
@@ -113,6 +152,8 @@ type App struct {
 	Shares *ShareService
 	// Files: the Files screen, over the shares (decision 0076).
 	Files *FileService
+	// Notify: reminders and sync problems as notifications (decision 0092).
+	Notify *NotifyService
 
 	log     *slog.Logger
 	logFile *logFile
@@ -163,7 +204,8 @@ func New(ctx context.Context, o Options) (*App, error) {
 	if o.Secrets != nil {
 		c.Secrets = o.Secrets
 	}
-	a := &App{c: c, opts: o, render: render.New(), emit: o.Emitter, auth: o.Auth}
+	a := &App{c: c, opts: o, render: render.New(), auth: o.Auth}
+	a.emit = notifyTap{a: a, next: o.Emitter}
 	a.logFile = &logFile{path: filepath.Join(cfg.Paths.StateDir, LogFileName), max: LogMaxBytes}
 	var w io.Writer = a.logFile
 	if o.LogStderr {
@@ -190,6 +232,7 @@ func New(ctx context.Context, o Options) (*App, error) {
 	a.Backup = &BackupService{a: a}
 	a.Shares = &ShareService{a: a}
 	a.Files = &FileService{a: a}
+	a.Notify = newNotifyService(a)
 	a.log.Info("opened", "program", o.Program, "version", Version())
 	return a, nil
 }
@@ -223,13 +266,18 @@ func (a *App) Start(ctx context.Context) error {
 	a.watcher, a.cancel, a.done = w, cancel, make(chan struct{})
 	go func() {
 		defer close(a.done)
-		bdone := make(chan struct{})
+		bdone, ndone := make(chan struct{}), make(chan struct{})
 		go func() {
 			defer close(bdone)
 			a.Backup.run(ctx)
 		}()
+		go func() {
+			defer close(ndone)
+			a.Notify.run(ctx)
+		}()
 		a.Sync.run(ctx, w)
 		<-bdone
+		<-ndone
 	}()
 	return nil
 }

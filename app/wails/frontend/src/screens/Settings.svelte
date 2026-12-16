@@ -6,6 +6,7 @@
   import FileCog from '@lucide/svelte/icons/file-cog'
   import FileInput from '@lucide/svelte/icons/file-input'
   import Info from '@lucide/svelte/icons/info'
+  import Bell from '@lucide/svelte/icons/bell'
   import Library from '@lucide/svelte/icons/library'
   import MonitorSmartphone from '@lucide/svelte/icons/monitor-smartphone'
   import ScanQrCode from '@lucide/svelte/icons/scan-qr-code'
@@ -17,6 +18,7 @@
   import Collections from './Collections.svelte'
   import ConfigForm from '../components/ConfigForm.svelte'
   import AboutPage from '../components/AboutPage.svelte'
+  import NotificationsPage from '../components/NotificationsPage.svelte'
   import ImportPage from '../components/ImportPage.svelte'
   import WebsitePage from '../components/WebsitePage.svelte'
   import TasksSettings from '../components/TasksSettings.svelte'
@@ -44,6 +46,7 @@
       { id: 'backup', label: 'Backup', icon: DatabaseBackup },
       { id: 'shares', label: 'Network shares', icon: Network },
       { id: 'appearance', label: 'Appearance', icon: Palette },
+      { id: 'notifications', label: 'Notifications', icon: Bell },
       { id: 'collections', label: 'Collections', icon: Library },
       { id: 'tasks', label: 'Tasks', icon: SquareCheck },
       { id: 'import', label: 'Import', icon: FileInput, show: !!app.settings?.platform?.import_folder },
@@ -254,6 +257,8 @@
           </select>
           <span class="muted">(Shift+Enter the other way)</span>
         </label>
+      {:else if current === 'notifications'}
+        <NotificationsPage {s} />
       {:else if current === 'tasks'}
         <h2>Tasks</h2>
         <TasksSettings />

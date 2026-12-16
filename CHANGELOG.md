@@ -15,6 +15,11 @@ Android app. The section of a version is the text of its GitHub release
   `[notify]` section of `config.toml` chooses them, can add a reminder
   before events that have none (`event_before = "15m"`) and sets when a
   day's reminders come (`day_time = "09:00"`) (decision 0091).
+- The desktop app notifies them while it runs, and sync problems too: new
+  conflicts, sync failing for an hour, a failed backup. Click to open what
+  it is about, *Snooze 10 min*, or *Done* on a task. Settings →
+  Notifications chooses what reminds you and sends a test notification. On
+  Linux it needs a D-Bus session and a notification server (decision 0092).
 
 ## v0.7.0 — Capture and attachments (unreleased)
 
