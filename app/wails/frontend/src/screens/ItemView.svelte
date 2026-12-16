@@ -214,9 +214,6 @@
     border-top: 1px solid var(--border);
     margin: 1rem 0;
   }
-  article {
-    max-width: 52rem;
-  }
   /* Type, notebook and status share the toolbar's row. */
   .toolbar > :global(.top) {
     margin: 0;
@@ -234,16 +231,13 @@
     margin: 0;
   }
 
-  /* Wide screens (1920×1080): the text takes the full width, the properties pane grows. */
+  /* The text fills the pane at every width. Wide screens (1920×1080): the properties pane grows. */
   @media (min-width: 1600px) {
     .view {
       grid-template-columns: 1fr var(--details-w, 22rem);
     }
     .view.nodetails {
       grid-template-columns: 1fr;
-    }
-    article {
-      max-width: none;
     }
   }
   :global(html.mobile) .view {
