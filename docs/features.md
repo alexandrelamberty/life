@@ -140,8 +140,15 @@ What Life Suite does today, part by part. Planned features are in the
   for a device without a server.
 - Settings → Logs shows what the app reports about itself (sync runs that
   changed something or failed, errors), kept in a capped `app.log`.
+- Today: the day at a glance (late tasks, events, things to buy, the last
+  journal entry), a quick capture of a memo, task, idea or note, unsaved
+  edits with Resume and Discard, tasks in Overdue / Today / Upcoming tabs
+  with move to today and snooze (one or all), the day as a timeline with a
+  line at the time now, the journal's week and today's entry written in
+  place, and pinned items.
 - Shopping lists on Today: task lists you add to at home and tick off in the
-  shop, several of them, synced like any tasks.
+  shop, several of them shown together with duplicates merged, synced like
+  any tasks.
 - The calendar's day and week views can show only your hours (`06:00-22:00`),
   fitted to the window, with the events outside counted at the edges.
 - Side columns you resize by dragging their edge, and hide: Ctrl+B the list,

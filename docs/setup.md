@@ -1982,19 +1982,42 @@ example in i3: `bindsym $mod+space exec life-desktop --palette`.
 What the app offers (on an item and in the editor the buttons show icons; point
 at one for its name, as used below):
 
-- **Today**: a quick memo field, today's agenda, tasks due today or overdue,
-  shopping lists, today's journal entry, pinned items, and edits in progress.
+- **The menu** (decision 0099): search (Ctrl+K); Today with how many tasks
+  are due today or late; Tasks, Calendar, Journal, Contacts and Files; all
+  items and each type, with counts (+ on hover makes one); the notebooks in
+  their colours (+ makes one); your saved filters, with counts (right-click
+  one to rename, move or delete it); the sync state, conflicts and settings
+  at the bottom.
+- **Today** (decision 0106): the day at a glance in the header (tasks late,
+  events, things to buy, the last journal entry, each a link); a quick
+  capture line that makes a memo, task, idea or note (Tab switches the type,
+  Enter saves); edits in progress, each with Resume and Discard; then three
+  columns. Tasks: Overdue (oldest first), Today and Upcoming (the next 7
+  days) tabs, a line each with its date and how late it is; on a row, move
+  it to today, snooze it to tomorrow, or ⋯ (also right-click) for more;
+  *Move all to today* for the overdue ones; a line to add a task due today.
+  Moving keeps a due time unless it has already passed. The agenda: the
+  day's hours (`app.calendar.hours`, else 08:00–22:00) with a line at
+  the time now, *Add event* on an empty day, and tomorrow in one line. The
+  journal: the last seven days, a filled day having an entry; today's entry
+  written in place, with Highlights, Grateful for and Tomorrow headings to
+  add, and *Save entry* (Ctrl+Enter). Shopping lists and pinned items.
 - **Shopping lists** (decision 0066): task lists this device uses as shopping
-  lists, a tab each on Today. Type what to buy and press Enter; tick it off in
-  the shop and it leaves the list (the task is completed). "+" creates a list;
+  lists, shown together on Today (or one list, picked in its menu), the same
+  thing on several lists once with ×2. Type what to buy and press Enter (it
+  goes to the list shown, or the first); tick it off in the shop and the task
+  is completed: the row stays ticked (untick it to undo) until *Clear
+  checked*. The card counts what was bought this week. "+" creates a list;
   Settings → Tasks → Shopping lists on Today chooses lists you already have,
   and their order. Each entry is a task, so they sync like tasks and other
   CalDAV apps see them; the app leaves these lists out of Today's tasks and of
   the board's default columns.
 - **Items** per type, in three panes: the list with filters (notebook, tag,
-  archived, category for notes, projects and articles, status for ideas and
-  projects, read status for
-  articles; a category includes those under it) and its order (a Sort menu:
+  archived, category or no category for notes, projects and articles, status
+  for ideas and projects, read status for articles, when it changed (today,
+  this week, month or year), pinned only; a category includes those under
+  it; the filter button saves the list's filters in the menu, decision 0099)
+  and its order (a Sort menu:
   updated or created, newest or oldest first, title A to Z or Z to A; the pin
   button puts pinned items on top; each item type remembers its order on this
   device) on the left, the selected item in the middle (type, notebook and

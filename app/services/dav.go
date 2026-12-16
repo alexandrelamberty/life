@@ -466,6 +466,36 @@ func (s *TaskService) Save(in TaskInput) (*TaskDetail, error) {
 	return s.Get(o.ID)
 }
 
+// Reschedule moves tasks' due dates to the day date (YYYY-MM-DD), all or
+// none: a due time stays, a task without a due date gets the date, a start
+// after the new due moves to it (davdoc.Reschedule; decision 0106). It
+// returns how many tasks changed. A due time already past is dropped: a
+// task moved to today is then due today, not late.
+func (s *TaskService) Reschedule(ids []string, date string) (int, error) {
+	ctx := context.Background()
+	d, err := s.a.parseDay(date)
+	if err != nil {
+		return 0, err
+	}
+	chs := make([]dav.Change, 0, len(ids))
+	for _, id := range ids {
+		o, f, err := s.a.getDav(ctx, davdoc.Task, id)
+		if err != nil {
+			return 0, err
+		}
+		nf := davdoc.Reschedule(f, d.Year(), int(d.Month()), d.Day(), s.a.opts.Now().In(s.a.loc()))
+		if err := davdoc.Validate(davdoc.Task, nf); err != nil {
+			return 0, err
+		}
+		chs = append(chs, dav.Change{Obj: o, Old: f, New: nf})
+	}
+	n, err := s.a.c.Dav.UpdateMany(ctx, chs)
+	if n > 0 {
+		s.a.changed()
+	}
+	return n, err
+}
+
 // Complete marks a task completed. It reports whether the task repeats: a
 // repeating task is completed as a whole (decision 0026).
 func (s *TaskService) Complete(id string) (bool, error) {

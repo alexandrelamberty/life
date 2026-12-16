@@ -171,3 +171,55 @@ func TestShoppingLists(t *testing.T) {
 		t.Errorf("cleared: %v", taskLists(got))
 	}
 }
+
+// Today's move to today and snooze (decision 0106): the due date moves, its
+// time stays, all or none.
+func TestTaskReschedule(t *testing.T) {
+	a, _ := newApp(t, newEnv(t), nil)
+	must[*CollectionInfo](t)(a.Collections.Create(CollectionInput{Kind: "calendar", Name: "Work", Holds: []string{"task"}}))
+	late := must[*TaskDetail](t)(a.Tasks.Save(TaskInput{Summary: "Report", Due: When{Date: "2026-11-08", Time: "09:30"}}))
+	none := must[*TaskDetail](t)(a.Tasks.Save(TaskInput{Summary: "Slides"}))
+
+	before := outboxSeq(t, a)
+	if n := must[int](t)(a.Tasks.Reschedule([]string{late.ID, none.ID}, "2026-12-07")); n != 2 {
+		t.Errorf("rescheduled %d, want 2", n)
+	}
+	if outboxSeq(t, a) <= before {
+		t.Error("no outbox row")
+	}
+	if d := must[*TaskDetail](t)(a.Tasks.Get(late.ID)); d.Due.Date != "2026-12-07" || d.Due.Time != "09:30" || d.Summary != "Report" {
+		t.Errorf("late task: %+v", d.Due)
+	}
+	if d := must[*TaskDetail](t)(a.Tasks.Get(none.ID)); d.Due.Date != "2026-12-07" || d.Due.Time != "" {
+		t.Errorf("task without a due date: %+v", d.Due)
+	}
+	// Today's tasks now hold both; none is overdue before 09:30.
+	got := must[[]Task](t)(a.Tasks.List(TaskFilter{Show: "today"}))
+	if len(got) != 2 || got[0].Overdue || got[1].Overdue {
+		t.Errorf("today: %d tasks", len(got))
+	}
+	// A time already past (the clock says 09:00): due today, without it.
+	early := must[*TaskDetail](t)(a.Tasks.Save(TaskInput{Summary: "Call", Due: When{Date: "2026-12-01", Time: "08:00"}}))
+	must[int](t)(a.Tasks.Reschedule([]string{early.ID}, "2026-12-07"))
+	if d := must[*TaskDetail](t)(a.Tasks.Get(early.ID)); d.Due.Date != "2026-12-07" || d.Due.Time != "" || d.Overdue {
+		t.Errorf("past time: %+v, overdue %v", d.Due, d.Overdue)
+	}
+	// Again to the same day: nothing written.
+	before = outboxSeq(t, a)
+	if n := must[int](t)(a.Tasks.Reschedule([]string{late.ID}, "2026-12-07")); n != 0 {
+		t.Errorf("rescheduled %d to its own day", n)
+	}
+	if outboxSeq(t, a) != before {
+		t.Error("an unchanged task wrote a row")
+	}
+	// A bad ID or a bad date: nothing changes.
+	if _, err := a.Tasks.Reschedule([]string{late.ID, "01JD8K2Q7XG4M9T3V5W8Y0ZB1C"}, "2026-12-08"); err == nil {
+		t.Error("an unknown ID was accepted")
+	}
+	if _, err := a.Tasks.Reschedule([]string{late.ID}, "tomorrow"); err == nil {
+		t.Error("a bad date was accepted")
+	}
+	if d := must[*TaskDetail](t)(a.Tasks.Get(late.ID)); d.Due.Date != "2026-12-07" {
+		t.Errorf("after the errors: %+v", d.Due)
+	}
+}
