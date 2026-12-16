@@ -39,7 +39,17 @@ export default defineConfig({
   plugins: [svelte(), wails('./bindings'), excalidrawFonts()],
   // Loaded from the app's own assets: size is not a network cost. The
   // drawing pad (Excalidraw, React) is a chunk of its own, loaded when opened.
-  build: { chunkSizeWarningLimit: 3000 },
+  build: {
+    chunkSizeWarningLimit: 3000,
+    rolldownOptions: {
+      // Excalidraw's React libraries mark modules "use client", a hint for
+      // React server rendering that a client-only bundle drops: not a problem.
+      onwarn(warning, warn) {
+        if (warning.code === 'MODULE_LEVEL_DIRECTIVE' && warning.message.includes('use client')) return
+        warn(warning)
+      },
+    },
+  },
   test: {
     include: ['src/**/*.test.ts'],
     // Calendar tests need a zone with DST changes.
