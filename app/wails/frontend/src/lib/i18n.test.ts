@@ -3,9 +3,9 @@ import { fill, match, translate } from './i18n.svelte'
 
 describe('i18n', () => {
   it('matches a language the apps speak', () => {
-    expect(match(['de-DE', 'fr-BE', 'en'])).toBe('fr')
+    expect(match(['xx-XX', 'fr-BE', 'en'])).toBe('fr')
     expect(match(['fr_BE.UTF-8'])).toBe('fr')
-    expect(match(['de'])).toBe('en')
+    expect(match(['xx'])).toBe('en')
     expect(match([])).toBe('en')
   })
   it('fills placeholders and keeps unknown ones', () => {
@@ -21,6 +21,6 @@ describe('i18n', () => {
   it('translates, with English for a language it does not know', () => {
     expect(translate('fr', 'language.name')).toBe('Français')
     expect(translate('en', 'language.system', { name: 'Français' })).toBe('System (Français)')
-    expect(translate('de', 'language.name')).toBe('English')
+    expect(translate('xx', 'language.name')).toBe('English')
   })
 })

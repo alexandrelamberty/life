@@ -153,6 +153,10 @@ What Life Suite does today, part by part. Planned features are in the
   window (`life-desktop --capture`), a quick list of one item type with a quick
   viewer (`life-desktop --list memo`, `--view <id>`), and the palette in a
   window of its own (`life-desktop --palette`).
+- In English or French: the system's language, or the one chosen in
+  Settings → Appearance → Language on this device. Dates, numbers and
+  notifications follow it. Other languages can be added: see
+  [translating.md](translating.md).
 - On Linux, if you like, the palette opens your applications too: two
   letters of a name, a generic name or a keyword, and Enter. Bound to a
   shortcut, `life-desktop --palette` is an application launcher.
@@ -210,6 +214,8 @@ What Life Suite does today, part by part. Planned features are in the
 - Notifications as on the desktop, also while the app is closed: event and
   task alarms, tasks and memos due, sync problems; snooze or complete a task
   from the notification.
+- In the phone's language when it is French, or the one chosen in
+  Settings → Appearance.
 
 ## Website
 

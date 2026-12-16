@@ -46,6 +46,17 @@ Android app. The section of a version is the text of its GitHub release
   Ctrl+K or the palette window. Applications keep running when Life
   closes; terminal ones open in `$TERMINAL` (decision 0096).
 
+### Languages
+
+- The desktop and Android apps speak French: screens, notifications, the
+  tray and error messages, with dates and numbers written the French way.
+  They follow the system's language; Settings → Appearance → *Language*
+  chooses another on that device. `life` and `lifed` stay in English
+  (decision 0097).
+- Translating into another language is a JSON file to fill in:
+  `docs/translating.md` explains how, and `go run ./app/locales/i18n
+  missing <code>` lists what is left.
+
 ### Fixed
 
 - Saving right after typing could show "open …/edits/…: no such file";

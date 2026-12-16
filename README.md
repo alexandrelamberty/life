@@ -104,6 +104,7 @@ and being tested on Windows. Planned work is in the
 | [docs/configuration.md](docs/configuration.md) | Every setting in `config.toml` and `lifed.toml`, file locations, environment variables |
 | [docs/cutover.md](docs/cutover.md) | Moving every device from Radicale to `lifed` |
 | [docs/dav-compat.md](docs/dav-compat.md) | Checking DAV clients against `lifed` |
+| [docs/translating.md](docs/translating.md) | Translating the apps into another language |
 | [docs/development.md](docs/development.md) | Working on the code: layout, rules, tests, CI, releases, milestones |
 | [docs/SPEC.md](docs/SPEC.md) | The specification: what will be built and why |
 | [docs/decisions/](docs/decisions/) | Choices made during implementation that refine the spec |

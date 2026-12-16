@@ -182,7 +182,7 @@ Keystore (encrypted app preferences `wails_secure`, key `life-token:<server URL>
 | `~/.local/share/life/life.db.before-restore-<time>` | The database a restore replaced (`life restore` it to undo). Delete it when you no longer need it |
 | `~/.local/share/life/life.db.restoring` | The backup being restored, while `life restore` runs; removed after |
 | `~/.local/share/life/blobs/` | Attachment files, named by SHA-256 (`blobs/ab/cd/<sha256>`). Always in the folder of the database, so `--db` and `LIFE_DB` move it too. Files are never removed from it automatically |
-| `~/.local/state/life/desktop.json` | The desktop app's own preferences (theme, `site_dir`: the folder of Settings → Website, `keep_quick_list`: Settings → Appearance → Keep the quick list open after opening an item, `palette_open`: `viewer` when Ctrl+K opens items in the quick viewer, absent for this window, `keep_viewers`: the quick viewers' pin, each item in a viewer of its own). Written by the app |
+| `~/.local/state/life/desktop.json` | The desktop app's own preferences (theme, `site_dir`: the folder of Settings → Website, `keep_quick_list`: Settings → Appearance → Keep the quick list open after opening an item, `palette_open`: `viewer` when Ctrl+K opens items in the quick viewer, absent for this window, `keep_viewers`: the quick viewers' pin, each item in a viewer of its own, `language`: Settings → Appearance → Language, absent for the system's, `system_languages`: the web view's languages, for notifications written while no page runs). Written by the app |
 | `~/.local/state/life/app.log`, `app.log.1` | The app's log (decision 0067): what the desktop or Android app reports about itself, sync runs that changed something or failed, and errors, one line each, shown in Settings → Logs. Past 256 KiB it becomes `app.log.1` and a new one starts. Written by the app; the CLI writes nothing to it. Safe to delete |
 | `~/.local/state/life/edits/` | Edit buffers in progress: `<id>.md` and `<id>.json`. Kept after a crash until `life recover` handles them |
 | `~/.local/state/life/open/<id>/<name>` | Copies of attachments opened in another program (`life attachment open`, the app's open), under their own names. Safe to delete |
@@ -234,6 +234,7 @@ the change applies without restarting the app. A key inside an inline table
 | `SSL_CERT_FILE`, `SSL_CERT_DIR` | Extra trusted CA certificates on Linux, for a server certificate your system does not trust (Go standard behaviour) |
 | `VISUAL`, `EDITOR` | Editor (see *Overrides*) |
 | `NO_COLOR` | Any value turns off colours in `show --render` |
+| `LC_ALL`, `LC_MESSAGES`, `LANG` | The desktop app's language when Settings → Appearance → Language is *System*: the first of them that is set (`fr_BE.UTF-8` → French), else the web view's languages; English when the app does not speak it (decision 0097). `life` and `lifed` are always in English |
 | `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_STATE_HOME` | Base directories (see *File locations*) |
 
 ### Website (`site.toml`)

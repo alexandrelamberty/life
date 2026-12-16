@@ -2249,7 +2249,8 @@ at one for its name, as used below):
   code or with a code, unpair, a full sync, the sync state), Devices (when
   paired: whether this device is an admin; on an admin device the server's
   devices, revoke one, make one an admin, and Pair a device, which shows a QR
-  code for the new device to scan; decisions 0070, 0071), Appearance (theme: system, light, dark; folded menu;
+  code for the new device to scan; decisions 0070, 0071), Appearance (theme: system, light, dark; language: the system's, English
+  or French, decision 0097; folded menu;
   keeping the quick list open; keeping quick viewers open; where Ctrl+K opens items),
   Notifications (what reminds you, see *Notifications* above), Collections, Logs (the app's log, newest first: sync runs that changed
   something or failed, errors; a level filter, Copy for a bug report, and Open

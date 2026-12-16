@@ -53,10 +53,10 @@ func TestMatchAndBase(t *testing.T) {
 			t.Errorf("Base(%q) = %q, want %q", in, got, want)
 		}
 	}
-	if got := Match("de-DE", "fr-BE", "en"); got != "fr" {
+	if got := Match("xx-XX", "fr-BE", "en"); got != "fr" {
 		t.Errorf("Match = %q", got)
 	}
-	if got := Match("de", "C"); got != "en" {
+	if got := Match("xx", "C"); got != "en" {
 		t.Errorf("Match none = %q", got)
 	}
 	if langs := Languages(); len(langs) < 2 || langs[0] != (Language{"en", "English"}) {
