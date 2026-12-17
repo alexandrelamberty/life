@@ -291,12 +291,12 @@
     font-size: var(--text-sm);
   }
   /* Narrower windows: the three columns wrap. */
+  /* The screen keeps the window's height and scrolls (.screen); the
+     columns take their own height instead of shrinking into it. */
   @media (max-width: 1100px) {
-    .today-screen {
-      height: auto;
-    }
     .columns {
-      grid-template-columns: 1fr;
+      flex: none;
+      grid-template-columns: minmax(0, 1fr);
     }
     .stack > :global(*),
     .columns > :global(*) {
@@ -309,9 +309,6 @@
     }
   }
   /* The phone: one column, the page scrolls. */
-  :global(html.mobile) .today-screen {
-    height: auto;
-  }
   :global(html.mobile) .head {
     flex-direction: column;
     align-items: flex-start;
@@ -320,7 +317,8 @@
     justify-content: flex-start;
   }
   :global(html.mobile) .columns {
-    grid-template-columns: 1fr;
+    flex: none;
+    grid-template-columns: minmax(0, 1fr);
   }
   :global(html.mobile) .stack > :global(*) {
     flex: none;

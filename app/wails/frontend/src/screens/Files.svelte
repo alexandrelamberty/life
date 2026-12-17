@@ -873,6 +873,7 @@
   .top {
     padding: 1.1rem 1.5rem 0.4rem;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.5rem;
   }
   .crumbs {
@@ -882,6 +883,12 @@
     gap: 0.4rem;
     color: var(--fg-faint);
     min-width: 0;
+  }
+  /* A long folder name wraps, even without spaces, and stays in the column. */
+  .crumbs a,
+  .crumbs h1 {
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
   .crumbs a {
     color: var(--fg-muted);

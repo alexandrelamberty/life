@@ -34,6 +34,9 @@
     justify-content: center;
     width: var(--size);
     height: var(--size);
+    /* Round on the phone too, where buttons get a min-height (app.css). */
+    min-height: 0;
+    position: relative;
     margin-top: 0.05rem;
     padding: 0;
     border: 1.5px solid var(--border-strong);
@@ -41,6 +44,12 @@
     background: transparent;
     color: var(--accent-fg, #fff);
     cursor: pointer;
+  }
+  /* The phone: a finger-sized tap area around the small circle. */
+  :global(html.mobile) .check::before {
+    content: '';
+    position: absolute;
+    inset: -0.6rem;
   }
   .check:hover:not(:disabled) {
     background: var(--bg-hover);

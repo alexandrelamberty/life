@@ -103,7 +103,12 @@ the new data (subtasks, mood, starred contacts and more).
   of what it links to, or the link's own label.
 - `life cal --help` and the others said "a event" and "journal entrys".
 - Files: with a file selected, a long location in its details and a long
-  folder name in the title ran off the screen instead of wrapping.
+  folder name in the title ran off the screen instead of wrapping. A folder
+  name without spaces now wraps too.
+- The phone: Today did not scroll, and its cards ran past the right edge
+  (narrow desktop windows too).
+- The phone: a task's round check (its priority colour) was drawn as an
+  oval; it stays round, with a larger tap area around it.
 
 ### Upgrading
 
