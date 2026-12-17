@@ -2122,22 +2122,58 @@ at one for its name, as used below):
   refused, allow it in the system's settings. The item must be saved once
   (a new item has no attachments yet). On Linux the desktop app reaches the
   camera through PipeWire (see *Build* under the desktop app).
-- **Whiteboards** (decision 0089): *Whiteboards* in the menu (on the phone
-  and tablet under More) lists them; its + makes one, named *Whiteboard*
-  (rename it like any note), and opens it; so do Go to → Whiteboards and
-  New → Whiteboard in the Ctrl+K palette. A whiteboard's page has *Open
-  the whiteboard*: the drawing pad with three more buttons in its bar.
-  *Add files* attaches files to the board's note and places them in the
-  middle of the view: pictures as a preview, other files as a card with
-  the file's icon, name and size. The files button lists the note's files
-  to place one again. *Card or preview* switches the selected files. A
-  placed file's link (the arrow at its corner) opens it in the app's viewer
-  over the board; Escape closes it. *Save* (Ctrl+S) stores the board as
-  `board.svg`, shown at the top of the note. Everything under it is the
-  note's own text, edited with Edit. A whiteboard is a note marked
-  `board: true`: Notes leaves it out, All shows it. The CLI and older apps
-  show it as a note with its picture (`life note set <id> board=` makes it
-  a plain note). Removing a file from the board keeps it on the note.
+- **Whiteboards** (decisions 0089, 0108): *Whiteboards* in the menu (on
+  the phone and tablet under More) opens their screen: a gallery of the
+  boards on the left, each with its picture, when it changed and its
+  notebook, and the board you chose beside it. + makes one, named
+  *Whiteboard*; so do Go to → Whiteboards and New → Whiteboard in the
+  Ctrl+K palette. The search above the gallery finds boards by their
+  title, their note's text and the words written on them (texts, labels,
+  sticky notes, frame names). On the phone the gallery and the board take
+  turns; ‹ Whiteboards goes back.
+  - **In place:** click the title to rename the board (Enter keeps it,
+    Escape undoes). The notebook chip moves it to another notebook, and the
+    tags are chips with *+ Tag*. Beside them the board says *Saved*: it
+    saves by itself a moment after each change, when the window hides and
+    when you open another board. Ctrl+S saves at once.
+  - **Drawing:** Excalidraw's toolbar is at the top: select, hand, shapes,
+    arrows, lines, the pen, text, pictures, the eraser, and under its last
+    button the frame (F) and more. Letter or number shortcuts pick a tool.
+    A selection shows its properties on the right: stroke and fill
+    colours, width, style, sloppiness (clean or sketchy), edges, font,
+    layers, and actions (duplicate, delete, link). Zoom, *Fit* (the whole
+    board) and undo / redo are at the bottom left. New boards draw clean
+    lines in Nunito on a dotted grid.
+  - **The board's tools** (top right of the board): the sticky note adds
+    one in the middle of the view (its arrow picks yellow, pink, green or
+    blue; double-click it to write). *Add files* attaches files to the
+    board's note and places them: pictures as a preview, other files as a
+    card with the file's icon, name and size. The files button lists the
+    note's files to place one again. *Card or preview* switches the
+    selected files. *Link to a note* links the selected shapes to an item
+    you search for: a click on the link opens the item, and the board
+    counts it in its links. A placed file's link opens the file in the
+    app's viewer over the board; Escape closes it. Removing a file from
+    the board keeps it on the note.
+  - **Header buttons:** ⋯ has *Open as a note* (the board as a note, to
+    edit the note's own text under its picture), *Fit the whole board* and
+    Delete. ⓘ shows the Details column (properties, links, attachments);
+    *N links* opens it too.
+  - **Export** saves the board as an *SVG picture* (it opens in Excalidraw
+    again), a *PNG picture* (twice its size) or a *PDF* with a page per
+    frame (or one page for a board without frames), where you choose. On
+    the phone and tablet the file is attached to the board instead.
+  - **Present** shows the board over the whole window, frame by frame:
+    → or Space for the next, ← for the previous, Home and End, Esc to stop
+    (the buttons at the bottom do the same). Frames go in rows from the
+    top, each row from the left. A board without frames is shown whole.
+
+  A whiteboard is a note marked `board: true`: Notes leaves it out, All
+  shows it. Its picture, `board.svg`, opens the note's text, and
+  `board_text` in its frontmatter holds the words on it for search. The
+  CLI and older apps show it as a note with its picture
+  (`life note set <id> board=false` makes it a plain note). The minimap
+  is *later*.
 - **Rendering code** (decision 0058): a fenced block marked
   ` ```html render `, ` ```markdown render ` (or `md`) or ` ```svg render `
   shows its code and, under it, what it renders to: HTML sanitised as a

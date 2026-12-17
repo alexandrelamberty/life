@@ -365,10 +365,11 @@ export function SaveAttachment(attID: string, dest: string): $CancellablePromise
 /**
  * SaveBoard stores data, the board's SVG in base64, as the picture of
  * whiteboard id: in place of the one before, or at the top of its body the
- * first time.
+ * first time. text is the words written on the board, one per line, which
+ * search and the list's filter find it by (decision 0108).
  */
-export function SaveBoard(id: string, data: string): $CancellablePromise<$models.Attachment | null> {
-    return $Call.ByID(1661911833, id, data);
+export function SaveBoard(id: string, data: string, text: string): $CancellablePromise<$models.Attachment | null> {
+    return $Call.ByID(1661911833, id, data, text);
 }
 
 /**

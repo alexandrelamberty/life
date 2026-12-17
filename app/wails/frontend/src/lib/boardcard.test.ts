@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canPreview, cardSVG, fileLink, fitPreview, kindLabel, linkedFile, placement, shorten } from './boardcard'
+import { canPreview, cardSVG, fileLink, fitPreview, itemLink, kindLabel, linkedFile, linkedItem, placement, shorten } from './boardcard'
 
 const id = '01M9XQV6GXK7RP92GFC63G1DAY'
 
@@ -10,6 +10,15 @@ describe('board files (decision 0089)', () => {
     for (const other of [null, undefined, '', 'https://example.com', 'attachment:nope', 'attachment:' + id + 'x']) {
       expect(linkedFile(other)).toBeNull()
     }
+  })
+
+  it('links an element to an item and reads it back (decision 0108)', () => {
+    expect(itemLink(id)).toBe('item:' + id)
+    expect(linkedItem(itemLink(id))).toBe(id)
+    for (const other of [null, '', fileLink(id), 'item:nope', 'https://example.com']) {
+      expect(linkedItem(other)).toBeNull()
+    }
+    expect(linkedFile(itemLink(id))).toBeNull()
   })
 
   it.each([

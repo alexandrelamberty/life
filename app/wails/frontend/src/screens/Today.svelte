@@ -157,7 +157,7 @@
         <ul>
           {#each pinned as it (it.id)}
             <li>
-              <a href={itemHref(it.type, it.id)} title={it.title}>
+              <a href={itemHref(it.board ? 'board' : it.type, it.id)} title={it.title}>
                 <TypeIcon type={it.board ? 'board' : it.type} boxed size={15} />
                 <span class="title">{it.title}</span>
                 <span class="type">{typeName(it.board ? 'board' : it.type).toLowerCase()}</span>

@@ -37,8 +37,17 @@ func (t *Tx) indexItem(it *model.Item) error {
 		}
 	}
 	_, err := t.tx.ExecContext(t.ctx, `INSERT INTO search_fts(ref, kind, title, body, tags) VALUES (?, ?, ?, ?, ?)`,
-		it.ID, string(it.Type), it.Title, it.Body, strings.Join(it.Tags, " "))
+		it.ID, string(it.Type), it.Title, searchBody(it), strings.Join(it.Tags, " "))
 	return err
+}
+
+// searchBody is what search reads of an item: its body, and on a
+// whiteboard the words written on it (board_text, decision 0108).
+func searchBody(it *model.Item) string {
+	if s, ok := it.Extra["board_text"].(string); ok && s != "" {
+		return it.Body + "\n\n" + s
+	}
+	return it.Body
 }
 
 func (t *Tx) unindex(id string) error {

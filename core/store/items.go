@@ -86,7 +86,8 @@ type ItemFilter struct {
 	IDPrefix     string // upper-cased before matching
 	TitleLike    string // case-insensitive substring of the title (or memo first line)
 	// Text keeps items whose title or body holds every word of it, case
-	// ignored (ASCII letters; the list's filter field, decision 0107).
+	// ignored (ASCII letters; the list's filter field, decision 0107); on a
+	// whiteboard, also the words written on it (board_text, decision 0108).
 	Text        string
 	Pinned      bool   // only pinned items
 	PinnedFirst bool   // pinned items before the others, each part in Sort's order (decision 0061)
@@ -281,8 +282,10 @@ func itemWhere(f ItemFilter) ([]string, []any) {
 		args = append(args, len(f.IDPrefix), strings.ToUpper(f.IDPrefix))
 	}
 	for _, w := range strings.Fields(f.Text) {
-		where = append(where, `(instr(lower(title), lower(?)) > 0 OR instr(lower(body), lower(?)) > 0)`)
-		args = append(args, w, w)
+		// A whiteboard's words count as its text (decision 0108).
+		where = append(where, `(instr(lower(title), lower(?)) > 0 OR instr(lower(body), lower(?)) > 0
+			OR instr(lower(coalesce(json_extract(extra, '$.board_text'), '')), lower(?)) > 0)`)
+		args = append(args, w, w, w)
 	}
 	if f.TitleLike != "" {
 		// instr on lower() is a plain substring test: no LIKE wildcards to escape.

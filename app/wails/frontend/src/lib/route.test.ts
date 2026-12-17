@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { href, itemEditHref, itemHref, parseRoute, routeFor } from './route'
+import { boardsRedirect, href, itemEditHref, itemHref, parseRoute, routeFor } from './route'
 
 describe('parseRoute', () => {
   it.each([
@@ -63,4 +63,17 @@ describe('itemEditHref', () => {
   ])('%s', (_, isNew, from, want) => {
     expect(itemEditHref('note', 'X', isNew, from)).toBe(want)
   })
+})
+
+describe('whiteboards (decision 0108)', () => {
+  it('opens a board on its screen', () => {
+    expect(itemHref('board', 'B')).toBe('#/boards/B')
+  })
+  const cases: [string, string, string | null][] = [
+    ['the old list', '#/items/board', '#/boards'],
+    ['a board in it', '#/items/board?id=B', '#/boards/B'],
+    ['a saved filter stays', '#/items/board?tag=x', null],
+    ['other lists', '#/items/note', null],
+  ]
+  it.each(cases)('%s', (_, hash, want) => expect(boardsRedirect(parseRoute(hash))).toBe(want))
 })

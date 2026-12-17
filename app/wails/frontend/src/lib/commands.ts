@@ -78,7 +78,7 @@ export function commands(): Command[] {
         run: (c) => (c.quick ? UI.Quick('list', ty) : c.open(href('items', ty))),
       }),
     ),
-    { id: 'go.boards', title: typesName('board'), group: go, keywords: t('commands.boards.keywords'), run: (c) => c.open(href('items', 'board')) },
+    { id: 'go.boards', title: typesName('board'), group: go, keywords: t('commands.boards.keywords'), run: (c) => c.open(href('boards')) },
     { id: 'go.items', title: t('commands.all_items'), group: go, run: (c) => c.open(href('items')) },
     { id: 'go.tasks', title: typesName('task'), group: go, keywords: t('commands.tasks.keywords'), run: (c) => c.open(href('tasks')) },
     { id: 'go.calendar.day', title: t('commands.calendar.day'), group: go, keywords: t('commands.calendar.keywords'), run: (c) => c.open(href('calendar', 'day')) },
@@ -131,7 +131,7 @@ export function commands(): Command[] {
         keywords: t('commands.new.keywords'),
         run: (c) => c.draft(ItemService.New(ty, '')),
       })),
-    // A whiteboard opens in this window's drawing pad (decision 0089).
+    // A whiteboard opens on this window's Whiteboards screen (decision 0108).
     { id: 'new.board', title: typeName('board'), group: nu, keywords: t('commands.new.board.keywords'), when: mainWindow, run: () => newBoard() },
     {
       id: 'new.event',

@@ -219,7 +219,7 @@
         </nav>
         <span class="spacer"></span>
         {#if item.board}
-          <IconButton kind="primary" icon={Presentation} label={t('item.open_board')} onclick={() => attempt(openBoard(id))} />
+          <IconButton kind="primary" icon={Presentation} label={t('item.open_board')} onclick={() => openBoard(id)} />
         {:else}
           <Segmented
             label={t('item.mode')}

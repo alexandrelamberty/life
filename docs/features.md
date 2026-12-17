@@ -225,9 +225,14 @@ What Life Suite does today, part by part. Planned features are in the
 - Drawings on Excalidraw: a pen (pressure, palm rejection), a finger or the
   mouse, shapes, arrows, text and pictures, saved as an SVG attachment you
   can open and edit again; older sketches open as freehand lines.
-- Whiteboards: Excalidraw boards that hold the note's files as cards or
-  previews, each opening in the app's viewer; a board is a note, so it
-  syncs, exports and shows everywhere as a picture.
+- Whiteboards: a screen of their own with a gallery of thumbnails and a
+  search that reads the words on the boards; Excalidraw in the app's style
+  on a dotted grid, saved by itself; title, notebook and tags edited in
+  place; sticky notes, frames, the note's files as cards or previews (each
+  opening in the app's viewer) and links to notes; Present frame by frame
+  and Export as SVG, PNG or a PDF with a page per frame. A board is a note,
+  so it syncs, exports and shows everywhere as a picture. The minimap is
+  *later*.
 - Photos and sound recordings taken in the editor (camera and microphone
   buttons), checked, then attached and inserted at the cursor; desktop,
   phone and tablet.

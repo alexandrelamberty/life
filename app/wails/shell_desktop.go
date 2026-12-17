@@ -5,6 +5,7 @@ package main
 import (
 	_ "embed"
 	"fmt"
+	"os"
 	"path"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -143,6 +144,18 @@ func (s *shell) saveVCard(id, filename string) (bool, error) {
 		return false, err
 	}
 	return true, s.svc.Contacts.SaveVCard(id, dest)
+}
+
+func (s *shell) saveData(filename string, data []byte) (bool, error) {
+	dest, err := s.app.Dialog.SaveFile().
+		SetFilename(filename).
+		CanCreateDirectories(true).
+		AttachToWindow(s.main).
+		PromptForSingleSelection()
+	if err != nil || dest == "" {
+		return false, err
+	}
+	return true, os.WriteFile(dest, data, 0o644)
 }
 
 func (s *shell) saveServerBackup(name string) (bool, error) {

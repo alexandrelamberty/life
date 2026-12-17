@@ -64,6 +64,7 @@ type ItemSummary struct {
 	Archived  bool     `json:"archived"`
 	Published bool     `json:"published"`
 	Board     bool     `json:"board"`              // a whiteboard (decision 0089)
+	Picture   string   `json:"picture,omitempty"`  // a whiteboard's picture (board.svg) for its thumbnail; "" before its first save (decision 0108)
 	Status    string   `json:"status,omitempty"`   // idea/project status, article read_status
 	Due       string   `json:"due,omitempty"`      // memo/project due date
 	Category  string   `json:"category,omitempty"` // notes, projects, articles (decisions 0041, 0080)
@@ -124,7 +125,14 @@ func (s *ItemService) List(f ItemFilter) ([]ItemSummary, error) {
 	nb := s.notebooks(ctx)
 	out := []ItemSummary{}
 	for _, it := range list {
-		out = append(out, s.summary(it, nb))
+		sum := s.summary(it, nb)
+		if sum.Board {
+			// The gallery shows each board's picture (decision 0108).
+			if pic, err := s.a.c.Items.BoardPicture(ctx, it.ID); err == nil && pic != nil {
+				sum.Picture = pic.ID
+			}
+		}
+		out = append(out, sum)
 	}
 	return out, nil
 }
@@ -207,6 +215,18 @@ func excerpt(it *model.Item) string {
 		parts = append(parts, line)
 		if n += len(line); n > 160 {
 			break
+		}
+	}
+	if board {
+		// The words on the board after the note's own text (decision 0108).
+		for _, line := range strings.Split(items.BoardText(it), "\n") {
+			if n > 160 {
+				break
+			}
+			if line = strings.TrimSpace(line); line != "" {
+				parts = append(parts, line)
+				n += len(line)
+			}
 		}
 	}
 	s := strings.Join(parts, " ")
@@ -569,7 +589,14 @@ func (s *ItemService) Complete(text string, limit int) ([]ItemSummary, error) {
 	nb := s.notebooks(ctx)
 	out := []ItemSummary{}
 	for _, it := range list {
-		out = append(out, s.summary(it, nb))
+		sum := s.summary(it, nb)
+		if sum.Board {
+			// The gallery shows each board's picture (decision 0108).
+			if pic, err := s.a.c.Items.BoardPicture(ctx, it.ID); err == nil && pic != nil {
+				sum.Picture = pic.ID
+			}
+		}
+		out = append(out, sum)
 	}
 	return out, nil
 }

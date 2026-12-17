@@ -30,12 +30,13 @@
   import Settings from './screens/Settings.svelte'
   import Tasks from './screens/Tasks.svelte'
   import Today from './screens/Today.svelte'
+  import Whiteboards from './screens/Whiteboards.svelte'
   import { ItemService, SettingsService, SyncService, UI, events, message, on } from './lib/api'
   import { debounce } from './lib/debounce'
   import { app, go } from './lib/state.svelte'
   import { sketchpad } from './lib/sketchpad.svelte'
   import { capturepad } from './lib/capturepad.svelte'
-  import { href, itemHref } from './lib/route'
+  import { boardsRedirect, href, itemHref } from './lib/route'
   import { filesPlace, quickShareFile as quickShareFileOf } from './lib/files'
   import { applyTheme } from './lib/theme'
   import { keyboardHeight, safeAreaVars } from './lib/platform'
@@ -45,6 +46,12 @@
   // #/collections (older links, --open collections): it is a page of Settings now.
   $effect(() => {
     if (r.name === 'collections') location.replace(href('settings', 'collections'))
+  })
+
+  // #/items/board (older links, the menu before v0.9): the Whiteboards screen (decision 0108).
+  $effect(() => {
+    const to = boardsRedirect(r)
+    if (to) location.replace(to)
   })
 
   // #/item/<id> (--open, older links): open the item in its type's list instead.
@@ -60,7 +67,7 @@
   // A screen is built anew only when the screen changes. List screens follow
   // their selection (a contact, a task, a day, a section) through their props,
   // so a click in the list keeps the list, its scroll and its search.
-  const followsSelection = ['items', 'tasks', 'task', 'calendar', 'journal', 'contacts', 'files', 'settings']
+  const followsSelection = ['items', 'boards', 'tasks', 'task', 'calendar', 'journal', 'contacts', 'files', 'settings']
   let screenKey = $derived(
     (r.name === 'task' ? 'tasks' : r.name) + '/' + (followsSelection.includes(r.name) ? '' : r.params.join('/')),
   )
@@ -183,7 +190,9 @@
     {#if r.name === 'today'}
       <Today />
     {:else if r.name === 'items'}
-      <Items type={r.params[0] ?? ''} />
+      {#if !boardsRedirect(r)}<Items type={r.params[0] ?? ''} />{/if}
+    {:else if r.name === 'boards'}
+      <Whiteboards id={r.params[0] ?? ''} />
     {:else if r.name === 'item'}
       {#if itemError}<div class="screen"><p class="error">{itemError}</p></div>{/if}
     {:else if r.name === 'edit'}

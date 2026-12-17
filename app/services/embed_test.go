@@ -221,7 +221,7 @@ func TestBoards(t *testing.T) {
 
 	b64 := func(s string) string { return base64.StdEncoding.EncodeToString([]byte(s)) }
 	before := rec.count(EventDataChanged)
-	pic := must[*Attachment](t)(a.Items.SaveBoard(b.ID, b64(`<svg xmlns="http://www.w3.org/2000/svg"/>`)))
+	pic := must[*Attachment](t)(a.Items.SaveBoard(b.ID, b64(`<svg xmlns="http://www.w3.org/2000/svg"/>`), ""))
 	if pic.Filename != "board.svg" || rec.count(EventDataChanged) != before+1 {
 		t.Fatalf("picture %+v", pic)
 	}
@@ -230,14 +230,20 @@ func TestBoards(t *testing.T) {
 		t.Errorf("board after save: %+v", got)
 	}
 	for _, s := range must[[]ItemSummary](t)(a.Items.List(ItemFilter{Boards: "only"})) {
-		if !s.Board || s.Excerpt != "" {
+		if !s.Board || s.Excerpt != "" || s.Picture != pic.ID {
 			t.Errorf("summary %+v", s)
 		}
+	}
+	// The words on the board make its excerpt and find it (decision 0108).
+	pic = must[*Attachment](t)(a.Items.SaveBoard(b.ID, b64(`<svg xmlns="http://www.w3.org/2000/svg"/>`), "Today view\nDetail drawer"))
+	found := must[[]ItemSummary](t)(a.Items.List(ItemFilter{Boards: "only", Text: "drawer"}))
+	if len(found) != 1 || found[0].Excerpt != "Today view Detail drawer" || found[0].Picture != pic.ID {
+		t.Errorf("found by board text: %+v", found)
 	}
 	if again := must[*Attachment](t)(a.Items.BoardPicture(b.ID)); again == nil || again.ID != pic.ID {
 		t.Errorf("picture %+v", again)
 	}
-	if _, err := a.Items.SaveBoard(b.ID, "%%%"); err == nil {
+	if _, err := a.Items.SaveBoard(b.ID, "%%%", ""); err == nil {
 		t.Error("bad base64 accepted")
 	}
 }

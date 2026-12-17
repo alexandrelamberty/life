@@ -905,6 +905,11 @@ export interface ItemSummary {
     "board": boolean;
 
     /**
+     * a whiteboard's picture (board.svg) for its thumbnail; "" before its first save (decision 0108)
+     */
+    "picture"?: string;
+
+    /**
      * idea/project status, article read_status
      */
     "status"?: string;

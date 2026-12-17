@@ -88,6 +88,9 @@
   let onItems = $derived(r.name === 'items' && !savedOn)
   let notebookOn = $derived(onItems && !r.params[0] && filterQuery(r.query).startsWith('notebook=') && !filterQuery(r.query).includes('&') ? r.query.notebook : '')
 
+  /** Whiteboards have their own screen (decision 0108); the other types are lists of items. */
+  const listOf = (ty: string) => (ty === 'board' ? href('boards') : href('items', ty))
+
   function typeCount(type: string): number | undefined {
     return counts ? (counts.types?.[type] ?? 0) : undefined
   }
@@ -193,7 +196,7 @@
   {#each types as ty (ty)}
     {@const Icon = typeIcons[ty]}
     <div class="with-add">
-      <a class="item" href={href('items', ty)} class:active={onItems && r.params[0] === ty} title={folded ? typesName(ty) : undefined}>
+      <a class="item" href={listOf(ty)} class:active={ty === 'board' ? r.name === 'boards' : onItems && r.params[0] === ty} title={folded ? typesName(ty) : undefined}>
         <Icon size={16} />
         {#if !folded}
           <span class="label">{typesName(ty)}</span>

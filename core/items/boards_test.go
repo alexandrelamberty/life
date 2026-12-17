@@ -70,7 +70,7 @@ func TestBoards(t *testing.T) {
 		t.Fatal(err)
 	}
 	card, _ := s.Attach(ctx, b.ID, "plan.pdf", strings.NewReader("%PDF-1.4"), false)
-	first, err := s.SaveBoard(ctx, b.ID, []byte("<svg>1</svg>"))
+	first, err := s.SaveBoard(ctx, b.ID, []byte("<svg>1</svg>"), "Roadmap\nDetail drawer")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,14 +82,38 @@ func TestBoards(t *testing.T) {
 		t.Fatalf("body %q, want %q", got.Body, want)
 	}
 
+	// The words on the board are kept beside it (decision 0108): the list's
+	// filter and search find the board by them.
+	if BoardText(got) != "Roadmap\nDetail drawer" {
+		t.Errorf("board text %q", BoardText(got))
+	}
+	if found := ids(store.ItemFilter{Text: "drawer"}); len(found) != 1 || found[0] != b.ID {
+		t.Errorf("text filter on board words: %v", found)
+	}
+	hits, err := s.DB.QueryContext(ctx, `SELECT ref FROM search_fts WHERE search_fts MATCH '"drawer"'`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for hits.Next() {
+		n++
+	}
+	hits.Close()
+	if n != 1 {
+		t.Errorf("search index: %d hits for a word on the board", n)
+	}
+
 	// Saving again replaces it in place; the board's files stay.
-	second, err := s.SaveBoard(ctx, b.ID, []byte("<svg>2</svg>"))
+	second, err := s.SaveBoard(ctx, b.ID, []byte("<svg>2</svg>"), "  Roadmap  ")
 	if err != nil {
 		t.Fatal(err)
 	}
 	got, _ = s.Get(ctx, b.ID)
 	if want := "{{< attachment " + second.ID + " >}}\n\nIdeas from the meeting."; got.Body != want {
 		t.Fatalf("body %q, want %q", got.Body, want)
+	}
+	if BoardText(got) != "Roadmap" {
+		t.Errorf("board text after the second save %q", BoardText(got))
 	}
 	pic, _ := s.BoardPicture(ctx, b.ID)
 	if pic == nil || pic.ID != second.ID {
@@ -100,9 +124,43 @@ func TestBoards(t *testing.T) {
 		t.Errorf("attachments %v", list)
 	}
 
+	// A picture whose reference was taken out of the text goes back at the top.
+	got.Body = "Ideas from the meeting."
+	if err := s.Save(ctx, got, ""); err != nil {
+		t.Fatal(err)
+	}
+	third, err := s.SaveBoard(ctx, b.ID, []byte("<svg>3</svg>"), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, _ = s.Get(ctx, b.ID)
+	if want := "{{< attachment " + third.ID + " >}}\n\nIdeas from the meeting."; got.Body != want {
+		t.Fatalf("body after removal %q, want %q", got.Body, want)
+	}
+	if _, ok := got.Extra[BoardTextKey]; ok {
+		t.Errorf("an empty board keeps its text key: %v", got.Extra)
+	}
+
 	// Not a board.
-	if _, err := s.SaveBoard(ctx, plain.ID, []byte("<svg/>")); !errors.Is(err, ErrNotBoard) {
+	if _, err := s.SaveBoard(ctx, plain.ID, []byte("<svg/>"), ""); !errors.Is(err, ErrNotBoard) {
 		t.Errorf("plain note: %v", err)
+	}
+}
+
+func TestClipText(t *testing.T) {
+	for _, c := range []struct {
+		in   string
+		n    int
+		want string
+	}{
+		{"short", 10, "short"},
+		{"one line\ntwo lines", 12, "one line"},
+		{"ééé", 3, "é"},
+		{"abcdef", 4, "abcd"},
+	} {
+		if got := clipText(c.in, c.n); got != c.want {
+			t.Errorf("clipText(%q, %d) = %q, want %q", c.in, c.n, got, c.want)
+		}
 	}
 }
 
