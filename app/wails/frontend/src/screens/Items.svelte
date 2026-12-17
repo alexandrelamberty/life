@@ -754,11 +754,11 @@
 <style>
   .split {
     display: grid;
-    grid-template-columns: var(--list-w, minmax(18rem, 26rem)) 1fr;
+    grid-template-columns: var(--list-w, minmax(18rem, 26rem)) minmax(0, 1fr);
     height: 100%;
   }
   .split.nolist {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .pane {
     position: relative;
@@ -767,6 +767,7 @@
     border-right: 1px solid var(--border);
     padding: 1rem 0 0;
     min-height: 0;
+    min-width: 0;
   }
   .pane > .toolbar,
   .pane > .field,
@@ -952,8 +953,10 @@
   }
 
   /* The phone: one pane at a time. */
+  /* minmax(0, …): a long excerpt line ends in … instead of widening the
+     screen past the phone's edge (the toolbar went off to the right). */
   :global(html.mobile) .split {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   :global(html.mobile) .split.open > .pane,
   :global(html.mobile) .split:not(.open) > .detail {
