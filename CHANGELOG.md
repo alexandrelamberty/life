@@ -46,7 +46,7 @@ the new data (subtasks, mood, starred contacts and more).
 
 ### Tasks
 
-- Centred on wide screens. Tabs with counts, a board with columns and cards (drag between them), a
+- The columns (or the list) centred on wide screens. Tabs with counts, a board with columns and cards (drag between them), a
   *Done this week* fold and a drawer with the task's details.
 - Subtasks: a task can have child tasks, stored as standard iCalendar
   (`RELATED-TO`), so other CalDAV apps keep them (decision 0100).

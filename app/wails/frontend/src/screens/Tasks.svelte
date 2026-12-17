@@ -111,9 +111,10 @@
   let filters = $derived({ text, priority: Number(priority) || 0, tag })
   let visible = $derived(tasks.filter((x) => inView(x, view, today) && matches(x, filters)))
   let cols = $derived(columns(shown, visible))
-  // Wide screens: the pane is centred (like Journal), as wide as its columns
-  // (24rem each, 0.9rem apart, the screen's padding) or, as a list, 58rem.
-  let paneMax = $derived(board ? `calc(${cols.length} * 24rem + ${Math.max(cols.length - 1, 0)} * 0.9rem + 3rem)` : '58rem')
+  // Wide screens: the header and tabs take the full width; the content is
+  // centred (like Journal): the board as wide as its columns (24rem each,
+  // 0.9rem apart), the list 58rem.
+  let contentMax = $derived(board ? `calc(${cols.length} * 24rem + ${Math.max(cols.length - 1, 0)} * 0.9rem)` : '58rem')
   // Finished this week, per column: the fold under the Open tab.
   let weekFrom = $derived(startOfWeek(now, weekStart))
   let doneCols = $derived(view === 'open' ? columns(shown, doneSince(tasks, weekFrom).filter((x) => matches(x, filters))) : [])
@@ -307,7 +308,7 @@
 {/snippet}
 
 <div class="split" class:with-detail={!!detail} style:--details-w={app.columnWidths['task.details'] ? `${app.columnWidths['task.details']}px` : null}>
-  <section class="screen list-pane" class:board-pane={!app.mobile} style:--pane-max={app.mobile ? null : paneMax}>
+  <section class="screen list-pane" class:board-pane={!app.mobile} style:--content-max={app.mobile ? null : contentMax}>
     <header class="head">
       <h1>{t('tasks.title')}</h1>
       <span class="count">{t('tasks.open_count', { n: counts.open })}</span>
@@ -405,6 +406,7 @@
         {/each}
       </div>
     {:else}
+      <div class="list-body">
       <form class="quick" onsubmit={async (e) => {
         e.preventDefault()
         const summary = quick.trim()
@@ -445,6 +447,7 @@
           <li class="empty">{t('tasks.none')}</li>
         {/each}
       </ul>
+      </div>
     {/if}
   </section>
   {#if detail}
@@ -537,11 +540,19 @@
   .board-pane {
     display: flex;
     flex-direction: column;
-    justify-self: center;
-    width: 100%;
-    max-width: var(--pane-max, none);
     min-width: 0;
     overflow: hidden;
+  }
+  .board-pane .board,
+  .board-pane .list-body {
+    width: 100%;
+    max-width: var(--content-max, none);
+    margin-inline: auto;
+  }
+  .board-pane .list-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
   }
   .board {
     flex: 1;

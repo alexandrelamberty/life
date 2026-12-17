@@ -8,8 +8,9 @@ Using v0.9.0-rc.3 on a wide screen, the user asked for these changes before the 
 
 ## Decision
 
-- **Tasks** is centred on wide screens, as Journal is: the board is as wide
-  as its columns (24rem each), the list 58rem.
+- **Tasks** keeps its header and tabs the full width, as Journal keeps its
+  top bar, and centres its content on wide screens: the board as wide as
+  its columns (24rem each), the list 58rem (it now scrolls inside the pane).
 - **Dragging a task** (a board card, a task from the Calendar's *To
   schedule*) shows the card itself under the pointer, held where it was
   grabbed (`lib/dragimage.ts`, `holdDragImage`). WebKitGTK's own picture

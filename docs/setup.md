@@ -2283,8 +2283,9 @@ at one for its name, as used below):
   the app's window never loads another page. A file attached on another device is
   downloaded the first time it is shown or opened.
 - **Tasks**: the header shows how many tasks are open, Board or List (kept
-  on this device) and *New task*. On a wide screen the board (as wide as its
-  columns) or the list is centred.
+  on this device) and *New task*. On a wide screen the header and the tabs
+  take the whole width, and the board (as wide as its columns) or the list
+  is centred under them.
   - Tabs with counts: Open, Due today, Overdue, Upcoming (the next 7 days),
     No date and Done. A filter field (words of the title), Priority and Tag
     narrow the tab.
