@@ -35,6 +35,7 @@
   import CompareDialog from '../components/contacts/CompareDialog.svelte'
   import ContactAvatar from '../components/contacts/ContactAvatar.svelte'
   import ContactForm from '../components/contacts/ContactForm.svelte'
+  import Dialog from '../components/Dialog.svelte'
   import ContactSide from '../components/contacts/ContactSide.svelte'
   import { showList } from '../lib/columns'
   import { ContactService, UI, message, type Collection, type Contact, type ContactDuplicate, type ContactSummary, type ContactValue } from '../lib/api'
@@ -148,7 +149,8 @@
     shown = want
     if (!want || want === 'new') {
       contact = null
-      if (moved) editing = want === 'new'
+      // The desktop makes a new contact in a dialog (newDialog).
+      if (moved) editing = want === 'new' && app.mobile
       return
     }
     if (moved) editing = false
@@ -166,7 +168,17 @@
     if (to) listEl?.querySelector(`[data-letter="${to === '#' ? 'hash' : to}"]`)?.scrollIntoView({ block: 'start' })
   }
 
+  // A new contact on the desktop: a dialog over the contact shown (+, or #/contacts/new).
+  let creating = $state(false)
+  let newDialog = $derived(!app.mobile && (creating || id === 'new'))
+  function closeNew() {
+    if (app.chooser || app.confirm) return
+    if (creating) creating = false
+    else history.back()
+  }
+
   function saved(c: Contact) {
+    creating = false
     editing = false
     contact = c
     go(href('contacts', c.id))
@@ -284,7 +296,7 @@
       <header class="listhead">
         <h1>{t('contacts.title')}</h1>
         <span class="total">{list.length}</span>
-        <button class="primary new" onclick={() => go(href('contacts', 'new'))} title={t('contacts.new')} aria-label={t('contacts.new')}><Plus size={18} /></button>
+        <button class="primary new" onclick={() => (app.mobile ? go(href('contacts', 'new')) : (creating = true))} title={t('contacts.new')} aria-label={t('contacts.new')}><Plus size={18} /></button>
       </header>
       <div class="searchbox">
         <Search size={15} />
@@ -499,6 +511,12 @@
 
 {#if menu}<ContextMenu x={menu.x} y={menu.y} entries={menu.entries} onclose={() => (menu = null)} />{/if}
 
+{#if newDialog}
+  <Dialog labelledby="contact-form-title" onclose={closeNew} width="46rem" tall>
+    <ContactForm contact={null} {books} onsaved={saved} oncancel={closeNew} />
+  </Dialog>
+{/if}
+
 <style>
   .split {
     display: grid;
@@ -679,7 +697,10 @@
     display: flex;
     flex-direction: column;
     gap: 1.1rem;
-    max-width: 92rem;
+    width: 100%;
+    max-width: 72rem;
+    /* Wide screens: centred, like Journal. */
+    margin: 0 auto;
   }
   .head {
     display: flex;

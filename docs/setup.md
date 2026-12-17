@@ -2046,7 +2046,9 @@ at one for its name, as used below):
     view the row of the order also has the eye button, which hides the
     empty categories in one line at the end, *N empty categories*, whose
     *Show* lists them by their whole path; a button that closes every
-    category; and one that makes a category.
+    category, or opens them all when none is open; and one that makes a
+    category. The list and tree buttons are one control: the view shown is
+    the one pressed.
   - On hover, + makes a category inside one and ⋯ opens its menu, as does a
     right-click: *New subcategory* (N), *Rename…* (F2, its last level),
     *Move to…* (M, its whole path), *Merge into…* (one that exists: its
@@ -2060,7 +2062,8 @@ at one for its name, as used below):
     empties are hidden, per type, on this device. On the phone, a tap opens
     a category or an item; there is no menu or dragging.
 
-  In the middle, the selected item:
+  In the middle, the selected item; everything but its text stays at the top
+  while the text scrolls:
   - A breadcrumb: notebook › category › title, each part filtering the list.
   - Read / Edit, pin, the globe (publish), the external editor, and ⋯.
   - The title, with type, dates, word count and reading time under it.
@@ -2280,7 +2283,8 @@ at one for its name, as used below):
   the app's window never loads another page. A file attached on another device is
   downloaded the first time it is shown or opened.
 - **Tasks**: the header shows how many tasks are open, Board or List (kept
-  on this device) and *New task*.
+  on this device) and *New task*. On a wide screen the board (as wide as its
+  columns) or the list is centred.
   - Tabs with counts: Open, Due today, Overdue, Upcoming (the next 7 days),
     No date and Done. A filter field (words of the title), Priority and Tag
     narrow the tab.
@@ -2318,8 +2322,11 @@ at one for its name, as used below):
   - The week: each day's date over its column, today filled, "N overdue" on
     today and "N tasks due" on other days; weekends tinted. All-day events
     span their days in a lane at the top. A red line marks the time now.
-  - Click a free slot to add an event at that time, or drag over the hours
-    to add one over them. Click an event for a card with its time, repeat,
+  - *New event*, a click on a free slot (an event at that time) or a drag
+    over the hours (one over them) opens the event form in a window over the
+    calendar; *Create* saves it, Cancel or Escape closes it. *+ Add event* on
+    Today and *New → Event* in the palette open the same window. Editing an
+    event opens its own page. Click an event for a card with its time, repeat,
     place, calendar, reminders and task, and Edit, Duplicate, Delete and
     Edit as text; Ctrl+click still selects.
   - **Time blocks**: drag a task from *To schedule* onto a day to block an
@@ -2359,7 +2366,9 @@ at one for its name, as used below):
     - The entry's links, both ways.
     - *On this day*: entries of the same day in earlier years.
     - The last entry before the day.
-- **Contacts** (search by name, e-mail or phone). Its form, like those of
+- **Contacts** (search by name, e-mail or phone). On a wide screen the
+  contact is centred. + opens the form of a new contact in a window over the
+  contact shown; *Edit* changes a contact in place. The form, like those of
   events and tasks, changes only the properties you touched; "Edit as text"
   opens every property as Life Markdown, as `life cal edit` does.
 - **Files**: a file manager over the network shares of Settings → Network
@@ -2437,7 +2446,8 @@ at one for its name, as used below):
   items" says so; Shift+Enter (or Shift+click) opens it the other way. Other
   results (events, tasks, journal entries, contacts) open in this window.
 - **Side columns** (decision 0060): drag the inner edge of the list column
-  (Items, Journal, Contacts), of an item's details column or of the task form
+  (Items, Journal, Contacts), of the Calendar's left column, of an item's
+  details column or of the task form
   to resize it; a focused edge also moves with ←/→ (Shift: further), Home and
   End, and a double-click puts the default width back. Ctrl+B hides or shows
   the list column while something is open beside it, Ctrl+Alt+B the details

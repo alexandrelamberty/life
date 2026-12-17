@@ -197,6 +197,7 @@
   "calendar.pop.task": "Task: {title}",
   "calendar.previous": "Previous",
   "calendar.previous_month": "Previous month",
+  "calendar.resize_side": "Resize the side column",
   "calendar.show_hours": "Show {from}–{to} only (app.calendar.hours)",
   "calendar.show_whole_day": "Show the whole day",
   "calendar.time_block": "time block",
@@ -251,6 +252,7 @@
     "other": "{n} empty categories"
   },
   "categories.exists": "“{path}” exists already",
+  "categories.expand": "Expand all",
   "categories.hide": "Hide",
   "categories.hide_empty": "Hide empty categories",
   "categories.hint": "↑↓ move · ← → fold · Enter opens · F2 rename · drag to nest",
@@ -805,6 +807,7 @@
   "event.ends": "Ends",
   "event.kept": "{what} — kept; use “Edit as text” to change them",
   "event.location": "Location",
+  "event.new": "New event",
   "event.notes": "Notes",
   "event.overrides": {
     "one": "{n} changed occurrence",
@@ -1187,6 +1190,7 @@
   "items.unpinned": "Unpinned {count}",
   "items.untagged": "Untagged {count}",
   "items.untitled": "(untitled)",
+  "items.view": "View",
   "items.view.list": "List",
   "items.view.tree": "Tree of categories",
   "items.without_category": "{count} without a category",

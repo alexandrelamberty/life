@@ -186,6 +186,37 @@ textarea {
   border-radius: var(--radius);
   padding: 0.3em 0.55em;
 }
+/* Selects drawn like the inputs and buttons beside them, not as GTK's
+   taller native menu button: the same border, padding and line height, and
+   a chevron of our own (a grey that reads in both themes). */
+select {
+  -webkit-appearance: none;
+  appearance: none;
+  min-height: 0;
+  line-height: inherit;
+  padding-right: 1.9em;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a8a90' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.55em center;
+  background-size: 0.95em;
+  cursor: pointer;
+}
+/* Date and time fields: WebKit's inner padding made them taller than the rest. */
+input[type='date'],
+input[type='time'],
+input[type='datetime-local'] {
+  line-height: inherit;
+  /* the date parts draw 2px taller than text: the same height as the inputs */
+  padding-block: calc(0.3em - 1px);
+}
+input::-webkit-datetime-edit,
+input::-webkit-datetime-edit-fields-wrapper {
+  padding: 0;
+}
+select:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
 input::placeholder,
 textarea::placeholder {
   color: var(--fg-faint);

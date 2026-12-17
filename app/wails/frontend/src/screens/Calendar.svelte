@@ -14,6 +14,7 @@
   import Plus from '@lucide/svelte/icons/plus'
   import Search from '@lucide/svelte/icons/search'
   import CalendarSide from '../components/calendar/CalendarSide.svelte'
+  import Splitter from '../components/Splitter.svelte'
   import EventPopover from '../components/calendar/EventPopover.svelte'
   import CollectionChips from '../components/CollectionChips.svelte'
   import IconButton from '../components/IconButton.svelte'
@@ -290,9 +291,11 @@
 
 <svelte:window onkeydown={onKey} />
 
-<div class="wrap" class:with-side={side}>
+<div class="wrap" class:with-side={side} style:--side-w={app.columnWidths['calendar.side'] ? `${app.columnWidths['calendar.side']}px` : null}>
   {#if side}
     <aside class="side">
+      <Splitter column="calendar.side" label={t('calendar.resize_side')} />
+      <div class="side-scroll">
       <CalendarSide
         {day}
         {shown}
@@ -309,6 +312,7 @@
         ondue={showDue}
         onmove={moveTo}
       />
+      </div>
     </aside>
   {/if}
   <div class="cal">
@@ -571,12 +575,20 @@
     grid-template-rows: minmax(0, 1fr);
   }
   .wrap.with-side {
-    grid-template-columns: 17rem minmax(0, 1fr);
+    grid-template-columns: var(--side-w, 17rem) minmax(0, 1fr);
   }
+  /* The side column holds its splitter; its content scrolls inside it. */
   .side {
-    padding: 1rem 1.1rem 1.5rem;
+    position: relative;
+    display: flex;
+    min-height: 0;
     border-right: 1px solid var(--border);
     background: var(--bg-alt);
+  }
+  .side-scroll {
+    flex: 1;
+    min-width: 0;
+    padding: 1rem 1.1rem 1.5rem;
     overflow-y: auto;
   }
   .cal {

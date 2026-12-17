@@ -185,7 +185,8 @@ What Life Suite does today, part by part. Planned features are in the
   they are not the same. Star a contact from its name; the star is a
   `starred` category, so CardDAV apps keep it. The map preview, birthday
   reminders and merging duplicates are *later*.
-- Side columns you resize by dragging their edge, and hide: Ctrl+B the list,
+- Side columns you resize by dragging their edge (the Calendar's left column
+  too), and hide: Ctrl+B the list,
   Ctrl+Alt+B an item's details (and the journal's This day).
 - Item lists sorted by change, creation or title, either way round, with
   pinned items on top if you like, and filtered as you type (words in the

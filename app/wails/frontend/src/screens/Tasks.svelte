@@ -8,6 +8,7 @@
   // in a drawer beside it. Subtasks show on their parent only. On the
   // phone, the list and the task, one at a time; a row swiped right is
   // completed (or reopened).
+  import { holdDragImage } from '../lib/dragimage'
   import { t, tx } from '../lib/i18n.svelte'
   import ChevronLeft from '@lucide/svelte/icons/chevron-left'
   import ChevronRight from '@lucide/svelte/icons/chevron-right'
@@ -47,6 +48,7 @@
   /** The column a task is dragged over, and the tasks dragged. */
   let over = $state('')
   let dragging: string[] = $state([])
+  let dragRun = 0 // counts drags, so a late frame of an ended one does nothing
   let dragFrom = $state('')
   /** The tasks selected on the board (Ctrl/Shift+click, decision 0079). */
   let sel: Selection = $state(none)
@@ -109,6 +111,9 @@
   let filters = $derived({ text, priority: Number(priority) || 0, tag })
   let visible = $derived(tasks.filter((x) => inView(x, view, today) && matches(x, filters)))
   let cols = $derived(columns(shown, visible))
+  // Wide screens: the pane is centred (like Journal), as wide as its columns
+  // (24rem each, 0.9rem apart, the screen's padding) or, as a list, 58rem.
+  let paneMax = $derived(board ? `calc(${cols.length} * 24rem + ${Math.max(cols.length - 1, 0)} * 0.9rem + 3rem)` : '58rem')
   // Finished this week, per column: the fold under the Open tab.
   let weekFrom = $derived(startOfWeek(now, weekStart))
   let doneCols = $derived(view === 'open' ? columns(shown, doneSince(tasks, weekFrom).filter((x) => matches(x, filters))) : [])
@@ -163,10 +168,18 @@
 
   function dragStart(e: DragEvent, task: Task) {
     if (!e.dataTransfer) return
-    dragging = dragged(sel, task.id)
-    dragFrom = task.list
-    e.dataTransfer.setData(moveType('task'), moveData('task', dragging))
+    const ids = dragged(sel, task.id)
+    holdDragImage(e)
+    e.dataTransfer.setData(moveType('task'), moveData('task', ids))
     e.dataTransfer.effectAllowed = 'move'
+    // Faded after the picture is taken, so the picture is the card as it was;
+    // not if the drag has already ended.
+    const live = ++dragRun
+    requestAnimationFrame(() => {
+      if (live !== dragRun) return
+      dragging = ids
+      dragFrom = task.list
+    })
   }
 
   function dragOver(e: DragEvent, list: Collection) {
@@ -182,6 +195,7 @@
   }
 
   function dragEnd() {
+    dragRun++
     over = ''
     dragging = []
     dragFrom = ''
@@ -293,7 +307,7 @@
 {/snippet}
 
 <div class="split" class:with-detail={!!detail} style:--details-w={app.columnWidths['task.details'] ? `${app.columnWidths['task.details']}px` : null}>
-  <section class="screen list-pane" class:board-pane={!app.mobile}>
+  <section class="screen list-pane" class:board-pane={!app.mobile} style:--pane-max={app.mobile ? null : paneMax}>
     <header class="head">
       <h1>{t('tasks.title')}</h1>
       <span class="count">{t('tasks.open_count', { n: counts.open })}</span>
@@ -523,6 +537,9 @@
   .board-pane {
     display: flex;
     flex-direction: column;
+    justify-self: center;
+    width: 100%;
+    max-width: var(--pane-max, none);
     min-width: 0;
     overflow: hidden;
   }

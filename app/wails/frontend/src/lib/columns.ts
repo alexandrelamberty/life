@@ -15,6 +15,7 @@ export const columns = {
   'journal.list': { side: 'left', min: 220, max: 720 },
   'contacts.list': { side: 'left', min: 240, max: 720 },
   'boards.list': { side: 'left', min: 240, max: 640 },
+  'calendar.side': { side: 'left', min: 220, max: 520 },
   'board.details': { side: 'right', min: 260, max: 640 },
   'files.tree': { side: 'left', min: 180, max: 600 },
   'files.list': { side: 'left', min: 280, max: 960 },

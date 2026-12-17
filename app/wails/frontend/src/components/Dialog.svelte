@@ -15,6 +15,7 @@
     onclose,
     onkey,
     width,
+    tall = false,
     children,
   }: {
     labelledby: string
@@ -22,6 +23,8 @@
     onkey?: (e: KeyboardEvent) => void
     /** a wider panel than the default 26rem, as a CSS width (kept within the window) */
     width?: string
+    /** a form longer than the window can hold: higher up, scrolling inside */
+    tall?: boolean
     children: Snippet
   } = $props()
 
@@ -57,7 +60,7 @@
 <svelte:window onkeydowncapture={keys} />
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-<div class="backdrop" onclick={onclose}>
+<div class="backdrop" class:tall onclick={onclose}>
   <!-- svelte-ignore a11y_click_events_have_key_events -->
   <div bind:this={panel} class="dialog" role="dialog" aria-modal="true" aria-labelledby={labelledby} tabindex="-1" style:width={width ? `min(${width}, 94vw)` : null} onclick={(e) => e.stopPropagation()}>
     {@render children()}
@@ -82,6 +85,13 @@
     border-radius: 10px;
     box-shadow: var(--shadow);
     padding: 1rem 1.25rem;
+  }
+  .backdrop.tall {
+    padding-top: 5vh;
+  }
+  .tall .dialog {
+    max-height: 90vh;
+    overflow-y: auto;
   }
   .dialog :global(h2) {
     margin: 0 0 0.25rem;

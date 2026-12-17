@@ -61,7 +61,7 @@
   .selection button {
     padding-block: 0.15em;
     border: none;
-    background: transparent;
+    background-color: transparent;
   }
   .selection button {
     border-left: 1px solid var(--border);

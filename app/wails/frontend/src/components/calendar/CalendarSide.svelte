@@ -4,6 +4,7 @@
   // the task due dates as a layer of their own; the next events; the open
   // tasks to drag onto the week as time blocks. Events dropped on a
   // calendar move to it (decision 0079).
+  import { holdDragImage } from '../../lib/dragimage'
   import { locale, t } from '../../lib/i18n.svelte'
   import GripVertical from '@lucide/svelte/icons/grip-vertical'
   import Plus from '@lucide/svelte/icons/plus'
@@ -54,6 +55,7 @@
 
   function dragTask(e: DragEvent, task: Task) {
     if (!e.dataTransfer) return
+    holdDragImage(e)
     e.dataTransfer.setData(moveType('task'), moveData('task', [task.id]))
     e.dataTransfer.setData('text/plain', task.summary)
     e.dataTransfer.effectAllowed = 'copy'

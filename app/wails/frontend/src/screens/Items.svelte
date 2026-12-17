@@ -11,6 +11,8 @@
   import ListTree from '@lucide/svelte/icons/list-tree'
   import EyeOff from '@lucide/svelte/icons/eye-off'
   import ChevronsDownUp from '@lucide/svelte/icons/chevrons-down-up'
+  import ChevronsUpDown from '@lucide/svelte/icons/chevrons-up-down'
+  import Segmented from '../components/ui/Segmented.svelte'
   import FolderPlus from '@lucide/svelte/icons/folder-plus'
   import Pin from '@lucide/svelte/icons/pin'
   import PinOff from '@lucide/svelte/icons/pin-off'
@@ -31,7 +33,7 @@
   import ItemView from './ItemView.svelte'
   import { ItemService, message, type Category, type CategoryNode, type Collection, type ItemSummary, type Tag } from '../lib/api'
   import { categorized, categoryOptions, categoryProblem, normalizeCategory } from '../lib/categories'
-  import { allPaths, joinPath, levelOf, mergeTargets, openTo, parentOf, renamed, under } from '../lib/categorytree'
+  import { allPaths, joinPath, levelOf, mergeTargets, openTo, parentOf, renamed, treeKey, under } from '../lib/categorytree'
   import { kept, mods, none, select, selecting, type Mods, type Selection } from '../lib/move'
   import { showList } from '../lib/columns'
   import { choices, statusName } from '../lib/fields'
@@ -230,6 +232,8 @@
     return tx(`count.${kind}`, { n })
   }
 
+  /** anyOpen: the tree has an open category (the fold button folds them all, else opens them all). */
+  let anyOpen = $derived([...open].some((k) => k.startsWith('c:') || k === 'none'))
   /** paths are every category in the tree, for suggestions. */
   let paths = $derived(allPaths(tree))
 
@@ -591,15 +595,26 @@
       {#if treeView}
         <span class="views">
           <IconButton flat size={16} icon={EyeOff} label={t('categories.hide_empty')} pressed={hideEmpty} onclick={() => (hideEmpty = !hideEmpty)} />
-          <IconButton flat size={16} icon={ChevronsDownUp} label={t('categories.collapse')} onclick={() => (open = new Set())} />
+          <IconButton
+            flat
+            size={16}
+            icon={anyOpen ? ChevronsDownUp : ChevronsUpDown}
+            label={anyOpen ? t('categories.collapse') : t('categories.expand')}
+            onclick={() => (open = anyOpen ? new Set() : new Set([...paths.map(treeKey), 'none']))}
+          />
           {#if manage}<IconButton flat size={16} icon={FolderPlus} label={t('categories.new')} onclick={() => newCategory('')} />{/if}
         </span>
       {/if}
       {#if categorized(type)}
-        <span class="views">
-          <IconButton flat size={16} icon={List} label={t('items.view.list')} pressed={!treeView} onclick={() => setView(false)} />
-          <IconButton flat size={16} icon={ListTree} label={t('items.view.tree')} pressed={treeView} onclick={() => setView(true)} />
-        </span>
+        <Segmented
+          label={t('items.view')}
+          value={treeView ? 'tree' : 'list'}
+          options={[
+            { id: 'list', label: t('items.view.list'), icon: List, iconOnly: true },
+            { id: 'tree', label: t('items.view.tree'), icon: ListTree, iconOnly: true },
+          ]}
+          onchange={(v) => setView(v === 'tree')}
+        />
       {/if}
       {/if}
     </div>

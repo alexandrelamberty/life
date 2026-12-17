@@ -35,7 +35,8 @@ the new data (subtasks, mood, starred contacts and more).
   category, status, period, archived and pinned; rows grouped by date
   (decision 0107).
 - An item reads like a page: breadcrumb, Read / Edit, word count and
-  reading time, tags under the title, and a Details column with the
+  reading time, tags under the title (all of it stays on top while the text
+  scrolls), and a Details column with the
   properties, an outline of the headings, links both ways and the
   attachments (drop files on it).
 - The tree (notes, projects, articles) is the list's other view: the same
@@ -45,7 +46,7 @@ the new data (subtasks, mood, starred contacts and more).
 
 ### Tasks
 
-- Tabs with counts, a board with columns and cards (drag between them), a
+- Centred on wide screens. Tabs with counts, a board with columns and cards (drag between them), a
   *Done this week* fold and a drawer with the task's details.
 - Subtasks: a task can have child tasks, stored as standard iCalendar
   (`RELATED-TO`), so other CalDAV apps keep them (decision 0100).
@@ -57,6 +58,8 @@ the new data (subtasks, mood, starred contacts and more).
 - Drag a task into the week to make a *time block*: an event linked to the
   task (`task` key in Life Markdown). An all-day lane, a line at the time
   now, drag to create, and a popover on each event (decision 0103).
+- A new event opens in a window over the screen, not a page of its own; the
+  left column is resized by dragging its edge.
 
 ### Journal
 
@@ -68,7 +71,8 @@ the new data (subtasks, mood, starred contacts and more).
 
 ### Contacts
 
-- Filters, an A–Z rail, avatars, typed phone numbers and e-mails (work, home,
+- Centred on wide screens; a new contact opens in a window. Filters, an A–Z
+  rail, avatars, typed phone numbers and e-mails (work, home,
   mobile) with the preferred one first, a birthday countdown, the
   contact's links and colleagues from the same company.
 - Star a contact; possible duplicates are found and shown side by side

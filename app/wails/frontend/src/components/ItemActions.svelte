@@ -71,7 +71,7 @@
   .selection button {
     padding-block: 0.15em;
     border: none;
-    background: transparent;
+    background-color: transparent;
     min-width: 0;
   }
   .selection button {

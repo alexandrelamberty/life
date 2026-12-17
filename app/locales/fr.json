@@ -197,6 +197,7 @@
   "calendar.pop.task": "Tâche : {title}",
   "calendar.previous": "Précédent",
   "calendar.previous_month": "Mois précédent",
+  "calendar.resize_side": "Redimensionner la colonne latérale",
   "calendar.show_hours": "Afficher seulement {from}–{to} (app.calendar.hours)",
   "calendar.show_whole_day": "Afficher toute la journée",
   "calendar.time_block": "temps réservé",
@@ -251,6 +252,7 @@
     "other": "{n} catégories vides"
   },
   "categories.exists": "« {path} » existe déjà",
+  "categories.expand": "Tout déplier",
   "categories.hide": "Masquer",
   "categories.hide_empty": "Masquer les catégories vides",
   "categories.hint": "↑↓ déplacer · ← → replier · Entrée ouvre · F2 renommer · glisser pour imbriquer",
@@ -805,6 +807,7 @@
   "event.ends": "Fin",
   "event.kept": "{what} — conservées ; utilisez « Modifier en texte » pour les changer",
   "event.location": "Lieu",
+  "event.new": "Nouvel événement",
   "event.notes": "Notes",
   "event.overrides": {
     "one": "{n} occurrence modifiée",
@@ -1187,6 +1190,7 @@
   "items.unpinned": "Désépinglé : {count}",
   "items.untagged": "Étiquette retirée : {count}",
   "items.untitled": "(sans titre)",
+  "items.view": "Affichage",
   "items.view.list": "Liste",
   "items.view.tree": "Arbre des catégories",
   "items.without_category": "Sans catégorie : {count}",

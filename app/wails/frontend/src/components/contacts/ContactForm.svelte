@@ -100,7 +100,7 @@
 {/snippet}
 
 <form class="form" onsubmit={save}>
-  <h1>{contact ? t('contacts.edit') : t('contacts.new')}</h1>
+  <h1 id="contact-form-title">{contact ? t('contacts.edit') : t('contacts.new')}</h1>
   <label>{t('contacts.display_name')} <input bind:value={form.name} required /></label>
   <div class="row">
     <label>{t('contacts.given')} <input bind:value={form.given} /></label>
@@ -145,6 +145,7 @@
 <style>
   .form {
     max-width: 44rem;
+    margin: 0 auto;
   }
   fieldset {
     border: none;

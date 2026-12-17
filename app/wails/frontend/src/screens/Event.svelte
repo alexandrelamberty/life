@@ -8,7 +8,16 @@
   import { href } from '../lib/route'
   import { app, attempt, confirmDialog, go, openDraft, withCollection } from '../lib/state.svelte'
 
-  let { id }: { id: string } = $props()
+  let {
+    id,
+    dialog = false,
+    onclose,
+  }: {
+    id: string
+    /** A new event in a dialog over another screen (the desktop): no back link; saving closes it. */
+    dialog?: boolean
+    onclose?: () => void
+  } = $props()
 
   let isNew = $derived(id === 'new')
   let ev: Event | null = $state(null)
@@ -91,7 +100,9 @@
       ),
       t('item.saved'),
     )
-    if (saved) go(href('calendar', 'week', saved.start.date))
+    if (!saved) return
+    if (dialog) onclose?.()
+    else go(href('calendar', 'week', saved.start.date))
   }
 
   async function remove() {
@@ -106,7 +117,10 @@
   }
 </script>
 
-<div class="screen">
+<div class:screen={!dialog} class:in-dialog={dialog}>
+  {#if dialog}
+    <h2 id="event-dialog-title">{t('event.new')}</h2>
+  {:else}
   <div class="toolbar">
     <a href={href('calendar', 'week', form.startDate)}>{t('event.back')}</a>
     <span class="spacer"></span>
@@ -115,6 +129,7 @@
       <button class="danger" onclick={remove}>{t('common.delete')}</button>
     {/if}
   </div>
+  {/if}
   {#if error}
     <p class="error">{error}</p>
   {:else}
@@ -148,6 +163,7 @@
       <label>{t('event.notes')} <textarea rows="6" bind:value={form.body}></textarea></label>
       <div class="row">
         <button class="primary" type="submit">{isNew ? t('common.create') : t('common.save')}</button>
+        {#if dialog}<button type="button" onclick={() => onclose?.()}>{t('common.cancel')}</button>{/if}
         {#if ev && (ev.overrides || ev.alarms)}
           <span class="muted">
             {t('event.kept', { what: [ev.overrides ? t('event.overrides', { n: ev.overrides }) : '', ev.alarms ? t('event.alarms', { n: ev.alarms }) : ''].filter(Boolean).join(' · ') })}
@@ -167,6 +183,13 @@
 </div>
 
 <style>
+  .in-dialog h2 {
+    margin: 0 0 1rem;
+    font-size: var(--text-lg);
+  }
+  .in-dialog .form {
+    max-width: none;
+  }
   .big {
     font-size: 1.3rem;
   }

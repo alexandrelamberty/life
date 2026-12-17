@@ -84,6 +84,9 @@
   // third of the text's pane (it scrolls in the article).
   let article: HTMLElement | undefined = $state()
   let current = $state(-1)
+  /** The height of the part that stays on top, so headings scrolled to land below it. */
+  let topHeight = $state(0)
+
   function spy() {
     if (!article || !outline.length) return (current = -1)
     const box = article.getBoundingClientRect()
@@ -205,7 +208,9 @@
     {#if edit}
       {#key edit}<Edit id={edit} embedded panels={['list', 'details']} />{/key}
     {:else}
-    <article class="screen" bind:this={article} onscroll={spy}>
+    <article class="screen" bind:this={article} onscroll={spy} style:scroll-padding-top="{topHeight + 12}px">
+      <!-- The toolbar, title, meta line and tags stay on top; the text scrolls under them. -->
+      <div class="top" bind:clientHeight={topHeight}>
       <div class="toolbar">
         <nav class="crumbs" aria-label={t('item.breadcrumb')}>
           <a href={`${list}?notebook=${encodeURIComponent(item.notebook)}`}>{notebookName}</a>
@@ -265,6 +270,7 @@
         </p>
         <ItemTags {item} onchange={(x) => (item = x)} />
       </header>
+      </div>
       {#if html.trim()}<Markdown {html} runItem={item.id} {tick} />{:else}<p class="muted">{t('item.no_text')}</p>{/if}
     </article>
     {/if}
@@ -358,8 +364,18 @@
   .more {
     display: inline-flex;
   }
+  /* Stays at the top of the article while the text scrolls under it. */
+  .top {
+    position: sticky;
+    top: -1.25rem; /* the article's top padding: no gap above it once stuck */
+    z-index: 3;
+    margin: -1.25rem -1.5rem 1.5rem;
+    padding: 1.25rem 1.5rem 0.9rem;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg);
+  }
   .head {
-    margin: 0.5rem 0 1.5rem;
+    margin: 0.5rem 0 0;
   }
   .head h1 {
     margin: 0 0 0.4rem;
@@ -422,6 +438,11 @@
     .view.nodetails {
       grid-template-columns: 1fr;
     }
+  }
+  :global(html.mobile) .top {
+    top: -0.75rem;
+    margin: -0.75rem -0.9rem 1.25rem;
+    padding: 0.75rem 0.9rem 0.75rem;
   }
   :global(html.mobile) .view {
     grid-template-columns: 1fr;

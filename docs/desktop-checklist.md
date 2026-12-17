@@ -202,14 +202,19 @@ What the Xvfb checks of v0.9 could not do: dragging, and the real desktop at
 - [ ] Items: the filter field, chips and `#tag`; rows grouped by date; a
       row whose text starts with a `[[…]]` link shows the linked title.
 - [ ] Tasks board: drag a card to another column and between cards; the
-      placeholder shows where it lands; the drawer's subtasks add and tick.
-- [ ] Calendar: drag across empty hours makes an event of that span; drag a
+      card stays under the pointer where it was grabbed; the placeholder
+      shows where it lands; the drawer's subtasks add and tick. The board
+      and the list are centred.
+- [ ] Calendar: the left column resizes from its edge; New event opens a
+      window over the calendar (Escape closes it); drag across empty hours
+      makes an event of that span; drag a
       task from *To schedule* into the week makes a time block, which opens
       the task from its popover.
 - [ ] Journal: typing saves on its own (the entry is there after a restart);
       mood and tags stick; `life journal edit` on that entry saves without a
       warning.
-- [ ] Contacts: star, the A–Z rail, Compare on two duplicates.
+- [ ] Contacts: centred; + opens the new contact in a window; star, the A–Z
+      rail, Compare on two duplicates.
 - [ ] Files: pin a folder, tag a file, *Link to…* an item; rename the file
       in the app and its tags follow.
 - [ ] Whiteboards: a board's thumbnail in the gallery; Present walks the

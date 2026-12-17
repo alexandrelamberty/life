@@ -3,6 +3,7 @@
   import { onMount } from 'svelte'
   import ChooseCollection from './components/ChooseCollection.svelte'
   import ConfirmDialog from './components/ConfirmDialog.svelte'
+  import Dialog from './components/Dialog.svelte'
   import ConflictBanner from './components/ConflictBanner.svelte'
   import MoreSheet from './components/MoreSheet.svelte'
   import Notice from './components/Notice.svelte'
@@ -36,12 +37,26 @@
   import { app, go } from './lib/state.svelte'
   import { sketchpad } from './lib/sketchpad.svelte'
   import { capturepad } from './lib/capturepad.svelte'
-  import { boardsRedirect, href, itemHref } from './lib/route'
+  import { boardsRedirect, href, itemHref, parseRoute, type Route } from './lib/route'
   import { filesPlace, quickShareFile as quickShareFileOf } from './lib/files'
   import { applyTheme } from './lib/theme'
   import { keyboardHeight, safeAreaVars } from './lib/platform'
 
   let r = $derived(app.route)
+
+  // A new event on the desktop is a dialog over the screen it was asked from
+  // (#/event/new keeps its address): that screen stays behind it.
+  let eventDialog = $derived(!app.mobile && r.name === 'event' && r.params[0] === 'new')
+  let behind: { route: Route; hash: string } | null = null
+  let s = $derived.by(() => {
+    if (eventDialog) return behind?.route ?? parseRoute('#/calendar')
+    behind = { route: r, hash: location.hash }
+    return r
+  })
+  function closeEvent() {
+    if (app.chooser || app.confirm) return
+    location.hash = behind?.hash || href('calendar')
+  }
 
   // #/collections (older links, --open collections): it is a page of Settings now.
   $effect(() => {
@@ -69,7 +84,7 @@
   // so a click in the list keeps the list, its scroll and its search.
   const followsSelection = ['items', 'boards', 'tasks', 'task', 'calendar', 'journal', 'contacts', 'files', 'settings']
   let screenKey = $derived(
-    (r.name === 'task' ? 'tasks' : r.name) + '/' + (followsSelection.includes(r.name) ? '' : r.params.join('/')),
+    (s.name === 'task' ? 'tasks' : s.name) + '/' + (followsSelection.includes(s.name) ? '' : s.params.join('/')),
   )
   let capture = $derived(r.name === 'capture')
   // The XEmbed tray's menu window (decision 0046): like capture, a window of its own.
@@ -187,42 +202,42 @@
 
 {#snippet screen()}
   {#key screenKey}
-    {#if r.name === 'today'}
+    {#if s.name === 'today'}
       <Today />
-    {:else if r.name === 'items'}
-      {#if !boardsRedirect(r)}<Items type={r.params[0] ?? ''} />{/if}
-    {:else if r.name === 'boards'}
-      <Whiteboards id={r.params[0] ?? ''} />
-    {:else if r.name === 'item'}
+    {:else if s.name === 'items'}
+      {#if !boardsRedirect(s)}<Items type={s.params[0] ?? ''} />{/if}
+    {:else if s.name === 'boards'}
+      <Whiteboards id={s.params[0] ?? ''} />
+    {:else if s.name === 'item'}
       {#if itemError}<div class="screen"><p class="error">{itemError}</p></div>{/if}
-    {:else if r.name === 'edit'}
-      <Edit id={r.params[0]} />
-    {:else if r.name === 'tasks' || r.name === 'task'}
-      <Tasks selected={r.name === 'task' ? r.params[0] : ''} />
-    {:else if r.name === 'calendar'}
-      <Calendar view={r.params[0]} date={r.params[1]} />
-    {:else if r.name === 'event'}
-      <Event id={r.params[0]} />
-    {:else if r.name === 'journal'}
-      <Journal date={r.params[0]} />
-    {:else if r.name === 'entry'}
-      <Entry id={r.params[0]} />
-    {:else if r.name === 'contacts'}
-      <Contacts id={r.params[0]} />
-    {:else if r.name === 'files'}
-      <Files {...filesPlace(r.params, r.query)} />
-    {:else if r.name === 'conflicts'}
+    {:else if s.name === 'edit'}
+      <Edit id={s.params[0]} />
+    {:else if s.name === 'tasks' || s.name === 'task'}
+      <Tasks selected={s.name === 'task' ? s.params[0] : ''} />
+    {:else if s.name === 'calendar'}
+      <Calendar view={s.params[0]} date={s.params[1]} />
+    {:else if s.name === 'event'}
+      <Event id={s.params[0]} />
+    {:else if s.name === 'journal'}
+      <Journal date={s.params[0]} />
+    {:else if s.name === 'entry'}
+      <Entry id={s.params[0]} />
+    {:else if s.name === 'contacts'}
+      <Contacts id={s.params[0]} />
+    {:else if s.name === 'files'}
+      <Files {...filesPlace(s.params, s.query)} />
+    {:else if s.name === 'conflicts'}
       <Conflicts />
-    {:else if r.name === 'collections'}
+    {:else if s.name === 'collections'}
       <!-- redirected to settings/collections above -->
-    {:else if r.name === 'settings'}
-      <Settings section={r.params[0]} />
-    {:else if import.meta.env.MODE !== 'production' && r.name === 'ui'}
+    {:else if s.name === 'settings'}
+      <Settings section={s.params[0]} />
+    {:else if import.meta.env.MODE !== 'production' && s.name === 'ui'}
       <!-- The components of decision 0098, in dev builds only (#/ui; MODE, as
            vite build --mode development leaves DEV false). -->
       {#await import('./screens/UiGallery.svelte') then m}<m.default />{/await}
     {:else}
-      <div class="screen"><p class="error">{t('app.unknown_page', { name: r.name })}</p></div>
+      <div class="screen"><p class="error">{t('app.unknown_page', { name: s.name })}</p></div>
     {/if}
   {/key}
 {/snippet}
@@ -258,6 +273,11 @@
 {/if}
 {#if sketchpad.request}{#key sketchpad.request}<DrawingPad request={sketchpad.request} onclose={() => (sketchpad.request = null)} />{/key}{/if}
 {#if capturepad.request}{#key capturepad.request}<CaptureDialog request={capturepad.request} onclose={() => (capturepad.request = null)} />{/key}{/if}
+{#if eventDialog}
+  <Dialog labelledby="event-dialog-title" onclose={closeEvent} width="40rem" tall>
+    <Event id="new" dialog onclose={closeEvent} />
+  </Dialog>
+{/if}
 {#if app.chooser}<ChooseCollection chooser={app.chooser} />{/if}
 {#if app.confirm}{#key app.confirm}<ConfirmDialog request={app.confirm} />{/key}{/if}
 <Notice />
