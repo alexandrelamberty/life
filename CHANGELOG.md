@@ -5,7 +5,7 @@ version covers the whole suite: `lifed`, `life`, the desktop app and the
 Android app. The section of a version is the text of its GitHub release
 (decision 0069); its pre-releases (`-rc.1`, …) use the same section.
 
-## v0.9.0 — Redesign (unreleased)
+## v0.9.0 — Redesign (2026-12-18)
 
 The desktop app has a new look, in light and dark, and every main screen
 was reworked. The Android app keeps its layout and gets the new colours and
