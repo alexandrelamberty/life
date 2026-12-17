@@ -102,6 +102,8 @@ the new data (subtasks, mood, starred contacts and more).
 - A list row showed a `[[…]]` link as its raw ID; it now shows the title
   of what it links to, or the link's own label.
 - `life cal --help` and the others said "a event" and "journal entrys".
+- Files: with a file selected, a long location in its details and a long
+  folder name in the title ran off the screen instead of wrapping.
 
 ### Upgrading
 

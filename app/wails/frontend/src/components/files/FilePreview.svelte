@@ -289,6 +289,7 @@
     display: flex;
     flex-direction: column;
     min-height: 0;
+    min-width: 0;
     height: 100%;
     overflow-y: auto;
   }
@@ -373,13 +374,23 @@
   .sections {
     padding: 0.75rem 1.25rem 1.5rem;
     display: grid;
+    /* One column no wider than the panel, so a long path wraps. */
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.9rem;
   }
   .loc {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: space-between;
     gap: 0.5rem;
+  }
+  /* A long path wraps onto more lines instead of running out of the column. */
+  .loc > span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .loc > :global(:last-child) {
+    flex: none;
   }
   .links {
     list-style: none;

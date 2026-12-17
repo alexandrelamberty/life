@@ -1033,7 +1033,9 @@
     align-items: baseline;
     gap: 0.5rem;
   }
-  .open {
+  /* The row's name button, not .files.open (a file is selected): that
+     would make the whole page nowrap and the details path overflow. */
+  button.open {
     border: none;
     background: none;
     padding: 0.55rem 0;
