@@ -4,8 +4,8 @@ import { type Key } from './i18n.svelte'
 import { addDays, monthGrid, startOfDay, weekDays, type WeekStart } from './dates'
 
 export type View = 'day' | 'week' | 'month' | 'agenda'
-/** The desktop's views; the phone has no room for seven columns, so it lists the next two weeks instead. */
-export const views: View[] = ['day', 'week', 'month']
+/** The desktop's views (the agenda since decision 0103); the phone has no room for seven columns, so it lists the next two weeks instead. */
+export const views: View[] = ['day', 'week', 'month', 'agenda']
 export const mobileViews: View[] = ['day', 'agenda', 'month']
 
 /** agendaDays is how many days the agenda lists. */

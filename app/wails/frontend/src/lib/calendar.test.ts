@@ -9,7 +9,7 @@ describe('calendar views', () => {
     expect(asView('month')).toBe('month')
     expect(asView(undefined)).toBe('week')
     expect(asView('year')).toBe('week')
-    expect(asView('agenda')).toBe('week')
+    expect(asView('agenda')).toBe('agenda')
   })
   it('reads a view on the phone', () => {
     expect(asView(undefined, true)).toBe('agenda')

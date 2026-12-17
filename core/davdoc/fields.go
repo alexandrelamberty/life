@@ -201,7 +201,10 @@ type Fields struct {
 	Priority   *int    // 1–9; nil = undefined (0)
 	Percent    *int    // 0–100
 	Categories []string
-	Parent     *string // tasks: RELATED-TO (RELTYPE=PARENT) UID
+	// Parent is the UID a RELATED-TO (RELTYPE=PARENT) names: a task's parent
+	// (decision 0100), or the task an event blocks time for (key "task",
+	// decision 0103).
+	Parent *string
 
 	Given, Family, Org, Title *string // contacts
 	Emails, Phones            []string
@@ -281,6 +284,17 @@ func isParent(l *ical.Line) bool {
 	return !ok || strings.EqualFold(rt, "PARENT")
 }
 
+// parentOf is the UID the first RELATED-TO naming a parent holds, or nil.
+func parentOf(n *ical.Node) *string {
+	for _, p := range n.Props("RELATED-TO") {
+		if isParent(p) {
+			v := strings.TrimSpace(p.Value)
+			return &v
+		}
+	}
+	return nil
+}
+
 // Extract reads the fields of an object.
 func Extract(raw string) (Kind, Fields, Notes, error) {
 	d, err := ical.ParseLines(raw)
@@ -350,6 +364,7 @@ func Extract(raw string) (Kind, Fields, Notes, error) {
 		if f.End, err = eventEnd(n, start); err != nil {
 			return "", Fields{}, Notes{}, err
 		}
+		f.Parent = parentOf(n)
 	case Task:
 		f.Start = start
 		if f.Due, err = whenOf(n.Prop("DUE")); err != nil {
@@ -360,13 +375,7 @@ func Extract(raw string) (Kind, Fields, Notes, error) {
 		if f.Priority != nil && *f.Priority == 0 {
 			f.Priority = nil
 		}
-		for _, p := range n.Props("RELATED-TO") {
-			if isParent(p) {
-				v := strings.TrimSpace(p.Value)
-				f.Parent = &v
-				break
-			}
-		}
+		f.Parent = parentOf(n)
 	case Journal:
 		f.Date = start
 	}

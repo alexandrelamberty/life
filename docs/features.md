@@ -151,6 +151,12 @@ What Life Suite does today, part by part. Planned features are in the
   any tasks.
 - The calendar's day and week views can show only your hours (`06:00-22:00`),
   fitted to the window, with the events outside counted at the edges.
+- The Calendar has a small month, calendars you hide or show on the device,
+  the next events and the tasks to schedule beside the week; all-day events
+  span their days, tasks due show as chips, a line marks the time now; drag
+  over the hours to add an event, click one for a card with its details.
+  Drag a task onto the week to block time for it (an event other CalDAV
+  apps see linked to the task); ticking the block completes the task.
 - Side columns you resize by dragging their edge, and hide: Ctrl+B the list,
   Ctrl+Alt+B an item's details.
 - Item lists sorted by change, creation or title, either way round, with

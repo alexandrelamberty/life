@@ -41,7 +41,7 @@ var ReadOnlyKeys = []string{KeyID, KeyKind, KeyUID, KeyUpdated, KeyRev}
 
 // FieldKeys lists the fields of each kind in document order (section 10).
 var FieldKeys = map[Kind][]string{
-	Event:   {"summary", "start", "end", "all_day", "location", "rrule", "categories", "status"},
+	Event:   {"summary", "start", "end", "all_day", "location", "rrule", "categories", "status", "task"},
 	Task:    {"summary", "due", "start", "status", "priority", "percent", "categories", "parent"},
 	Journal: {"summary", "date", "categories"},
 	Contact: {"name", "given", "family", "org", "title", "emails", "phones", "addresses", "birthday", "categories"},
@@ -125,7 +125,7 @@ func value(f *Fields, k string) *yaml.Node {
 		return intNode(f.Percent)
 	case "categories":
 		return seq(f.Categories)
-	case "parent":
+	case "parent", "task": // an event's task: the one it blocks time for (decision 0103)
 		return str(f.Parent)
 	case "given":
 		return str(f.Given)
@@ -374,7 +374,7 @@ func Parse(src []byte, defaultKind Kind) (Meta, Fields, error) {
 			f.Percent, err = integer(k)
 		case "categories":
 			f.Categories, err = list(k)
-		case "parent":
+		case "parent", "task":
 			f.Parent, err = scalar(k)
 		case "given":
 			f.Given, err = scalar(k)

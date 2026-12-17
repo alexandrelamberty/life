@@ -23,6 +23,9 @@ type Occurrence struct {
 	End       time.Time        `json:"end"`
 	AllDay    bool             `json:"all_day"`
 	Recurring bool             `json:"recurring"`
+	// Task is the UID of the task the event blocks time for: its
+	// RELATED-TO naming a parent (decision 0103).
+	Task string `json:"task,omitempty"`
 }
 
 // Agenda returns the event occurrences overlapping [from, to), recurrences
@@ -54,7 +57,7 @@ func (s *Service) Agenda(ctx context.Context, from, to time.Time, calendars []st
 					return true
 				}
 				occ := Occurrence{Object: o, ID: o.ID, Calendar: c.Slug, Start: in.Start, AllDay: in.AllDay,
-					Recurring: in.Recurring, Summary: propText(in, "SUMMARY"), Location: propText(in, "LOCATION")}
+					Recurring: in.Recurring, Summary: propText(in, "SUMMARY"), Location: propText(in, "LOCATION"), Task: relatedTask(in)}
 				occ.End = in.End
 				if in.EndKind == ical.EndNone {
 					occ.End = in.Start
@@ -80,6 +83,17 @@ func (s *Service) Agenda(ctx context.Context, from, to time.Time, calendars []st
 		return strings.Compare(a.Summary, b.Summary)
 	})
 	return out, nil
+}
+
+// relatedTask is the UID the instance's first RELATED-TO naming a parent
+// holds (RELTYPE=PARENT is the default), or "".
+func relatedTask(in ical.Instance) string {
+	for _, p := range in.Comp.Props["RELATED-TO"] {
+		if rt := p.Params.Get("RELTYPE"); rt == "" || strings.EqualFold(rt, "PARENT") {
+			return strings.TrimSpace(p.Value)
+		}
+	}
+	return ""
 }
 
 func propText(in ical.Instance, name string) string {

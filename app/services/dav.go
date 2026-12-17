@@ -199,6 +199,29 @@ type Occurrence struct {
 	End       string `json:"end"`   // exclusive; all-day: midnight after the last day
 	AllDay    bool   `json:"all_day"`
 	Recurring bool   `json:"recurring"`
+	// Task is the task the event blocks time for (decision 0103).
+	Task *TaskRef `json:"task,omitempty"`
+}
+
+// TaskRef names a task an event blocks time for.
+type TaskRef struct {
+	ID      string `json:"id"`
+	Summary string `json:"summary"`
+	List    string `json:"list"`
+	Done    bool   `json:"done"`
+}
+
+// tasksByUID maps the tasks of every list by UID, for the events that name one.
+func (a *App) tasksByUID(ctx context.Context) map[string]*TaskRef {
+	ts, err := a.c.Dav.Tasks(ctx, dav.TaskFilter{Show: "all"})
+	if err != nil {
+		return nil
+	}
+	out := map[string]*TaskRef{}
+	for _, t := range ts {
+		out[t.UID] = &TaskRef{ID: t.ID, Summary: t.Summary, List: t.List, Done: t.Done()}
+	}
+	return out
 }
 
 // Calendars lists calendars that take events.
@@ -229,29 +252,35 @@ func (s *CalendarService) Agenda(from, to string, calendars []string) ([]Occurre
 			colors[c.Slug] = c.Color
 		}
 	}
+	var tasks map[string]*TaskRef
+	if slices.ContainsFunc(occ, func(o dav.Occurrence) bool { return o.Task != "" }) {
+		tasks = s.a.tasksByUID(ctx)
+	}
 	out := []Occurrence{}
 	for _, o := range occ {
 		out = append(out, Occurrence{ID: o.ID, Calendar: o.Calendar, Color: colors[o.Calendar], Summary: o.Summary,
-			Location: o.Location, Start: s.a.ts(o.Start), End: s.a.ts(o.End), AllDay: o.AllDay, Recurring: o.Recurring})
+			Location: o.Location, Start: s.a.ts(o.Start), End: s.a.ts(o.End), AllDay: o.AllDay, Recurring: o.Recurring,
+			Task: tasks[o.Task]})
 	}
 	return out, nil
 }
 
 // Event is an event for the event form.
 type Event struct {
-	ID        string `json:"id"`
-	Calendar  string `json:"calendar"`
-	Summary   string `json:"summary"`
-	Location  string `json:"location"`
-	Start     When   `json:"start"`
-	End       When   `json:"end"` // all-day: the last day, inclusive
-	AllDay    bool   `json:"all_day"`
-	RRule     string `json:"rrule"`
-	Body      string `json:"body"`
-	HTML      string `json:"html"`      // the description rendered
-	Overrides int    `json:"overrides"` // changed occurrences, kept but edited only in a calendar app
-	Alarms    int    `json:"alarms"`    // reminders, kept as they are
-	Updated   string `json:"updated"`
+	ID        string   `json:"id"`
+	Calendar  string   `json:"calendar"`
+	Summary   string   `json:"summary"`
+	Location  string   `json:"location"`
+	Start     When     `json:"start"`
+	End       When     `json:"end"` // all-day: the last day, inclusive
+	AllDay    bool     `json:"all_day"`
+	RRule     string   `json:"rrule"`
+	Body      string   `json:"body"`
+	HTML      string   `json:"html"`      // the description rendered
+	Overrides int      `json:"overrides"` // changed occurrences, kept but edited only in a calendar app
+	Alarms    int      `json:"alarms"`    // reminders, kept as they are
+	Updated   string   `json:"updated"`
+	Task      *TaskRef `json:"task,omitempty"` // the task it blocks time for (decision 0103)
 }
 
 // GetEvent returns an event.
@@ -265,6 +294,9 @@ func (s *CalendarService) GetEvent(id string) (*Event, error) {
 	e := &Event{ID: o.ID, Calendar: s.a.slugOf(ctx, o), Summary: deref(f.Summary), Location: deref(f.Location),
 		Start: whenOf(f.Start), End: whenOf(f.End), AllDay: f.AllDay, RRule: deref(f.RRule), Body: f.Body,
 		Overrides: notes.Overrides, Alarms: notes.Alarms, Updated: s.a.ts(o.Updated.Time)}
+	if f.Parent != nil && *f.Parent != "" {
+		e.Task = s.a.tasksByUID(ctx)[*f.Parent]
+	}
 	e.HTML, _ = s.a.renderBody(f.Body)
 	return e, nil
 }
@@ -280,6 +312,9 @@ type EventInput struct {
 	AllDay   bool   `json:"all_day"`
 	RRule    string `json:"rrule"`
 	Body     string `json:"body"`
+	// Task makes the event a time block of this task (its ID): RELATED-TO
+	// names the task's UID (decision 0103). "" keeps what the event has.
+	Task string `json:"task,omitempty"`
 }
 
 // SaveEvent creates or changes an event; only changed properties are
@@ -287,6 +322,14 @@ type EventInput struct {
 func (s *CalendarService) SaveEvent(in EventInput) (*Event, error) {
 	ctx := context.Background()
 	zone := s.a.c.Dav.ZoneName()
+	var task string
+	if in.Task != "" {
+		to, _, err := s.a.getDav(ctx, davdoc.Task, in.Task)
+		if err != nil {
+			return nil, err
+		}
+		task = to.UID
+	}
 	o, err := s.a.saveDav(ctx, davdoc.Event, in.ID, in.Calendar, func(f *davdoc.Fields) error {
 		start, end := in.Start, in.End
 		if in.AllDay {
@@ -300,6 +343,9 @@ func (s *CalendarService) SaveEvent(in EventInput) (*Event, error) {
 			return err
 		}
 		f.Summary, f.Location, f.RRule, f.AllDay, f.Body = strPtr(in.Summary), strPtr(in.Location), strPtr(in.RRule), in.AllDay, in.Body
+		if task != "" {
+			f.Parent = &task
+		}
 		return nil
 	})
 	if err != nil {

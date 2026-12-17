@@ -226,3 +226,40 @@ func TestSearchAndConflicts(t *testing.T) {
 		t.Errorf("conflicts %+v", cs)
 	}
 }
+
+// A time block is an event naming its task (decision 0103): the agenda and
+// the event say which task; editing the event keeps the link.
+func TestTimeBlock(t *testing.T) {
+	a, _ := newApp(t, newEnv(t), nil)
+	task := must[*TaskDetail](t)(a.Tasks.Save(TaskInput{Summary: "Homelab backups"}))
+	ev := must[*Event](t)(a.Calendar.SaveEvent(EventInput{Summary: task.Summary, Task: task.ID,
+		Start: When{Date: "2026-12-08", Time: "18:30"}, End: When{Date: "2026-12-08", Time: "19:45"}}))
+	if ev.Task == nil || ev.Task.ID != task.ID || ev.Task.Summary != "Homelab backups" || ev.Task.Done {
+		t.Fatalf("event task: %+v", ev.Task)
+	}
+	occ := must[[]Occurrence](t)(a.Calendar.Agenda("2026-12-08", "2026-12-09", nil))
+	if len(occ) != 1 || occ[0].Task == nil || occ[0].Task.ID != task.ID {
+		t.Fatalf("agenda: %+v", occ)
+	}
+	// Changing the event keeps its task.
+	ev = must[*Event](t)(a.Calendar.SaveEvent(EventInput{ID: ev.ID, Summary: "Backups", Start: ev.Start,
+		End: When{Date: "2026-12-08", Time: "20:00", Zone: ev.End.Zone}}))
+	if ev.Task == nil || ev.Task.ID != task.ID {
+		t.Errorf("after a change: %+v", ev.Task)
+	}
+	must[bool](t)(a.Tasks.Complete(task.ID))
+	if occ := must[[]Occurrence](t)(a.Calendar.Agenda("2026-12-08", "2026-12-09", nil)); !occ[0].Task.Done {
+		t.Error("the block does not show its task done")
+	}
+	// An unknown task is refused; a deleted one leaves a plain event.
+	if _, err := a.Calendar.SaveEvent(EventInput{Summary: "x", Task: "01JD8K2Q7XG4M9T3V5W8Y0ZB1C",
+		Start: When{Date: "2026-12-08", Time: "09:00"}, End: When{Date: "2026-12-08", Time: "10:00"}}); err == nil {
+		t.Error("an unknown task was accepted")
+	}
+	if err := a.Tasks.Delete(task.ID); err != nil {
+		t.Fatal(err)
+	}
+	if occ := must[[]Occurrence](t)(a.Calendar.Agenda("2026-12-08", "2026-12-09", nil)); occ[0].Task != nil {
+		t.Errorf("deleted task still named: %+v", occ[0].Task)
+	}
+}

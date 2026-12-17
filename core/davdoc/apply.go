@@ -299,6 +299,7 @@ func (w *writer) calendar(old, f Fields) error {
 		w.setRaw("RRULE", old.RRule, f.RRule)
 		w.setStatus(old.Status, f.Status)
 		w.setCategories(old.Categories, f.Categories)
+		w.setParent(old.Parent, f.Parent)
 	case Task:
 		if err := w.setWhen("DUE", old.Due, f.Due); err != nil {
 			return err

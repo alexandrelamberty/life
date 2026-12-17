@@ -520,6 +520,11 @@ export interface Event {
      */
     "alarms": number;
     "updated": string;
+
+    /**
+     * the task it blocks time for (decision 0103)
+     */
+    "task"?: TaskRef | null;
 }
 
 /**
@@ -539,6 +544,12 @@ export interface EventInput {
     "all_day": boolean;
     "rrule": string;
     "body": string;
+
+    /**
+     * Task makes the event a time block of this task (its ID): RELATED-TO
+     * names the task's UID (decision 0103). "" keeps what the event has.
+     */
+    "task"?: string;
 }
 
 /**
@@ -991,6 +1002,11 @@ export interface Occurrence {
     "end": string;
     "all_day": boolean;
     "recurring": boolean;
+
+    /**
+     * Task is the task the event blocks time for (decision 0103).
+     */
+    "task"?: TaskRef | null;
 }
 
 /**
@@ -1799,6 +1815,16 @@ export interface TaskInput {
      * unless List says otherwise (decision 0100). Ignored on a change.
      */
     "parent"?: string;
+}
+
+/**
+ * TaskRef names a task an event blocks time for.
+ */
+export interface TaskRef {
+    "id": string;
+    "summary": string;
+    "list": string;
+    "done": boolean;
 }
 
 /**

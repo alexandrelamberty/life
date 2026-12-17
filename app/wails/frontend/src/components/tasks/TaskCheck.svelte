@@ -1,6 +1,7 @@
 <script lang="ts">
   // A task's round check (decision 0100): a ring in its priority's colour,
-  // filled with a tick when done. A button: Space or a click toggles.
+  // filled with a tick when done. A button: Space or a click toggles, and
+  // nothing around it (a card's or an event's link) takes the click.
   import Check from '@lucide/svelte/icons/check'
 
   let {
@@ -20,7 +21,7 @@
   aria-checked={done}
   aria-label={label}
   style:--size={`${size}px`}
-  onclick={(e) => (e.stopPropagation(), onclick())}
+  onclick={(e) => (e.preventDefault(), e.stopPropagation(), onclick())}
 >
   {#if done}<Check size={Math.round(size * 0.65)} strokeWidth={3} />{/if}
 </button>

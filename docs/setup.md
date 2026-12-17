@@ -940,6 +940,7 @@ location: Rue Haute 1
 rrule: null
 categories: []
 status: null
+task: null
 updated: 2026-12-06T15:23:43.327+01:00
 rev: 0
 ---
@@ -2239,11 +2240,33 @@ at one for its name, as used below):
   - Settings → Tasks chooses the lists shown and their order, on this
     device only; with none chosen the board shows every task list but the
     shopping lists, by name.
-- **Calendar** (day, week,
-  month; click a free slot to add an event; with `app.calendar.hours` set,
-  Settings → Configuration → Calendar hours, the day and week views show those
-  hours fitted to the window, count the events before and after them at the
-  column's edges, and "Whole day" shows the rest), **Journal** (a list of days and the
+- **Calendar** (decision 0103): Day, Week, Month and Agenda (the next two
+  weeks), the month and year with the week number, and ‹ Today ›.
+  - A column on the left: a small month (a dot on days with events; click a
+    day to go there), the calendars with a box to hide or show each on this
+    device and how many events each has in the days shown (drop events on
+    one to move them; + adds a calendar in Settings), *Task due dates* (the
+    open tasks due on the days shown, as dashed chips in the all-day lane),
+    the next five events, and *To schedule*: open tasks without a time block,
+    late ones first.
+  - The week: each day's date over its column, today filled, "N overdue" on
+    today and "N tasks due" on other days; weekends tinted. All-day events
+    span their days in a lane at the top. A red line marks the time now.
+  - Click a free slot to add an event at that time, or drag over the hours
+    to add one over them. Click an event for a card with its time, repeat,
+    place, calendar, reminders and task, and Edit, Duplicate, Delete and
+    Edit as text; Ctrl+click still selects.
+  - **Time blocks**: drag a task from *To schedule* onto a day to block an
+    hour for it there (in the task's list when that list takes events, else
+    the default calendar). A block is an event linked to the task
+    (`RELATED-TO`): it shows dashed with the task's check, which completes
+    the task. An event's `task:` key (the task's UID) links or unlinks it
+    as text.
+  - With `app.calendar.hours` set (Settings → Configuration → Calendar
+    hours), the day and week views show those hours fitted to the window,
+    count the events before and after them at the column's edges, and
+    "Whole day" shows the rest.
+- **Journal** (a list of days and the
   entry, with what it links to and what links to it), **Contacts** (search by name, e-mail or phone). Their forms change only
   the properties you touched; "Edit as text" opens every property as Life
   Markdown, as `life cal edit` does.

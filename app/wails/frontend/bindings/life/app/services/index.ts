@@ -123,6 +123,7 @@ export type {
     TaskEdit,
     TaskFilter,
     TaskInput,
+    TaskRef,
     UpcomingReminder,
     When
 } from "./models.js";
