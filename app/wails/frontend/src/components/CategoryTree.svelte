@@ -1,51 +1,48 @@
 <script lang="ts">
-  // The Categories panel of the Notes, Projects and Articles lists
-  // (decisions 0081, 0082, 0109): the category tree with counts that
-  // include the levels below, empties dimmed or folded into one line, a
-  // filter that marks the matches, keeps the levels above them open and
-  // lists the items filed in them. On the desktop: + and ⋯ on hover, a
+  // The tree view of the Notes, Projects and Articles lists (decisions 0081,
+  // 0082, 0109, 0110): the list's items under their categories, with the
+  // list's header, filters and order (Items.svelte). Counts include the
+  // levels below; empty categories are dimmed or folded into one line, and
+  // left out while the list is filtered. On the desktop: + and ⋯ on hover, a
   // right-click menu with shortcuts, dragging a category onto another to
-  // nest it (onto the empty space: the top level), and the keyboard
-  // (arrows move and fold, Enter shows its items, F2, N, M, Delete). The
-  // phone browses: a tap shows the category's items.
-  import { t, tx, typesName } from '../lib/i18n.svelte'
+  // nest it (onto the empty space: the top level), and the keyboard (arrows
+  // move and fold, Enter opens an item or folds a category, F2, N, M,
+  // Delete). The phone browses: a tap folds a category or opens an item.
+  import { t, tx } from '../lib/i18n.svelte'
   import { tick } from 'svelte'
   import ChevronRight from '@lucide/svelte/icons/chevron-right'
-  import ChevronsDownUp from '@lucide/svelte/icons/chevrons-down-up'
   import Ellipsis from '@lucide/svelte/icons/ellipsis'
-  import EyeOff from '@lucide/svelte/icons/eye-off'
-  import FileText from '@lucide/svelte/icons/file-text'
   import Folder from '@lucide/svelte/icons/folder'
   import FolderInput from '@lucide/svelte/icons/folder-input'
-  import List from '@lucide/svelte/icons/list'
+  import Globe from '@lucide/svelte/icons/globe'
   import ListFilter from '@lucide/svelte/icons/list-filter'
   import Merge from '@lucide/svelte/icons/merge'
   import Pencil from '@lucide/svelte/icons/pencil'
   import Pin from '@lucide/svelte/icons/pin'
   import Plus from '@lucide/svelte/icons/plus'
-  import Search from '@lucide/svelte/icons/search'
   import Trash from '@lucide/svelte/icons/trash'
   import ContextMenu, { type MenuEntry } from './ContextMenu.svelte'
-  import IconButton from './IconButton.svelte'
   import CountPill from './ui/CountPill.svelte'
+  import TypeIcon from './ui/TypeIcon.svelte'
   import type { CategoryNode, ItemSummary } from '../lib/api'
-  import { allPaths, dropTarget, inMatches, marks, mergeTargets, treeKey, treeMove, treeShown, type TreeRow } from '../lib/categorytree'
-  import { crumbs } from '../lib/itemview'
+  import { statusName } from '../lib/fields'
+  import { allPaths, dropTarget, mergeTargets, treeKey, treeMove, treeShown, type TreeRow } from '../lib/categorytree'
 
   let {
     nodes,
     items,
     open = $bindable(),
-    hideEmpty = $bindable(),
-    current,
-    kind,
+    hideEmpty,
+    selected,
+    picked,
     manage,
     filtered,
+    expand,
     pinned,
     hrefFor,
+    onitem,
+    onitemmenu,
     onshow,
-    onlist,
-    onclearfilters,
     onnew,
     onrename,
     onmove,
@@ -55,23 +52,26 @@
     ondropcategory,
   }: {
     nodes: CategoryNode[]
-    /** The items of the type, with the list's filters: the counts and the matches. */
+    /** The list's items, with its filters and order: shown under their categories. */
     items: ItemSummary[]
     open: Set<string>
     hideEmpty: boolean
-    /** The category the list shows: selected at first. */
-    current: string
-    /** The item type, for "In notes". */
-    kind: string
-    /** New, rename, move, merge, pin, delete, drag and the menu: false on the phone. */
+    /** The item open beside the list. */
+    selected: string
+    /** The items selected for an action (desktop). */
+    picked: string[]
+    /** New, rename, move, merge, pin, delete, drag and the menus: false on the phone. */
     manage: boolean
-    /** The list's filters count: the counts follow them. */
+    /** The list is filtered: empty categories are left out. */
     filtered: boolean
+    /** The list is filtered by text: every category holding something opens. */
+    expand: boolean
     pinned: (path: string) => boolean
     hrefFor: (id: string) => string
+    /** A click on an item (Ctrl and Shift select). */
+    onitem: (e: MouseEvent, id: string) => void
+    onitemmenu: (it: ItemSummary, x: number, y: number) => void
     onshow: (path: string) => void
-    onlist: () => void
-    onclearfilters: () => void
     onnew: (parent: string) => void
     onrename: (path: string) => void
     onmove: (path: string) => void
@@ -81,27 +81,22 @@
     ondropcategory: (from: string, to: string) => void
   } = $props()
 
-  const shownNotes = 8
-
-  let query = $state('')
   let showEmpties = $state(false)
-  let view = $derived(treeShown(nodes, items, open, { hideEmpty, showEmpties, query }))
+  let view = $derived(treeShown(nodes, items, open, { hideEmpty, showEmpties, filtered, expand }))
   // The rows the keyboard moves through: the tree, then the empties shown below it.
   let nav = $derived([...view.rows, ...view.empties])
-  let found = $derived(query.trim() ? inMatches(items, view.rows) : [])
   let paths = $derived(allPaths(nodes))
-  let searching = $derived(query.trim() !== '')
+  const isCategory = (r: TreeRow) => !r.item && r.key !== 'none'
 
   // svelte-ignore state_referenced_locally
-  let focusKey = $state(current ? treeKey(current) : '')
+  let focusKey = $state(selected ? 'i:' + selected : '')
   let tree: HTMLUListElement | undefined = $state()
-  let field: HTMLInputElement | undefined = $state()
   let menu: { x: number; y: number; entries: MenuEntry[] } | null = $state(null)
 
   let dragFrom = $state('')
   let dropKey = $state('')
 
-  /** tabKey is the row the Tab key lands on: the selected one, else the first. */
+  /** tabKey is the row the Tab key lands on: the focused one, else the first. */
   let tabKey = $derived(nav.some((r) => r.key === focusKey) ? focusKey : (nav[0]?.key ?? ''))
 
   function setOpen(key: string, value: boolean) {
@@ -128,7 +123,7 @@
       { label: t('common.move_to'), icon: FolderInput, keys: 'M', action: () => onmove(r.path) },
       { label: t('categories.menu.merge'), icon: Merge, action: () => onmerge(r.path), disabled: mergeTargets(paths, r.path).length === 0 },
       null,
-      { label: t('categories.menu.show'), icon: ListFilter, keys: '↵', action: () => onshow(r.path) },
+      { label: t('categories.menu.show'), icon: ListFilter, action: () => onshow(r.path) },
       { label: t('categories.menu.pin'), icon: Pin, action: () => onpin(r.path), disabled: pinned(r.path) },
       null,
       { label: t('categories.menu.delete'), icon: Trash, keys: 'Del', danger: true, action: () => ondelete(r.path, r.count) },
@@ -137,6 +132,12 @@
 
   function openMenu(r: TreeRow | null, x: number, y: number) {
     if (!manage) return
+    if (r?.item) {
+      focusKey = r.key
+      onitemmenu(r.item, x, y)
+      return
+    }
+    if (r && !isCategory(r)) return
     if (r) focusKey = r.key
     menu = { x, y, entries: r ? entries(r) : [{ label: t('categories.menu.new'), icon: Plus, action: () => onnew('') }] }
   }
@@ -154,8 +155,8 @@
   }
 
   function click(r: TreeRow) {
-    if (!manage) return onshow(r.path)
     focusKey = r.key
+    if (r.parent) setOpen(r.key, !r.open)
   }
 
   function treeKeys(e: KeyboardEvent) {
@@ -168,18 +169,14 @@
       else setOpen(move.toggle, move.open)
       return
     }
-    if (e.key === 'Escape' && searching) {
-      e.preventDefault()
-      query = ''
-      return
-    }
     if (!r) return
     if (e.key === 'Enter') {
       e.preventDefault()
-      onshow(r.path)
+      if (r.item) location.hash = hrefFor(r.item.id).replace(/^#/, '')
+      else if (r.parent) setOpen(r.key, !r.open)
       return
     }
-    if (!manage) return
+    if (!manage || !isCategory(r)) return
     const el = tree?.querySelector(`[data-key="${CSS.escape(r.key)}"]`)
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key
     const run: Record<string, () => void> = {
@@ -195,27 +192,11 @@
     act()
   }
 
-  function fieldKeys(e: KeyboardEvent) {
-    const first = view.rows.find((r) => r.match)
-    if (e.key === 'Escape') {
-      if (!query) return
-      e.preventDefault()
-      e.stopPropagation()
-      query = ''
-    } else if (e.key === 'Enter' && first) {
-      e.preventDefault()
-      onshow(first.path)
-    } else if (e.key === 'ArrowDown' && nav.length) {
-      e.preventDefault()
-      focusRow((first ?? nav[0]).key)
-    }
-  }
-
   // Dragging a category onto another nests it; dataTransfer cannot be read while dragging.
   const categoryType = 'application/x-life-category'
 
   function start(e: DragEvent, r: TreeRow) {
-    if (!e.dataTransfer) return
+    if (!e.dataTransfer || !isCategory(r)) return
     dragFrom = r.path
     e.dataTransfer.setData(categoryType, r.path)
     e.dataTransfer.effectAllowed = 'move'
@@ -245,61 +226,61 @@
   }
 </script>
 
-<section class="cats" aria-label={t('categories.title')}>
-  <header>
-    <h2>{t('categories.title')}</h2>
-    <span class="n">{view.all}</span>
-    <span class="spacer"></span>
-    <IconButton flat size={16} icon={EyeOff} label={t('categories.hide_empty')} pressed={hideEmpty} onclick={() => ((hideEmpty = !hideEmpty), (showEmpties = false))} />
-    <IconButton flat size={16} icon={ChevronsDownUp} label={t('categories.collapse')} onclick={() => (open = new Set())} />
-    {#if manage}<IconButton flat size={16} icon={Plus} label={t('categories.new')} onclick={() => onnew('')} />{/if}
-    <IconButton flat size={16} icon={List} label={t('items.view.list')} onclick={onlist} />
-  </header>
-  <label class="field" class:active={searching}>
-    <Search size={15} />
-    <input bind:this={field} bind:value={query} onkeydown={fieldKeys} placeholder={t('categories.filter')} aria-label={t('categories.filter')} spellcheck="false" />
-    <!-- i18n: categories.matches.* -->
-    {#if searching}<span class="matches">{tx('categories.matches.n', { n: view.matches })}</span>{/if}
-  </label>
-  {#if filtered}
-    <p class="filtered">{t('categories.filtered')} <button class="link" onclick={onclearfilters}>{t('categories.filtered.clear')}</button></p>
-  {/if}
-
-  <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div
-    class="scroll"
-    class:droptop={dropKey === 'top'}
-    ondragover={(e) => over(e, 'top', '')}
-    ondragleave={() => dropKey === 'top' && (dropKey = '')}
-    ondrop={(e) => drop(e, '')}
-    oncontextmenu={(e) => context(e, null)}
-  >
-    {#snippet row(r: TreeRow)}
-      <li
-        role="treeitem"
-        data-key={r.key}
-        aria-level={r.depth + 1}
-        aria-expanded={r.parent ? r.open : undefined}
-        aria-selected={r.key === focusKey}
-        tabindex={r.key === tabKey ? 0 : -1}
-        onfocus={() => (focusKey = r.key)}
-      >
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div
+  class="scroll"
+  class:droptop={dropKey === 'top'}
+  ondragover={(e) => over(e, 'top', '')}
+  ondragleave={() => dropKey === 'top' && (dropKey = '')}
+  ondrop={(e) => drop(e, '')}
+  oncontextmenu={(e) => context(e, null)}
+>
+  {#snippet row(r: TreeRow)}
+    <li
+      role="treeitem"
+      data-key={r.key}
+      aria-level={r.depth + 1}
+      aria-expanded={r.parent ? r.open : undefined}
+      aria-selected={r.item ? r.item.id === selected : r.key === focusKey}
+      tabindex={r.key === tabKey ? 0 : -1}
+      onfocus={() => (focusKey = r.key)}
+    >
+      {#if r.item}
+        {@const it = r.item}
+        <a
+          class="row item"
+          class:selected={it.id === selected}
+          class:picked={picked.includes(it.id)}
+          href={hrefFor(it.id)}
+          tabindex="-1"
+          onclick={(e) => ((focusKey = r.key), onitem(e, it.id))}
+          oncontextmenu={(e) => context(e, r)}
+        >
+          {#each { length: r.depth } as _, i (i)}<span class="guide"></span>{/each}
+          <span class="chevron none"></span>
+          <span class="folder"><TypeIcon type={it.board ? 'board' : it.type} size={15} /></span>
+          <span class="name">{it.title || t('items.untitled')}</span>
+          {#if it.pinned}<span class="flag" title={t('items.pin.label')}><Pin size={13} /></span>{/if}
+          {#if it.published}<span class="flag" title={t('items.published')}><Globe size={13} /></span>{/if}
+          {#if it.status}<span class="status">{statusName(it.status)}</span>{/if}
+        </a>
+      {:else}
         <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
         <div
           class="row"
           class:selected={r.key === focusKey}
           class:dim={r.count === 0}
+          class:loose={r.key === 'none'}
           class:drop={dropKey === r.key}
           class:dragging={dragFrom !== '' && dragFrom.toLowerCase() === r.path.toLowerCase()}
-          draggable={manage}
+          draggable={manage && isCategory(r)}
           onclick={() => click(r)}
-          ondblclick={() => manage && onshow(r.path)}
           oncontextmenu={(e) => context(e, r)}
           ondragstart={(e) => start(e, r)}
           ondragend={end}
-          ondragover={(e) => over(e, r.key, r.path)}
+          ondragover={(e) => isCategory(r) && over(e, r.key, r.path)}
           ondragleave={() => dropKey === r.key && (dropKey = '')}
-          ondrop={(e) => drop(e, r.path)}
+          ondrop={(e) => isCategory(r) && drop(e, r.path)}
         >
           {#each { length: r.depth } as _, i (i)}<span class="guide"></span>{/each}
           <button
@@ -311,8 +292,8 @@
             onclick={(e) => (e.stopPropagation(), setOpen(r.key, !r.open))}
           ><ChevronRight size={14} /></button>
           <span class="folder"><Folder size={16} /></span>
-          <span class="name">{#each marks(r.name, query) as m, i (i)}{#if m.hit}<mark>{m.text}</mark>{:else}{m.text}{/if}{/each}</span>
-          {#if manage}
+          <span class="name">{r.key === 'none' ? t('items.no_category') : r.name}</span>
+          {#if manage && isCategory(r)}
             <span class="actions">
               <button tabindex="-1" aria-label={t('categories.menu.new_sub')} title={t('categories.menu.new_sub')} onclick={(e) => (e.stopPropagation(), onnew(r.path))}><Plus size={15} /></button>
               <button tabindex="-1" aria-label={t('categories.actions', { name: r.name })} title={t('categories.actions', { name: r.name })} onclick={(e) => (e.stopPropagation(), menuAt(e.currentTarget, r))}><Ellipsis size={15} /></button>
@@ -320,126 +301,37 @@
           {/if}
           {#if r.count > 0}<span class="count"><CountPill n={r.count} tone="soft" /></span>{/if}
         </div>
-      </li>
-    {/snippet}
-
-    <!-- svelte-ignore a11y_no_noninteractive_element_to_interactive_role -->
-    <ul class="tree" role="tree" aria-label={t('categories.title')} bind:this={tree} onkeydown={treeKeys}>
-      {#each view.rows as r (r.key)}{@render row(r)}{/each}
-      {#if hideEmpty && !searching && view.emptyCount}
-        <li class="fold" role="none">
-          <button class="foldline" aria-expanded={showEmpties} onclick={() => (showEmpties = !showEmpties)}>
-            <span class="chevron" class:open={showEmpties}><ChevronRight size={14} /></span>
-            <!-- i18n: categories.empty_n.* -->
-            <span class="name">{tx('categories.empty_n.n', { n: view.emptyCount })}</span>
-            <span class="show">{showEmpties ? t('categories.hide') : t('categories.show')}</span>
-          </button>
-        </li>
-        {#each view.empties as r (r.key)}{@render row(r)}{/each}
       {/if}
-    </ul>
-    {#if !view.rows.length && !searching}<p class="empty">{t('categories.none_yet')}</p>{/if}
+    </li>
+  {/snippet}
 
-    {#if searching}
-      <h3 class="section-label">{t('categories.in', { type: typesName(kind) })}</h3>
-      <ul class="found">
-        {#each found.slice(0, shownNotes) as it (it.id)}
-          <li>
-            <a href={hrefFor(it.id)}>
-              <FileText size={15} />
-              <span class="title">{it.title || t('items.untitled')}</span>
-              <span class="where">{crumbs(it.category ?? '').map((c) => c.label).join(' › ')}</span>
-            </a>
-          </li>
-        {:else}
-          <li class="none">{t('categories.in.none')}</li>
-        {/each}
-      </ul>
-      {#if found.length > shownNotes}<p class="hint">{t('categories.in.more', { n: found.length - shownNotes })}</p>{/if}
-      <p class="hint">{t('categories.search_hint')}</p>
+  <!-- svelte-ignore a11y_no_noninteractive_element_to_interactive_role -->
+  <ul class="tree" role="tree" aria-label={t('categories.title')} bind:this={tree} onkeydown={treeKeys}>
+    {#each view.rows as r (r.key)}{@render row(r)}{/each}
+    {#if hideEmpty && !filtered && view.emptyCount}
+      <li class="fold" role="none">
+        <button class="foldline" aria-expanded={showEmpties} onclick={() => (showEmpties = !showEmpties)}>
+          <span class="chevron" class:open={showEmpties}><ChevronRight size={14} /></span>
+          <!-- i18n: categories.empty_n.* -->
+          <span class="name">{tx('categories.empty_n.n', { n: view.emptyCount })}</span>
+          <span class="show">{showEmpties ? t('categories.hide') : t('categories.show')}</span>
+        </button>
+      </li>
+      {#each view.empties as r (r.key)}{@render row(r)}{/each}
     {/if}
-  </div>
+  </ul>
+  {#if !view.rows.length}<p class="empty">{filtered ? t('items.empty') : t('categories.none_yet')}</p>{/if}
+</div>
 
-  {#if manage}<footer class="hint">{t('categories.hint')}</footer>{/if}
-</section>
+{#if manage}<footer class="hint">{t('categories.hint')}</footer>{/if}
 
 {#if menu}<ContextMenu x={menu.x} y={menu.y} entries={menu.entries} onclose={() => (menu = null)} />{/if}
 
 <style>
-  .cats {
-    display: flex;
-    flex-direction: column;
-    flex: 1;
-    min-height: 0;
-  }
-  header {
-    display: flex;
-    align-items: center;
-    gap: 0.25rem;
-    padding: 0.9rem 0.75rem 0.5rem 1.1rem;
-  }
-  h2 {
-    margin: 0;
-    font-size: var(--text-lg);
-    font-weight: 650;
-  }
-  .n {
-    margin-left: 0.4rem;
-    color: var(--fg-faint);
-    font-size: var(--text-sm);
-  }
-  .spacer {
-    flex: 1;
-  }
-  .field {
-    display: flex;
-    align-items: center;
-    gap: 0.45rem;
-    margin: 0.25rem 0.9rem 0.6rem;
-    padding: 0.4rem 0.65rem;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--panel);
-    color: var(--fg-faint);
-  }
-  .field.active,
-  .field:focus-within {
-    border-color: var(--accent);
-    box-shadow: 0 0 0 1px var(--accent);
-  }
-  .field input {
-    flex: 1;
-    min-width: 0;
-    border: none;
-    padding: 0;
-    background: transparent;
-    color: var(--fg);
-    outline: none;
-    box-shadow: none;
-  }
-  .matches {
-    color: var(--fg-faint);
-    font-size: var(--text-xs);
-    white-space: nowrap;
-  }
-  .filtered {
-    margin: -0.2rem 1.1rem 0.5rem;
-    color: var(--fg-faint);
-    font-size: var(--text-xs);
-  }
-  .link {
-    border: none;
-    padding: 0;
-    background: none;
-    color: var(--link);
-    font: inherit;
-    cursor: pointer;
-  }
   .scroll {
     flex: 1;
     min-height: 0;
     overflow-y: auto;
-    border-top: 1px solid var(--border);
     padding: 0.4rem 0.4rem 2rem;
   }
   .scroll.droptop {
@@ -485,6 +377,26 @@
   }
   li:focus-visible > .row {
     box-shadow: inset 0 0 0 2px var(--accent);
+  }
+  a.row {
+    text-decoration: none;
+  }
+  .row.item .folder {
+    color: var(--fg-faint);
+  }
+  .row.item.picked {
+    background: var(--bg-hover);
+  }
+  .row.loose .folder {
+    color: var(--fg-faint);
+  }
+  .flag {
+    display: inline-flex;
+    color: var(--fg-faint);
+  }
+  .status {
+    color: var(--fg-faint);
+    font-size: var(--text-xs);
   }
   .row.dim {
     color: var(--fg-muted);
@@ -534,13 +446,6 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-  mark {
-    padding: 0 1px;
-    border-radius: 3px;
-    background: var(--warn-soft);
-    color: inherit;
-    font-weight: 600;
   }
   .actions {
     display: none;
@@ -596,54 +501,9 @@
     padding: 1rem;
     color: var(--fg-muted);
   }
-  .section-label {
-    margin: 1.2rem 0.6rem 0.4rem;
-  }
-  .found a {
-    display: flex;
-    align-items: center;
-    gap: 0.55rem;
-    min-height: 2rem;
-    padding: 0 0.6rem;
-    border-radius: var(--radius);
-    color: var(--fg);
-    text-decoration: none;
-  }
-  .found a:hover {
-    background: var(--bg-hover);
-  }
-  .found :global(svg) {
-    flex: none;
-    color: var(--fg-faint);
-  }
-  .found .title {
-    flex: none;
-    max-width: 55%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .found .where {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    color: var(--fg-faint);
-    font-size: var(--text-sm);
-    text-align: right;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .found .none {
-    padding: 0.3rem 0.6rem;
-    color: var(--fg-faint);
-  }
-  .hint {
-    margin: 0.6rem 0.6rem 0;
-    color: var(--fg-faint);
-    font-size: var(--text-sm);
-  }
   footer.hint {
     margin: 0;
+    color: var(--fg-faint);
     padding: 0.6rem 1.1rem;
     border-top: 1px solid var(--border);
     font-size: var(--text-xs);

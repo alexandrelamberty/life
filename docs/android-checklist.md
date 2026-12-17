@@ -108,8 +108,8 @@ keep the layout above. Check each screen in both themes:
 - [ ] Contacts: list, star, a contact's page with its typed numbers.
 - [ ] Files: locations, the folder list, a file's preview.
 - [ ] Whiteboards: the gallery and a board open; Export saves an attachment.
-- [ ] Categories (notes): the panel opens from the list, a tap shows the
-      category's items.
+- [ ] Notes tree: the switch keeps the filter and chips; a tap opens a
+      category, then an item full screen.
 
 ## Conflicts
 

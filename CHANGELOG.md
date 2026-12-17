@@ -38,10 +38,10 @@ the new data (subtasks, mood, starred contacts and more).
   reading time, tags under the title, and a Details column with the
   properties, an outline of the headings, links both ways and the
   attachments (drop files on it).
-- Categories (notes, projects, articles): the tree button shows a panel of
-  categories with counts, empty ones folded away, search, a menu to rename,
-  move, merge or pin one to the menu, drag to nest, and the keyboard
-  (decision 0109).
+- The tree (notes, projects, articles) is the list's other view: the same
+  filters and order, the items under their categories, counts, empty
+  categories folded away, a menu to rename, move, merge or pin a category to
+  the menu, drag to nest, and the keyboard (decisions 0109, 0110).
 
 ### Tasks
 

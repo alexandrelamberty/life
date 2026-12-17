@@ -1,33 +1,32 @@
 // The category tree of the Notes, Projects and Articles lists (decisions
-// 0081, 0082, 0109): categories with their counts, empties dimmed or
-// folded away, a search that keeps the levels above a match; dragging a
-// category onto another moves it there. Pure, tested.
+// 0081, 0082, 0109, 0110): categories with their counts and their items,
+// empties dimmed or folded away; dragging a category onto another moves it
+// there. Pure, tested.
 
 import { t } from './i18n.svelte'
 import type { CategoryNode, ItemSummary } from './api'
 
-/** A row of the tree: a category. */
+/** A row of the tree: a category, an item filed in the category above it, or No category. */
 export interface TreeRow {
-  key: string // 'c:<path, lower case>'
-  path: string
-  name: string // its level; in the empties' list, its whole path
+  key: string // 'c:<path, lower case>', 'i:<item id>', or 'none' for No category
+  path: string // the category's; an item's: its category ('' for none)
+  name: string // its level; in the empties' list, its whole path; '' for an item and No category
   depth: number
   count: number // items in it and below, of those given
   open: boolean
-  parent: boolean // has lower categories shown when open
-  match: boolean // its level holds the search
+  parent: boolean // has lower categories or items shown when open
+  item?: ItemSummary // an item row
 }
 
-/** The tree as shown (decision 0109). */
+/** The tree as shown (decision 0110). */
 export interface TreeShown {
   rows: TreeRow[]
   empties: TreeRow[] // with hide empty on and the empties shown: below the fold
   emptyCount: number // categories with nothing in them or below
-  matches: number // categories whose level holds the search
   all: number // every category of the tree
 }
 
-/** treeKey is the key of a category in the open set. */
+/** treeKey is the key of a category in the open set ('' is No category). */
 export function treeKey(path: string): string {
   return path === '' ? 'none' : 'c:' + path.toLowerCase()
 }
@@ -43,20 +42,36 @@ export function countsOf(items: ItemSummary[]): Map<string, number> {
 }
 
 /**
- * treeShown flattens the category tree for display (decision 0109): each
- * category, then, when it is open, its lower ones. Counts are of the items
- * given (the list's filters) and include the lower categories. With
- * hideEmpty, the categories holding nothing leave the tree; with
- * showEmpties they are listed after it, each by its whole path. A search
- * (case ignored) keeps the categories whose level holds it, everything
- * below them as usual, and the levels above them, open; empties stay.
+ * treeShown flattens the category tree for display (decisions 0109, 0110):
+ * each category, then, when it is open, its lower categories and then the
+ * items filed in it, in the order given; the items with no category (or one
+ * the tree lacks) come last under No category. Counts are of the items given
+ * (the list's filters) and include the lower categories. With hideEmpty, the
+ * categories holding nothing leave the tree; with showEmpties they are listed
+ * after it, each by its whole path. With filtered (the list is filtered),
+ * the empty categories are left out with no fold; with expand (a text
+ * filter), every category holding something is open.
  */
 export function treeShown(
   nodes: CategoryNode[],
   items: ItemSummary[],
   open: Set<string>,
-  opt: { hideEmpty?: boolean; showEmpties?: boolean; query?: string } = {},
+  opt: { hideEmpty?: boolean; showEmpties?: boolean; filtered?: boolean; expand?: boolean } = {},
 ): TreeShown {
+  const known = new Set<string>()
+  const index = (ns: CategoryNode[]) =>
+    ns.forEach((n) => {
+      known.add(n.path.toLowerCase())
+      index(n.children ?? [])
+    })
+  index(nodes)
+  const filed = new Map<string, ItemSummary[]>()
+  const loose: ItemSummary[] = []
+  for (const it of items) {
+    const c = (it.category ?? '').toLowerCase()
+    if (c && known.has(c)) filed.set(c, [...(filed.get(c) ?? []), it])
+    else loose.push(it)
+  }
   const own = countsOf(items)
   const totals = new Map<CategoryNode, number>()
   const total = (n: CategoryNode): number => {
@@ -65,99 +80,59 @@ export function treeShown(
     return v
   }
   nodes.forEach(total)
-  const q = (opt.query ?? '').trim().toLowerCase()
-  const hits = (n: CategoryNode) => q !== '' && n.name.toLowerCase().includes(q)
   let all = 0
   let emptyCount = 0
-  let matches = 0
   const walk = (ns: CategoryNode[]) =>
     ns.forEach((n) => {
       all++
       if (totals.get(n) === 0) emptyCount++
-      if (hits(n)) matches++
       walk(n.children ?? [])
     })
   walk(nodes)
-  // In a search, a category shows when it or one below it matches.
-  const keeps = new Map<CategoryNode, boolean>()
-  const keep = (n: CategoryNode): boolean => {
-    const v = (n.children ?? []).map(keep).some(Boolean) || hits(n)
-    keeps.set(n, v)
-    return v
-  }
-  if (q) nodes.forEach(keep)
 
-  const hide = !q && !!opt.hideEmpty
-  const row = (n: CategoryNode, depth: number, isOpen: boolean, kids: CategoryNode[], name = n.name): TreeRow => ({
-    key: treeKey(n.path), path: n.path, name, depth, count: totals.get(n) ?? 0, open: isOpen,
-    parent: kids.length > 0, match: hits(n),
+  const hide = !!opt.hideEmpty || !!opt.filtered
+  const itemRows = (list: ItemSummary[], path: string, depth: number): TreeRow[] =>
+    list.map((it) => ({ key: 'i:' + it.id, path, name: '', depth, count: 0, open: false, parent: false, item: it }))
+  const row = (n: CategoryNode, depth: number, isOpen: boolean, parent: boolean, name = n.name): TreeRow => ({
+    key: treeKey(n.path), path: n.path, name, depth, count: totals.get(n) ?? 0, open: isOpen, parent,
   })
+  const opened = (key: string, count: number) => open.has(key) || (!!opt.expand && count > 0)
   const rows: TreeRow[] = []
-  // free: below a match, the tree as usual; else only what the search keeps.
-  const add = (ns: CategoryNode[], depth: number, free: boolean, out: TreeRow[]) => {
+  const add = (ns: CategoryNode[], depth: number, out: TreeRow[], keepEmpty: boolean) => {
     for (const n of ns) {
-      if (q && !free && !keeps.get(n)) continue
-      if (hide && totals.get(n) === 0) continue
-      const below = free || hits(n) || !q
-      const kids = (n.children ?? []).filter((c) => (below || keeps.get(c)) && !(hide && totals.get(c) === 0))
-      // a level above a match opens to show it
-      const isOpen = kids.length > 0 && (open.has(treeKey(n.path)) || (q !== '' && !below))
-      out.push(row(n, depth, isOpen, kids))
-      if (isOpen) add(n.children ?? [], depth + 1, below && q !== '' ? true : free, out)
+      if (!keepEmpty && hide && totals.get(n) === 0) continue
+      const kids = (n.children ?? []).filter((c) => keepEmpty || !(hide && totals.get(c) === 0))
+      const mine = filed.get(n.path.toLowerCase()) ?? []
+      const parent = kids.length > 0 || mine.length > 0
+      const isOpen = parent && opened(treeKey(n.path), totals.get(n) ?? 0)
+      out.push(row(n, depth, isOpen, parent))
+      if (isOpen) {
+        add(kids, depth + 1, out, keepEmpty)
+        out.push(...itemRows(mine, n.path, depth + 1))
+      }
     }
   }
-  add(nodes, 0, false, rows)
+  add(nodes, 0, rows, false)
+  if (loose.length) {
+    const isOpen = opened('none', loose.length)
+    rows.push({ key: 'none', path: '', name: '', depth: 0, count: loose.length, open: isOpen, parent: true })
+    if (isOpen) rows.push(...itemRows(loose, '', 1))
+  }
 
   const empties: TreeRow[] = []
-  if (hide && opt.showEmpties) {
+  if (opt.hideEmpty && !opt.filtered && opt.showEmpties) {
     // the highest empty categories, each by its whole path, then below it as usual
     const top = (ns: CategoryNode[]) =>
       ns.forEach((n) => {
         if (totals.get(n) !== 0) return top(n.children ?? [])
         const kids = n.children ?? []
         const isOpen = kids.length > 0 && open.has(treeKey(n.path))
-        empties.push(row(n, 0, isOpen, kids, n.path))
-        if (isOpen) addEmpty(kids, 1)
-      })
-    const addEmpty = (ns: CategoryNode[], depth: number) =>
-      ns.forEach((n) => {
-        const kids = n.children ?? []
-        const isOpen = kids.length > 0 && open.has(treeKey(n.path))
-        empties.push(row(n, depth, isOpen, kids))
-        if (isOpen) addEmpty(kids, depth + 1)
+        empties.push(row(n, 0, isOpen, kids.length > 0, n.path))
+        if (isOpen) add(kids, 1, empties, true)
       })
     top(nodes)
   }
-  return { rows, empties, emptyCount, matches, all }
-}
-
-/** inMatches are the items whose category is a matching one or below it, in the order given. */
-export function inMatches(items: ItemSummary[], rows: TreeRow[]): ItemSummary[] {
-  const paths = rows.filter((r) => r.match).map((r) => r.path)
-  if (!paths.length) return []
-  return items.filter((it) => it.category && paths.some((p) => under(it.category!, p)))
-}
-
-/** A piece of a level, marked when it is the search. */
-export interface Mark {
-  text: string
-  hit: boolean
-}
-
-/** marks cuts a name at each occurrence of q, case ignored. */
-export function marks(name: string, q: string): Mark[] {
-  const needle = q.trim().toLowerCase()
-  if (!needle) return [{ text: name, hit: false }]
-  const out: Mark[] = []
-  const low = name.toLowerCase()
-  let i = 0
-  for (let j = low.indexOf(needle); j >= 0; j = low.indexOf(needle, i)) {
-    if (j > i) out.push({ text: name.slice(i, j), hit: false })
-    out.push({ text: name.slice(j, j + needle.length), hit: true })
-    i = j + needle.length
-  }
-  if (i < name.length) out.push({ text: name.slice(i), hit: false })
-  return out
+  return { rows, empties, emptyCount, all }
 }
 
 /** What a key does in the tree: the row to focus, or a row to open or close. */

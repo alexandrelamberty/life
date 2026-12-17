@@ -9,6 +9,9 @@
   import Globe from '@lucide/svelte/icons/globe'
   import List from '@lucide/svelte/icons/list'
   import ListTree from '@lucide/svelte/icons/list-tree'
+  import EyeOff from '@lucide/svelte/icons/eye-off'
+  import ChevronsDownUp from '@lucide/svelte/icons/chevrons-down-up'
+  import FolderPlus from '@lucide/svelte/icons/folder-plus'
   import Pin from '@lucide/svelte/icons/pin'
   import PinOff from '@lucide/svelte/icons/pin-off'
   import Plus from '@lucide/svelte/icons/plus'
@@ -124,14 +127,8 @@
 
   $effect(() => {
     void app.version
-    // The tree shows every category, with its own filter: the category
-    // filter and the text are the list's.
+    // The tree shows the list's items under their categories (decision 0110).
     const f = { ...filterOf(type, Object.fromEntries(new URLSearchParams(fq)), new Date(), weekStart), pinned_first: pinnedFirst, sort, limit: treeView ? 5000 : 500 }
-    if (treeView) {
-      f.category = ''
-      f.no_category = false
-      f.text = ''
-    }
     ItemService.List(f)
       .then((v) => {
         items = v ?? []
@@ -418,8 +415,8 @@
     go(withQueries({ category: path, uncategorized: '', text: '' }))
   }
 
-  /** The list's filters other than the category and the text: the tree's counts follow them. */
-  let treeFiltered = $derived(['notebook', 'tag', 'status', 'archived', 'period', 'only'].some((k) => !!q[k]))
+  /** The list is filtered: the tree leaves out the categories with nothing in them. */
+  let treeFiltered = $derived(hasFilter(q))
 
   async function removeCategory(path: string, to: string) {
     const n = await attempt(ItemService.RemoveCategory(type, path, to))
@@ -515,31 +512,6 @@
   {#if listShown}
   <section class="pane">
     {#if !app.mobile}<Splitter column="items.list" label={t('items.resize_list')} />{/if}
-    {#if treeView}
-    {#if error}<p class="error">{error}</p>{/if}
-    <CategoryTree
-      nodes={tree}
-      {items}
-      bind:open
-      bind:hideEmpty
-      current={category}
-      {kind}
-      {manage}
-      filtered={treeFiltered}
-      {pinned}
-      hrefFor={(id) => withQuery('id', id)}
-      onshow={showCategory}
-      onlist={() => setView(false)}
-      onclearfilters={() => go(href('items', type || undefined))}
-      onnew={newCategory}
-      onrename={renameCategory}
-      onmove={moveCategoryTo}
-      onmerge={mergeCategory}
-      onpin={pinCategory}
-      ondelete={(path, count) => (removing = { path, count })}
-      ondropcategory={moveCategory}
-    />
-    {:else}
     <div class="toolbar">
       <h1>{type ? typesName(type) : t('nav.items')}</h1>
       <span class="n">{items.length.toLocaleString(locale())}</span>
@@ -616,6 +588,13 @@
           onclick={() => (naming = defaultName(type, q, typesName, (slug) => notebooks.find((n) => n.slug === slug)?.name || slug))}
         />
       {/if}
+      {#if treeView}
+        <span class="views">
+          <IconButton flat size={16} icon={EyeOff} label={t('categories.hide_empty')} pressed={hideEmpty} onclick={() => (hideEmpty = !hideEmpty)} />
+          <IconButton flat size={16} icon={ChevronsDownUp} label={t('categories.collapse')} onclick={() => (open = new Set())} />
+          {#if manage}<IconButton flat size={16} icon={FolderPlus} label={t('categories.new')} onclick={() => newCategory('')} />{/if}
+        </span>
+      {/if}
       {#if categorized(type)}
         <span class="views">
           <IconButton flat size={16} icon={List} label={t('items.view.list')} pressed={!treeView} onclick={() => setView(false)} />
@@ -625,6 +604,31 @@
       {/if}
     </div>
     {#if error}<p class="error">{error}</p>{/if}
+    {#if treeView}
+    <CategoryTree
+      nodes={tree}
+      {items}
+      bind:open
+      {hideEmpty}
+      {selected}
+      picked={sel.ids}
+      {manage}
+      filtered={treeFiltered}
+      expand={!!q.text}
+      {pinned}
+      hrefFor={(id) => withQuery('id', id)}
+      onitem={clickItem}
+      onitemmenu={itemMenu}
+      onshow={showCategory}
+      onnew={newCategory}
+      onrename={renameCategory}
+      onmove={moveCategoryTo}
+      onmerge={mergeCategory}
+      onpin={pinCategory}
+      ondelete={(path, count) => (removing = { path, count })}
+      ondropcategory={moveCategory}
+    />
+    {:else}
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
     <ul class="rows" tabindex="0" onkeydown={(e) => key(e)}>
       {#each groups as g, gi (gi)}

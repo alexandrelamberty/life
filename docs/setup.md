@@ -2031,32 +2031,34 @@ at one for its name, as used below):
     each year. A row shows the title, the date, the start of the text (a
     `[[…]]` link in it shows the title of what it links to), and
     the category, status and tags.
-  - **Categories** (notes, projects, articles; decision 0109): the tree
-    button beside the list button shows the categories instead of the list,
-    with how many categories there are. A count beside a category includes
-    those under it and follows the list's other filters (notebook, tag,
-    status, period, archived; a line says so, *Clear them* removes them);
-    a category with nothing in it is greyed. The eye button hides the empty
-    ones in one line at the end, *N empty categories*, whose *Show* lists
-    them by their whole path; the next button closes every category, + makes
-    a category, and the list button goes back to the list.
-  - *Filter categories* keeps the categories whose name holds what you type,
-    marked, with those above them open, says how many match, and lists
-    under *In notes* (projects, articles) up to eight items filed in them;
-    click one to open it. Enter shows the first match's items, ↓ goes into
-    the tree, Escape clears.
-  - Click a category to select it; double-click it, or Enter, shows its
-    items in the list. On hover, + makes a category inside it and ⋯ opens
-    its menu, as does a right-click: *New subcategory* (N), *Rename…* (F2,
-    its last level), *Move to…* (M, its whole path), *Merge into…* (one
-    that exists: its items and lower categories join it), *Show its items*
-    (Enter), *Pin to sidebar* (a saved filter of that category in the menu)
-    and *Delete…* (Del: its items go to the category above or to none; no
-    item is deleted). Drag a category onto another to put it inside, or onto
-    the empty space to put it at the top. ↑ ↓ move, → opens or goes in, ←
-    closes or goes up, Home and End. The tree remembers what is open and
-    whether empties are hidden, per type, on this device. On the phone, a
-    tap on a category shows its items; there is no menu or dragging.
+  - **The tree** (notes, projects, articles; decisions 0109, 0110): the
+    tree button beside the list button shows the same items under their
+    categories; the header, the filter field, the chips and the order stay
+    as they are, and the list button goes back. An open category shows the
+    categories under it, then its items; items with no category are under
+    *No category* at the end. Click an item to open it (Ctrl+click and
+    Shift+click select, a right-click gives its menu), a category to open or
+    close it.
+  - A count beside a category includes those under it and follows the
+    filters; a category with nothing in it is greyed. While the list is
+    filtered, the categories with nothing in them are left out, and words
+    typed in the filter open every category holding a match. In the tree
+    view the row of the order also has the eye button, which hides the
+    empty categories in one line at the end, *N empty categories*, whose
+    *Show* lists them by their whole path; a button that closes every
+    category; and one that makes a category.
+  - On hover, + makes a category inside one and ⋯ opens its menu, as does a
+    right-click: *New subcategory* (N), *Rename…* (F2, its last level),
+    *Move to…* (M, its whole path), *Merge into…* (one that exists: its
+    items and lower categories join it), *Show its items* (the list with
+    that category), *Pin to sidebar* (a saved filter of that category in
+    the menu) and *Delete…* (Del: its items go to the category above or to
+    none; no item is deleted). Drag a category onto another to put it
+    inside, or onto the empty space to put it at the top. ↑ ↓ move, → opens
+    or goes in, ← closes or goes up, Enter opens an item or opens and closes
+    a category, Home and End. The tree remembers what is open and whether
+    empties are hidden, per type, on this device. On the phone, a tap opens
+    a category or an item; there is no menu or dragging.
 
   In the middle, the selected item:
   - A breadcrumb: notebook › category › title, each part filtering the list.

@@ -2,6 +2,9 @@
 
 2026-12-17 · v0.9.0 (redesign), phase K · Spec section 12 · builds on decisions 0081, 0082 and 0099
 
+*Amended by [decision 0110](0110-category-tree-as-a-view-of-the-list.md): the tree is a view of the
+list, with its header and filters, and shows the items under their categories.*
+
 ## Context
 
 The tree view of Notes, Projects and Articles (decision 0082) showed the

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CategoryNode, ItemSummary } from './api'
-import { allPaths, dropTarget, inMatches, joinPath, levelOf, marks, mergeTargets, openTo, parentOf, renamed, treeKey, treeMove, treeShown, under, type TreeRow } from './categorytree'
+import { allPaths, dropTarget, joinPath, levelOf, mergeTargets, openTo, parentOf, renamed, treeKey, treeMove, treeShown, under, type TreeRow } from './categorytree'
 import { categoryProblem, normalizeCategory } from './categories'
 
 const node = (path: string, children: CategoryNode[] = [], empty = false): CategoryNode => ({
@@ -16,67 +16,45 @@ describe('treeShown', () => {
     node('Home', [node('Home / Garden', [node('Home / Garden / Tools')]), node('Home / Old', [node('Home / Old / Box')])]),
     node('Work'),
   ]
-  const items = [item('bills', 'Home'), item('rake', 'Home / Garden'), item('saw', 'home / garden / tools'), item('memo', 'Work'), item('loose')]
+  const items = [item('bills', 'Home'), item('rake', 'Home / Garden'), item('saw', 'home / garden / tools'), item('memo', 'Work'), item('loose'), item('lost', 'Gone')]
   const show = (rows: TreeRow[]) =>
-    rows.map((r) => `${'.'.repeat(r.depth)}${r.name} ${r.count}${r.open ? ' open' : ''}${r.parent ? ' >' : ''}${r.match ? ' *' : ''}`)
+    rows.map((r) =>
+      r.item ? `${'.'.repeat(r.depth)}-${r.item.id}` : `${'.'.repeat(r.depth)}${r.key === 'none' ? '(none)' : r.name} ${r.count}${r.open ? ' open' : ''}${r.parent ? ' >' : ''}`,
+    )
 
-  it('shows the top level closed, counts with the levels below', () => {
+  it('shows the top level closed, counts with the levels below, No category last', () => {
     const v = treeShown(nodes, items, new Set())
-    expect(show(v.rows)).toEqual(['Drafts 0', 'Home 3 >', 'Work 1'])
-    expect([v.all, v.emptyCount, v.matches]).toEqual([7, 3, 0])
+    expect(show(v.rows)).toEqual(['Drafts 0', 'Home 3 >', 'Work 1 >', '(none) 2 >'])
+    expect([v.all, v.emptyCount]).toEqual([7, 3])
   })
-  it('opens categories', () => {
-    const v = treeShown(nodes, items, new Set(['c:home', 'c:home / garden']))
-    expect(show(v.rows)).toEqual(['Drafts 0', 'Home 3 open >', '.Garden 2 open >', '..Tools 1', '.Old 0 >', 'Work 1'])
+  it('an open category shows its lower categories, then its items', () => {
+    const v = treeShown(nodes, items, new Set(['c:home', 'c:home / garden', 'none']))
+    expect(show(v.rows)).toEqual([
+      'Drafts 0', 'Home 3 open >', '.Garden 2 open >', '..Tools 1 >', '..-rake', '.Old 0 >', '.-bills', 'Work 1 >',
+      '(none) 2 open >', '.-loose', '.-lost',
+    ])
+    const rake = v.rows.find((r) => r.item?.id === 'rake')!
+    expect([rake.key, rake.path]).toEqual(['i:rake', 'Home / Garden'])
   })
   it('a closed parent hides its open children', () => {
-    expect(show(treeShown(nodes, items, new Set(['c:home / garden'])).rows)).toEqual(['Drafts 0', 'Home 3 >', 'Work 1'])
+    expect(show(treeShown(nodes, items, new Set(['c:home / garden'])).rows)).toEqual(['Drafts 0', 'Home 3 >', 'Work 1 >', '(none) 2 >'])
   })
   it('hide empty folds the empties away, to be shown by their path', () => {
     const open = new Set(['c:home', 'c:home / old'])
     const v = treeShown(nodes, items, open, { hideEmpty: true })
-    expect(show(v.rows)).toEqual(['Home 3 open >', '.Garden 2 >', 'Work 1'])
+    expect(show(v.rows)).toEqual(['Home 3 open >', '.Garden 2 >', '.-bills', 'Work 1 >', '(none) 2 >'])
     expect(v.empties).toEqual([])
     expect(v.emptyCount).toBe(3)
     const w = treeShown(nodes, items, open, { hideEmpty: true, showEmpties: true })
     expect(show(w.empties)).toEqual(['Drafts 0', 'Home / Old 0 open >', '.Box 0'])
   })
-  it('counts follow the items given', () => {
-    expect(show(treeShown(nodes, [item('memo', 'Work')], new Set(), { hideEmpty: true }).rows)).toEqual(['Work 1'])
+  it('a filtered list leaves the empties out with no fold, and expand opens what holds something', () => {
+    const v = treeShown(nodes, [item('saw', 'Home / Garden / Tools')], new Set(), { filtered: true, showEmpties: true, expand: true })
+    expect(show(v.rows)).toEqual(['Home 1 open >', '.Garden 1 open >', '..Tools 1 open >', '...-saw'])
+    expect(v.empties).toEqual([])
   })
-  it('a search keeps the levels above a match open, and what is below a match', () => {
-    const v = treeShown(nodes, items, new Set(), { query: ' OL ' })
-    expect(show(v.rows)).toEqual(['Home 3 open >', '.Garden 2 open >', '..Tools 1 *', '.Old 0 > *'])
-    expect(v.matches).toBe(2)
-  })
-  it('below a match the tree is as usual', () => {
-    const v = treeShown(nodes, items, new Set(['c:home']), { query: 'home', hideEmpty: true })
-    expect(show(v.rows)).toEqual(['Home 3 open > *', '.Garden 2 >', '.Old 0 >'])
-  })
-  it('a search with no match shows nothing', () => {
-    expect(treeShown(nodes, items, new Set(), { query: 'zzz' }).rows).toEqual([])
-  })
-})
-
-describe('inMatches', () => {
-  it('lists the items in matching categories and below', () => {
-    const nodes = [node('Home', [node('Home / Garden')]), node('Work')]
-    const items = [item('bills', 'Home'), item('rake', 'Home / Garden'), item('memo', 'Work'), item('loose')]
-    const rows = treeShown(nodes, items, new Set(), { query: 'gar' }).rows
-    expect(inMatches(items, rows).map((it) => it.id)).toEqual(['rake'])
-    expect(inMatches(items, treeShown(nodes, items, new Set(), { query: 'home' }).rows).map((it) => it.id)).toEqual(['bills', 'rake'])
-    expect(inMatches(items, treeShown(nodes, items, new Set()).rows)).toEqual([])
-  })
-})
-
-describe('marks', () => {
-  it.each([
-    ['Computer Graphics', 'comp', '[Comp]uter Graphics'],
-    ['Home and home', 'HOME', '[Home] and [home]'],
-    ['Linux', '', 'Linux'],
-    ['Linux', 'x', 'Linu[x]'],
-  ])('marks(%s, %s)', (name, q, want) => {
-    expect(marks(name, q).map((m) => (m.hit ? `[${m.text}]` : m.text)).join('')).toBe(want)
+  it('no items, no No category', () => {
+    expect(show(treeShown([node('Work')], [], new Set()).rows)).toEqual(['Work 0'])
   })
 })
 
