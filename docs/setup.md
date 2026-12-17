@@ -2212,14 +2212,33 @@ at one for its name, as used below):
   numbers open in the system's browser or program, with a middle click too;
   the app's window never loads another page. A file attached on another device is
   downloaded the first time it is shown or opened.
-- **Tasks**: a board with one column per task list (a calendar that takes
-  tasks): each column has its colour, its name, a count and an "Add a task"
-  field that adds to that list. Open, due today, overdue, all and the project
-  menu filter every column. Drag a task onto another column to move it to that
-  list; a click opens its form beside the board, where List moves it too.
-  **Columns** (or Settings → Tasks) chooses the lists shown and their order,
-  on this device only; with none chosen the board shows every task list but
-  the shopping lists, by name.
+- **Tasks**: the header shows how many tasks are open, Board or List (kept
+  on this device) and *New task*.
+  - Tabs with counts: Open, Due today, Overdue, Upcoming (the next 7 days),
+    No date and Done. A filter field (words of the title), Priority and Tag
+    narrow the tab.
+  - The board has one column per task list (a calendar that takes tasks),
+    with its colour, name and count. + opens a field at the top of the
+    column to add tasks (Escape closes it); ⋯ hides the column or chooses
+    the columns.
+  - A card shows the priority (coloured ring and flag), the due date with
+    how late it is or how soon it comes, subtask progress (1/4) and a mark
+    when it has notes.
+  - Drag a card onto another column to move it to that list; *Drop here*
+    shows where it lands. Under Open, tasks finished this week fold into
+    "N done this week" at the bottom of each column.
+  - Click a card to open its drawer beside the board. Every change there
+    saves at once: the list (moves it), the title, priority P1–P5, the due
+    date and time (Today, Tomorrow, Next week), tags, subtasks (tick them,
+    *Add a subtask*), notes. The drawer also shows the repeat rule and what
+    links to the task. Space marks the selected task done, Enter (or the
+    expand button) opens every field as text, as "Edit as text" does.
+  - Subtasks are tasks of their own that other CalDAV apps see as subtasks
+    (`RELATED-TO`). On the board they show only in their parent's drawer.
+    Deleting a parent keeps its subtasks as tasks.
+  - Settings → Tasks chooses the lists shown and their order, on this
+    device only; with none chosen the board shows every task list but the
+    shopping lists, by name.
 - **Calendar** (day, week,
   month; click a free slot to add an event; with `app.calendar.hours` set,
   Settings → Configuration → Calendar hours, the day and week views show those
@@ -2454,9 +2473,10 @@ The app uses a touch layout on Android (a tablet gets the same one):
 - **Calendar**: Day, Agenda (the next two weeks, day by day) and Month (dots
   for the days with events; tap a day to open it). The Day view shows the
   hours of `app.calendar.hours` when set; "24h" shows the whole day.
-- **Tasks**: one list of the tasks in the lists chosen in Settings → Tasks
-  (every list by default; no board on the phone); with several lists, each
-  task shows its list's colour and name. Swipe a task to the right
+- **Tasks**: the tabs of the desktop and one list of the tasks in the lists
+  chosen in Settings → Tasks (every list by default; no board on the phone);
+  with several lists, each task shows its list's colour and name. A task
+  opens full screen with the desktop's drawer. Swipe a task to the right
   to complete it (or to reopen a completed one); the checkbox works as well.
   The field at the top adds a task with + (or the keyboard's send key).
 - **Contacts**: tap a phone number to open the dialer, an e-mail address to

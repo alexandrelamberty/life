@@ -92,6 +92,7 @@ export type {
     PairCode,
     Platform,
     Prefs,
+    Progress,
     Rendered,
     RunDone,
     RunOutput,

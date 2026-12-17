@@ -315,6 +315,46 @@ func TestTasks(t *testing.T) {
 	}
 }
 
+// A subtask names its parent's UID (decision 0100); Shown is the filter
+// Tasks applies.
+func TestTaskParentAndShown(t *testing.T) {
+	s := newService(t) // now: Monday 2026-12-07 09:00 Brussels
+	p := mustCreate(t, s, davdoc.Task, "", davdoc.Fields{Summary: str("Backups"), Body: "Restic to the NAS", Categories: []string{"homelab"}})
+	mustCreate(t, s, davdoc.Task, "", davdoc.Fields{Summary: str("Pick the tool"), Parent: &p.UID})
+	ts, err := s.Tasks(ctx, TaskFilter{Show: "all"})
+	if err != nil || len(ts) != 2 {
+		t.Fatalf("%d tasks, %v", len(ts), err)
+	}
+	for _, x := range ts {
+		switch x.Summary {
+		case "Backups":
+			if x.UID != p.UID || x.Parent != "" || !x.Notes || len(x.Categories) != 1 {
+				t.Errorf("parent: %+v", x)
+			}
+		case "Pick the tool":
+			if x.Parent != p.UID || x.Notes {
+				t.Errorf("subtask: %+v", x)
+			}
+		}
+	}
+	late := time.Date(2026, 12, 6, 0, 0, 0, 0, brussels)
+	for _, tc := range []struct {
+		t    Task
+		show string
+		want bool
+	}{
+		{Task{Status: "NEEDS-ACTION"}, "", true},
+		{Task{Status: "COMPLETED"}, "open", false},
+		{Task{Status: "COMPLETED"}, "all", true},
+		{Task{Status: "NEEDS-ACTION", Due: &late, DueDate: true}, "overdue", true},
+		{Task{Status: "NEEDS-ACTION"}, "today", false},
+	} {
+		if got := s.Shown(tc.t, tc.show); got != tc.want {
+			t.Errorf("%+v %q: %v", tc.t, tc.show, got)
+		}
+	}
+}
+
 func TestJournalAndContacts(t *testing.T) {
 	s := newService(t)
 	mustCreate(t, s, davdoc.Journal, "", davdoc.Fields{Summary: str("Mon"), Date: day(2026, 12, 7), Body: "Hello"})

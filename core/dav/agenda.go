@@ -107,6 +107,13 @@ type Task struct {
 	Due       *time.Time       `json:"due,omitempty"`
 	DueDate   bool             `json:"due_is_date,omitempty"`
 	Completed *time.Time       `json:"completed,omitempty"`
+	// UID is the task's iCalendar UID; Parent the UID its RELATED-TO
+	// (RELTYPE=PARENT) names: a subtask (decision 0100).
+	UID        string   `json:"uid"`
+	Parent     string   `json:"parent,omitempty"`
+	Categories []string `json:"categories,omitempty"`
+	// Notes: the task has a description.
+	Notes bool `json:"notes,omitempty"`
 }
 
 // Done reports whether the task is completed or cancelled.
@@ -142,7 +149,7 @@ func (s *Service) Tasks(ctx context.Context, f TaskFilter) ([]Task, error) {
 		if len(f.Lists) > 0 && !slices.Contains(f.Lists, slug) {
 			continue
 		}
-		t := Task{Object: o, ID: o.ID, List: slug, Priority: o.Priority, Status: "NEEDS-ACTION"}
+		t := Task{Object: o, ID: o.ID, List: slug, Priority: o.Priority, Status: "NEEDS-ACTION", UID: o.UID, Categories: o.Categories}
 		if o.Summary != nil {
 			t.Summary = *o.Summary
 		}
@@ -159,30 +166,14 @@ func (s *Service) Tasks(ctx context.Context, f TaskFilter) ([]Task, error) {
 				due, isDate := dueTime(*fields.Due, s.loc())
 				t.Due, t.DueDate = &due, isDate
 			}
+			if fields.Parent != nil {
+				t.Parent = *fields.Parent
+			}
+			t.Notes = strings.TrimSpace(fields.Body) != ""
 		}
-		show := f.Show
-		if show == "" {
-			show = "open"
+		if shown(t, f.Show, now, today, tomorrow) {
+			out = append(out, t)
 		}
-		switch show {
-		case "all":
-		case "open":
-			if t.Done() {
-				continue
-			}
-		case "today":
-			if t.Done() || t.Due == nil || !t.Due.Before(tomorrow) {
-				continue
-			}
-		case "overdue":
-			if t.Done() || t.Due == nil {
-				continue
-			}
-			if (t.DueDate && !t.Due.Before(today)) || (!t.DueDate && !t.Due.Before(now)) {
-				continue
-			}
-		}
-		out = append(out, t)
 	}
 	slices.SortStableFunc(out, func(a, b Task) int {
 		if c := cmpDeadline(a, b); c != 0 {
@@ -194,6 +185,32 @@ func (s *Service) Tasks(ctx context.Context, f TaskFilter) ([]Task, error) {
 		return strings.Compare(strings.ToLower(a.Summary), strings.ToLower(b.Summary))
 	})
 	return out, nil
+}
+
+// Shown reports whether a task is one of those show (open, today,
+// overdue, all; "" is open) lists, now.
+func (s *Service) Shown(t Task, show string) bool {
+	now := s.now().In(s.loc())
+	y, m, d := now.Date()
+	today := time.Date(y, m, d, 0, 0, 0, 0, s.loc())
+	return shown(t, show, now, today, today.AddDate(0, 0, 1))
+}
+
+func shown(t Task, show string, now, today, tomorrow time.Time) bool {
+	switch show {
+	case "all":
+		return true
+	case "", "open":
+		return !t.Done()
+	case "today":
+		return !t.Done() && t.Due != nil && t.Due.Before(tomorrow)
+	case "overdue":
+		if t.Done() || t.Due == nil {
+			return false
+		}
+		return (t.DueDate && t.Due.Before(today)) || (!t.DueDate && t.Due.Before(now))
+	}
+	return true
 }
 
 // deadline is when a task is due: the end of the day for a due date.

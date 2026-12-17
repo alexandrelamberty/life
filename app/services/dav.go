@@ -336,6 +336,18 @@ type Task struct {
 	Due       When   `json:"due"`
 	Overdue   bool   `json:"overdue"`
 	Completed string `json:"completed,omitempty"`
+	// Tags are the task's CATEGORIES; Notes says it has a description.
+	Tags  []string `json:"tags"`
+	Notes bool     `json:"notes"`
+	// Subtasks counts the task's subtasks, done and in all, in a top-level
+	// list (decision 0100); nil without any or in other lists.
+	Subtasks *Progress `json:"subtasks,omitempty"`
+}
+
+// Progress is how many of a task's subtasks are done.
+type Progress struct {
+	Done  int `json:"done"`
+	Total int `json:"total"`
 }
 
 // TaskFilter selects tasks.
@@ -343,6 +355,9 @@ type TaskFilter struct {
 	Show     string   `json:"show"` // open (default), today, overdue, all
 	Lists    []string `json:"lists"`
 	Category string   `json:"category"`
+	// TopLevel leaves out subtasks whose parent is among the lists' tasks,
+	// and counts them on the parent instead (the board, decision 0100).
+	TopLevel bool `json:"top_level,omitempty"`
 }
 
 // Lists lists calendars that take tasks.
@@ -365,21 +380,63 @@ func (s *TaskService) List(f TaskFilter) ([]Task, error) {
 			return []Task{}, nil // every task list is a shopping list
 		}
 	}
-	ts, err := s.a.c.Dav.Tasks(ctx, dav.TaskFilter{Show: f.Show, Lists: lists, Category: f.Category})
+	show := f.Show
+	if f.TopLevel {
+		show = "all" // subtasks are counted done or not
+	}
+	ts, err := s.a.c.Dav.Tasks(ctx, dav.TaskFilter{Show: show, Lists: lists, Category: f.Category})
 	if err != nil {
 		return nil, err
 	}
 	now := s.a.opts.Now()
 	today := s.a.today()
+	var subs map[string]*Progress
+	if f.TopLevel {
+		subs = subtaskCounts(ts)
+	}
 	out := []Task{}
 	for _, t := range ts {
-		out = append(out, s.task(t, now, today))
+		if f.TopLevel {
+			if _, child := subs[t.Parent]; child && t.Parent != "" && t.Parent != t.UID || !s.a.c.Dav.Shown(t, f.Show) {
+				continue
+			}
+		}
+		row := s.task(t, now, today)
+		row.Subtasks = subs[t.UID]
+		out = append(out, row)
 	}
 	return out, nil
 }
 
+// subtaskCounts counts the subtasks of each task among ts, by the parent's
+// UID: only parents that are among ts are keys.
+func subtaskCounts(ts []dav.Task) map[string]*Progress {
+	out := map[string]*Progress{}
+	for _, t := range ts {
+		out[t.UID] = nil
+	}
+	for _, t := range ts {
+		if t.Parent == "" || t.Parent == t.UID {
+			continue
+		}
+		p, ok := out[t.Parent]
+		if !ok {
+			continue // its parent is not listed: shown on its own
+		}
+		if p == nil {
+			p = &Progress{}
+			out[t.Parent] = p
+		}
+		p.Total++
+		if t.Done() {
+			p.Done++
+		}
+	}
+	return out
+}
+
 func (s *TaskService) task(t dav.Task, now, today time.Time) Task {
-	out := Task{ID: t.ID, List: t.List, Summary: t.Summary, Status: t.Status, Done: t.Done()}
+	out := Task{ID: t.ID, List: t.List, Summary: t.Summary, Status: t.Status, Done: t.Done(), Tags: nonNil(t.Categories), Notes: t.Notes}
 	if t.Priority != nil {
 		out.Priority = *t.Priority
 	}
@@ -405,7 +462,14 @@ type TaskDetail struct {
 	Body     string   `json:"body"`
 	HTML     string   `json:"html"`
 	Repeats  bool     `json:"repeats"` // completing it completes the whole series (decision 0026)
+	RRule    string   `json:"rrule"`   // the rule it repeats by, as written; "" for none
 	Category []string `json:"categories"`
+	// Subtasks are the tasks whose parent it is, in any list, in the list
+	// order; Parent the task it is a subtask of (decision 0100).
+	Subtasks []Task `json:"subtasks"`
+	Parent   *Task  `json:"parent,omitempty"`
+	Created  string `json:"created"`
+	Updated  string `json:"updated"`
 }
 
 // Get returns a task.
@@ -415,17 +479,36 @@ func (s *TaskService) Get(id string) (*TaskDetail, error) {
 	if err != nil {
 		return nil, err
 	}
-	ts, err := s.a.c.Dav.Tasks(ctx, dav.TaskFilter{Show: "all", Lists: []string{s.a.slugOf(ctx, o)}})
+	ts, err := s.a.c.Dav.Tasks(ctx, dav.TaskFilter{Show: "all"})
 	if err != nil {
 		return nil, err
 	}
-	d := &TaskDetail{Start: whenOf(f.Start), Body: f.Body, Repeats: o.HasRRule, Category: nonNil(f.Categories)}
+	d := &TaskDetail{Start: whenOf(f.Start), Body: f.Body, Repeats: o.HasRRule, Category: nonNil(f.Categories),
+		Subtasks: []Task{}, Created: s.a.ts(o.Created.Time), Updated: s.a.ts(o.Updated.Time)}
+	if f.RRule != nil {
+		d.RRule = *f.RRule
+	}
 	if f.Percent != nil {
 		d.Percent = *f.Percent
 	}
+	now, today := s.a.opts.Now(), s.a.today()
 	for _, t := range ts {
-		if t.ID == id {
-			d.Task = s.task(t, s.a.opts.Now(), s.a.today())
+		switch {
+		case t.ID == id:
+			d.Task = s.task(t, now, today)
+		case t.Parent != "" && t.Parent == o.UID:
+			d.Subtasks = append(d.Subtasks, s.task(t, now, today))
+		case f.Parent != nil && t.UID == *f.Parent:
+			p := s.task(t, now, today)
+			d.Parent = &p
+		}
+	}
+	if n := len(d.Subtasks); n > 0 {
+		d.Task.Subtasks = &Progress{Total: n}
+		for _, x := range d.Subtasks {
+			if x.Done {
+				d.Task.Subtasks.Done++
+			}
 		}
 	}
 	// The due time as written, with its zone.
@@ -442,17 +525,44 @@ type TaskInput struct {
 	Due      When   `json:"due"`
 	Priority int    `json:"priority"`
 	Body     string `json:"body"`
+	// Tags replace the task's CATEGORIES; nil keeps them.
+	Tags []string `json:"tags,omitempty"`
+	// Parent makes a new task a subtask of this task (its ID), in its list
+	// unless List says otherwise (decision 0100). Ignored on a change.
+	Parent string `json:"parent,omitempty"`
 }
 
 // Save creates or changes a task.
 func (s *TaskService) Save(in TaskInput) (*TaskDetail, error) {
 	ctx := context.Background()
+	var parent string
+	if in.ID == "" && in.Parent != "" {
+		po, _, err := s.a.getDav(ctx, davdoc.Task, in.Parent)
+		if err != nil {
+			return nil, err
+		}
+		parent = po.UID
+		if in.List == "" {
+			in.List = s.a.slugOf(ctx, po)
+		}
+	}
 	o, err := s.a.saveDav(ctx, davdoc.Task, in.ID, in.List, func(f *davdoc.Fields) error {
 		var err error
 		if f.Due, err = davWhen("due", in.Due, s.a.c.Dav.ZoneName()); err != nil {
 			return err
 		}
 		f.Summary, f.Body = strPtr(in.Summary), in.Body
+		if in.Tags != nil {
+			f.Categories = nil
+			for _, t := range in.Tags {
+				if t = strings.TrimSpace(strings.TrimPrefix(t, "#")); t != "" && !slices.Contains(f.Categories, t) {
+					f.Categories = append(f.Categories, t)
+				}
+			}
+		}
+		if parent != "" {
+			f.Parent = &parent
+		}
 		f.Priority = nil
 		if in.Priority > 0 {
 			p := in.Priority

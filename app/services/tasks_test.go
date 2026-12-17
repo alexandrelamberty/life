@@ -223,3 +223,56 @@ func TestTaskReschedule(t *testing.T) {
 		t.Errorf("after the errors: %+v", d.Due)
 	}
 }
+
+// Subtasks are tasks with RELATED-TO the parent's UID (decision 0100).
+func TestTaskSubtasks(t *testing.T) {
+	a, _ := newApp(t, newEnv(t), nil)
+	must[*CollectionInfo](t)(a.Collections.Create(CollectionInput{Kind: "calendar", Name: "Home", Holds: []string{"task"}}))
+	parent := must[*TaskDetail](t)(a.Tasks.Save(TaskInput{Summary: "Backups", Tags: []string{"#homelab", "backup", "homelab"}}))
+	if got := parent.Category; len(got) != 2 || got[0] != "homelab" || got[1] != "backup" {
+		t.Errorf("tags: %v", got)
+	}
+	a1 := must[*TaskDetail](t)(a.Tasks.Save(TaskInput{Summary: "Pick the tool", Parent: parent.ID}))
+	must[*TaskDetail](t)(a.Tasks.Save(TaskInput{Summary: "NAS target", Parent: parent.ID}))
+	if a1.List != parent.List || a1.Parent == nil || a1.Parent.ID != parent.ID {
+		t.Fatalf("subtask: list %q, parent %+v", a1.List, a1.Parent)
+	}
+	must[bool](t)(a.Tasks.Complete(a1.ID))
+
+	d := must[*TaskDetail](t)(a.Tasks.Get(parent.ID))
+	if len(d.Subtasks) != 2 || d.Task.Subtasks == nil || *d.Task.Subtasks != (Progress{Done: 1, Total: 2}) {
+		t.Errorf("detail: %d subtasks, progress %+v", len(d.Subtasks), d.Task.Subtasks)
+	}
+	if d.Created == "" || d.Updated == "" {
+		t.Error("no dates")
+	}
+
+	// The board: the parent alone, with its progress; other lists keep them.
+	top := must[[]Task](t)(a.Tasks.List(TaskFilter{Show: "open", TopLevel: true}))
+	if len(top) != 1 || top[0].ID != parent.ID || top[0].Subtasks == nil || top[0].Subtasks.Total != 2 || top[0].Tags[0] != "homelab" {
+		t.Errorf("top level: %+v", top)
+	}
+	if all := must[[]Task](t)(a.Tasks.List(TaskFilter{Show: "open"})); len(all) != 2 {
+		t.Errorf("open tasks: %d, want the parent and the open subtask", len(all))
+	}
+	// Done ones still count, and show in "all".
+	if all := must[[]Task](t)(a.Tasks.List(TaskFilter{Show: "all", TopLevel: true})); len(all) != 1 {
+		t.Errorf("all, top level: %d", len(all))
+	}
+	// Tags: nil keeps them, empty clears them.
+	kept := must[*TaskDetail](t)(a.Tasks.Save(TaskInput{ID: parent.ID, Summary: "Backups!"}))
+	if len(kept.Category) != 2 {
+		t.Errorf("tags not kept: %v", kept.Category)
+	}
+	cleared := must[*TaskDetail](t)(a.Tasks.Save(TaskInput{ID: parent.ID, Summary: "Backups!", Tags: []string{}}))
+	if len(cleared.Category) != 0 {
+		t.Errorf("tags not cleared: %v", cleared.Category)
+	}
+	// A deleted parent leaves its subtasks as tasks of their own.
+	if err := a.Tasks.Delete(parent.ID); err != nil {
+		t.Fatal(err)
+	}
+	if top := must[[]Task](t)(a.Tasks.List(TaskFilter{Show: "all", TopLevel: true})); len(top) != 2 {
+		t.Errorf("after deleting the parent: %d", len(top))
+	}
+}

@@ -1117,6 +1117,14 @@ export interface Prefs {
 }
 
 /**
+ * Progress is how many of a task's subtasks are done.
+ */
+export interface Progress {
+    "done": number;
+    "total": number;
+}
+
+/**
  * Rendered is an item body as HTML.
  */
 export interface Rendered {
@@ -1660,6 +1668,18 @@ export interface Task {
     "due": When;
     "overdue": boolean;
     "completed"?: string;
+
+    /**
+     * Tags are the task's CATEGORIES; Notes says it has a description.
+     */
+    "tags": string[] | null;
+    "notes": boolean;
+
+    /**
+     * Subtasks counts the task's subtasks, done and in all, in a top-level
+     * list (decision 0100); nil without any or in other lists.
+     */
+    "subtasks"?: Progress | null;
 }
 
 /**
@@ -1695,6 +1715,12 @@ export interface TaskDetail {
     "due": When;
     "overdue": boolean;
     "completed"?: string;
+
+    /**
+     * Tags are the task's CATEGORIES; Notes says it has a description.
+     */
+    "tags": string[] | null;
+    "notes": boolean;
     "start": When;
     "percent": number;
     "body": string;
@@ -1704,7 +1730,21 @@ export interface TaskDetail {
      * completing it completes the whole series (decision 0026)
      */
     "repeats": boolean;
+
+    /**
+     * the rule it repeats by, as written; "" for none
+     */
+    "rrule": string;
     "categories": string[] | null;
+
+    /**
+     * Subtasks are the tasks whose parent it is, in any list, in the list
+     * order; Parent the task it is a subtask of (decision 0100).
+     */
+    "subtasks": Task[] | null;
+    "parent"?: Task | null;
+    "created": string;
+    "updated": string;
 }
 
 /**
@@ -1726,6 +1766,12 @@ export interface TaskFilter {
     "show": string;
     "lists": string[] | null;
     "category": string;
+
+    /**
+     * TopLevel leaves out subtasks whose parent is among the lists' tasks,
+     * and counts them on the parent instead (the board, decision 0100).
+     */
+    "top_level"?: boolean;
 }
 
 /**
@@ -1742,6 +1788,17 @@ export interface TaskInput {
     "due": When;
     "priority": number;
     "body": string;
+
+    /**
+     * Tags replace the task's CATEGORIES; nil keeps them.
+     */
+    "tags"?: string[] | null;
+
+    /**
+     * Parent makes a new task a subtask of this task (its ID), in its list
+     * unless List says otherwise (decision 0100). Ignored on a change.
+     */
+    "parent"?: string;
 }
 
 /**
