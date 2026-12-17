@@ -199,6 +199,29 @@ type Occurrence struct {
 	End       string `json:"end"`   // exclusive; all-day: midnight after the last day
 	AllDay    bool   `json:"all_day"`
 	Recurring bool   `json:"recurring"`
+	// Task is the task the event blocks time for (decision 0103).
+	Task *TaskRef `json:"task,omitempty"`
+}
+
+// TaskRef names a task an event blocks time for.
+type TaskRef struct {
+	ID      string `json:"id"`
+	Summary string `json:"summary"`
+	List    string `json:"list"`
+	Done    bool   `json:"done"`
+}
+
+// tasksByUID maps the tasks of every list by UID, for the events that name one.
+func (a *App) tasksByUID(ctx context.Context) map[string]*TaskRef {
+	ts, err := a.c.Dav.Tasks(ctx, dav.TaskFilter{Show: "all"})
+	if err != nil {
+		return nil
+	}
+	out := map[string]*TaskRef{}
+	for _, t := range ts {
+		out[t.UID] = &TaskRef{ID: t.ID, Summary: t.Summary, List: t.List, Done: t.Done()}
+	}
+	return out
 }
 
 // Calendars lists calendars that take events.
@@ -229,29 +252,35 @@ func (s *CalendarService) Agenda(from, to string, calendars []string) ([]Occurre
 			colors[c.Slug] = c.Color
 		}
 	}
+	var tasks map[string]*TaskRef
+	if slices.ContainsFunc(occ, func(o dav.Occurrence) bool { return o.Task != "" }) {
+		tasks = s.a.tasksByUID(ctx)
+	}
 	out := []Occurrence{}
 	for _, o := range occ {
 		out = append(out, Occurrence{ID: o.ID, Calendar: o.Calendar, Color: colors[o.Calendar], Summary: o.Summary,
-			Location: o.Location, Start: s.a.ts(o.Start), End: s.a.ts(o.End), AllDay: o.AllDay, Recurring: o.Recurring})
+			Location: o.Location, Start: s.a.ts(o.Start), End: s.a.ts(o.End), AllDay: o.AllDay, Recurring: o.Recurring,
+			Task: tasks[o.Task]})
 	}
 	return out, nil
 }
 
 // Event is an event for the event form.
 type Event struct {
-	ID        string `json:"id"`
-	Calendar  string `json:"calendar"`
-	Summary   string `json:"summary"`
-	Location  string `json:"location"`
-	Start     When   `json:"start"`
-	End       When   `json:"end"` // all-day: the last day, inclusive
-	AllDay    bool   `json:"all_day"`
-	RRule     string `json:"rrule"`
-	Body      string `json:"body"`
-	HTML      string `json:"html"`      // the description rendered
-	Overrides int    `json:"overrides"` // changed occurrences, kept but edited only in a calendar app
-	Alarms    int    `json:"alarms"`    // reminders, kept as they are
-	Updated   string `json:"updated"`
+	ID        string   `json:"id"`
+	Calendar  string   `json:"calendar"`
+	Summary   string   `json:"summary"`
+	Location  string   `json:"location"`
+	Start     When     `json:"start"`
+	End       When     `json:"end"` // all-day: the last day, inclusive
+	AllDay    bool     `json:"all_day"`
+	RRule     string   `json:"rrule"`
+	Body      string   `json:"body"`
+	HTML      string   `json:"html"`      // the description rendered
+	Overrides int      `json:"overrides"` // changed occurrences, kept but edited only in a calendar app
+	Alarms    int      `json:"alarms"`    // reminders, kept as they are
+	Updated   string   `json:"updated"`
+	Task      *TaskRef `json:"task,omitempty"` // the task it blocks time for (decision 0103)
 }
 
 // GetEvent returns an event.
@@ -265,6 +294,9 @@ func (s *CalendarService) GetEvent(id string) (*Event, error) {
 	e := &Event{ID: o.ID, Calendar: s.a.slugOf(ctx, o), Summary: deref(f.Summary), Location: deref(f.Location),
 		Start: whenOf(f.Start), End: whenOf(f.End), AllDay: f.AllDay, RRule: deref(f.RRule), Body: f.Body,
 		Overrides: notes.Overrides, Alarms: notes.Alarms, Updated: s.a.ts(o.Updated.Time)}
+	if f.Parent != nil && *f.Parent != "" {
+		e.Task = s.a.tasksByUID(ctx)[*f.Parent]
+	}
 	e.HTML, _ = s.a.renderBody(f.Body)
 	return e, nil
 }
@@ -280,6 +312,9 @@ type EventInput struct {
 	AllDay   bool   `json:"all_day"`
 	RRule    string `json:"rrule"`
 	Body     string `json:"body"`
+	// Task makes the event a time block of this task (its ID): RELATED-TO
+	// names the task's UID (decision 0103). "" keeps what the event has.
+	Task string `json:"task,omitempty"`
 }
 
 // SaveEvent creates or changes an event; only changed properties are
@@ -287,6 +322,14 @@ type EventInput struct {
 func (s *CalendarService) SaveEvent(in EventInput) (*Event, error) {
 	ctx := context.Background()
 	zone := s.a.c.Dav.ZoneName()
+	var task string
+	if in.Task != "" {
+		to, _, err := s.a.getDav(ctx, davdoc.Task, in.Task)
+		if err != nil {
+			return nil, err
+		}
+		task = to.UID
+	}
 	o, err := s.a.saveDav(ctx, davdoc.Event, in.ID, in.Calendar, func(f *davdoc.Fields) error {
 		start, end := in.Start, in.End
 		if in.AllDay {
@@ -300,6 +343,9 @@ func (s *CalendarService) SaveEvent(in EventInput) (*Event, error) {
 			return err
 		}
 		f.Summary, f.Location, f.RRule, f.AllDay, f.Body = strPtr(in.Summary), strPtr(in.Location), strPtr(in.RRule), in.AllDay, in.Body
+		if task != "" {
+			f.Parent = &task
+		}
 		return nil
 	})
 	if err != nil {
@@ -336,6 +382,18 @@ type Task struct {
 	Due       When   `json:"due"`
 	Overdue   bool   `json:"overdue"`
 	Completed string `json:"completed,omitempty"`
+	// Tags are the task's CATEGORIES; Notes says it has a description.
+	Tags  []string `json:"tags"`
+	Notes bool     `json:"notes"`
+	// Subtasks counts the task's subtasks, done and in all, in a top-level
+	// list (decision 0100); nil without any or in other lists.
+	Subtasks *Progress `json:"subtasks,omitempty"`
+}
+
+// Progress is how many of a task's subtasks are done.
+type Progress struct {
+	Done  int `json:"done"`
+	Total int `json:"total"`
 }
 
 // TaskFilter selects tasks.
@@ -343,6 +401,9 @@ type TaskFilter struct {
 	Show     string   `json:"show"` // open (default), today, overdue, all
 	Lists    []string `json:"lists"`
 	Category string   `json:"category"`
+	// TopLevel leaves out subtasks whose parent is among the lists' tasks,
+	// and counts them on the parent instead (the board, decision 0100).
+	TopLevel bool `json:"top_level,omitempty"`
 }
 
 // Lists lists calendars that take tasks.
@@ -365,21 +426,63 @@ func (s *TaskService) List(f TaskFilter) ([]Task, error) {
 			return []Task{}, nil // every task list is a shopping list
 		}
 	}
-	ts, err := s.a.c.Dav.Tasks(ctx, dav.TaskFilter{Show: f.Show, Lists: lists, Category: f.Category})
+	show := f.Show
+	if f.TopLevel {
+		show = "all" // subtasks are counted done or not
+	}
+	ts, err := s.a.c.Dav.Tasks(ctx, dav.TaskFilter{Show: show, Lists: lists, Category: f.Category})
 	if err != nil {
 		return nil, err
 	}
 	now := s.a.opts.Now()
 	today := s.a.today()
+	var subs map[string]*Progress
+	if f.TopLevel {
+		subs = subtaskCounts(ts)
+	}
 	out := []Task{}
 	for _, t := range ts {
-		out = append(out, s.task(t, now, today))
+		if f.TopLevel {
+			if _, child := subs[t.Parent]; child && t.Parent != "" && t.Parent != t.UID || !s.a.c.Dav.Shown(t, f.Show) {
+				continue
+			}
+		}
+		row := s.task(t, now, today)
+		row.Subtasks = subs[t.UID]
+		out = append(out, row)
 	}
 	return out, nil
 }
 
+// subtaskCounts counts the subtasks of each task among ts, by the parent's
+// UID: only parents that are among ts are keys.
+func subtaskCounts(ts []dav.Task) map[string]*Progress {
+	out := map[string]*Progress{}
+	for _, t := range ts {
+		out[t.UID] = nil
+	}
+	for _, t := range ts {
+		if t.Parent == "" || t.Parent == t.UID {
+			continue
+		}
+		p, ok := out[t.Parent]
+		if !ok {
+			continue // its parent is not listed: shown on its own
+		}
+		if p == nil {
+			p = &Progress{}
+			out[t.Parent] = p
+		}
+		p.Total++
+		if t.Done() {
+			p.Done++
+		}
+	}
+	return out
+}
+
 func (s *TaskService) task(t dav.Task, now, today time.Time) Task {
-	out := Task{ID: t.ID, List: t.List, Summary: t.Summary, Status: t.Status, Done: t.Done()}
+	out := Task{ID: t.ID, List: t.List, Summary: t.Summary, Status: t.Status, Done: t.Done(), Tags: nonNil(t.Categories), Notes: t.Notes}
 	if t.Priority != nil {
 		out.Priority = *t.Priority
 	}
@@ -405,7 +508,14 @@ type TaskDetail struct {
 	Body     string   `json:"body"`
 	HTML     string   `json:"html"`
 	Repeats  bool     `json:"repeats"` // completing it completes the whole series (decision 0026)
+	RRule    string   `json:"rrule"`   // the rule it repeats by, as written; "" for none
 	Category []string `json:"categories"`
+	// Subtasks are the tasks whose parent it is, in any list, in the list
+	// order; Parent the task it is a subtask of (decision 0100).
+	Subtasks []Task `json:"subtasks"`
+	Parent   *Task  `json:"parent,omitempty"`
+	Created  string `json:"created"`
+	Updated  string `json:"updated"`
 }
 
 // Get returns a task.
@@ -415,17 +525,36 @@ func (s *TaskService) Get(id string) (*TaskDetail, error) {
 	if err != nil {
 		return nil, err
 	}
-	ts, err := s.a.c.Dav.Tasks(ctx, dav.TaskFilter{Show: "all", Lists: []string{s.a.slugOf(ctx, o)}})
+	ts, err := s.a.c.Dav.Tasks(ctx, dav.TaskFilter{Show: "all"})
 	if err != nil {
 		return nil, err
 	}
-	d := &TaskDetail{Start: whenOf(f.Start), Body: f.Body, Repeats: o.HasRRule, Category: nonNil(f.Categories)}
+	d := &TaskDetail{Start: whenOf(f.Start), Body: f.Body, Repeats: o.HasRRule, Category: nonNil(f.Categories),
+		Subtasks: []Task{}, Created: s.a.ts(o.Created.Time), Updated: s.a.ts(o.Updated.Time)}
+	if f.RRule != nil {
+		d.RRule = *f.RRule
+	}
 	if f.Percent != nil {
 		d.Percent = *f.Percent
 	}
+	now, today := s.a.opts.Now(), s.a.today()
 	for _, t := range ts {
-		if t.ID == id {
-			d.Task = s.task(t, s.a.opts.Now(), s.a.today())
+		switch {
+		case t.ID == id:
+			d.Task = s.task(t, now, today)
+		case t.Parent != "" && t.Parent == o.UID:
+			d.Subtasks = append(d.Subtasks, s.task(t, now, today))
+		case f.Parent != nil && t.UID == *f.Parent:
+			p := s.task(t, now, today)
+			d.Parent = &p
+		}
+	}
+	if n := len(d.Subtasks); n > 0 {
+		d.Task.Subtasks = &Progress{Total: n}
+		for _, x := range d.Subtasks {
+			if x.Done {
+				d.Task.Subtasks.Done++
+			}
 		}
 	}
 	// The due time as written, with its zone.
@@ -442,17 +571,39 @@ type TaskInput struct {
 	Due      When   `json:"due"`
 	Priority int    `json:"priority"`
 	Body     string `json:"body"`
+	// Tags replace the task's CATEGORIES; nil keeps them.
+	Tags []string `json:"tags,omitempty"`
+	// Parent makes a new task a subtask of this task (its ID), in its list
+	// unless List says otherwise (decision 0100). Ignored on a change.
+	Parent string `json:"parent,omitempty"`
 }
 
 // Save creates or changes a task.
 func (s *TaskService) Save(in TaskInput) (*TaskDetail, error) {
 	ctx := context.Background()
+	var parent string
+	if in.ID == "" && in.Parent != "" {
+		po, _, err := s.a.getDav(ctx, davdoc.Task, in.Parent)
+		if err != nil {
+			return nil, err
+		}
+		parent = po.UID
+		if in.List == "" {
+			in.List = s.a.slugOf(ctx, po)
+		}
+	}
 	o, err := s.a.saveDav(ctx, davdoc.Task, in.ID, in.List, func(f *davdoc.Fields) error {
 		var err error
 		if f.Due, err = davWhen("due", in.Due, s.a.c.Dav.ZoneName()); err != nil {
 			return err
 		}
 		f.Summary, f.Body = strPtr(in.Summary), in.Body
+		if in.Tags != nil {
+			f.Categories = cleanTags(in.Tags)
+		}
+		if parent != "" {
+			f.Parent = &parent
+		}
 		f.Priority = nil
 		if in.Priority > 0 {
 			p := in.Priority
@@ -464,6 +615,36 @@ func (s *TaskService) Save(in TaskInput) (*TaskDetail, error) {
 		return nil, err
 	}
 	return s.Get(o.ID)
+}
+
+// Reschedule moves tasks' due dates to the day date (YYYY-MM-DD), all or
+// none: a due time stays, a task without a due date gets the date, a start
+// after the new due moves to it (davdoc.Reschedule; decision 0106). It
+// returns how many tasks changed. A due time already past is dropped: a
+// task moved to today is then due today, not late.
+func (s *TaskService) Reschedule(ids []string, date string) (int, error) {
+	ctx := context.Background()
+	d, err := s.a.parseDay(date)
+	if err != nil {
+		return 0, err
+	}
+	chs := make([]dav.Change, 0, len(ids))
+	for _, id := range ids {
+		o, f, err := s.a.getDav(ctx, davdoc.Task, id)
+		if err != nil {
+			return 0, err
+		}
+		nf := davdoc.Reschedule(f, d.Year(), int(d.Month()), d.Day(), s.a.opts.Now().In(s.a.loc()))
+		if err := davdoc.Validate(davdoc.Task, nf); err != nil {
+			return 0, err
+		}
+		chs = append(chs, dav.Change{Obj: o, Old: f, New: nf})
+	}
+	n, err := s.a.c.Dav.UpdateMany(ctx, chs)
+	if n > 0 {
+		s.a.changed()
+	}
+	return n, err
 }
 
 // Complete marks a task completed. It reports whether the task repeats: a
@@ -614,17 +795,25 @@ type Journal struct {
 	Journal string `json:"journal"` // its calendar
 	Date    string `json:"date"`    // YYYY-MM-DD
 	Summary string `json:"summary"`
-	Body    string `json:"body"` // Markdown
-	HTML    string `json:"html"`
-	Updated string `json:"updated"`
+	// Mood is one of rough, meh, okay, good, great, or "" (X-LIFE-MOOD);
+	// Tags are its CATEGORIES (decision 0101).
+	Mood    string   `json:"mood"`
+	Tags    []string `json:"tags"`
+	Words   int      `json:"words"`
+	Body    string   `json:"body"` // Markdown
+	HTML    string   `json:"html"`
+	Updated string   `json:"updated"`
 }
 
 // JournalSummary is a row of the journal list or calendar strip.
 type JournalSummary struct {
-	ID      string `json:"id"`
-	Date    string `json:"date"`
-	Summary string `json:"summary"`
-	Excerpt string `json:"excerpt"`
+	ID      string   `json:"id"`
+	Date    string   `json:"date"`
+	Summary string   `json:"summary"`
+	Excerpt string   `json:"excerpt"`
+	Mood    string   `json:"mood,omitempty"`
+	Tags    []string `json:"tags"`
+	Words   int      `json:"words"`
 }
 
 func (s *JournalService) journal(ctx context.Context, o *model.DavObject) (*Journal, error) {
@@ -633,7 +822,7 @@ func (s *JournalService) journal(ctx context.Context, o *model.DavObject) (*Jour
 		return nil, err
 	}
 	j := &Journal{ID: o.ID, Journal: s.a.slugOf(ctx, o), Date: whenOf(f.Date).Date, Summary: deref(f.Summary),
-		Body: f.Body, Updated: s.a.ts(o.Updated.Time)}
+		Mood: deref(f.Mood), Tags: nonNil(f.Categories), Words: words(f.Body), Body: f.Body, Updated: s.a.ts(o.Updated.Time)}
 	j.HTML, _ = s.a.renderBody(f.Body)
 	return j, nil
 }
@@ -668,22 +857,30 @@ func (s *JournalService) Get(id string) (*Journal, error) {
 // List lists entries dated from the day from up to, not including, the
 // day to (YYYY-MM-DD; "" = no bound), newest first.
 func (s *JournalService) List(from, to string) ([]JournalSummary, error) {
+	return s.find(func(sum JournalSummary, _ string) bool {
+		return (from == "" || sum.Date >= from) && (to == "" || sum.Date < to)
+	})
+}
+
+// find lists the entries keep keeps, newest first; keep gets each one's
+// row and body.
+func (s *JournalService) find(keep func(JournalSummary, string) bool) ([]JournalSummary, error) {
 	objs, err := s.a.c.Dav.Journals(context.Background(), 0)
 	if err != nil {
 		return nil, err
 	}
 	out := []JournalSummary{}
+	title := s.a.linkTitles(context.Background())
 	for _, o := range objs {
 		f, err := dav.Parse(o.Raw)
 		if err != nil {
 			continue
 		}
-		date := whenOf(f.Date).Date
-		if (from != "" && date < from) || (to != "" && date >= to) {
-			continue
+		sum := JournalSummary{ID: o.ID, Date: whenOf(f.Date).Date, Summary: deref(f.Summary),
+			Excerpt: excerpt(&model.Item{Body: f.Body, Title: "-"}, title), Mood: deref(f.Mood), Tags: nonNil(f.Categories), Words: words(f.Body)}
+		if keep(sum, f.Body) {
+			out = append(out, sum)
 		}
-		ex := excerpt(&model.Item{Body: f.Body, Title: "-"})
-		out = append(out, JournalSummary{ID: o.ID, Date: date, Summary: deref(f.Summary), Excerpt: ex})
 	}
 	return out, nil
 }
@@ -695,6 +892,10 @@ type JournalInput struct {
 	Date    string `json:"date"`
 	Summary string `json:"summary"`
 	Body    string `json:"body"`
+	// Mood and Tags change the entry's mood ("" removes it) and tags when
+	// given; nil keeps them (decision 0101).
+	Mood *string   `json:"mood,omitempty"`
+	Tags *[]string `json:"tags,omitempty"`
 }
 
 // Save creates or changes an entry.
@@ -706,6 +907,12 @@ func (s *JournalService) Save(in JournalInput) (*Journal, error) {
 			return err
 		}
 		f.Summary, f.Body = strPtr(in.Summary), in.Body
+		if in.Mood != nil {
+			f.Mood = strPtr(strings.ToLower(strings.TrimSpace(*in.Mood)))
+		}
+		if in.Tags != nil {
+			f.Categories = cleanTags(*in.Tags)
+		}
 		return nil
 	})
 	if err != nil {
@@ -734,154 +941,4 @@ func (s *JournalService) New(date, journal string) (*editflow.Draft, error) {
 		return nil, chooseErr(err)
 	}
 	return &d, nil
-}
-
-// ContactService serves contacts (vCard).
-type ContactService struct{ a *App }
-
-// ContactSummary is a row of the contact list.
-type ContactSummary struct {
-	ID    string `json:"id"`
-	Book  string `json:"book"`
-	Name  string `json:"name"`
-	Org   string `json:"org,omitempty"`
-	Email string `json:"email,omitempty"` // the first one
-	Phone string `json:"phone,omitempty"`
-}
-
-// Contact is a contact for the detail view and form.
-type Contact struct {
-	ID        string           `json:"id"`
-	Book      string           `json:"book"`
-	Name      string           `json:"name"`
-	Given     string           `json:"given"`
-	Family    string           `json:"family"`
-	Org       string           `json:"org"`
-	Title     string           `json:"title"`
-	Emails    []string         `json:"emails"`
-	Phones    []string         `json:"phones"`
-	Addresses []davdoc.Address `json:"addresses"`
-	Birthday  When             `json:"birthday"` // Date "--MM-DD" when the year is unknown
-	Note      string           `json:"note"`
-	NoteHTML  string           `json:"note_html"`
-	Updated   string           `json:"updated"`
-}
-
-// Books lists the address books.
-func (s *ContactService) Books() ([]Collection, error) {
-	return s.a.collectionsFor(collections.Contact)
-}
-
-// List lists every contact by name.
-func (s *ContactService) List() ([]ContactSummary, error) { return s.Search("") }
-
-// Search lists contacts whose name, e-mail or phone contains query.
-func (s *ContactService) Search(query string) ([]ContactSummary, error) {
-	ctx := context.Background()
-	objs, err := s.a.c.Dav.FindContacts(ctx, strings.TrimSpace(query))
-	if err != nil {
-		return nil, err
-	}
-	books := map[string]string{}
-	out := []ContactSummary{}
-	for _, o := range objs {
-		if _, ok := books[o.CollectionID]; !ok {
-			books[o.CollectionID] = s.a.slugOf(ctx, o)
-		}
-		c := ContactSummary{ID: o.ID, Book: books[o.CollectionID], Name: summaryOf(o)}
-		if len(o.Emails) > 0 {
-			c.Email = o.Emails[0]
-		}
-		if len(o.Phones) > 0 {
-			c.Phone = o.Phones[0]
-		}
-		if f, err := dav.Parse(o.Raw); err == nil {
-			c.Org = deref(f.Org)
-		}
-		out = append(out, c)
-	}
-	return out, nil
-}
-
-// Get returns a contact.
-func (s *ContactService) Get(id string) (*Contact, error) {
-	ctx := context.Background()
-	o, f, err := s.a.getDav(ctx, davdoc.Contact, id)
-	if err != nil {
-		return nil, err
-	}
-	c := &Contact{ID: o.ID, Book: s.a.slugOf(ctx, o), Name: deref(f.Summary), Given: deref(f.Given),
-		Family: deref(f.Family), Org: deref(f.Org), Title: deref(f.Title), Emails: nonNil(f.Emails),
-		Phones: nonNil(f.Phones), Addresses: f.Addresses, Note: f.Body, Updated: s.a.ts(o.Updated.Time)}
-	if c.Addresses == nil {
-		c.Addresses = []davdoc.Address{}
-	}
-	if f.Birthday != nil {
-		c.Birthday = When{Date: f.Birthday.String()}
-	}
-	c.NoteHTML, _ = s.a.renderBody(f.Body)
-	return c, nil
-}
-
-// ContactInput is the contact form. ID "" creates a contact.
-type ContactInput struct {
-	ID        string           `json:"id"`
-	Book      string           `json:"book"` // "" = keep, or the default address book
-	Name      string           `json:"name"`
-	Given     string           `json:"given"`
-	Family    string           `json:"family"`
-	Org       string           `json:"org"`
-	Title     string           `json:"title"`
-	Emails    []string         `json:"emails"`
-	Phones    []string         `json:"phones"`
-	Addresses []davdoc.Address `json:"addresses"`
-	Birthday  string           `json:"birthday"` // YYYY-MM-DD or --MM-DD; "" = none
-	Note      string           `json:"note"`
-}
-
-// Save creates or changes a contact.
-func (s *ContactService) Save(in ContactInput) (*Contact, error) {
-	ctx := context.Background()
-	o, err := s.a.saveDav(ctx, davdoc.Contact, in.ID, in.Book, func(f *davdoc.Fields) error {
-		f.Summary, f.Given, f.Family = strPtr(in.Name), strPtr(in.Given), strPtr(in.Family)
-		f.Org, f.Title, f.Body = strPtr(in.Org), strPtr(in.Title), in.Note
-		f.Emails, f.Phones, f.Addresses = clean(in.Emails), clean(in.Phones), in.Addresses
-		f.Birthday = nil
-		if b := strings.TrimSpace(in.Birthday); b != "" {
-			w, err := davdoc.ParseWhen(b)
-			if err != nil {
-				return &model.ValidationError{Field: "birthday", Msg: err.Error()}
-			}
-			f.Birthday = &w
-		}
-		return nil
-	})
-	if err != nil {
-		return nil, err
-	}
-	return s.Get(o.ID)
-}
-
-func clean(vs []string) []string {
-	var out []string
-	for _, v := range vs {
-		if v = strings.TrimSpace(v); v != "" {
-			out = append(out, v)
-		}
-	}
-	return out
-}
-
-// Move moves contacts to another address book, all or none, and says how
-// many moved (decision 0079).
-func (s *ContactService) Move(ids []string, book string) (int, error) {
-	return s.a.moveDav(davdoc.Contact, ids, book)
-}
-
-// Delete deletes a contact.
-func (s *ContactService) Delete(id string) error { return s.a.deleteDav(davdoc.Contact, id) }
-
-// Edit opens a contact in the app's editor.
-func (s *ContactService) Edit(id string) (*editflow.Draft, error) {
-	return s.a.editDav(davdoc.Contact, id)
 }

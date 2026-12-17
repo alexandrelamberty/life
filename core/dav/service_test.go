@@ -315,6 +315,46 @@ func TestTasks(t *testing.T) {
 	}
 }
 
+// A subtask names its parent's UID (decision 0100); Shown is the filter
+// Tasks applies.
+func TestTaskParentAndShown(t *testing.T) {
+	s := newService(t) // now: Monday 2026-12-07 09:00 Brussels
+	p := mustCreate(t, s, davdoc.Task, "", davdoc.Fields{Summary: str("Backups"), Body: "Restic to the NAS", Categories: []string{"homelab"}})
+	mustCreate(t, s, davdoc.Task, "", davdoc.Fields{Summary: str("Pick the tool"), Parent: &p.UID})
+	ts, err := s.Tasks(ctx, TaskFilter{Show: "all"})
+	if err != nil || len(ts) != 2 {
+		t.Fatalf("%d tasks, %v", len(ts), err)
+	}
+	for _, x := range ts {
+		switch x.Summary {
+		case "Backups":
+			if x.UID != p.UID || x.Parent != "" || !x.Notes || len(x.Categories) != 1 {
+				t.Errorf("parent: %+v", x)
+			}
+		case "Pick the tool":
+			if x.Parent != p.UID || x.Notes {
+				t.Errorf("subtask: %+v", x)
+			}
+		}
+	}
+	late := time.Date(2026, 12, 6, 0, 0, 0, 0, brussels)
+	for _, tc := range []struct {
+		t    Task
+		show string
+		want bool
+	}{
+		{Task{Status: "NEEDS-ACTION"}, "", true},
+		{Task{Status: "COMPLETED"}, "open", false},
+		{Task{Status: "COMPLETED"}, "all", true},
+		{Task{Status: "NEEDS-ACTION", Due: &late, DueDate: true}, "overdue", true},
+		{Task{Status: "NEEDS-ACTION"}, "today", false},
+	} {
+		if got := s.Shown(tc.t, tc.show); got != tc.want {
+			t.Errorf("%+v %q: %v", tc.t, tc.show, got)
+		}
+	}
+}
+
 func TestJournalAndContacts(t *testing.T) {
 	s := newService(t)
 	mustCreate(t, s, davdoc.Journal, "", davdoc.Fields{Summary: str("Mon"), Date: day(2026, 12, 7), Body: "Hello"})
@@ -332,7 +372,9 @@ func TestJournalAndContacts(t *testing.T) {
 	mustCreate(t, s, davdoc.Contact, "", davdoc.Fields{Summary: str("Ann Lee"), Emails: []string{"ann@example.org"},
 		Phones: []string{"+32 470 12 34 56"}})
 	mustCreate(t, s, davdoc.Contact, "", davdoc.Fields{Summary: str("Bob")})
-	for q, n := range map[string]int{"": 2, "ann": 1, "EXAMPLE": 1, "0470 12 34 56": 1, "+32470": 1, "0471": 0, "zzz": 0} {
+	mustCreate(t, s, davdoc.Contact, "", davdoc.Fields{Summary: str("Raphaël Dubois"), Org: str("Dubois Jardins")})
+	for q, n := range map[string]int{"": 3, "ann": 1, "EXAMPLE": 1, "0470 12 34 56": 1, "+32470": 1, "0471": 0, "zzz": 0,
+		"raphael": 1, "jardins": 1, "JARDÍNS": 1} {
 		got, err := s.FindContacts(ctx, q)
 		if err != nil || len(got) != n {
 			t.Errorf("%q: %d %v", q, len(got), err)
@@ -456,6 +498,91 @@ func TestMove(t *testing.T) {
 				if wasMoved && len(rows) == 0 {
 					t.Errorf("%s: no outbox row", id)
 				}
+			}
+		})
+	}
+}
+
+func TestUpdateMany(t *testing.T) {
+	type setup struct {
+		s         *Service
+		a, b, bad *model.DavObject
+	}
+	prep := func(t *testing.T) setup {
+		s := newService(t)
+		calendar(t, s, "personal", model.CompEvent, model.CompTodo)
+		x := setup{s: s}
+		x.a = mustCreate(t, s, davdoc.Task, "personal", davdoc.Fields{Summary: str("Call bank"), Due: day(2026, 11, 8)})
+		x.b = mustCreate(t, s, davdoc.Task, "personal", davdoc.Fields{Summary: str("Fix gutter")})
+		// An object whose text does not parse: applying to it fails.
+		c := *x.b
+		c.Raw = "not iCalendar"
+		x.bad = &c
+		return x
+	}
+	due := func(when *davdoc.When) func(f davdoc.Fields) davdoc.Fields {
+		return func(f davdoc.Fields) davdoc.Fields { f.Due = when; return f }
+	}
+	keep := func(f davdoc.Fields) davdoc.Fields { return f }
+	type step struct {
+		obj func(x setup) *model.DavObject
+		set func(davdoc.Fields) davdoc.Fields
+	}
+	a := func(x setup) *model.DavObject { return x.a }
+	b := func(x setup) *model.DavObject { return x.b }
+	bad := func(x setup) *model.DavObject { return x.bad }
+	tests := []struct {
+		name    string
+		steps   []step
+		changed int
+		err     bool
+	}{
+		{"two tasks", []step{{a, due(day(2026, 12, 16))}, {b, due(day(2026, 12, 16))}}, 2, false},
+		{"one unchanged", []step{{a, keep}, {b, due(day(2026, 12, 16))}}, 1, false},
+		{"nothing", nil, 0, false},
+		{"one fails: none changes", []step{{a, due(day(2026, 12, 16))}, {bad, due(day(2026, 12, 16))}}, 0, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			x := prep(t)
+			before := map[string]string{x.a.ID: x.a.Raw, x.b.ID: x.b.Raw}
+			var chs []Change
+			for _, st := range tt.steps {
+				o := st.obj(x)
+				old, _ := Parse(o.Raw)
+				chs = append(chs, Change{Obj: o, Old: old, New: st.set(old)})
+			}
+			n, err := x.s.UpdateMany(ctx, chs)
+			if (err != nil) != tt.err {
+				t.Fatalf("err %v, want error %v", err, tt.err)
+			}
+			if n != tt.changed {
+				t.Errorf("changed %d, want %d", n, tt.changed)
+			}
+			changed := 0
+			for id, raw := range before {
+				got, err := x.s.DB.DavByID(ctx, id)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got.Raw == raw {
+					continue
+				}
+				changed++
+				if !strings.Contains(got.Raw, "DUE;VALUE=DATE:20261216") {
+					t.Errorf("%s: no new due in\n%s", id, got.Raw)
+				}
+				var rows []store.OutboxEntry
+				x.s.DB.Update(ctx, func(tx *store.Tx) error {
+					rows, err = tx.OutboxFor(model.EntityDav, id)
+					return err
+				})
+				if len(rows) == 0 {
+					t.Errorf("%s: no outbox row", id)
+				}
+			}
+			if changed != tt.changed {
+				t.Errorf("%d objects changed in the database, want %d", changed, tt.changed)
 			}
 		})
 	}

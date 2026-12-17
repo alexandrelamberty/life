@@ -4,8 +4,6 @@
 export interface SketchRequest {
   /** the drawing to edit, as its SVG (a drawing or an old sketch); none for a new one */
   svg?: string
-  /** a whiteboard (decision 0089): the note whose files the pad places, as cards or previews */
-  board?: { id: string }
   /** stores the drawing; the pad closes when it resolves, and stays open with the error when it throws */
   save(svg: string): Promise<unknown>
 }

@@ -123,6 +123,34 @@ func TestPutDavObjectWriteRules(t *testing.T) {
 	}
 }
 
+func TestCountDav(t *testing.T) {
+	db := mustOpen(t, tempPath(t), RoleServer)
+	c := serverCalendar(t, db, "work", model.CompEvent)
+	book := &model.Collection{ID: model.NewID(), Kind: model.KindAddressbook, Slug: "people", DisplayName: "People", Created: ts(0), Updated: ts(0)}
+	if err := db.ServerUpdate(ctx, func(tx *Tx) error { return tx.PutCollection(book) }); err != nil {
+		t.Fatal(err)
+	}
+	var last *model.DavObject
+	for _, name := range []string{"Ann", "Bob", "Cy"} {
+		o, err := putDav(t, db, book, name+".vcf", "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:"+name+"\r\nEND:VCARD\r\n")
+		if err != nil {
+			t.Fatal(err)
+		}
+		last = o
+	}
+	if _, err := putDav(t, db, c, "a.ics", davEvent("a", "20240101T100000Z")); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.ServerUpdate(ctx, func(tx *Tx) error { return tx.DeleteDav(last.ID) }); err != nil {
+		t.Fatal(err)
+	}
+	for comp, want := range map[model.Component]int{model.CompCard: 2, model.CompEvent: 1, model.CompTodo: 0} {
+		if n, err := db.CountDav(ctx, comp); err != nil || n != want {
+			t.Errorf("%s: %d %v, want %d", comp, n, err, want)
+		}
+	}
+}
+
 func TestDavTombstoneRevivalAndUIDRelease(t *testing.T) {
 	db := mustOpen(t, tempPath(t), RoleServer)
 	c := serverCalendar(t, db, "work")

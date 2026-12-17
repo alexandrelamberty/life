@@ -28,7 +28,7 @@ export * as UI from '../../bindings/lifedesktop/shell'
 export type { Insets } from '../../bindings/lifedesktop/models'
 export type * from '../../bindings/life/app/services/models'
 export type { Draft, Pending } from '../../bindings/life/core/editflow/models'
-export type { Conflict, RestoreResult } from '../../bindings/life/core/client/models'
+export type { Conflict, PinnedFolder, RestoreResult } from '../../bindings/life/core/client/models'
 export type {
   BackupInfo,
   BackupSettings,

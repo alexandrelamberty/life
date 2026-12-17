@@ -5,6 +5,10 @@
   // folder; the chevron opens or closes it without going there. While files
   // of the share shown are dragged (decision 0086), its folders take the
   // drop; one held over a while opens.
+  //
+  // The v0.9 redesign (decision 0104): each share shows its protocol and a
+  // dot, green when it answers; system folders (#recycle, @eaDir, ._DAV,
+  // dot folders) are hidden behind "N hidden folders · Show".
   import { t } from '../lib/i18n.svelte'
   import ChevronDown from '@lucide/svelte/icons/chevron-down'
   import ChevronRight from '@lucide/svelte/icons/chevron-right'
@@ -13,8 +17,8 @@
   import HardDrive from '@lucide/svelte/icons/hard-drive'
   import Server from '@lucide/svelte/icons/server'
   import { SvelteMap, SvelteSet } from 'svelte/reactivity'
-  import { FileService, message, type ShareView } from '../lib/api'
-  import { canMoveInto, crumbs, filesHref, treeKey } from '../lib/files'
+  import { FileService, message, type ShareStatus, type ShareView } from '../lib/api'
+  import { canMoveInto, crumbs, filesHref, isSystemName, treeKey } from '../lib/files'
   import { kindLabel } from '../lib/shares'
 
   let {
@@ -23,6 +27,9 @@
     path,
     dragging = null,
     ondropto,
+    status = {},
+    showHidden = false,
+    onshowhidden,
   }: {
     shares: ShareView[]
     share: string
@@ -31,6 +38,11 @@
     dragging?: string[] | null
     /** files dropped on a folder of share */
     ondropto?: (dir: string) => void
+    /** whether each share answers, by name (undefined while asking) */
+    status?: Record<string, ShareStatus | undefined>
+    /** system folders shown */
+    showHidden?: boolean
+    onshowhidden?: (show: boolean) => void
   } = $props()
 
   let dropAt: string | null = $state(null)
@@ -121,9 +133,22 @@
   {:else if f && 'error' in f}
     <li class="note error" style:--depth={depth} title={f.error}>{t('filetree.cannot_read')}</li>
   {:else if f}
+    {@const hidden = f.nodes.filter((n) => isSystemName(n.name)).length}
     {#each f.nodes as n (n.path)}
-      {@render folder(sh, n, depth)}
+      {#if showHidden || !isSystemName(n.name) || (sh === share && (path === n.path || path.startsWith(n.path + '/')))}
+        {@render folder(sh, n, depth)}
+      {/if}
     {/each}
+    {#if hidden}
+      <li class="note hidden-note" style:--depth={depth}>
+        {#if showHidden}
+          <button class="link" onclick={() => onshowhidden?.(false)}>{t('filetree.hide_system')}</button>
+        {:else}
+          <span class="muted">{t('filetree.hidden', { n: hidden })}</span> ·
+          <button class="link" onclick={() => onshowhidden?.(true)}>{t('filetree.show')}</button>
+        {/if}
+      </li>
+    {/if}
   {/if}
 {/snippet}
 
@@ -131,7 +156,7 @@
   {@const key = treeKey(sh, n.path)}
   {@const expanded = open.has(key)}
   {@const sub = folders.get(key)}
-  {@const leaf = !!sub && sub !== 'loading' && 'nodes' in sub && !sub.nodes.length}
+  {@const leaf = !!sub && sub !== 'loading' && 'nodes' in sub && !sub.nodes.some((x) => showHidden || !isSystemName(x.name))}
   <li>
     <div
       class="row"
@@ -160,6 +185,7 @@
     {#each shares as s (s.name)}
       {@const key = treeKey(s.name, '')}
       {@const expanded = open.has(key)}
+      {@const st = status[s.name]}
       <li>
         <div
           class="row share"
@@ -174,10 +200,17 @@
           <button class="twist" onclick={() => toggle(s.name, '')} aria-label={expanded ? t('filetree.close', { name: s.name }) : t('movefolder.open', { name: s.name })} tabindex="-1">
             {#if expanded}<ChevronDown size={14} />{:else}<ChevronRight size={14} />{/if}
           </button>
-          <a href={filesHref(s.name)} title="{s.name} · {kindLabel(s.kind)} · {s.url}">
-            {#if s.kind === 'local'}<HardDrive size={15} />{:else}<Server size={15} />{/if}
-            <span>{s.name}</span>
-            <span class="kind muted">{kindLabel(s.kind)}</span>
+          <a href={filesHref(s.name)} title="{s.name} · {kindLabel(s.kind)} · {s.url}{st && !st.online ? ' · ' + st.error : ''}">
+            {#if s.kind === 'local'}<HardDrive size={16} />{:else}<Server size={16} />{/if}
+            <span class="share-name">{s.name}</span>
+            <span
+              class="dot"
+              class:on={st?.online}
+              class:off={st && !st.online}
+              role="img"
+              aria-label={!st ? t('filetree.checking') : st.online ? t('filetree.online') : t('filetree.offline')}
+            ></span>
+            <span class="kind">{s.kind === 'local' ? t('filetree.local') : kindLabel(s.kind)}</span>
           </a>
         </div>
         {#if expanded}<ul>{@render children(s.name, '', 1)}</ul>{/if}
@@ -208,8 +241,12 @@
     background: var(--bg-hover);
   }
   .row.here {
-    background: var(--bg-hover);
+    background: var(--accent-soft);
+    color: var(--accent);
     font-weight: 600;
+  }
+  .row.here a :global(svg) {
+    color: var(--accent);
   }
   .row.drop {
     box-shadow: inset 0 0 0 2px var(--accent);
@@ -248,11 +285,49 @@
   }
   .share a {
     font-weight: 600;
+    padding-top: 0.35rem;
+    padding-bottom: 0.35rem;
+  }
+  .share-name {
+    flex: 1;
+  }
+  .dot {
+    flex: none;
+    width: 0.45rem;
+    height: 0.45rem;
+    border-radius: 50%;
+    background: var(--border-strong);
+  }
+  .dot.on {
+    background: var(--accent);
+  }
+  .dot.off {
+    background: var(--danger);
   }
   .kind {
-    margin-left: auto;
-    font-size: 0.8em;
-    font-weight: normal;
+    flex: none;
+    min-width: 2.2rem;
+    text-align: right;
+    font-size: var(--text-xs);
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    color: var(--fg-faint);
+    text-transform: uppercase;
+  }
+  .hidden-note {
+    font-size: var(--text-sm);
+  }
+  .link {
+    border: none;
+    background: none;
+    padding: 0;
+    color: var(--fg-muted);
+    font: inherit;
+    cursor: pointer;
+  }
+  .link:hover {
+    color: var(--link);
+    text-decoration: underline;
   }
   .note {
     padding: 0.2rem 0 0.2rem calc(var(--depth) * 0.9rem + 1.6rem);

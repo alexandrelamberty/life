@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { choices, setExpr, shortURL, splitFields, tagList } from './fields'
+import { choices, fieldLabel, setExpr, shortURL, tagList } from './fields'
 
 describe('fields', () => {
   it('offers statuses by type', () => {
@@ -18,16 +18,6 @@ describe('fields', () => {
   })
 })
 
-describe('splitFields', () => {
-  it('puts status on top and keeps the order of the rest', () => {
-    const f = [{ name: 'start' }, { name: 'status' }, { name: 'due' }, { name: 'area' }]
-    expect(splitFields(f)).toEqual({ top: [{ name: 'status' }], side: [{ name: 'start' }, { name: 'due' }, { name: 'area' }] })
-  })
-  it('handles items without fields', () => {
-    expect(splitFields([])).toEqual({ top: [], side: [] })
-  })
-})
-
 describe('shortURL', () => {
   const cases: [string, string][] = [
     ['https://github.com/me/life-suite', 'github.com/me/life-suite'],
@@ -36,4 +26,9 @@ describe('shortURL', () => {
     ['not a url', 'not a url'],
   ]
   for (const [u, want] of cases) it(u, () => expect(shortURL(u)).toBe(want))
+})
+
+describe('fieldLabel', () => {
+  it('capitalises a name without a translation', () => expect(fieldLabel('unknown_field')).toBe('Unknown_field'))
+  it('writes url in capitals', () => expect(fieldLabel('url')).toBe('URL'))
 })

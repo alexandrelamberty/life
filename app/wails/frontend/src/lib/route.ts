@@ -2,7 +2,7 @@
 // the capture window and wikilinks can open any of them.
 
 export interface Route {
-  name: string // today, items, item (old links: redirects to items), edit, tasks, task, calendar, event, journal, entry, contacts, files, conflicts, collections, settings, capture, tray-menu, quick-list, quick-view, quick-file, quick-sharefile, quick-palette
+  name: string // today, items, boards, item (old links: redirects to items), edit, tasks, task, calendar, event, journal, entry, contacts, files, conflicts, collections, settings, capture, tray-menu, quick-list, quick-view, quick-file, quick-sharefile, quick-palette
   params: string[]
   query: Record<string, string>
 }
@@ -32,6 +32,8 @@ export function href(name: string, ...params: (string | undefined)[]): string {
  * items list it came from that shows this type, it keeps that list's filters.
  */
 export function itemHref(type: string, id: string, from = ''): string {
+  // Whiteboards have their own screen (decision 0108).
+  if (type === 'board') return href('boards', id)
   return listHref(type, from, { id })
 }
 
@@ -58,6 +60,19 @@ function listHref(type: string, from: string, set: Record<string, string>): stri
   }
   const s = p.toString()
   return href('items', same ? r.params[0] : type) + (s ? '?' + s : '')
+}
+
+/**
+ * boardsRedirect is where an older whiteboards address goes (decision
+ * 0108): the list of boards (#/items/board) and a board in it (?id=) open
+ * the Whiteboards screen. A list with filters (a saved filter) stays.
+ */
+export function boardsRedirect(r: Route): string | null {
+  if (r.name !== 'items' || r.params[0] !== 'board') return null
+  const keys = Object.keys(r.query)
+  if (keys.length === 0) return href('boards')
+  if (keys.length === 1 && r.query.id) return href('boards', r.query.id)
+  return null
 }
 
 /**

@@ -105,6 +105,14 @@ export function Convert(id: string, to: string): $CancellablePromise<$models.Ite
 }
 
 /**
+ * Counts counts what the menu shows, and the items each of filters selects
+ * (the saved filters, decision 0099).
+ */
+export function Counts(filters: $models.ItemFilter[] | null): $CancellablePromise<$models.Counts | null> {
+    return $Call.ByID(3713483506, filters);
+}
+
+/**
  * Create saves a new item without an editor (quick capture). The user's
  * template for the type applies, as in `life <type> new --no-edit`.
  */
@@ -357,10 +365,11 @@ export function SaveAttachment(attID: string, dest: string): $CancellablePromise
 /**
  * SaveBoard stores data, the board's SVG in base64, as the picture of
  * whiteboard id: in place of the one before, or at the top of its body the
- * first time.
+ * first time. text is the words written on the board, one per line, which
+ * search and the list's filter find it by (decision 0108).
  */
-export function SaveBoard(id: string, data: string): $CancellablePromise<$models.Attachment | null> {
-    return $Call.ByID(1661911833, id, data);
+export function SaveBoard(id: string, data: string, text: string): $CancellablePromise<$models.Attachment | null> {
+    return $Call.ByID(1661911833, id, data, text);
 }
 
 /**

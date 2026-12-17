@@ -23,6 +23,9 @@ type Occurrence struct {
 	End       time.Time        `json:"end"`
 	AllDay    bool             `json:"all_day"`
 	Recurring bool             `json:"recurring"`
+	// Task is the UID of the task the event blocks time for: its
+	// RELATED-TO naming a parent (decision 0103).
+	Task string `json:"task,omitempty"`
 }
 
 // Agenda returns the event occurrences overlapping [from, to), recurrences
@@ -54,7 +57,7 @@ func (s *Service) Agenda(ctx context.Context, from, to time.Time, calendars []st
 					return true
 				}
 				occ := Occurrence{Object: o, ID: o.ID, Calendar: c.Slug, Start: in.Start, AllDay: in.AllDay,
-					Recurring: in.Recurring, Summary: propText(in, "SUMMARY"), Location: propText(in, "LOCATION")}
+					Recurring: in.Recurring, Summary: propText(in, "SUMMARY"), Location: propText(in, "LOCATION"), Task: relatedTask(in)}
 				occ.End = in.End
 				if in.EndKind == ical.EndNone {
 					occ.End = in.Start
@@ -82,6 +85,17 @@ func (s *Service) Agenda(ctx context.Context, from, to time.Time, calendars []st
 	return out, nil
 }
 
+// relatedTask is the UID the instance's first RELATED-TO naming a parent
+// holds (RELTYPE=PARENT is the default), or "".
+func relatedTask(in ical.Instance) string {
+	for _, p := range in.Comp.Props["RELATED-TO"] {
+		if rt := p.Params.Get("RELTYPE"); rt == "" || strings.EqualFold(rt, "PARENT") {
+			return strings.TrimSpace(p.Value)
+		}
+	}
+	return ""
+}
+
 func propText(in ical.Instance, name string) string {
 	if p := in.Comp.Props.Get(name); p != nil {
 		return ical.NewLine(name, "", p.Value).Text()
@@ -107,6 +121,13 @@ type Task struct {
 	Due       *time.Time       `json:"due,omitempty"`
 	DueDate   bool             `json:"due_is_date,omitempty"`
 	Completed *time.Time       `json:"completed,omitempty"`
+	// UID is the task's iCalendar UID; Parent the UID its RELATED-TO
+	// (RELTYPE=PARENT) names: a subtask (decision 0100).
+	UID        string   `json:"uid"`
+	Parent     string   `json:"parent,omitempty"`
+	Categories []string `json:"categories,omitempty"`
+	// Notes: the task has a description.
+	Notes bool `json:"notes,omitempty"`
 }
 
 // Done reports whether the task is completed or cancelled.
@@ -142,7 +163,7 @@ func (s *Service) Tasks(ctx context.Context, f TaskFilter) ([]Task, error) {
 		if len(f.Lists) > 0 && !slices.Contains(f.Lists, slug) {
 			continue
 		}
-		t := Task{Object: o, ID: o.ID, List: slug, Priority: o.Priority, Status: "NEEDS-ACTION"}
+		t := Task{Object: o, ID: o.ID, List: slug, Priority: o.Priority, Status: "NEEDS-ACTION", UID: o.UID, Categories: o.Categories}
 		if o.Summary != nil {
 			t.Summary = *o.Summary
 		}
@@ -159,30 +180,14 @@ func (s *Service) Tasks(ctx context.Context, f TaskFilter) ([]Task, error) {
 				due, isDate := dueTime(*fields.Due, s.loc())
 				t.Due, t.DueDate = &due, isDate
 			}
+			if fields.Parent != nil {
+				t.Parent = *fields.Parent
+			}
+			t.Notes = strings.TrimSpace(fields.Body) != ""
 		}
-		show := f.Show
-		if show == "" {
-			show = "open"
+		if shown(t, f.Show, now, today, tomorrow) {
+			out = append(out, t)
 		}
-		switch show {
-		case "all":
-		case "open":
-			if t.Done() {
-				continue
-			}
-		case "today":
-			if t.Done() || t.Due == nil || !t.Due.Before(tomorrow) {
-				continue
-			}
-		case "overdue":
-			if t.Done() || t.Due == nil {
-				continue
-			}
-			if (t.DueDate && !t.Due.Before(today)) || (!t.DueDate && !t.Due.Before(now)) {
-				continue
-			}
-		}
-		out = append(out, t)
 	}
 	slices.SortStableFunc(out, func(a, b Task) int {
 		if c := cmpDeadline(a, b); c != 0 {
@@ -194,6 +199,32 @@ func (s *Service) Tasks(ctx context.Context, f TaskFilter) ([]Task, error) {
 		return strings.Compare(strings.ToLower(a.Summary), strings.ToLower(b.Summary))
 	})
 	return out, nil
+}
+
+// Shown reports whether a task is one of those show (open, today,
+// overdue, all; "" is open) lists, now.
+func (s *Service) Shown(t Task, show string) bool {
+	now := s.now().In(s.loc())
+	y, m, d := now.Date()
+	today := time.Date(y, m, d, 0, 0, 0, 0, s.loc())
+	return shown(t, show, now, today, today.AddDate(0, 0, 1))
+}
+
+func shown(t Task, show string, now, today, tomorrow time.Time) bool {
+	switch show {
+	case "all":
+		return true
+	case "", "open":
+		return !t.Done()
+	case "today":
+		return !t.Done() && t.Due != nil && t.Due.Before(tomorrow)
+	case "overdue":
+		if t.Done() || t.Due == nil {
+			return false
+		}
+		return (t.DueDate && t.Due.Before(today)) || (!t.DueDate && t.Due.Before(now))
+	}
+	return true
 }
 
 // deadline is when a task is due: the end of the day for a due date.
@@ -276,25 +307,32 @@ func (s *Service) JournalOn(ctx context.Context, day time.Time) (*model.DavObjec
 	return nil, ErrNotFound
 }
 
-// FindContacts lists contacts whose name, e-mail or phone contains query
-// ("" = all), by name. Phone numbers match on digits only.
+// FindContacts lists contacts whose name, e-mail, phone or company
+// contains query ("" = all), by name. Names and companies match without
+// accents (raphael finds Raphaël); phone numbers match on digits only.
 func (s *Service) FindContacts(ctx context.Context, query string) ([]*model.DavObject, error) {
 	objs, err := s.DB.FindDav(ctx, store.DavFilter{Component: model.CompCard})
 	if err != nil || query == "" {
 		return objs, err
 	}
 	q := strings.ToLower(query)
+	folded := davdoc.Fold(query)
 	// 0470 12 34 56 and +32 470 12 34 56 are the same number: drop the
 	// national trunk prefix.
 	digits := strings.TrimLeft(onlyDigits(query), "0")
 	var out []*model.DavObject
 	for _, o := range objs {
-		hit := o.Summary != nil && strings.Contains(strings.ToLower(*o.Summary), q)
+		hit := o.Summary != nil && strings.Contains(davdoc.Fold(*o.Summary), folded)
 		for _, e := range o.Emails {
 			hit = hit || strings.Contains(strings.ToLower(e), q)
 		}
 		for _, p := range o.Phones {
 			hit = hit || (digits != "" && strings.Contains(onlyDigits(p), digits))
+		}
+		if !hit {
+			if _, f, _, err := davdoc.Extract(o.Raw); err == nil && f.Org != nil {
+				hit = strings.Contains(davdoc.Fold(*f.Org), folded)
+			}
 		}
 		if hit {
 			out = append(out, o)

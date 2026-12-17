@@ -17,17 +17,6 @@ export function choices(type: string, field: string): string[] | null {
   return null
 }
 
-/** Fields shown above the item's text, with type and notebook; the rest go in the side panel. */
-export const topFields = ['status']
-
-/** splitFields puts an item's fields above the text or in the side panel. */
-export function splitFields<T extends { name: string }>(fields: T[]): { top: T[]; side: T[] } {
-  return {
-    top: fields.filter((f) => topFields.includes(f.name)),
-    side: fields.filter((f) => !topFields.includes(f.name)),
-  }
-}
-
 /** setExpr is the `life <type> set` expression for a value; "" clears the field. */
 export function setExpr(field: string, value: string): string {
   return `${field}=${value.trim()}`
@@ -65,3 +54,10 @@ export const listLabels: Record<string, { add: () => string; placeholder: string
 // i18n: field.*
 /** fieldName is a field's name as the properties panel shows it. */
 export const fieldName = (name: string) => tx(`field.${name}`, undefined, name)
+
+/** fieldLabel is a field's name as a label of the Details grid: capitalised, URL in capitals. */
+export function fieldLabel(name: string): string {
+  const s = fieldName(name)
+  if (s.toLowerCase() === 'url') return 'URL'
+  return s.charAt(0).toLocaleUpperCase() + s.slice(1)
+}

@@ -321,6 +321,54 @@ func (s *Service) Update(ctx context.Context, o *model.DavObject, old, f davdoc.
 	return s.SaveRaw(ctx, o, raw, "")
 }
 
+// Change is new fields for an object; Old are the fields it had.
+type Change struct {
+	Obj      *model.DavObject
+	Old, New davdoc.Fields
+}
+
+// UpdateMany applies changes to several objects in one transaction, all or
+// none, each with its log row (decision 0106). It returns how many objects
+// changed: one whose text comes out the same is left as it is. On success
+// each changed object holds its new text.
+func (s *Service) UpdateMany(ctx context.Context, chs []Change) (int, error) {
+	raws := make([]string, len(chs))
+	for i, c := range chs {
+		raw, err := davdoc.Apply(c.Obj.Raw, davdoc.KindOf(c.Obj.Component), c.Old, c.New, s.Options())
+		if err != nil {
+			return 0, fmt.Errorf("%s: %w", davTitleOf(c.Obj), err)
+		}
+		raws[i] = raw
+	}
+	var saved []model.DavObject
+	err := s.DB.Update(ctx, func(tx *store.Tx) error {
+		saved = saved[:0]
+		for i, c := range chs {
+			if raws[i] == c.Obj.Raw {
+				continue
+			}
+			m := *c.Obj
+			m.Raw = raws[i]
+			if err := s.SaveTx(tx, &m); err != nil {
+				return err
+			}
+			saved = append(saved, m)
+		}
+		return nil
+	})
+	if err != nil {
+		return 0, err
+	}
+	for _, m := range saved {
+		for _, c := range chs {
+			if c.Obj.ID == m.ID {
+				*c.Obj = m
+			}
+		}
+	}
+	return len(saved), nil
+}
+
 // Done marks a task completed. A recurring task is completed as a whole
 // (decision 0026).
 func (s *Service) Done(ctx context.Context, o *model.DavObject) (recurring bool, err error) {

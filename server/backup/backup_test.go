@@ -38,7 +38,11 @@ func newEnv(t *testing.T) *env {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	e := &env{t: t, db: db, blobs: blobs.New(cfg.BlobDir(), 0), now: time.Date(2026, 12, 13, 3, 0, 0, 0, time.UTC)}
+	// The clock starts at 03:00 UTC tomorrow: pruning compares it with the
+	// real modification times of the files a test writes, so it must not be
+	// earlier than the real clock.
+	start := time.Now().UTC().Truncate(24 * time.Hour).Add(27 * time.Hour)
+	e := &env{t: t, db: db, blobs: blobs.New(cfg.BlobDir(), 0), now: start}
 	e.m = &Manager{DB: db, Blobs: e.blobs, Cfg: &cfg, Now: func() time.Time { return e.now }}
 
 	nb := &model.Collection{ID: model.NewID(), Kind: model.KindNotebook, Slug: "inbox", DisplayName: "Inbox",
@@ -84,8 +88,9 @@ func TestBackupLayout(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	dir := filepath.Join(e.m.DefaultDir(), "20261213T030000Z")
-	if info.Name != "20261213T030000Z" || info.Blobs != 1 || info.MissingBlob != 1 || !info.Config || info.DBBytes == 0 {
+	name := e.now.Format("20060102T150405Z")
+	dir := filepath.Join(e.m.DefaultDir(), name)
+	if info.Name != name || info.Blobs != 1 || info.MissingBlob != 1 || !info.Config || info.DBBytes == 0 {
 		t.Errorf("info %+v", info)
 	}
 	for _, f := range []string{"lifed.db", "lifed.toml", "blobs.txt", "manifest.json"} {

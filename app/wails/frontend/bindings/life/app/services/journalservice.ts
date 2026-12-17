@@ -19,6 +19,13 @@ import * as editflow$0 from "../../core/editflow/models.js";
 import * as $models from "./models.js";
 
 /**
+ * Day gathers what happened on a day (YYYY-MM-DD) in the app.
+ */
+export function Day(date: string): $CancellablePromise<$models.JournalDay | null> {
+    return $Call.ByID(2400814320, date);
+}
+
+/**
  * Delete deletes an entry.
  */
 export function Delete(id: string): $CancellablePromise<void> {
@@ -67,4 +74,12 @@ export function New(date: string, journal: string): $CancellablePromise<editflow
  */
 export function Save($in: $models.JournalInput): $CancellablePromise<$models.Journal | null> {
     return $Call.ByID(962321327, $in);
+}
+
+/**
+ * Search lists the entries whose title, text or tags hold every word of
+ * text (case ignored), newest first (decision 0101).
+ */
+export function Search(text: string): $CancellablePromise<$models.JournalSummary[] | null> {
+    return $Call.ByID(502483082, text);
 }

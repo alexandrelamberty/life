@@ -68,7 +68,7 @@
   <ul class="types">
     {#each types as ty (ty.type)}
       <li>
-        <a href={href('items', ty.type)}><ty.icon size={18} />{typesName(ty.type)}</a>
+        <a href={ty.type === 'board' ? href('boards') : href('items', ty.type)}><ty.icon size={18} />{typesName(ty.type)}</a>
         <button aria-label={t('nav.new', { type: typeName(ty.type) })} onclick={() => (close(), ty.type === 'board' ? newBoard() : openDraft(ItemService.New(ty.type, '')))}><Plus size={18} /></button>
       </li>
     {/each}

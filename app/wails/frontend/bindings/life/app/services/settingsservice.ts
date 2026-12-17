@@ -72,6 +72,16 @@ export function SetPrefs(p: $models.Prefs): $CancellablePromise<void> {
 }
 
 /**
+ * SetSavedFilters replaces the saved filters, in the menu's order
+ * (decision 0099), and returns them as kept: names trimmed, an ID given to
+ * each new one. A filter without a name, of an unknown list or with a query
+ * that does not parse is refused, and nothing changes.
+ */
+export function SetSavedFilters(list: $models.SavedFilter[] | null): $CancellablePromise<$models.SavedFilter[] | null> {
+    return $Call.ByID(2866021122, list);
+}
+
+/**
  * SetSystemLanguages keeps the languages the web view reports
  * (navigator.languages, best first), so Go speaks the system's language
  * too where the environment does not say it (Android).

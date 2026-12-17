@@ -1,38 +1,98 @@
-/* Themes: light and dark by variables; "system" follows the OS. */
+/* Themes: light and dark by variables; "system" follows the OS.
+   The values come from the v0.9 mockups (decision 0098, docs/mockups/).
+   Surfaces, from the window's edge in: --sidebar (the menu), --pane (lists
+   and details beside the content), --page (a screen of cards, Today),
+   --panel (cards, the reading area, inputs). --bg is the body's. */
 :root {
-  --bg: #fbfbfa;
-  --bg-alt: #f1f0ed;
-  --bg-hover: #e8e6e1;
+  /* Surfaces */
+  --bg: #ffffff;
+  --page: #f7f6f3;
+  --pane: #f9f8f5;
+  --sidebar: #f3f2ee;
   --panel: #ffffff;
-  --fg: #1f1f1d;
-  --fg-muted: #6b6a66;
-  --border: #dddbd5;
-  --accent: #2f6f5e;
+  --bg-alt: #f3f2ee;
+  --bg-hover: #eceae4;
+  --control: #eceae4; /* chips, segmented controls, count pills */
+  --code-bg: #f5f4f0;
+  --table-head: #f6f5f1;
+  /* Text */
+  --fg: #1f1f1c;
+  --fg-muted: #6a6964;
+  --fg-faint: #a09e97; /* counts, hints, section labels */
+  /* Lines */
+  --border: #e6e3dc;
+  --border-strong: #d9d6ce;
+  /* Accent and states, each with a soft tint for backgrounds */
+  --accent: #2e6b53;
   --accent-fg: #ffffff;
-  --danger: #b3261e;
-  --warn: #9a6700;
-  --link: #22639b;
-  --code-bg: #f1f0ed;
-  --shadow: 0 8px 30px rgb(0 0 0 / 0.15);
-  --radius: 6px;
+  --accent-soft: #e6efe9;
+  --danger: #b4413a;
+  --danger-soft: #fbeae8;
+  --warn: #9a5a1f;
+  --warn-soft: #fbefd9;
+  --link: #2e6b53;
+  --tag: #46607f;
+  --tag-bg: #edf1f6;
+  /* Palette: collections without a colour, item types (lib/colors.ts) */
+  --c-green: #2e6b53;
+  --c-blue: #4a72b0;
+  --c-orange: #b06a2e;
+  --c-purple: #8a5bb0;
+  --c-red: #b4413a;
+  --c-teal: #2f7f86;
+  --c-pink: #b04a7c;
+  --c-yellow: #a7861c;
+  /* Shape and type */
+  --radius-sm: 5px;
+  --radius: 8px;
+  --radius-lg: 12px;
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.06);
+  --shadow: 0 8px 30px rgb(0 0 0 / 0.12);
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-base: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.6rem;
   --font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
   --mono: ui-monospace, 'JetBrains Mono', 'Cascadia Code', Menlo, Consolas, monospace;
   color-scheme: light;
 }
 :root[data-theme='dark'] {
-  --bg: #1b1c1e;
+  --bg: #1d1e20;
+  --page: #161719;
+  --pane: #18191b;
+  --sidebar: #141516;
+  --panel: #1d1e20;
   --bg-alt: #232427;
-  --bg-hover: #2e3034;
-  --panel: #202124;
-  --fg: #e6e4df;
-  --fg-muted: #9b9a95;
-  --border: #36383c;
-  --accent: #5fb39b;
-  --accent-fg: #10211c;
-  --danger: #f2827a;
-  --warn: #e3b341;
-  --link: #79b8ff;
-  --code-bg: #2a2c30;
+  --bg-hover: #2b2c2f;
+  --control: #26272a;
+  --code-bg: #232427;
+  --table-head: #222326;
+  --fg: #e8e6e1;
+  --fg-muted: #a09e97;
+  --fg-faint: #6d6c67;
+  --border: #2b2c2f;
+  --border-strong: #3a3b3f;
+  --accent: #5db38c;
+  --accent-fg: #0f1a14;
+  --accent-soft: #1f3229;
+  --danger: #e57a70;
+  --danger-soft: #3a1f1d;
+  --warn: #e09a5d;
+  --warn-soft: #3a2c14;
+  --link: #5db38c;
+  --tag: #9db6d8;
+  --tag-bg: #222a35;
+  --c-green: #5db38c;
+  --c-blue: #7aa2e0;
+  --c-orange: #e09a5d;
+  --c-purple: #b48ae0;
+  --c-red: #e57a70;
+  --c-teal: #5fb8bf;
+  --c-pink: #e08ab4;
+  --c-yellow: #d8b84a;
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.3);
   --shadow: 0 8px 30px rgb(0 0 0 / 0.5);
   color-scheme: dark;
 }
@@ -64,15 +124,19 @@ h2,
 h3 {
   line-height: 1.25;
   margin: 0 0 0.5em;
+  letter-spacing: -0.01em;
 }
 h1 {
-  font-size: 1.5rem;
+  font-size: var(--text-xl);
+  font-weight: 700;
 }
 h2 {
-  font-size: 1.15rem;
+  font-size: 1.1rem;
+  font-weight: 650;
 }
 h3 {
-  font-size: 1rem;
+  font-size: var(--text-md);
+  font-weight: 650;
 }
 button,
 input,
@@ -82,10 +146,11 @@ textarea {
   color: inherit;
 }
 button {
-  background: var(--bg-alt);
+  background: var(--panel);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 0.3em 0.8em;
+  font-weight: 500;
   cursor: pointer;
 }
 button:hover:not(:disabled) {
@@ -99,6 +164,10 @@ button.primary {
   background: var(--accent);
   border-color: var(--accent);
   color: var(--accent-fg);
+  font-weight: 600;
+}
+button.primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 88%, var(--fg));
 }
 button.danger {
   color: var(--danger);
@@ -115,7 +184,15 @@ textarea {
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 0.3em 0.5em;
+  padding: 0.3em 0.55em;
+}
+input::placeholder,
+textarea::placeholder {
+  color: var(--fg-faint);
+}
+input[type='checkbox'],
+input[type='radio'] {
+  accent-color: var(--accent);
 }
 input:focus-visible,
 select:focus-visible,
@@ -169,12 +246,42 @@ label > textarea {
 }
 .chip {
   display: inline-block;
-  padding: 0 0.5em;
+  padding: 0.05em 0.55em;
   border-radius: 999px;
-  background: var(--bg-alt);
-  border: 1px solid var(--border);
+  background: var(--control);
   font-size: 0.8em;
   color: var(--fg-muted);
+}
+/* A tag (#homelab): its own blue tint, apart from the grey chips. */
+.tag {
+  display: inline-block;
+  padding: 0.05em 0.5em;
+  border-radius: var(--radius-sm);
+  background: var(--tag-bg);
+  color: var(--tag);
+  font-size: 0.85em;
+}
+/* A number beside a label: a section's count, a list's size. */
+.count {
+  color: var(--fg-faint);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+}
+/* A small uppercase label over a group: PROPERTIES, NOTEBOOKS, THIS WEEK. */
+.section-label {
+  margin: 0;
+  color: var(--fg-faint);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+/* A card on a --page screen: Today's columns, the calendar's popover. */
+.card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
 }
 .list {
   list-style: none;
@@ -404,18 +511,21 @@ html.mobile .markdown .life-code-tools {
   border-collapse: collapse;
   font-size: 0.95em;
 }
+/* Light tables (decision 0107): a tinted header, rules between rows only. */
 .markdown th,
 .markdown td {
-  border: 1px solid var(--border);
-  padding: 0.35em 0.75em;
+  border-bottom: 1px solid var(--border);
+  padding: 0.45em 0.9em;
 }
 .markdown th {
-  background: var(--bg-alt);
+  background: var(--table-head);
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
   font-weight: 600;
   text-align: left;
 }
-.markdown tbody tr:nth-child(even) {
-  background: color-mix(in srgb, var(--bg-alt) 45%, transparent);
+.markdown tbody tr:last-child td {
+  border-bottom: none;
 }
 .markdown blockquote {
   padding: 0.1em 1em;

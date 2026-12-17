@@ -12,11 +12,12 @@ import (
 // fields do not show keep their exact text.
 
 var contactKind = davKind{Kind: davdoc.Contact, One: "contact", Many: "contacts",
-	Fields: "name (the full name shown; required), given, family, org, title (job title), emails (list), phones (list), " +
-		"addresses (list of {type, street, locality, region, code, country}), birthday (YYYY-MM-DD, or --MM-DD without the year), categories (list)"}
+	Fields: "name (the full name shown; required), given, family, org, title (job title), emails (list), phones (list), urls (list of websites), " +
+		"addresses (list of {type, street, locality, region, code, country}), birthday (YYYY-MM-DD, or --MM-DD without the year), " +
+		"categories (list; \"starred\" stars the contact)"}
 
 type contactsSearchInput struct {
-	Query string `json:"query,omitempty" jsonschema:"part of a name or e-mail, or a phone number (digits compared, 0470… matches +32 470…); empty lists every contact"`
+	Query string `json:"query,omitempty" jsonschema:"part of a name (accents ignored), e-mail or company, or a phone number (digits compared, 0470… matches +32 470…); empty lists every contact"`
 	Limit int    `json:"limit,omitempty" jsonschema:"at most this many contacts; default 50, at most 200"`
 }
 
@@ -35,7 +36,7 @@ type contactsOutput struct {
 }
 
 var contactsSearchTool = NewTool(Tool{Name: "contacts_search", Title: "Find contacts", Access: Read,
-	Description: "Find contacts by part of their name or e-mail, or by phone number; without a query, list them all. By name."},
+	Description: "Find contacts by part of their name, e-mail or company, or by phone number; without a query, list them all. By name."},
 	func(ctx context.Context, env *Env, in contactsSearchInput) (contactsOutput, error) {
 		n, err := limit(in.Limit)
 		if err != nil {

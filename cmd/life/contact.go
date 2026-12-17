@@ -38,7 +38,7 @@ func (e *env) contactListCmd() *cobra.Command {
 func (e *env) contactFindCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "find <query>",
-		Short: "Contacts whose name, e-mail or phone number contains the query",
+		Short: "Contacts whose name, e-mail, phone number or company contains the query",
 		Args:  minArgs(1, "<query>"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return e.listContacts(cmd.Context(), strings.Join(args, " "))

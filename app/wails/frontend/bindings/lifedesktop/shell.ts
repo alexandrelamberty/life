@@ -140,6 +140,16 @@ export function SaveAttachment(attID: string, filename: string): $CancellablePro
 }
 
 /**
+ * SaveData asks where to save a file the app made (a whiteboard's export,
+ * decision 0108), with filename proposed, and writes data, base64, there.
+ * It reports false when the dialog was cancelled. Not on Android:
+ * ErrNotOnPlatform (the app attaches the export to the board instead).
+ */
+export function SaveData(filename: string, data: string): $CancellablePromise<boolean> {
+    return $Call.ByID(3062646371, filename, data);
+}
+
+/**
  * SaveServerBackup asks where to save the server's backup name and
  * downloads it there as a tar (decision 0073). It reports false when the
  * dialog was cancelled. Not on Android: ErrNotOnPlatform.
@@ -155,6 +165,16 @@ export function SaveServerBackup(name: string): $CancellablePromise<boolean> {
  */
 export function SaveShareFile(share: string, path: string): $CancellablePromise<boolean> {
     return $Call.ByID(2396611764, share, path);
+}
+
+/**
+ * SaveVCard asks where to save a contact's vCard (Share vCard, decision
+ * 0102) and writes it there byte for byte. It reports false when the
+ * dialog was cancelled. Not on Android: ErrNotOnPlatform (the app copies
+ * the vCard instead).
+ */
+export function SaveVCard(id: string, filename: string): $CancellablePromise<boolean> {
+    return $Call.ByID(2053509393, id, filename);
 }
 
 /**

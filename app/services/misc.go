@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
+	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
@@ -13,6 +15,7 @@ import (
 	"life/app/locales"
 	"life/core/client"
 	"life/core/config"
+	"life/core/model"
 	"life/core/pairing"
 	"life/core/search"
 	"life/core/store"
@@ -139,7 +142,24 @@ type Prefs struct {
 	// (navigator.languages), kept for what Go writes while no page runs:
 	// notifications on Android. Only SetSystemLanguages changes them.
 	SystemLanguages []string `json:"system_languages,omitempty"`
+	// SavedFilters are the menu's saved filters (decision 0099), on this
+	// device. Only SetSavedFilters changes them.
+	SavedFilters []SavedFilter `json:"saved_filters,omitempty"`
 }
+
+// SavedFilter is a filter of the item lists kept under a name in the menu
+// (decision 0099): the list it opens, by its address.
+type SavedFilter struct {
+	ID   string `json:"id"`   // a ULID; SetSavedFilters gives one to a new filter
+	Name string `json:"name"` // what the menu shows
+	// Type is the list: "" for every item, an item type, or board.
+	Type string `json:"type"`
+	// Query is the list's query string, as in its address: tag=linux&period=month.
+	Query string `json:"query"`
+}
+
+// maxSavedFilters is how many saved filters a device keeps.
+const maxSavedFilters = 100
 
 // Get returns the settings.
 func (s *SettingsService) Get() (*Settings, error) {
@@ -218,7 +238,50 @@ func (s *SettingsService) SetPrefs(p Prefs) error {
 	}
 	p.SiteDir = cur.SiteDir
 	p.SystemLanguages = cur.SystemLanguages
+	p.SavedFilters = cur.SavedFilters
 	return s.savePrefs(p)
+}
+
+// SetSavedFilters replaces the saved filters, in the menu's order
+// (decision 0099), and returns them as kept: names trimmed, an ID given to
+// each new one. A filter without a name, of an unknown list or with a query
+// that does not parse is refused, and nothing changes.
+func (s *SettingsService) SetSavedFilters(list []SavedFilter) ([]SavedFilter, error) {
+	if len(list) > maxSavedFilters {
+		return nil, &model.ValidationError{Field: "saved_filters", Msg: fmt.Sprintf("at most %d", maxSavedFilters)}
+	}
+	out := []SavedFilter{}
+	seen := map[string]bool{}
+	for _, f := range list {
+		f.Name = strings.TrimSpace(f.Name)
+		if f.Name == "" {
+			return nil, &model.ValidationError{Field: "name", Msg: "a saved filter needs a name"}
+		}
+		if len([]rune(f.Name)) > 80 {
+			return nil, &model.ValidationError{Field: "name", Msg: "at most 80 characters"}
+		}
+		if f.Type != "" && f.Type != "board" && !model.ItemType(f.Type).Valid() {
+			return nil, &model.ValidationError{Field: "type", Msg: fmt.Sprintf("unknown list %q", f.Type)}
+		}
+		f.Query = strings.TrimPrefix(strings.TrimSpace(f.Query), "?")
+		if _, err := url.ParseQuery(f.Query); err != nil {
+			return nil, &model.ValidationError{Field: "query", Msg: err.Error()}
+		}
+		if f.ID == "" || seen[f.ID] {
+			f.ID = model.NewID()
+		}
+		seen[f.ID] = true
+		out = append(out, f)
+	}
+	cur, err := s.prefs()
+	if err != nil {
+		return nil, err
+	}
+	cur.SavedFilters = out
+	if err := s.savePrefs(cur); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 // SetSystemLanguages keeps the languages the web view reports

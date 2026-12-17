@@ -303,6 +303,9 @@ func TestNew(t *testing.T) {
 				"TZID:Europe/Brussels", "DESCRIPTION:Bring card", "PRODID:-//Life Suite//life//EN"}},
 		{Event, Fields{Summary: s("Holiday"), Start: w("2026-12-24"), End: w("2026-12-26"), AllDay: true}, opt,
 			[]string{"DTSTART;VALUE=DATE:20261224", "DTEND;VALUE=DATE:20261227"}},
+		// A time block names its task (decision 0103).
+		{Event, Fields{Summary: s("Backups"), Start: w("2026-12-08 18:30"), End: w("2026-12-08 19:45"), Parent: s("task-uid")}, opt,
+			[]string{"RELATED-TO:task-uid"}},
 		{Task, Fields{Summary: s("Call bank"), Due: w("2026-12-11"), Priority: func() *int { p := 1; return &p }()}, opt,
 			[]string{"BEGIN:VTODO", "DUE;VALUE=DATE:20261211", "PRIORITY:1"}},
 		{Journal, Fields{Summary: s("Today"), Date: w("2026-12-06"), Body: "Line one\nLine two"}, opt,
@@ -399,5 +402,78 @@ func TestJournalBody(t *testing.T) {
 		if len(l) > 75 && !strings.HasPrefix(l, "DESCRIPTION:Rode") {
 			t.Errorf("long line %q", l)
 		}
+	}
+}
+
+// An event's task (key "task") is its RELATED-TO: read, rendered, changed
+// and removed like a task's parent (decision 0103).
+func TestEventTask(t *testing.T) {
+	s := func(v string) *string { return &v }
+	w := func(v string) *When { x, _ := ParseWhen(v); return &x }
+	raw, _, err := New(Event, Fields{Summary: s("Backups"), Start: w("2026-12-08 18:30"), End: w("2026-12-08 19:45"), Parent: s("t-1")}, opt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, f, _, err := Extract(raw)
+	if err != nil || f.Parent == nil || *f.Parent != "t-1" {
+		t.Fatalf("extract: %v %v", f.Parent, err)
+	}
+	md, err := Render(Meta{Kind: Event, ID: "01JD8K2Q7XG4M9T3V5W8Y0ZB1D", UID: "u"}, f, time.UTC)
+	if err != nil || !strings.Contains(string(md), "\ntask: t-1\n") {
+		t.Fatalf("render: %v\n%s", err, md)
+	}
+	_, back, err := Parse(md, Event)
+	if err != nil || back.Parent == nil || *back.Parent != "t-1" {
+		t.Fatalf("parse: %v %v", back.Parent, err)
+	}
+	nf := f
+	nf.Parent = nil
+	out, err := Apply(raw, Event, f, nf, opt)
+	if err != nil || strings.Contains(out, "RELATED-TO") {
+		t.Fatalf("removed: %v\n%s", err, out)
+	}
+}
+
+// A journal entry's mood is an X-LIFE-MOOD line and its tags CATEGORIES
+// (decision 0101): written, read, rendered as `mood:`, checked, removed.
+func TestJournalMood(t *testing.T) {
+	s := func(v string) *string { return &v }
+	w := func(v string) *When { x, _ := ParseWhen(v); return &x }
+	raw, _, err := New(Journal, Fields{Date: w("2026-12-15"), Mood: s("good"), Categories: []string{"homelab", "life-suite"}, Body: "Evening"}, opt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, h := range []string{"X-LIFE-MOOD:good", "CATEGORIES:homelab,life-suite"} {
+		if !strings.Contains(raw, h) {
+			t.Fatalf("lacks %q:\n%s", h, raw)
+		}
+	}
+	_, f, _, err := Extract(strings.Replace(raw, "X-LIFE-MOOD:good", "X-LIFE-MOOD:Good", 1))
+	if err != nil || f.Mood == nil || *f.Mood != "good" {
+		t.Fatalf("extract: %v %v", f.Mood, err)
+	}
+	md, err := Render(Meta{Kind: Journal, ID: "01JD8K2Q7XG4M9T3V5W8Y0ZB1D", UID: "u"}, f, time.UTC)
+	if err != nil || !strings.Contains(string(md), "\nmood: good\n") {
+		t.Fatalf("render: %v\n%s", err, md)
+	}
+	_, back, err := Parse([]byte(strings.Replace(string(md), "mood: good", "mood: Great", 1)), Journal)
+	if err != nil || back.Mood == nil || *back.Mood != "great" {
+		t.Fatalf("parse: %v %v", back.Mood, err)
+	}
+	bad := f
+	bad.Mood = s("ecstatic")
+	if _, err := Apply(raw, Journal, f, bad, opt); err == nil || !strings.Contains(err.Error(), "mood") {
+		t.Fatalf("ecstatic accepted: %v", err)
+	}
+	none := f
+	none.Mood, none.Categories = nil, nil
+	out, err := Apply(raw, Journal, f, none, opt)
+	if err != nil || strings.Contains(out, "X-LIFE-MOOD") || strings.Contains(out, "CATEGORIES") {
+		t.Fatalf("removed: %v\n%s", err, out)
+	}
+	// Unchanged fields leave the bytes alone.
+	same, err := Apply(raw, Journal, f, f, opt)
+	if err != nil || same != raw {
+		t.Fatalf("unchanged entry rewritten: %v", err)
 	}
 }

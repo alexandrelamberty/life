@@ -2,6 +2,7 @@ package editflow
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -144,6 +145,69 @@ func TestDavEditReadOnlyKeys(t *testing.T) {
 	if !strings.Contains(strings.Join(e.warnings, "\n"), "uid is read-only") {
 		t.Errorf("warnings %v", e.warnings)
 	}
+}
+
+// An edit that leaves updated alone warns about nothing; one that changes or
+// removes it is told the change was undone.
+func TestDavEditUpdatedKey(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		edit func(o *model.DavObject) func(string) error
+		warn string
+	}{
+		{"untouched", func(*model.DavObject) func(string) error { return replace("summary: Talk", "summary: Keynote") }, ""},
+		{"changed", func(*model.DavObject) func(string) error {
+			return func(p string) error {
+				if err := replace("summary: Talk", "summary: Keynote")(p); err != nil {
+					return err
+				}
+				return replaceLine(p, "updated: ", "updated: 2001-01-01T00:00:00.000Z")
+			}
+		}, "updated is read-only"},
+		{"removed", func(*model.DavObject) func(string) error {
+			return func(p string) error {
+				if err := replace("summary: Talk", "summary: Keynote")(p); err != nil {
+					return err
+				}
+				return replaceLine(p, "updated: ", "")
+			}
+		}, "updated is read-only"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			e, ds := newDavEnv(t)
+			o := talk(t, ds)
+			e.edits = []func(string) error{tc.edit(o)}
+			if _, err := e.f.EditDav(ctx, o); err != nil {
+				t.Fatal(err)
+			}
+			if got := davGet(t, ds, o.ID); !strings.Contains(got.Raw, "SUMMARY:Keynote") {
+				t.Errorf("not saved:\n%s", got.Raw)
+			}
+			w := strings.Join(e.warnings, "\n")
+			if tc.warn == "" && w != "" {
+				t.Errorf("warnings %v", e.warnings)
+			}
+			if tc.warn != "" && !strings.Contains(w, tc.warn) {
+				t.Errorf("want %q in %v", tc.warn, e.warnings)
+			}
+		})
+	}
+}
+
+// replaceLine replaces the whole line of p that starts with prefix.
+func replaceLine(p, prefix, line string) error {
+	b, err := os.ReadFile(p)
+	if err != nil {
+		return err
+	}
+	lines := strings.Split(string(b), "\n")
+	for i, l := range lines {
+		if strings.HasPrefix(l, prefix) {
+			lines[i] = line
+			return os.WriteFile(p, []byte(strings.Join(lines, "\n")), 0o600)
+		}
+	}
+	return fmt.Errorf("no line starting with %q", prefix)
 }
 
 func TestDavEditMove(t *testing.T) {

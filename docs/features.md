@@ -36,7 +36,8 @@ What Life Suite does today, part by part. Planned features are in the
 
 - `life cal agenda|add|show|edit|rm` (recurrences expanded, offline),
   `life task add|list|done|…` (tasks belong to no project), `life journal today|new|list|…`
-  and `life contact list|find|new|…`. Dates like `fri 2pm` or `+3d`; edits in
+  and `life contact list|find|new|…` (`find` matches the company too, and names
+  without accents). Dates like `fri 2pm` or `+3d`; edits in
   `$EDITOR` change only the properties you touched.
 - Vim keys in the desktop app's editor (opt-in, `:w`, `:q`, `:q!`), and
   word completion (Ctrl+N, Ctrl+P) from the text and the dictionary.
@@ -131,8 +132,15 @@ What Life Suite does today, part by part. Planned features are in the
   save a copy, attach it to an item, upload (or drop files on the list), make
   folders, rename, move and delete; on the phone too, without open, pop out and save.
   Move to… picks a folder of the share; on the desktop select rows with
-  Ctrl/Shift+click and drag them onto a folder of the list, the tree or the
-  path.
+  Ctrl/Shift+click or their check boxes and drag them onto a folder of the
+  list, the tree or the path. Each share shows its protocol and whether it
+  answers, and how full it is; system folders (#recycle, @eaDir, ._DAV, dot
+  folders) are hidden until Show; pin the folders you go back to. Sort the
+  list by name, kind, size or date, or switch to a grid; search in the folder
+  by name or tag; download, move, link or delete the selection at once. A PDF
+  shows thumbnails, the page and a zoom. Give a file tags and link it to
+  notes, tasks, events or contacts ("Linked to"); pins, tags and links are
+  kept on this device.
 - Settings → Backup: this device's backups, made daily while the app runs or
   on demand, copied to a network share if you like, and restored (also from
   the share) after typing the backup's name; Settings → Network shares adds
@@ -140,15 +148,63 @@ What Life Suite does today, part by part. Planned features are in the
   for a device without a server.
 - Settings → Logs shows what the app reports about itself (sync runs that
   changed something or failed, errors), kept in a capped `app.log`.
+- Today: the day at a glance (late tasks, events, things to buy, the last
+  journal entry), a quick capture of a memo, task, idea or note, unsaved
+  edits with Resume and Discard, tasks in Overdue / Today / Upcoming tabs
+  with move to today and snooze (one or all), the day as a timeline with a
+  line at the time now, the journal's week and today's entry written in
+  place, and pinned items.
 - Shopping lists on Today: task lists you add to at home and tick off in the
-  shop, several of them, synced like any tasks.
+  shop, several of them shown together with duplicates merged, synced like
+  any tasks.
 - The calendar's day and week views can show only your hours (`06:00-22:00`),
   fitted to the window, with the events outside counted at the edges.
+- The Calendar has a small month, calendars you hide or show on the device,
+  the next events and the tasks to schedule beside the week; all-day events
+  span their days, tasks due show as chips, a line marks the time now; drag
+  over the hours to add an event, click one for a card with its details.
+  Drag a task onto the week to block time for it (an event other CalDAV
+  apps see linked to the task); ticking the block completes the task.
+- The Journal opens on today's entry, ready to type and saved as you go.
+  Beside it: a search over every entry, a month with the days you wrote,
+  your best streak and days since the last entry, and the entries by month.
+  Give the day a mood (Rough to Great) and tags; add sections (Highlights,
+  Grateful for, Tomorrow, Lessons…) with one click. *This day* shows what
+  you did in the app that day (tasks done, notes edited, memos, events) and
+  *Insert* writes it into the entry as links; it also shows the entry's
+  links, the same day in earlier years, and your last entry. Mood and tags
+  are stored in the entry itself, so other CalDAV apps keep them.
+- Contacts: search by name, e-mail, phone or company; All, Starred and one
+  chip per address book; letter headers, avatars and an A–Z rail. A contact
+  shows its role, company and tags, and Call, Message, E-mail, Directions
+  and Share vCard; phones and e-mail addresses with their type (mobile,
+  work…) and the primary one; the birthday with the age and a countdown;
+  what is linked to it (link a note from there), the next birthday and the
+  people at the same company. A banner says when another contact, in any
+  address book, has the same phone, e-mail or name: Compare them, or say
+  they are not the same. Star a contact from its name; the star is a
+  `starred` category, so CardDAV apps keep it. The map preview, birthday
+  reminders and merging duplicates are *later*.
 - Side columns you resize by dragging their edge, and hide: Ctrl+B the list,
-  Ctrl+Alt+B an item's details.
+  Ctrl+Alt+B an item's details (and the journal's This day).
 - Item lists sorted by change, creation or title, either way round, with
-  pinned items on top if you like, and filtered by status for ideas, projects
-  and articles; each type remembers its order.
+  pinned items on top if you like, and filtered as you type (words in the
+  title or text, `#tag`) and with chips: notebook, tag, category (or none),
+  status for ideas, projects and articles, archived state, when they changed
+  (today, this week, month or year) and pinned only; each type remembers its
+  order. Rows are grouped by date and show the start of the text (links as
+  the titles they point to), the category, status and tags.
+- An item reads like a page: a breadcrumb, Read / Edit, the word count and
+  reading time, tags you add and remove under the title, and a Details
+  column with the properties, an outline that follows your reading, links
+  and backlinks in one list, and attachments you drop on it.
+- The menu counts what each entry holds (today's tasks, open tasks,
+  contacts, all items, each type, each notebook) and lists the notebooks in
+  their colours, with + to make one. *Save this filter in the menu* on a
+  filtered list adds it under Saved filters, with its count; right-click one
+  to rename, move or delete it. Saved filters stay on the device.
+- Settings → Collections offers the palette's colours for a notebook,
+  calendar or address book; one without a colour shows a palette colour.
 - A tray icon (also in XEmbed trays: polybar, i3bar, tint2), a quick-capture
   window (`life-desktop --capture`), a quick list of one item type with a quick
   viewer (`life-desktop --list memo`, `--view <id>`), and the palette in a
@@ -169,9 +225,14 @@ What Life Suite does today, part by part. Planned features are in the
 - Drawings on Excalidraw: a pen (pressure, palm rejection), a finger or the
   mouse, shapes, arrows, text and pictures, saved as an SVG attachment you
   can open and edit again; older sketches open as freehand lines.
-- Whiteboards: Excalidraw boards that hold the note's files as cards or
-  previews, each opening in the app's viewer; a board is a note, so it
-  syncs, exports and shows everywhere as a picture.
+- Whiteboards: a screen of their own with a gallery of thumbnails and a
+  search that reads the words on the boards; Excalidraw in the app's style
+  on a dotted grid, saved by itself; title, notebook and tags edited in
+  place; sticky notes, frames, the note's files as cards or previews (each
+  opening in the app's viewer) and links to notes; Present frame by frame
+  and Export as SVG, PNG or a PDF with a page per frame. A board is a note,
+  so it syncs, exports and shows everywhere as a picture. The minimap is
+  *later*.
 - Photos and sound recordings taken in the editor (camera and microphone
   buttons), checked, then attached and inserted at the cursor; desktop,
   phone and tablet.
@@ -187,19 +248,27 @@ What Life Suite does today, part by part. Planned features are in the
 - Settings → Configuration changes every `config.toml` setting, keeping the
   file's comments. A Collections page manages notebooks, calendars and address
   books and the defaults; with no default the app asks which collection to use.
-- Tasks is a board with a column per task list (chosen in Settings → Tasks);
-  drag a task to another column to move it.
+- Tasks is a board with a column per task list (chosen in Settings → Tasks),
+  or a list: tabs with counts (open, due today, overdue, upcoming, no date,
+  done), filters by text, priority and tag, cards that show how late a task
+  is, and "done this week" folded under each column. Drag a task to another
+  column to move it. The selected task opens in a drawer where every change
+  saves at once: priority, due date with quick picks, tags, notes, and
+  subtasks with their progress (child tasks other CalDAV apps understand).
 - Moving: Ctrl+click (⌘+click) selects several tasks, events or contacts,
   Shift+click a range, Escape clears. *Move to…* moves the selection, or drag
   it onto a board column or a collection chip. The Calendar and Contacts show
   their calendars and address books as chips that also show one alone; a
   contact's page changes its address book.
-- Notes, Projects and Articles switch between a list and a tree of their
-  categories. In the tree, drag notes onto a category, or a category onto
-  another; a right click makes, renames, moves or removes a category. In both
-  views, Ctrl+click and Shift+click select items for *Actions…*: move to a
-  category or notebook, add or remove a tag, pin, archive, delete. The phone
-  shows the tree to browse.
+- Notes, Projects and Articles switch between a list and their Categories:
+  a tree with counts that include the categories below, empties greyed or
+  folded into one line, a filter that marks the matches and lists the notes
+  filed in them, + and ⋯ on hover, drag a category onto another to nest it,
+  and a menu (new subcategory, rename, move, merge, show its items, pin to
+  the sidebar, delete) with keyboard shortcuts; Enter shows a category's
+  items. In the list, Ctrl+click and Shift+click select items for
+  *Actions…*: move to a category or notebook, add or remove a tag, pin,
+  archive, delete. The phone shows the tree to browse.
 - Used and tested on Linux; the Windows build is being tested. On macOS it
   builds from source.
 

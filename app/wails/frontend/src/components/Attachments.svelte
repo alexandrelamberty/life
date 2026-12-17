@@ -11,8 +11,9 @@
   import TextCursorInput from '@lucide/svelte/icons/text-cursor-input'
   import Trash from '@lucide/svelte/icons/trash'
   import FileIcon from './FileIcon.svelte'
+  import Section from './ui/Section.svelte'
   import IconButton from './IconButton.svelte'
-  import { ItemService, UI, message, type Attachment } from '../lib/api'
+  import { ItemService, UI, events, message, on, type Attachment } from '../lib/api'
   import { humanSize, MAX_ATTACHMENT, refMime, fileBase64, tooLarge } from '../lib/attach'
   import { app, attempt, confirmDialog } from '../lib/state.svelte'
 
@@ -21,6 +22,7 @@
   let list: Attachment[] = $state([])
   let busy = $state('')
   let picker: HTMLInputElement | undefined = $state()
+  let zone: HTMLElement | undefined = $state()
   // The phone opens no other program and has no file dialog (decision 0034):
   // it picks files with the web view's chooser and shows no Open or Save.
   let canOpen = $derived(app.settings?.platform?.open_files ?? true)
@@ -93,6 +95,32 @@
       }
     })
 
+  /** browse attaches files picked in a dialog: the system's, or the web view's chooser on the phone. */
+  const browse = () => (app.mobile ? picker?.click() : add())
+
+  // Files dropped from the file manager on the panel (desktop) arrive from
+  // the backend as paths: attached, and referenced at the editor's cursor
+  // while the item is edited, else at the end of the text.
+  $effect(() => {
+    if (app.mobile) return
+    return on(events.filesDropped, (d: { paths: string[]; target?: string }) => {
+      if (d.target !== 'attachments' || !d.paths?.length || !zone?.isConnected) return
+      const target = ed
+      run('add', async () => {
+        const refs: string[] = []
+        for (const p of d.paths) {
+          const a = await ItemService.Attach(itemId, p, !target)
+          if (a) refs.push(a.reference)
+        }
+        target?.insert(refs)
+        if (refs.length) {
+          app.notify(t('attachments.attached', { n: refs.length, name: d.paths[0].split(/[\\/]/).pop() ?? '' }))
+          app.changed()
+        }
+      })
+    })
+  })
+
   const add = () =>
     run('add', async () => {
       // While the item is edited, the references go to the editor's cursor,
@@ -107,82 +135,87 @@
     })
 </script>
 
-<section>
-  <div class="head">
-    <h3>{t('attachments.title')}</h3>
+<Section title={t('attachments.title')} count={list.length}>
+  {#snippet actions()}
     {#if !app.mobile && list.length > 1}
       <IconButton
+        flat
         icon={ListPlus}
-        size={16}
+        size={15}
         label={ed ? t('attachments.insert_all') : notEditing}
         onclick={() => ed?.insert(list.map((a) => a.reference))}
         disabled={!ed}
       />
     {/if}
     <IconButton
+      flat
       icon={busy === 'add' ? LoaderCircle : Paperclip}
-      size={16}
+      size={15}
       label={busy === 'add' ? t('edit.attaching') : ed ? t('attachments.attach_insert') : t('attachments.attach_add')}
-      onclick={() => (app.mobile ? picker?.click() : add())}
+      onclick={browse}
       disabled={busy === 'add'}
       busy={busy === 'add'}
     />
-  </div>
+  {/snippet}
   {#if app.mobile}<input bind:this={picker} type="file" multiple hidden onchange={(e) => pick(e.currentTarget.files)} />{/if}
-  {#if list.length === 0}
-    <p class="muted">{t('common.none')}</p>
-  {:else}
-    <!-- A long list scrolls in place, under its heading, so Links stay in view. -->
-    <ul class:long={list.length > 8}>
-      {#each list as a (a.id)}
-        <li draggable={!!ed} ondragstart={(e) => drag(e, a)} title={ed ? t('attachments.drag') : undefined}>
-          <span class="icon"><FileIcon mime={a.mime} name={a.filename} size={15} /></span>
-          {#if canOpen}
-            <button class="link name" onclick={() => open(a)} disabled={busy === a.id} title={t('attachments.open')}>
-              {a.filename}
-            </button>
-          {:else}
-            <span class="name">{a.filename}</span>
-          {/if}
-          <span class="muted size">
-            {humanSize(a.size)}{#if !a.local}<span title={t('attachments.remote')}>{t('attachments.not_here')}</span>{/if}
-          </span>
-          <span class="actions">
-            {#if canOpen}<IconButton flat icon={Download} size={15} label={t('attachments.save_copy')} onclick={() => save(a)} disabled={busy === a.id} />{/if}
-            <IconButton flat kind="danger" icon={Trash} size={15} label={t('common.delete')} onclick={() => remove(a)} disabled={busy === a.id} />
-            {#if !app.mobile}
-              <IconButton
-                flat
-                icon={TextCursorInput}
-                size={15}
-                label={ed ? t('attachments.insert') : notEditing}
-                onclick={() => ed?.insert([a.reference])}
-                disabled={!ed}
-              />
+  <div class="files" bind:this={zone} data-file-drop-target={app.mobile ? undefined : 'attachments'}>
+    {#if list.length === 0}
+      <!-- Files dropped from the file manager on the panel are attached (desktop). -->
+      <div class="drop">
+        {#if app.mobile}
+          <button class="link" onclick={browse}>{t('attachments.browse')}</button>
+        {:else}
+          {t('attachments.drop')} <button class="link" onclick={browse}>{t('attachments.browse')}</button>
+        {/if}
+      </div>
+    {:else}
+      <!-- A long list scrolls in place, under its heading, so Links stay in view. -->
+      <ul class:long={list.length > 8}>
+        {#each list as a (a.id)}
+          <li draggable={!!ed} ondragstart={(e) => drag(e, a)} title={ed ? t('attachments.drag') : undefined}>
+            <span class="icon"><FileIcon mime={a.mime} name={a.filename} size={15} /></span>
+            {#if canOpen}
+              <button class="link name" onclick={() => open(a)} disabled={busy === a.id} title={t('attachments.open')}>
+                {a.filename}
+              </button>
+            {:else}
+              <span class="name">{a.filename}</span>
             {/if}
-          </span>
-        </li>
-      {/each}
-    </ul>
-  {/if}
-</section>
+            <span class="muted size">
+              {humanSize(a.size)}{#if !a.local}<span title={t('attachments.remote')}>{t('attachments.not_here')}</span>{/if}
+            </span>
+            <span class="actions">
+              {#if canOpen}<IconButton flat icon={Download} size={15} label={t('attachments.save_copy')} onclick={() => save(a)} disabled={busy === a.id} />{/if}
+              <IconButton flat kind="danger" icon={Trash} size={15} label={t('common.delete')} onclick={() => remove(a)} disabled={busy === a.id} />
+              {#if !app.mobile}
+                <IconButton
+                  flat
+                  icon={TextCursorInput}
+                  size={15}
+                  label={ed ? t('attachments.insert') : notEditing}
+                  onclick={() => ed?.insert([a.reference])}
+                  disabled={!ed}
+                />
+              {/if}
+            </span>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+  </div>
+</Section>
 
 <style>
-  .head {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-  }
-  .head h3 {
-    margin-right: auto;
-  }
   li[draggable='true'] {
     cursor: grab;
   }
-  h3 {
-    font-size: 0.8rem;
-    text-transform: uppercase;
+  .drop {
+    padding: 1rem 0.75rem;
+    border: 1px dashed var(--border-strong);
+    border-radius: var(--radius);
     color: var(--fg-muted);
+    font-size: var(--text-sm);
+    text-align: center;
   }
   ul {
     margin: 0;
@@ -227,8 +260,5 @@
     grid-area: actions;
     display: flex;
     gap: 0.15rem;
-  }
-  p {
-    margin: 0;
   }
 </style>

@@ -1,7 +1,9 @@
 <script lang="ts">
   // Asks for a line of text with suggestions under it: a category, a tag
   // (decision 0082). Enter saves, Escape cancels; check says what is wrong
-  // with the text ('' when nothing), and normalize what is answered.
+  // with the text ('' when nothing), and normalize what is answered. The
+  // answer must differ from value, unless requireChange is false (a name
+  // offered for something new, which may be kept as it is).
   import { t } from '../lib/i18n.svelte'
   import { onMount } from 'svelte'
   import Dialog from './Dialog.svelte'
@@ -16,6 +18,7 @@
     check = () => '',
     normalize = (s: string) => s.trim(),
     allowEmpty = false,
+    requireChange = true,
     onanswer,
   }: {
     title: string
@@ -26,6 +29,7 @@
     check?: (s: string) => string
     normalize?: (s: string) => string
     allowEmpty?: boolean
+    requireChange?: boolean
     onanswer: (text: string | null) => void
   } = $props()
 
@@ -33,7 +37,7 @@
   let text = $state(value)
   let input: HTMLInputElement | undefined = $state()
   let problem = $derived(check(text))
-  let ok = $derived(!problem && (allowEmpty || normalize(text) !== '') && normalize(text) !== normalize(value))
+  let ok = $derived(!problem && (allowEmpty || normalize(text) !== '') && (!requireChange || normalize(text) !== normalize(value)))
   let matches = $derived(suggest(options, normalize(text)))
 
   onMount(() => {

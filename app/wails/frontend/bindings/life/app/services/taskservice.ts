@@ -96,6 +96,17 @@ export function Reopen(id: string): $CancellablePromise<void> {
 }
 
 /**
+ * Reschedule moves tasks' due dates to the day date (YYYY-MM-DD), all or
+ * none: a due time stays, a task without a due date gets the date, a start
+ * after the new due moves to it (davdoc.Reschedule; decision 0106). It
+ * returns how many tasks changed. A due time already past is dropped: a
+ * task moved to today is then due today, not late.
+ */
+export function Reschedule(ids: string[] | null, date: string): $CancellablePromise<number> {
+    return $Call.ByID(4093496416, ids, date);
+}
+
+/**
  * Save creates or changes a task.
  */
 export function Save($in: $models.TaskInput): $CancellablePromise<$models.TaskDetail | null> {

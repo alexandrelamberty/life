@@ -379,13 +379,14 @@ func (s *ItemService) BoardPicture(id string) (*Attachment, error) {
 
 // SaveBoard stores data, the board's SVG in base64, as the picture of
 // whiteboard id: in place of the one before, or at the top of its body the
-// first time.
-func (s *ItemService) SaveBoard(id, data string) (*Attachment, error) {
+// first time. text is the words written on the board, one per line, which
+// search and the list's filter find it by (decision 0108).
+func (s *ItemService) SaveBoard(id, data, text string) (*Attachment, error) {
 	b, err := base64.StdEncoding.DecodeString(data)
 	if err != nil {
 		return nil, &model.ValidationError{Field: "data", Msg: "not base64"}
 	}
-	m, err := s.a.c.Items.SaveBoard(s.ctx(), id, b)
+	m, err := s.a.c.Items.SaveBoard(s.ctx(), id, b, text)
 	if err != nil {
 		return nil, err
 	}

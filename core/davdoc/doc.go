@@ -41,10 +41,10 @@ var ReadOnlyKeys = []string{KeyID, KeyKind, KeyUID, KeyUpdated, KeyRev}
 
 // FieldKeys lists the fields of each kind in document order (section 10).
 var FieldKeys = map[Kind][]string{
-	Event:   {"summary", "start", "end", "all_day", "location", "rrule", "categories", "status"},
+	Event:   {"summary", "start", "end", "all_day", "location", "rrule", "categories", "status", "task"},
 	Task:    {"summary", "due", "start", "status", "priority", "percent", "categories", "parent"},
-	Journal: {"summary", "date", "categories"},
-	Contact: {"name", "given", "family", "org", "title", "emails", "phones", "addresses", "birthday", "categories"},
+	Journal: {"summary", "date", "mood", "categories"},
+	Contact: {"name", "given", "family", "org", "title", "emails", "phones", "urls", "addresses", "birthday", "categories"},
 }
 
 // CollectionKey is "calendar", or "addressbook" for contacts.
@@ -125,8 +125,10 @@ func value(f *Fields, k string) *yaml.Node {
 		return intNode(f.Percent)
 	case "categories":
 		return seq(f.Categories)
-	case "parent":
+	case "parent", "task": // an event's task: the one it blocks time for (decision 0103)
 		return str(f.Parent)
+	case "mood":
+		return str(f.Mood)
 	case "given":
 		return str(f.Given)
 	case "family":
@@ -139,6 +141,8 @@ func value(f *Fields, k string) *yaml.Node {
 		return seq(f.Emails)
 	case "phones":
 		return seq(f.Phones)
+	case "urls":
+		return seq(f.URLs)
 	case "addresses":
 		n := &yaml.Node{Kind: yaml.SequenceNode}
 		for _, a := range f.Addresses {
@@ -330,6 +334,13 @@ func Parse(src []byte, defaultKind Kind) (Meta, Fields, error) {
 	} else if s != nil {
 		m.Rev, _ = strconv.ParseInt(*s, 10, 64)
 	}
+	// updated is read-only: a value that does not parse stays zero, which
+	// the edit flow reports as changed and puts back.
+	if s, err := scalar(KeyUpdated); err == nil && s != nil {
+		if t, perr := time.Parse(time.RFC3339Nano, *s); perr == nil {
+			m.Updated = model.Timestamp{Time: t.UTC().Truncate(time.Millisecond)}
+		}
+	}
 
 	for _, k := range keys {
 		var err error
@@ -374,8 +385,17 @@ func Parse(src []byte, defaultKind Kind) (Meta, Fields, error) {
 			f.Percent, err = integer(k)
 		case "categories":
 			f.Categories, err = list(k)
-		case "parent":
+		case "parent", "task":
 			f.Parent, err = scalar(k)
+		case "mood":
+			f.Mood, err = scalar(k)
+			if f.Mood != nil {
+				m := strings.ToLower(strings.TrimSpace(*f.Mood))
+				f.Mood = &m
+				if m == "" {
+					f.Mood = nil
+				}
+			}
 		case "given":
 			f.Given, err = scalar(k)
 		case "family":
@@ -388,6 +408,8 @@ func Parse(src []byte, defaultKind Kind) (Meta, Fields, error) {
 			f.Emails, err = list(k)
 		case "phones":
 			f.Phones, err = list(k)
+		case "urls":
+			f.URLs, err = list(k)
 		case "addresses":
 			f.Addresses, err = addresses(vals[k], bad)
 		}

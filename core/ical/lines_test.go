@@ -150,6 +150,29 @@ func TestParam(t *testing.T) {
 	}
 }
 
+func TestParamValues(t *testing.T) {
+	tests := []struct {
+		params string
+		want   string
+		rest   string // WithoutParams("TYPE", "PREF")
+	}{
+		{";TYPE=home;TYPE=pref", "home pref", ""},
+		{`;TYPE="cell,voice";PREF=1`, "cell voice", ""},
+		{";VALUE=TEXT;type=CELL,VOICE", "CELL VOICE", ";VALUE=TEXT"},
+		{";VALUE=uri", "", ";VALUE=uri"},
+		{"", "", ""},
+	}
+	for _, tt := range tests {
+		l := NewLine("TEL", tt.params, "1")
+		if got := strings.Join(l.ParamValues("type"), " "); got != tt.want {
+			t.Errorf("%q: ParamValues = %q, want %q", tt.params, got, tt.want)
+		}
+		if got := l.WithoutParams("TYPE", "PREF"); got != tt.rest {
+			t.Errorf("%q: WithoutParams = %q, want %q", tt.params, got, tt.rest)
+		}
+	}
+}
+
 func TestEscapeText(t *testing.T) {
 	in := "a, b; c\\d\nline"
 	if got := EscapeText(in); got != `a\, b\; c\\d\nline` {

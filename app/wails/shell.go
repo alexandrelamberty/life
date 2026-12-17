@@ -1,11 +1,13 @@
 package main
 
 import (
+	"encoding/base64"
 	gosync "sync"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"life/app/services"
+	"life/core/model"
 )
 
 // shell is the platform around the services: windows, opening links and
@@ -100,6 +102,24 @@ func (s *shell) SaveShareFile(share, path string) (bool, error) { return s.saveS
 // OpenShareFile pops a file of a share out into a window of its own, as
 // OpenFile does an attachment. Not on Android: ErrNotOnPlatform.
 func (s *shell) OpenShareFile(share, path string) error { return s.openShareFile(share, path) }
+
+// SaveVCard asks where to save a contact's vCard (Share vCard, decision
+// 0102) and writes it there byte for byte. It reports false when the
+// dialog was cancelled. Not on Android: ErrNotOnPlatform (the app copies
+// the vCard instead).
+func (s *shell) SaveVCard(id, filename string) (bool, error) { return s.saveVCard(id, filename) }
+
+// SaveData asks where to save a file the app made (a whiteboard's export,
+// decision 0108), with filename proposed, and writes data, base64, there.
+// It reports false when the dialog was cancelled. Not on Android:
+// ErrNotOnPlatform (the app attaches the export to the board instead).
+func (s *shell) SaveData(filename, data string) (bool, error) {
+	b, err := base64.StdEncoding.DecodeString(data)
+	if err != nil {
+		return false, &model.ValidationError{Field: "data", Msg: "not base64"}
+	}
+	return s.saveData(filename, b)
+}
 
 // SaveServerBackup asks where to save the server's backup name and
 // downloads it there as a tar (decision 0073). It reports false when the

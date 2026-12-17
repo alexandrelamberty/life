@@ -1,7 +1,8 @@
 <script lang="ts">
   // "Attach to which item?" (Files, decision 0076): search the items as the
   // search palette does, the most recent first; Enter or a double click
-  // picks one.
+  // picks one. With any, events, tasks, journal entries and contacts too
+  // ("Link to…", decision 0105), and action names the button.
   import { t, typeName } from '../lib/i18n.svelte'
   import { onMount } from 'svelte'
   import Dialog from './Dialog.svelte'
@@ -9,7 +10,12 @@
   import { debounce } from '../lib/debounce'
   import { attachable } from '../lib/files'
 
-  let { title, onanswer }: { title: string; onanswer: (item: SearchResult | null) => void } = $props()
+  let {
+    title,
+    onanswer,
+    any = false,
+    action = '',
+  }: { title: string; onanswer: (item: SearchResult | null) => void; any?: boolean; action?: string } = $props()
 
   let query = $state('')
   let results: SearchResult[] = $state([])
@@ -19,7 +25,7 @@
   const search = debounce((q: string) => {
     SearchService.Query(q, 50)
       .then((v) => {
-        results = (v ?? []).filter((r) => attachable(r.kind)).slice(0, 12)
+        results = (v ?? []).filter((r) => any || attachable(r.kind)).slice(0, 12)
         picked = 0
       })
       .catch(() => (results = []))
@@ -55,7 +61,7 @@
   </ul>
   <div class="row actions">
     <button onclick={() => onanswer(null)}>{t('common.cancel')}</button>
-    <button class="primary" disabled={!results[picked]} onclick={() => onanswer(results[picked])}>{t('common.attach')}</button>
+    <button class="primary" disabled={!results[picked]} onclick={() => onanswer(results[picked])}>{action || t('common.attach')}</button>
   </div>
 </Dialog>
 

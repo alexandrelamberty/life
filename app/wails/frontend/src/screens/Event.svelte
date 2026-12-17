@@ -21,6 +21,8 @@
     const date = q.date || isoDate(new Date())
     const time = q.time || ''
     const end = endAfter(date, time)
+    // A drag on empty time gives the end too (decision 0103).
+    if (time && /^\d{2}:\d{2}$/.test(q.end ?? '') && q.end > time) end.time = q.end
     return {
       calendar: '',
       summary: '',

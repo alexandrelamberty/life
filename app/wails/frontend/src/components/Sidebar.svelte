@@ -1,33 +1,38 @@
 <script lang="ts">
-  // The menu: screens at the top, item types, then sync, conflicts and
-  // settings at the bottom. Folded, it shows only the icons.
+  // The menu (decisions 0098, 0099): search, the screens, the item lists,
+  // the notebooks, the saved filters, each with its count; sync, conflicts
+  // and settings at the bottom. Folded, it shows only the icons. The phone
+  // has no menu: its tabs and More sheet stand for it.
   import { locale, t, typeName, typesName } from '../lib/i18n.svelte'
   import BookOpen from '@lucide/svelte/icons/book-open'
   import CalendarDays from '@lucide/svelte/icons/calendar-days'
-  import Cloud from '@lucide/svelte/icons/cloud'
-  import CloudOff from '@lucide/svelte/icons/cloud-off'
-  import HardDrive from '@lucide/svelte/icons/hard-drive'
   import Contact from '@lucide/svelte/icons/contact'
-  import FileText from '@lucide/svelte/icons/file-text'
   import FolderOpen from '@lucide/svelte/icons/folder-open'
-  import FolderKanban from '@lucide/svelte/icons/folder-kanban'
   import GitCompareArrows from '@lucide/svelte/icons/git-compare-arrows'
+  import HardDrive from '@lucide/svelte/icons/hard-drive'
   import Layers from '@lucide/svelte/icons/layers'
-  import Lightbulb from '@lucide/svelte/icons/lightbulb'
-  import Newspaper from '@lucide/svelte/icons/newspaper'
+  import ListFilter from '@lucide/svelte/icons/list-filter'
+  import CloudOff from '@lucide/svelte/icons/cloud-off'
   import PanelLeftClose from '@lucide/svelte/icons/panel-left-close'
   import PanelLeftOpen from '@lucide/svelte/icons/panel-left-open'
   import Plus from '@lucide/svelte/icons/plus'
-  import RefreshCw from '@lucide/svelte/icons/refresh-cw'
+  import Search from '@lucide/svelte/icons/search'
   import Settings from '@lucide/svelte/icons/settings'
   import SquareCheck from '@lucide/svelte/icons/square-check'
-  import StickyNote from '@lucide/svelte/icons/sticky-note'
   import Sun from '@lucide/svelte/icons/sun'
-  import { ItemService, SyncService, message } from '../lib/api'
+  import ContextMenu, { type MenuEntry } from './ContextMenu.svelte'
+  import PromptDialog from './PromptDialog.svelte'
+  import CountPill from './ui/CountPill.svelte'
+  import { typeIcons } from './ui/TypeIcon.svelte'
+  import { CollectionService, ItemService, SyncService, message, type Collection, type Counts, type SavedFilter } from '../lib/api'
   import { href, type ItemType } from '../lib/route'
-  import Presentation from '@lucide/svelte/icons/presentation'
   import { newBoard } from '../lib/boards'
-  import { app, openDraft } from '../lib/state.svelte'
+  import { collectionColors } from '../lib/colors'
+  import { dayLabel, timeOf, type WeekStart } from '../lib/dates'
+  import { debounce } from '../lib/debounce'
+  import { filterOf, filterQuery, hasFilter, isSavedRoute, moved, removed, renamed, savedHref } from '../lib/itemquery'
+  import { savedFilters, setSavedFilters } from '../lib/savedfilters.svelte'
+  import { app, attempt, go, openDraft } from '../lib/state.svelte'
   import { syncLabel } from '../lib/sync'
 
   const screens = [
@@ -38,23 +43,56 @@
     { name: 'contacts', label: () => t('nav.contacts'), icon: Contact, also: [] },
     { name: 'files', label: () => t('nav.files'), icon: FolderOpen, also: [] },
   ]
-  const types: { type: ItemType | 'board'; icon: typeof Sun }[] = [
-    { type: 'memo', icon: StickyNote },
-    { type: 'note', icon: FileText },
-    { type: 'project', icon: FolderKanban },
-    { type: 'idea', icon: Lightbulb },
-    { type: 'article', icon: Newspaper },
-    { type: 'board', icon: Presentation },
-  ]
+  const types: (ItemType | 'board')[] = ['memo', 'note', 'project', 'idea', 'article', 'board']
 
   let folded = $derived(app.sidebarFolded)
   let r = $derived(app.route)
   let s = $derived(app.status)
-  let last = $derived(s?.last_sync ? new Date(s.last_sync).toLocaleString(locale()) : '')
   let conflicts = $derived(s?.open_conflicts ?? 0)
+  let filters = $derived(savedFilters())
+  let weekStart = $derived((app.settings?.week_start || 'monday') as WeekStart)
+
+  let notebooks: Collection[] = $state([])
+  let colors = $derived(collectionColors(notebooks))
+  let counts: Counts | null = $state(null)
+
+  // The notebooks and the counts follow the data; a burst of changes
+  // (a sync) asks once.
+  const load = debounce((fs: SavedFilter[], ws: WeekStart) => {
+    const now = new Date()
+    ItemService.Counts(fs.map((f) => filterOf(f.type, Object.fromEntries(new URLSearchParams(f.query)), now, ws)))
+      .then((c) => (counts = c))
+      .catch(() => {}) // the menu keeps the last counts
+    ItemService.Notebooks()
+      .then((v) => (notebooks = v ?? []))
+      .catch(() => {})
+  }, 250)
+  $effect(() => {
+    void app.version
+    load($state.snapshot(filters), weekStart)
+  })
+  $effect(() => () => load.cancel())
+
+  let lastSync = $derived.by(() => {
+    if (!s?.last_sync) return ''
+    const d = new Date(s.last_sync)
+    return `${dayLabel(d, new Date())} ${timeOf(s.last_sync)}`
+  })
+  let lastFull = $derived(s?.last_sync ? new Date(s.last_sync).toLocaleString(locale()) : '')
 
   function active(name: string, also: string[] = []): boolean {
     return r.name === name || also.includes(r.name)
+  }
+  // The saved filter whose list is shown: it, not its type, is marked.
+  let savedOn = $derived(filters.find((f) => isSavedRoute(r.name, r.params, r.query, f))?.id ?? '')
+  let onItems = $derived(r.name === 'items' && !savedOn)
+  let notebookOn = $derived(onItems && !r.params[0] && filterQuery(r.query).startsWith('notebook=') && !filterQuery(r.query).includes('&') ? r.query.notebook : '')
+
+  /** Whiteboards have their own screen (decision 0108); the other types are lists of items. */
+  const listOf = (ty: string) => (ty === 'board' ? href('boards') : href('items', ty))
+
+  function typeCount(type: string): number | undefined {
+    return counts ? (counts.types?.[type] ?? 0) : undefined
   }
 
   async function syncNow() {
@@ -64,151 +102,326 @@
       app.notify(message(e), true)
     }
   }
+
+  // New notebook, and the saved filters' menu: one question at a time.
+  let asking: { title: string; value: string; action: string; answer: (v: string) => void } | null = $state(null)
+  let menu: { x: number; y: number; entries: MenuEntry[] } | null = $state(null)
+
+  function newNotebook() {
+    asking = {
+      title: t('nav.new_notebook'),
+      value: '',
+      action: t('common.create'),
+      answer: async (name) => {
+        const c = await attempt(CollectionService.Create({ kind: 'notebook', name, description: '', color: '', holds: [] }), t('nav.notebook_created', { name }))
+        if (c) go(href('items') + '?notebook=' + encodeURIComponent(c.slug))
+      },
+    }
+  }
+
+  function filterMenu(e: MouseEvent, f: SavedFilter) {
+    e.preventDefault()
+    const list = filters
+    const i = list.findIndex((x) => x.id === f.id)
+    menu = {
+      x: e.clientX,
+      y: e.clientY,
+      entries: [
+        {
+          label: t('common.rename_ellipsis'),
+          action: () =>
+            (asking = { title: t('nav.filter.rename'), value: f.name, action: t('common.rename'), answer: (name) => setSavedFilters(renamed(list, f.id, name)) }),
+        },
+        { label: t('nav.filter.up'), action: () => setSavedFilters(moved(list, f.id, -1)), disabled: i === 0 },
+        { label: t('nav.filter.down'), action: () => setSavedFilters(moved(list, f.id, 1)), disabled: i === list.length - 1 },
+        null,
+        {
+          label: t('common.delete'),
+          danger: true,
+          action: async () => {
+            if (await setSavedFilters(removed(list, f.id))) app.notify(t('nav.filter.deleted', { name: f.name }))
+          },
+        },
+      ],
+    }
+  }
 </script>
 
 <nav class:folded aria-label={t('nav.menu')}>
   <div class="top">
-    {#if !folded}<span class="app-name">Life</span>{/if}
+    {#if !folded}
+      <span class="brand"><span class="logo" aria-hidden="true">L</span><span class="app-name">Life</span></span>
+    {/if}
     <button class="icon-btn" onclick={() => app.foldSidebar(!folded)} title={folded ? t('nav.show_menu') : t('nav.fold_menu')}>
-      {#if folded}<PanelLeftOpen size={14} />{:else}<PanelLeftClose size={14} />{/if}
+      {#if folded}<PanelLeftOpen size={15} />{:else}<PanelLeftClose size={15} />{/if}
     </button>
   </div>
+
+  {#if folded}
+    <button class="item" onclick={() => (app.searchOpen = true)} title={t('nav.search_everything')}><Search size={16} /></button>
+  {:else}
+    <button class="search" onclick={() => (app.searchOpen = true)}>
+      <Search size={15} />
+      <span class="label">{t('nav.search_everything')}</span>
+      <kbd>Ctrl K</kbd>
+    </button>
+  {/if}
 
   {#each screens as sc (sc.name)}
     <a class="item" href={href(sc.name)} class:active={active(sc.name, sc.also)} title={folded ? sc.label() : undefined}>
       <sc.icon size={16} />
-      {#if !folded}<span class="label">{sc.label()}</span>{/if}
+      {#if !folded}
+        <span class="label">{sc.label()}</span>
+        {#if sc.name === 'today' && counts}
+          <CountPill n={counts.today} tone="accent" hideZero label={t('nav.today.count', { n: counts.today })} />
+        {:else if sc.name === 'tasks' && counts}
+          <CountPill n={counts.tasks} hideZero />
+        {:else if sc.name === 'contacts' && counts}
+          <CountPill n={counts.contacts} hideZero />
+        {/if}
+      {:else if sc.name === 'today' && counts?.today}
+        <span class="dot accent"></span>
+      {/if}
     </a>
   {/each}
 
-  {#if folded}<hr />{:else}<h3>{t('nav.items')}</h3>{/if}
-  <a class="item" href={href('items')} class:active={r.name === 'items' && !r.params[0]} title={folded ? t('nav.all_items') : undefined}>
+  {#if folded}<hr />{:else}<h3 class="section-label">{t('nav.items')}</h3>{/if}
+  <a class="item" href={href('items')} class:active={onItems && !r.params[0] && !hasFilter(r.query)} title={folded ? t('nav.all_items') : undefined}>
     <Layers size={16} />
-    {#if !folded}<span class="label">{t('nav.all')}</span>{/if}
+    {#if !folded}
+      <span class="label">{t('nav.all')}</span>
+      {#if counts}<CountPill n={counts.all} />{/if}
+    {/if}
   </a>
-  {#each types as ty (ty.type)}
+  {#each types as ty (ty)}
+    {@const Icon = typeIcons[ty]}
     <div class="with-add">
-      <a class="item" href={href('items', ty.type)} class:active={r.name === 'items' && r.params[0] === ty.type} title={folded ? typesName(ty.type) : undefined}>
-        <ty.icon size={16} />
-        {#if !folded}<span class="label">{typesName(ty.type)}</span>{/if}
+      <a class="item" href={listOf(ty)} class:active={ty === 'board' ? r.name === 'boards' : onItems && r.params[0] === ty} title={folded ? typesName(ty) : undefined}>
+        <Icon size={16} />
+        {#if !folded}
+          <span class="label">{typesName(ty)}</span>
+          {#if typeCount(ty) !== undefined}<span class="n"><CountPill n={typeCount(ty) ?? 0} /></span>{/if}
+        {/if}
       </a>
       {#if !folded}
-        <button class="add" title={t('nav.new', { type: typeName(ty.type) })} onclick={() => (ty.type === 'board' ? newBoard() : openDraft(ItemService.New(ty.type, '')))}><Plus size={14} /></button>
+        <button class="add" title={t('nav.new', { type: typeName(ty) })} onclick={() => (ty === 'board' ? newBoard() : openDraft(ItemService.New(ty, '')))}><Plus size={14} /></button>
       {/if}
     </div>
   {/each}
 
+  {#if !folded}
+    <div class="section">
+      <h3 class="section-label">{t('nav.notebooks')}</h3>
+      <button class="add-section" title={t('nav.new_notebook')} aria-label={t('nav.new_notebook')} onclick={newNotebook}><Plus size={14} /></button>
+    </div>
+    {#each notebooks as nb (nb.id)}
+      <a class="item" href={href('items') + '?notebook=' + encodeURIComponent(nb.slug)} class:active={notebookOn === nb.slug}>
+        <span class="nb-dot" style:background={colors.get(nb.id)}></span>
+        <span class="label">{nb.name || nb.slug}</span>
+        {#if counts}<CountPill n={counts.notebooks?.[nb.slug] ?? 0} />{/if}
+      </a>
+    {/each}
+
+    {#if filters.length}
+      <h3 class="section-label">{t('nav.saved_filters')}</h3>
+      {#each filters as f, i (f.id)}
+        <a class="item" href={savedHref(f)} class:active={savedOn === f.id} oncontextmenu={(e) => filterMenu(e, f)} title={f.name}>
+          <ListFilter size={16} />
+          <span class="label">{f.name}</span>
+          {#if counts?.filters?.[i] !== undefined}<CountPill n={counts.filters[i]} />{/if}
+        </a>
+      {/each}
+    {/if}
+  {/if}
+
   <span class="spacer"></span>
 
   <div class="bottom">
-    {#if s}
-      <div class="sync" class:error={s.state === 'error'}>
-        {#if s.state === 'not-paired'}
-          <a class="item" href={href('settings', 'sync')} title={folded ? t('nav.not_paired') : undefined}>
-            <CloudOff size={16} />
-            {#if !folded}<span class="label">{t('nav.not_paired')}</span>{/if}
-          </a>
-        {:else if s.state === 'local'}
-          <a class="item" href={href('settings', 'backup')} title={folded ? t('nav.device_only.title') : undefined}>
-            <HardDrive size={16} />
-            {#if !folded}<span class="label">{t('nav.device_only')}</span>{/if}
-          </a>
-        {:else}
-          <button
-            class="item"
-            onclick={syncNow}
-            disabled={s.state === 'syncing'}
-            title={[syncLabel(s.state), last && t('sync.last', { when: last }), s.last_error, t('sync.now')].filter(Boolean).join(' · ')}
-          >
-            <span class="sync-icon" class:spin={s.state === 'syncing'}>
-              {#if s.state === 'syncing'}<RefreshCw size={16} />{:else}<Cloud size={16} />{/if}
-            </span>
-            {#if !folded}
-              <span class="label">
-                {syncLabel(s.state)}
-                {#if s.pending}<span class="muted"> · {t('sync.waiting', { n: s.pending })}</span>{/if}
-                {#if last}<span class="muted small">{last}</span>{/if}
-              </span>
-            {/if}
-            {#if s.pending && folded}<span class="dot"></span>{/if}
-          </button>
-          {#if s.rejected?.length && !folded}
-            <a class="rejected" href={href('conflicts')}>{t('sync.rejected', { n: s.rejected.length })}</a>
-          {/if}
-        {/if}
-      </div>
+    {#if s?.rejected?.length && !folded}
+      <a class="rejected" href={href('conflicts')}>{t('sync.rejected', { n: s.rejected.length })}</a>
     {/if}
-
-    <a class="item" href={href('conflicts')} class:active={active('conflicts')} title={folded ? t('nav.conflicts') : undefined}>
-      <GitCompareArrows size={16} />
-      {#if !folded}<span class="label">{t('nav.conflicts')}</span>{/if}
-      {#if conflicts}<span class="badge">{conflicts}</span>{/if}
-    </a>
-    <a class="item" href={href('settings')} class:active={active('settings', ['collections'])} title={folded ? t('nav.settings') : undefined}>
-      <Settings size={16} />
-      {#if !folded}<span class="label">{t('nav.settings')}</span>{/if}
-    </a>
+    <div class="foot">
+      {#if !s}
+        <span class="status"></span>
+      {:else if s.state === 'not-paired'}
+        <a class="status" href={href('settings', 'sync')} title={t('nav.not_paired')}>
+          <CloudOff size={16} />
+          {#if !folded}<span class="label">{t('nav.not_paired')}</span>{/if}
+        </a>
+      {:else if s.state === 'local'}
+        <a class="status" href={href('settings', 'backup')} title={t('nav.device_only.title')}>
+          <HardDrive size={16} />
+          {#if !folded}<span class="label">{t('nav.device_only')}</span>{/if}
+        </a>
+      {:else}
+        <button
+          class="status sync {s.state}"
+          class:pending={!!s.pending}
+          onclick={syncNow}
+          disabled={s.state === 'syncing'}
+          title={[syncLabel(s.state), lastFull && t('sync.last', { when: lastFull }), s.pending && t('sync.waiting', { n: s.pending }), s.last_error, t('sync.now')]
+            .filter(Boolean)
+            .join(' · ')}
+        >
+          <span class="sync-dot" class:spin={s.state === 'syncing'}></span>
+          {#if !folded}
+            <span class="label">
+              <span class="state">{syncLabel(s.state)}</span>
+              {#if s.pending}<span class="when">{t('sync.waiting', { n: s.pending })}</span>{:else if lastSync}<span class="when">{lastSync}</span>{/if}
+            </span>
+          {/if}
+        </button>
+      {/if}
+      <a class="foot-btn" href={href('conflicts')} class:active={active('conflicts')} title={t('nav.conflicts')} aria-label={t('nav.conflicts')}>
+        <GitCompareArrows size={16} />
+        {#if conflicts}<span class="badge">{conflicts}</span>{/if}
+      </a>
+      <a class="foot-btn" href={href('settings')} class:active={active('settings', ['collections'])} title={t('nav.settings')} aria-label={t('nav.settings')}>
+        <Settings size={16} />
+      </a>
+    </div>
   </div>
 </nav>
+
+{#if menu}
+  <ContextMenu x={menu.x} y={menu.y} entries={menu.entries} onclose={() => (menu = null)} />
+{/if}
+{#if asking}
+  {@const q = asking}
+  <PromptDialog
+    title={q.title}
+    value={q.value}
+    action={q.action}
+    onanswer={(v) => {
+      asking = null
+      if (v !== null) q.answer(v)
+    }}
+  />
+{/if}
 
 <style>
   nav {
     display: flex;
     flex-direction: column;
     gap: 1px;
-    padding: 0.75rem 0.5rem;
-    background: var(--bg-alt);
-    border-right: 1px solid var(--border);
     height: 100%;
-    overflow-y: auto;
+    padding: 0.75rem 0.6rem 0.5rem;
     overflow-x: hidden;
+    overflow-y: auto;
+    border-right: 1px solid var(--border);
+    background: var(--sidebar);
   }
   .top {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 0 0.1rem 0 0.6rem;
-    margin-bottom: 0.5rem;
-    min-height: 1.6rem;
-  }
-  nav.folded .top {
-    padding: 0;
-  }
-  .app-name {
-    font-weight: 700;
-    font-size: 1.05em;
-    letter-spacing: 0.02em;
+    min-height: 1.9rem;
+    margin-bottom: 0.6rem;
+    padding: 0 0.1rem 0 0.3rem;
   }
   nav.folded .top {
     justify-content: center;
+    padding: 0;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+  }
+  .logo {
+    display: grid;
+    place-items: center;
+    width: 1.6rem;
+    height: 1.6rem;
+    border-radius: var(--radius-sm);
+    background: var(--accent);
+    color: var(--accent-fg);
+    font-weight: 700;
+  }
+  .app-name {
+    font-size: 1.05rem;
+    font-weight: 700;
+  }
+  .icon-btn {
+    display: flex;
+    padding: 0.25rem;
+    border: none;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: var(--fg-muted);
+  }
+  .icon-btn:hover:not(:disabled) {
+    background: var(--bg-hover);
+  }
+  .search {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+    padding: 0.35rem 0.45rem 0.35rem 0.6rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--panel);
+    color: var(--fg-faint);
+    font-weight: 400;
+    text-align: left;
+  }
+  .search:hover:not(:disabled) {
+    border-color: var(--border-strong);
+    background: var(--panel);
+  }
+  kbd {
+    padding: 0 0.35em;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    color: var(--fg-faint);
+    font: 0.7rem var(--font);
   }
   h3 {
-    margin: 1rem 0.5rem 0.25rem;
-    font-size: 0.75rem;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: var(--fg-muted);
+    margin: 1rem 0.6rem 0.3rem;
+  }
+  .section {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 1rem 0.2rem 0.3rem 0.6rem;
+  }
+  .section h3 {
+    margin: 0;
+  }
+  .add-section {
+    display: flex;
+    padding: 0.15rem;
+    border: none;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: var(--fg-faint);
+  }
+  .add-section:hover:not(:disabled) {
+    background: var(--bg-hover);
+    color: var(--fg);
   }
   hr {
     width: 100%;
+    margin: 0.5rem 0;
     border: none;
     border-top: 1px solid var(--border);
-    margin: 0.5rem 0;
   }
   .item {
     position: relative;
     display: flex;
     align-items: center;
-    gap: 0.6rem;
-    padding: 0.35rem 0.6rem;
-    border-radius: var(--radius);
-    color: var(--fg);
-    background: none;
-    border: none;
-    font: inherit;
-    text-align: left;
+    gap: 0.65rem;
     width: 100%;
     min-width: 0;
+    padding: 0.38rem 0.6rem;
+    border: none;
+    border-radius: var(--radius);
+    background: none;
+    color: var(--fg);
+    font: inherit;
+    font-weight: 400;
+    text-align: left;
   }
   .item > :global(svg) {
     flex: none;
@@ -219,7 +432,8 @@
     text-decoration: none;
   }
   .item.active {
-    background: var(--bg-hover);
+    background: var(--accent-soft);
+    color: var(--accent);
     font-weight: 600;
   }
   .item.active > :global(svg) {
@@ -236,40 +450,47 @@
     justify-content: center;
     padding: 0.45rem 0;
   }
-  .icon-btn {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border: none;
-    background: none;
-    color: var(--fg-muted);
-    padding: 0.2rem;
-    border-radius: var(--radius);
+  .nb-dot {
+    flex: none;
+    width: 0.55rem;
+    height: 0.55rem;
+    margin: 0 0.2rem;
+    border-radius: 50%;
   }
-  .icon-btn:hover {
-    background: var(--bg-hover);
+  .dot {
+    position: absolute;
+    top: 0.3rem;
+    right: 0.45rem;
+    width: 0.45rem;
+    height: 0.45rem;
+    border-radius: 50%;
+  }
+  .dot.accent {
+    background: var(--accent);
   }
   .with-add {
+    position: relative;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr);
   }
-  /* A square as tall as the row, with the menu's hover colour. */
+  /* The add button takes the count's place while the row is hovered. */
   .add {
-    flex: none;
+    position: absolute;
+    top: 0;
+    right: 0;
     display: flex;
     align-items: center;
     justify-content: center;
     height: 100%;
     aspect-ratio: 1;
-    margin-left: 1px;
+    padding: 0;
     visibility: hidden;
     border: none;
     border-radius: var(--radius);
     background: none;
-    padding: 0;
     color: var(--fg-muted);
   }
-  .add:hover {
+  .add:hover:not(:disabled) {
     background: var(--bg-hover);
     color: var(--fg);
   }
@@ -277,63 +498,123 @@
   .add:focus-visible {
     visibility: visible;
   }
-  /* Sync, conflicts and settings: one group under a line, at the menu's size. */
+  .with-add:hover .n,
+  .with-add:has(.add:focus-visible) .n {
+    visibility: hidden;
+  }
+  /* Sync, conflicts and settings: one row under a line. */
   .bottom {
-    display: flex;
-    flex-direction: column;
-    gap: 1px;
-    border-top: 1px solid var(--border);
+    margin-top: 0.75rem;
     padding-top: 0.5rem;
-    margin-top: 0.5rem;
+    border-top: 1px solid var(--border);
   }
-  .sync .label {
-    white-space: normal;
-  }
-  .sync.error .label,
-  .sync.error .sync-icon {
-    color: var(--danger);
-  }
-  .sync-icon {
+  .foot {
     display: flex;
+    align-items: center;
+    gap: 0.15rem;
+  }
+  nav.folded .foot {
+    flex-direction: column;
+  }
+  .status {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-width: 0;
+    padding: 0.3rem 0.5rem;
+    border: none;
+    border-radius: var(--radius);
+    background: none;
+    color: var(--fg);
+    font-weight: 400;
+    text-align: left;
+    line-height: 1.25;
+  }
+  .status > :global(svg) {
+    flex: none;
     color: var(--fg-muted);
   }
-  .spin {
-    animation: spin 1s linear infinite;
+  a.status:hover,
+  button.status:hover:not(:disabled) {
+    background: var(--bg-hover);
+    text-decoration: none;
   }
-  @keyframes spin {
+  .status .label {
+    white-space: normal;
+  }
+  .state {
+    display: block;
+    font-weight: 600;
+  }
+  .when {
+    display: block;
+    color: var(--fg-faint);
+    font-size: var(--text-xs);
+  }
+  .sync-dot {
+    flex: none;
+    width: 0.55rem;
+    height: 0.55rem;
+    margin: 0 0.2rem;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+  .sync.pending .sync-dot,
+  .sync.syncing .sync-dot,
+  .sync.locked .sync-dot {
+    background: var(--warn);
+  }
+  .sync.error .sync-dot {
+    background: var(--danger);
+  }
+  .sync.error .state {
+    color: var(--danger);
+  }
+  .spin {
+    animation: pulse 1s ease-in-out infinite alternate;
+  }
+  @keyframes pulse {
     to {
-      transform: rotate(360deg);
+      opacity: 0.3;
     }
   }
-  .small {
-    display: block;
-    font-size: 0.85em;
+  @media (prefers-reduced-motion: reduce) {
+    .spin {
+      animation: none;
+    }
+  }
+  .foot-btn {
+    position: relative;
+    display: flex;
+    padding: 0.4rem;
+    border-radius: var(--radius);
+    color: var(--fg-muted);
+  }
+  .foot-btn:hover,
+  .foot-btn.active {
+    background: var(--bg-hover);
+    color: var(--fg);
+    text-decoration: none;
+  }
+  .badge {
+    position: absolute;
+    top: -0.1rem;
+    right: -0.15rem;
+    min-width: 1rem;
+    padding: 0 0.3em;
+    border-radius: 999px;
+    background: var(--warn);
+    color: #fff;
+    font-size: 0.65rem;
+    font-weight: 700;
+    line-height: 1rem;
+    text-align: center;
   }
   .rejected {
     display: block;
-    padding: 0 0.6rem 0.3rem 2.2rem;
+    padding: 0 0.6rem 0.3rem;
     color: var(--danger);
     font-size: 0.9em;
-  }
-  .badge {
-    background: var(--danger);
-    color: #fff;
-    border-radius: 999px;
-    padding: 0 0.45em;
-    font-size: 0.75em;
-  }
-  nav.folded .badge {
-    position: absolute;
-    top: 0;
-    right: 0.1rem;
-  }
-  .dot {
-    position: absolute;
-    top: 0.3rem;
-    right: 0.5rem;
-    width: 0.45rem;
-    height: 0.45rem;
-    border-radius: 50%;
-    background: var(--warn);
   }
 </style>

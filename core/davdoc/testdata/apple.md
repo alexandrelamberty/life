@@ -10,6 +10,7 @@ org: Example Corp
 title: Chemist
 emails: [jane@example.org, jane.home@example.org]
 phones: [+32 470 12 34 56]
+urls: []
 addresses:
   - type: home
     street: Rue Haute 1

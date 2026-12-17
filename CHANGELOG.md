@@ -5,6 +5,114 @@ version covers the whole suite: `lifed`, `life`, the desktop app and the
 Android app. The section of a version is the text of its GitHub release
 (decision 0069); its pre-releases (`-rc.1`, …) use the same section.
 
+## v0.9.0 — Redesign (unreleased)
+
+The desktop app has a new look, in light and dark, and every main screen
+was reworked. The Android app keeps its layout and gets the new colours and
+the new data (subtasks, mood, starred contacts and more).
+
+### Everywhere in the desktop app
+
+- New colours, type and spacing, the same in every screen, light and dark
+  (decision 0098).
+- The menu counts what each section holds: tasks due today or late, items
+  of each type, notebooks in their colours. Save a list's filters as a
+  *saved filter* in the menu; saved filters stay on that device (decision
+  0099).
+
+### Today
+
+- The day at a glance in the header, a capture line that makes a memo,
+  task, idea or note (Tab switches), your edits in progress, then tasks
+  (Overdue, Today, Upcoming), the day's hours and the journal's week.
+  Move a late task to today or snooze it to tomorrow from its row, or all
+  late ones at once (decision 0106).
+- Shopping lists show together, the same thing on several lists once.
+
+### Notes and the other items
+
+- One filter field for words and `#tags`, chips for notebook, tag,
+  category, status, period, archived and pinned; rows grouped by date
+  (decision 0107).
+- An item reads like a page: breadcrumb, Read / Edit, word count and
+  reading time, tags under the title, and a Details column with the
+  properties, an outline of the headings, links both ways and the
+  attachments (drop files on it).
+- Categories (notes, projects, articles): the tree button shows a panel of
+  categories with counts, empty ones folded away, search, a menu to rename,
+  move, merge or pin one to the menu, drag to nest, and the keyboard
+  (decision 0109).
+
+### Tasks
+
+- Tabs with counts, a board with columns and cards (drag between them), a
+  *Done this week* fold and a drawer with the task's details.
+- Subtasks: a task can have child tasks, stored as standard iCalendar
+  (`RELATED-TO`), so other CalDAV apps keep them (decision 0100).
+
+### Calendar
+
+- A side column with a small month, your calendars in their colours, a
+  layer of task due dates, what comes next and the tasks to schedule.
+- Drag a task into the week to make a *time block*: an event linked to the
+  task (`task` key in Life Markdown). An all-day lane, a line at the time
+  now, drag to create, and a popover on each event (decision 0103).
+
+### Journal
+
+- Search, a month calendar, stats, the entries by month; the editor opens
+  on today and saves as you type.
+- A mood (rough, meh, okay, good, great) and tags on each entry, and a
+  *This day* column: what you did that day, links, and the same day in
+  past years (decision 0101).
+
+### Contacts
+
+- Filters, an A–Z rail, avatars, typed phone numbers and e-mails (work, home,
+  mobile) with the preferred one first, a birthday countdown, the
+  contact's links and colleagues from the same company.
+- Star a contact; possible duplicates are found and shown side by side
+  (decision 0102). `life contact find` also matches the company and
+  ignores accents.
+
+### Files
+
+- Locations with their protocol and whether they are online, a compact
+  folder tree, pinned folders, how full each location is (decision 0104).
+- A sortable list or a grid, a bar for the selection, a preview with pages
+  and zoom, and tags and links to items on any file (decision 0105). Pins,
+  tags and links stay on that device.
+
+### Whiteboards
+
+- A gallery with thumbnails, search in the words written on boards, title,
+  notebook and tags edited in place, *Present* frame by frame, and Export
+  to SVG, PNG or PDF (a page per frame). Excalidraw in the app's style,
+  with sticky notes (decision 0108).
+
+### Fixed
+
+- `life cal edit`, `life task edit` and `life journal edit` warned
+  "updated is read-only" on every saved change; they now warn only when
+  `updated` itself was changed.
+- A list row showed a `[[…]]` link as its raw ID; it now shows the title
+  of what it links to, or the link's own label.
+- `life cal --help` and the others said "a event" and "journal entrys".
+
+### Upgrading
+
+- No database migration: update the server and the devices in any order.
+- Subtasks, time blocks, moods and starred contacts are written into the
+  events, tasks and contacts themselves, as standard properties. An older
+  app or another CalDAV/CardDAV app keeps them: it shows a subtask as a
+  task, a time block as an event, a starred contact with the category
+  `starred`.
+- Whiteboards made before v0.9.0 are found by the words on them once they
+  have been opened and saved again in the desktop app.
+- Saved filters, pinned folders and file tags and links are kept per
+  device and do not sync.
+- Left for later: a minimap on whiteboards and a map on contacts.
+
 ## v0.8.0 — Desktop and writing (2026-12-16)
 
 ### Reminders

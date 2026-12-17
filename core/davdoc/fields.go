@@ -201,12 +201,25 @@ type Fields struct {
 	Priority   *int    // 1–9; nil = undefined (0)
 	Percent    *int    // 0–100
 	Categories []string
-	Parent     *string // tasks: RELATED-TO (RELTYPE=PARENT) UID
+	// Parent is the UID a RELATED-TO (RELTYPE=PARENT) names: a task's parent
+	// (decision 0100), or the task an event blocks time for (key "task",
+	// decision 0103).
+	Parent *string
+	// Mood is a journal entry's mood, one of Moods, in an X-LIFE-MOOD line
+	// (decision 0101).
+	Mood *string
 
 	Given, Family, Org, Title *string // contacts
 	Emails, Phones            []string
-	Addresses                 []Address
-	Birthday                  *When
+	// EmailLabels and PhoneLabels give the type and preference of each
+	// e-mail address and phone number, by value (decision 0102). Writing,
+	// nil keeps every line's label, and a value not in the map keeps its
+	// own; replace the map rather than change it, as copies of Fields
+	// share it. The Life Markdown document has no labels.
+	EmailLabels, PhoneLabels map[string]Label
+	URLs                     []string // URL lines: websites
+	Addresses                []Address
+	Birthday                 *When
 
 	Body string // DESCRIPTION; NOTE for contacts
 }
@@ -281,6 +294,17 @@ func isParent(l *ical.Line) bool {
 	return !ok || strings.EqualFold(rt, "PARENT")
 }
 
+// parentOf is the UID the first RELATED-TO naming a parent holds, or nil.
+func parentOf(n *ical.Node) *string {
+	for _, p := range n.Props("RELATED-TO") {
+		if isParent(p) {
+			v := strings.TrimSpace(p.Value)
+			return &v
+		}
+	}
+	return nil
+}
+
 // Extract reads the fields of an object.
 func Extract(raw string) (Kind, Fields, Notes, error) {
 	d, err := ical.ParseLines(raw)
@@ -309,8 +333,12 @@ func Extract(raw string) (Kind, Fields, Notes, error) {
 			switch p.Name {
 			case "EMAIL":
 				f.Emails = append(f.Emails, p.Text())
+				f.EmailLabels = addLabel(f.EmailLabels, p.Text(), labelOf(n, p))
 			case "TEL":
 				f.Phones = append(f.Phones, telValue(p))
+				f.PhoneLabels = addLabel(f.PhoneLabels, telValue(p), labelOf(n, p))
+			case "URL":
+				f.URLs = append(f.URLs, p.Text())
 			case "ADR":
 				f.Addresses = append(f.Addresses, addressOf(p))
 			}
@@ -350,6 +378,7 @@ func Extract(raw string) (Kind, Fields, Notes, error) {
 		if f.End, err = eventEnd(n, start); err != nil {
 			return "", Fields{}, Notes{}, err
 		}
+		f.Parent = parentOf(n)
 	case Task:
 		f.Start = start
 		if f.Due, err = whenOf(n.Prop("DUE")); err != nil {
@@ -360,17 +389,23 @@ func Extract(raw string) (Kind, Fields, Notes, error) {
 		if f.Priority != nil && *f.Priority == 0 {
 			f.Priority = nil
 		}
-		for _, p := range n.Props("RELATED-TO") {
-			if isParent(p) {
-				v := strings.TrimSpace(p.Value)
-				f.Parent = &v
-				break
-			}
-		}
+		f.Parent = parentOf(n)
 	case Journal:
 		f.Date = start
+		f.Mood = lower(rawValue(n, "X-LIFE-MOOD"))
 	}
 	return kind, f, notes, nil
+}
+
+// addLabel records the label of a value's first line.
+func addLabel(m map[string]Label, v string, l Label) map[string]Label {
+	if m == nil {
+		m = map[string]Label{}
+	}
+	if _, ok := m[v]; !ok {
+		m[v] = l
+	}
+	return m
 }
 
 func valueOf(n *ical.Node, key string) string {

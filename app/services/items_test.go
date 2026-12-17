@@ -520,3 +520,36 @@ func TestItemListField(t *testing.T) {
 	}
 	t.Error("no sources field")
 }
+
+func TestPlainLinks(t *testing.T) {
+	titles := map[string]string{"01ABCDEFGHJKMNPQRSTVWXYZ012": "Sync design"}
+	title := func(ref string) string { return titles[ref] }
+	for _, tc := range []struct{ in, want string }{
+		{"no links", "no links"},
+		{"see [[01ABCDEFGHJKMNPQRSTVWXYZ012]] first", "see Sync design first"},
+		{"see [[01ABCDEFGHJKMNPQRSTVWXYZ012|the design]]", "see the design"},
+		{"gone [[01ZZZZZZZZZZZZZZZZZZZZZZZZ]]", "gone 01ZZZZZZZZZZZZZZZZZZZZZZZZ"},
+		{"[[ 01ABCDEFGHJKMNPQRSTVWXYZ012 |]] and [[a|b]]", "Sync design and b"},
+		{"not a link [x] [[", "not a link [x] [["},
+	} {
+		if got := plainLinks(tc.in, title); got != tc.want {
+			t.Errorf("%q: got %q, want %q", tc.in, got, tc.want)
+		}
+	}
+	if got := plainLinks("[[x]]", nil); got != "x" {
+		t.Errorf("nil title: %q", got)
+	}
+}
+
+// A list row shows a wikilink as the title of the item it links to.
+func TestListExcerptLinks(t *testing.T) {
+	e := newEnv(t)
+	a, _ := newApp(t, e, nil)
+	s := a.Items
+	target := must[*Item](t)(s.Create(NewItem{Type: "memo", Title: "Sync design"}))
+	must[*Item](t)(s.Create(NewItem{Type: "idea", Title: "Plan", Body: "Read [[" + target.ID + "]] and [[" + target.ID + "|the memo]]."}))
+	got := must[[]ItemSummary](t)(s.List(ItemFilter{Type: "idea"}))
+	if len(got) != 1 || got[0].Excerpt != "Read Sync design and the memo." {
+		t.Errorf("excerpt %+v", got)
+	}
+}

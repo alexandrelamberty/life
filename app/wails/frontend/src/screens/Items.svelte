@@ -2,8 +2,8 @@
   // A list of items with a preview of the selected one (split view), or its
   // editor (?edit=<buffer>, decision 0036). On the phone, the list, or the
   // selected item full screen with a way back. Notes, projects and articles
-  // also have a tree of their categories (decisions 0081, 0082); on the
-  // desktop, Ctrl+ and Shift+click select items for the Actions menu.
+  // also have a tree of their categories (decisions 0081, 0082, 0109); on
+  // the desktop, Ctrl+ and Shift+click select items for the Actions menu.
   import { has, locale, t, tx, type Key, typeName, typesName } from '../lib/i18n.svelte'
   import ChevronLeft from '@lucide/svelte/icons/chevron-left'
   import Globe from '@lucide/svelte/icons/globe'
@@ -12,6 +12,11 @@
   import Pin from '@lucide/svelte/icons/pin'
   import PinOff from '@lucide/svelte/icons/pin-off'
   import Plus from '@lucide/svelte/icons/plus'
+  import ListFilterPlus from '@lucide/svelte/icons/list-filter-plus'
+  import Search from '@lucide/svelte/icons/search'
+  import Chip from '../components/ui/Chip.svelte'
+  import ChipSelect from '../components/ui/ChipSelect.svelte'
+  import TypeIcon from '../components/ui/TypeIcon.svelte'
   import CategoryTree from '../components/CategoryTree.svelte'
   import ContextMenu, { type MenuEntry } from '../components/ContextMenu.svelte'
   import IconButton from '../components/IconButton.svelte'
@@ -23,7 +28,7 @@
   import ItemView from './ItemView.svelte'
   import { ItemService, message, type Category, type CategoryNode, type Collection, type ItemSummary, type Tag } from '../lib/api'
   import { categorized, categoryOptions, categoryProblem, normalizeCategory } from '../lib/categories'
-  import { joinPath, levelOf, openTo, parentOf, renamed, treeKey, under, type TreeRow } from '../lib/categorytree'
+  import { allPaths, joinPath, levelOf, mergeTargets, openTo, parentOf, renamed, under } from '../lib/categorytree'
   import { kept, mods, none, select, selecting, type Mods, type Selection } from '../lib/move'
   import { showList } from '../lib/columns'
   import { choices, statusName } from '../lib/fields'
@@ -31,6 +36,11 @@
   import { href } from '../lib/route'
   import { app, attempt, confirmDialog, go, openDraft } from '../lib/state.svelte'
   import { newBoard } from '../lib/boards'
+  import { defaultName, filterOf, filterQuery, hasFilter, isSavedRoute, periods } from '../lib/itemquery'
+  import { saveFilter, savedFilters } from '../lib/savedfilters.svelte'
+  import type { WeekStart } from '../lib/dates'
+  import { debounce } from '../lib/debounce'
+  import { crumbs, groupRows, parseFilter, shownTags, type DateGroup } from '../lib/itemview'
 
   let { type = '' }: { type?: string } = $props()
 
@@ -47,8 +57,10 @@
   // The view, List or Tree, and the tree's open categories: remembered per type.
   const viewKey = (t: string) => `life.list.${t || 'all'}.view`
   const openKey = (t: string) => `life.list.${t || 'all'}.open`
+  const hideKey = (t: string) => `life.list.${t || 'all'}.hide-empty`
   let treeView = $state(false)
   let open: Set<string> = $state(new Set())
+  let hideEmpty = $state(false)
   let loadedFor = ''
   $effect.pre(() => {
     if (loadedFor === type) return
@@ -61,9 +73,11 @@
       // a damaged value: everything closed
     }
     open = new Set(Array.isArray(o) ? o : [])
+    hideEmpty = readStored(hideKey(type)) === '1'
     sel = none
   })
   $effect(() => writeStored(openKey(loadedFor), JSON.stringify([...open])))
+  $effect(() => writeStored(hideKey(loadedFor), hideEmpty ? '1' : ''))
 
   function setView(t: boolean) {
     treeView = t
@@ -72,10 +86,16 @@
 
   // What is asked on top of the list.
   let menu: { x: number; y: number; entries: MenuEntry[] } | null = $state(null)
-  type Prompt = { title: string; message?: string; value?: string; action: string; options?: string[]; category?: boolean; answer: (v: string) => void }
+  type Prompt = { title: string; message?: string; value?: string; action: string; options?: string[]; category?: boolean; check?: (s: string) => string; answer: (v: string) => void }
   let prompt: Prompt | null = $state(null)
   let removing: { path: string; count: number } | null = $state(null)
   let manage = $derived(!app.mobile)
+  // The name of a filter being saved in the menu (decision 0099).
+  let naming: string | null = $state(null)
+
+  async function keepFilter(name: string) {
+    if (await saveFilter(name, type, filterQuery(q))) app.notify(t('items.filter_saved', { name }))
+  }
 
   let q = $derived(app.route.query)
   let selected = $derived(q.id ?? '')
@@ -84,16 +104,18 @@
   let listShown = $derived(showList(app.hiddenPanels.list, !!selected || !!editing, app.mobile))
   let listWidth = $derived(app.columnWidths['items.list'])
 
-  // The filters, one by one, so that selecting an item (q.id) does not load the list again.
-  let tag = $derived(q.tag ?? '')
+  // The filters (lib/itemquery.ts, decision 0099), as one string, so that
+  // selecting an item (q.id) does not load the list again.
+  let fq = $derived(filterQuery(q))
   let status = $derived(q.status ?? '')
-  let notebook = $derived(q.notebook ?? '')
-  let archived = $derived(q.archived ?? '')
   let category = $derived(q.category ?? '')
+  let weekStart = $derived((app.settings?.week_start || 'monday') as WeekStart)
+  // The saved filter shown, if any: no need to offer to save it again.
+  let saved = $derived(savedFilters().some((f) => isSavedRoute('items', type ? [type] : [], q, f)))
   // The order: the address's, else the one last chosen for this type (decision 0061).
-  let saved = $state(0)
+  let orderSaved = $state(0)
   let order = $derived.by(() => {
-    void saved
+    void orderSaved
     return orderOf(q, parseStored(readStored(storageKey(type))))
   })
   let sort = $derived(order.sort)
@@ -102,9 +124,14 @@
 
   $effect(() => {
     void app.version
-    // The tree shows every category: the category filter is the list's.
-    // Whiteboards are notes (decision 0089): their own list, not in Notes.
-    const f = { type: type === 'board' ? 'note' : type, boards: type === 'board' ? 'only' : type === 'note' ? 'exclude' : '', tags: tag ? [tag] : [], status, category: treeView ? '' : category, notebook, archived, pinned: false, pinned_first: pinnedFirst, sort, limit: treeView ? 5000 : 500 }
+    // The tree shows every category, with its own filter: the category
+    // filter and the text are the list's.
+    const f = { ...filterOf(type, Object.fromEntries(new URLSearchParams(fq)), new Date(), weekStart), pinned_first: pinnedFirst, sort, limit: treeView ? 5000 : 500 }
+    if (treeView) {
+      f.category = ''
+      f.no_category = false
+      f.text = ''
+    }
     ItemService.List(f)
       .then((v) => {
         items = v ?? []
@@ -146,7 +173,7 @@
     } catch {
       // storage unavailable: the address keeps the order until the list is left
     }
-    saved++
+    orderSaved++
     const p = new URLSearchParams(q)
     p.set('sort', o.sort)
     p.set('pinned', o.pinnedFirst ? 'top' : 'off')
@@ -155,10 +182,17 @@
 
   /** with sets (or clears) a query parameter of this list. */
   function withQuery(key: string, value: string): string {
+    return withQueries({ [key]: value })
+  }
+
+  /** withQueries sets (or clears, with "") several query parameters at once. */
+  function withQueries(set: Record<string, string>): string {
     const p = new URLSearchParams(q)
-    if (value) p.set(key, value)
-    else p.delete(key)
-    if (key !== 'id') p.delete('id')
+    for (const [key, value] of Object.entries(set)) {
+      if (value) p.set(key, value)
+      else p.delete(key)
+    }
+    if (!('id' in set)) p.delete('id')
     p.delete('edit') // another item or another list leaves the editor; its text is kept
     const s = p.toString()
     return href('items', type || undefined) + (s ? '?' + s : '')
@@ -200,12 +234,7 @@
   }
 
   /** paths are every category in the tree, for suggestions. */
-  let paths = $derived.by(() => {
-    const out: string[] = []
-    const walk = (ns: CategoryNode[]) => ns.forEach((n) => (out.push(n.path), walk(n.children ?? [])))
-    walk(tree)
-    return out
-  })
+  let paths = $derived(allPaths(tree))
 
   function ask(p: Prompt) {
     prompt = p
@@ -328,55 +357,69 @@
     app.notify(t('categories.moved', { from, to }) + (n ? ` (${counted(n)})` : ''))
   }
 
-  function categoryMenu(r: TreeRow | null, x: number, y: number) {
-    if (!r || r.kind === 'none') {
-      menu = { x, y, entries: [{ label: t('categories.menu.new'), action: () => newCategory('') }] }
-      return
-    }
-    if (r.kind === 'item' && r.item) return itemMenu(r.item, x, y)
-    const path = r.path
-    const inIt = items.filter((it) => it.category && under(it.category, path)).map((it) => it.id)
-    menu = {
-      x,
-      y,
-      entries: [
-        { label: t('categories.menu.new_inside'), action: () => newCategory(path) },
-        {
-          label: t('common.rename_ellipsis'),
-          action: () =>
-            ask({
-              title: t('categories.rename', { path }),
-              value: levelOf(path),
-              action: t('common.rename'),
-              category: true,
-              answer: (name) => moveCategory(path, joinPath(parentOf(path), name)),
-            }),
-        },
-        {
-          label: t('common.move_to'),
-          action: () =>
-            ask({
-              title: t('categories.move', { path }),
-              message: t('categories.move.hint'),
-              value: path,
-              action: t('common.move'),
-              options: paths.filter((p) => !under(p, path)).map((p) => joinPath(p, levelOf(path))),
-              category: true,
-              answer: (to) => moveCategory(path, to),
-            }),
-        },
-        { label: t('categories.select', { type: typesName(kind).toLowerCase() }), action: () => (sel = { ids: inIt, anchor: inIt[0] ?? '' }), disabled: inIt.length === 0 },
-        null,
-        { label: t('common.remove_ellipsis'), action: () => (removing = { path, count: r.count }), danger: true },
-      ],
-    }
+  function renameCategory(path: string) {
+    ask({
+      title: t('categories.rename', { path }),
+      value: levelOf(path),
+      action: t('common.rename'),
+      category: true,
+      answer: (name) => moveCategory(path, joinPath(parentOf(path), name)),
+    })
   }
 
-  async function dropItems(ids: string[], c: string) {
-    if (c) open = openTo(open, joinPath(c, 'x'))
-    await setMany(ids, ['category=' + c], (n) => (c ? t('items.moved_to', { count: counted(n), to: c }) : t('items.without_category', { count: counted(n) })))
-    sel = none
+  function moveCategoryTo(path: string) {
+    ask({
+      title: t('categories.move', { path }),
+      message: t('categories.move.hint'),
+      value: path,
+      action: t('common.move'),
+      options: paths.filter((p) => !under(p, path)).map((p) => joinPath(p, levelOf(path))),
+      category: true,
+      answer: (to) => moveCategory(path, to),
+    })
   }
+
+  /** mergeCategory moves a category's items and lower levels into one that exists (decision 0109). */
+  function mergeCategory(path: string) {
+    const targets = mergeTargets(paths, path)
+    const known = new Set(targets.map((p) => p.toLowerCase()))
+    ask({
+      title: t('categories.merge', { path }),
+      message: t('categories.merge.hint', { items: typesName(kind).toLowerCase() }),
+      action: t('categories.merge.action'),
+      options: targets,
+      category: true,
+      check: (s) => (normalizeCategory(s) && !known.has(normalizeCategory(s).toLowerCase()) ? t('categories.merge.unknown') : ''),
+      answer: async (to) => {
+        const n = await attempt(ItemService.MoveCategory(type, path, to))
+        if (n === undefined) return
+        open = openTo(renamed(open, path, to), joinPath(to, 'x'))
+        app.notify(t('categories.merged', { from: path, to }) + (n ? ` (${counted(n)})` : ''))
+      },
+    })
+  }
+
+  /** The address query of a category's items, as a saved filter keeps it. */
+  const categoryQuery = (path: string) => new URLSearchParams({ category: path }).toString()
+
+  function pinned(path: string): boolean {
+    const want = categoryQuery(path)
+    return savedFilters().some((f) => f.type === type && f.query === want)
+  }
+
+  async function pinCategory(path: string) {
+    const name = levelOf(path)
+    if (await saveFilter(name, type, categoryQuery(path))) app.notify(t('categories.pinned', { name }))
+  }
+
+  /** showCategory goes to the list of a category's items, the other filters kept. */
+  function showCategory(path: string) {
+    setView(false)
+    go(withQueries({ category: path, uncategorized: '', text: '' }))
+  }
+
+  /** The list's filters other than the category and the text: the tree's counts follow them. */
+  let treeFiltered = $derived(['notebook', 'tag', 'status', 'archived', 'period', 'only'].some((k) => !!q[k]))
 
   async function removeCategory(path: string, to: string) {
     const n = await attempt(ItemService.RemoveCategory(type, path, to))
@@ -393,58 +436,154 @@
   }
 
 
+  // The filter field (decision 0107): words filter the title and text as
+  // they are typed; a #word becomes the tag chip on Space or Enter. Typing
+  // replaces the address, so Back does not step through every letter.
+  let field = $state('')
+  let fieldEl: HTMLInputElement | undefined = $state()
+  $effect(() => {
+    const text = q.text ?? ''
+    if (document.activeElement !== fieldEl && parseFilter(field).text !== text) field = text
+  })
 
+  function applyField(all: boolean) {
+    let s = field
+    // A #word being typed waits for Space or Enter.
+    if (!all) s = s.replace(/(^|\s)#\S*$/, '$1')
+    const { text, tag } = parseFilter(s)
+    const set: Record<string, string> = { text }
+    if (tag) {
+      set.tag = tag
+      field = text ? text + ' ' : ''
+    }
+    const to = withQueries(set)
+    if (location.hash !== to) location.replace(to)
+  }
+  const typed = debounce(() => applyField(false), 300)
+
+  function fieldKey(e: KeyboardEvent) {
+    if (e.key === 'Enter') {
+      e.preventDefault()
+      applyField(true)
+    } else if (e.key === ' ' && /(^|\s)#\S+$/.test(field)) queueMicrotask(() => applyField(true))
+  }
+
+  // The chips' choices.
+  let notebookOptions = $derived(notebooks.map((n) => ({ value: n.slug, label: n.name || n.slug })))
+  let tagOptions = $derived([
+    ...tags.map((tg) => ({ value: tg.name, label: '#' + tg.name, count: tg.count })),
+    ...(q.tag && !tags.some((tg) => tg.name === q.tag) ? [{ value: q.tag, label: '#' + q.tag }] : []),
+  ])
+  let categoryChoices = $derived([
+    { value: '-', label: t('items.no_category') },
+    ...categoryOptions(categories).map((c) => ({ value: c.name, label: c.label, count: c.count, depth: c.depth })),
+    ...(category && !categories.some((c) => c.name.toLowerCase() === category.toLowerCase()) ? [{ value: category, label: category }] : []),
+  ])
+  // i18n: items.period.*
+  let periodOptions = $derived(periods.map((p) => ({ value: p, label: tx(`items.period.${p}`) })))
+  let archivedOptions = $derived([
+    { value: 'only', label: t('items.archived_only') },
+    { value: 'include', label: t('items.archived_both') },
+  ])
+
+  // Rows by date (decision 0107), on the date the list is sorted by; a
+  // list sorted by title is not cut.
+  let dateOf = $derived(sort.startsWith('title') ? null : sort.startsWith('created') ? (it: ItemSummary) => it.created : (it: ItemSummary) => it.updated)
+  let groups = $derived(groupRows(items, dateOf, new Date(), weekStart))
+
+  function groupLabel(g: DateGroup): string {
+    switch (g.kind) {
+      case 'week':
+        return t('items.group.week')
+      case 'month':
+        return t('items.group.month')
+      case 'month-of':
+        return new Date(2000, g.month, 1).toLocaleDateString(locale(), { month: 'long' })
+      case 'year':
+        return String(g.year)
+    }
+  }
+
+  function shortDate(it: ItemSummary): string {
+    const d = new Date(dateOf ? dateOf(it) : it.updated)
+    const sameYear = d.getFullYear() === new Date().getFullYear()
+    return d.toLocaleDateString(locale(), sameYear ? { month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric', year: 'numeric' })
+  }
 </script>
 
 <div class="split" class:open={!!selected || !!editing} class:nolist={!listShown} style:--list-w={listWidth ? `${listWidth}px` : null}>
   {#if listShown}
   <section class="pane">
     {#if !app.mobile}<Splitter column="items.list" label={t('items.resize_list')} />{/if}
+    {#if treeView}
+    {#if error}<p class="error">{error}</p>{/if}
+    <CategoryTree
+      nodes={tree}
+      {items}
+      bind:open
+      bind:hideEmpty
+      current={category}
+      {kind}
+      {manage}
+      filtered={treeFiltered}
+      {pinned}
+      hrefFor={(id) => withQuery('id', id)}
+      onshow={showCategory}
+      onlist={() => setView(false)}
+      onclearfilters={() => go(href('items', type || undefined))}
+      onnew={newCategory}
+      onrename={renameCategory}
+      onmove={moveCategoryTo}
+      onmerge={mergeCategory}
+      onpin={pinCategory}
+      ondelete={(path, count) => (removing = { path, count })}
+      ondropcategory={moveCategory}
+    />
+    {:else}
     <div class="toolbar">
       <h1>{type ? typesName(type) : t('nav.items')}</h1>
+      <span class="n">{items.length.toLocaleString(locale())}</span>
       <span class="spacer"></span>
-      {#if categorized(type)}
-        <IconButton icon={List} label={t('items.view.list')} pressed={!treeView} onclick={() => setView(false)} />
-        <IconButton icon={ListTree} label={t('items.view.tree')} pressed={treeView} onclick={() => setView(true)} />
-      {/if}
       {#if type === 'board'}
         <IconButton kind="primary" icon={Plus} label={t('nav.new', { type: typeName('board') })} onclick={() => newBoard(q.notebook ?? '')} />
       {:else if type}
         <IconButton kind="primary" icon={Plus} label={t('nav.new', { type: typeName(type) })} onclick={() => openDraft(ItemService.New(type, q.notebook ?? ''))} />
       {/if}
     </div>
-    <div class="row filters" class:grid={(categorized(type) && !treeView) || !!statusChoices}>
-      <select value={q.notebook ?? ''} onchange={(e) => go(withQuery('notebook', e.currentTarget.value))} aria-label={t('items.notebook')}>
-        <option value="">{t('items.all_notebooks')}</option>
-        {#each notebooks as n (n.slug)}<option value={n.slug}>{n.name || n.slug}</option>{/each}
-      </select>
-      <select value={q.tag ?? ''} onchange={(e) => go(withQuery('tag', e.currentTarget.value))} aria-label={t('items.tag')}>
-        <option value="">{t('items.all_tags')}</option>
-        {#each tags as t (t.name)}<option value={t.name}>#{t.name} ({t.count})</option>{/each}
-        {#if q.tag && !tags.some((t) => t.name === q.tag)}<option value={q.tag}>#{q.tag}</option>{/if}
-      </select>
-      {#if categorized(type) && !treeView}
-        <select value={category} onchange={(e) => go(withQuery('category', e.currentTarget.value))} aria-label={t('items.category')}>
-          <option value="">{t('items.all_categories')}</option>
-          {#each categoryOptions(categories) as c (c.name.toLowerCase())}
-            <option value={c.name}>{'\u2003'.repeat(c.depth)}{c.label} ({c.count})</option>
-          {/each}
-          {#if category && !categories.some((c) => c.name.toLowerCase().startsWith(category.toLowerCase()))}
-            <option value={category}>{category}</option>
-          {/if}
-        </select>
+    <label class="field">
+      <Search size={15} />
+      <input
+        bind:this={fieldEl}
+        bind:value={field}
+        oninput={typed}
+        onkeydown={fieldKey}
+        placeholder={t('items.filter.placeholder')}
+        aria-label={t('items.filter.label')}
+        spellcheck="false"
+      />
+    </label>
+    <div class="chips">
+      <ChipSelect label={t('items.notebook')} value={q.notebook ?? ''} options={notebookOptions} onpick={(v) => go(withQuery('notebook', v))} />
+      <ChipSelect label={t('items.tag')} value={q.tag ?? ''} options={tagOptions} onpick={(v) => go(withQuery('tag', v))} />
+      {#if categorized(type)}
+        <ChipSelect
+          label={t('items.category')}
+          value={q.uncategorized ? '-' : category}
+          options={categoryChoices}
+          onpick={(v) => go(v === '-' ? withQueries({ category: '', uncategorized: '1' }) : withQueries({ category: v, uncategorized: '' }))}
+        />
       {/if}
       {#if statusChoices}
-        <select value={status} onchange={(e) => go(withQuery('status', e.currentTarget.value))} aria-label={type === 'article' ? t('items.read_status') : t('items.status')}>
-          <option value="">{type === 'article' ? t('items.any_read_status') : t('items.any_status')}</option>
-          {#each statusChoices as s (s)}<option value={s}>{statusName(s)}</option>{/each}
-        </select>
+        <ChipSelect
+          label={type === 'article' ? t('items.read_status') : t('items.status')}
+          value={status}
+          options={statusChoices.map((s) => ({ value: s, label: statusName(s) }))}
+          onpick={(v) => go(withQuery('status', v))}
+        />
       {/if}
-      <select value={q.archived ?? ''} onchange={(e) => go(withQuery('archived', e.currentTarget.value))} aria-label={t('items.archived_filter')}>
-        <option value="">{t('items.not_archived')}</option>
-        <option value="only">{t('items.archived_only')}</option>
-        <option value="include">{t('items.archived_both')}</option>
-      </select>
+      <ChipSelect label={t('items.period')} value={q.period ?? ''} options={periodOptions} onpick={(v) => go(withQuery('period', v))} />
+      <ChipSelect label={t('items.archived_filter')} value={q.archived ?? ''} options={archivedOptions} onpick={(v) => go(withQuery('archived', v))} />
+      <Chip label={t('items.pinned_only')} icon={Pin} active={q.only === 'pinned'} onclick={() => go(withQuery('only', q.only === 'pinned' ? '' : 'pinned'))} />
     </div>
     <div class="row order">
       {#if sel.ids.length && manage}
@@ -456,61 +595,73 @@
         onclear={() => (sel = none)}
       />
       {:else}
-      <select value={sort} onchange={(e) => setOrder({ sort: e.currentTarget.value as Order['sort'], pinnedFirst })} aria-label={t('items.sort')}>
+      <select class="sort" value={sort} onchange={(e) => setOrder({ sort: e.currentTarget.value as Order['sort'], pinnedFirst })} aria-label={t('items.sort')}>
         {#each sorts as [v, label] (v)}<option value={v}>{t(label)}</option>{/each}
       </select>
+      <span class="spacer"></span>
       <IconButton
+        flat
+        size={16}
         icon={pinnedFirst ? Pin : PinOff}
         label={pinnedFirst ? t('items.pinned_top.on') : t('items.pinned_top.off')}
         pressed={pinnedFirst}
         onclick={() => setOrder({ sort, pinnedFirst: !pinnedFirst })}
       />
+      {#if manage && hasFilter(q) && !saved}
+        <IconButton
+          flat
+          size={16}
+          icon={ListFilterPlus}
+          label={t('items.save_filter')}
+          onclick={() => (naming = defaultName(type, q, typesName, (slug) => notebooks.find((n) => n.slug === slug)?.name || slug))}
+        />
+      {/if}
+      {#if categorized(type)}
+        <span class="views">
+          <IconButton flat size={16} icon={List} label={t('items.view.list')} pressed={!treeView} onclick={() => setView(false)} />
+          <IconButton flat size={16} icon={ListTree} label={t('items.view.tree')} pressed={treeView} onclick={() => setView(true)} />
+        </span>
+      {/if}
       {/if}
     </div>
     {#if error}<p class="error">{error}</p>{/if}
-    {#if treeView}
-    <CategoryTree
-      nodes={tree}
-      {items}
-      bind:open
-      selectedId={selected}
-      {sel}
-      {manage}
-      hrefFor={(id) => withQuery('id', id)}
-      onselect={pick}
-      onkey={key}
-      ondropitems={dropItems}
-      ondropcategory={moveCategory}
-      oncontext={categoryMenu}
-    />
-    {:else}
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-    <ul class="list" tabindex="0" onkeydown={(e) => key(e)}>
-      {#each items as it (it.id)}
-        <li class:selected={it.id === selected} class:picked={sel.ids.includes(it.id)}>
-          <a
-            href={withQuery('id', it.id)}
-            onclick={(e) => clickItem(e, it.id)}
-            oncontextmenu={(e) => {
-              if (!manage) return
-              e.preventDefault()
-              itemMenu(it, e.clientX, e.clientY)
-            }}
-          >
-            <div class="row">
-              {#if it.pinned}<span class="pin" title={t('items.pin.label')} aria-label={t('items.pin.label')}><Pin size={14} /></span>{/if}
-              {#if it.published}<span class="pin" title={t('items.published')} aria-label={t('items.published.label')}><Globe size={14} /></span>{/if}
-              <strong class="title">{it.title || '(untitled)'}</strong>
-              <span class="spacer"></span>
-              {#if !type}<span class="chip">{it.board ? 'whiteboard' : it.type}</span>{/if}
-              {#if it.status}<span class="chip">{it.status}</span>{/if}
-            </div>
-            {#if it.excerpt}<div class="muted excerpt">{it.excerpt}</div>{/if}
-            <div class="muted small">
-              {#if it.category}<span class="category">{it.category}</span>{' · '}{/if}{new Date(it.updated).toLocaleDateString(locale())} · {it.notebook}{#each it.tags as tag (tag)}&nbsp;#{tag}{/each}
-            </div>
-          </a>
-        </li>
+    <ul class="rows" tabindex="0" onkeydown={(e) => key(e)}>
+      {#each groups as g, gi (gi)}
+        {#if g.group}<li class="group section-label" aria-hidden="true">{groupLabel(g.group)}</li>{/if}
+        {#each g.rows as it (it.id)}
+          {@const tg = shownTags(it.tags)}
+          <li class="item" class:selected={it.id === selected} class:picked={sel.ids.includes(it.id)}>
+            <a
+              href={withQuery('id', it.id)}
+              onclick={(e) => clickItem(e, it.id)}
+              oncontextmenu={(e) => {
+                if (!manage) return
+                e.preventDefault()
+                itemMenu(it, e.clientX, e.clientY)
+              }}
+            >
+              <span class="line">
+                {#if !type}<TypeIcon type={it.board ? 'board' : it.type} size={14} label />{/if}
+                {#if it.pinned}<span class="pin" title={t('items.pin.label')} aria-label={t('items.pin.label')}><Pin size={13} /></span>{/if}
+                {#if it.published}<span class="pin" title={t('items.published')} aria-label={t('items.published.label')}><Globe size={13} /></span>{/if}
+                <strong class="title">{it.title || t('items.untitled')}</strong>
+                <span class="date">{shortDate(it)}</span>
+              </span>
+              {#if it.excerpt}<span class="excerpt">{it.excerpt}</span>{/if}
+              {#if it.category || it.status || tg.shown.length}
+                <span class="meta">
+                  {#if it.category}
+                    <span class="category">{#each crumbs(it.category) as c, i (c.path)}{#if i}<span class="sep">›</span>{/if}{c.label}{/each}</span>
+                  {/if}
+                  {#if it.status}<span class="status">{statusName(it.status)}</span>{/if}
+                  {#each tg.shown as tag (tag)}<span class="tag">#{tag}</span>{/each}
+                  {#if tg.more}<span class="more">+{tg.more}</span>{/if}
+                </span>
+              {/if}
+            </a>
+          </li>
+        {/each}
       {:else}
         <li class="empty">{t('items.empty')}</li>
       {/each}
@@ -544,12 +695,26 @@
     value={p.value}
     action={p.action}
     options={p.options}
-    check={p.category ? categoryProblem : (s) => (s.includes(',') ? t('items.tag.one') : '')}
+    check={p.check ? (s) => categoryProblem(s) || p.check!(s) : p.category ? categoryProblem : (s) => (s.includes(',') ? t('items.tag.one') : '')}
     normalize={p.category ? normalizeCategory : (s) => s.trim()}
     onanswer={(v) => {
       const answer = p.answer // p follows prompt: read it before closing
       prompt = null
       if (v !== null) answer(v)
+    }}
+  />
+{/if}
+{#if naming !== null}
+  <PromptDialog
+    title={t('items.save_filter')}
+    message={t('items.save_filter.message')}
+    value={naming}
+    action={t('common.save')}
+    requireChange={false}
+    check={(s) => (s.trim().length > 80 ? t('items.save_filter.long') : '')}
+    onanswer={(v) => {
+      naming = null
+      if (v !== null) keepFilter(v)
     }}
   />
 {/if}
@@ -585,68 +750,176 @@
     min-height: 0;
   }
   .pane > .toolbar,
-  .filters,
+  .pane > .field,
+  .chips,
   .pane > p {
-    padding: 0 1rem;
+    margin-right: 1rem;
+    margin-left: 1rem;
   }
-  .filters,
-  .order {
-    margin-bottom: 0.75rem;
+  .pane > .toolbar {
+    align-items: baseline;
+    gap: 0.5rem;
+  }
+  .toolbar .n {
+    color: var(--fg-faint);
+    font-size: var(--text-lg);
+  }
+  .field {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+    margin-bottom: 0.6rem;
+    padding: 0 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--panel);
+    color: var(--fg-faint);
+  }
+  .field:focus-within {
+    border-color: var(--accent);
+  }
+  .field input {
+    flex: 1;
+    min-width: 0;
+    padding-right: 0;
+    padding-left: 0;
+    border: none;
+    background: transparent;
+    box-shadow: none;
+    outline: none;
+  }
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    margin-bottom: 0.5rem;
   }
   .pane > .order {
-    padding: 0 1rem;
+    gap: 0.15rem;
+    margin-bottom: 0.25rem;
+    padding: 0 0.75rem 0 1rem;
     flex-wrap: nowrap;
-    min-height: 2.25rem; /* the sort select's: the Actions bar in its place moves no row */
+    min-height: 2.25rem; /* the Actions bar in its place moves no row */
   }
   .order > :global(.selection) {
     flex: 1;
     align-self: stretch;
   }
-  .order select {
-    flex: 1;
+  .sort {
     min-width: 0;
+    padding: 0.2rem 1.6rem 0.2rem 0.4rem;
+    border-color: transparent;
+    background-color: transparent;
+    color: var(--fg-muted);
+    font-size: var(--text-sm);
+    box-shadow: none;
   }
-  /* Side by side while each keeps its words; one under another in a narrow list (decision 0060). */
-  .filters select {
-    flex: 1 1 9rem;
-    min-width: 0;
+  .sort:hover {
+    border-color: var(--border);
   }
-  /* Notes have four filters: two by two, or one per row in a narrow list. */
-  .filters.grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr));
+  .views {
+    display: inline-flex;
+    margin-left: 0.25rem;
+    padding-left: 0.25rem;
+    border-left: 1px solid var(--border);
   }
   ul {
     overflow-y: auto;
     flex: 1;
+    margin: 0;
+    padding: 0 0.5rem 0.5rem;
     border-top: 1px solid var(--border);
+    list-style: none;
   }
   ul:focus {
     outline: none;
   }
+  .group {
+    padding: 1rem 0.5rem 0.35rem;
+  }
+  .item > a {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    padding: 0.55rem 0.75rem;
+    border-radius: var(--radius);
+    color: var(--fg);
+    text-decoration: none;
+  }
+  .item > a:hover {
+    background: var(--bg-hover);
+  }
+  .item.selected > a {
+    background: var(--accent-soft);
+    box-shadow: inset 3px 0 0 var(--accent);
+  }
+  .line {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-width: 0;
+  }
   .pin {
     display: inline-flex;
     flex: none;
-    align-self: center;
     color: var(--accent);
   }
   .title {
+    flex: 1;
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  .date {
+    flex: none;
+    color: var(--fg-faint);
+    font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;
+  }
   .excerpt {
     overflow: hidden;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    -webkit-box-orient: vertical;
+    color: var(--fg-muted);
+    font-size: var(--text-sm);
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
-  .small {
-    font-size: 0.8em;
+  .meta {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-width: 0;
+    overflow: hidden;
+    font-size: var(--text-xs);
+    white-space: nowrap;
   }
   .category {
     color: var(--accent);
+    font-weight: 600;
+  }
+  .sep {
+    margin: 0 0.2rem;
+    opacity: 0.7;
+  }
+  .meta .tag {
+    padding: 0 0.4rem;
+    border-radius: 999px;
+    background: var(--tag-bg);
+    color: var(--tag);
+  }
+  .status {
+    padding: 0 0.4rem;
+    border-radius: 999px;
+    background: var(--control);
+    color: var(--fg-muted);
+  }
+  .more {
+    color: var(--fg-faint);
+  }
+  .empty {
+    padding: 1rem 0.5rem;
+    color: var(--fg-muted);
   }
   li.picked > a {
     background: color-mix(in srgb, var(--accent) 16%, transparent);
@@ -672,12 +945,13 @@
     padding-top: 0.75rem;
   }
   :global(html.mobile) .pane > .toolbar,
-  :global(html.mobile) .pane > .order,
-  :global(html.mobile) .filters {
-    padding: 0 0.9rem;
+  :global(html.mobile) .pane > .field,
+  :global(html.mobile) .chips {
+    margin-right: 0.9rem;
+    margin-left: 0.9rem;
   }
-  :global(html.mobile) .filters select {
-    flex: 1 1 8rem;
+  :global(html.mobile) .item > a {
+    padding: 0.7rem 0.6rem;
   }
   :global(html.mobile) .detail {
     display: flex;

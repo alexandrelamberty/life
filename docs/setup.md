@@ -866,7 +866,7 @@ echo "Long day." | life journal new "Monday" --date 2026-12-07
 life journal list
 
 life contact new "Ann Lee" --email ann@example.org --phone "+32 470 12 34 56" --no-edit
-life contact find 0470                # name, e-mail or phone; spaces and +32/0 ignored
+life contact find 0470                # name, e-mail, phone or company; spaces and +32/0 ignored
 life contact edit ann
 
 life reminders                        # what reminds you in the next 24 hours
@@ -883,7 +883,7 @@ life reminders --from mon --days 7
 | `life journal today` | Edit today's entry, or start a new one in the editor |
 | `life journal new [summary] [--date d] [--journal c] [--no-edit]` | Write an entry; opens the editor unless `--no-edit` or text is piped on stdin |
 | `life journal list [--limit n]` | Entries, newest first, with their word count |
-| `life contact list` / `find <query>` | Contacts by name; `find` matches name, e-mail and phone number |
+| `life contact list` / `find <query>` | Contacts by name; `find` matches name, e-mail, phone number and company (`raphael` finds Raphaël) |
 | `life contact new [name] [--email e]… [--phone p]… [--org o] [--addressbook a] [--no-edit]` | Add a contact (vCard 4.0, or 3.0 in an address book holding only 3.0 cards) |
 | `life <cal\|task\|journal\|contact> show <ref> [--raw]` | Life Markdown; `--raw` prints the iCalendar or vCard text byte for byte |
 | `life <cal\|task\|journal\|contact> edit <ref>` | Edit in your editor, like items |
@@ -940,6 +940,7 @@ location: Rue Haute 1
 rrule: null
 categories: []
 status: null
+task: null
 updated: 2026-12-06T15:23:43.327+01:00
 rev: 0
 ---
@@ -954,8 +955,9 @@ Bring the referral letter.
 - Tasks have `summary`, `due`, `start`, `status` (`needs-action`, `in-process`,
   `completed`, `cancelled`), `priority` (1 highest to 9), `percent`,
   `categories` and `parent` (a task UID). Journal
-  entries have `summary`, `date` and `categories`. Contacts have `name`,
-  `given`, `family`, `org`, `title`, `emails`, `phones`, `addresses` (a list of
+  entries have `summary`, `date`, `mood` (`rough`, `meh`, `okay`, `good` or
+  `great`; `null` for none) and `categories` (the app shows them as tags). Contacts have `name`,
+  `given`, `family`, `org`, `title`, `emails`, `phones`, `urls` (websites), `addresses` (a list of
   `type`, `street`, `locality`, `region`, `code`, `country`), `birthday`
   (`1985-04-12`, or `--04-12` without a year) and `categories`. The body is
   the description (a contact's note).
@@ -1473,7 +1475,7 @@ tasks     task_done           write   Complete a task
 | `event_create`, `event_update` | Fields `summary`, `start`, `end`, `all_day`, `location`, `rrule`, `categories`, `status`. A start without an end lasts one hour; a date as start makes an all-day event; moving the start keeps the length. A change to a repeating event changes the series |
 | `journal_list`, `journal_get` | Entries newest first (between two days), one entry by ID or by day |
 | `journal_write` | Adds text to the day's entry (today by default), or starts it |
-| `journal_update` | Changes an entry's fields (`summary`, `date`, `categories`, `status`) and text |
+| `journal_update` | Changes an entry's fields (`summary`, `date`, `mood`, `categories`, `status`) and text |
 | `contacts_search` | Contacts by part of the name or e-mail, or by phone number (0470… matches +32 470…) |
 | `contact_create`, `contact_update` | Fields `name`, `given`, `family`, `org`, `title`, `emails`, `phones`, `addresses`, `birthday`, `categories`, and the note. Photos and other properties keep their bytes |
 | `calendars_list`, `addressbooks_list` | Calendars (what each takes, the defaults) and address books |
@@ -1982,37 +1984,111 @@ example in i3: `bindsym $mod+space exec life-desktop --palette`.
 What the app offers (on an item and in the editor the buttons show icons; point
 at one for its name, as used below):
 
-- **Today**: a quick memo field, today's agenda, tasks due today or overdue,
-  shopping lists, today's journal entry, pinned items, and edits in progress.
+- **The menu** (decision 0099): search (Ctrl+K); Today with how many tasks
+  are due today or late; Tasks, Calendar, Journal, Contacts and Files; all
+  items and each type, with counts (+ on hover makes one); the notebooks in
+  their colours (+ makes one); your saved filters, with counts (right-click
+  one to rename, move or delete it); the sync state, conflicts and settings
+  at the bottom.
+- **Today** (decision 0106): the day at a glance in the header (tasks late,
+  events, things to buy, the last journal entry, each a link); a quick
+  capture line that makes a memo, task, idea or note (Tab switches the type,
+  Enter saves); edits in progress, each with Resume and Discard; then three
+  columns. Tasks: Overdue (oldest first), Today and Upcoming (the next 7
+  days) tabs, a line each with its date and how late it is; on a row, move
+  it to today, snooze it to tomorrow, or ⋯ (also right-click) for more;
+  *Move all to today* for the overdue ones; a line to add a task due today.
+  Moving keeps a due time unless it has already passed. The agenda: the
+  day's hours (`app.calendar.hours`, else 08:00–22:00) with a line at
+  the time now, *Add event* on an empty day, and tomorrow in one line. The
+  journal: the last seven days, a filled day having an entry; today's entry
+  written in place, with Highlights, Grateful for and Tomorrow headings to
+  add, and *Save entry* (Ctrl+Enter). Shopping lists and pinned items.
 - **Shopping lists** (decision 0066): task lists this device uses as shopping
-  lists, a tab each on Today. Type what to buy and press Enter; tick it off in
-  the shop and it leaves the list (the task is completed). "+" creates a list;
+  lists, shown together on Today (or one list, picked in its menu), the same
+  thing on several lists once with ×2. Type what to buy and press Enter (it
+  goes to the list shown, or the first); tick it off in the shop and the task
+  is completed: the row stays ticked (untick it to undo) until *Clear
+  checked*. The card counts what was bought this week. "+" creates a list;
   Settings → Tasks → Shopping lists on Today chooses lists you already have,
   and their order. Each entry is a task, so they sync like tasks and other
   CalDAV apps see them; the app leaves these lists out of Today's tasks and of
   the board's default columns.
-- **Items** per type, in three panes: the list with filters (notebook, tag,
-  archived, category for notes, projects and articles, status for ideas and
-  projects, read status for
-  articles; a category includes those under it) and its order (a Sort menu:
-  updated or created, newest or oldest first, title A to Z or Z to A; the pin
-  button puts pinned items on top; each item type remembers its order on this
-  device) on the left, the selected item in the middle (type, notebook and
-  status in a row above its rendered Markdown, each editable there), and the
-  properties panel (the other fields, tags, pinned, archived, dates; a
-  category suggests the ones its type uses as you type; a project's sources and
-  websites are links, each with × to remove it and a field to add one),
-  attachments and links on the right. Links shows "Linked from" and "Links
-  to"; "Add a link…" searches everything (items, events, tasks, journal entries,
-  contacts) and adds the choice to the item's `links`, and × removes such a
-  link. Links written in the text (`[[…]]`) are changed by editing the text.
-  While the item is edited, "Insert" (text cursor) on a link puts a `[[…]]`
-  link to it into the text at the cursor, inside the line; dragging a link
-  onto the text puts it where it is dropped.
-  An idea has "Promote to project" (as `life idea promote`), then "Open
-  project". The globe button publishes the item on the website and, pressed,
-  takes it off (as `life <type> publish|unpublish`); a published item shows a
-  "published" chip and a globe in the list. Building the site stays `life site
+- **Items** per type, in three panes. On the left, the list:
+  - A filter field keeps items with every word typed in their title or text.
+    A `#word` followed by a space or Enter becomes the tag filter.
+  - Chips filter by notebook, tag, category (or *No category*, for notes,
+    projects and articles), status (ideas, projects, articles), read status
+    (articles), when it changed (today, this week, month or year) and
+    archived state; *Pinned only* is a chip too. A picked chip shows its
+    value and ×, and one with many choices has a field to narrow them. A
+    category includes those under it. The filter button saves the list's
+    filters in the menu (decision 0099).
+  - The order is a Sort menu: updated or created, newest or oldest first,
+    title A to Z or Z to A. The pin button puts pinned items on top. Each
+    item type remembers its order on this device.
+  - Sorted by date, the rows are grouped: This week, This month, each month,
+    each year. A row shows the title, the date, the start of the text (a
+    `[[…]]` link in it shows the title of what it links to), and
+    the category, status and tags.
+  - **Categories** (notes, projects, articles; decision 0109): the tree
+    button beside the list button shows the categories instead of the list,
+    with how many categories there are. A count beside a category includes
+    those under it and follows the list's other filters (notebook, tag,
+    status, period, archived; a line says so, *Clear them* removes them);
+    a category with nothing in it is greyed. The eye button hides the empty
+    ones in one line at the end, *N empty categories*, whose *Show* lists
+    them by their whole path; the next button closes every category, + makes
+    a category, and the list button goes back to the list.
+  - *Filter categories* keeps the categories whose name holds what you type,
+    marked, with those above them open, says how many match, and lists
+    under *In notes* (projects, articles) up to eight items filed in them;
+    click one to open it. Enter shows the first match's items, ↓ goes into
+    the tree, Escape clears.
+  - Click a category to select it; double-click it, or Enter, shows its
+    items in the list. On hover, + makes a category inside it and ⋯ opens
+    its menu, as does a right-click: *New subcategory* (N), *Rename…* (F2,
+    its last level), *Move to…* (M, its whole path), *Merge into…* (one
+    that exists: its items and lower categories join it), *Show its items*
+    (Enter), *Pin to sidebar* (a saved filter of that category in the menu)
+    and *Delete…* (Del: its items go to the category above or to none; no
+    item is deleted). Drag a category onto another to put it inside, or onto
+    the empty space to put it at the top. ↑ ↓ move, → opens or goes in, ←
+    closes or goes up, Home and End. The tree remembers what is open and
+    whether empties are hidden, per type, on this device. On the phone, a
+    tap on a category shows its items; there is no menu or dragging.
+
+  In the middle, the selected item:
+  - A breadcrumb: notebook › category › title, each part filtering the list.
+  - Read / Edit, pin, the globe (publish), the external editor, and ⋯.
+  - The title, with type, dates, word count and reading time under it.
+  - The tags as chips: click one to filter by it, × removes it, *+ Tag* adds
+    some.
+
+  On the right, the Details column (× or Ctrl+Alt+B hides it):
+  - **Properties**: type (changing it converts the item), notebook, the
+    type's fields, created and updated, and Pinned and Archived switches. A
+    category suggests the ones its type uses as you type. A project's
+    sources and websites are links, each with × to remove it, and a field to
+    add one.
+  - **Outline**: the text's headings. Click one to scroll to it; the one you
+    are reading is marked.
+  - **Links**: links and backlinks in one list, with an arrow for the
+    direction (↔ both ways, → to it, ← from it). "Add a link…" (or +)
+    searches everything (items, events, tasks, journal entries, contacts) and
+    adds the choice to the item's `links`; × removes such a link. Links
+    written in the text (`[[…]]`) are changed by editing the text. While the
+    item is edited, "Insert" (text cursor) on a link puts a `[[…]]` link to
+    it into the text at the cursor, inside the line. Dragging a link onto
+    the text puts it where it is dropped.
+  - **Attachments**: the item's files. Drop files from the file manager on
+    the section, or browse.
+
+  In ⋯, an idea has "Promote to project" (as `life idea promote`), then
+  "Open the project", and every item has Delete. The globe button publishes
+  the item on the website and, pressed, takes it off (as
+  `life <type> publish|unpublish`); a published item shows a globe in the
+  list. Building the site stays `life site
   build`. Every way of opening an item (links,
   search, Today, `--open /item/<id>`, saving or discarding an edit) lands here,
   in the list of its type; after an edit the list keeps its filters.
@@ -2073,22 +2149,58 @@ at one for its name, as used below):
   refused, allow it in the system's settings. The item must be saved once
   (a new item has no attachments yet). On Linux the desktop app reaches the
   camera through PipeWire (see *Build* under the desktop app).
-- **Whiteboards** (decision 0089): *Whiteboards* in the menu (on the phone
-  and tablet under More) lists them; its + makes one, named *Whiteboard*
-  (rename it like any note), and opens it; so do Go to → Whiteboards and
-  New → Whiteboard in the Ctrl+K palette. A whiteboard's page has *Open
-  the whiteboard*: the drawing pad with three more buttons in its bar.
-  *Add files* attaches files to the board's note and places them in the
-  middle of the view: pictures as a preview, other files as a card with
-  the file's icon, name and size. The files button lists the note's files
-  to place one again. *Card or preview* switches the selected files. A
-  placed file's link (the arrow at its corner) opens it in the app's viewer
-  over the board; Escape closes it. *Save* (Ctrl+S) stores the board as
-  `board.svg`, shown at the top of the note. Everything under it is the
-  note's own text, edited with Edit. A whiteboard is a note marked
-  `board: true`: Notes leaves it out, All shows it. The CLI and older apps
-  show it as a note with its picture (`life note set <id> board=` makes it
-  a plain note). Removing a file from the board keeps it on the note.
+- **Whiteboards** (decisions 0089, 0108): *Whiteboards* in the menu (on
+  the phone and tablet under More) opens their screen: a gallery of the
+  boards on the left, each with its picture, when it changed and its
+  notebook, and the board you chose beside it. + makes one, named
+  *Whiteboard*; so do Go to → Whiteboards and New → Whiteboard in the
+  Ctrl+K palette. The search above the gallery finds boards by their
+  title, their note's text and the words written on them (texts, labels,
+  sticky notes, frame names). On the phone the gallery and the board take
+  turns; ‹ Whiteboards goes back.
+  - **In place:** click the title to rename the board (Enter keeps it,
+    Escape undoes). The notebook chip moves it to another notebook, and the
+    tags are chips with *+ Tag*. Beside them the board says *Saved*: it
+    saves by itself a moment after each change, when the window hides and
+    when you open another board. Ctrl+S saves at once.
+  - **Drawing:** Excalidraw's toolbar is at the top: select, hand, shapes,
+    arrows, lines, the pen, text, pictures, the eraser, and under its last
+    button the frame (F) and more. Letter or number shortcuts pick a tool.
+    A selection shows its properties on the right: stroke and fill
+    colours, width, style, sloppiness (clean or sketchy), edges, font,
+    layers, and actions (duplicate, delete, link). Zoom, *Fit* (the whole
+    board) and undo / redo are at the bottom left. New boards draw clean
+    lines in Nunito on a dotted grid.
+  - **The board's tools** (top right of the board): the sticky note adds
+    one in the middle of the view (its arrow picks yellow, pink, green or
+    blue; double-click it to write). *Add files* attaches files to the
+    board's note and places them: pictures as a preview, other files as a
+    card with the file's icon, name and size. The files button lists the
+    note's files to place one again. *Card or preview* switches the
+    selected files. *Link to a note* links the selected shapes to an item
+    you search for: a click on the link opens the item, and the board
+    counts it in its links. A placed file's link opens the file in the
+    app's viewer over the board; Escape closes it. Removing a file from
+    the board keeps it on the note.
+  - **Header buttons:** ⋯ has *Open as a note* (the board as a note, to
+    edit the note's own text under its picture), *Fit the whole board* and
+    Delete. ⓘ shows the Details column (properties, links, attachments);
+    *N links* opens it too.
+  - **Export** saves the board as an *SVG picture* (it opens in Excalidraw
+    again), a *PNG picture* (twice its size) or a *PDF* with a page per
+    frame (or one page for a board without frames), where you choose. On
+    the phone and tablet the file is attached to the board instead.
+  - **Present** shows the board over the whole window, frame by frame:
+    → or Space for the next, ← for the previous, Home and End, Esc to stop
+    (the buttons at the bottom do the same). Frames go in rows from the
+    top, each row from the left. A board without frames is shown whole.
+
+  A whiteboard is a note marked `board: true`: Notes leaves it out, All
+  shows it. Its picture, `board.svg`, opens the note's text, and
+  `board_text` in its frontmatter holds the words on it for search. The
+  CLI and older apps show it as a note with its picture
+  (`life note set <id> board=false` makes it a plain note). The minimap
+  is *later*.
 - **Rendering code** (decision 0058): a fenced block marked
   ` ```html render `, ` ```markdown render ` (or `md`) or ` ```svg render `
   shows its code and, under it, what it renders to: HTML sanitised as a
@@ -2165,45 +2277,145 @@ at one for its name, as used below):
   numbers open in the system's browser or program, with a middle click too;
   the app's window never loads another page. A file attached on another device is
   downloaded the first time it is shown or opened.
-- **Tasks**: a board with one column per task list (a calendar that takes
-  tasks): each column has its colour, its name, a count and an "Add a task"
-  field that adds to that list. Open, due today, overdue, all and the project
-  menu filter every column. Drag a task onto another column to move it to that
-  list; a click opens its form beside the board, where List moves it too.
-  **Columns** (or Settings → Tasks) chooses the lists shown and their order,
-  on this device only; with none chosen the board shows every task list but
-  the shopping lists, by name.
-- **Calendar** (day, week,
-  month; click a free slot to add an event; with `app.calendar.hours` set,
-  Settings → Configuration → Calendar hours, the day and week views show those
-  hours fitted to the window, count the events before and after them at the
-  column's edges, and "Whole day" shows the rest), **Journal** (a list of days and the
-  entry, with what it links to and what links to it), **Contacts** (search by name, e-mail or phone). Their forms change only
-  the properties you touched; "Edit as text" opens every property as Life
-  Markdown, as `life cal edit` does.
+- **Tasks**: the header shows how many tasks are open, Board or List (kept
+  on this device) and *New task*.
+  - Tabs with counts: Open, Due today, Overdue, Upcoming (the next 7 days),
+    No date and Done. A filter field (words of the title), Priority and Tag
+    narrow the tab.
+  - The board has one column per task list (a calendar that takes tasks),
+    with its colour, name and count. + opens a field at the top of the
+    column to add tasks (Escape closes it); ⋯ hides the column or chooses
+    the columns.
+  - A card shows the priority (coloured ring and flag), the due date with
+    how late it is or how soon it comes, subtask progress (1/4) and a mark
+    when it has notes.
+  - Drag a card onto another column to move it to that list; *Drop here*
+    shows where it lands. Under Open, tasks finished this week fold into
+    "N done this week" at the bottom of each column.
+  - Click a card to open its drawer beside the board. Every change there
+    saves at once: the list (moves it), the title, priority P1–P5, the due
+    date and time (Today, Tomorrow, Next week), tags, subtasks (tick them,
+    *Add a subtask*), notes. The drawer also shows the repeat rule and what
+    links to the task. Space marks the selected task done, Enter (or the
+    expand button) opens every field as text, as "Edit as text" does.
+  - Subtasks are tasks of their own that other CalDAV apps see as subtasks
+    (`RELATED-TO`). On the board they show only in their parent's drawer.
+    Deleting a parent keeps its subtasks as tasks.
+  - Settings → Tasks chooses the lists shown and their order, on this
+    device only; with none chosen the board shows every task list but the
+    shopping lists, by name.
+- **Calendar** (decision 0103): Day, Week, Month and Agenda (the next two
+  weeks), the month and year with the week number, and ‹ Today ›.
+  - A column on the left: a small month (a dot on days with events; click a
+    day to go there), the calendars with a box to hide or show each on this
+    device and how many events each has in the days shown (drop events on
+    one to move them; + adds a calendar in Settings), *Task due dates* (the
+    open tasks due on the days shown, as dashed chips in the all-day lane),
+    the next five events, and *To schedule*: open tasks without a time block,
+    late ones first.
+  - The week: each day's date over its column, today filled, "N overdue" on
+    today and "N tasks due" on other days; weekends tinted. All-day events
+    span their days in a lane at the top. A red line marks the time now.
+  - Click a free slot to add an event at that time, or drag over the hours
+    to add one over them. Click an event for a card with its time, repeat,
+    place, calendar, reminders and task, and Edit, Duplicate, Delete and
+    Edit as text; Ctrl+click still selects.
+  - **Time blocks**: drag a task from *To schedule* onto a day to block an
+    hour for it there (in the task's list when that list takes events, else
+    the default calendar). A block is an event linked to the task
+    (`RELATED-TO`): it shows dashed with the task's check, which completes
+    the task. An event's `task:` key (the task's UID) links or unlinks it
+    as text.
+  - With `app.calendar.hours` set (Settings → Configuration → Calendar
+    hours), the day and week views show those hours fitted to the window,
+    count the events before and after them at the column's edges, and
+    "Whole day" shows the rest.
+- **Journal** (decision 0101): on the left, *Search entries* (every word,
+  in the summary, text or tags), the month (a filled day has an entry, today
+  is ringed; click a day to open it or start its entry), the stats (entries
+  this year, best streak, days since the last) and the entries by month, each
+  with its day, two lines of text, its mood and its word count.
+  - The day's entry is written in place: open Journal and type. It is saved
+    a moment after you stop (Ctrl+S or Ctrl+Enter saves at once). The first
+    save makes the entry in the default journal.
+  - ‹ › and *Today* page the days (Alt+←, Alt+→, Alt+Home). Write / Read
+    switches to the entry rendered; an older entry opens in Read. The top
+    line says *Saved*, *Saving…* or *Unsaved changes*, with the word count.
+  - *Mood* (Rough, Meh, Okay, Good, Great; click it again to clear) and
+    tags (*+ Tag*, × removes one) are saved at once.
+  - A formatting bar over the text, `[[` to link an item, and *Add a
+    section*: Highlights, Grateful for, Tomorrow, Lessons, People, Health or
+    Ideas, as a heading at the end (the ones the entry already has are not
+    offered).
+  - ⋯ → *Open in the editor* edits the whole entry as Life Markdown (its
+    summary too); *Delete*.
+  - *This day* beside it (× or Ctrl+Alt+B hides it; on the phone, its
+    button opens it):
+    - Activity: the tasks completed that day, the items created or last
+      changed on it, its memos and its events. *Insert* writes them into the
+      entry as an *Activity* section of links.
+    - The entry's links, both ways.
+    - *On this day*: entries of the same day in earlier years.
+    - The last entry before the day.
+- **Contacts** (search by name, e-mail or phone). Its form, like those of
+  events and tasks, changes only the properties you touched; "Edit as text"
+  opens every property as Life Markdown, as `life cal edit` does.
 - **Files**: a file manager over the network shares of Settings → Network
-  shares (see *Network shares* above). On the left a tree of every share's
-  folders (a folder's subfolders are read when you open it; the chevron opens
-  one without going there), then the folder's contents with a path to go back
-  up, folders first; a file opens on the right in the viewer an attachment
+  shares (see *Network shares* above). On the left, *Locations*: every share
+  with its protocol (SMB, WebDAV, SFTP, Disk) and a dot, green when it
+  answers, red when it does not (hover it for why); + opens Settings →
+  Network shares. Under each share a tree of its folders (a folder's
+  subfolders are read when you open it; the chevron opens one without going
+  there). System folders (#recycle, #snapshot, @eaDir, ._DAV, dot folders,
+  $RECYCLE.BIN, System Volume Information) are hidden: "2 hidden folders ·
+  Show" shows them, in the tree and the list, until you hide them again.
+  *Pinned*: the folders pinned with the pin button over the list (or *Pin* in
+  a folder's ⋯ menu); × unpins. *Storage*: how much of each share's disk or
+  account is used, amber from 70 %, red from 90 %, for the shares that say
+  (a folder's disk, SMB, SFTP servers with statvfs such as OpenSSH, WebDAV
+  servers with quotas such as Nextcloud). Pins follow a folder you rename or
+  move in Life.
+
+  In the middle the folder: its path is the title (click a part to go up),
+  *Search in …* filters the folder by name or `#tag`, the list / grid switch,
+  pin, *Refresh*, *New folder* and *Upload*. Click a column (Name, Kind,
+  Size, Modified) to sort, again to turn it round; folders stay first, with
+  their number of items. A row's check box (or Ctrl/Shift+click) selects it;
+  the bar at the bottom then has *Download* (into a folder you choose; one
+  file asks where to save it), *Move*, *Link to…* and *Delete*, Escape or ×
+  clears. Hovering a row shows Download, Link to… and ⋯ (Open, Pin, Attach to
+  an item, Rename, Move to…, Delete), as does a right-click. Under the list
+  "Drop files here" uploads (a click opens the file dialog). The list, the
+  sort and whether system folders show are kept on this device.
+
+  A file opens on the right with its kind, size, pages and date, and *Open*,
+  *Download*, *Link to…*, *Rename* and ⋯ (Pop out, Attach to an item, Move
+  to…, Delete). A PDF shows its pages with thumbnails beside them and a bar
+  with the page (‹ ›) and the zoom (− 100 % +, a click on the percentage fits
+  the width). Under it *Details* (location, which × copies, kind, size in
+  bytes, modified), *Linked to* (+ or *Link to…* searches notes, tasks,
+  events, journal entries and contacts; a click opens one, × unlinks it) and
+  *Tags* (+ Tag; × removes). Tags and links are kept on this device, not
+  synced, as the shares are; renaming, moving or deleting the file in Life
+  carries them along (a change made by another program does not).
+
+  The file is shown in the viewer an attachment
   gets (pictures, PDFs, audio, video, text and code, CSV, XLSX, ODS and XLS
   sheets, DOCX and ODT documents, HTML sanitised, SVG, STL models), a
-  Markdown file rendered as an item's text is; others with a line saying so. Over the file: *Open* in its default program
-  (the file is copied to this device first, again each time), *Pop out* into a
-  floating window as an attachment, *Save a copy* on this device, *Attach to an
-  item* (search and pick a memo, note, project, idea or article; the file is
-  copied into Life and referenced at the end of the item's text), *Rename* and
-  *Delete*. Over the list: *Upload* (a file dialog; or drop files from the file
-  manager on the list), *New folder* and *Refresh*; hovering a row shows Move
-  to…, Rename and Delete for it, for a folder too. An upload never replaces a file: a
-  name the folder has gets a number, `photo (2).jpg`. Deleting asks first and
-  is for good: a share has no bin; deleting a folder deletes all it holds.
+  Markdown file rendered as an item's text is; others with a line saying so.
+  *Open* opens it in its default program (the file is copied to this device
+  first, again each time), *Download* saves a copy on this device, *Pop out*
+  shows it in a floating window as an attachment, *Attach to an item* (search
+  and pick a memo, note, project, idea or article) copies it into Life and
+  references it at the end of the item's text. An upload never replaces a
+  file: a name the folder has gets a number, `photo (2).jpg`; so does a
+  download into a folder. Deleting asks first and is for good: a share has
+  no bin; deleting a folder deletes all it holds.
   Moving stays inside the share (decision 0086). *Move to…* (on a row, over
   the file, or for the selection) opens a folder chooser that starts in the
   folder shown: click a folder to go in, the path to go up, *New folder…* to
-  make one, *Move here* to move. On the desktop, Ctrl+click and Shift+click
-  select rows (Escape clears; the bar at the bottom has Move to… and Clear),
-  and rows drag, the selection with them, onto a folder of the list, a folder
+  make one, *Move here* to move. On the desktop, rows drag, the selection
+  with them, onto a folder of the list, a folder
   of the tree (a closed one opens when you hold the files over it) or a
   folder in the path above the list. A folder moves with all it holds; a name
   the folder already has is not moved (nothing is replaced), and the notice
@@ -2393,8 +2605,8 @@ The app uses a touch layout on Android (a tablet gets the same one):
   new one), Files, Conflicts, Settings, and the sync state with *Sync now*.
 - **One pane at a time**: a list, then the item, task or contact full screen,
   with a link back to the list at the top. Android's Back button goes back too.
-- **Items**: *Details* opens a sheet with the properties, the attachments,
-  the links and *Delete*.
+- **Items**: *Details* opens a sheet with the properties, the outline, the
+  links and the attachments; Delete is in ⋯.
 - **Editor**: a plain text area with a toolbar above the keyboard: heading
   (each tap adds a level), bold, italic, list, task, link, `[[` (link to an
   item: a list of matching titles appears as you type) and code, plus 📎 to
@@ -2407,9 +2619,10 @@ The app uses a touch layout on Android (a tablet gets the same one):
 - **Calendar**: Day, Agenda (the next two weeks, day by day) and Month (dots
   for the days with events; tap a day to open it). The Day view shows the
   hours of `app.calendar.hours` when set; "24h" shows the whole day.
-- **Tasks**: one list of the tasks in the lists chosen in Settings → Tasks
-  (every list by default; no board on the phone); with several lists, each
-  task shows its list's colour and name. Swipe a task to the right
+- **Tasks**: the tabs of the desktop and one list of the tasks in the lists
+  chosen in Settings → Tasks (every list by default; no board on the phone);
+  with several lists, each task shows its list's colour and name. A task
+  opens full screen with the desktop's drawer. Swipe a task to the right
   to complete it (or to reopen a completed one); the checkbox works as well.
   The field at the top adds a task with + (or the keyboard's send key).
 - **Contacts**: tap a phone number to open the dialer, an e-mail address to

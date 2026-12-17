@@ -36,6 +36,17 @@ export function linkedFile(link: string | null | undefined): string | null {
   return m ? m[1] : null
 }
 
+/** itemLink is the link an element carries to an item (Link to a note…, decision 0108). */
+export function itemLink(id: string): string {
+  return 'item:' + id
+}
+
+/** linkedItem reads the item ID from an element's link; null for any other link. */
+export function linkedItem(link: string | null | undefined): string | null {
+  const m = /^item:([0-9A-HJKMNP-TV-Z]{26})$/.exec(link ?? '')
+  return m ? m[1] : null
+}
+
 /** canPreview: the file is a picture the board can show itself. */
 export function canPreview(f: Pick<BoardFile, 'mime' | 'name'>): boolean {
   return /^image\/(png|jpeg|gif|webp|svg\+xml)$/.test(f.mime) && f.name !== 'board.svg'

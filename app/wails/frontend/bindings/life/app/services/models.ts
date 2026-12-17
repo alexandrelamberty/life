@@ -333,23 +333,59 @@ export interface ConfigView {
  */
 export interface Contact {
     "id": string;
+
+    /**
+     * dav:addressbooks/<slug>/<uid>, what links name
+     */
+    "ref": string;
     "book": string;
     "name": string;
     "given": string;
     "family": string;
     "org": string;
     "title": string;
-    "emails": string[] | null;
-    "phones": string[] | null;
+    "emails": ContactValue[] | null;
+    "phones": ContactValue[] | null;
+    "urls": string[] | null;
     "addresses": davdoc$0.Address[] | null;
 
     /**
      * Date "--MM-DD" when the year is unknown
      */
     "birthday": When;
+
+    /**
+     * Tags are the categories, Starred apart.
+     */
+    "tags": string[] | null;
+    "starred": boolean;
     "note": string;
     "note_html": string;
     "updated": string;
+
+    /**
+     * vCard VERSION
+     */
+    "version": string;
+
+    /**
+     * Duplicates are the contacts, in any address book, that share a phone
+     * number, an e-mail address or the name; SameCompany the others whose
+     * organisation is the same (accents and case ignored), by name.
+     */
+    "duplicates": ContactDuplicate[] | null;
+    "same_company": ContactSummary[] | null;
+}
+
+/**
+ * ContactDuplicate is another contact that looks like the same person:
+ * Reason is phone, email or name (davdoc.Duplicates).
+ */
+export interface ContactDuplicate {
+    "id": string;
+    "book": string;
+    "name": string;
+    "reason": string;
 }
 
 /**
@@ -367,14 +403,17 @@ export interface ContactInput {
     "family": string;
     "org": string;
     "title": string;
-    "emails": string[] | null;
-    "phones": string[] | null;
+    "emails": ContactValue[] | null;
+    "phones": ContactValue[] | null;
+    "urls": string[] | null;
     "addresses": davdoc$0.Address[] | null;
 
     /**
      * YYYY-MM-DD or --MM-DD; "" = none
      */
     "birthday": string;
+    "tags": string[] | null;
+    "starred": boolean;
     "note": string;
 }
 
@@ -388,10 +427,85 @@ export interface ContactSummary {
     "org"?: string;
 
     /**
-     * the first one
+     * job title
+     */
+    "title"?: string;
+
+    /**
+     * the preferred one, else the first
      */
     "email"?: string;
     "phone"?: string;
+    "starred"?: boolean;
+}
+
+/**
+ * ContactValue is an e-mail address or a phone number with its type and
+ * whether it is the preferred one (decision 0102).
+ */
+export interface ContactValue {
+    "value": string;
+
+    /**
+     * Type is cell, home, work, fax, other, or what the card says; "" = none.
+     */
+    "type": string;
+    "pref": boolean;
+}
+
+/**
+ * Counts are the numbers of the desktop app's menu (decision 0099).
+ */
+export interface Counts {
+    /**
+     * All is every live, unarchived item; Types by type (note, memo, …, and
+     * board for whiteboards, which Notes leaves out); Notebooks by slug.
+     */
+    "all": number;
+    "types": { [_ in string]?: number } | null;
+    "notebooks": { [_ in string]?: number } | null;
+
+    /**
+     * Tasks are the open tasks, Today those due by the end of today
+     * (overdue ones too), shopping lists left out as in the task list
+     * (decision 0066).
+     */
+    "tasks": number;
+    "today": number;
+
+    /**
+     * Contacts are the contacts of every address book.
+     */
+    "contacts": number;
+
+    /**
+     * Filters are the counts of the filters asked for, in their order.
+     */
+    "filters": number[] | null;
+}
+
+/**
+ * DayRef is an object of a day's activity.
+ */
+export interface DayRef {
+    "id": string;
+
+    /**
+     * an item type, or task, event
+     */
+    "type": string;
+    "title": string;
+
+    /**
+     * Ref is what a wikilink to it holds: the item's ID, or the task's or
+     * event's dav:calendars/<slug>/<uid>.
+     */
+    "ref": string;
+
+    /**
+     * Time is an event's start (HH:MM, "" all day) or when a task was done.
+     */
+    "time"?: string;
 }
 
 /**
@@ -489,6 +603,11 @@ export interface Event {
      */
     "alarms": number;
     "updated": string;
+
+    /**
+     * the task it blocks time for (decision 0103)
+     */
+    "task"?: TaskRef | null;
 }
 
 /**
@@ -508,6 +627,12 @@ export interface EventInput {
     "all_day": boolean;
     "rrule": string;
     "body": string;
+
+    /**
+     * Task makes the event a time block of this task (its ID): RELATED-TO
+     * names the task's UID (decision 0103). "" keeps what the event has.
+     */
+    "task"?: string;
 }
 
 /**
@@ -564,6 +689,26 @@ export interface FileEntry {
      * /sharefile/<share>/<path>
      */
     "url": string;
+
+    /**
+     * Tags and Links: what this device keeps about the file (decision
+     * 0105); in List only.
+     */
+    "tags"?: string[] | null;
+    "links"?: number;
+}
+
+/**
+ * FileInfo is what Life keeps about a file of a share, as the details pane
+ * shows it: its tags and what it is linked to.
+ */
+export interface FileInfo {
+    "tags": string[] | null;
+
+    /**
+     * a missing one has Kind ""
+     */
+    "links": LinkedObject[] | null;
 }
 
 /**
@@ -595,6 +740,14 @@ export interface FileView {
      * placeholder, which the page mounts the viewer into.
      */
     "html": string;
+}
+
+/**
+ * FolderCount is how many entries a folder holds; -1 when it cannot be read.
+ */
+export interface FolderCount {
+    "path": string;
+    "count": number;
 }
 
 /**
@@ -685,6 +838,17 @@ export interface ItemFilter {
      * items in it or a lower level of it (decisions 0041, 0080)
      */
     "category": string;
+
+    /**
+     * NoCategory keeps items without a category (decision 0099).
+     */
+    "no_category"?: boolean;
+
+    /**
+     * Text keeps items whose title or body holds every word of it, case
+     * ignored (the list's filter field, decision 0107).
+     */
+    "text"?: string;
     "notebook": string;
 
     /**
@@ -706,6 +870,14 @@ export interface ItemFilter {
      * PinnedFirst lists pinned items before the others (decision 0061).
      */
     "pinned_first": boolean;
+
+    /**
+     * UpdatedFrom and UpdatedBefore keep items changed in [from, before),
+     * RFC 3339 times; "" leaves that side open (a saved filter's period,
+     * decision 0099).
+     */
+    "updated_from"?: string;
+    "updated_before"?: string;
 
     /**
      * store.ItemSorts: updated (default), updated-asc, created, created-asc, title, title-desc
@@ -733,6 +905,11 @@ export interface ItemSummary {
     "board": boolean;
 
     /**
+     * a whiteboard's picture (board.svg) for its thumbnail; "" before its first save (decision 0108)
+     */
+    "picture"?: string;
+
+    /**
      * idea/project status, article read_status
      */
     "status"?: string;
@@ -746,6 +923,7 @@ export interface ItemSummary {
      * notes, projects, articles (decisions 0041, 0080)
      */
     "category"?: string;
+    "created": string;
     "updated": string;
     "excerpt": string;
 }
@@ -768,11 +946,47 @@ export interface Journal {
     "summary": string;
 
     /**
+     * Mood is one of rough, meh, okay, good, great, or "" (X-LIFE-MOOD);
+     * Tags are its CATEGORIES (decision 0101).
+     */
+    "mood": string;
+    "tags": string[] | null;
+    "words": number;
+
+    /**
      * Markdown
      */
     "body": string;
     "html": string;
     "updated": string;
+}
+
+/**
+ * JournalDay is what the journal shows beside an entry ("This day",
+ * decision 0101).
+ */
+export interface JournalDay {
+    "date": string;
+
+    /**
+     * Done are the tasks completed that day (shopping lists left out).
+     */
+    "done": DayRef[] | null;
+
+    /**
+     * Edited are the items, memos aside, created that day or last changed
+     * on it; Memos the memos.
+     */
+    "edited": DayRef[] | null;
+    "memos": DayRef[] | null;
+    "events": DayRef[] | null;
+
+    /**
+     * OnThisDay are the entries of the same day and month in earlier years,
+     * newest first; Last is the latest entry before the day.
+     */
+    "on_this_day": JournalSummary[] | null;
+    "last": JournalSummary | null;
 }
 
 /**
@@ -788,6 +1002,13 @@ export interface JournalInput {
     "date": string;
     "summary": string;
     "body": string;
+
+    /**
+     * Mood and Tags change the entry's mood ("" removes it) and tags when
+     * given; nil keeps them (decision 0101).
+     */
+    "mood"?: string | null;
+    "tags"?: string[] | null;
 }
 
 /**
@@ -798,6 +1019,9 @@ export interface JournalSummary {
     "date": string;
     "summary": string;
     "excerpt": string;
+    "mood"?: string;
+    "tags": string[] | null;
+    "words": number;
 }
 
 /**
@@ -940,6 +1164,11 @@ export interface Occurrence {
     "end": string;
     "all_day": boolean;
     "recurring": boolean;
+
+    /**
+     * Task is the task the event blocks time for (decision 0103).
+     */
+    "task"?: TaskRef | null;
 }
 
 /**
@@ -1057,6 +1286,20 @@ export interface Prefs {
      * notifications on Android. Only SetSystemLanguages changes them.
      */
     "system_languages"?: string[] | null;
+
+    /**
+     * SavedFilters are the menu's saved filters (decision 0099), on this
+     * device. Only SetSavedFilters changes them.
+     */
+    "saved_filters"?: SavedFilter[] | null;
+}
+
+/**
+ * Progress is how many of a task's subtasks are done.
+ */
+export interface Progress {
+    "done": number;
+    "total": number;
 }
 
 /**
@@ -1120,6 +1363,32 @@ export interface SaveResult {
     "saved": boolean;
     "entries": number;
     "host_key"?: HostKey | null;
+}
+
+/**
+ * SavedFilter is a filter of the item lists kept under a name in the menu
+ * (decision 0099): the list it opens, by its address.
+ */
+export interface SavedFilter {
+    /**
+     * a ULID; SetSavedFilters gives one to a new filter
+     */
+    "id": string;
+
+    /**
+     * what the menu shows
+     */
+    "name": string;
+
+    /**
+     * Type is the list: "" for every item, an item type, or board.
+     */
+    "type": string;
+
+    /**
+     * Query is the list's query string, as in its address: tag=linux&period=month.
+     */
+    "query": string;
 }
 
 /**
@@ -1218,6 +1487,26 @@ export interface Settings {
 export interface ShareBackups {
     "share": string;
     "backups": client$0.BackupInfo[] | null;
+}
+
+/**
+ * ShareStatus is whether a share answers and how full it is.
+ */
+export interface ShareStatus {
+    "name": string;
+    "online": boolean;
+
+    /**
+     * why it is not online
+     */
+    "error"?: string;
+
+    /**
+     * Used and Total, in bytes, when the share says (HasUsage).
+     */
+    "has_usage": boolean;
+    "used": number;
+    "total": number;
 }
 
 /**
@@ -1577,6 +1866,18 @@ export interface Task {
     "due": When;
     "overdue": boolean;
     "completed"?: string;
+
+    /**
+     * Tags are the task's CATEGORIES; Notes says it has a description.
+     */
+    "tags": string[] | null;
+    "notes": boolean;
+
+    /**
+     * Subtasks counts the task's subtasks, done and in all, in a top-level
+     * list (decision 0100); nil without any or in other lists.
+     */
+    "subtasks"?: Progress | null;
 }
 
 /**
@@ -1612,6 +1913,12 @@ export interface TaskDetail {
     "due": When;
     "overdue": boolean;
     "completed"?: string;
+
+    /**
+     * Tags are the task's CATEGORIES; Notes says it has a description.
+     */
+    "tags": string[] | null;
+    "notes": boolean;
     "start": When;
     "percent": number;
     "body": string;
@@ -1621,7 +1928,21 @@ export interface TaskDetail {
      * completing it completes the whole series (decision 0026)
      */
     "repeats": boolean;
+
+    /**
+     * the rule it repeats by, as written; "" for none
+     */
+    "rrule": string;
     "categories": string[] | null;
+
+    /**
+     * Subtasks are the tasks whose parent it is, in any list, in the list
+     * order; Parent the task it is a subtask of (decision 0100).
+     */
+    "subtasks": Task[] | null;
+    "parent"?: Task | null;
+    "created": string;
+    "updated": string;
 }
 
 /**
@@ -1643,6 +1964,12 @@ export interface TaskFilter {
     "show": string;
     "lists": string[] | null;
     "category": string;
+
+    /**
+     * TopLevel leaves out subtasks whose parent is among the lists' tasks,
+     * and counts them on the parent instead (the board, decision 0100).
+     */
+    "top_level"?: boolean;
 }
 
 /**
@@ -1659,6 +1986,27 @@ export interface TaskInput {
     "due": When;
     "priority": number;
     "body": string;
+
+    /**
+     * Tags replace the task's CATEGORIES; nil keeps them.
+     */
+    "tags"?: string[] | null;
+
+    /**
+     * Parent makes a new task a subtask of this task (its ID), in its list
+     * unless List says otherwise (decision 0100). Ignored on a change.
+     */
+    "parent"?: string;
+}
+
+/**
+ * TaskRef names a task an event blocks time for.
+ */
+export interface TaskRef {
+    "id": string;
+    "summary": string;
+    "list": string;
+    "done": boolean;
 }
 
 /**

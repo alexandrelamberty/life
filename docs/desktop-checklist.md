@@ -186,3 +186,33 @@ database), and a second device (`life --db /tmp/other.db login …`).
       contact; the forms' pickers mark the default.
 - [x] Set `task_list` in `config.toml`: the page shows that default as coming
       from config.toml and does not let you change it.
+
+## The redesigned screens (v0.9)
+
+What the Xvfb checks of v0.9 could not do: dragging, and the real desktop at
+1920×1080 in both themes. Decisions 0098–0109 say what each screen should do.
+
+- [ ] Light and dark (Settings → Appearance): every screen below reads well
+      in both, nothing in a colour of the old theme.
+- [ ] The menu: counts match the lists; a notebook click filters the list; a
+      saved filter made from a list's filter button comes back after a
+      restart, and its right-click menu renames and deletes it.
+- [ ] Today: *Move all to today* and a row's snooze move the tasks (and
+      `life task list` agrees); the quick capture's Tab switches the type.
+- [ ] Items: the filter field, chips and `#tag`; rows grouped by date; a
+      row whose text starts with a `[[…]]` link shows the linked title.
+- [ ] Tasks board: drag a card to another column and between cards; the
+      placeholder shows where it lands; the drawer's subtasks add and tick.
+- [ ] Calendar: drag across empty hours makes an event of that span; drag a
+      task from *To schedule* into the week makes a time block, which opens
+      the task from its popover.
+- [ ] Journal: typing saves on its own (the entry is there after a restart);
+      mood and tags stick; `life journal edit` on that entry saves without a
+      warning.
+- [ ] Contacts: star, the A–Z rail, Compare on two duplicates.
+- [ ] Files: pin a folder, tag a file, *Link to…* an item; rename the file
+      in the app and its tags follow.
+- [ ] Whiteboards: a board's thumbnail in the gallery; Present walks the
+      frames; Export SVG, PNG and PDF open in other programs.
+- [ ] Categories panel: drag a category onto another and onto the empty
+      space; merge, pin to the menu, and the keyboard keys.

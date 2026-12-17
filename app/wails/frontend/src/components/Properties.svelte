@@ -1,37 +1,36 @@
 <script lang="ts">
   // An item's properties, edited one at a time with the CLI's `set` rules
-  // (ItemService.Set), so validation is the same. placement "top": type,
-  // notebook and status in a row above the text; "side": the rest, for the
-  // side panel.
+  // (ItemService.Set), so validation is the same: a label / value grid in
+  // the Details panel (decision 0107). Type converts the item; the tags are
+  // under the title (ItemTags).
   import { locale, t, typeName } from '../lib/i18n.svelte'
   import X from '@lucide/svelte/icons/x'
   import { ItemService, UI, message, type Item, type Collection } from '../lib/api'
-  import { choices, fieldName, listLabels, setExpr, shortURL, splitFields, statusName, tagList } from '../lib/fields'
+  import { choices, fieldLabel, fieldName, listLabels, setExpr, shortURL, statusName } from '../lib/fields'
   import IconButton from './IconButton.svelte'
   import { categorized } from '../lib/categories'
   import { itemTypes } from '../lib/route'
   import { app, attempt } from '../lib/state.svelte'
   import SuggestInput from './SuggestInput.svelte'
+  import Property from './ui/Property.svelte'
+  import PropertyGrid from './ui/PropertyGrid.svelte'
+  import Toggle from './ui/Toggle.svelte'
 
-  let {
-    item,
-    onchange,
-    placement = 'side',
-  }: { item: Item; onchange: (it: Item) => void; placement?: 'top' | 'side' } = $props()
+  let { item, onchange }: { item: Item; onchange: (it: Item) => void } = $props()
 
-  let fields = $derived(splitFields(item.fields ?? []))
+  // Status first, as the list shows it; then the type's other fields.
+  let fields = $derived([...(item.fields ?? [])].sort((a, b) => Number(b.name === 'status') - Number(a.name === 'status')))
 
   let notebooks: Collection[] = $state([])
   let categories: string[] = $state([])
-  let newTag = $state('')
   /** The URL being typed into each list field (sources, websites). */
   let newURL: Record<string, string> = $state({})
 
   $effect(() => {
     void app.version
-    if (placement === 'top') ItemService.Notebooks().then((n) => (notebooks = n ?? []))
+    ItemService.Notebooks().then((n) => (notebooks = n ?? []))
     // Suggestions for a category: the ones other items of the type use.
-    if (placement === 'side' && categorized(item.type))
+    if (categorized(item.type))
       ItemService.Categories(item.type).then((c) => (categories = (c ?? []).map((x) => x.name)))
   })
 
@@ -64,13 +63,6 @@
     } catch (err) {
       app.notify(message(err), true)
     }
-  }
-
-  function addTags(e: SubmitEvent) {
-    e.preventDefault()
-    const tags = tagList(newTag)
-    if (tags.length) set(`tags+=${tags.join(',')}`)
-    newTag = ''
   }
 </script>
 
@@ -117,114 +109,47 @@
   {/if}
 {/snippet}
 
-{#if placement === 'top'}
-  <div class="top">
-    <label>
-      <span>{t('props.type')}</span>
-      <select value={item.type} onchange={(e) => convert(e.currentTarget.value)}>
-        {#each itemTypes as ty (ty)}<option value={ty}>{typeName(ty)}</option>{/each}
-      </select>
-    </label>
-    <label>
-      <span>{t('props.notebook')}</span>
-      <select value={item.notebook} onchange={(e) => set(setExpr('notebook', e.currentTarget.value))}>
-        {#each notebooks as n (n.slug)}<option value={n.slug}>{n.name || n.slug}</option>{/each}
-        {#if !notebooks.some((n) => n.slug === item.notebook)}<option value={item.notebook}>{item.notebook}</option>{/if}
-      </select>
-    </label>
-    {#each fields.top as f (f.name)}
-      <label><span>{fieldName(f.name)}</span>{@render field(f)}</label>
-    {/each}
-  </div>
-{:else}
-<dl>
-  {#each fields.side as f (f.name)}
-    <dt>{fieldName(f.name)}</dt>
-    <dd>{@render field(f)}</dd>
+{#snippet when(iso: string)}
+  <time datetime={iso} title={new Date(iso).toLocaleString(locale())}>
+    {new Date(iso).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' })}
+  </time>
+{/snippet}
+
+<PropertyGrid labelWidth="6.5rem">
+  <Property label={t('props.type')}>
+    <select value={item.type} onchange={(e) => convert(e.currentTarget.value)} aria-label={t('props.type')}>
+      {#each itemTypes as ty (ty)}<option value={ty}>{typeName(ty)}</option>{/each}
+    </select>
+  </Property>
+  <Property label={t('props.notebook')}>
+    <select value={item.notebook} onchange={(e) => set(setExpr('notebook', e.currentTarget.value))} aria-label={t('props.notebook')}>
+      {#each notebooks as n (n.slug)}<option value={n.slug}>{n.name || n.slug}</option>{/each}
+      {#if !notebooks.some((n) => n.slug === item.notebook)}<option value={item.notebook}>{item.notebook}</option>{/if}
+    </select>
+  </Property>
+  {#each fields as f (f.name)}
+    <Property label={fieldLabel(f.name)} wide={f.kind === 'list' && app.mobile}>{@render field(f)}</Property>
   {/each}
-  <dt>{t('props.tags')}</dt>
-  <dd>
-    <div class="row">
-      {#each item.tags as tag (tag)}
-        <span class="chip">
-          <a href="#/items?tag={encodeURIComponent(tag)}">#{tag}</a>
-          <button class="link" title={t('props.remove', { value: tag })} onclick={() => set(`tags-=${tag}`)}>×</button>
-        </span>
-      {/each}
-    </div>
-    <form onsubmit={addTags}><input bind:value={newTag} placeholder={t('props.add_tags')} aria-label={t('props.add_tags')} /></form>
-  </dd>
-  <dt>{t('props.flags')}</dt>
-  <dd class="row">
-    <label class="check"><input type="checkbox" checked={item.pinned} onchange={(e) => set(`pinned=${e.currentTarget.checked}`)} /> {t('props.pinned')}</label>
-    <label class="check"><input type="checkbox" checked={item.archived} onchange={(e) => set(`archived=${e.currentTarget.checked}`)} /> {t('props.archived')}</label>
-  </dd>
-  <dt>{t('props.dates')}</dt>
-  <dd class="muted small">
-    {t('props.created', { when: new Date(item.created).toLocaleString(locale()) })}<br />{t('props.updated', { when: new Date(item.updated).toLocaleString(locale()) })}
-  </dd>
-</dl>
-{/if}
+  <Property label={t('props.created_label')}>{@render when(item.created)}</Property>
+  <Property label={t('props.updated_label')}>{@render when(item.updated)}</Property>
+  <Property label={t('props.pinned_label')}>
+    <Toggle checked={item.pinned} label={t('props.pinned_label')} onchange={(on) => set(`pinned=${on}`)} />
+  </Property>
+  <Property label={t('props.archived_label')}>
+    <Toggle checked={item.archived} label={t('props.archived_label')} onchange={(on) => set(`archived=${on}`)} />
+  </Property>
+</PropertyGrid>
 
 <style>
-  .top {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.4rem 1rem;
-    margin: 0.25rem 0 0.75rem;
-  }
-  .top label {
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    gap: 0.4rem;
-    color: var(--fg);
-  }
-  .top span {
-    font-size: 0.75rem;
-    text-transform: uppercase;
-    color: var(--fg-muted);
-  }
-  .top select,
-  .top input {
-    width: auto;
-    padding: 0.15rem 0.35rem;
-    font-size: 0.9em;
-  }
-  dl {
-    margin: 0;
-    display: grid;
-    /* One column as wide as the panel: a long value (a URL) is cut, not widening it. */
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0.2rem;
-  }
-  dt {
-    font-size: 0.75rem;
-    text-transform: uppercase;
-    color: var(--fg-muted);
-    margin-top: 0.5rem;
-  }
-  dd {
-    margin: 0;
-    min-width: 0;
-  }
-  dd > select,
-  dd > input,
-  form input {
+  select,
+  input {
     width: 100%;
   }
   form {
-    margin-top: 0.3rem;
+    margin-top: 0.2rem;
   }
-  label.check {
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    gap: 0.3em;
-    color: var(--fg);
-  }
-  .small {
-    font-size: 0.85em;
+  time {
+    font-size: var(--text-sm);
   }
   .urls {
     list-style: none;
@@ -243,8 +168,5 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-  .urls + form {
-    margin-top: 0.2rem;
   }
 </style>

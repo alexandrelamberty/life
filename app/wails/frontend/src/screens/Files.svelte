@@ -1,44 +1,83 @@
 <script lang="ts">
   // Files (decision 0076): a file manager over the network shares of
-  // Settings → Network shares. The folder on the left, the selected file on
-  // the right in the viewer the text would show it with; open it in its
-  // program, pop it out, save it elsewhere, attach it to an item, rename or
-  // delete it. Files are uploaded with the button or dropped on the list
-  // (desktop). On the phone, the folder or the file, one at a time.
+  // Settings → Network shares. Redesigned in v0.9 (decisions 0104, 0105):
   //
-  // Moving inside a share (decision 0086): Move to… on a row or the file
-  // picks a folder; on the desktop Ctrl/Shift+click selects rows, and rows
-  // drag onto a folder of the list, the tree or the path above.
+  // - on the left the locations (each share's protocol and whether it
+  //   answers, its folders as a compact tree without system folders), the
+  //   pinned folders and how full each share is (components/files/Locations);
+  // - in the middle the folder: its path as the title, a search inside it,
+  //   a list sortable by name, kind, size and date or a grid, a check box
+  //   on each row and a bar for what is selected (download, move, link,
+  //   delete), drop to upload;
+  // - on the right the file open (components/files/FilePreview): its viewer,
+  //   a PDF with its pages and zoom, its details, links and tags.
+  //
+  // Moving inside a share (decision 0086): Move to… or rows dragged onto a
+  // folder of the list, the tree or the path. On the phone, the folder or
+  // the file, one at a time, and a menu of shares.
   import { locale, t } from '../lib/i18n.svelte'
-  import ChevronLeft from '@lucide/svelte/icons/chevron-left'
   import ChevronRight from '@lucide/svelte/icons/chevron-right'
   import Download from '@lucide/svelte/icons/download'
-  import ExternalLink from '@lucide/svelte/icons/external-link'
-  import Folder from '@lucide/svelte/icons/folder'
+  import Ellipsis from '@lucide/svelte/icons/ellipsis'
   import FolderInput from '@lucide/svelte/icons/folder-input'
   import FolderPlus from '@lucide/svelte/icons/folder-plus'
-  import Paperclip from '@lucide/svelte/icons/paperclip'
-  import Pencil from '@lucide/svelte/icons/pencil'
-  import PictureInPicture2 from '@lucide/svelte/icons/picture-in-picture-2'
+  import LayoutGrid from '@lucide/svelte/icons/layout-grid'
+  import Link2 from '@lucide/svelte/icons/link-2'
+  import List from '@lucide/svelte/icons/list'
+  import Pin from '@lucide/svelte/icons/pin'
   import RefreshCw from '@lucide/svelte/icons/refresh-cw'
+  import Search from '@lucide/svelte/icons/search'
   import Trash2 from '@lucide/svelte/icons/trash-2'
   import Upload from '@lucide/svelte/icons/upload'
-  import type { Component } from 'svelte'
+  import X from '@lucide/svelte/icons/x'
+  import ArrowDown from '@lucide/svelte/icons/arrow-down'
+  import ArrowUp from '@lucide/svelte/icons/arrow-up'
   import ChooseItem from '../components/ChooseItem.svelte'
-  import FileIcon from '../components/FileIcon.svelte'
-  import FileTree from '../components/FileTree.svelte'
+  import ContextMenu, { type MenuEntry } from '../components/ContextMenu.svelte'
+  import FilePreview from '../components/files/FilePreview.svelte'
+  import Locations from '../components/files/Locations.svelte'
+  import TypeBadge from '../components/files/TypeBadge.svelte'
   import IconButton from '../components/IconButton.svelte'
   import MoveToFolder from '../components/MoveToFolder.svelte'
   import NameDialog from '../components/NameDialog.svelte'
-  import SelectionBar from '../components/SelectionBar.svelte'
-  import PanelToggles from '../components/PanelToggles.svelte'
   import Splitter from '../components/Splitter.svelte'
-  import { FileService, ShareService, UI, events, message, on, type FileEntry, type FileListing, type SearchResult, type ShareView } from '../lib/api'
+  import Segmented from '../components/ui/Segmented.svelte'
+  import {
+    FileService,
+    ShareService,
+    UI,
+    events,
+    message,
+    on,
+    type FileEntry,
+    type FileListing,
+    type PinnedFolder,
+    type SearchResult,
+    type ShareStatus,
+    type ShareView,
+  } from '../lib/api'
   import { humanSize, fileBase64 } from '../lib/attach'
-  import { showList } from '../lib/columns'
-  import type { Embed } from '../lib/embeds/embed'
-  import { viewers } from '../lib/embeds/viewers'
-  import { baseName, canMoveInto, countText, crumbs, fileEmbed, filesHref, joinPath, moveNotice } from '../lib/files'
+  import {
+    baseName,
+    canMoveInto,
+    crumbs,
+    fileEmbed,
+    filesHref,
+    isPinned,
+    isSystemName,
+    joinPath,
+    kindText,
+    matches,
+    moveNotice,
+    nextSort,
+    readSort,
+    sortEntries,
+    sortText,
+    togglePin,
+    totalSize,
+    type Sort,
+    type SortKey,
+  } from '../lib/files'
   import { dragged, kept, moveData, moveType, mods, none, select, selecting, type Selection } from '../lib/move'
   import { href } from '../lib/route'
   import { kindLabel } from '../lib/shares'
@@ -46,53 +85,101 @@
 
   let { share = '', path = '', file = '' }: { share?: string; path?: string; file?: string } = $props()
 
+  // Kept on this device: list or grid, the sort, system folders shown.
+  const viewKey = 'files.view'
+  const sortKey = 'files.sort'
+  const hiddenKey = 'files.show-hidden'
+  const kept_ = (k: string) => {
+    try {
+      return localStorage.getItem(k)
+    } catch {
+      return null
+    }
+  }
+  const keep = (k: string, v: string) => {
+    try {
+      localStorage.setItem(k, v)
+    } catch {
+      /* private mode: not kept */
+    }
+  }
+
   let shareList = $state<ShareView[] | null>(null)
   let listing = $state<FileListing | null>(null)
   let error = $state('')
   let loading = $state(false)
   let busy = $state('')
   let picker: HTMLInputElement | undefined = $state()
-  // The dialogs: a name for a new folder or a rename, an item to attach to.
+  let status: Record<string, ShareStatus | undefined> = $state({})
+  let pins: PinnedFolder[] = $state([])
+  let counts: Record<string, number> = $state({})
+  let view = $state(kept_(viewKey) === 'grid' ? 'grid' : 'list')
+  let sort: Sort = $state(readSort(kept_(sortKey)))
+  let showHidden = $state(kept_(hiddenKey) === '1')
+  let query = $state('')
+  // The dialogs: a name for a new folder or a rename, an item to attach to,
+  // what to link (decision 0105), a menu of a row.
   let naming: { title: string; value: string; action: string; done: (name: string) => Promise<void> } | null = $state(null)
   let attaching: FileEntry | null = $state(null)
+  let linking: string[] | null = $state(null)
+  let rowMenu: { x: number; y: number; entry: FileEntry } | null = $state(null)
   // Moving (decision 0086): the rows selected (their paths), the paths
   // being dragged and the folder under them, the paths Move to… is for.
   let sel: Selection = $state(none)
   let dragging: string[] | null = $state(null)
   let dropAt: string | null = $state(null)
   let moving: string[] | null = $state(null)
+  let preview: FilePreview | undefined = $state()
+  let locations: Locations | undefined = $state()
 
   let canOpen = $derived(app.settings?.platform?.open_files ?? true)
   let desktop = $derived(!app.mobile)
   let entries = $derived(listing?.entries ?? [])
   let selected = $derived(file ? (entries.find((e) => e.name === file && !e.dir) ?? null) : null)
-  let listShown = $derived(showList(app.hiddenPanels.list, !!selected, app.mobile))
-  let listWidth = $derived(app.columnWidths['files.list'])
+  let shown = $derived(sortEntries(entries.filter((e) => (showHidden || !isSystemName(e.name)) && matches(e, query)), sort))
+  let hiddenHere = $derived(showHidden ? 0 : entries.filter((e) => isSystemName(e.name)).length)
+  let order = $derived(shown.map((e) => e.path))
+  let picked = $derived(entries.filter((e) => sel.ids.includes(e.path)))
+  let pickedSize = $derived(totalSize(picked))
   let treeWidth = $derived(app.columnWidths['files.tree'])
-  // The folder tree, on the desktop: every share's folders.
-  let tree: FileTree | undefined = $state()
-  let withTree = $derived(desktop && listShown && !!shareList?.length)
+  let withTree = $derived(desktop && !!shareList?.length)
   let current = $derived(shareList?.find((s) => s.name === share) ?? null)
-  let order = $derived(entries.map((e) => e.path))
+  let here = $derived(path ? baseName(path) : share)
+  let pinned = $derived(isPinned(pins, share, path))
 
-  // Rows no longer listed (another folder, a refresh) leave the selection.
+  // Rows no longer shown (another folder, a refresh, the search) leave the selection.
   $effect(() => {
     const k = kept(sel, order)
     if (k !== sel) sel = k
   })
 
-  // The shares; without one in the route, the first.
+  // The shares; without one in the route, the first. Then whether each
+  // answers and how full it is, and the pinned folders.
   $effect(() => {
     ShareService.List()
       .then((v) => {
         shareList = v ?? []
         if (!share && shareList.length) go(filesHref(shareList[0].name))
+        checkShares()
       })
       .catch((e) => {
         shareList = []
         error = message(e)
       })
+    FileService.PinnedFolders()
+      .then((p) => (pins = p ?? []))
+      .catch(() => {})
   })
+
+  function checkShares() {
+    for (const s of shareList ?? []) {
+      FileService.Status(s.name)
+        .then((st) => {
+          if (st) status = { ...status, [s.name]: st }
+        })
+        .catch(() => {})
+    }
+  }
 
   // The folder, again when the route names another.
   let loaded = ''
@@ -100,6 +187,7 @@
     const key = share + '\0' + path
     if (!share || key === loaded) return
     loaded = key
+    query = ''
     load()
   })
 
@@ -111,6 +199,14 @@
       if (want !== share + '\0' + path) return
       listing = l
       error = ''
+      counts = {}
+      if (l?.entries?.some((e) => e.dir)) {
+        FileService.Counts(share, path)
+          .then((c) => {
+            if (want === share + '\0' + path) counts = Object.fromEntries((c ?? []).map((x) => [x.path, x.count]))
+          })
+          .catch(() => {})
+      }
     } catch (e) {
       if (want !== share + '\0' + path) return
       listing = null
@@ -118,6 +214,12 @@
     } finally {
       loading = false
     }
+  }
+
+  function refresh() {
+    load()
+    locations?.reload(share, path)
+    checkShares()
   }
 
   async function act<T>(label: string, p: () => Promise<T>, done = ''): Promise<T | undefined> {
@@ -134,16 +236,6 @@
     }
   }
 
-  // The viewer of the selected file: loaded the first time a kind is shown.
-  let Viewer: Component<{ embed: Embed }> | null = $state(null)
-  $effect(() => {
-    const kind = selected?.viewer ?? ''
-    Viewer = null
-    if (!(kind in viewers)) return
-    viewers[kind]().then((m) => {
-      if ((selected?.viewer ?? '') === kind) Viewer = m.default
-    })
-  })
   let embed = $derived(
     selected
       ? {
@@ -167,6 +259,17 @@
     if (ok) app.notify(t('files.saved', { name: e.name }))
   }
 
+  // Download of several (desktop): into a folder chosen once.
+  async function saveAll(list: FileEntry[]) {
+    const files = list.filter((e) => !e.dir)
+    if (files.length === 1) return save(files[0])
+    if (!files.length) return
+    const dir = await act('choose', () => UI.ChooseFolder(t('files.download_to')))
+    if (!dir) return
+    const n = await act('save', () => FileService.SaveInto(share, files.map((e) => e.path), dir))
+    if (n) app.notify(t('files.downloaded', { n }))
+  }
+
   function newFolder() {
     naming = {
       title: t('files.new_folder'),
@@ -175,7 +278,7 @@
       done: async (name) => {
         if (await act('mkdir', () => FileService.Mkdir(share, path, name))) {
           await load()
-          tree?.reload(share, path)
+          locations?.reload(share, path)
         }
       },
     }
@@ -190,24 +293,38 @@
         const n = await act('rename', () => FileService.Rename(share, e.path, name))
         if (!n) return
         await load()
-        if (e.dir) tree?.reload(share, path)
+        if (e.dir) {
+          locations?.reload(share, path)
+          pins = (await FileService.PinnedFolders().catch(() => pins)) ?? []
+        }
         if (file === e.name) go(filesHref(share, path, n.name))
       },
     }
   }
 
-  async function remove(e: FileEntry) {
+  async function remove(list: FileEntry[]) {
+    if (!list.length) return
+    const one = list.length === 1 ? list[0] : null
     const ok = await confirmDialog({
-      title: t('files.delete.title', { name: e.name }),
-      message: t(e.dir ? 'files.delete.folder' : 'files.delete.file', { name: e.name, share }),
+      title: one ? t('files.delete.title', { name: one.name }) : t('files.delete.title_n', { n: list.length }),
+      message: one ? t(one.dir ? 'files.delete.folder' : 'files.delete.file', { name: one.name, share }) : t('files.delete.many', { n: list.length, share }),
       confirm: t('common.delete'),
       danger: true,
     })
     if (!ok) return
-    if ((await act('delete', () => FileService.Remove(share, e.path), t('files.deleted', { name: e.name }))) === undefined) return
+    let done = 0
+    for (const e of list) {
+      if ((await act('delete', () => FileService.Remove(share, e.path))) === undefined) break
+      done++
+    }
+    if (done) app.notify(one ? t('files.deleted', { name: one.name }) : t('files.deleted_n', { n: done }))
+    sel = none
     await load()
-    if (e.dir) tree?.reload(share, path)
-    if (file === e.name) go(filesHref(share, path))
+    if (list.some((e) => e.dir)) {
+      locations?.reload(share, path)
+      pins = (await FileService.PinnedFolders().catch(() => pins)) ?? []
+    }
+    if (list.some((e) => e.name === file)) go(filesHref(share, path))
   }
 
   async function attachTo(item: SearchResult | null) {
@@ -218,6 +335,24 @@
     if (!a) return
     app.changed()
     app.notify(t('files.attached', { name: e.name, item: item.title || t('files.the_item') }))
+  }
+
+  // Link to… (decision 0105): the files are linked to the item chosen.
+  async function linkTo(item: SearchResult | null) {
+    const paths = linking
+    linking = null
+    if (!item || !paths?.length) return
+    const n = await act('link', () => FileService.Link(share, paths, item.ref))
+    if (!n) return
+    app.notify(n === 1 ? t('files.linked_one', { name: baseName(paths[0]), item: item.title || t('files.the_item') }) : t('files.linked', { n, item: item.title || t('files.the_item') }))
+    sel = none
+    await load()
+    preview?.reload()
+  }
+
+  async function setPins(next: PinnedFolder[]) {
+    const p = await act('pin', () => FileService.SetPinnedFolders(next))
+    if (p) pins = p
   }
 
   function uploaded(list: (FileEntry | null)[]) {
@@ -238,7 +373,7 @@
   }
 
   // The phone: files picked with the system's picker, sent as base64.
-  async function picked(files: FileList | null) {
+  async function picked_(files: FileList | null) {
     if (!files?.length) return
     const done: (FileEntry | null)[] = []
     for (const f of files) {
@@ -252,7 +387,7 @@
     await load()
   }
 
-  // Files dropped from the file manager on the list (desktop).
+  // Files dropped from the file manager anywhere on the folder (desktop).
   $effect(() => {
     if (!desktop) return
     return on(events.filesDropped, (d: { paths: string[]; target?: string }) => {
@@ -269,6 +404,16 @@
     }
     sel = none
     opened(e)
+  }
+
+  // The check box: adds or takes away one row, Shift a range.
+  function check(ev: MouseEvent, e: FileEntry) {
+    ev.stopPropagation()
+    sel = select(sel, e.path, order, { toggle: true, range: ev.shiftKey })
+  }
+
+  function checkAll() {
+    sel = sel.ids.length === order.length ? none : { ids: [...order], anchor: order[0] ?? '' }
   }
 
   function dragStart(ev: DragEvent, e: FileEntry) {
@@ -313,16 +458,17 @@
     if (n.text) app.notify(n.text, n.error)
     sel = none
     await load()
-    // The tree: the folders moved from and to, when folders moved.
+    // The tree and the pins: the folders moved from and to, when folders moved.
     if (r.entries?.some((e) => e.dir)) {
-      tree?.reload(share, path)
-      tree?.reload(share, dir)
+      locations?.reload(share, path)
+      locations?.reload(share, dir)
+      pins = (await FileService.PinnedFolders().catch(() => pins)) ?? []
     }
     if (file && paths.includes(joinPath(path, file)) && r.entries?.some((e) => e.name === file)) go(filesHref(share, path))
   }
 
   function onKey(ev: KeyboardEvent) {
-    if (ev.key === 'Escape' && sel.ids.length && !ev.defaultPrevented && !moving && !naming) sel = none
+    if (ev.key === 'Escape' && sel.ids.length && !ev.defaultPrevented && !moving && !naming && !linking && !rowMenu) sel = none
   }
 
   function opened(e: FileEntry) {
@@ -330,63 +476,144 @@
     else go(filesHref(share, path, e.name))
   }
 
+  function sortBy(k: SortKey) {
+    sort = nextSort(sort, k)
+    keep(sortKey, sortText(sort))
+  }
+
+  function setView(v: string) {
+    view = v
+    keep(viewKey, v)
+  }
+
+  function setHidden(v: boolean) {
+    showHidden = v
+    keep(hiddenKey, v ? '1' : '0')
+  }
+
   function when(s: string): string {
     if (!s) return ''
-    const d = new Date(s)
-    return d.toLocaleDateString(locale(), { year: 'numeric', month: 'short', day: 'numeric' }) + ' ' + d.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })
+    return new Date(s).toLocaleDateString(locale(), { year: 'numeric', month: 'short', day: 'numeric' })
   }
+
+  function sizeOf(e: FileEntry): string {
+    if (!e.dir) return humanSize(e.size)
+    const n = counts[e.path]
+    return n === undefined || n < 0 ? '' : t('files.items', { n })
+  }
+
+  function menuFor(e: FileEntry): MenuEntry[] {
+    return [
+      { label: e.dir ? t('files.open_folder') : t('files.show'), action: () => opened(e) },
+      ...(!e.dir && canOpen ? [{ label: t('files.open'), action: () => openFile(e) }] : []),
+      ...(!e.dir && desktop ? [{ label: t('files.download'), action: () => save(e) }] : []),
+      ...(e.dir
+        ? [{ label: isPinned(pins, share, e.path) ? t('files.unpin') : t('files.pin'), action: () => setPins(togglePin(pins, share, e.path)) }]
+        : [
+            { label: t('files.link_to'), action: () => (linking = [e.path]) },
+            { label: t('files.attach'), action: () => (attaching = e) },
+          ]),
+      null,
+      { label: t('common.rename'), action: () => rename(e) },
+      { label: t('common.move_to'), action: () => (moving = [e.path]) },
+      null,
+      { label: t('common.delete'), action: () => remove([e]), danger: true },
+    ]
+  }
+
+  function openMenu(ev: MouseEvent, e: FileEntry) {
+    ev.preventDefault()
+    ev.stopPropagation()
+    const r = (ev.currentTarget as HTMLElement).getBoundingClientRect()
+    rowMenu = ev.type === 'contextmenu' ? { x: ev.clientX, y: ev.clientY, entry: e } : { x: r.left, y: r.bottom + 4, entry: e }
+  }
+
+  const columns: { key: SortKey; label: () => string }[] = [
+    { key: 'name', label: () => t('files.name') },
+    { key: 'kind', label: () => t('files.kind') },
+    { key: 'size', label: () => t('files.size') },
+    { key: 'modified', label: () => t('files.modified') },
+  ]
 </script>
 
 <svelte:window onkeydown={onKey} />
 
-<div
-  class="split"
-  class:open={!!selected}
-  class:nolist={!listShown}
-  class:withtree={withTree}
-  style:--list-w={listWidth ? `${listWidth}px` : null}
-  style:--tree-w={treeWidth ? `${treeWidth}px` : null}
->
+<div class="files" class:open={!!selected} class:withtree={withTree} style:--tree-w={treeWidth ? `${treeWidth}px` : null}>
   {#if withTree && shareList}
     <aside class="tree-col">
       <Splitter column="files.tree" label={t('files.resize_folders')} />
-      <FileTree bind:this={tree} shares={shareList} {share} {path} {dragging} ondropto={(dir) => dragging && move(dragging, dir)} />
+      <Locations
+        bind:this={locations}
+        shares={shareList}
+        {share}
+        {path}
+        {status}
+        {pins}
+        {showHidden}
+        {dragging}
+        ondropto={(dir) => dragging && move(dragging, dir)}
+        onunpin={(p) => setPins(pins.filter((x) => !(x.share === p.share && x.path === p.path)))}
+        onshowhidden={setHidden}
+      />
     </aside>
   {/if}
-  {#if listShown}
-    <nav data-file-drop-target={desktop && share ? 'files' : undefined}>
-      {#if desktop}<Splitter column="files.list" label={t('journal.resize')} />{/if}
-      <div class="top">
-        <div class="row heading">
-          <h1>{t('files.title')}</h1>
-          {#if !desktop && shareList && shareList.length > 1}
-            <select value={share} onchange={(e) => go(filesHref(e.currentTarget.value))} aria-label={t('files.share')}>
-              {#each shareList as s (s.name)}<option value={s.name}>{s.name} ({kindLabel(s.kind)})</option>{/each}
-            </select>
-          {/if}
-          <span class="spacer"></span>
-          {#if share}
-            <IconButton icon={Upload} label={t('files.upload')} onclick={upload} busy={busy === 'upload' || busy === 'choose'} />
-            <IconButton icon={FolderPlus} label={t('files.new_folder')} onclick={newFolder} />
-            <IconButton icon={RefreshCw} label={t('files.refresh')} onclick={() => (load(), tree?.reload(share, path))} busy={loading} />
-          {/if}
-        </div>
-        {#if share}
-          <div class="crumbs" aria-label={t('files.folder')}>
-            {#each crumbs(share, path) as c, i (c.path)}
-              {#if i}<ChevronRight size={13} />{/if}
+
+  <section class="folder" data-file-drop-target={desktop && share ? 'files' : undefined}>
+    <header class="top">
+      {#if !desktop && shareList && shareList.length > 1}
+        <select value={share} onchange={(e) => go(filesHref(e.currentTarget.value))} aria-label={t('files.share')}>
+          {#each shareList as s (s.name)}<option value={s.name}>{s.name} ({kindLabel(s.kind)})</option>{/each}
+        </select>
+      {/if}
+      {#if share}
+        <nav class="crumbs" aria-label={t('files.folder')}>
+          {#each crumbs(share, path) as c, i (c.path)}
+            {#if i}<ChevronRight size={16} />{/if}
+            {#if c.path === path}
+              <h1 aria-current="page">{c.label}</h1>
+            {:else}
               <a
                 href={filesHref(share, c.path)}
-                class:here={c.path === path}
-                class:drop={dropAt === c.path && c.path !== path}
-                ondragover={(ev) => c.path !== path && dragOver(ev, c.path)}
+                class:drop={dropAt === c.path}
+                ondragover={(ev) => dragOver(ev, c.path)}
                 ondragleave={(ev) => dragLeave(ev, c.path)}
                 ondrop={(ev) => dropOn(ev, c.path)}>{c.label}</a
               >
-            {/each}
-          </div>
+            {/if}
+          {/each}
+        </nav>
+      {:else}
+        <h1>{t('files.title')}</h1>
+      {/if}
+    </header>
+
+    {#if share}
+      <div class="toolbar">
+        <label class="search">
+          <Search size={16} />
+          <input bind:value={query} placeholder={t('files.search_in', { name: here })} aria-label={t('files.search_in', { name: here })} spellcheck="false" />
+          {#if query}<IconButton icon={X} label={t('files.clear_search')} onclick={() => (query = '')} size={14} flat />{/if}
+        </label>
+        {#if desktop}
+          <Segmented
+            label={t('files.view')}
+            value={view}
+            onchange={setView}
+            options={[
+              { id: 'list', label: t('files.view.list'), icon: List, iconOnly: true },
+              { id: 'grid', label: t('files.view.grid'), icon: LayoutGrid, iconOnly: true },
+            ]}
+          />
         {/if}
+        <span class="spacer"></span>
+        <IconButton icon={Pin} label={pinned ? t('files.unpin_here') : t('files.pin_here')} pressed={pinned} onclick={() => setPins(togglePin(pins, share, path))} />
+        <IconButton icon={RefreshCw} label={t('files.refresh')} onclick={refresh} busy={loading} />
+        <IconButton icon={FolderPlus} label={t('files.new_folder')} onclick={newFolder} />
+        <button class="primary upload" onclick={upload} disabled={busy === 'upload' || busy === 'choose'}><Upload size={16} />{t('files.upload')}</button>
       </div>
+    {/if}
+
+    <div class="content">
       {#if shareList && !shareList.length}
         <div class="empty">
           <p>{t('files.no_shares')}</p>
@@ -398,83 +625,168 @@
           {#if current}<p><a href={href('settings', 'shares')}>{t('files.check_share')}</a></p>{/if}
         </div>
       {:else if listing}
-        <ul class="list files">
-          {#each entries as e (e.name)}
-            <li
-              class:selected={e.name === file && !e.dir}
-              class:picked={sel.ids.includes(e.path)}
-              class:drop={e.dir && dropAt === e.path}
-              ondragover={(ev) => e.dir && dragOver(ev, e.path)}
-              ondragleave={(ev) => dragLeave(ev, e.path)}
-              ondrop={(ev) => e.dir && dropOn(ev, e.path)}
-            >
-              <button
-                class="entry"
-                onclick={(ev) => rowClick(ev, e)}
-                ondblclick={() => !e.dir && canOpen && openFile(e)}
+        {#if view === 'list' || !desktop}
+          <div class="table" role="table" aria-label={here}>
+            <div class="row head" role="row">
+              <span class="cell check" role="columnheader">
+                {#if desktop && order.length}
+                  <input
+                    type="checkbox"
+                    checked={sel.ids.length > 0 && sel.ids.length === order.length}
+                    indeterminate={sel.ids.length > 0 && sel.ids.length < order.length}
+                    onclick={checkAll}
+                    aria-label={t('files.select_all')}
+                  />
+                {/if}
+              </span>
+              <span class="cell badge" role="presentation"></span>
+              {#each columns as c (c.key)}
+                <span class="cell {c.key}" role="columnheader" aria-sort={sort.key === c.key ? (sort.desc ? 'descending' : 'ascending') : 'none'}>
+                  <button class="sort" class:on={sort.key === c.key} onclick={() => sortBy(c.key)}>
+                    {c.label()}
+                    {#if sort.key === c.key}{#if sort.desc}<ArrowDown size={12} />{:else}<ArrowUp size={12} />{/if}{/if}
+                  </button>
+                </span>
+              {/each}
+              <span class="cell tools" role="presentation"></span>
+            </div>
+            {#each shown as e (e.path)}
+              <div
+                class="row entry"
+                role="row"
+                tabindex="-1"
+                class:current={e.name === file && !e.dir}
+                class:picked={sel.ids.includes(e.path)}
+                class:drop={e.dir && dropAt === e.path}
                 draggable={desktop}
                 ondragstart={(ev) => dragStart(ev, e)}
                 ondragend={dragEnd}
+                ondragover={(ev) => e.dir && dragOver(ev, e.path)}
+                ondragleave={(ev) => dragLeave(ev, e.path)}
+                ondrop={(ev) => e.dir && dropOn(ev, e.path)}
+                oncontextmenu={(ev) => openMenu(ev, e)}
               >
-                <span class="icon">{#if e.dir}<Folder size={16} />{:else}<FileIcon mime={e.mime} name={e.name} />{/if}</span>
-                <span class="name">{e.name}</span>
-                <span class="facts muted">{e.dir ? '' : humanSize(e.size)}</span>
-                <span class="facts muted when">{when(e.modified)}</span>
-              </button>
-              <span class="row-tools">
-                <IconButton icon={FolderInput} label={t('files.move_name', { name: e.name })} onclick={() => (moving = [e.path])} size={14} flat />
-                <IconButton icon={Pencil} label={t('files.rename_name', { name: e.name })} onclick={() => rename(e)} size={14} flat />
-                <IconButton icon={Trash2} label={t('files.delete_name', { name: e.name })} onclick={() => remove(e)} size={14} flat />
-              </span>
-            </li>
-          {:else}
-            <li class="empty">{t('files.folder_empty')}{desktop ? t('files.drop_upload') : ''}</li>
-          {/each}
-        </ul>
-        {#if sel.ids.length}
-          <!-- In the count's place, so the rows do not move while Shift+clicking. -->
-          <div class="selbar">
-            <SelectionBar count={sel.ids.length} onchoose={() => (moving = [...sel.ids])} onclear={() => (sel = none)} />
+                <span class="cell check" role="cell">
+                  {#if desktop}
+                    <input type="checkbox" checked={sel.ids.includes(e.path)} onclick={(ev) => check(ev, e)} aria-label={t('files.select_name', { name: e.name })} />
+                  {/if}
+                </span>
+                <span class="cell badge" role="cell"><TypeBadge name={e.name} mime={e.mime} dir={e.dir} /></span>
+                <span class="cell name" role="cell">
+                  <button class="open" onclick={(ev) => rowClick(ev, e)} ondblclick={() => !e.dir && canOpen && openFile(e)} title={e.tags?.length ? `${e.name} · ${e.tags.map((x) => '#' + x).join(' ')}` : e.name}>{e.name}</button>
+                </span>
+                <span class="cell kind muted" role="cell">{kindText(e)}</span>
+                <span class="cell size muted" role="cell">{sizeOf(e)}</span>
+                <span class="cell modified muted" role="cell">{when(e.modified)}</span>
+                <span class="cell tools" role="cell">
+                  {#if !e.dir && desktop}<IconButton icon={Download} label={t('files.download_name', { name: e.name })} onclick={() => save(e)} size={15} flat />{/if}
+                  {#if !e.dir}<IconButton icon={Link2} label={t('files.link_name', { name: e.name })} onclick={() => (linking = [e.path])} size={15} flat />{/if}
+                  <button class="more" aria-label={t('files.more_name', { name: e.name })} title={t('files.more')} aria-haspopup="menu" onclick={(ev) => openMenu(ev, e)}><Ellipsis size={15} /></button>
+                </span>
+              </div>
+            {:else}
+              <p class="none muted">{query ? t('files.none_found', { text: query }) : t('files.folder_empty')}</p>
+            {/each}
           </div>
         {:else}
-          <p class="muted count">{countText(entries)}</p>
+          <ul class="grid" aria-label={here}>
+            {#each shown as e (e.path)}
+              <li
+                class:current={e.name === file && !e.dir}
+                class:picked={sel.ids.includes(e.path)}
+                class:drop={e.dir && dropAt === e.path}
+                draggable="true"
+                ondragstart={(ev) => dragStart(ev, e)}
+                ondragend={dragEnd}
+                ondragover={(ev) => e.dir && dragOver(ev, e.path)}
+                ondragleave={(ev) => dragLeave(ev, e.path)}
+                ondrop={(ev) => e.dir && dropOn(ev, e.path)}
+                oncontextmenu={(ev) => openMenu(ev, e)}
+              >
+                <input class="gcheck" type="checkbox" checked={sel.ids.includes(e.path)} onclick={(ev) => check(ev, e)} aria-label={t('files.select_name', { name: e.name })} />
+                <button class="card-btn" onclick={(ev) => rowClick(ev, e)} ondblclick={() => !e.dir && canOpen && openFile(e)} title={e.name}>
+                  <span class="thumb">
+                    {#if e.viewer === 'image' && e.size < 15 << 20}
+                      <img src={e.url} alt="" loading="lazy" />
+                    {:else}
+                      <TypeBadge name={e.name} mime={e.mime} dir={e.dir} size="lg" />
+                    {/if}
+                  </span>
+                  <span class="gname">{e.name}</span>
+                  <span class="gmeta muted">{sizeOf(e) || kindText(e)}</span>
+                </button>
+              </li>
+            {:else}
+              <li class="none muted">{query ? t('files.none_found', { text: query }) : t('files.folder_empty')}</li>
+            {/each}
+          </ul>
+        {/if}
+        {#if hiddenHere}
+          <p class="hidden-note muted">
+            {t('filetree.hidden_items', { n: hiddenHere })} · <button class="link" onclick={() => setHidden(true)}>{t('filetree.show')}</button>
+          </p>
+        {/if}
+        {#if desktop}
+          <button class="dropzone" onclick={upload}><Upload size={16} />{t('files.drop_here', { name: here })}</button>
         {/if}
       {:else if loading}
         <p class="muted pad">{t('files.connecting', { share })}</p>
       {/if}
-      {#if !desktop}<input bind:this={picker} type="file" multiple hidden onchange={(e) => picked(e.currentTarget.files)} />{/if}
-    </nav>
-  {/if}
-  <section class="screen viewer">
-    {#if app.mobile}<a class="back" href={filesHref(share, path)}><ChevronLeft size={20} />{path ? path.split('/').pop() : share}</a>{/if}
-    {#if selected && embed}
-      <div class="toolbar">
-        <FileIcon mime={selected.mime} name={selected.name} size={20} />
-        <h1 title={selected.name}>{selected.name}</h1>
-        <span class="spacer"></span>
-        {#if canOpen}<IconButton icon={ExternalLink} label={t('embed.open.title')} onclick={() => openFile(selected!)} busy={busy === 'open'} />{/if}
-        {#if desktop && selected.viewer !== 'file'}<IconButton icon={PictureInPicture2} label={t('embed.pop_out')} onclick={() => popOut(selected!)} />{/if}
-        {#if desktop}<IconButton icon={Download} label={t('files.save_copy')} onclick={() => save(selected!)} busy={busy === 'save'} />{/if}
-        <IconButton icon={Paperclip} label={t('files.attach')} onclick={() => (attaching = selected)} busy={busy === 'attach'} />
-        <IconButton icon={FolderInput} label={t('common.move_to')} onclick={() => (moving = [selected!.path])} busy={busy === 'move'} />
-        <IconButton icon={Pencil} label={t('common.rename')} onclick={() => rename(selected!)} />
-        <IconButton icon={Trash2} label={t('common.delete')} kind="danger" onclick={() => remove(selected!)} />
-        {#if desktop}<PanelToggles panels={['list']} />{/if}
-      </div>
-      <p class="muted facts-line">{humanSize(selected.size)}{selected.modified ? ' · ' + when(selected.modified) : ''} · {joinPath(share, selected.path)}</p>
-      {#if selected.viewer === 'file'}
-        <p class="muted">{canOpen ? t('files.cannot_show.open') : t('files.cannot_show.attach')}</p>
-      {:else if Viewer}
-        {#key selected.url}
-          <div class="body"><Viewer {embed} /></div>
-        {/key}
-      {/if}
-    {:else if share && listing}
-      <p class="empty">{t('files.select')}</p>
+    </div>
+
+    {#if listing && !error}
+      <footer>
+        {#if sel.ids.length}
+          <div class="selbar" role="toolbar" aria-label={t('files.selection')}>
+            <strong>{t('files.selected', { n: sel.ids.length })}</strong>
+            {#if pickedSize}<span class="faint">{humanSize(pickedSize)}</span>{/if}
+            {#if desktop && picked.some((e) => !e.dir)}
+              <button onclick={() => saveAll(picked)} disabled={busy === 'save'}><Download size={15} />{t('files.download')}</button>
+            {/if}
+            <button onclick={() => (moving = [...sel.ids])}><FolderInput size={15} />{t('files.move')}</button>
+            {#if picked.some((e) => !e.dir)}
+              <button onclick={() => (linking = picked.filter((e) => !e.dir).map((e) => e.path))}><Link2 size={15} />{t('files.link_to')}</button>
+            {/if}
+            <button class="danger" onclick={() => remove(picked)}><Trash2 size={15} />{t('common.delete')}</button>
+            <span class="spacer"></span>
+            <button class="close" onclick={() => (sel = none)} aria-label={t('files.clear_selection')} title={t('files.clear_selection')}><X size={16} /></button>
+          </div>
+        {:else}
+          <p class="count muted">{t('files.items', { n: shown.length })}{totalSize(shown) ? ' · ' + humanSize(totalSize(shown)) : ''}</p>
+        {/if}
+      </footer>
     {/if}
+    {#if !desktop}<input bind:this={picker} type="file" multiple hidden onchange={(e) => picked_(e.currentTarget.files)} />{/if}
   </section>
+
+  {#if selected && embed}
+    <aside class="side">
+      <FilePreview
+        bind:this={preview}
+        {share}
+        file={selected}
+        {embed}
+        {canOpen}
+        {busy}
+        back={filesHref(share, path)}
+        onopen={() => openFile(selected!)}
+        onsave={desktop ? () => save(selected!) : undefined}
+        onlink={() => (linking = [selected!.path])}
+        onrename={() => rename(selected!)}
+        onpopout={desktop ? () => popOut(selected!) : undefined}
+        onattach={() => (attaching = selected)}
+        onmove={() => (moving = [selected!.path])}
+        ondelete={() => remove([selected!])}
+        onclose={() => go(filesHref(share, path))}
+        ontags={load}
+      />
+    </aside>
+  {/if}
 </div>
 
+{#if rowMenu}
+  <ContextMenu x={rowMenu.x} y={rowMenu.y} entries={menuFor(rowMenu.entry)} onclose={() => (rowMenu = null)} />
+{/if}
 {#if naming}
   <NameDialog
     title={naming.title}
@@ -502,227 +814,499 @@
 {#if attaching}
   <ChooseItem title={t('files.attach_to', { name: attaching.name })} onanswer={attachTo} />
 {/if}
+{#if linking}
+  <ChooseItem
+    any
+    action={t('files.link')}
+    title={linking.length === 1 ? t('files.link_title', { name: baseName(linking[0]) }) : t('files.link_title_n', { n: linking.length })}
+    onanswer={linkTo}
+  />
+{/if}
 
 <style>
-  .split {
+  .files {
     display: grid;
-    grid-template-columns: var(--list-w, 30rem) 1fr;
+    grid-template-columns: minmax(0, 1fr);
     height: 100%;
+    min-height: 0;
   }
-  .split.nolist {
-    grid-template-columns: 1fr;
+  .files.withtree {
+    grid-template-columns: var(--tree-w, 17rem) minmax(0, 1fr);
   }
-  .split.withtree {
-    grid-template-columns: var(--tree-w, 15rem) var(--list-w, 26rem) 1fr;
+  .files.open {
+    grid-template-columns: minmax(0, 1fr) 28rem;
+  }
+  .files.withtree.open {
+    grid-template-columns: var(--tree-w, 17rem) minmax(0, 1fr) 28rem;
   }
   @media (min-width: 1600px) {
-    .split {
-      grid-template-columns: var(--list-w, 36rem) 1fr;
+    .files.withtree {
+      grid-template-columns: var(--tree-w, 19rem) minmax(0, 1fr);
     }
-    .split.withtree {
-      grid-template-columns: var(--tree-w, 17rem) var(--list-w, 30rem) 1fr;
+    .files.open {
+      grid-template-columns: minmax(0, 1fr) 34rem;
     }
-    .split.nolist {
-      grid-template-columns: 1fr;
+    .files.withtree.open {
+      grid-template-columns: var(--tree-w, 19rem) minmax(0, 1fr) 34rem;
     }
   }
   .tree-col {
     position: relative;
     border-right: 1px solid var(--border);
+    background: var(--pane);
+    min-height: 0;
+  }
+  .folder {
+    position: relative;
     display: flex;
     flex-direction: column;
     min-height: 0;
+    min-width: 0;
     background: var(--panel);
   }
-  nav {
-    position: relative;
-    border-right: 1px solid var(--border);
-    display: flex;
-    flex-direction: column;
+  .side {
+    border-left: 1px solid var(--border);
+    background: var(--pane);
     min-height: 0;
+    min-width: 0;
   }
   .top {
-    padding: 1rem 1rem 0.6rem;
+    padding: 1.1rem 1.5rem 0.4rem;
     display: grid;
     gap: 0.5rem;
-  }
-  .heading {
-    flex-wrap: nowrap;
-  }
-  .heading h1 {
-    font-size: 1.3rem;
-    margin: 0;
-  }
-  .heading select {
-    min-width: 0;
   }
   .crumbs {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.15rem;
-    color: var(--fg-muted);
-    font-size: 0.9em;
+    gap: 0.4rem;
+    color: var(--fg-faint);
+    min-width: 0;
   }
   .crumbs a {
-    color: inherit;
+    color: var(--fg-muted);
+    font-size: var(--text-lg);
+    text-decoration: none;
+    border-radius: var(--radius-sm);
+    padding: 0 0.15rem;
   }
-  .crumbs a.here {
+  .crumbs a:hover {
     color: var(--fg);
-    font-weight: 600;
+    text-decoration: underline;
   }
-  .files {
-    overflow-y: auto;
-    border-top: 1px solid var(--border);
-    flex: 1;
-    min-height: 0;
+  .crumbs a.drop {
+    box-shadow: inset 0 0 0 2px var(--accent);
   }
-  .files > li {
-    position: relative;
+  h1 {
+    margin: 0;
+    font-size: var(--text-xl);
+    font-weight: 650;
+    color: var(--fg);
   }
-  .files > li.selected > button.entry {
-    background: var(--bg-hover);
-  }
-  .entry {
-    display: flex !important;
+  .toolbar {
+    display: flex;
     align-items: center;
     gap: 0.5rem;
+    padding: 0.4rem 1.5rem 0.9rem;
+    border-bottom: 1px solid var(--border);
   }
-  .icon {
-    display: inline-flex;
-    color: var(--fg-muted);
-    flex: none;
+  .search {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    width: min(22rem, 40%);
+    padding: 0 0.55rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--panel);
+    color: var(--fg-faint);
   }
-  .name {
+  .search:focus-within {
+    border-color: var(--accent);
+  }
+  .search input {
     flex: 1;
+    min-width: 0;
+    border: none;
+    background: none;
+    padding: 0.45rem 0;
+    box-shadow: none;
+    outline: none;
+  }
+  .spacer {
+    flex: 1;
+  }
+  .upload {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding-left: 0.9rem;
+    padding-right: 1rem;
+  }
+  .content {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0 1.5rem 1rem;
+  }
+  /* The list: a table of rows (check, badge, name, kind, size, modified, tools). */
+  .row {
+    display: grid;
+    position: relative;
+    grid-template-columns: 1.6rem 2.4rem minmax(0, 1fr) 7.5rem 6rem 7rem;
+    align-items: center;
+    column-gap: 0.4rem;
+    min-height: 2.9rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .row.head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    min-height: 2.4rem;
+    background: var(--panel);
+  }
+  .sort {
+    border: none;
+    background: none;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+    color: var(--fg-faint);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+  .sort:hover,
+  .sort.on {
+    color: var(--fg-muted);
+  }
+  .entry {
+    border-radius: var(--radius);
+    border-bottom-color: var(--border);
+  }
+  .entry:hover {
+    --tint: var(--bg-hover);
+    background: var(--bg-hover);
+  }
+  .entry.picked {
+    --tint: var(--accent-soft);
+    background: var(--accent-soft);
+  }
+  .entry.current {
+    --tint: var(--accent-soft);
+    box-shadow: inset 0 0 0 1.5px var(--accent);
+    background: var(--accent-soft);
+  }
+  .entry.drop {
+    box-shadow: inset 0 0 0 2px var(--accent);
+  }
+  .cell {
+    min-width: 0;
+  }
+  .cell.check {
+    display: flex;
+    justify-content: center;
+  }
+  .check input {
+    margin: 0;
+    accent-color: var(--accent);
+  }
+  .entry .check input {
+    visibility: hidden;
+  }
+  .entry:hover .check input,
+  .entry.picked .check input,
+  .check input:focus-visible,
+  .table:has(.picked) .entry .check input {
+    visibility: visible;
+  }
+  .cell.badge {
+    display: flex;
+    align-items: center;
+  }
+  .cell.name {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+  }
+  .open {
+    border: none;
+    background: none;
+    padding: 0.55rem 0;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    text-align: left;
+    color: var(--fg);
+    font: inherit;
+    cursor: pointer;
   }
-  .facts {
-    flex: none;
-    font-size: 0.8em;
+  .entry:has(.badge :global(.folder)) .open {
+    font-weight: 600;
+  }
+  .kind,
+  .size,
+  .modified {
+    font-size: var(--text-sm);
     white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
-  .when {
-    width: 9.5rem;
-    text-align: right;
-  }
-  /* Rename and delete over the row's end, on hover. */
-  .row-tools {
+  /* Download, link and more: over the date, on hover. */
+  .cell.tools {
     position: absolute;
     right: 0.4rem;
     top: 50%;
     transform: translateY(-50%);
-    display: none;
-    gap: 0.1rem;
-    padding-left: 0.4rem;
-    background: var(--bg-hover);
-    border-radius: 4px;
-  }
-  .files > li:hover .row-tools,
-  .files > li:focus-within .row-tools {
     display: flex;
+    gap: 0.1rem;
+    padding-left: 0.5rem;
+    border-radius: var(--radius-sm);
+    background: linear-gradient(var(--tint, transparent), var(--tint, transparent)), var(--panel);
+    visibility: hidden;
   }
-  /* Selected rows, and the folder rows are dragged onto (decision 0086). */
-  .files > li.picked > button.entry {
-    background: color-mix(in srgb, var(--accent) 14%, transparent);
+  .row.head .tools {
+    display: none;
   }
-  .files > li.drop > button.entry,
-  .crumbs a.drop {
-    box-shadow: inset 0 0 0 2px var(--accent);
+  .entry:hover .tools,
+  .entry:focus-within .tools,
+  .entry.current .tools {
+    visibility: visible;
   }
-  .selbar {
-    padding: 0.25rem 0.5rem;
-    border-top: 1px solid var(--border);
+  .more {
+    display: inline-flex;
+    border: none;
+    background: none;
+    padding: 0.3rem;
+    border-radius: var(--radius-sm);
+    color: var(--fg-muted);
+    cursor: pointer;
   }
-  .count {
+  .more:hover {
+    background: var(--control);
+    color: var(--fg);
+  }
+  .none {
+    padding: 1rem 0.5rem;
+  }
+  /* The grid. */
+  .grid {
+    list-style: none;
+    margin: 1rem 0 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+    gap: 0.9rem;
+  }
+  .grid li {
+    position: relative;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--panel);
+  }
+  .grid li:hover {
+    border-color: var(--border-strong);
+  }
+  .grid li.picked {
+    background: var(--accent-soft);
+  }
+  .grid li.current,
+  .grid li.drop {
+    box-shadow: 0 0 0 1.5px var(--accent);
+    border-color: var(--accent);
+  }
+  .gcheck {
+    position: absolute;
+    top: 0.5rem;
+    left: 0.5rem;
     margin: 0;
-    padding: 0.4rem 1rem;
-    font-size: 0.8em;
-    border-top: 1px solid var(--border);
+    z-index: 1;
+    accent-color: var(--accent);
+    visibility: hidden;
   }
-  .pad {
-    padding: 1rem;
+  .grid li:hover .gcheck,
+  .grid li.picked .gcheck,
+  .gcheck:focus-visible {
+    visibility: visible;
   }
-  .viewer {
+  .card-btn {
+    width: 100%;
     display: flex;
     flex-direction: column;
-    min-height: 0;
-    gap: 0.4rem;
+    align-items: stretch;
+    gap: 0.2rem;
+    border: none;
+    background: none;
+    padding: 0.6rem 0.6rem 0.7rem;
+    text-align: left;
+    color: var(--fg);
+    font: inherit;
+    cursor: pointer;
   }
-  .toolbar h1 {
-    min-width: 0;
+  .thumb {
+    height: 6.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius);
+    background: var(--page);
+    overflow: hidden;
+    margin-bottom: 0.35rem;
+  }
+  .thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .gname {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    font-weight: 500;
   }
-  .facts-line {
-    margin: 0;
-    font-size: 0.85em;
-    overflow-wrap: anywhere;
+  .gmeta {
+    font-size: var(--text-xs);
   }
-  /* The viewer fills the rest of the page, as in a popped-out window. */
-  .body {
-    flex: 1;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
+  .hidden-note {
+    margin: 0.6rem 0.5rem 0;
+    font-size: var(--text-sm);
   }
-  .body :global(figure.frame) {
-    flex: 1;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-    margin: 0;
+  .link {
+    border: none;
+    background: none;
+    padding: 0;
+    color: var(--fg-muted);
+    font: inherit;
+    cursor: pointer;
+    text-decoration: underline;
   }
-  .body :global(figure.frame > .body) {
-    flex: 1;
-    min-height: 0;
-    overflow: auto;
-  }
-  .body :global(figure.frame > .body > .pic),
-  .body :global(figure.frame > .body > div:has(> video)) {
-    height: 100%;
-  }
-  .body :global(.pic img),
-  .body :global(video) {
+  .dropzone {
     width: 100%;
-    height: 100%;
-    max-width: none;
-    object-fit: contain;
-  }
-  .back {
+    margin-top: 1.25rem;
     display: flex;
     align-items: center;
-    gap: 0.2rem;
-    margin-bottom: 0.5rem;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 1.6rem;
+    border: 1.5px dashed var(--border-strong);
+    border-radius: var(--radius-lg);
+    background: none;
+    color: var(--fg-faint);
+    font: inherit;
+    cursor: pointer;
+  }
+  .dropzone:hover {
+    color: var(--fg-muted);
+    border-color: var(--fg-faint);
+  }
+  footer {
+    padding: 0.4rem 1.5rem 1rem;
+  }
+  .count {
+    margin: 0;
+    text-align: right;
+    font-size: var(--text-sm);
+  }
+  /* What is selected: a dark bar over the end of the list. */
+  .selbar {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.5rem 0.6rem 0.5rem 1.1rem;
+    border-radius: var(--radius-lg);
+    background: #1f2023;
+    color: #f4f3ef;
+    box-shadow: var(--shadow-sm);
+  }
+  .selbar .faint {
+    color: #a3a29c;
+    margin: 0 0.9rem 0 0.4rem;
+    font-size: var(--text-sm);
+  }
+  .selbar button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    border: none;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-weight: 600;
+    padding: 0.35rem 0.7rem;
+    border-radius: var(--radius);
+    cursor: pointer;
+  }
+  .selbar button:hover {
+    background: #34353a;
+  }
+  .selbar button.danger {
+    color: #f0857a;
+  }
+  .selbar .close {
+    padding: 0.35rem;
+  }
+  .empty {
+    padding: 1.5rem 0.5rem;
+  }
+  .pad {
+    padding: 1rem 0.5rem;
+  }
+
+  /* Narrower windows: the kind column goes first, then the date. */
+  @media (max-width: 1500px) {
+    .files.open .row {
+      grid-template-columns: 1.6rem 2.4rem minmax(0, 1fr) 6rem 7rem;
+    }
+    .files.open .row .kind {
+      display: none;
+    }
   }
 
   /* The phone: the folder, or one file with a way back. */
-  :global(html.mobile) .split {
-    grid-template-columns: 1fr;
+  :global(html.mobile) .files,
+  :global(html.mobile) .files.open {
+    grid-template-columns: minmax(0, 1fr);
   }
-  :global(html.mobile) .split.open > nav,
-  :global(html.mobile) .split:not(.open) > section {
+  :global(html.mobile) .files.open > .folder {
     display: none;
   }
-  :global(html.mobile) nav {
-    border-right: none;
+  :global(html.mobile) .side {
+    border-left: none;
   }
-  :global(html.mobile) .when {
+  :global(html.mobile) .top,
+  :global(html.mobile) .toolbar,
+  :global(html.mobile) .content,
+  :global(html.mobile) footer {
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+  :global(html.mobile) .search {
+    width: auto;
+    flex: 1;
+  }
+  :global(html.mobile) .row {
+    grid-template-columns: 0 2.4rem minmax(0, 1fr) 4.5rem 2.2rem;
+  }
+  :global(html.mobile) .row .kind,
+  :global(html.mobile) .row .modified,
+  :global(html.mobile) .row.head .tools {
     display: none;
   }
-  :global(html.mobile) .row-tools {
-    display: flex;
+  :global(html.mobile) .entry .tools {
     position: static;
     transform: none;
     background: none;
+    visibility: visible;
   }
-  :global(html.mobile) .files > li {
-    display: flex;
-    align-items: center;
+  :global(html.mobile) .entry .tools :global(.icon-btn) {
+    display: none;
+  }
+  :global(html.mobile) .upload {
+    padding: 0.4rem 0.6rem;
   }
 </style>

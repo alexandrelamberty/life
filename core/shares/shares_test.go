@@ -301,6 +301,10 @@ func TestSFTP(t *testing.T) {
 	}
 	defer f.Close()
 	exercise(t, f)
+	// The test server answers statvfs@openssh.com on Linux and macOS.
+	if u, err := UsageOf(ctx, f); err != nil && !errors.Is(err, ErrNoUsage) || err == nil && u.Total <= 0 {
+		t.Errorf("usage %+v, %v", u, err)
+	}
 
 	if _, err := Open(ctx, s, "wrong"); err == nil || !strings.Contains(err.Error(), "password") {
 		t.Errorf("wrong password: %v", err)
