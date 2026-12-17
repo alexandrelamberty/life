@@ -55,6 +55,7 @@ export function filterOf(type: string, q: Record<string, string>, now: Date, wee
     status: q.status ?? '',
     category: q.uncategorized ? '' : (q.category ?? ''),
     no_category: !!q.uncategorized,
+    text: q.text ?? '',
     notebook: q.notebook ?? '',
     archived: q.archived ?? '',
     pinned: q.only === 'pinned',
@@ -103,6 +104,7 @@ const periodNames: Record<Period, Key> = {
  * most telling first: "#linux · this month", "Pinned", "No category". */
 export function defaultName(type: string, q: Record<string, string>, typesName: (type: string) => string, notebookName = (slug: string) => slug): string {
   const parts: string[] = []
+  if (q.text) parts.push(`“${q.text}”`)
   if (q.tag) parts.push('#' + q.tag)
   if (q.category && !q.uncategorized) parts.push(q.category)
   if (q.uncategorized) parts.push(t('filter.name.no_category'))

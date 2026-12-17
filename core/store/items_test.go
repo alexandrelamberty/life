@@ -287,6 +287,12 @@ func TestItemsFilter(t *testing.T) {
 		{"lower level", ItemFilter{Category: "software/go"}, []*model.Item{goNote}},
 		{"a prefix is not a level", ItemFilter{Category: "soft"}, nil},
 		{"no category (decision 0099)", ItemFilter{NoCategory: true}, []*model.Item{idea, memo}},
+		{"text in a title, case ignored (decision 0107)", ItemFilter{Text: "zebra"}, []*model.Item{devNote}},
+		{"text in a body", ItemFilter{Text: "milk"}, []*model.Item{memo}},
+		{"every word, title or body", ItemFilter{Text: "buy milk"}, []*model.Item{memo}},
+		{"a word that is nowhere", ItemFilter{Text: "buy zebra"}, nil},
+		{"a % is plain text", ItemFilter{Text: "%"}, nil},
+		{"spaces only: no filter", ItemFilter{Text: "  ", Type: model.TypeNote}, []*model.Item{goNote, devNote}},
 		{"no category, archived too", ItemFilter{NoCategory: true, Type: model.TypeNote, Archived: ArchivedInclude}, nil},
 		// Updated runs 10:59 (goNote) down to 10:54 (memo).
 		{"updated from", ItemFilter{UpdatedFrom: ts(56).Time}, []*model.Item{goNote, devNote, idea}},

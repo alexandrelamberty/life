@@ -41,6 +41,8 @@ describe('filterOf', () => {
   })
   it('lists whiteboards as notes, alone', () => {
     expect(filterOf('board', {}, now)).toMatchObject({ type: 'note', boards: 'only' })
+    expect(filterOf('note', { text: 'neovim lua' }, now)).toMatchObject({ text: 'neovim lua' })
+    expect(filterOf('note', {}, now)).toMatchObject({ text: '' })
     expect(filterOf('', {}, now)).toMatchObject({ type: '', boards: '' })
   })
   it('lets no category win over a category', () => {
@@ -99,6 +101,7 @@ describe('defaultName', () => {
     ['board', { notebook: 'work' }, 'Whiteboards · Work'],
     ['', {}, 'All items'],
     ['', { category: 'Software / Go', period: 'week' }, 'Software / Go · this week'],
+    ['note', { text: 'lua', tag: 'dev' }, '“lua” · #dev'],
   ])('%s %j → %s', (type, q, want) => {
     expect(defaultName(type, q as Record<string, string>, types, (s) => s[0].toUpperCase() + s.slice(1))).toBe(want)
   })

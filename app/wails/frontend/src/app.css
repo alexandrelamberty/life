@@ -511,18 +511,21 @@ html.mobile .markdown .life-code-tools {
   border-collapse: collapse;
   font-size: 0.95em;
 }
+/* Light tables (decision 0107): a tinted header, rules between rows only. */
 .markdown th,
 .markdown td {
-  border: 1px solid var(--border);
-  padding: 0.35em 0.75em;
+  border-bottom: 1px solid var(--border);
+  padding: 0.45em 0.9em;
 }
 .markdown th {
-  background: var(--bg-alt);
+  background: var(--table-head);
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
   font-weight: 600;
   text-align: left;
 }
-.markdown tbody tr:nth-child(even) {
-  background: color-mix(in srgb, var(--bg-alt) 45%, transparent);
+.markdown tbody tr:last-child td {
+  border-bottom: none;
 }
 .markdown blockquote {
   padding: 0.1em 1em;

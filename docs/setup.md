@@ -2012,30 +2012,54 @@ at one for its name, as used below):
   and their order. Each entry is a task, so they sync like tasks and other
   CalDAV apps see them; the app leaves these lists out of Today's tasks and of
   the board's default columns.
-- **Items** per type, in three panes: the list with filters (notebook, tag,
-  archived, category or no category for notes, projects and articles, status
-  for ideas and projects, read status for articles, when it changed (today,
-  this week, month or year), pinned only; a category includes those under
-  it; the filter button saves the list's filters in the menu, decision 0099)
-  and its order (a Sort menu:
-  updated or created, newest or oldest first, title A to Z or Z to A; the pin
-  button puts pinned items on top; each item type remembers its order on this
-  device) on the left, the selected item in the middle (type, notebook and
-  status in a row above its rendered Markdown, each editable there), and the
-  properties panel (the other fields, tags, pinned, archived, dates; a
-  category suggests the ones its type uses as you type; a project's sources and
-  websites are links, each with × to remove it and a field to add one),
-  attachments and links on the right. Links shows "Linked from" and "Links
-  to"; "Add a link…" searches everything (items, events, tasks, journal entries,
-  contacts) and adds the choice to the item's `links`, and × removes such a
-  link. Links written in the text (`[[…]]`) are changed by editing the text.
-  While the item is edited, "Insert" (text cursor) on a link puts a `[[…]]`
-  link to it into the text at the cursor, inside the line; dragging a link
-  onto the text puts it where it is dropped.
-  An idea has "Promote to project" (as `life idea promote`), then "Open
-  project". The globe button publishes the item on the website and, pressed,
-  takes it off (as `life <type> publish|unpublish`); a published item shows a
-  "published" chip and a globe in the list. Building the site stays `life site
+- **Items** per type, in three panes. On the left, the list:
+  - A filter field keeps items with every word typed in their title or text.
+    A `#word` followed by a space or Enter becomes the tag filter.
+  - Chips filter by notebook, tag, category (or *No category*, for notes,
+    projects and articles), status (ideas, projects, articles), read status
+    (articles), when it changed (today, this week, month or year) and
+    archived state; *Pinned only* is a chip too. A picked chip shows its
+    value and ×, and one with many choices has a field to narrow them. A
+    category includes those under it. The filter button saves the list's
+    filters in the menu (decision 0099).
+  - The order is a Sort menu: updated or created, newest or oldest first,
+    title A to Z or Z to A. The pin button puts pinned items on top. Each
+    item type remembers its order on this device.
+  - Sorted by date, the rows are grouped: This week, This month, each month,
+    each year. A row shows the title, the date, the start of the text, and
+    the category, status and tags.
+
+  In the middle, the selected item:
+  - A breadcrumb: notebook › category › title, each part filtering the list.
+  - Read / Edit, pin, the globe (publish), the external editor, and ⋯.
+  - The title, with type, dates, word count and reading time under it.
+  - The tags as chips: click one to filter by it, × removes it, *+ Tag* adds
+    some.
+
+  On the right, the Details column (× or Ctrl+Alt+B hides it):
+  - **Properties**: type (changing it converts the item), notebook, the
+    type's fields, created and updated, and Pinned and Archived switches. A
+    category suggests the ones its type uses as you type. A project's
+    sources and websites are links, each with × to remove it, and a field to
+    add one.
+  - **Outline**: the text's headings. Click one to scroll to it; the one you
+    are reading is marked.
+  - **Links**: links and backlinks in one list, with an arrow for the
+    direction (↔ both ways, → to it, ← from it). "Add a link…" (or +)
+    searches everything (items, events, tasks, journal entries, contacts) and
+    adds the choice to the item's `links`; × removes such a link. Links
+    written in the text (`[[…]]`) are changed by editing the text. While the
+    item is edited, "Insert" (text cursor) on a link puts a `[[…]]` link to
+    it into the text at the cursor, inside the line. Dragging a link onto
+    the text puts it where it is dropped.
+  - **Attachments**: the item's files. Drop files from the file manager on
+    the section, or browse.
+
+  In ⋯, an idea has "Promote to project" (as `life idea promote`), then
+  "Open the project", and every item has Delete. The globe button publishes
+  the item on the website and, pressed, takes it off (as
+  `life <type> publish|unpublish`); a published item shows a globe in the
+  list. Building the site stays `life site
   build`. Every way of opening an item (links,
   search, Today, `--open /item/<id>`, saving or discarding an edit) lands here,
   in the list of its type; after an edit the list keeps its filters.
@@ -2416,8 +2440,8 @@ The app uses a touch layout on Android (a tablet gets the same one):
   new one), Files, Conflicts, Settings, and the sync state with *Sync now*.
 - **One pane at a time**: a list, then the item, task or contact full screen,
   with a link back to the list at the top. Android's Back button goes back too.
-- **Items**: *Details* opens a sheet with the properties, the attachments,
-  the links and *Delete*.
+- **Items**: *Details* opens a sheet with the properties, the outline, the
+  links and the attachments; Delete is in ⋯.
 - **Editor**: a plain text area with a toolbar above the keyboard: heading
   (each tap adds a level), bold, italic, list, task, link, `[[` (link to an
   item: a list of matching titles appears as you type) and code, plus 📎 to

@@ -1,40 +1,46 @@
 <script lang="ts">
-  // An item: its rendered text, with properties, attachments and links in a
-  // column beside it, or in a "Details" sheet on the phone. While it is
-  // edited (edit names the buffer), the editor takes the text's place and
-  // the column stays (decision 0036).
-  import { t } from '../lib/i18n.svelte'
+  // An item: a breadcrumb and its actions, the title with a meta line and
+  // its tags, then its rendered text; beside it the Details column
+  // (properties, outline, links, attachments), or a "Details" sheet on the
+  // phone (decision 0107). While it is edited (edit names the buffer), the
+  // editor takes the text's place and the column stays (decision 0036).
+  import { locale, t, typeName } from '../lib/i18n.svelte'
   import Attachments from '../components/Attachments.svelte'
   import Edit from './Edit.svelte'
+  import Ellipsis from '@lucide/svelte/icons/ellipsis'
   import ExternalLink from '@lucide/svelte/icons/external-link'
-  import FilePenLine from '@lucide/svelte/icons/file-pen-line'
-  import FolderKanban from '@lucide/svelte/icons/folder-kanban'
-  import FolderPlus from '@lucide/svelte/icons/folder-plus'
   import Globe from '@lucide/svelte/icons/globe'
   import LoaderCircle from '@lucide/svelte/icons/loader-circle'
   import PanelRightOpen from '@lucide/svelte/icons/panel-right-open'
-  import Pencil from '@lucide/svelte/icons/pencil'
-  import Trash from '@lucide/svelte/icons/trash'
+  import Pin from '@lucide/svelte/icons/pin'
   import Presentation from '@lucide/svelte/icons/presentation'
+  import X from '@lucide/svelte/icons/x'
+  import ContextMenu, { type MenuEntry } from '../components/ContextMenu.svelte'
   import IconButton from '../components/IconButton.svelte'
+  import ItemTags from '../components/ItemTags.svelte'
   import Links from '../components/Links.svelte'
   import Markdown from '../components/Markdown.svelte'
   import Properties from '../components/Properties.svelte'
   import PanelToggles from '../components/PanelToggles.svelte'
   import Sheet from '../components/Sheet.svelte'
   import Splitter from '../components/Splitter.svelte'
-  import { ItemService, message, type Item } from '../lib/api'
+  import Section from '../components/ui/Section.svelte'
+  import Segmented from '../components/ui/Segmented.svelte'
+  import TypeIcon from '../components/ui/TypeIcon.svelte'
+  import { ItemService, message, type Collection, type Item } from '../lib/api'
+  import { crumbs, currentHeading, outlineOf, readMinutes, wordCount } from '../lib/itemview'
   import { href, itemHref } from '../lib/route'
   import { app, attempt, confirmDialog, go, openDraft } from '../lib/state.svelte'
   import { openBoard } from '../lib/boards'
 
   let { id, edit = '' }: { id: string; edit?: string } = $props()
 
-  let item: Item | null = $state(null)
+  let item = $state<Item | null>(null)
   let html = $state('')
   let error = $state('')
   let external = $state(false)
   let details = $state(false)
+  let notebooks: Collection[] = $state([])
   // The column beside the text on the desktop, unless hidden (decision 0060).
   let detailsShown = $derived(!app.mobile && !app.hiddenPanels.details)
   let detailsWidth = $derived(app.columnWidths['item.details'])
@@ -55,6 +61,44 @@
         if (want === id) (item = null), (error = message(e))
       })
   })
+
+  $effect(() => {
+    void app.version
+    ItemService.Notebooks().then((n) => (notebooks = n ?? []))
+  })
+
+  let list = $derived(item ? href('items', item.type) : '')
+  let notebookName = $derived(notebooks.find((n) => n.slug === item?.notebook)?.name || item?.notebook || '')
+  let category = $derived(item?.fields?.find((f) => f.name === 'category')?.value ?? '')
+  let words = $derived(wordCount(item?.body ?? ''))
+  let outline = $derived(outlineOf(html))
+
+  /** when is a date of the meta line: day and month, the year when not this year's. */
+  function when(iso: string): string {
+    const d = new Date(iso)
+    const thisYear = d.getFullYear() === new Date().getFullYear()
+    return d.toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: thisYear ? undefined : 'numeric' })
+  }
+
+  // The outline marks the heading being read: the last one above the top
+  // third of the text's pane (it scrolls in the article).
+  let article: HTMLElement | undefined = $state()
+  let current = $state(-1)
+  function spy() {
+    if (!article || !outline.length) return (current = -1)
+    const box = article.getBoundingClientRect()
+    const tops = outline.map((h) => document.getElementById(h.id)?.getBoundingClientRect().top ?? Infinity)
+    current = currentHeading(tops, box.top + box.height / 3)
+  }
+  $effect(() => {
+    void outline
+    requestAnimationFrame(spy)
+  })
+
+  function jump(e: MouseEvent, hid: string) {
+    e.preventDefault()
+    document.getElementById(hid)?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+  }
 
   /** tick ticks or unticks a task-list box of the text (decision 0054); the page reloads with the saved text. */
   async function tick(n: number, checked: boolean) {
@@ -102,12 +146,57 @@
     if (it) item = it
   }
 
+  async function togglePin() {
+    if (!item) return
+    const it = await attempt(ItemService.Set(item.id, [`pinned=${!item.pinned}`]))
+    if (it) item = it
+  }
+
   async function remove() {
     if (!item) return
     if (!(await confirmDialog({ title: t('item.delete.title', { title: item.title }), message: t('item.delete.message'), confirm: t('common.delete'), danger: true }))) return
     if ((await attempt(ItemService.Delete(item.id), t('item.deleted'))) !== undefined) go(href('items', item.type))
   }
+
+  const startEdit = () => openDraft(ItemService.Edit(id))
+
+  // The ⋯ menu opens under its button.
+  let moreAt: HTMLElement | undefined = $state()
+  let menu: { x: number; y: number; entries: MenuEntry[] } | null = $state(null)
+  function more() {
+    if (!item || !moreAt) return
+    const r = moreAt.getBoundingClientRect()
+    const entries: MenuEntry[] = []
+    if (item.type === 'idea')
+      entries.push(
+        promotedTo
+          ? { label: t('item.menu.open_project'), action: () => go(itemHref('project', promotedTo)) }
+          : { label: t('item.menu.promote'), action: promote },
+      )
+    if (entries.length) entries.push(null)
+    entries.push({ label: t('common.delete'), action: remove, danger: true })
+    menu = { x: r.left, y: r.bottom + 4, entries }
+  }
 </script>
+
+{#snippet panel(it: Item)}
+  <Section title={t('item.details.properties')}>
+    <Properties item={it} onchange={(x) => (item = x)} />
+  </Section>
+  {#if outline.length && !edit}
+    <Section title={t('item.details.outline')} count={outline.length}>
+      <ol class="outline">
+        {#each outline as h, i (h.id)}
+          <li style:--lvl={h.level - Math.min(...outline.map((o) => o.level))}>
+            <a href={`#${h.id}`} class:current={i === current} aria-current={i === current ? 'location' : undefined} onclick={(e) => jump(e, h.id)}>{h.text}</a>
+          </li>
+        {/each}
+      </ol>
+    </Section>
+  {/if}
+  <Links refId={it.id} outgoing editable />
+  <Attachments itemId={it.id} />
+{/snippet}
 
 {#if error}
   <div class="screen"><p class="error">{error}</p></div>
@@ -116,20 +205,33 @@
     {#if edit}
       {#key edit}<Edit id={edit} embedded panels={['list', 'details']} />{/key}
     {:else}
-    <article class="screen">
+    <article class="screen" bind:this={article} onscroll={spy}>
       <div class="toolbar">
-        <Properties {item} onchange={(it) => (item = it)} placement="top" />
+        <nav class="crumbs" aria-label={t('item.breadcrumb')}>
+          <a href={`${list}?notebook=${encodeURIComponent(item.notebook)}`}>{notebookName}</a>
+          {#each crumbs(category) as c (c.path)}
+            <span class="sep" aria-hidden="true">›</span>
+            <a href={`${list}?category=${encodeURIComponent(c.path)}`}>{c.label}</a>
+          {/each}
+          <span class="sep" aria-hidden="true">›</span>
+          <span class="here" aria-current="page">{item.title || t('items.untitled')}</span>
+          {#if item.editing}<span class="state" title={t('item.edit_in_progress')}>{t('item.state.editing')}</span>{/if}
+        </nav>
         <span class="spacer"></span>
         {#if item.board}
           <IconButton kind="primary" icon={Presentation} label={t('item.open_board')} onclick={() => attempt(openBoard(id))} />
+        {:else}
+          <Segmented
+            label={t('item.mode')}
+            value="read"
+            options={[
+              { id: 'read', label: t('item.mode.read') },
+              { id: 'edit', label: item.editing ? t('item.continue_editing') : t('item.mode.edit') },
+            ]}
+            onchange={(m) => m === 'edit' && startEdit()}
+          />
         {/if}
-        {#if item.type === 'idea'}
-          {#if promotedTo}
-            <IconButton icon={FolderKanban} label={t('item.open_project')} onclick={() => go(itemHref('project', promotedTo))} />
-          {:else}
-            <IconButton icon={FolderPlus} label={t('item.promote')} onclick={promote} />
-          {/if}
-        {/if}
+        <IconButton icon={Pin} label={item.pinned ? t('item.unpin') : t('item.pin')} pressed={item.pinned} onclick={togglePin} />
         <IconButton
           icon={Globe}
           label={item.published ? t('item.publish.on') : t('item.publish.off')}
@@ -145,51 +247,45 @@
             busy={external}
           />
         {/if}
+        <span class="more" bind:this={moreAt}><IconButton icon={Ellipsis} label={t('item.more')} onclick={more} /></span>
         {#if app.mobile}<IconButton icon={PanelRightOpen} label={t('item.details')} onclick={() => (details = true)} />{/if}
-        <IconButton
-          kind={item.board ? undefined : 'primary'}
-          icon={item.editing ? FilePenLine : Pencil}
-          label={item.editing ? t('item.continue_editing') : t('common.edit')}
-          onclick={() => openDraft(ItemService.Edit(id))}
-        />
-        {#if !app.mobile}<IconButton kind="danger" icon={Trash} label={t('common.delete')} onclick={remove} />{/if}
         <PanelToggles panels={['list', 'details']} />
       </div>
-      {#if item.editing}
-        <p class="muted">{t('item.edit_in_progress')}</p>
-      {/if}
-      <div class="title">
-        {#if item.pinned}<span class="chip">pinned</span>{/if}
-        {#if item.archived}<span class="chip">archived</span>{/if}
-        {#if item.published}<span class="chip">published</span>{/if}
-        <h1>{item.title}</h1>
-      </div>
+      <header class="head">
+        <h1>{item.title || t('items.untitled')}</h1>
+        <p class="meta">
+          <span class="type"><TypeIcon type={item.type} size={13} />{typeName(item.type)}</span>
+          {#if item.archived}<span>{t('item.archived')}</span>{/if}
+          <span>{t('props.updated', { when: when(item.updated) })}</span>
+          <span>{t('props.created', { when: when(item.created) })}</span>
+          {#if words}
+            <span>{t('item.meta.words', { n: words })}</span>
+            <span>{t('item.meta.read', { n: readMinutes(words) })}</span>
+          {/if}
+        </p>
+        <ItemTags {item} onchange={(x) => (item = x)} />
+      </header>
       {#if html.trim()}<Markdown {html} runItem={item.id} {tick} />{:else}<p class="muted">{t('item.no_text')}</p>{/if}
     </article>
     {/if}
     {#if detailsShown}
       <!-- in the grid, not the column: the column scrolls -->
       <Splitter column="item.details" label={t('item.resize_details')} gridColumn="2" target={aside} />
-      <aside bind:this={aside}>
-        <Properties {item} onchange={(it) => (item = it)} />
-        <hr />
-        <Attachments itemId={item.id} />
-        <hr />
-        <Links refId={item.id} outgoing editable />
+      <aside bind:this={aside} aria-label={t('item.details')}>
+        <header class="aside-head">
+          <h2>{t('item.details')}</h2>
+          <IconButton flat size={15} icon={X} label={t('panels.details.hide')} onclick={() => app.togglePanel('details')} />
+        </header>
+        {@render panel(item)}
       </aside>
     {/if}
   </div>
   {#if app.mobile && details}
     <Sheet title={t('item.details')} onclose={() => (details = false)}>
-      <Properties {item} onchange={(it) => (item = it)} />
-      <hr />
-      <Attachments itemId={item.id} />
-      <hr />
-      <Links refId={item.id} outgoing editable />
-      <hr />
-      <button class="danger" onclick={remove}>{t('common.delete')}</button>
+      <div class="sheet">{@render panel(item)}</div>
     </Sheet>
   {/if}
+  {#if menu}<ContextMenu x={menu.x} y={menu.y} entries={menu.entries} onclose={() => (menu = null)} />{/if}
 {/if}
 
 <style>
@@ -205,31 +301,117 @@
     grid-template-columns: 1fr;
   }
   aside {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
     border-left: 1px solid var(--border);
-    padding: 1rem;
+    padding: 0.75rem 1rem 1.5rem;
     overflow-y: auto;
     background: var(--bg-alt);
   }
-  hr {
-    border: none;
-    border-top: 1px solid var(--border);
-    margin: 1rem 0;
-  }
-  /* Type, notebook and status share the toolbar's row. */
-  .toolbar > :global(.top) {
-    margin: 0;
-  }
-  .title {
+  .aside-head {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
-    margin-bottom: 0.75rem;
+    justify-content: space-between;
+    margin-bottom: -0.5rem;
   }
-  .title .chip {
-    flex: none;
-  }
-  .title h1 {
+  .aside-head h2 {
     margin: 0;
+    font-size: var(--text-md);
+  }
+  .sheet {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+  }
+  .crumbs {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-width: 0;
+    font-size: var(--text-sm);
+    color: var(--fg-muted);
+    white-space: nowrap;
+  }
+  .crumbs a {
+    color: var(--fg-muted);
+    text-decoration: none;
+  }
+  .crumbs a:hover {
+    color: var(--fg);
+    text-decoration: underline;
+  }
+  .crumbs .sep {
+    color: var(--fg-faint);
+  }
+  .crumbs .here {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--fg);
+  }
+  .crumbs .state {
+    margin-left: 0.4rem;
+    font-size: var(--text-xs);
+    color: var(--warn, var(--fg-muted));
+  }
+  .more {
+    display: inline-flex;
+  }
+  .head {
+    margin: 0.5rem 0 1.5rem;
+  }
+  .head h1 {
+    margin: 0 0 0.4rem;
+  }
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.2rem 0;
+    margin: 0 0 0.75rem;
+    font-size: var(--text-sm);
+    color: var(--fg-muted);
+  }
+  .meta > span + span::before {
+    content: '·';
+    margin: 0 0.5rem;
+    color: var(--fg-faint);
+  }
+  .meta .type {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+  }
+  .outline {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border-left: 1px solid var(--border);
+  }
+  .outline li {
+    padding-left: calc(0.75rem + var(--lvl, 0) * 0.85rem);
+  }
+  .outline a {
+    display: block;
+    margin-left: -1px;
+    padding: 0.2rem 0;
+    color: var(--fg-muted);
+    font-size: var(--text-sm);
+    text-decoration: none;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .outline a:hover {
+    color: var(--fg);
+  }
+  .outline a.current {
+    color: var(--accent);
+    font-weight: 500;
+  }
+  .outline li:has(a.current) {
+    box-shadow: inset 2px 0 0 var(--accent);
   }
 
   /* The text fills the pane at every width. Wide screens (1920×1080): the properties pane grows. */
@@ -243,5 +425,8 @@
   }
   :global(html.mobile) .view {
     grid-template-columns: 1fr;
+  }
+  :global(html.mobile) .crumbs {
+    display: none;
   }
 </style>

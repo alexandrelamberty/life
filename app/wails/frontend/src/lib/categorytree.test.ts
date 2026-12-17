@@ -7,7 +7,7 @@ const node = (path: string, children: CategoryNode[] = [], empty = false): Categ
   name: levelOf(path), path, count: 0, total: 0, empty, children,
 })
 const item = (id: string, category = ''): ItemSummary =>
-  ({ id, type: 'note', title: id, notebook: 'inbox', tags: [], pinned: false, archived: false, published: false, board: false, category, updated: '', excerpt: '' }) as ItemSummary
+  ({ id, type: 'note', title: id, notebook: 'inbox', tags: [], pinned: false, archived: false, published: false, board: false, category, created: '', updated: '', excerpt: '' }) as ItemSummary
 
 describe('treeRows', () => {
   const nodes = [node('Drafts', [], true), node('Home', [node('Home / Garden', [node('Home / Garden / Tools')])])]

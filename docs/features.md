@@ -154,10 +154,16 @@ What Life Suite does today, part by part. Planned features are in the
 - Side columns you resize by dragging their edge, and hide: Ctrl+B the list,
   Ctrl+Alt+B an item's details.
 - Item lists sorted by change, creation or title, either way round, with
-  pinned items on top if you like, and filtered by notebook, tag, category
-  (or none), status for ideas, projects and articles, archived state, when
-  they changed (today, this week, month or year) and pinned only; each type
-  remembers its order.
+  pinned items on top if you like, and filtered as you type (words in the
+  title or text, `#tag`) and with chips: notebook, tag, category (or none),
+  status for ideas, projects and articles, archived state, when they changed
+  (today, this week, month or year) and pinned only; each type remembers its
+  order. Rows are grouped by date and show the start of the text, the
+  category, status and tags.
+- An item reads like a page: a breadcrumb, Read / Edit, the word count and
+  reading time, tags you add and remove under the title, and a Details
+  column with the properties, an outline that follows your reading, links
+  and backlinks in one list, and attachments you drop on it.
 - The menu counts what each entry holds (today's tasks, open tasks,
   contacts, all items, each type, each notebook) and lists the notebooks in
   their colours, with + to make one. *Save this filter in the menu* on a

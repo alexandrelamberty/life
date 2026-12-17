@@ -85,10 +85,13 @@ type ItemFilter struct {
 	Archived     Archived
 	IDPrefix     string // upper-cased before matching
 	TitleLike    string // case-insensitive substring of the title (or memo first line)
-	Pinned       bool   // only pinned items
-	PinnedFirst  bool   // pinned items before the others, each part in Sort's order (decision 0061)
-	Boards       Boards // whiteboards (notes with board: true, decision 0089): all, only, or none
-	DueBy        string // a YYYY-MM-DD date: only items with a meta due date on or before it (reminders, decision 0091)
+	// Text keeps items whose title or body holds every word of it, case
+	// ignored (ASCII letters; the list's filter field, decision 0107).
+	Text        string
+	Pinned      bool   // only pinned items
+	PinnedFirst bool   // pinned items before the others, each part in Sort's order (decision 0061)
+	Boards      Boards // whiteboards (notes with board: true, decision 0089): all, only, or none
+	DueBy       string // a YYYY-MM-DD date: only items with a meta due date on or before it (reminders, decision 0091)
 	// UpdatedFrom and UpdatedBefore keep items changed in [from, before);
 	// a zero time leaves that side open (a period of a saved filter,
 	// decision 0099).
@@ -264,6 +267,10 @@ func itemWhere(f ItemFilter) ([]string, []any) {
 	if f.IDPrefix != "" {
 		where = append(where, "substr(id, 1, ?) = ?")
 		args = append(args, len(f.IDPrefix), strings.ToUpper(f.IDPrefix))
+	}
+	for _, w := range strings.Fields(f.Text) {
+		where = append(where, `(instr(lower(title), lower(?)) > 0 OR instr(lower(body), lower(?)) > 0)`)
+		args = append(args, w, w)
 	}
 	if f.TitleLike != "" {
 		// instr on lower() is a plain substring test: no LIKE wildcards to escape.

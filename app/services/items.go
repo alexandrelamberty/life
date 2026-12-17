@@ -67,6 +67,7 @@ type ItemSummary struct {
 	Status    string   `json:"status,omitempty"`   // idea/project status, article read_status
 	Due       string   `json:"due,omitempty"`      // memo/project due date
 	Category  string   `json:"category,omitempty"` // notes, projects, articles (decisions 0041, 0080)
+	Created   string   `json:"created"`
 	Updated   string   `json:"updated"`
 	Excerpt   string   `json:"excerpt"`
 }
@@ -78,10 +79,13 @@ type ItemFilter struct {
 	Status   string   `json:"status"`
 	Category string   `json:"category"` // items in it or a lower level of it (decisions 0041, 0080)
 	// NoCategory keeps items without a category (decision 0099).
-	NoCategory bool   `json:"no_category,omitempty"`
-	Notebook   string `json:"notebook"`
-	Archived   string `json:"archived"` // "" = hide archived, "include", "only"
-	Pinned     bool   `json:"pinned"`   // only pinned items
+	NoCategory bool `json:"no_category,omitempty"`
+	// Text keeps items whose title or body holds every word of it, case
+	// ignored (the list's filter field, decision 0107).
+	Text     string `json:"text,omitempty"`
+	Notebook string `json:"notebook"`
+	Archived string `json:"archived"` // "" = hide archived, "include", "only"
+	Pinned   bool   `json:"pinned"`   // only pinned items
 	// Boards: "" = whiteboards with the other notes, "only", "exclude" (decision 0089).
 	Boards string `json:"boards"`
 	// PinnedFirst lists pinned items before the others (decision 0061).
@@ -127,7 +131,7 @@ func (s *ItemService) List(f ItemFilter) ([]ItemSummary, error) {
 
 // storeFilter is the store's filter for f.
 func (s *ItemService) storeFilter(ctx context.Context, f ItemFilter) (store.ItemFilter, error) {
-	sf := store.ItemFilter{Tags: f.Tags, Status: f.Status, Category: f.Category, NoCategory: f.NoCategory, Pinned: f.Pinned,
+	sf := store.ItemFilter{Tags: f.Tags, Status: f.Status, Category: f.Category, NoCategory: f.NoCategory, Pinned: f.Pinned, Text: f.Text,
 		PinnedFirst: f.PinnedFirst, Sort: f.Sort, Limit: f.Limit}
 	if f.Type != "" {
 		t, err := model.ParseItemType(f.Type)
@@ -174,7 +178,7 @@ func (s *ItemService) storeFilter(ctx context.Context, f ItemFilter) (store.Item
 func (s *ItemService) summary(it *model.Item, nb map[string]string) ItemSummary {
 	sum := ItemSummary{ID: it.ID, Type: string(it.Type), Title: it.DisplayTitle(), Notebook: nb[it.CollectionID],
 		Tags: nonNil(it.Tags), Pinned: it.Pinned, Archived: it.Archived, Published: site.IsPublished(it),
-		Board: items.IsBoard(it), Updated: s.a.ts(it.Updated.Time), Excerpt: excerpt(it)}
+		Board: items.IsBoard(it), Created: s.a.ts(it.Created.Time), Updated: s.a.ts(it.Updated.Time), Excerpt: excerpt(it)}
 	for _, name := range []string{"status", "read_status"} {
 		if f, ok := model.MetaFieldByName(it.Meta, name); ok {
 			sum.Status = f.String()

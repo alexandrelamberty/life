@@ -721,6 +721,12 @@ export interface ItemFilter {
      * NoCategory keeps items without a category (decision 0099).
      */
     "no_category"?: boolean;
+
+    /**
+     * Text keeps items whose title or body holds every word of it, case
+     * ignored (the list's filter field, decision 0107).
+     */
+    "text"?: string;
     "notebook": string;
 
     /**
@@ -790,6 +796,7 @@ export interface ItemSummary {
      * notes, projects, articles (decisions 0041, 0080)
      */
     "category"?: string;
+    "created": string;
     "updated": string;
     "excerpt": string;
 }
