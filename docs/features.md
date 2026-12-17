@@ -17,10 +17,16 @@ What Life Suite does today, part by part. Planned features are in the
 - Bookmarks are web links with the folder they are kept in (`category`) and a
   read-later state (`read_status: unread`); feeds are the RSS, Atom, JSON Feed
   or YouTube feeds to follow. `life bookmark add <url>` and `life feed add <url>`
-  refuse a URL already saved. Importing from the browser, browser sync, reading
-  feeds and their screens in the app are *later* (v0.10.0); until then both open
-  in the app's item list (from search or the palette). Bookmarks and feeds are
-  not published on the website.
+  refuse a URL already saved (`http`/`https`, `www.`, a trailing slash and tracking
+  parameters do not count).
+- `life bookmark import` reads the bookmarks of Firefox, Chrome, Chromium, Brave,
+  Edge or Vivaldi (Linux and Windows; the default browser unless one is named,
+  `life bookmark browsers` lists the profiles) or of an exported HTML file, with
+  their folders as categories (`Toolbar / Dev`) and Firefox's tags, each URL once;
+  `life bookmark export` writes an HTML file any browser imports.
+- Browser sync, reading feeds and their screens in the app are *later* (v0.10.0);
+  until then bookmarks and feeds open in the app's item list (from search or the
+  palette). Bookmarks and feeds are not published on the website.
 - Notes, projects, articles, bookmarks and feeds have a `category` (`Software / Go`), each type
   its own: `life note list --category`, `life project categories`.
   `life <type> categories tree|add|mv|rm` shows the tree, makes an empty

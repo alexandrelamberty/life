@@ -675,6 +675,9 @@ feeds have no `publish` (they are not put on the website).
 | `life memo "text"` | Capture a memo in one line |
 | `life idea promote <ref>` | Create a project from an idea; both are linked and the idea's `promoted_to` is set |
 | `life article\|bookmark\|feed add <url> [--title t] [--tag t]… [--collection c]` | Save an article, a bookmark or a feed by URL; the title is the URL unless `--title`. A bookmark or feed whose URL is already saved (a trailing slash does not count) is refused with exit code 5. Fetching an article's content, a page's title and a feed's entries are *later* |
+| `life bookmark browsers` | The browser profiles with bookmarks on this computer (Firefox, Chrome, Chromium, Brave, Edge, Vivaldi; Linux and Windows), each with its bookmark count; DEFAULT says which is the default browser and each browser's default profile |
+| `life bookmark import [browser\|file] [--profile p] [--notebook n] [--dry-run]` | Import bookmarks from a browser (the default browser when none is named; its default profile unless `--profile`) or a file (an exported `.html`, a `places.sqlite`, a Chromium `Bookmarks`). Folders become categories under `Toolbar`, `Menu`, `Other` or `Mobile`; Firefox tags become tags; a URL already bookmarked is skipped. New bookmarks go to the notebook `bookmarks` (made when missing). Lists failures, or everything with `--dry-run` |
+| `life bookmark export [file] [--archived]` | Write the bookmarks as an HTML bookmark file, which every browser imports (stdout without a file) |
 
 
 A `<ref>` is a full ID, a unique ID prefix of 4 or more characters, or part of the
@@ -1223,6 +1226,53 @@ category and anything to look at; the summary goes to stderr. The exit code is
 
 All your devices and the server need a build with categories (decision 0041)
 before notes with one sync: an older build cannot read them.
+
+#### Bookmarks from the browser
+
+`life bookmark import` brings a browser's bookmarks in as bookmark items (decision
+0113). The browser can stay open: its files are only read.
+
+```sh
+life bookmark browsers                       # which browsers and profiles were found
+life bookmark import --dry-run               # the default browser: what would come in
+life bookmark import                         # import it
+life bookmark import firefox --profile work  # another browser or profile
+life bookmark import ~/bookmarks.html        # an exported file (any browser)
+life bookmark export ~/life-bookmarks.html   # back out, for any browser to import
+```
+
+```text
+$ life bookmark browsers
+BROWSER   PROFILE   DEFAULT  INSTALL  BOOKMARKS  FILE
+chromium  Person 1  profile  system   3          /home/me/.config/chromium/Default/Bookmarks
+$ life bookmark import chromium --dry-run
+ACTION  TITLE  CATEGORY       URL                                DETAIL
+add     Go     Toolbar        https://go.dev/
+add     Delve  Toolbar / Dev  https://github.com/go-delve/delve
+add     LWN    Other          https://lwn.net/
+would import 3 bookmark(s) from Chromium (Person 1) into bookmarks; 0 saved already, 0 duplicate(s), 0 failed
+```
+
+- **Folders** become the bookmark's `category`, below the browser's root folder,
+  named the same in every browser and language: `Toolbar` (the bookmarks bar),
+  `Menu` (Firefox's bookmarks menu), `Other` and `Mobile`. A `/` in a folder's
+  name becomes `-`, since it would start a new level.
+- **Firefox tags** become tags. Firefox's smart folders (`place:` queries) and
+  separators are left out; bookmarklets (`javascript:`) come in.
+- **Once per URL.** A URL a bookmark already has, archived ones included, is not
+  added again, and a URL the browser has in several folders comes in once, from the
+  first. `http` and `https`, `www.`, a trailing slash and tracking parameters
+  (`utm_…`, `fbclid`…) do not make URLs different. Running the import again adds
+  only new bookmarks; it never changes or removes one.
+- **Dates.** A bookmark keeps the date the browser added it as its `created`.
+- **HTML files.** In a browser's export, the folder marked as the toolbar is
+  `Toolbar`, the one marked as other bookmarks `Other`, and everything else at the
+  top `Menu` (Firefox writes its menu there). A file without those marks keeps its
+  own folders. `life bookmark export` writes the same way, so a file it writes
+  reads back as it was, except `Mobile` and categories outside the four roots,
+  which come back under `Menu`.
+
+Syncing with the browser, both ways and on its own, is *later* (v0.10.0).
 
 #### Website (Hugo)
 

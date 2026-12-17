@@ -57,6 +57,9 @@ core/            shared library for every client and the server (no HTTP, no UI)
   editflow/      edit buffers, running the editor, recover, for items and DAV objects;
                  in-app drafts (inapp.go) and buffer owners (decisions 0011, 0026, 0031)
   search/        query syntax and FTS5 search
+  bookmarks/     browser bookmarks: read Firefox places.sqlite (from a copy), Chromium
+                 Bookmarks and Netscape HTML, write HTML, find profiles and the default
+                 browser, import as bookmark items (decision 0113)
   site/          Hugo website from published items: site.toml, page bundles, body
                  rewriting, theme install, running hugo (decision 0042)
   render/        Markdown → sanitised HTML for the apps: wikilinks, attachment URLs,

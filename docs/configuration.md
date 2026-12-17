@@ -176,7 +176,7 @@ Keystore (encrypted app preferences `wails_secure`, key `life-token:<server URL>
 | `~/.config/life/config.toml` | Settings (this page). Optional |
 | `~/.config/life/dictionaries/<name>.aff`, `<name>.dic` | Your Hunspell dictionaries for the desktop app's spell checking (decision 0094), named by language (`fr_FR`); Settings → Editor → Add a dictionary… puts them here. They win over the system's (`/usr/share/hunspell`, `/usr/share/myspell`) and the bundled English one. Optional |
 | `~/.config/life/words.txt` | Your words: right in every dictionary, one per line, `#` comments (the app rewrites the file sorted, without them). Optional |
-| `~/.config/life/templates/<type>.md` | Your template for `life <type> new` (`memo`, `note`, `project`, `idea`, `article`). Optional |
+| `~/.config/life/templates/<type>.md` | Your template for `life <type> new` (`memo`, `note`, `project`, `idea`, `article`, `bookmark`, `feed`). Optional |
 | `~/.local/share/life/life.db` | The local database (plus `-wal` and `-shm` files while in use). It also holds the sync state (server, device, cursor, outbox, merge bases, recorded conflicts) and this device's default collections |
 | `~/.local/share/life/life.db.lock` | Lock file next to the database: only one process syncs it at a time. Safe to delete when no `life` runs |
 | `~/.local/share/life/backups/` | This device's backups (`life backups`, Settings → Backup; decision 0074), unless `life backups schedule --dir` names another folder: one folder per backup (`life.db`, `config.toml`, `blobs.txt`, `manifest.json`) and the attachment files they share in `blobs/` |
@@ -196,6 +196,27 @@ A template is a Life Markdown file. The keys it sets replace the defaults of a n
 item, and its body becomes the starting body; `id`, `type`, `created`, `updated`
 and `rev` in a template are ignored. A broken template makes `new` fail with the
 template's path in the message.
+
+### Browser bookmarks `life` reads
+
+`life bookmark browsers` and `life bookmark import` (decision 0113) read the
+browsers' own files and never write them; a Firefox database is read from a copy, so
+the browser may stay open. They look in these folders:
+
+| Browser | Linux (package, Flatpak, Snap) | Windows |
+| --- | --- | --- |
+| Firefox | `~/.mozilla/firefox`, `~/.config/mozilla/firefox`, `~/.var/app/org.mozilla.firefox/…`, `~/snap/firefox/common/.mozilla/firefox`: `profiles.ini` names the profiles, each with a `places.sqlite` | `%APPDATA%\Mozilla\Firefox` |
+| Google Chrome | `~/.config/google-chrome`, `~/.var/app/com.google.Chrome/config/google-chrome` | `%LOCALAPPDATA%\Google\Chrome\User Data` |
+| Chromium | `~/.config/chromium`, `~/.var/app/org.chromium.Chromium/config/chromium`, `~/snap/chromium/common/chromium` | `%LOCALAPPDATA%\Chromium\User Data` |
+| Brave | `~/.config/BraveSoftware/Brave-Browser`, `~/.var/app/com.brave.Browser/config/BraveSoftware/Brave-Browser`, `~/snap/brave/current/.config/BraveSoftware/Brave-Browser` | `%LOCALAPPDATA%\BraveSoftware\Brave-Browser\User Data` |
+| Microsoft Edge | `~/.config/microsoft-edge`, `~/.var/app/com.microsoft.Edge/config/microsoft-edge` | `%LOCALAPPDATA%\Microsoft\Edge\User Data` |
+| Vivaldi | `~/.config/vivaldi`, `~/.var/app/com.vivaldi.Vivaldi/config/vivaldi` | `%LOCALAPPDATA%\Vivaldi\User Data` |
+
+In the Chromium family each profile is a folder (`Default`, `Profile 1`…) with a
+`Bookmarks` file; `Local State` names them and says which was used last, the default
+one. The default browser is what `xdg-settings get default-web-browser` says, else
+`x-scheme-handler/http` in `$XDG_CONFIG_HOME/mimeapps.list`; on Windows the
+`UserChoice` of http links. macOS is not searched: import a file by its path.
 
 ### The editor setting
 
@@ -238,6 +259,7 @@ the change applies without restarting the app. A key inside an inline table
 | `NO_COLOR` | Any value turns off colours in `show --render` |
 | `LC_ALL`, `LC_MESSAGES`, `LANG` | The desktop app's language when Settings → Appearance → Language is *System*: the first of them that is set (`fr_BE.UTF-8` → French), else the web view's languages; English when the app does not speak it (decision 0097). `life` and `lifed` are always in English |
 | `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_STATE_HOME` | Base directories (see *File locations*) |
+| `APPDATA`, `LOCALAPPDATA` | Where Windows browsers keep their profiles (see *Browser bookmarks `life` reads*) |
 
 ### Website (`site.toml`)
 

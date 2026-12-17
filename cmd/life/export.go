@@ -104,7 +104,7 @@ articles, bookmarks and feeds their category, and memos and ideas one tag
 			if markdown {
 				t := model.ItemType(typ)
 				if !t.Valid() {
-					return usagef("--type: unknown item type %q (memo, note, project, idea, article)", typ)
+					return usagef("--type: unknown item type %q (memo, note, project, idea, article, bookmark, feed)", typ)
 				}
 				return e.importMarkdown(ctx, a, args[0], notebook, t, dryRun)
 			}

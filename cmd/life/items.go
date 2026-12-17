@@ -58,6 +58,9 @@ func (e *env) itemCommand(t model.ItemType) *cobra.Command {
 	case model.TypeArticle, model.TypeBookmark, model.TypeFeed:
 		cmd.AddCommand(e.urlAddCmd(t))
 	}
+	if t == model.TypeBookmark {
+		cmd.AddCommand(e.bookmarkCommands()...)
+	}
 	return cmd
 }
 

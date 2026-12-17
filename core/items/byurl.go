@@ -3,17 +3,57 @@ package items
 import (
 	"context"
 	"fmt"
+	"net/url"
 	"strings"
 
 	"life/core/model"
 	"life/core/store"
 )
 
-// SameURL compares two URLs as the user would: spaces around them and a
-// trailing slash do not count. Empty URLs never match.
+// SameURL reports whether two URLs name the same page (URLKey). Empty URLs
+// never match.
 func SameURL(a, b string) bool {
-	norm := func(s string) string { return strings.TrimSuffix(strings.TrimSpace(s), "/") }
-	return a != "" && b != "" && norm(a) == norm(b)
+	ka, kb := URLKey(a), URLKey(b)
+	return ka != "" && ka == kb
+}
+
+// trackingParams are query parameters that only say where a link was
+// clicked; utm_* are matched by prefix.
+var trackingParams = map[string]bool{"fbclid": true, "gclid": true, "dclid": true, "msclkid": true,
+	"mc_cid": true, "mc_eid": true, "igshid": true, "yclid": true, "_ga": true}
+
+// URLKey is a URL written the one way duplicates are found by (decisions
+// 0112, 0113): spaces around it dropped; for http and https, the scheme
+// (http and https count as one), a "www." before the host, the host's case,
+// a default port, a trailing slash, an empty query or fragment and tracking
+// parameters (utm_*, fbclid, gclid…) do not count, and the other query
+// parameters are sorted. The path's case and the fragment count. Other
+// schemes (file:, javascript:…) are compared as written.
+func URLKey(s string) string {
+	s = strings.TrimSpace(s)
+	u, err := url.Parse(s)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return s
+	}
+	host := strings.ToLower(u.Hostname())
+	host = strings.TrimPrefix(host, "www.")
+	if p := u.Port(); p != "" && p != "80" && p != "443" {
+		host += ":" + p
+	}
+	q := u.Query()
+	for k := range q {
+		if trackingParams[strings.ToLower(k)] || strings.HasPrefix(strings.ToLower(k), "utm_") {
+			q.Del(k)
+		}
+	}
+	key := "web://" + host + strings.TrimRight(u.EscapedPath(), "/")
+	if enc := q.Encode(); enc != "" {
+		key += "?" + enc
+	}
+	if u.Fragment != "" {
+		key += "#" + u.EscapedFragment()
+	}
+	return key
 }
 
 // ByURL returns the live item of type t (archived ones included) whose URL
