@@ -2,8 +2,8 @@
   // A list of items with a preview of the selected one (split view), or its
   // editor (?edit=<buffer>, decision 0036). On the phone, the list, or the
   // selected item full screen with a way back. Notes, projects and articles
-  // also have a tree of their categories (decisions 0081, 0082); on the
-  // desktop, Ctrl+ and Shift+click select items for the Actions menu.
+  // also have a tree of their categories (decisions 0081, 0082, 0109); on
+  // the desktop, Ctrl+ and Shift+click select items for the Actions menu.
   import { has, locale, t, tx, type Key, typeName, typesName } from '../lib/i18n.svelte'
   import ChevronLeft from '@lucide/svelte/icons/chevron-left'
   import Globe from '@lucide/svelte/icons/globe'
@@ -28,7 +28,7 @@
   import ItemView from './ItemView.svelte'
   import { ItemService, message, type Category, type CategoryNode, type Collection, type ItemSummary, type Tag } from '../lib/api'
   import { categorized, categoryOptions, categoryProblem, normalizeCategory } from '../lib/categories'
-  import { joinPath, levelOf, openTo, parentOf, renamed, treeKey, under, type TreeRow } from '../lib/categorytree'
+  import { allPaths, joinPath, levelOf, mergeTargets, openTo, parentOf, renamed, under } from '../lib/categorytree'
   import { kept, mods, none, select, selecting, type Mods, type Selection } from '../lib/move'
   import { showList } from '../lib/columns'
   import { choices, statusName } from '../lib/fields'
@@ -57,8 +57,10 @@
   // The view, List or Tree, and the tree's open categories: remembered per type.
   const viewKey = (t: string) => `life.list.${t || 'all'}.view`
   const openKey = (t: string) => `life.list.${t || 'all'}.open`
+  const hideKey = (t: string) => `life.list.${t || 'all'}.hide-empty`
   let treeView = $state(false)
   let open: Set<string> = $state(new Set())
+  let hideEmpty = $state(false)
   let loadedFor = ''
   $effect.pre(() => {
     if (loadedFor === type) return
@@ -71,9 +73,11 @@
       // a damaged value: everything closed
     }
     open = new Set(Array.isArray(o) ? o : [])
+    hideEmpty = readStored(hideKey(type)) === '1'
     sel = none
   })
   $effect(() => writeStored(openKey(loadedFor), JSON.stringify([...open])))
+  $effect(() => writeStored(hideKey(loadedFor), hideEmpty ? '1' : ''))
 
   function setView(t: boolean) {
     treeView = t
@@ -82,7 +86,7 @@
 
   // What is asked on top of the list.
   let menu: { x: number; y: number; entries: MenuEntry[] } | null = $state(null)
-  type Prompt = { title: string; message?: string; value?: string; action: string; options?: string[]; category?: boolean; answer: (v: string) => void }
+  type Prompt = { title: string; message?: string; value?: string; action: string; options?: string[]; category?: boolean; check?: (s: string) => string; answer: (v: string) => void }
   let prompt: Prompt | null = $state(null)
   let removing: { path: string; count: number } | null = $state(null)
   let manage = $derived(!app.mobile)
@@ -120,11 +124,13 @@
 
   $effect(() => {
     void app.version
-    // The tree shows every category: the category filter is the list's.
+    // The tree shows every category, with its own filter: the category
+    // filter and the text are the list's.
     const f = { ...filterOf(type, Object.fromEntries(new URLSearchParams(fq)), new Date(), weekStart), pinned_first: pinnedFirst, sort, limit: treeView ? 5000 : 500 }
     if (treeView) {
       f.category = ''
       f.no_category = false
+      f.text = ''
     }
     ItemService.List(f)
       .then((v) => {
@@ -228,12 +234,7 @@
   }
 
   /** paths are every category in the tree, for suggestions. */
-  let paths = $derived.by(() => {
-    const out: string[] = []
-    const walk = (ns: CategoryNode[]) => ns.forEach((n) => (out.push(n.path), walk(n.children ?? [])))
-    walk(tree)
-    return out
-  })
+  let paths = $derived(allPaths(tree))
 
   function ask(p: Prompt) {
     prompt = p
@@ -356,55 +357,69 @@
     app.notify(t('categories.moved', { from, to }) + (n ? ` (${counted(n)})` : ''))
   }
 
-  function categoryMenu(r: TreeRow | null, x: number, y: number) {
-    if (!r || r.kind === 'none') {
-      menu = { x, y, entries: [{ label: t('categories.menu.new'), action: () => newCategory('') }] }
-      return
-    }
-    if (r.kind === 'item' && r.item) return itemMenu(r.item, x, y)
-    const path = r.path
-    const inIt = items.filter((it) => it.category && under(it.category, path)).map((it) => it.id)
-    menu = {
-      x,
-      y,
-      entries: [
-        { label: t('categories.menu.new_inside'), action: () => newCategory(path) },
-        {
-          label: t('common.rename_ellipsis'),
-          action: () =>
-            ask({
-              title: t('categories.rename', { path }),
-              value: levelOf(path),
-              action: t('common.rename'),
-              category: true,
-              answer: (name) => moveCategory(path, joinPath(parentOf(path), name)),
-            }),
-        },
-        {
-          label: t('common.move_to'),
-          action: () =>
-            ask({
-              title: t('categories.move', { path }),
-              message: t('categories.move.hint'),
-              value: path,
-              action: t('common.move'),
-              options: paths.filter((p) => !under(p, path)).map((p) => joinPath(p, levelOf(path))),
-              category: true,
-              answer: (to) => moveCategory(path, to),
-            }),
-        },
-        { label: t('categories.select', { type: typesName(kind).toLowerCase() }), action: () => (sel = { ids: inIt, anchor: inIt[0] ?? '' }), disabled: inIt.length === 0 },
-        null,
-        { label: t('common.remove_ellipsis'), action: () => (removing = { path, count: r.count }), danger: true },
-      ],
-    }
+  function renameCategory(path: string) {
+    ask({
+      title: t('categories.rename', { path }),
+      value: levelOf(path),
+      action: t('common.rename'),
+      category: true,
+      answer: (name) => moveCategory(path, joinPath(parentOf(path), name)),
+    })
   }
 
-  async function dropItems(ids: string[], c: string) {
-    if (c) open = openTo(open, joinPath(c, 'x'))
-    await setMany(ids, ['category=' + c], (n) => (c ? t('items.moved_to', { count: counted(n), to: c }) : t('items.without_category', { count: counted(n) })))
-    sel = none
+  function moveCategoryTo(path: string) {
+    ask({
+      title: t('categories.move', { path }),
+      message: t('categories.move.hint'),
+      value: path,
+      action: t('common.move'),
+      options: paths.filter((p) => !under(p, path)).map((p) => joinPath(p, levelOf(path))),
+      category: true,
+      answer: (to) => moveCategory(path, to),
+    })
   }
+
+  /** mergeCategory moves a category's items and lower levels into one that exists (decision 0109). */
+  function mergeCategory(path: string) {
+    const targets = mergeTargets(paths, path)
+    const known = new Set(targets.map((p) => p.toLowerCase()))
+    ask({
+      title: t('categories.merge', { path }),
+      message: t('categories.merge.hint', { items: typesName(kind).toLowerCase() }),
+      action: t('categories.merge.action'),
+      options: targets,
+      category: true,
+      check: (s) => (normalizeCategory(s) && !known.has(normalizeCategory(s).toLowerCase()) ? t('categories.merge.unknown') : ''),
+      answer: async (to) => {
+        const n = await attempt(ItemService.MoveCategory(type, path, to))
+        if (n === undefined) return
+        open = openTo(renamed(open, path, to), joinPath(to, 'x'))
+        app.notify(t('categories.merged', { from: path, to }) + (n ? ` (${counted(n)})` : ''))
+      },
+    })
+  }
+
+  /** The address query of a category's items, as a saved filter keeps it. */
+  const categoryQuery = (path: string) => new URLSearchParams({ category: path }).toString()
+
+  function pinned(path: string): boolean {
+    const want = categoryQuery(path)
+    return savedFilters().some((f) => f.type === type && f.query === want)
+  }
+
+  async function pinCategory(path: string) {
+    const name = levelOf(path)
+    if (await saveFilter(name, type, categoryQuery(path))) app.notify(t('categories.pinned', { name }))
+  }
+
+  /** showCategory goes to the list of a category's items, the other filters kept. */
+  function showCategory(path: string) {
+    setView(false)
+    go(withQueries({ category: path, uncategorized: '', text: '' }))
+  }
+
+  /** The list's filters other than the category and the text: the tree's counts follow them. */
+  let treeFiltered = $derived(['notebook', 'tag', 'status', 'archived', 'period', 'only'].some((k) => !!q[k]))
 
   async function removeCategory(path: string, to: string) {
     const n = await attempt(ItemService.RemoveCategory(type, path, to))
@@ -500,6 +515,31 @@
   {#if listShown}
   <section class="pane">
     {#if !app.mobile}<Splitter column="items.list" label={t('items.resize_list')} />{/if}
+    {#if treeView}
+    {#if error}<p class="error">{error}</p>{/if}
+    <CategoryTree
+      nodes={tree}
+      {items}
+      bind:open
+      bind:hideEmpty
+      current={category}
+      {kind}
+      {manage}
+      filtered={treeFiltered}
+      {pinned}
+      hrefFor={(id) => withQuery('id', id)}
+      onshow={showCategory}
+      onlist={() => setView(false)}
+      onclearfilters={() => go(href('items', type || undefined))}
+      onnew={newCategory}
+      onrename={renameCategory}
+      onmove={moveCategoryTo}
+      onmerge={mergeCategory}
+      onpin={pinCategory}
+      ondelete={(path, count) => (removing = { path, count })}
+      ondropcategory={moveCategory}
+    />
+    {:else}
     <div class="toolbar">
       <h1>{type ? typesName(type) : t('nav.items')}</h1>
       <span class="n">{items.length.toLocaleString(locale())}</span>
@@ -525,7 +565,7 @@
     <div class="chips">
       <ChipSelect label={t('items.notebook')} value={q.notebook ?? ''} options={notebookOptions} onpick={(v) => go(withQuery('notebook', v))} />
       <ChipSelect label={t('items.tag')} value={q.tag ?? ''} options={tagOptions} onpick={(v) => go(withQuery('tag', v))} />
-      {#if categorized(type) && !treeView}
+      {#if categorized(type)}
         <ChipSelect
           label={t('items.category')}
           value={q.uncategorized ? '-' : category}
@@ -585,22 +625,6 @@
       {/if}
     </div>
     {#if error}<p class="error">{error}</p>{/if}
-    {#if treeView}
-    <CategoryTree
-      nodes={tree}
-      {items}
-      bind:open
-      selectedId={selected}
-      {sel}
-      {manage}
-      hrefFor={(id) => withQuery('id', id)}
-      onselect={pick}
-      onkey={key}
-      ondropitems={dropItems}
-      ondropcategory={moveCategory}
-      oncontext={categoryMenu}
-    />
-    {:else}
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
     <ul class="rows" tabindex="0" onkeydown={(e) => key(e)}>
       {#each groups as g, gi (gi)}
@@ -671,7 +695,7 @@
     value={p.value}
     action={p.action}
     options={p.options}
-    check={p.category ? categoryProblem : (s) => (s.includes(',') ? t('items.tag.one') : '')}
+    check={p.check ? (s) => categoryProblem(s) || p.check!(s) : p.category ? categoryProblem : (s) => (s.includes(',') ? t('items.tag.one') : '')}
     normalize={p.category ? normalizeCategory : (s) => s.trim()}
     onanswer={(v) => {
       const answer = p.answer // p follows prompt: read it before closing

@@ -6,7 +6,9 @@
   // While it is open, keys stop here (window, capture phase): the screen
   // behind gets no shortcut, Tab stays among the dialog's buttons, and the
   // dialog's own keys go to onkey. A focused button still takes Enter.
-  import type { Snippet } from 'svelte'
+  // When it closes, the focus goes back to what had it (decision 0109), if
+  // it is still there and nothing else took the focus.
+  import { onMount, type Snippet } from 'svelte'
 
   let {
     labelledby,
@@ -24,6 +26,15 @@
   } = $props()
 
   let panel: HTMLDivElement | undefined = $state()
+
+  onMount(() => {
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    return () =>
+      queueMicrotask(() => {
+        const now = document.activeElement
+        if (opener?.isConnected && (!now || now === document.body)) opener.focus()
+      })
+  })
 
   function keys(e: KeyboardEvent) {
     e.stopPropagation()

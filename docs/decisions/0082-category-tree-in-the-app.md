@@ -47,3 +47,5 @@ has no selection, drag or menu.
 - Converting, exporting and printing a selection are *later*.
 - The tree loads up to 5000 items of the type with the list's filters; the
   list stays at 500.
+
+The tree view was redrawn by decision 0109: categories only, items reached through *Show its items*.

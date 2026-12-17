@@ -1,6 +1,8 @@
 <script lang="ts" module>
-  /** An entry of a context menu; null draws a separator. */
-  export type MenuEntry = { label: string; action: () => void; danger?: boolean; disabled?: boolean } | null
+  import type Plus from '@lucide/svelte/icons/plus'
+  /** An entry of a context menu; null draws a separator. icon and keys
+   * (its shortcut, shown on the right) are optional (decision 0109). */
+  export type MenuEntry = { label: string; action: () => void; danger?: boolean; disabled?: boolean; icon?: typeof Plus; keys?: string } | null
 </script>
 
 <script lang="ts">
@@ -55,7 +57,11 @@
 <div bind:this={menu} class="menu" role="menu" tabindex="-1" style:left="{left}px" style:top="{top}px" oncontextmenu={(e) => e.preventDefault()}>
   {#each entries as e, i (i)}
     {#if e}
-      <button role="menuitem" class:danger={e.danger} disabled={e.disabled} onclick={() => pick(e)}>{e.label}</button>
+      <button role="menuitem" class:danger={e.danger} disabled={e.disabled} aria-keyshortcuts={e.keys || undefined} onclick={() => pick(e)}>
+        {#if e.icon}<span class="icon"><e.icon size={15} /></span>{/if}
+        <span class="label">{e.label}</span>
+        {#if e.keys}<kbd>{e.keys}</kbd>{/if}
+      </button>
     {:else}
       <hr />
     {/if}
@@ -76,12 +82,31 @@
     flex-direction: column;
   }
   button {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
     border: none;
     border-radius: 0;
     background: transparent;
     text-align: left;
     padding: 0.3rem 0.8rem;
     color: var(--fg);
+  }
+  .icon {
+    display: inline-flex;
+    color: var(--fg-muted);
+  }
+  .danger .icon {
+    color: inherit;
+  }
+  .label {
+    flex: 1;
+  }
+  kbd {
+    margin-left: 1.5rem;
+    color: var(--fg-faint);
+    font: inherit;
+    font-size: var(--text-xs);
   }
   button:hover:not(:disabled),
   button:focus-visible {
