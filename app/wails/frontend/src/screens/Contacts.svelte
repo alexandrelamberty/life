@@ -520,20 +520,20 @@
 <style>
   .split {
     display: grid;
-    grid-template-columns: var(--list-w, 24rem) 1fr;
+    grid-template-columns: var(--list-w, 24rem) minmax(0, 1fr);
     height: 100%;
   }
   .split.nolist {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   /* Wide screens (1920×1080): a wider list. */
   @media (min-width: 1600px) {
     .split {
-      grid-template-columns: var(--list-w, 26rem) 1fr;
+      grid-template-columns: var(--list-w, 26rem) minmax(0, 1fr);
     }
     .split.nolist {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
     }
   }
 
@@ -545,6 +545,7 @@
     display: flex;
     flex-direction: column;
     min-height: 0;
+    min-width: 0;
   }
   .listhead {
     display: flex;
@@ -602,8 +603,11 @@
     min-height: 0;
     display: flex;
   }
+  /* min-width 0 (and minmax(0, 1fr) columns): a long name or line ends in
+     … instead of widening the list past the phone's edge. */
   .clist {
     flex: 1;
+    min-width: 0;
     overflow-y: auto;
     margin: 0;
     padding: 0 1.6rem 1rem 0.5rem;
@@ -910,7 +914,7 @@
 
   /* The phone: the list, or one contact with a way back. */
   :global(html.mobile) .split {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   :global(html.mobile) .split.open > nav,
   :global(html.mobile) .split:not(.open) > section {
@@ -932,7 +936,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
   :global(html.mobile) .field {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.3rem;
   }
   :global(html.mobile) .hover {

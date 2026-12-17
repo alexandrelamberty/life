@@ -111,6 +111,8 @@ the new data (subtasks, mood, starred contacts and more).
   oval; it stays round, with a larger tap area around it.
 - The phone: in an item list, a long line of text under a title widened
   the screen, pushing the toolbar off to the right; it now ends in "…".
+- The phone: in Contacts, a long name or e-mail widened the list past the
+  screen, hiding the + button and the A–Z rail; it now ends in "…".
 
 ### Upgrading
 
