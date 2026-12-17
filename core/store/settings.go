@@ -97,7 +97,20 @@ func (db *DB) SettingsPrefix(ctx context.Context, prefix string) (map[string]str
 	if db.role != RoleClient {
 		return nil, errors.New("store: settings are client-only")
 	}
-	rows, err := db.QueryContext(ctx, `SELECT key, value FROM settings WHERE substr(key, 1, length(?)) = ?`, prefix, prefix)
+	return settingsPrefix(ctx, db, prefix)
+}
+
+// SettingsPrefix returns the settings whose key starts with prefix, inside
+// the transaction.
+func (t *Tx) SettingsPrefix(prefix string) (map[string]string, error) {
+	if err := t.mustBeClient("SettingsPrefix"); err != nil {
+		return nil, err
+	}
+	return settingsPrefix(t.ctx, t.q(), prefix)
+}
+
+func settingsPrefix(ctx context.Context, q querier, prefix string) (map[string]string, error) {
+	rows, err := q.QueryContext(ctx, `SELECT key, value FROM settings WHERE substr(key, 1, length(?)) = ?`, prefix, prefix)
 	if err != nil {
 		return nil, err
 	}

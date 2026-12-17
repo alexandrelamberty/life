@@ -45,6 +45,18 @@ export interface Conflict {
 }
 
 /**
+ * PinnedFolder is a folder of a share kept in Files' Pinned list.
+ */
+export interface PinnedFolder {
+    "share": string;
+
+    /**
+     * "" = the share's root
+     */
+    "path": string;
+}
+
+/**
  * RejectedChange is an outbox row the server refused as invalid.
  */
 export interface RejectedChange {

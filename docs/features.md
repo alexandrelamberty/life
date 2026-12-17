@@ -132,8 +132,15 @@ What Life Suite does today, part by part. Planned features are in the
   save a copy, attach it to an item, upload (or drop files on the list), make
   folders, rename, move and delete; on the phone too, without open, pop out and save.
   Move to… picks a folder of the share; on the desktop select rows with
-  Ctrl/Shift+click and drag them onto a folder of the list, the tree or the
-  path.
+  Ctrl/Shift+click or their check boxes and drag them onto a folder of the
+  list, the tree or the path. Each share shows its protocol and whether it
+  answers, and how full it is; system folders (#recycle, @eaDir, ._DAV, dot
+  folders) are hidden until Show; pin the folders you go back to. Sort the
+  list by name, kind, size or date, or switch to a grid; search in the folder
+  by name or tag; download, move, link or delete the selection at once. A PDF
+  shows thumbnails, the page and a zoom. Give a file tags and link it to
+  notes, tasks, events or contacts ("Linked to"); pins, tags and links are
+  kept on this device.
 - Settings → Backup: this device's backups, made daily while the app runs or
   on demand, copied to a network share if you like, and restored (also from
   the share) after typing the backup's name; Settings → Network shares adds

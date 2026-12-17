@@ -116,6 +116,9 @@ func (c *Client) RemoveShare(ctx context.Context, name string) error {
 	if err := c.Secrets.Delete(name); err != nil {
 		return err
 	}
+	if err := c.forgetShareFiles(ctx, name); err != nil {
+		return err
+	}
 	return c.DB.SetSettings(ctx, map[string]string{settingSharePrefix + name: ""})
 }
 

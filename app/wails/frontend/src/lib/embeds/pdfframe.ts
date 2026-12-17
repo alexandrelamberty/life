@@ -15,6 +15,13 @@
 // { print: true }; the frame draws each page again, printWidth pixels
 // across, and answers { printPages: Blob[] } (PNG), which the parent prints
 // as images. A PDF that could not be read answers { printPages: [] }.
+//
+// Files' preview (decision 0105) drives the same frame: it posts
+// { goto: n } to show page n, { zoom: z } to draw the pages z times the
+// frame's width (1 = fit), and { thumbs: w } for each page drawn w pixels
+// across, answered as { thumbs: Blob[] } (PNG, at most maxThumbs). The
+// frame answers { page: n } when another page comes into view. The first
+// message may carry bg, the page's background (a CSS colour).
 import { t } from '../i18n.svelte'
 
 /** maxPages is how many pages the frame draws. */
@@ -23,11 +30,14 @@ export const maxPages = 200
 /** printWidth is how many pixels across a page is drawn for printing: about 240 dpi on A4. */
 export const printWidth = 2000
 
+/** maxThumbs is how many pages get a thumbnail. */
+export const maxThumbs = 50
+
 /** pdfFrame is the frame's document (srcdoc), with its texts in the apps' language. */
 export const pdfFrame = () => `<!doctype html>
 <html><head><meta charset="utf-8"><style>
 html,body{margin:0;background:#525659}
-canvas{display:block;width:calc(100% - 16px);height:auto;margin:8px auto;box-shadow:0 1px 3px #0008;background:#fff}
+canvas{display:block;width:calc((100% - 16px) * var(--zoom, 1));height:auto;margin:8px auto;box-shadow:0 1px 3px #0008;background:#fff}
 p{color:#eee;font:14px system-ui,sans-serif;padding:0.5rem 1rem;margin:0}
 </style></head><body><p id="s">Loading…</p><script type="module">
 let started = false
@@ -53,8 +63,53 @@ addEventListener('message', async (ev) => {
   } catch {}
   say({ printPages: pages.filter(Boolean) })
 })
+addEventListener('message', async (ev) => {
+  if (ev.source !== parent || !ev.data) return
+  const m = ev.data
+  if (typeof m.goto === 'number') {
+    await drawn
+    const c = document.querySelectorAll('canvas')[m.goto - 1]
+    if (c) c.scrollIntoView({ block: 'start' })
+  } else if (typeof m.zoom === 'number' && m.zoom >= 0.25 && m.zoom <= 4) {
+    const at = current()
+    document.body.style.setProperty('--zoom', String(m.zoom))
+    const c = document.querySelectorAll('canvas')[at - 1]
+    if (c) c.scrollIntoView({ block: 'start' })
+  } else if (typeof m.thumbs === 'number') {
+    const out = []
+    try {
+      await drawn
+      const n = doc ? Math.min(doc.numPages, ${maxThumbs}) : 0
+      for (let i = 1; i <= n; i++) {
+        const p = await doc.getPage(i)
+        const vp = p.getViewport({ scale: Math.min(400, Math.max(40, m.thumbs)) / p.getViewport({ scale: 1 }).width })
+        const c = document.createElement('canvas')
+        c.width = Math.floor(vp.width)
+        c.height = Math.floor(vp.height)
+        await p.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise
+        out.push(await new Promise((resolve) => c.toBlob(resolve, 'image/png')))
+        c.width = c.height = 0
+      }
+    } catch {}
+    say({ thumbs: out.filter(Boolean) })
+  }
+})
+// The page at the top of the view: the last one whose top is above the middle.
+function current() {
+  let at = 1
+  document.querySelectorAll('canvas').forEach((c, i) => {
+    if (c.getBoundingClientRect().top < innerHeight / 2) at = i + 1
+  })
+  return at
+}
+let shown = 1
+addEventListener('scroll', () => {
+  const at = current()
+  if (at !== shown) say({ page: (shown = at) })
+}, { passive: true })
 addEventListener('message', (ev) => {
   if (started || ev.source !== parent || !ev.data || !ev.data.lib) return
+  if (typeof ev.data.bg === 'string' && /^(#[0-9a-fA-F]{3,8}|rgba?\\([0-9., ]+\\))$/.test(ev.data.bg)) document.body.style.background = ev.data.bg
   drawn = draw(ev.data)
 })
 async function draw(msg) {

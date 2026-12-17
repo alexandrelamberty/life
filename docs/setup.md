@@ -2298,28 +2298,61 @@ at one for its name, as used below):
   events and tasks, changes only the properties you touched; "Edit as text"
   opens every property as Life Markdown, as `life cal edit` does.
 - **Files**: a file manager over the network shares of Settings → Network
-  shares (see *Network shares* above). On the left a tree of every share's
-  folders (a folder's subfolders are read when you open it; the chevron opens
-  one without going there), then the folder's contents with a path to go back
-  up, folders first; a file opens on the right in the viewer an attachment
+  shares (see *Network shares* above). On the left, *Locations*: every share
+  with its protocol (SMB, WebDAV, SFTP, Disk) and a dot, green when it
+  answers, red when it does not (hover it for why); + opens Settings →
+  Network shares. Under each share a tree of its folders (a folder's
+  subfolders are read when you open it; the chevron opens one without going
+  there). System folders (#recycle, #snapshot, @eaDir, ._DAV, dot folders,
+  $RECYCLE.BIN, System Volume Information) are hidden: "2 hidden folders ·
+  Show" shows them, in the tree and the list, until you hide them again.
+  *Pinned*: the folders pinned with the pin button over the list (or *Pin* in
+  a folder's ⋯ menu); × unpins. *Storage*: how much of each share's disk or
+  account is used, amber from 70 %, red from 90 %, for the shares that say
+  (a folder's disk, SMB, SFTP servers with statvfs such as OpenSSH, WebDAV
+  servers with quotas such as Nextcloud). Pins follow a folder you rename or
+  move in Life.
+
+  In the middle the folder: its path is the title (click a part to go up),
+  *Search in …* filters the folder by name or `#tag`, the list / grid switch,
+  pin, *Refresh*, *New folder* and *Upload*. Click a column (Name, Kind,
+  Size, Modified) to sort, again to turn it round; folders stay first, with
+  their number of items. A row's check box (or Ctrl/Shift+click) selects it;
+  the bar at the bottom then has *Download* (into a folder you choose; one
+  file asks where to save it), *Move*, *Link to…* and *Delete*, Escape or ×
+  clears. Hovering a row shows Download, Link to… and ⋯ (Open, Pin, Attach to
+  an item, Rename, Move to…, Delete), as does a right-click. Under the list
+  "Drop files here" uploads (a click opens the file dialog). The list, the
+  sort and whether system folders show are kept on this device.
+
+  A file opens on the right with its kind, size, pages and date, and *Open*,
+  *Download*, *Link to…*, *Rename* and ⋯ (Pop out, Attach to an item, Move
+  to…, Delete). A PDF shows its pages with thumbnails beside them and a bar
+  with the page (‹ ›) and the zoom (− 100 % +, a click on the percentage fits
+  the width). Under it *Details* (location, which × copies, kind, size in
+  bytes, modified), *Linked to* (+ or *Link to…* searches notes, tasks,
+  events, journal entries and contacts; a click opens one, × unlinks it) and
+  *Tags* (+ Tag; × removes). Tags and links are kept on this device, not
+  synced, as the shares are; renaming, moving or deleting the file in Life
+  carries them along (a change made by another program does not).
+
+  The file is shown in the viewer an attachment
   gets (pictures, PDFs, audio, video, text and code, CSV, XLSX, ODS and XLS
   sheets, DOCX and ODT documents, HTML sanitised, SVG, STL models), a
-  Markdown file rendered as an item's text is; others with a line saying so. Over the file: *Open* in its default program
-  (the file is copied to this device first, again each time), *Pop out* into a
-  floating window as an attachment, *Save a copy* on this device, *Attach to an
-  item* (search and pick a memo, note, project, idea or article; the file is
-  copied into Life and referenced at the end of the item's text), *Rename* and
-  *Delete*. Over the list: *Upload* (a file dialog; or drop files from the file
-  manager on the list), *New folder* and *Refresh*; hovering a row shows Move
-  to…, Rename and Delete for it, for a folder too. An upload never replaces a file: a
-  name the folder has gets a number, `photo (2).jpg`. Deleting asks first and
-  is for good: a share has no bin; deleting a folder deletes all it holds.
+  Markdown file rendered as an item's text is; others with a line saying so.
+  *Open* opens it in its default program (the file is copied to this device
+  first, again each time), *Download* saves a copy on this device, *Pop out*
+  shows it in a floating window as an attachment, *Attach to an item* (search
+  and pick a memo, note, project, idea or article) copies it into Life and
+  references it at the end of the item's text. An upload never replaces a
+  file: a name the folder has gets a number, `photo (2).jpg`; so does a
+  download into a folder. Deleting asks first and is for good: a share has
+  no bin; deleting a folder deletes all it holds.
   Moving stays inside the share (decision 0086). *Move to…* (on a row, over
   the file, or for the selection) opens a folder chooser that starts in the
   folder shown: click a folder to go in, the path to go up, *New folder…* to
-  make one, *Move here* to move. On the desktop, Ctrl+click and Shift+click
-  select rows (Escape clears; the bar at the bottom has Move to… and Clear),
-  and rows drag, the selection with them, onto a folder of the list, a folder
+  make one, *Move here* to move. On the desktop, rows drag, the selection
+  with them, onto a folder of the list, a folder
   of the tree (a closed one opens when you hold the files over it) or a
   folder in the path above the list. A folder moves with all it holds; a name
   the folder already has is not moved (nothing is replaced), and the notice

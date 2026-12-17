@@ -5,6 +5,7 @@ export type {
     BackupInfo,
     BackupSettings,
     Conflict,
+    PinnedFolder,
     RejectedChange,
     RestoreResult
 } from "./models.js";

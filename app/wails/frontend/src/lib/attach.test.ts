@@ -32,6 +32,8 @@ describe('humanSize', () => {
     [1023, '1,023 B'],
     [1536, '1.5 KB'],
     [5 << 20, '5 MB'],
+    [2.5 * 2 ** 30, '2.5 GB'],
+    [1.9 * 2 ** 40, '1.9 TB'],
   ])('%i', (n, want) => {
     expect(humanSize(n)).toBe(want)
   })

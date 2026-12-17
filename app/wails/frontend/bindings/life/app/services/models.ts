@@ -689,6 +689,26 @@ export interface FileEntry {
      * /sharefile/<share>/<path>
      */
     "url": string;
+
+    /**
+     * Tags and Links: what this device keeps about the file (decision
+     * 0105); in List only.
+     */
+    "tags"?: string[] | null;
+    "links"?: number;
+}
+
+/**
+ * FileInfo is what Life keeps about a file of a share, as the details pane
+ * shows it: its tags and what it is linked to.
+ */
+export interface FileInfo {
+    "tags": string[] | null;
+
+    /**
+     * a missing one has Kind ""
+     */
+    "links": LinkedObject[] | null;
 }
 
 /**
@@ -720,6 +740,14 @@ export interface FileView {
      * placeholder, which the page mounts the viewer into.
      */
     "html": string;
+}
+
+/**
+ * FolderCount is how many entries a folder holds; -1 when it cannot be read.
+ */
+export interface FolderCount {
+    "path": string;
+    "count": number;
 }
 
 /**
@@ -1454,6 +1482,26 @@ export interface Settings {
 export interface ShareBackups {
     "share": string;
     "backups": client$0.BackupInfo[] | null;
+}
+
+/**
+ * ShareStatus is whether a share answers and how full it is.
+ */
+export interface ShareStatus {
+    "name": string;
+    "online": boolean;
+
+    /**
+     * why it is not online
+     */
+    "error"?: string;
+
+    /**
+     * Used and Total, in bytes, when the share says (HasUsage).
+     */
+    "has_usage": boolean;
+    "used": number;
+    "total": number;
 }
 
 /**

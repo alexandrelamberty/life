@@ -60,7 +60,8 @@ export function humanSize(n: number): string {
   if (n < 1 << 10) return t('size.b', { size: n })
   if (n < 1 << 20) return t('size.kb', { size: one(n / (1 << 10)) })
   if (n < 1 << 30) return t('size.mb', { size: one(n / (1 << 20)) })
-  return t('size.gb', { size: one(n / (1 << 30)) })
+  if (n < 2 ** 40) return t('size.gb', { size: one(n / (1 << 30)) })
+  return t('size.tb', { size: one(n / 2 ** 40) })
 }
 
 /** tooLarge lists the names of files over the limit. */

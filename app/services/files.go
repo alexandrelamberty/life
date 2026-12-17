@@ -67,6 +67,10 @@ type FileEntry struct {
 	// item's text is.
 	Viewer string `json:"viewer"`
 	URL    string `json:"url"` // /sharefile/<share>/<path>
+	// Tags and Links: what this device keeps about the file (decision
+	// 0105); in List only.
+	Tags  []string `json:"tags,omitempty"`
+	Links int      `json:"links,omitempty"`
 }
 
 // FileListing is a folder of a share: folders first, then files, by name.
@@ -276,6 +280,7 @@ func (s *FileService) List(share, dir string) (*FileListing, error) {
 			out.Entries = append(out.Entries, s.entry(share, dir, e))
 		}
 	}
+	s.tagsOf(ctx, out)
 	return out, nil
 }
 
@@ -363,6 +368,7 @@ func (s *FileService) Rename(share, p, name string) (*FileEntry, error) {
 		return nil, err
 	}
 	s.a.log.Info("share file renamed", "share", share, "from", p, "to", to)
+	s.keepMeta(share, p, to)
 	return s.Stat(share, to)
 }
 
@@ -448,6 +454,7 @@ func (s *FileService) Move(share string, paths []string, toDir string) (*MoveRes
 		default:
 			res.Moved++
 			s.a.log.Info("share file moved", "share", share, "from", p, "to", to)
+			s.keepMeta(share, p, to)
 			if e, err := s.Stat(share, to); err == nil {
 				res.Entries = append(res.Entries, *e)
 			}
@@ -475,6 +482,7 @@ func (s *FileService) Remove(share, p string) error {
 	})
 	if err == nil {
 		s.a.log.Info("share file deleted", "share", share, "path", p)
+		s.keepMeta(share, p, "")
 	}
 	return err
 }
@@ -640,6 +648,51 @@ func (s *FileService) Save(share, p, dest string) error {
 	return unwrapLocal(s.read(ctx, share, p, func(_ shares.Entry, r io.Reader) error {
 		return writeFile(dest, r, 0o644)
 	}))
+}
+
+// SaveInto copies files of the share into a folder of this device (a
+// folder dialog: Download on several selected files). A name the folder
+// has gets a number, as an upload's: nothing there is replaced. Folders
+// are skipped. It returns how many were saved.
+func (s *FileService) SaveInto(share string, paths []string, dir string) (int, error) {
+	if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
+		return 0, &model.ValidationError{Field: "dir", Msg: dir + " is not a folder"}
+	}
+	n := 0
+	for _, p := range paths {
+		e, err := s.Stat(share, p)
+		if err != nil {
+			return n, err
+		}
+		if e.Dir {
+			continue
+		}
+		dest := localFreeName(dir, e.Name)
+		if err := s.Save(share, e.Path, dest); err != nil {
+			return n, err
+		}
+		n++
+	}
+	return n, nil
+}
+
+// localFreeName is dir/name, or "name (2).ext" and up when dir holds it.
+func localFreeName(dir, name string) string {
+	ext := path.Ext(name)
+	stem := strings.TrimSuffix(name, ext)
+	if stem == "" {
+		stem, ext = name, ""
+	}
+	for n := 1; ; n++ {
+		try := name
+		if n > 1 {
+			try = stem + " (" + strconv.Itoa(n) + ")" + ext
+		}
+		p := filepath.Join(dir, try)
+		if _, err := os.Lstat(p); errors.Is(err, fs.ErrNotExist) || n >= 1000 {
+			return p
+		}
+	}
 }
 
 // Open copies a file of the share to this device and opens it in its

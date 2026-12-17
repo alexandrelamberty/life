@@ -158,6 +158,8 @@ and the app share them; they do not sync, and a restore keeps this device's own.
 | `backup.share`, `backup.share_path` | The network share each backup is copied to, and the folder in it | absent: no copy |
 | `backup.last`, `backup.last_try`, `backup.last_error` | The last backup made, the last daily attempt, why it (or its copy) failed | written by `life` and the app |
 | `share.<name>` | A network share (`life shares`, Settings → Network shares): its URL, user and trusted SFTP host key, as JSON. The password is not here: it is in the OS keyring (service `life-suite-share`, account the share's name), on Android in the Keystore (`wails_secure`, key `life-share:<name>`) | absent |
+| `files.pinned` | Files' pinned folders, in order, as a JSON list of `{"share", "path"}` (decision 0104) | absent |
+| `file.<share>:<path>` | A file's tags and links in Files, as JSON `{"tags", "links"}` (links are item IDs or `dav:` refs; decision 0105). Renaming, moving or deleting it in the app carries them along; removing the share forgets them | absent |
 | `sync.local_only` | `1`: used without a server on purpose (Settings → Sync → Use this device only); pairing clears it | absent |
 | `categories.empty.<type>` | The empty categories of notes, projects or articles made on this device (`life <type> categories add`), as a JSON list (decision 0081) | absent |
 

@@ -12,6 +12,9 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as client$0 from "../../core/client/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as office$0 from "../../core/office/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -30,10 +33,33 @@ export function AttachTo(itemID: string, share: string, p: string): $Cancellable
 }
 
 /**
+ * Counts returns how many entries each folder in dir holds (the list's
+ * "6 items"), for the first maxCounted folders, by name.
+ */
+export function Counts(share: string, dir: string): $CancellablePromise<$models.FolderCount[] | null> {
+    return $Call.ByID(1262824447, share, dir);
+}
+
+/**
  * Document reads a DOCX or ODT file of the share as sanitised HTML.
  */
 export function Document(share: string, p: string): $CancellablePromise<office$0.Document | null> {
     return $Call.ByID(3023548538, share, p);
+}
+
+/**
+ * Info returns a file's tags and links.
+ */
+export function Info(share: string, p: string): $CancellablePromise<$models.FileInfo | null> {
+    return $Call.ByID(247723419, share, p);
+}
+
+/**
+ * Link links files of a share to an item, event, task, journal entry or
+ * contact (Link to…); one already linked to it stays as it is.
+ */
+export function Link(share: string, paths: string[] | null, ref: string): $CancellablePromise<number> {
+    return $Call.ByID(1418438851, share, paths, ref);
 }
 
 /**
@@ -71,6 +97,13 @@ export function Open(share: string, p: string): $CancellablePromise<void> {
 }
 
 /**
+ * PinnedFolders returns the pinned folders of this device.
+ */
+export function PinnedFolders(): $CancellablePromise<client$0.PinnedFolder[] | null> {
+    return $Call.ByID(645951038);
+}
+
+/**
  * Remove deletes a file, or a folder and all it holds.
  */
 export function Remove(share: string, p: string): $CancellablePromise<void> {
@@ -101,6 +134,31 @@ export function Save(share: string, p: string, dest: string): $CancellablePromis
 }
 
 /**
+ * SaveInto copies files of the share into a folder of this device (a
+ * folder dialog: Download on several selected files). A name the folder
+ * has gets a number, as an upload's: nothing there is replaced. Folders
+ * are skipped. It returns how many were saved.
+ */
+export function SaveInto(share: string, paths: string[] | null, dir: string): $CancellablePromise<number> {
+    return $Call.ByID(1938328612, share, paths, dir);
+}
+
+/**
+ * SetPinnedFolders replaces the pinned folders, in the menu's order, and
+ * returns them as kept.
+ */
+export function SetPinnedFolders(pins: client$0.PinnedFolder[] | null): $CancellablePromise<client$0.PinnedFolder[] | null> {
+    return $Call.ByID(3945316264, pins);
+}
+
+/**
+ * SetTags replaces a file's tags.
+ */
+export function SetTags(share: string, p: string, tags: string[] | null): $CancellablePromise<$models.FileInfo | null> {
+    return $Call.ByID(1975266800, share, p, tags);
+}
+
+/**
  * Sheet reads one sheet (name "" = the first) of a CSV, XLSX, ODS or XLS
  * file of the share, as ItemService.Sheet an attachment.
  */
@@ -113,6 +171,21 @@ export function Sheet(share: string, p: string, name: string): $CancellablePromi
  */
 export function Stat(share: string, p: string): $CancellablePromise<$models.FileEntry | null> {
     return $Call.ByID(4232359333, share, p);
+}
+
+/**
+ * Status connects to a share (or uses the kept connection) and asks how full
+ * it is. A share that cannot be reached is not an error: Online is false.
+ */
+export function Status(share: string): $CancellablePromise<$models.ShareStatus | null> {
+    return $Call.ByID(27246265, share);
+}
+
+/**
+ * Unlink removes a link of a file.
+ */
+export function Unlink(share: string, p: string, ref: string): $CancellablePromise<$models.FileInfo | null> {
+    return $Call.ByID(948362352, share, p, ref);
 }
 
 /**
