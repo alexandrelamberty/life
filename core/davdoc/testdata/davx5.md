@@ -10,6 +10,7 @@ org: null
 title: null
 emails: [bob@work.example]
 phones: [+32-470-000000]
+urls: []
 addresses: []
 birthday: null
 categories: [friends, cycling]

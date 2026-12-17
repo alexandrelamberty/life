@@ -372,7 +372,9 @@ func TestJournalAndContacts(t *testing.T) {
 	mustCreate(t, s, davdoc.Contact, "", davdoc.Fields{Summary: str("Ann Lee"), Emails: []string{"ann@example.org"},
 		Phones: []string{"+32 470 12 34 56"}})
 	mustCreate(t, s, davdoc.Contact, "", davdoc.Fields{Summary: str("Bob")})
-	for q, n := range map[string]int{"": 2, "ann": 1, "EXAMPLE": 1, "0470 12 34 56": 1, "+32470": 1, "0471": 0, "zzz": 0} {
+	mustCreate(t, s, davdoc.Contact, "", davdoc.Fields{Summary: str("Raphaël Dubois"), Org: str("Dubois Jardins")})
+	for q, n := range map[string]int{"": 3, "ann": 1, "EXAMPLE": 1, "0470 12 34 56": 1, "+32470": 1, "0471": 0, "zzz": 0,
+		"raphael": 1, "jardins": 1, "JARDÍNS": 1} {
 		got, err := s.FindContacts(ctx, q)
 		if err != nil || len(got) != n {
 			t.Errorf("%q: %d %v", q, len(got), err)

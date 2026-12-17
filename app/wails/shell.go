@@ -101,6 +101,12 @@ func (s *shell) SaveShareFile(share, path string) (bool, error) { return s.saveS
 // OpenFile does an attachment. Not on Android: ErrNotOnPlatform.
 func (s *shell) OpenShareFile(share, path string) error { return s.openShareFile(share, path) }
 
+// SaveVCard asks where to save a contact's vCard (Share vCard, decision
+// 0102) and writes it there byte for byte. It reports false when the
+// dialog was cancelled. Not on Android: ErrNotOnPlatform (the app copies
+// the vCard instead).
+func (s *shell) SaveVCard(id, filename string) (bool, error) { return s.saveVCard(id, filename) }
+
 // SaveServerBackup asks where to save the server's backup name and
 // downloads it there as a tar (decision 0073). It reports false when the
 // dialog was cancelled. Not on Android: ErrNotOnPlatform.

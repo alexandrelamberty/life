@@ -513,6 +513,10 @@ func (w *writer) contact(old, f Fields) error {
 		}
 		return ical.NewLine("TEL", ";VALUE=TEXT", ical.EscapeText(v))
 	})
+	w.setLabels("EMAIL", f.EmailLabels, func(l *ical.Line) string { return l.Text() })
+	w.setLabels("TEL", f.PhoneLabels, telValue)
+	w.list("URL", old.URLs, f.URLs, func(l *ical.Line) string { return l.Text() },
+		func(v string) ical.Line { return ical.NewLine("URL", "", ical.EscapeText(v)) })
 	w.addresses(old.Addresses, f.Addresses)
 	if !eqWhen(old.Birthday, f.Birthday) {
 		w.changed = true

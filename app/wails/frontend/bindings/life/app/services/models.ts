@@ -333,23 +333,59 @@ export interface ConfigView {
  */
 export interface Contact {
     "id": string;
+
+    /**
+     * dav:addressbooks/<slug>/<uid>, what links name
+     */
+    "ref": string;
     "book": string;
     "name": string;
     "given": string;
     "family": string;
     "org": string;
     "title": string;
-    "emails": string[] | null;
-    "phones": string[] | null;
+    "emails": ContactValue[] | null;
+    "phones": ContactValue[] | null;
+    "urls": string[] | null;
     "addresses": davdoc$0.Address[] | null;
 
     /**
      * Date "--MM-DD" when the year is unknown
      */
     "birthday": When;
+
+    /**
+     * Tags are the categories, Starred apart.
+     */
+    "tags": string[] | null;
+    "starred": boolean;
     "note": string;
     "note_html": string;
     "updated": string;
+
+    /**
+     * vCard VERSION
+     */
+    "version": string;
+
+    /**
+     * Duplicates are the contacts, in any address book, that share a phone
+     * number, an e-mail address or the name; SameCompany the others whose
+     * organisation is the same (accents and case ignored), by name.
+     */
+    "duplicates": ContactDuplicate[] | null;
+    "same_company": ContactSummary[] | null;
+}
+
+/**
+ * ContactDuplicate is another contact that looks like the same person:
+ * Reason is phone, email or name (davdoc.Duplicates).
+ */
+export interface ContactDuplicate {
+    "id": string;
+    "book": string;
+    "name": string;
+    "reason": string;
 }
 
 /**
@@ -367,14 +403,17 @@ export interface ContactInput {
     "family": string;
     "org": string;
     "title": string;
-    "emails": string[] | null;
-    "phones": string[] | null;
+    "emails": ContactValue[] | null;
+    "phones": ContactValue[] | null;
+    "urls": string[] | null;
     "addresses": davdoc$0.Address[] | null;
 
     /**
      * YYYY-MM-DD or --MM-DD; "" = none
      */
     "birthday": string;
+    "tags": string[] | null;
+    "starred": boolean;
     "note": string;
 }
 
@@ -388,10 +427,30 @@ export interface ContactSummary {
     "org"?: string;
 
     /**
-     * the first one
+     * job title
+     */
+    "title"?: string;
+
+    /**
+     * the preferred one, else the first
      */
     "email"?: string;
     "phone"?: string;
+    "starred"?: boolean;
+}
+
+/**
+ * ContactValue is an e-mail address or a phone number with its type and
+ * whether it is the preferred one (decision 0102).
+ */
+export interface ContactValue {
+    "value": string;
+
+    /**
+     * Type is cell, home, work, fax, other, or what the card says; "" = none.
+     */
+    "type": string;
+    "pref": boolean;
 }
 
 /**

@@ -211,8 +211,15 @@ type Fields struct {
 
 	Given, Family, Org, Title *string // contacts
 	Emails, Phones            []string
-	Addresses                 []Address
-	Birthday                  *When
+	// EmailLabels and PhoneLabels give the type and preference of each
+	// e-mail address and phone number, by value (decision 0102). Writing,
+	// nil keeps every line's label, and a value not in the map keeps its
+	// own; replace the map rather than change it, as copies of Fields
+	// share it. The Life Markdown document has no labels.
+	EmailLabels, PhoneLabels map[string]Label
+	URLs                     []string // URL lines: websites
+	Addresses                []Address
+	Birthday                 *When
 
 	Body string // DESCRIPTION; NOTE for contacts
 }
@@ -326,8 +333,12 @@ func Extract(raw string) (Kind, Fields, Notes, error) {
 			switch p.Name {
 			case "EMAIL":
 				f.Emails = append(f.Emails, p.Text())
+				f.EmailLabels = addLabel(f.EmailLabels, p.Text(), labelOf(n, p))
 			case "TEL":
 				f.Phones = append(f.Phones, telValue(p))
+				f.PhoneLabels = addLabel(f.PhoneLabels, telValue(p), labelOf(n, p))
+			case "URL":
+				f.URLs = append(f.URLs, p.Text())
 			case "ADR":
 				f.Addresses = append(f.Addresses, addressOf(p))
 			}
@@ -384,6 +395,17 @@ func Extract(raw string) (Kind, Fields, Notes, error) {
 		f.Mood = lower(rawValue(n, "X-LIFE-MOOD"))
 	}
 	return kind, f, notes, nil
+}
+
+// addLabel records the label of a value's first line.
+func addLabel(m map[string]Label, v string, l Label) map[string]Label {
+	if m == nil {
+		m = map[string]Label{}
+	}
+	if _, ok := m[v]; !ok {
+		m[v] = l
+	}
+	return m
 }
 
 func valueOf(n *ical.Node, key string) string {

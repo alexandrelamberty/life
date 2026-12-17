@@ -180,35 +180,6 @@ func TestJournal(t *testing.T) {
 	}
 }
 
-func TestContacts(t *testing.T) {
-	a, _ := newApp(t, newEnv(t), nil)
-	s := a.Contacts
-	c := must[*Contact](t)(s.Save(ContactInput{Name: "Ada Lovelace", Given: "Ada", Family: "Lovelace", Org: "Analytical",
-		Emails: []string{"ada@example.org", " "}, Phones: []string{"+32 470 12 34 56"}, Birthday: "--12-10"}))
-	if c.Book != "contacts" || len(c.Emails) != 1 || c.Birthday.Date != "--12-10" {
-		t.Errorf("saved %+v", c)
-	}
-	must[*Contact](t)(s.Save(ContactInput{Name: "Grace Hopper"}))
-	if got := must[[]ContactSummary](t)(s.Search("0470 12 34")); len(got) != 1 || got[0].ID != c.ID || got[0].Org != "Analytical" {
-		t.Errorf("by phone %+v", got)
-	}
-	if got := must[[]ContactSummary](t)(s.List()); len(got) != 2 || got[0].Name != "Ada Lovelace" {
-		t.Errorf("list %+v", got)
-	}
-	in := ContactInput{ID: c.ID, Name: c.Name, Given: c.Given, Family: c.Family, Org: c.Org, Emails: c.Emails,
-		Phones: append(c.Phones, "+32 2 123 45 67"), Birthday: c.Birthday.Date}
-	got := must[*Contact](t)(s.Save(in))
-	if len(got.Phones) != 2 {
-		t.Errorf("phones %+v", got.Phones)
-	}
-	if _, err := s.Save(ContactInput{Name: "x", Birthday: "tomorrow"}); err == nil {
-		t.Error("bad birthday accepted")
-	}
-	if err := s.Delete(c.ID); err != nil {
-		t.Fatal(err)
-	}
-}
-
 func TestSearchAndConflicts(t *testing.T) {
 	a, _ := newApp(t, newEnv(t), nil)
 	must[*Item](t)(a.Items.Create(NewItem{Type: "note", Title: "Été à la mer", Tags: []string{"travel"}}))

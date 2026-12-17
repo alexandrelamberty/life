@@ -1,8 +1,10 @@
 <script lang="ts">
   // The collections of a screen as chips (decision 0079): a click shows only
   // that collection's events or contacts ("All" shows every one), and
-  // events, tasks or contacts dropped on a chip move there.
+  // events, tasks or contacts dropped on a chip move there. lead adds
+  // chips after "All" (Contacts' Starred), allCount a count on it.
   import { t } from '../lib/i18n.svelte'
+  import type { Snippet } from 'svelte'
   import type { Collection } from '../lib/api'
   import { moveType, readMove, type MoveKind } from '../lib/move'
 
@@ -13,6 +15,9 @@
     label,
     onpick,
     onmove,
+    allCount,
+    allActive,
+    lead,
   }: {
     collections: Collection[]
     /** The slug shown alone, or '' for all. */
@@ -21,7 +26,12 @@
     label: string
     onpick: (slug: string) => void
     onmove: (ids: string[], to: Collection) => void
+    allCount?: number
+    /** whether All is picked; by default when no collection is */
+    allActive?: boolean
+    lead?: Snippet
   } = $props()
+  let all = $derived(allActive ?? active === '')
 
   let over = $state('')
 
@@ -41,10 +51,13 @@
   }
 </script>
 
-{#if collections.length > 1}
+{#if collections.length > 1 || lead}
   <div class="chips" role="toolbar" aria-label={label}>
-    <button class="chip-btn" class:active={active === ''} onclick={() => onpick('')} aria-pressed={active === ''}>{t('collections.chip.all')}</button>
-    {#each collections as c (c.slug)}
+    <button class="chip-btn" class:active={all} onclick={() => onpick('')} aria-pressed={all}>
+      {t('collections.chip.all')}{#if allCount !== undefined}<span class="n">{allCount}</span>{/if}
+    </button>
+    {@render lead?.()}
+    {#each collections.length > 1 ? collections : [] as c (c.slug)}
       <button
         class="chip-btn"
         class:active={active === c.slug}
@@ -69,7 +82,8 @@
     flex-wrap: wrap;
     align-items: center;
   }
-  .chip-btn {
+  /* Global within .chips: the lead's chips (another component's) look the same. */
+  .chips :global(.chip-btn) {
     display: inline-flex;
     align-items: center;
     gap: 0.35em;
@@ -80,14 +94,18 @@
     border: 1px solid var(--border);
     color: var(--fg-muted);
   }
-  .chip-btn.active {
+  .chips :global(.chip-btn.active) {
     color: var(--fg);
     border-color: var(--accent);
   }
-  .chip-btn.over {
+  .chips :global(.chip-btn.over) {
     outline: 2px dashed var(--accent);
     outline-offset: 1px;
     color: var(--fg);
+  }
+  .chips :global(.chip-btn .n) {
+    color: var(--fg-faint);
+    font-variant-numeric: tabular-nums;
   }
   .dot {
     width: 0.6em;

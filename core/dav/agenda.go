@@ -307,25 +307,32 @@ func (s *Service) JournalOn(ctx context.Context, day time.Time) (*model.DavObjec
 	return nil, ErrNotFound
 }
 
-// FindContacts lists contacts whose name, e-mail or phone contains query
-// ("" = all), by name. Phone numbers match on digits only.
+// FindContacts lists contacts whose name, e-mail, phone or company
+// contains query ("" = all), by name. Names and companies match without
+// accents (raphael finds Raphaël); phone numbers match on digits only.
 func (s *Service) FindContacts(ctx context.Context, query string) ([]*model.DavObject, error) {
 	objs, err := s.DB.FindDav(ctx, store.DavFilter{Component: model.CompCard})
 	if err != nil || query == "" {
 		return objs, err
 	}
 	q := strings.ToLower(query)
+	folded := davdoc.Fold(query)
 	// 0470 12 34 56 and +32 470 12 34 56 are the same number: drop the
 	// national trunk prefix.
 	digits := strings.TrimLeft(onlyDigits(query), "0")
 	var out []*model.DavObject
 	for _, o := range objs {
-		hit := o.Summary != nil && strings.Contains(strings.ToLower(*o.Summary), q)
+		hit := o.Summary != nil && strings.Contains(davdoc.Fold(*o.Summary), folded)
 		for _, e := range o.Emails {
 			hit = hit || strings.Contains(strings.ToLower(e), q)
 		}
 		for _, p := range o.Phones {
 			hit = hit || (digits != "" && strings.Contains(onlyDigits(p), digits))
+		}
+		if !hit {
+			if _, f, _, err := davdoc.Extract(o.Raw); err == nil && f.Org != nil {
+				hit = strings.Contains(davdoc.Fold(*f.Org), folded)
+			}
 		}
 		if hit {
 			out = append(out, o)

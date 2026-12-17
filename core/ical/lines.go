@@ -70,6 +70,49 @@ func (l Line) Param(name string) (string, bool) {
 	return "", false
 }
 
+// ParamValues returns every value of a parameter (case-insensitive name),
+// without quotes, across repeated parameters and comma lists:
+// TYPE=home;TYPE=pref and TYPE="home,pref" both give [home pref].
+func (l Line) ParamValues(name string) []string {
+	var out []string
+	for _, p := range splitParams(l.Params) {
+		k, v, _ := strings.Cut(p, "=")
+		if !strings.EqualFold(k, name) {
+			continue
+		}
+		for v != "" {
+			one, rest, ok := cutUnquoted(v, ',')
+			for _, w := range strings.Split(strings.Trim(one, `"`), ",") {
+				if w = strings.TrimSpace(w); w != "" {
+					out = append(out, w)
+				}
+			}
+			if !ok {
+				break
+			}
+			v = rest
+		}
+	}
+	return out
+}
+
+// WithoutParams returns the parameter text without the named parameters
+// (case-insensitive), the others kept as written.
+func (l Line) WithoutParams(names ...string) string {
+	var b strings.Builder
+	for _, p := range splitParams(l.Params) {
+		k, _, _ := strings.Cut(p, "=")
+		drop := false
+		for _, n := range names {
+			drop = drop || strings.EqualFold(k, n)
+		}
+		if !drop && p != "" {
+			b.WriteString(";" + p)
+		}
+	}
+	return b.String()
+}
+
 // Text returns the value unescaped as TEXT (RFC 5545 §3.3.11).
 func (l Line) Text() string { return unescape(l.Value) }
 

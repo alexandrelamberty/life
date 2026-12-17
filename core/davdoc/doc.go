@@ -44,7 +44,7 @@ var FieldKeys = map[Kind][]string{
 	Event:   {"summary", "start", "end", "all_day", "location", "rrule", "categories", "status", "task"},
 	Task:    {"summary", "due", "start", "status", "priority", "percent", "categories", "parent"},
 	Journal: {"summary", "date", "mood", "categories"},
-	Contact: {"name", "given", "family", "org", "title", "emails", "phones", "addresses", "birthday", "categories"},
+	Contact: {"name", "given", "family", "org", "title", "emails", "phones", "urls", "addresses", "birthday", "categories"},
 }
 
 // CollectionKey is "calendar", or "addressbook" for contacts.
@@ -141,6 +141,8 @@ func value(f *Fields, k string) *yaml.Node {
 		return seq(f.Emails)
 	case "phones":
 		return seq(f.Phones)
+	case "urls":
+		return seq(f.URLs)
 	case "addresses":
 		n := &yaml.Node{Kind: yaml.SequenceNode}
 		for _, a := range f.Addresses {
@@ -399,6 +401,8 @@ func Parse(src []byte, defaultKind Kind) (Meta, Fields, error) {
 			f.Emails, err = list(k)
 		case "phones":
 			f.Phones, err = list(k)
+		case "urls":
+			f.URLs, err = list(k)
 		case "addresses":
 			f.Addresses, err = addresses(vals[k], bad)
 		}

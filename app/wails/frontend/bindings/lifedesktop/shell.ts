@@ -158,6 +158,16 @@ export function SaveShareFile(share: string, path: string): $CancellablePromise<
 }
 
 /**
+ * SaveVCard asks where to save a contact's vCard (Share vCard, decision
+ * 0102) and writes it there byte for byte. It reports false when the
+ * dialog was cancelled. Not on Android: ErrNotOnPlatform (the app copies
+ * the vCard instead).
+ */
+export function SaveVCard(id: string, filename: string): $CancellablePromise<boolean> {
+    return $Call.ByID(2053509393, id, filename);
+}
+
+/**
  * TrayMenu runs an entry of the tray menu window and hides the window:
  * palette, capture, memos, notes, open, sync or quit (decisions 0046 to
  * 0048). Not on Android:

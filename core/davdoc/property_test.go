@@ -52,6 +52,7 @@ func TestFieldsRoundTrip(t *testing.T) {
 			name := "Name " + deref(str("name"))
 			f.Summary, f.Given, f.Org = &name, str("given"), str("org")
 			f.Emails = []string{"a@example.org"}
+			f.EmailLabels = map[string]Label{"a@example.org": {}}
 		}
 		raw, _, err := New(kind, f, Options{Now: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), Zone: "UTC"})
 		if err != nil {

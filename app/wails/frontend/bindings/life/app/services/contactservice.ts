@@ -40,7 +40,7 @@ export function Edit(id: string): $CancellablePromise<editflow$0.Draft | null> {
 }
 
 /**
- * Get returns a contact.
+ * Get returns a contact, with its duplicates and the people at its company.
  */
 export function Get(id: string): $CancellablePromise<$models.Contact | null> {
     return $Call.ByID(832279923, id);
@@ -62,15 +62,39 @@ export function Move(ids: string[] | null, book: string): $CancellablePromise<nu
 }
 
 /**
- * Save creates or changes a contact.
+ * Save creates or changes a contact. Only the properties that changed are
+ * written; a type or preference changed rewrites only that line.
  */
 export function Save($in: $models.ContactInput): $CancellablePromise<$models.Contact | null> {
     return $Call.ByID(2483089428, $in);
 }
 
 /**
- * Search lists contacts whose name, e-mail or phone contains query.
+ * SaveVCard writes a contact's vCard, byte for byte, to the file dest.
+ */
+export function SaveVCard(id: string, dest: string): $CancellablePromise<void> {
+    return $Call.ByID(2147556788, id, dest);
+}
+
+/**
+ * Search lists contacts whose name, e-mail, phone or company contains
+ * query.
  */
 export function Search(query: string): $CancellablePromise<$models.ContactSummary[] | null> {
     return $Call.ByID(2727015741, query);
+}
+
+/**
+ * Star stars or unstars a contact: the Starred category (decision 0102).
+ */
+export function Star(id: string, on: boolean): $CancellablePromise<$models.Contact | null> {
+    return $Call.ByID(2353253653, id, on);
+}
+
+/**
+ * VCard is a contact's vCard as stored, byte for byte: Share vCard copies
+ * it where the app cannot save a file.
+ */
+export function VCard(id: string): $CancellablePromise<string> {
+    return $Call.ByID(2168142319, id);
 }

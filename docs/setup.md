@@ -866,7 +866,7 @@ echo "Long day." | life journal new "Monday" --date 2026-12-07
 life journal list
 
 life contact new "Ann Lee" --email ann@example.org --phone "+32 470 12 34 56" --no-edit
-life contact find 0470                # name, e-mail or phone; spaces and +32/0 ignored
+life contact find 0470                # name, e-mail, phone or company; spaces and +32/0 ignored
 life contact edit ann
 
 life reminders                        # what reminds you in the next 24 hours
@@ -883,7 +883,7 @@ life reminders --from mon --days 7
 | `life journal today` | Edit today's entry, or start a new one in the editor |
 | `life journal new [summary] [--date d] [--journal c] [--no-edit]` | Write an entry; opens the editor unless `--no-edit` or text is piped on stdin |
 | `life journal list [--limit n]` | Entries, newest first, with their word count |
-| `life contact list` / `find <query>` | Contacts by name; `find` matches name, e-mail and phone number |
+| `life contact list` / `find <query>` | Contacts by name; `find` matches name, e-mail, phone number and company (`raphael` finds Raphaël) |
 | `life contact new [name] [--email e]… [--phone p]… [--org o] [--addressbook a] [--no-edit]` | Add a contact (vCard 4.0, or 3.0 in an address book holding only 3.0 cards) |
 | `life <cal\|task\|journal\|contact> show <ref> [--raw]` | Life Markdown; `--raw` prints the iCalendar or vCard text byte for byte |
 | `life <cal\|task\|journal\|contact> edit <ref>` | Edit in your editor, like items |
@@ -957,7 +957,7 @@ Bring the referral letter.
   `categories` and `parent` (a task UID). Journal
   entries have `summary`, `date`, `mood` (`rough`, `meh`, `okay`, `good` or
   `great`; `null` for none) and `categories` (the app shows them as tags). Contacts have `name`,
-  `given`, `family`, `org`, `title`, `emails`, `phones`, `addresses` (a list of
+  `given`, `family`, `org`, `title`, `emails`, `phones`, `urls` (websites), `addresses` (a list of
   `type`, `street`, `locality`, `region`, `code`, `country`), `birthday`
   (`1985-04-12`, or `--04-12` without a year) and `categories`. The body is
   the description (a contact's note).

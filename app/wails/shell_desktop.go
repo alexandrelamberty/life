@@ -133,6 +133,18 @@ func (s *shell) saveShareFile(share, p string) (bool, error) {
 	return true, s.svc.Files.Save(share, p, dest)
 }
 
+func (s *shell) saveVCard(id, filename string) (bool, error) {
+	dest, err := s.app.Dialog.SaveFile().
+		SetFilename(filename).
+		CanCreateDirectories(true).
+		AttachToWindow(s.main).
+		PromptForSingleSelection()
+	if err != nil || dest == "" {
+		return false, err
+	}
+	return true, s.svc.Contacts.SaveVCard(id, dest)
+}
+
 func (s *shell) saveServerBackup(name string) (bool, error) {
 	dest, err := s.app.Dialog.SaveFile().
 		SetFilename("lifed-backup-" + name + ".tar").

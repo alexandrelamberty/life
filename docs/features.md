@@ -36,7 +36,8 @@ What Life Suite does today, part by part. Planned features are in the
 
 - `life cal agenda|add|show|edit|rm` (recurrences expanded, offline),
   `life task add|list|done|…` (tasks belong to no project), `life journal today|new|list|…`
-  and `life contact list|find|new|…`. Dates like `fri 2pm` or `+3d`; edits in
+  and `life contact list|find|new|…` (`find` matches the company too, and names
+  without accents). Dates like `fri 2pm` or `+3d`; edits in
   `$EDITOR` change only the properties you touched.
 - Vim keys in the desktop app's editor (opt-in, `:w`, `:q`, `:q!`), and
   word completion (Ctrl+N, Ctrl+P) from the text and the dictionary.
@@ -166,6 +167,17 @@ What Life Suite does today, part by part. Planned features are in the
   *Insert* writes it into the entry as links; it also shows the entry's
   links, the same day in earlier years, and your last entry. Mood and tags
   are stored in the entry itself, so other CalDAV apps keep them.
+- Contacts: search by name, e-mail, phone or company; All, Starred and one
+  chip per address book; letter headers, avatars and an A–Z rail. A contact
+  shows its role, company and tags, and Call, Message, E-mail, Directions
+  and Share vCard; phones and e-mail addresses with their type (mobile,
+  work…) and the primary one; the birthday with the age and a countdown;
+  what is linked to it (link a note from there), the next birthday and the
+  people at the same company. A banner says when another contact, in any
+  address book, has the same phone, e-mail or name: Compare them, or say
+  they are not the same. Star a contact from its name; the star is a
+  `starred` category, so CardDAV apps keep it. The map preview, birthday
+  reminders and merging duplicates are *later*.
 - Side columns you resize by dragging their edge, and hide: Ctrl+B the list,
   Ctrl+Alt+B an item's details (and the journal's This day).
 - Item lists sorted by change, creation or title, either way round, with
