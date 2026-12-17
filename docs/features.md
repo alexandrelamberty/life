@@ -3,9 +3,9 @@
 What Life Suite does today, part by part. Planned features are in the
 [specification](SPEC.md); how to use each one is in [setup.md](setup.md).
 
-## Items: notes, memos, ideas, projects, articles
+## Items: notes, memos, ideas, projects, articles, bookmarks, feeds
 
-- `life` manages memos, notes, ideas, projects and articles in a local SQLite
+- `life` manages memos, notes, ideas, projects, articles, bookmarks and feeds in a local SQLite
   database: create, list, show, edit in `$EDITOR`, change fields with `set`,
   archive, delete, convert between types, promote an idea to a project.
 - Editing is crash-safe: `life recover` finishes edits left behind.
@@ -14,7 +14,14 @@ What Life Suite does today, part by part. Planned features are in the
 - Full-text search with filters, tags, links and backlinks.
 - Projects list where their source code is and their websites
   (`sources`, `websites`), shown as links in the app and on the website.
-- Notes, projects and articles have a `category` (`Software / Go`), each type
+- Bookmarks are web links with the folder they are kept in (`category`) and a
+  read-later state (`read_status: unread`); feeds are the RSS, Atom, JSON Feed
+  or YouTube feeds to follow. `life bookmark add <url>` and `life feed add <url>`
+  refuse a URL already saved. Importing from the browser, browser sync, reading
+  feeds and their screens in the app are *later* (v0.10.0); until then both open
+  in the app's item list (from search or the palette). Bookmarks and feeds are
+  not published on the website.
+- Notes, projects, articles, bookmarks and feeds have a `category` (`Software / Go`), each type
   its own: `life note list --category`, `life project categories`.
   `life <type> categories tree|add|mv|rm` shows the tree, makes an empty
   category (kept on that device), and renames, moves or removes a category
@@ -26,8 +33,8 @@ What Life Suite does today, part by part. Planned features are in the
 - `life export` writes everything as Markdown files (optionally committed to git);
   `life import` reads them back without overwriting anything.
 - `life import --markdown <dir>` brings a folder of Markdown files in as notes,
-  or with `--type` as memos, projects, ideas or articles: frontmatter fields
-  (a project's status, an article's url), a category from the folders (a tag on
+  or with `--type` as memos, projects, ideas, articles, bookmarks or feeds: frontmatter fields
+  (a project's status, an article's or bookmark's url), a category from the folders (a tag on
   memos and ideas), attachments and links between them; the desktop app does it
   from Settings → Import, with an "Import as" picker.
 - `life doctor`, `life config`, shell completion, `--json` output.
@@ -306,8 +313,9 @@ What Life Suite does today, part by part. Planned features are in the
   `claude mcp add life -- life mcp`), on the local database, offline.
   `[mcp]` in `config.toml` picks the toolsets and read-only mode, and
   `life mcp tools` lists them.
-- Toolsets for notes, articles, memos, ideas and projects list, search, read,
-  create, change and archive them (mark an article read, promote an idea).
+- Toolsets for notes, articles, memos, ideas, projects, bookmarks and feeds list,
+  search, read, create, change and archive them (mark an article read, promote an
+  idea, list the read-later bookmarks).
 - Tasks, calendar, journal and contacts are listed (open or overdue tasks, the
   agenda, entries by day, contacts by name or phone), read, created and changed
   field by field, keeping the rest of the iCalendar or vCard as it was (complete

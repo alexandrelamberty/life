@@ -87,6 +87,13 @@ func optURL() *rapid.Generator[string] {
 	return rapid.OneOf(rapid.Just(""), rapid.StringMatching(`https://[a-z]{1,10}\.example/[a-z0-9/?=&#-]{0,20}`))
 }
 
+// category generates a normalized category of up to three levels, or none.
+func category() *rapid.Generator[string] {
+	return rapid.OneOf(rapid.Just(""), rapid.Map(
+		rapid.SliceOfN(rapid.StringMatching(`[A-Za-z][a-z0-9]{0,8}`), 1, 3),
+		func(l []string) string { return model.NormalizeCategory(strings.Join(l, " / ")) }))
+}
+
 func optText() *rapid.Generator[string] {
 	return rapid.OneOf(rapid.Just(""), Text(20))
 }
@@ -111,6 +118,21 @@ func Meta(t model.ItemType) *rapid.Generator[model.Meta] {
 				Start:  date().Draw(rt, "start"), Due: date().Draw(rt, "due"), Area: optText().Draw(rt, "area"),
 			}
 			return m
+		case model.TypeBookmark:
+			return &model.BookmarkMeta{
+				URL: optURL().Draw(rt, "url"), Site: optURL().Draw(rt, "site"), Category: category().Draw(rt, "category"),
+				ReadStatus: rapid.SampledFrom([]model.ReadStatus{"", model.ReadUnread, model.ReadReading, model.ReadRead}).Draw(rt, "read_status"),
+			}
+		case model.TypeFeed:
+			refresh := rapid.IntRange(model.MinFeedRefresh, model.MaxFeedRefresh).Draw(rt, "refresh")
+			if rapid.Bool().Draw(rt, "default refresh") {
+				refresh = 0
+			}
+			return &model.FeedMeta{
+				URL: optURL().Draw(rt, "url"), Site: optURL().Draw(rt, "site"), Category: category().Draw(rt, "category"),
+				Kind:    rapid.SampledFrom([]model.FeedKind{"", model.FeedRSS, model.FeedAtom, model.FeedJSON, model.FeedYouTube}).Draw(rt, "kind"),
+				Refresh: refresh,
+			}
 		default:
 			return &model.ArticleMeta{
 				URL: optURL().Draw(rt, "url"), Author: optText().Draw(rt, "author"), Site: optText().Draw(rt, "site"),

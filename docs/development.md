@@ -281,7 +281,13 @@ To change the schema:
 4. Update the SQL in spec section 6 in the same commit.
 5. Tests that check the schema version use `store.LatestVersion(role)`, so they
    need no change. Add a test that migrates a database of the previous version
-   (see `TestMigration0002OnM0Database`).
+   (see `TestMigration0002OnM0Database`; `firstMigrations` in
+   `core/store/migrate_test.go` gives the set cut after any version).
+6. SQLite cannot change a `CHECK` constraint (a new item type) in place: rebuild
+   the table. Create `<table>_new` with the same columns in the same order, copy
+   the rows, drop the old table, rename the new one, and create its indexes again
+   (migration 0007, decision 0112). This works inside the runner's transaction
+   with foreign keys on, as long as no table references the rebuilt one.
 
 To inspect a database, use any SQLite shell, for example
 `sqlite3 ~/.local/share/life/life.db .schema`.

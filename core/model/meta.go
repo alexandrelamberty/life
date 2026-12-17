@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"slices"
 	"strings"
 	"unicode"
 )
@@ -95,11 +96,54 @@ type ArticleMeta struct {
 	Rating     int        `json:"rating,omitempty"` // 0 = unrated, else 1–5
 }
 
-func (*MemoMeta) ItemType() ItemType    { return TypeMemo }
-func (*NoteMeta) ItemType() ItemType    { return TypeNote }
-func (*IdeaMeta) ItemType() ItemType    { return TypeIdea }
-func (*ProjectMeta) ItemType() ItemType { return TypeProject }
-func (*ArticleMeta) ItemType() ItemType { return TypeArticle }
+// BookmarkMeta is a web link (decision 0112). The category holds the folder
+// the browser keeps it in ("Toolbar / Dev / Go"); read_status is empty for a
+// plain bookmark and unread while it is on the read-later list.
+type BookmarkMeta struct {
+	URL        string     `json:"url"`
+	Site       string     `json:"site,omitempty"`
+	Category   string     `json:"category,omitempty"` // as a note's (decision 0080)
+	ReadStatus ReadStatus `json:"read_status,omitempty"`
+}
+
+// FeedKind is the format of a feed; "" until it is known.
+type FeedKind string
+
+const (
+	FeedRSS     FeedKind = "rss"
+	FeedAtom    FeedKind = "atom"
+	FeedJSON    FeedKind = "json"
+	FeedYouTube FeedKind = "youtube"
+)
+
+// FeedMeta is a feed the server reads (decision 0112): url is the feed
+// itself (a feed without one is not read), site the web site it belongs to, refresh how often it is read in
+// minutes (0 = the server's default).
+type FeedMeta struct {
+	URL      string   `json:"url"`
+	Kind     FeedKind `json:"kind,omitempty"`
+	Site     string   `json:"site,omitempty"`
+	Category string   `json:"category,omitempty"` // as a note's (decision 0080)
+	Refresh  int      `json:"refresh,omitempty"`
+}
+
+// Feed refresh limits, in minutes: a quarter of an hour to a week.
+const (
+	MinFeedRefresh = 15
+	MaxFeedRefresh = 7 * 24 * 60
+)
+
+// MaxURLLength is the longest bookmark or feed URL, in bytes; a bookmarklet
+// can be long.
+const MaxURLLength = 64 << 10
+
+func (*MemoMeta) ItemType() ItemType     { return TypeMemo }
+func (*NoteMeta) ItemType() ItemType     { return TypeNote }
+func (*IdeaMeta) ItemType() ItemType     { return TypeIdea }
+func (*ProjectMeta) ItemType() ItemType  { return TypeProject }
+func (*ArticleMeta) ItemType() ItemType  { return TypeArticle }
+func (*BookmarkMeta) ItemType() ItemType { return TypeBookmark }
+func (*FeedMeta) ItemType() ItemType     { return TypeFeed }
 
 func (m *MemoMeta) Validate() error { return dateField("due", m.Due) }
 
@@ -111,13 +155,14 @@ func (m *NoteMeta) Validate() error {
 }
 
 // Categorized reports whether items of type t have a category: notes
-// (decision 0041), projects and articles (decision 0080).
+// (decision 0041), projects and articles (decision 0080), bookmarks and
+// feeds (decision 0112).
 func Categorized(t ItemType) bool {
-	return t == TypeNote || t == TypeProject || t == TypeArticle
+	return slices.Contains(CategorizedTypes, t)
 }
 
 // CategorizedTypes are the item types with a category, in schema order.
-var CategorizedTypes = []ItemType{TypeNote, TypeProject, TypeArticle}
+var CategorizedTypes = []ItemType{TypeNote, TypeProject, TypeArticle, TypeBookmark, TypeFeed}
 
 // CategoryOf returns the category of a categorized item's meta ("" for
 // other types).
@@ -128,6 +173,10 @@ func CategoryOf(m Meta) string {
 	case *ProjectMeta:
 		return m.Category
 	case *ArticleMeta:
+		return m.Category
+	case *BookmarkMeta:
+		return m.Category
+	case *FeedMeta:
 		return m.Category
 	}
 	return ""
@@ -142,6 +191,10 @@ func SetCategory(m Meta, c string) bool {
 	case *ProjectMeta:
 		m.Category = c
 	case *ArticleMeta:
+		m.Category = c
+	case *BookmarkMeta:
+		m.Category = c
+	case *FeedMeta:
 		m.Category = c
 	default:
 		return false
@@ -298,6 +351,91 @@ func (m *ArticleMeta) Validate() error {
 	return nil
 }
 
+func (m *BookmarkMeta) Validate() error {
+	if err := linkURL("url", m.URL); err != nil {
+		return err
+	}
+	if err := optWebURL("site", m.Site); err != nil {
+		return err
+	}
+	if err := ValidateCategory(m.Category); err != nil {
+		return err
+	}
+	switch m.ReadStatus {
+	case "", ReadUnread, ReadReading, ReadRead:
+	default:
+		return invalid("read_status", "%q: want unread, reading or read, or nothing", m.ReadStatus)
+	}
+	return nil
+}
+
+func (m *FeedMeta) Validate() error {
+	if len(m.URL) > MaxURLLength {
+		return invalid("url", "longer than %d bytes", MaxURLLength)
+	}
+	if err := optWebURL("url", m.URL); err != nil {
+		return err
+	}
+	switch m.Kind {
+	case "", FeedRSS, FeedAtom, FeedJSON, FeedYouTube:
+	default:
+		return invalid("kind", "%q: want rss, atom, json or youtube", m.Kind)
+	}
+	if err := optWebURL("site", m.Site); err != nil {
+		return err
+	}
+	if err := ValidateCategory(m.Category); err != nil {
+		return err
+	}
+	if m.Refresh != 0 && (m.Refresh < MinFeedRefresh || m.Refresh > MaxFeedRefresh) {
+		return invalid("refresh", "%d minutes: want %d to %d", m.Refresh, MinFeedRefresh, MaxFeedRefresh)
+	}
+	return nil
+}
+
+// linkURL checks a bookmark's URL: absolute with any scheme (http, file,
+// ftp, a javascript: bookmarklet…), no control characters. Empty is allowed
+// as a new item's default, as an article's.
+func linkURL(name, s string) error {
+	switch {
+	case s == "":
+		return nil
+	case len(s) > MaxURLLength:
+		return invalid(name, "longer than %d bytes", MaxURLLength)
+	case strings.ContainsFunc(s, unicode.IsControl):
+		return invalid(name, "contains a control character")
+	}
+	u, err := url.Parse(s)
+	if err != nil || u.Scheme == "" {
+		return invalid(name, "%q is not an absolute URL", s)
+	}
+	if (u.Scheme == "http" || u.Scheme == "https") && u.Host == "" {
+		return invalid(name, "%q has no host", s)
+	}
+	return nil
+}
+
+// optWebURL checks an optional http(s) URL.
+func optWebURL(name, s string) error {
+	if s == "" {
+		return nil
+	}
+	return webURL(name, s)
+}
+
+// URLOf returns the URL of an article, bookmark or feed ("" for other types).
+func URLOf(m Meta) string {
+	switch m := m.(type) {
+	case *ArticleMeta:
+		return m.URL
+	case *BookmarkMeta:
+		return m.URL
+	case *FeedMeta:
+		return m.URL
+	}
+	return ""
+}
+
 // NewMeta returns the default meta for a new item of type t.
 func NewMeta(t ItemType) (Meta, error) {
 	switch t {
@@ -311,6 +449,10 @@ func NewMeta(t ItemType) (Meta, error) {
 		return &ProjectMeta{Status: ProjectPlanned}, nil
 	case TypeArticle:
 		return &ArticleMeta{ReadStatus: ReadUnread}, nil
+	case TypeBookmark:
+		return &BookmarkMeta{}, nil
+	case TypeFeed:
+		return &FeedMeta{}, nil
 	}
 	return nil, invalid("type", "unknown item type %q", t)
 }

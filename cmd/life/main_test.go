@@ -330,6 +330,41 @@ func TestSetConvertPromote(t *testing.T) {
 	}
 }
 
+// Bookmarks and feeds are item types with an add command that refuses a URL
+// of its own type twice (decision 0112).
+func TestBookmarkAndFeedAdd(t *testing.T) {
+	c := newCLI(t)
+	b := id(c.ok("bookmark", "add", "https://go.dev/doc/", "--title", "Go docs", "--tag", "go"))
+	out := c.ok("bookmark", "show", b)
+	for _, want := range []string{"type: bookmark", "url: https://go.dev/doc/", "title: Go docs"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("bookmark show lacks %q:\n%s", want, out)
+		}
+	}
+	c.fails(exitInvalid, "bookmark", "add", " https://go.dev/doc")
+	c.fails(exitInvalid, "bookmark", "add", "go.dev/doc")
+	c.ok("bookmark", "set", b, "category=Toolbar/Dev", "read_status=unread")
+	if !strings.Contains(c.ok("bookmark", "categories"), "Toolbar / Dev") {
+		t.Error("bookmark category")
+	}
+	if !strings.Contains(c.ok("bookmark", "list"), "Go docs") {
+		t.Error("bookmark list")
+	}
+
+	f := id(c.ok("feed", "add", "https://go.dev/blog/feed.atom"))
+	if !strings.Contains(c.ok("feed", "show", f), "title: https://go.dev/blog/feed.atom") {
+		t.Error("feed title defaults to the URL")
+	}
+	c.fails(exitInvalid, "feed", "add", "https://go.dev/blog/feed.atom/")
+	c.fails(exitInvalid, "feed", "add", "file:///tmp/feed.xml")
+	c.fails(exitInvalid, "feed", "set", f, "refresh=5")
+	c.ok("feed", "set", f, "refresh=60", "kind=atom")
+	// A bookmark of the feed's URL is not a duplicate: the check is per type.
+	c.ok("bookmark", "add", "https://go.dev/blog/feed.atom")
+	// Not published on the website.
+	c.fails(exitUsage, "bookmark", "publish", b)
+}
+
 func TestAmbiguousAndRemove(t *testing.T) {
 	c := newCLI(t)
 	c.ok("note", "new", "Go one", "--no-edit")

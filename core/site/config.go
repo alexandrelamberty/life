@@ -131,11 +131,15 @@ func (s Section) Matches(t model.ItemType, notebook string) bool {
 }
 
 // TypeSections is the default of a new site: one section per item type,
-// /memos/, /notes/, /ideas/, /projects/, /articles/. A section with no
+// /memos/, /notes/, /ideas/, /projects/, /articles/ (bookmarks and feeds
+// are not published, decision 0112). A section with no
 // published item is left out of the site.
 func TypeSections() []Section {
 	var out []Section
 	for _, t := range model.ItemTypes {
+		if !model.Publishable(t) {
+			continue
+		}
 		name := string(t) + "s"
 		out = append(out, Section{Name: name, Title: strings.ToUpper(name[:1]) + name[1:], Types: []string{string(t)}})
 	}

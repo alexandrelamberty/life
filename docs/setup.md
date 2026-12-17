@@ -653,18 +653,19 @@ The grammar is `life <noun> <verb> [args] [flags]`. Run `life --help`, or
 
 #### Items
 
-There are five item types: `memo`, `note`, `project`, `idea` and `article`. Every
-type has the same verbs.
+There are seven item types: `memo`, `note`, `project`, `idea`, `article`,
+`bookmark` and `feed`. Every type has the same verbs, except that bookmarks and
+feeds have no `publish` (they are not put on the website).
 
 | Command | Does |
 | --- | --- |
 | `life <type> new [title] [--tag t]… [--collection c] [--no-edit]` | Create an item. Opens the editor, unless `--no-edit` is given or text is piped on stdin (it becomes the body) |
 | `life <type> list [--tag t]… [--status s] [--archived\|--all] [--sort order] [--pinned-first] [--limit n] [--collection c]` | List items, newest change first. `--sort` takes `updated` or `created` (newest first), `title` (A to Z), or `updated-asc`, `created-asc`, `title-desc` the other way round; `--pinned-first` lists pinned items before the others. Pinned items are marked `*`. Archived items are hidden unless `--archived` (only archived) or `--all`. For notes, `--category c` lists that category and those under it (case ignored), and the fourth column is the category |
-| `life note\|project\|article categories` | The categories of that type, with how many items each has |
-| `life note\|project\|article categories tree` | The same as a tree; each count includes the levels below |
-| `life note\|project\|article categories add <category>` | Make an empty category, to fill later. It is kept on this device only, until an item has it |
-| `life note\|project\|article categories mv <category> <new>` | Rename or move a category with everything below it. Into an existing category, the two merge |
-| `life note\|project\|article categories rm <category> [--to c\|--none]` | Remove a category. Its items go to the category above it, to `--to`, or to no category with `--none`; the levels below move up with them. No item is deleted |
+| `life note\|project\|article\|bookmark\|feed categories` | The categories of that type, with how many items each has |
+| `life note\|project\|article\|bookmark\|feed categories tree` | The same as a tree; each count includes the levels below |
+| `life note\|project\|article\|bookmark\|feed categories add <category>` | Make an empty category, to fill later. It is kept on this device only, until an item has it |
+| `life note\|project\|article\|bookmark\|feed categories mv <category> <new>` | Rename or move a category with everything below it. Into an existing category, the two merge |
+| `life note\|project\|article\|bookmark\|feed categories rm <category> [--to c\|--none]` | Remove a category. Its items go to the category above it, to `--to`, or to no category with `--none`; the levels below move up with them. No item is deleted |
 | `life <type> show <ref> [--raw\|--render]` | Print the item as Life Markdown. `--raw` prints only the body; `--render` formats it for the terminal |
 | `life <type> edit <ref>` | Edit the item in your editor (see below) |
 | `life <type> set <ref> key=value…` | Change fields without the editor |
@@ -673,7 +674,7 @@ type has the same verbs.
 | `life <type> convert <ref> <new-type>` | Change the type. Fields the new type lacks move to extra fields, so converting back restores them |
 | `life memo "text"` | Capture a memo in one line |
 | `life idea promote <ref>` | Create a project from an idea; both are linked and the idea's `promoted_to` is set |
-| `life article add <url> [--title t] [--tag t]…` | Save an article by URL (fetching its content is *later*) |
+| `life article\|bookmark\|feed add <url> [--title t] [--tag t]… [--collection c]` | Save an article, a bookmark or a feed by URL; the title is the URL unless `--title`. A bookmark or feed whose URL is already saved (a trailing slash does not count) is refused with exit code 5. Fetching an article's content, a page's title and a feed's entries are *later* |
 
 
 A `<ref>` is a full ID, a unique ID prefix of 4 or more characters, or part of the
@@ -741,10 +742,12 @@ Fields per type:
 | idea | `status`: seed, growing, ready, done, dropped; `promoted_to` (project ID) |
 | project | `status`: planned, active, paused, done, cancelled; `start`, `due` (dates); `area`; `category`; `sources`, `websites` (lists of `http(s)://` URLs: where its source code is, its sites; at most 20 each) |
 | article | `url`, `author`, `site`, `category`, `published` (date), `read_status`: unread, reading, read; `rating` (1–5) |
+| bookmark | `url` (any absolute URL: `https://…`, `file://…`, a `javascript:` bookmarklet); `site` (`http(s)://`); `category` (the folder); `read_status`: empty, or unread (on the read-later list), reading, read |
+| feed | `url` (the feed, `http(s)://`); `kind`: rss, atom, json, youtube; `site` (`http(s)://`); `category`; `refresh` (minutes between reads, 15 to 10080; empty = the server's default) |
 
 Dates are written `YYYY-MM-DD`.
 
-A note's, project's or article's `category` places it in a topic tree:
+A note's, project's, article's, bookmark's or feed's `category` places it in a topic tree:
 `Software Engineering / Tools`; each type has its own (`life project list
 --category`, `life article categories`).
 Any `/` separates levels and spaces are tidied, so `Software/Go` is stored as
@@ -1173,7 +1176,7 @@ life import --markdown ~/notes --dry-run      # what would happen, one line per 
 life import --markdown ~/notes                # into the notebook "notes"
 life import --markdown ~/notes --notebook kb  # another notebook (created when missing)
 life note categories                          # the categories it found
-life import --markdown ~/projects-md --type project  # as projects (memo, note, project, idea, article)
+life import --markdown ~/projects-md --type project  # as projects (memo, note, project, idea, article, bookmark, feed)
 ```
 
 Every `.md` file becomes a note, or an item of the `--type` given (`.git`,
@@ -1205,9 +1208,10 @@ Every `.md` file becomes a note, or an item of the `--type` given (`.git`,
 - **Other types** (`--type`, decision 0084). Frontmatter keys named as a field
   of the type fill it: a project's `status`, `start`, `due`, `area`; an
   article's `url`, `author`, `site`, `published`, `read_status`, `rating`; an
-  idea's `status`; a memo's `due`. A value the field refuses (`status: someday`
+  idea's `status`; a memo's `due`; a bookmark's `url`, `site`, `read_status`; a
+  feed's `url`, `kind`, `site`, `refresh`. A value the field refuses (`status: someday`
   on a project) stays a field of the item and the line says why, ending in
-  `kept as an extra key`. Projects and articles get the category like
+  `kept as an extra key`. Projects, articles, bookmarks and feeds get the category like
   notes; memos and ideas have none, so the folders become one tag:
   `home/garden/pond.md` → `home/garden`. `source` is a plain field except on
   notes. A memo's title becomes the first line of its text. A file imported
@@ -1391,63 +1395,77 @@ life mcp --toolsets notes --read-only    # override [mcp] in config.toml
 `life mcp tools` prints:
 
 ```text
-TOOLSET   TOOL                ACCESS  TITLE
-articles  articles_list       read    List articles
-articles  articles_search     read    Search articles
-articles  article_get         read    Read an article
-articles  article_categories  read    List article categories
-articles  article_create      write   Create an article
-articles  article_update      write   Change an article
-articles  article_set_status  write   Mark an article read
-articles  article_archive     write   Archive an article
-articles  notebooks_list      read    List notebooks
-articles  tags_list           read    List tags
-calendar  events_agenda       read    Show the agenda
-calendar  event_get           read    Read an event
-calendar  event_create        write   Create an event
-calendar  event_update        write   Change an event
-calendar  calendars_list      read    List calendars
-contacts  contacts_search     read    Find contacts
-contacts  contact_get         read    Read a contact
-contacts  contact_create      write   Create a contact
-contacts  contact_update      write   Change a contact
-contacts  addressbooks_list   read    List address books
-ideas     ideas_list          read    List ideas
-ideas     ideas_search        read    Search ideas
-ideas     idea_get            read    Read an idea
-ideas     idea_create         write   Create an idea
-ideas     idea_update         write   Change an idea
-ideas     idea_promote        write   Turn an idea into a project
-ideas     idea_archive        write   Archive an idea
-journal   journal_list        read    List journal entries
-journal   journal_get         read    Read a journal entry
-journal   journal_write       write   Write in the journal
-journal   journal_update      write   Change a journal entry
-memos     memos_list          read    List memos
-memos     memos_search        read    Search memos
-memos     memo_get            read    Read a memo
-memos     memo_create         write   Create a memo
-memos     memo_update         write   Change a memo
-memos     memo_archive        write   Archive a memo
-notes     notes_list          read    List notes
-notes     notes_search        read    Search notes
-notes     note_get            read    Read a note
-notes     note_categories     read    List note categories
-notes     note_create         write   Create a note
-notes     note_update         write   Change a note
-notes     note_archive        write   Archive a note
-projects  projects_list       read    List projects
-projects  projects_search     read    Search projects
-projects  project_get         read    Read a project
-projects  project_categories  read    List project categories
-projects  project_create      write   Create a project
-projects  project_update      write   Change a project
-projects  project_archive     write   Archive a project
-tasks     tasks_list          read    List tasks
-tasks     task_get            read    Read a task
-tasks     task_create         write   Create a task
-tasks     task_update         write   Change a task
-tasks     task_done           write   Complete a task
+TOOLSET    TOOL                 ACCESS  TITLE
+articles   articles_list        read    List articles
+articles   articles_search      read    Search articles
+articles   article_get          read    Read an article
+articles   article_categories   read    List article categories
+articles   article_create       write   Create an article
+articles   article_update       write   Change an article
+articles   article_set_status   write   Mark an article read
+articles   article_archive      write   Archive an article
+articles   notebooks_list       read    List notebooks
+articles   tags_list            read    List tags
+bookmarks  bookmarks_list       read    List bookmarks
+bookmarks  bookmarks_search     read    Search bookmarks
+bookmarks  bookmark_get         read    Read a bookmark
+bookmarks  bookmark_categories  read    List bookmark categories
+bookmarks  bookmark_create      write   Create a bookmark
+bookmarks  bookmark_update      write   Change a bookmark
+bookmarks  bookmark_archive     write   Archive a bookmark
+calendar   events_agenda        read    Show the agenda
+calendar   event_get            read    Read an event
+calendar   event_create         write   Create an event
+calendar   event_update         write   Change an event
+calendar   calendars_list       read    List calendars
+contacts   contacts_search      read    Find contacts
+contacts   contact_get          read    Read a contact
+contacts   contact_create       write   Create a contact
+contacts   contact_update       write   Change a contact
+contacts   addressbooks_list    read    List address books
+feeds      feeds_list           read    List feeds
+feeds      feeds_search         read    Search feeds
+feeds      feed_get             read    Read a feed
+feeds      feed_categories      read    List feed categories
+feeds      feed_create          write   Create a feed
+feeds      feed_update          write   Change a feed
+feeds      feed_archive         write   Archive a feed
+ideas      ideas_list           read    List ideas
+ideas      ideas_search         read    Search ideas
+ideas      idea_get             read    Read an idea
+ideas      idea_create          write   Create an idea
+ideas      idea_update          write   Change an idea
+ideas      idea_promote         write   Turn an idea into a project
+ideas      idea_archive         write   Archive an idea
+journal    journal_list         read    List journal entries
+journal    journal_get          read    Read a journal entry
+journal    journal_write        write   Write in the journal
+journal    journal_update       write   Change a journal entry
+memos      memos_list           read    List memos
+memos      memos_search         read    Search memos
+memos      memo_get             read    Read a memo
+memos      memo_create          write   Create a memo
+memos      memo_update          write   Change a memo
+memos      memo_archive         write   Archive a memo
+notes      notes_list           read    List notes
+notes      notes_search         read    Search notes
+notes      note_get             read    Read a note
+notes      note_categories      read    List note categories
+notes      note_create          write   Create a note
+notes      note_update          write   Change a note
+notes      note_archive         write   Archive a note
+projects   projects_list        read    List projects
+projects   projects_search      read    Search projects
+projects   project_get          read    Read a project
+projects   project_categories   read    List project categories
+projects   project_create       write   Create a project
+projects   project_update       write   Change a project
+projects   project_archive      write   Archive a project
+tasks      tasks_list           read    List tasks
+tasks      task_get             read    Read a task
+tasks      task_create          write   Create a task
+tasks      task_update          write   Change a task
+tasks      task_done            write   Complete a task
 ```
 
 | Tool | What it does |
@@ -1467,6 +1485,8 @@ tasks     task_done           write   Complete a task
 | `ideas_…`, `idea_…` | The same for ideas; `ideas_list` filters by `status` (`seed`, `growing`, `ready`, `done`, `dropped`) |
 | `idea_promote` | Makes a project from an idea, linked both ways, as `life idea promote` |
 | `projects_…`, `project_…` | The same for projects (with `project_categories`); fields `status`, `start`, `due`, `area`, `category`, `sources` and `websites` (URLs separated by spaces; setting one replaces its list); `projects_list` also filters by `status` |
+| `bookmarks_…`, `bookmark_…` | The same for bookmarks (with `bookmark_categories`); fields `url`, `site`, `category` (the folder) and `read_status` (empty, or `unread` for the read-later list, `reading`, `read`); `bookmarks_list` also filters by `read_status`; `bookmark_create` refuses a URL already bookmarked |
+| `feeds_…`, `feed_…` | The same for feeds (with `feed_categories`); fields `url`, `kind` (`rss`, `atom`, `json`, `youtube`), `site`, `category` and `refresh` (minutes); `feed_create` refuses a feed already added. Their entries are *later* |
 | `tasks_list` | Open tasks (or `today`, `overdue`, `all`) by due date then priority, with the current local time; filters: task lists, category |
 | `task_get`, `event_get`, `contact_get` | One object with the fields of the editor (`life task edit` shows the same), its calendar or address book, and its text |
 | `task_create`, `task_update` | Fields `summary`, `due`, `start`, `status`, `priority`, `percent`, `categories`, `parent` (a task's ID, UID or summary), and the description. An update changes only the fields given and keeps every other line of the iCalendar as it was; it takes `updated` like `note_update` |

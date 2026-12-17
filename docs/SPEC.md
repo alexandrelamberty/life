@@ -39,7 +39,7 @@ Life Suite (working name) is a self-hosted, single-user system for personal data
 
 | Term | Meaning |
 | --- | --- |
-| Item | A Markdown document object: memo, note, project, idea, article |
+| Item | A Markdown document object: memo, note, project, idea, article, bookmark, feed |
 | DAV object | A raw iCalendar (VEVENT, VTODO, VJOURNAL) or vCard resource in a collection |
 | Collection | A DAV calendar or address book, or an item notebook |
 | Revision (`rev`) | Server-wide, monotonically increasing integer assigned to every change |
@@ -170,7 +170,7 @@ Every item has these fields, rendered first in frontmatter, in this order.
 | Field | Type | Editable | Notes |
 | --- | --- | --- | --- |
 | `id` | ULID | no | Generated on the client |
-| `type` | enum | no (use `life <type> convert`) | memo, note, project, idea, article |
+| `type` | enum | no (use `life <type> convert`) | memo, note, project, idea, article, bookmark, feed (decision 0112) |
 | `title` | string | yes | Optional for memos (derived from first line) |
 | `collection` | string | yes | Notebook slug; default `inbox` (created on first use). An unknown notebook is a validation error (decision 0012) |
 | `tags` | string\[\] | yes | Lowercase, `/` for hierarchy (`dev/go`) |
@@ -192,6 +192,8 @@ Any other frontmatter key is kept in `extra` and written back unchanged. `board:
 | idea | `status`: seed · growing · ready · done · dropped; `promoted_to` (project ID) | Ideas with a lifecycle; `life idea promote` creates a project |
 | project | `status`: planned · active · paused · done · cancelled; `start`, `due` (dates); `area` (string); `category` (as a note's, decision 0080); `sources`, `websites` (lists of http(s) URLs: source code and sites, decision 0065) | Groups notes and ideas; no tasks (decision 0077) |
 | article | `url`, `author`, `site`, `category` (as a note's, decision 0080), `published` (date), `read_status`: unread · reading · read; `rating` (1–5) | Saved or written articles; body holds the content or your notes |
+| bookmark | `url` (absolute, any scheme: http(s), `file:`, a `javascript:` bookmarklet; at most 64 KiB); `site` (http(s)); `category` (as a note's: the browser folder, e.g. `Toolbar / Dev`); `read_status`: empty · unread · reading · read (unread = on the read-later list) | A web link; body holds your notes. `life bookmark add` refuses a URL another bookmark has (decision 0112) |
+| feed | `url` (the feed, http(s)); `kind`: rss · atom · json · youtube (empty until known); `site` (http(s)); `category` (as a note's); `refresh` (minutes between reads, 15–10080; empty = the server's default) | A feed the server reads; body holds your notes. Its entries are not items (decision 0112) |
 
 Schemas live in code (`core/model`) with a version number so a client can validate and migrate frontmatter.
 
@@ -240,7 +242,7 @@ CREATE TABLE collections (
 CREATE TABLE items (
   id            TEXT PRIMARY KEY,          -- ULID
   collection_id TEXT NOT NULL REFERENCES collections(id),
-  type          TEXT NOT NULL CHECK (type IN ('memo','note','project','idea','article')),
+  type          TEXT NOT NULL CHECK (type IN ('memo','note','project','idea','article','bookmark','feed')), -- bookmark, feed: migration 0007 (decision 0112)
   title         TEXT NOT NULL DEFAULT '',
   tags          TEXT NOT NULL DEFAULT '[]',
   links         TEXT NOT NULL DEFAULT '[]',
@@ -702,7 +704,7 @@ life-export-2026-11-23/
 
 ### Website (Hugo)
 
-Items marked with the extra key `publish: true` (`life <type> publish <ref>`) can become a static website built by Hugo (`core/site`, decision 0042). Like an export, the site is a one-way projection.
+Items marked with the extra key `publish: true` (`life <type> publish <ref>`) can become a static website built by Hugo (`core/site`, decision 0042). Like an export, the site is a one-way projection. Bookmarks and feeds are not published: they get no section and cannot be marked (decision 0112).
 
 - A site is a folder: `site.toml` lists sections (`[[section]]` with `name`, `title`, `types`, `notebooks`, `include_archived`); `hugo.toml`, `themes/` and your own pages are Hugo's. A section at `/<name>/` takes the marked items of its types and notebooks (an empty list takes all); an item goes to the first section it matches; marked items no section takes are reported, not published. A new site has one section per type; a section with nothing published is left out.
 - `life site build <dir>` writes one page bundle per item (`content/<section>/<slug>/index.md` plus the attachments its body uses), then runs `hugo` into `public/`. Wikilinks to published items become relative links; other wikilinks become their label. Attachment links point at the copies; Life shortcodes stay the app's shortcodes (`image`, `audio`, `video`, `pdf`, `sheet`, `text`, `model`, `file`), which the build writes into the site's `layouts/` with the partial they share; a sheet's table is read at build time into JSON next to it; other shortcode syntax is escaped.
@@ -718,17 +720,17 @@ The CLI uses one grammar, `life <noun> <verb> [args] [flags]`, and works entirel
 
 ### Item commands
 
-The same verbs apply to `memo`, `note`, `project`, `idea` and `article`.
+The same verbs apply to `memo`, `note`, `project`, `idea`, `article`, `bookmark` and `feed`; `publish` and `unpublish` not to bookmarks and feeds (decision 0112).
 
 | Command | Behaviour |
 | --- | --- |
 | `life <type> new [title] [--tag t] [--collection c] [--no-edit]` | Create; opens the editor unless `--no-edit` or text is piped on stdin |
 | `life <type> list [--tag] [--status] [--archived\|--all] [--sort updated\|updated-asc\|created\|created-asc\|title\|title-desc] [--pinned-first] [--limit n] [--collection c]` | Table output. `--archived` lists only archived items, `--all` both (decision 0012). `--pinned-first` lists pinned items first (decision 0061). Notes also take `--category c`, which includes its lower levels (decision 0041) |
-| `life note\|project\|article categories` | Categories of that type with counts (decisions 0041, 0080) |
-| `life note\|project\|article categories tree` | The categories as a tree, each with the items in it and below it; empty categories marked (decision 0081) |
-| `life note\|project\|article categories add <category>` | Make an empty category: kept in this device's `settings` table (key `categories.empty.<type>`), not synced, until an item has it |
-| `life note\|project\|article categories mv <category> <new>` | Rename or move a category with its lower levels (`Home` to `House` makes `Home / Garden` `House / Garden`); merges into an existing one; refuses a target inside itself. Rewrites each item's `category` with its outbox row, all in one transaction |
-| `life note\|project\|article categories rm <category> [--to c \| --none]` | Remove a category: its items go to the category above (default), to `--to`, or to none, and its lower levels move up with them. No item is deleted |
+| `life note\|project\|article\|bookmark\|feed categories` | Categories of that type with counts (decisions 0041, 0080) |
+| `life note\|project\|article\|bookmark\|feed categories tree` | The categories as a tree, each with the items in it and below it; empty categories marked (decision 0081) |
+| `life note\|project\|article\|bookmark\|feed categories add <category>` | Make an empty category: kept in this device's `settings` table (key `categories.empty.<type>`), not synced, until an item has it |
+| `life note\|project\|article\|bookmark\|feed categories mv <category> <new>` | Rename or move a category with its lower levels (`Home` to `House` makes `Home / Garden` `House / Garden`); merges into an existing one; refuses a target inside itself. Rewrites each item's `category` with its outbox row, all in one transaction |
+| `life note\|project\|article\|bookmark\|feed categories rm <category> [--to c \| --none]` | Remove a category: its items go to the category above (default), to `--to`, or to none, and its lower levels move up with them. No item is deleted |
 | `life <type> show <ref> [--raw\|--render]` | Life Markdown to stdout; `--raw` = body only; `--render` = formatted for the terminal |
 | `life <type> edit <ref>` | Editor flow (section 10) |
 | `life <type> set <ref> key=value…` | Change fields without opening the editor (`status=active`, `tags+=go`, `sources+=https://…`; `+=`/`-=` on tags, links and list fields) |
@@ -737,7 +739,7 @@ The same verbs apply to `memo`, `note`, `project`, `idea` and `article`.
 | `life <type> convert <ref> <new-type>` | Change type; fields not valid for the new type move to `extra` (as `<oldtype>_<field>` when the new type has a field of that name), so converting back restores them (decision 0012) |
 | `life memo "text"` | Shortcut: capture a memo in one line |
 | `life idea promote <ref>` | Create a project from an idea and link both |
-| `life article add <url>` | Create an article with `url`; fetching content is a later feature |
+| `life article\|bookmark\|feed add <url> [--title t] [--tag t]… [--collection c]` | Create one with `url`; the title defaults to the URL. Bookmarks and feeds refuse a URL another item of their type has, archived ones included (exit code 5; a trailing slash and spaces do not count, decision 0112); articles do not. Fetching an article's content is a later feature |
 | `life <type> attach <ref> <file>… [--insert]` | Attach files (50 MB each); prints a Markdown reference per file, or with `--insert` adds them to the end of the body (decision 0032) |
 | `life <type> attachments <ref>` | The item's attachments: ID, name, size, type, and whether the file is on this device |
 
@@ -833,7 +835,7 @@ Paths follow XDG on Linux and the platform conventions on macOS and Windows (dec
 
 ### MCP server (`life mcp`)
 
-`life mcp` serves MCP tools on stdin/stdout so an AI assistant can read and change the user's data (decision 0044). It is a client: it works on the local database through the core services, offline, and its changes sync like any other. The tools live in `core/mcp`, grouped in toolsets, one per domain (`notes`, `articles`, `memos`, `ideas`, `projects`, `tasks`, `calendar`, `journal`, `contacts`; decision 0049); each tool declares whether it reads, writes or may remove data, which becomes its MCP annotations. `[mcp]` in `config.toml` (or `--toolsets`, `--read-only`) chooses the toolsets and can leave out every tool that writes. Events, tasks, journal entries and contacts are read and written with the editor's fields (section 10), through `davdoc`, so only the properties that changed are rewritten. Updates carry the `updated` value the model read and are refused when the item changed since; there is no delete tool. An HTTP transport for remote assistants is *later*.
+`life mcp` serves MCP tools on stdin/stdout so an AI assistant can read and change the user's data (decision 0044). It is a client: it works on the local database through the core services, offline, and its changes sync like any other. The tools live in `core/mcp`, grouped in toolsets, one per domain (`notes`, `articles`, `memos`, `ideas`, `projects`, `bookmarks`, `feeds`, `tasks`, `calendar`, `journal`, `contacts`; decisions 0049, 0112); each tool declares whether it reads, writes or may remove data, which becomes its MCP annotations. `[mcp]` in `config.toml` (or `--toolsets`, `--read-only`) chooses the toolsets and can leave out every tool that writes. Events, tasks, journal entries and contacts are read and written with the editor's fields (section 10), through `davdoc`, so only the properties that changed are rewritten. Updates carry the `updated` value the model read and are refused when the item changed since; there is no delete tool. An HTTP transport for remote assistants is *later*.
 
 ### Shell integration
 

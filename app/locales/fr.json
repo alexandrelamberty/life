@@ -605,6 +605,14 @@
     "one": "{n} tableau blanc",
     "other": "{n} tableaux blancs"
   },
+  "count.bookmark": {
+    "one": "{n} favori",
+    "other": "{n} favoris"
+  },
+  "count.feed": {
+    "one": "{n} flux",
+    "other": "{n} flux"
+  },
   "count.idea": {
     "one": "{n} idée",
     "other": "{n} idées"
@@ -820,10 +828,12 @@
   "field.author": "auteur",
   "field.category": "catégorie",
   "field.due": "échéance",
+  "field.kind": "format",
   "field.promoted_to": "promue en",
   "field.published": "publié",
   "field.rating": "note",
   "field.read_status": "état de lecture",
+  "field.refresh": "actualisation (minutes)",
   "field.site": "site",
   "field.source": "source",
   "field.sources": "sources",
@@ -2002,6 +2012,8 @@
   "theme.system": "système",
   "this.article": "cet article",
   "this.board": "ce tableau blanc",
+  "this.bookmark": "ce favori",
+  "this.feed": "ce flux",
   "this.idea": "cette idée",
   "this.item": "cet élément",
   "this.memo": "ce mémo",
@@ -2125,8 +2137,10 @@
   "tray.search": "Rechercher…",
   "type.article": "Article",
   "type.board": "Tableau blanc",
+  "type.bookmark": "Favori",
   "type.contact": "Contact",
   "type.event": "Événement",
+  "type.feed": "Flux",
   "type.idea": "Idée",
   "type.item": "Élément",
   "type.journal": "Entrée de journal",
@@ -2136,8 +2150,10 @@
   "type.task": "Tâche",
   "types.article": "Articles",
   "types.board": "Tableaux blancs",
+  "types.bookmark": "Favoris",
   "types.contact": "Contacts",
   "types.event": "Événements",
+  "types.feed": "Flux",
   "types.idea": "Idées",
   "types.item": "Éléments",
   "types.journal": "Journal",

@@ -108,7 +108,7 @@ read_only = false
 | `notify.sync` | `true` | The desktop and Android apps notify new conflicts, a sync failing for an hour (once, until it works again) and a failed scheduled backup (once a day) (decisions 0092, 0093) |
 | `notify.event_before` | empty (none) | A reminder this long before events that have no alarm, as a Go duration (`15m`, `1h30m`), more than 0 and at most `168h`; an all-day event gets it at `day_time` on its day. It is not written into the event |
 | `notify.day_time` | `09:00` | `HH:MM`, 24-hour: when a memo's due date, a task due on a day and the overdue count remind |
-| `mcp.toolsets` | `[]` (all) | The toolsets `life mcp` offers, by name; an unknown name makes `life mcp` exit with code 2. `--toolsets` overrides it. Toolsets: `articles`, `calendar`, `contacts`, `ideas`, `journal`, `memos`, `notes`, `projects`, `tasks`; `life mcp tools` lists what is offered |
+| `mcp.toolsets` | `[]` (all) | The toolsets `life mcp` offers, by name; an unknown name makes `life mcp` exit with code 2. `--toolsets` overrides it. Toolsets: `articles`, `bookmarks`, `calendar`, `contacts`, `feeds`, `ideas`, `journal`, `memos`, `notes`, `projects`, `tasks`; `life mcp tools` lists what is offered |
 | `mcp.read_only` | `false` | Offer only the tools that change nothing; `--read-only` turns it on for one run |
 | `defaults.calendar`, `task_list`, `journal`, `addressbook` | empty | A valid slug if set. The collection for new events, tasks, journal entries and contacts when the command names none; it wins over this device's defaults (see *Default collections*) |
 

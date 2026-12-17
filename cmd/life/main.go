@@ -159,8 +159,8 @@ func (e *env) run(args []string) int {
 		return exitUsage
 	case errors.As(err, new(ambiguousError)):
 		return exitAmbiguous
-	case errors.As(err, &ve), errors.As(err, new(*items.TooLargeError)), errors.Is(err, backups.ErrSettings),
-		errors.Is(err, shares.ErrInvalid):
+	case errors.As(err, &ve), errors.As(err, new(*items.TooLargeError)), errors.As(err, new(*items.DuplicateURLError)),
+		errors.Is(err, backups.ErrSettings), errors.Is(err, shares.ErrInvalid):
 		return exitInvalid
 	case errors.Is(err, store.ErrNotFound), errors.Is(err, client.ErrNoShare):
 		return exitNotFound

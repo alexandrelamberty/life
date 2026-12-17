@@ -361,6 +361,14 @@ func TestItemPublish(t *testing.T) {
 	if _, err := a.Items.Publish("01JD8K2Q7XG4M9T3V5W8Y0ZB1A", true); err == nil {
 		t.Error("unknown item published")
 	}
+	// Bookmarks and feeds stay off the website (decision 0112).
+	b := must[*Item](t)(a.Items.Create(NewItem{Type: "bookmark", Title: "Go docs"}))
+	if _, err := a.Items.Publish(b.ID, true); err == nil {
+		t.Error("bookmark published")
+	}
+	if _, err := a.Items.Publish(b.ID, false); err != nil {
+		t.Errorf("unpublishing a bookmark: %v", err)
+	}
 }
 
 // An edit buffer of a deleted item or task does not stay under "Edits in

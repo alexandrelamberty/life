@@ -17,11 +17,13 @@ import (
 )
 
 var typeHelp = map[model.ItemType]string{
-	model.TypeMemo:    "Quick captures; `life memo \"text\"` saves one in one line",
-	model.TypeNote:    "Long-lived reference notes",
-	model.TypeProject: "Projects that group notes and ideas",
-	model.TypeIdea:    "Ideas with a lifecycle (seed → growing → ready → done)",
-	model.TypeArticle: "Saved or written articles",
+	model.TypeMemo:     "Quick captures; `life memo \"text\"` saves one in one line",
+	model.TypeNote:     "Long-lived reference notes",
+	model.TypeProject:  "Projects that group notes and ideas",
+	model.TypeIdea:     "Ideas with a lifecycle (seed → growing → ready → done)",
+	model.TypeArticle:  "Saved or written articles",
+	model.TypeBookmark: "Bookmarks: web links, kept in folders (categories), with a read-later list",
+	model.TypeFeed:     "Feeds (RSS, Atom, JSON Feed, YouTube) the server reads",
 }
 
 func (e *env) itemCommand(t model.ItemType) *cobra.Command {
@@ -42,8 +44,10 @@ func (e *env) itemCommand(t model.ItemType) *cobra.Command {
 		}
 	}
 	cmd.AddCommand(e.newCmd(t), e.listCmd(t), e.showCmd(t), e.editCmd(t), e.setCmd(t), e.rmCmd(t),
-		e.archiveCmd(t, true), e.archiveCmd(t, false), e.convertCmd(t), e.attachCmd(t), e.attachmentsCmd(t),
-		e.publishCmd(t, true), e.publishCmd(t, false))
+		e.archiveCmd(t, true), e.archiveCmd(t, false), e.convertCmd(t), e.attachCmd(t), e.attachmentsCmd(t))
+	if model.Publishable(t) {
+		cmd.AddCommand(e.publishCmd(t, true), e.publishCmd(t, false))
+	}
 	if model.Categorized(t) {
 		cmd.AddCommand(e.categoriesCmd(t))
 	}
@@ -51,8 +55,8 @@ func (e *env) itemCommand(t model.ItemType) *cobra.Command {
 	case model.TypeNote:
 	case model.TypeIdea:
 		cmd.AddCommand(e.promoteCmd())
-	case model.TypeArticle:
-		cmd.AddCommand(e.articleAddCmd())
+	case model.TypeArticle, model.TypeBookmark, model.TypeFeed:
+		cmd.AddCommand(e.urlAddCmd(t))
 	}
 	return cmd
 }
@@ -61,7 +65,7 @@ type newOpts struct {
 	tags       []string
 	collection string
 	noEdit     bool
-	title      string // article add
+	title      string // add <url>
 }
 
 func (e *env) newCmd(t model.ItemType) *cobra.Command {
@@ -504,11 +508,20 @@ func (e *env) promoteCmd() *cobra.Command {
 	}
 }
 
-func (e *env) articleAddCmd() *cobra.Command {
+var addHelp = map[model.ItemType]string{
+	model.TypeArticle:  "Save an article by URL (fetching its content is a later feature)",
+	model.TypeBookmark: "Bookmark a URL; a URL already bookmarked is refused",
+	model.TypeFeed:     "Add a feed by its URL; a feed already added is refused",
+}
+
+// urlAddCmd is `life article|bookmark|feed add <url>`: a new item of type t
+// with its url field set (decision 0112). Bookmarks and feeds refuse a URL
+// one of their type already has; articles do not, as before.
+func (e *env) urlAddCmd(t model.ItemType) *cobra.Command {
 	var o newOpts
 	cmd := &cobra.Command{
 		Use:   "add <url>",
-		Short: "Save an article by URL (fetching its content is a later feature)",
+		Short: addHelp[t],
 		Args:  exactArgs(1, "<url>"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := cmd.Context()
@@ -516,15 +529,24 @@ func (e *env) articleAddCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			it, err := a.items.NewItem(model.TypeArticle)
+			it, err := a.items.NewItem(t)
 			if err != nil {
 				return err
 			}
-			m := it.Meta.(*model.ArticleMeta)
-			m.URL = args[0]
+			url := strings.TrimSpace(args[0])
+			if f, ok := model.MetaFieldByName(it.Meta, "url"); ok {
+				if err := f.Set(url); err != nil {
+					return err
+				}
+			}
+			if t != model.TypeArticle {
+				if err := a.items.NoDuplicateURL(ctx, it); err != nil {
+					return err
+				}
+			}
 			it.Title = o.title
 			if it.Title == "" {
-				it.Title = args[0]
+				it.Title = url
 			}
 			it.Tags = model.NormalizeTags(o.tags)
 			if err := a.items.Save(ctx, it, o.collection); err != nil {

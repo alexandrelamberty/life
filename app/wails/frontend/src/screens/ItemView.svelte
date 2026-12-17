@@ -29,7 +29,7 @@
   import TypeIcon from '../components/ui/TypeIcon.svelte'
   import { ItemService, message, type Collection, type Item } from '../lib/api'
   import { crumbs, currentHeading, outlineOf, readMinutes, wordCount } from '../lib/itemview'
-  import { href, itemHref } from '../lib/route'
+  import { href, itemHref, publishableTypes } from '../lib/route'
   import { app, attempt, confirmDialog, go, openDraft } from '../lib/state.svelte'
   import { openBoard } from '../lib/boards'
 
@@ -237,12 +237,14 @@
           />
         {/if}
         <IconButton icon={Pin} label={item.pinned ? t('item.unpin') : t('item.pin')} pressed={item.pinned} onclick={togglePin} />
-        <IconButton
-          icon={Globe}
-          label={item.published ? t('item.publish.on') : t('item.publish.off')}
-          pressed={item.published}
-          onclick={togglePublish}
-        />
+        {#if (publishableTypes as readonly string[]).includes(item.type)}
+          <IconButton
+            icon={Globe}
+            label={item.published ? t('item.publish.on') : t('item.publish.off')}
+            pressed={item.published}
+            onclick={togglePublish}
+          />
+        {/if}
         {#if canExternal}
           <IconButton
             icon={external ? LoaderCircle : ExternalLink}

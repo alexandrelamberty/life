@@ -2,7 +2,7 @@
 // checks, as site.toml's rules (core/site Config.Validate) say.
 import { t } from './i18n.svelte'
 import type { SiteSection } from './api'
-import { itemTypes } from './route'
+import { publishableTypes } from './route'
 
 const sectionName = /^[a-z0-9][a-z0-9_-]{0,63}$/
 
@@ -74,7 +74,7 @@ export function toggle(list: string[] | null | undefined, v: string, on: boolean
 
 /** newSection is a section for the first type no section names yet. */
 export function newSection(secs: SiteSection[]): SiteSection {
-  const t = itemTypes.find((t) => !secs.some((s) => s.types?.includes(t)))
+  const t = publishableTypes.find((t) => !secs.some((s) => s.types?.includes(t)))
   if (!t) return { name: `section-${secs.length + 1}`, title: '', kind: 'items', port: 0, types: [], notebooks: [], include_archived: false }
   const name = `${t}s`
   return { name, title: name[0].toUpperCase() + name.slice(1), kind: 'items', port: 0, types: [t], notebooks: [], include_archived: false }

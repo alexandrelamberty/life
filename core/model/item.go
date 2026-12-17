@@ -16,10 +16,20 @@ const (
 	TypeProject ItemType = "project"
 	TypeIdea    ItemType = "idea"
 	TypeArticle ItemType = "article"
+	// TypeBookmark and TypeFeed are web links and the feeds the server reads
+	// (decision 0112).
+	TypeBookmark ItemType = "bookmark"
+	TypeFeed     ItemType = "feed"
 )
 
 // ItemTypes lists all item types in display order.
-var ItemTypes = []ItemType{TypeMemo, TypeNote, TypeProject, TypeIdea, TypeArticle}
+var ItemTypes = []ItemType{TypeMemo, TypeNote, TypeProject, TypeIdea, TypeArticle, TypeBookmark, TypeFeed}
+
+// Publishable reports whether items of type t can go on the website:
+// documents, not bookmarks and feeds (decision 0112).
+func Publishable(t ItemType) bool {
+	return t.Valid() && t != TypeBookmark && t != TypeFeed
+}
 
 func (t ItemType) Valid() bool {
 	for _, v := range ItemTypes {

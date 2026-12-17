@@ -605,6 +605,14 @@
     "one": "{n} whiteboard",
     "other": "{n} whiteboards"
   },
+  "count.bookmark": {
+    "one": "{n} bookmark",
+    "other": "{n} bookmarks"
+  },
+  "count.feed": {
+    "one": "{n} feed",
+    "other": "{n} feeds"
+  },
   "count.idea": {
     "one": "{n} idea",
     "other": "{n} ideas"
@@ -820,10 +828,12 @@
   "field.author": "author",
   "field.category": "category",
   "field.due": "due",
+  "field.kind": "kind",
   "field.promoted_to": "promoted to",
   "field.published": "published",
   "field.rating": "rating",
   "field.read_status": "read status",
+  "field.refresh": "refresh (minutes)",
   "field.site": "site",
   "field.source": "source",
   "field.sources": "sources",
@@ -2002,6 +2012,8 @@
   "theme.system": "system",
   "this.article": "this article",
   "this.board": "this whiteboard",
+  "this.bookmark": "this bookmark",
+  "this.feed": "this feed",
   "this.idea": "this idea",
   "this.item": "this item",
   "this.memo": "this memo",
@@ -2125,8 +2137,10 @@
   "tray.search": "Search…",
   "type.article": "Article",
   "type.board": "Whiteboard",
+  "type.bookmark": "Bookmark",
   "type.contact": "Contact",
   "type.event": "Event",
+  "type.feed": "Feed",
   "type.idea": "Idea",
   "type.item": "Item",
   "type.journal": "Journal entry",
@@ -2136,8 +2150,10 @@
   "type.task": "Task",
   "types.article": "Articles",
   "types.board": "Whiteboards",
+  "types.bookmark": "Bookmarks",
   "types.contact": "Contacts",
   "types.event": "Events",
+  "types.feed": "Feeds",
   "types.idea": "Ideas",
   "types.item": "Items",
   "types.journal": "Journal",

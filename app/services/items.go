@@ -386,6 +386,9 @@ func (s *ItemService) Publish(id string, on bool) (*Item, error) {
 	if err != nil {
 		return nil, err
 	}
+	if on && !model.Publishable(it.Type) {
+		return nil, &model.ValidationError{Field: "publish", Msg: fmt.Sprintf("%ss are not published on the website", it.Type)}
+	}
 	if site.SetPublished(it, on) {
 		if err := s.a.c.Items.Save(ctx, it, ""); err != nil {
 			return nil, err

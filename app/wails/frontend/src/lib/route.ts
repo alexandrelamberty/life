@@ -7,8 +7,11 @@ export interface Route {
   query: Record<string, string>
 }
 
-export const itemTypes = ['memo', 'note', 'project', 'idea', 'article'] as const
+export const itemTypes = ['memo', 'note', 'project', 'idea', 'article', 'bookmark', 'feed'] as const
 export type ItemType = (typeof itemTypes)[number]
+
+/** publishableTypes go on the website: documents, not bookmarks and feeds (decision 0112). */
+export const publishableTypes: readonly ItemType[] = itemTypes.filter((t) => t !== 'bookmark' && t !== 'feed')
 
 /** parseRoute reads a location hash such as "#/items/note?tag=go". */
 export function parseRoute(hash: string): Route {

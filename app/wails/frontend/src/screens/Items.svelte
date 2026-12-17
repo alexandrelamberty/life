@@ -551,7 +551,7 @@
       {/if}
       {#if statusChoices}
         <ChipSelect
-          label={type === 'article' ? t('items.read_status') : t('items.status')}
+          label={type === 'article' || type === 'bookmark' ? t('items.read_status') : t('items.status')}
           value={status}
           options={statusChoices.map((s) => ({ value: s, label: statusName(s) }))}
           onpick={(v) => go(withQuery('status', v))}

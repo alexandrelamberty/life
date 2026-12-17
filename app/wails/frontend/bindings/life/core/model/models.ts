@@ -15,6 +15,13 @@ export enum ItemType {
     TypeProject = "project",
     TypeIdea = "idea",
     TypeArticle = "article",
+
+    /**
+     * TypeBookmark and TypeFeed are web links and the feeds the server reads
+     * (decision 0112).
+     */
+    TypeBookmark = "bookmark",
+    TypeFeed = "feed",
 };
 
 /**
