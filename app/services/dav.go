@@ -599,12 +599,7 @@ func (s *TaskService) Save(in TaskInput) (*TaskDetail, error) {
 		}
 		f.Summary, f.Body = strPtr(in.Summary), in.Body
 		if in.Tags != nil {
-			f.Categories = nil
-			for _, t := range in.Tags {
-				if t = strings.TrimSpace(strings.TrimPrefix(t, "#")); t != "" && !slices.Contains(f.Categories, t) {
-					f.Categories = append(f.Categories, t)
-				}
-			}
+			f.Categories = cleanTags(in.Tags)
 		}
 		if parent != "" {
 			f.Parent = &parent
@@ -800,17 +795,25 @@ type Journal struct {
 	Journal string `json:"journal"` // its calendar
 	Date    string `json:"date"`    // YYYY-MM-DD
 	Summary string `json:"summary"`
-	Body    string `json:"body"` // Markdown
-	HTML    string `json:"html"`
-	Updated string `json:"updated"`
+	// Mood is one of rough, meh, okay, good, great, or "" (X-LIFE-MOOD);
+	// Tags are its CATEGORIES (decision 0101).
+	Mood    string   `json:"mood"`
+	Tags    []string `json:"tags"`
+	Words   int      `json:"words"`
+	Body    string   `json:"body"` // Markdown
+	HTML    string   `json:"html"`
+	Updated string   `json:"updated"`
 }
 
 // JournalSummary is a row of the journal list or calendar strip.
 type JournalSummary struct {
-	ID      string `json:"id"`
-	Date    string `json:"date"`
-	Summary string `json:"summary"`
-	Excerpt string `json:"excerpt"`
+	ID      string   `json:"id"`
+	Date    string   `json:"date"`
+	Summary string   `json:"summary"`
+	Excerpt string   `json:"excerpt"`
+	Mood    string   `json:"mood,omitempty"`
+	Tags    []string `json:"tags"`
+	Words   int      `json:"words"`
 }
 
 func (s *JournalService) journal(ctx context.Context, o *model.DavObject) (*Journal, error) {
@@ -819,7 +822,7 @@ func (s *JournalService) journal(ctx context.Context, o *model.DavObject) (*Jour
 		return nil, err
 	}
 	j := &Journal{ID: o.ID, Journal: s.a.slugOf(ctx, o), Date: whenOf(f.Date).Date, Summary: deref(f.Summary),
-		Body: f.Body, Updated: s.a.ts(o.Updated.Time)}
+		Mood: deref(f.Mood), Tags: nonNil(f.Categories), Words: words(f.Body), Body: f.Body, Updated: s.a.ts(o.Updated.Time)}
 	j.HTML, _ = s.a.renderBody(f.Body)
 	return j, nil
 }
@@ -854,6 +857,14 @@ func (s *JournalService) Get(id string) (*Journal, error) {
 // List lists entries dated from the day from up to, not including, the
 // day to (YYYY-MM-DD; "" = no bound), newest first.
 func (s *JournalService) List(from, to string) ([]JournalSummary, error) {
+	return s.find(func(sum JournalSummary, _ string) bool {
+		return (from == "" || sum.Date >= from) && (to == "" || sum.Date < to)
+	})
+}
+
+// find lists the entries keep keeps, newest first; keep gets each one's
+// row and body.
+func (s *JournalService) find(keep func(JournalSummary, string) bool) ([]JournalSummary, error) {
 	objs, err := s.a.c.Dav.Journals(context.Background(), 0)
 	if err != nil {
 		return nil, err
@@ -864,12 +875,11 @@ func (s *JournalService) List(from, to string) ([]JournalSummary, error) {
 		if err != nil {
 			continue
 		}
-		date := whenOf(f.Date).Date
-		if (from != "" && date < from) || (to != "" && date >= to) {
-			continue
+		sum := JournalSummary{ID: o.ID, Date: whenOf(f.Date).Date, Summary: deref(f.Summary),
+			Excerpt: excerpt(&model.Item{Body: f.Body, Title: "-"}), Mood: deref(f.Mood), Tags: nonNil(f.Categories), Words: words(f.Body)}
+		if keep(sum, f.Body) {
+			out = append(out, sum)
 		}
-		ex := excerpt(&model.Item{Body: f.Body, Title: "-"})
-		out = append(out, JournalSummary{ID: o.ID, Date: date, Summary: deref(f.Summary), Excerpt: ex})
 	}
 	return out, nil
 }
@@ -881,6 +891,10 @@ type JournalInput struct {
 	Date    string `json:"date"`
 	Summary string `json:"summary"`
 	Body    string `json:"body"`
+	// Mood and Tags change the entry's mood ("" removes it) and tags when
+	// given; nil keeps them (decision 0101).
+	Mood *string   `json:"mood,omitempty"`
+	Tags *[]string `json:"tags,omitempty"`
 }
 
 // Save creates or changes an entry.
@@ -892,6 +906,12 @@ func (s *JournalService) Save(in JournalInput) (*Journal, error) {
 			return err
 		}
 		f.Summary, f.Body = strPtr(in.Summary), in.Body
+		if in.Mood != nil {
+			f.Mood = strPtr(strings.ToLower(strings.TrimSpace(*in.Mood)))
+		}
+		if in.Tags != nil {
+			f.Categories = cleanTags(*in.Tags)
+		}
 		return nil
 	})
 	if err != nil {

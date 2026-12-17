@@ -955,7 +955,8 @@ Bring the referral letter.
 - Tasks have `summary`, `due`, `start`, `status` (`needs-action`, `in-process`,
   `completed`, `cancelled`), `priority` (1 highest to 9), `percent`,
   `categories` and `parent` (a task UID). Journal
-  entries have `summary`, `date` and `categories`. Contacts have `name`,
+  entries have `summary`, `date`, `mood` (`rough`, `meh`, `okay`, `good` or
+  `great`; `null` for none) and `categories` (the app shows them as tags). Contacts have `name`,
   `given`, `family`, `org`, `title`, `emails`, `phones`, `addresses` (a list of
   `type`, `street`, `locality`, `region`, `code`, `country`), `birthday`
   (`1985-04-12`, or `--04-12` without a year) and `categories`. The body is
@@ -1474,7 +1475,7 @@ tasks     task_done           write   Complete a task
 | `event_create`, `event_update` | Fields `summary`, `start`, `end`, `all_day`, `location`, `rrule`, `categories`, `status`. A start without an end lasts one hour; a date as start makes an all-day event; moving the start keeps the length. A change to a repeating event changes the series |
 | `journal_list`, `journal_get` | Entries newest first (between two days), one entry by ID or by day |
 | `journal_write` | Adds text to the day's entry (today by default), or starts it |
-| `journal_update` | Changes an entry's fields (`summary`, `date`, `categories`, `status`) and text |
+| `journal_update` | Changes an entry's fields (`summary`, `date`, `mood`, `categories`, `status`) and text |
 | `contacts_search` | Contacts by part of the name or e-mail, or by phone number (0470… matches +32 470…) |
 | `contact_create`, `contact_update` | Fields `name`, `given`, `family`, `org`, `title`, `emails`, `phones`, `addresses`, `birthday`, `categories`, and the note. Photos and other properties keep their bytes |
 | `calendars_list`, `addressbooks_list` | Calendars (what each takes, the defaults) and address books |
@@ -2266,10 +2267,36 @@ at one for its name, as used below):
     hours), the day and week views show those hours fitted to the window,
     count the events before and after them at the column's edges, and
     "Whole day" shows the rest.
-- **Journal** (a list of days and the
-  entry, with what it links to and what links to it), **Contacts** (search by name, e-mail or phone). Their forms change only
-  the properties you touched; "Edit as text" opens every property as Life
-  Markdown, as `life cal edit` does.
+- **Journal** (decision 0101): on the left, *Search entries* (every word,
+  in the summary, text or tags), the month (a filled day has an entry, today
+  is ringed; click a day to open it or start its entry), the stats (entries
+  this year, best streak, days since the last) and the entries by month, each
+  with its day, two lines of text, its mood and its word count.
+  - The day's entry is written in place: open Journal and type. It is saved
+    a moment after you stop (Ctrl+S or Ctrl+Enter saves at once). The first
+    save makes the entry in the default journal.
+  - ‹ › and *Today* page the days (Alt+←, Alt+→, Alt+Home). Write / Read
+    switches to the entry rendered; an older entry opens in Read. The top
+    line says *Saved*, *Saving…* or *Unsaved changes*, with the word count.
+  - *Mood* (Rough, Meh, Okay, Good, Great; click it again to clear) and
+    tags (*+ Tag*, × removes one) are saved at once.
+  - A formatting bar over the text, `[[` to link an item, and *Add a
+    section*: Highlights, Grateful for, Tomorrow, Lessons, People, Health or
+    Ideas, as a heading at the end (the ones the entry already has are not
+    offered).
+  - ⋯ → *Open in the editor* edits the whole entry as Life Markdown (its
+    summary too); *Delete*.
+  - *This day* beside it (× or Ctrl+Alt+B hides it; on the phone, its
+    button opens it):
+    - Activity: the tasks completed that day, the items created or last
+      changed on it, its memos and its events. *Insert* writes them into the
+      entry as an *Activity* section of links.
+    - The entry's links, both ways.
+    - *On this day*: entries of the same day in earlier years.
+    - The last entry before the day.
+- **Contacts** (search by name, e-mail or phone). Its form, like those of
+  events and tasks, changes only the properties you touched; "Edit as text"
+  opens every property as Life Markdown, as `life cal edit` does.
 - **Files**: a file manager over the network shares of Settings → Network
   shares (see *Network shares* above). On the left a tree of every share's
   folders (a folder's subfolders are read when you open it; the chevron opens

@@ -433,3 +433,47 @@ func TestEventTask(t *testing.T) {
 		t.Fatalf("removed: %v\n%s", err, out)
 	}
 }
+
+// A journal entry's mood is an X-LIFE-MOOD line and its tags CATEGORIES
+// (decision 0101): written, read, rendered as `mood:`, checked, removed.
+func TestJournalMood(t *testing.T) {
+	s := func(v string) *string { return &v }
+	w := func(v string) *When { x, _ := ParseWhen(v); return &x }
+	raw, _, err := New(Journal, Fields{Date: w("2026-12-15"), Mood: s("good"), Categories: []string{"homelab", "life-suite"}, Body: "Evening"}, opt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, h := range []string{"X-LIFE-MOOD:good", "CATEGORIES:homelab,life-suite"} {
+		if !strings.Contains(raw, h) {
+			t.Fatalf("lacks %q:\n%s", h, raw)
+		}
+	}
+	_, f, _, err := Extract(strings.Replace(raw, "X-LIFE-MOOD:good", "X-LIFE-MOOD:Good", 1))
+	if err != nil || f.Mood == nil || *f.Mood != "good" {
+		t.Fatalf("extract: %v %v", f.Mood, err)
+	}
+	md, err := Render(Meta{Kind: Journal, ID: "01JD8K2Q7XG4M9T3V5W8Y0ZB1D", UID: "u"}, f, time.UTC)
+	if err != nil || !strings.Contains(string(md), "\nmood: good\n") {
+		t.Fatalf("render: %v\n%s", err, md)
+	}
+	_, back, err := Parse([]byte(strings.Replace(string(md), "mood: good", "mood: Great", 1)), Journal)
+	if err != nil || back.Mood == nil || *back.Mood != "great" {
+		t.Fatalf("parse: %v %v", back.Mood, err)
+	}
+	bad := f
+	bad.Mood = s("ecstatic")
+	if _, err := Apply(raw, Journal, f, bad, opt); err == nil || !strings.Contains(err.Error(), "mood") {
+		t.Fatalf("ecstatic accepted: %v", err)
+	}
+	none := f
+	none.Mood, none.Categories = nil, nil
+	out, err := Apply(raw, Journal, f, none, opt)
+	if err != nil || strings.Contains(out, "X-LIFE-MOOD") || strings.Contains(out, "CATEGORIES") {
+		t.Fatalf("removed: %v\n%s", err, out)
+	}
+	// Unchanged fields leave the bytes alone.
+	same, err := Apply(raw, Journal, f, f, opt)
+	if err != nil || same != raw {
+		t.Fatalf("unchanged entry rewritten: %v", err)
+	}
+}

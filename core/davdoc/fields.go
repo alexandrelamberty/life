@@ -205,6 +205,9 @@ type Fields struct {
 	// (decision 0100), or the task an event blocks time for (key "task",
 	// decision 0103).
 	Parent *string
+	// Mood is a journal entry's mood, one of Moods, in an X-LIFE-MOOD line
+	// (decision 0101).
+	Mood *string
 
 	Given, Family, Org, Title *string // contacts
 	Emails, Phones            []string
@@ -378,6 +381,7 @@ func Extract(raw string) (Kind, Fields, Notes, error) {
 		f.Parent = parentOf(n)
 	case Journal:
 		f.Date = start
+		f.Mood = lower(rawValue(n, "X-LIFE-MOOD"))
 	}
 	return kind, f, notes, nil
 }

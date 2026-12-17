@@ -97,6 +97,10 @@ type ItemFilter struct {
 	// decision 0099).
 	UpdatedFrom   time.Time
 	UpdatedBefore time.Time
+	// CreatedFrom and CreatedBefore keep items created in [from, before)
+	// (the journal's "This day", decision 0101).
+	CreatedFrom   time.Time
+	CreatedBefore time.Time
 	Sort          string // one of ItemSorts; "" = "updated"
 	Limit         int
 
@@ -253,6 +257,14 @@ func itemWhere(f ItemFilter) ([]string, []any) {
 	if !f.UpdatedBefore.IsZero() {
 		where = append(where, "updated < ?")
 		args = append(args, model.FormatTime(f.UpdatedBefore))
+	}
+	if !f.CreatedFrom.IsZero() {
+		where = append(where, "created >= ?")
+		args = append(args, model.FormatTime(f.CreatedFrom))
+	}
+	if !f.CreatedBefore.IsZero() {
+		where = append(where, "created < ?")
+		args = append(args, model.FormatTime(f.CreatedBefore))
 	}
 	if f.CollectionID != "" {
 		where = append(where, "collection_id = ?")

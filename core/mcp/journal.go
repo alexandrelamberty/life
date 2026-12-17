@@ -15,7 +15,7 @@ import (
 // today` keeps them, dated and with a free text.
 
 var journalKind = davKind{Kind: davdoc.Journal, One: "journal", Many: "journal entries", Noun: "journal entry",
-	Fields: "summary (a title), date (the day it is about), categories (list), status (draft, final or cancelled)"}
+	Fields: "summary (a title), date (the day it is about), mood (rough, meh, okay, good or great), categories (list, its tags), status (draft, final or cancelled)"}
 
 type journalListInput struct {
 	From  string `json:"from,omitempty" jsonschema:"only entries dated on or after this day: YYYY-MM-DD or words (-7d, mon)"`

@@ -43,7 +43,7 @@ var ReadOnlyKeys = []string{KeyID, KeyKind, KeyUID, KeyUpdated, KeyRev}
 var FieldKeys = map[Kind][]string{
 	Event:   {"summary", "start", "end", "all_day", "location", "rrule", "categories", "status", "task"},
 	Task:    {"summary", "due", "start", "status", "priority", "percent", "categories", "parent"},
-	Journal: {"summary", "date", "categories"},
+	Journal: {"summary", "date", "mood", "categories"},
 	Contact: {"name", "given", "family", "org", "title", "emails", "phones", "addresses", "birthday", "categories"},
 }
 
@@ -127,6 +127,8 @@ func value(f *Fields, k string) *yaml.Node {
 		return seq(f.Categories)
 	case "parent", "task": // an event's task: the one it blocks time for (decision 0103)
 		return str(f.Parent)
+	case "mood":
+		return str(f.Mood)
 	case "given":
 		return str(f.Given)
 	case "family":
@@ -376,6 +378,15 @@ func Parse(src []byte, defaultKind Kind) (Meta, Fields, error) {
 			f.Categories, err = list(k)
 		case "parent", "task":
 			f.Parent, err = scalar(k)
+		case "mood":
+			f.Mood, err = scalar(k)
+			if f.Mood != nil {
+				m := strings.ToLower(strings.TrimSpace(*f.Mood))
+				f.Mood = &m
+				if m == "" {
+					f.Mood = nil
+				}
+			}
 		case "given":
 			f.Given, err = scalar(k)
 		case "family":

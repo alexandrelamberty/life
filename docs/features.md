@@ -157,8 +157,17 @@ What Life Suite does today, part by part. Planned features are in the
   over the hours to add an event, click one for a card with its details.
   Drag a task onto the week to block time for it (an event other CalDAV
   apps see linked to the task); ticking the block completes the task.
+- The Journal opens on today's entry, ready to type and saved as you go.
+  Beside it: a search over every entry, a month with the days you wrote,
+  your best streak and days since the last entry, and the entries by month.
+  Give the day a mood (Rough to Great) and tags; add sections (Highlights,
+  Grateful for, Tomorrow, Lessons…) with one click. *This day* shows what
+  you did in the app that day (tasks done, notes edited, memos, events) and
+  *Insert* writes it into the entry as links; it also shows the entry's
+  links, the same day in earlier years, and your last entry. Mood and tags
+  are stored in the entry itself, so other CalDAV apps keep them.
 - Side columns you resize by dragging their edge, and hide: Ctrl+B the list,
-  Ctrl+Alt+B an item's details.
+  Ctrl+Alt+B an item's details (and the journal's This day).
 - Item lists sorted by change, creation or title, either way round, with
   pinned items on top if you like, and filtered as you type (words in the
   title or text, `#tag`) and with chips: notebook, tag, category (or none),

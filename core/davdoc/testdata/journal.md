@@ -5,6 +5,7 @@ calendar: personal
 uid: u
 summary: Wednesday
 date: 2024-11-20
+mood: null
 categories: [cycling]
 updated: 2026-12-06T15:00:00.000Z
 rev: 7

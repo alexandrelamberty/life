@@ -40,6 +40,9 @@ func invalid(field, format string, args ...any) error {
 	return &model.ValidationError{Field: field, Msg: fmt.Sprintf(format, args...)}
 }
 
+// Moods are the moods of a journal entry, worst to best (decision 0101).
+var Moods = []string{"rough", "meh", "okay", "good", "great"}
+
 // Statuses allowed per kind (RFC 5545 §3.8.1.11).
 var statuses = map[Kind][]string{
 	Event:   {"TENTATIVE", "CONFIRMED", "CANCELLED"},
@@ -118,6 +121,9 @@ func Validate(kind Kind, f Fields) error {
 	case Journal:
 		if f.Date == nil {
 			return invalid("date", "a journal entry needs a date")
+		}
+		if f.Mood != nil && *f.Mood != "" && !slices.Contains(Moods, *f.Mood) {
+			return invalid("mood", "%q: want one of %s", *f.Mood, strings.Join(Moods, ", "))
 		}
 	case Contact:
 		if f.Summary == nil || strings.TrimSpace(*f.Summary) == "" {
@@ -321,6 +327,7 @@ func (w *writer) calendar(old, f Fields) error {
 		if err := w.setWhen("DTSTART", old.Date, f.Date); err != nil {
 			return err
 		}
+		w.setRaw("X-LIFE-MOOD", old.Mood, f.Mood)
 		w.setCategories(old.Categories, f.Categories)
 	}
 	return nil

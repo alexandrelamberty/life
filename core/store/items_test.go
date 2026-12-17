@@ -298,6 +298,7 @@ func TestItemsFilter(t *testing.T) {
 		{"updated from", ItemFilter{UpdatedFrom: ts(56).Time}, []*model.Item{goNote, devNote, idea}},
 		{"updated before", ItemFilter{UpdatedBefore: ts(56).Time}, []*model.Item{art, memo}},
 		{"updated in a period", ItemFilter{UpdatedFrom: ts(55).Time, UpdatedBefore: ts(58).Time}, []*model.Item{idea, art}},
+		{"created in a period", ItemFilter{CreatedFrom: ts(4).Time, CreatedBefore: ts(6).Time}, []*model.Item{idea, art}},
 		{"period and tag", ItemFilter{Tags: []string{"dev"}, UpdatedFrom: ts(59).Time}, []*model.Item{goNote}},
 	}
 	for _, c := range cases {

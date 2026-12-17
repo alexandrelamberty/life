@@ -426,6 +426,30 @@ export interface Counts {
 }
 
 /**
+ * DayRef is an object of a day's activity.
+ */
+export interface DayRef {
+    "id": string;
+
+    /**
+     * an item type, or task, event
+     */
+    "type": string;
+    "title": string;
+
+    /**
+     * Ref is what a wikilink to it holds: the item's ID, or the task's or
+     * event's dav:calendars/<slug>/<uid>.
+     */
+    "ref": string;
+
+    /**
+     * Time is an event's start (HH:MM, "" all day) or when a task was done.
+     */
+    "time"?: string;
+}
+
+/**
  * DefaultInfo is the default collection for one purpose.
  */
 export interface DefaultInfo {
@@ -830,11 +854,47 @@ export interface Journal {
     "summary": string;
 
     /**
+     * Mood is one of rough, meh, okay, good, great, or "" (X-LIFE-MOOD);
+     * Tags are its CATEGORIES (decision 0101).
+     */
+    "mood": string;
+    "tags": string[] | null;
+    "words": number;
+
+    /**
      * Markdown
      */
     "body": string;
     "html": string;
     "updated": string;
+}
+
+/**
+ * JournalDay is what the journal shows beside an entry ("This day",
+ * decision 0101).
+ */
+export interface JournalDay {
+    "date": string;
+
+    /**
+     * Done are the tasks completed that day (shopping lists left out).
+     */
+    "done": DayRef[] | null;
+
+    /**
+     * Edited are the items, memos aside, created that day or last changed
+     * on it; Memos the memos.
+     */
+    "edited": DayRef[] | null;
+    "memos": DayRef[] | null;
+    "events": DayRef[] | null;
+
+    /**
+     * OnThisDay are the entries of the same day and month in earlier years,
+     * newest first; Last is the latest entry before the day.
+     */
+    "on_this_day": JournalSummary[] | null;
+    "last": JournalSummary | null;
 }
 
 /**
@@ -850,6 +910,13 @@ export interface JournalInput {
     "date": string;
     "summary": string;
     "body": string;
+
+    /**
+     * Mood and Tags change the entry's mood ("" removes it) and tags when
+     * given; nil keeps them (decision 0101).
+     */
+    "mood"?: string | null;
+    "tags"?: string[] | null;
 }
 
 /**
@@ -860,6 +927,9 @@ export interface JournalSummary {
     "date": string;
     "summary": string;
     "excerpt": string;
+    "mood"?: string;
+    "tags": string[] | null;
+    "words": number;
 }
 
 /**

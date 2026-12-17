@@ -3,6 +3,8 @@
   // toolbar): a text area, a row of buttons above the keyboard, and `[[`
   // completion by title that inserts the item's ID, as in the desktop
   // editor. It has the same props and the same insert and set as Editor.
+  // variant "page" (the journal, decision 0101) puts the toolbar above the
+  // text with a hint, in the text's font, without a box.
   import { t, tx } from '../lib/i18n.svelte'
   import Bold from '@lucide/svelte/icons/bold'
   import Code from '@lucide/svelte/icons/code'
@@ -26,6 +28,9 @@
     placeholder = '',
     autofocus = true,
     attach,
+    variant = 'box',
+    hint = '',
+    label,
   }: {
     value: string
     onchange?: (text: string) => void
@@ -34,6 +39,11 @@
     autofocus?: boolean
     /** attach stores files and returns a reference for each; without it there is no attach button. */
     attach?: (files: File[]) => Promise<string[]>
+    variant?: 'box' | 'page'
+    /** page: a hint at the toolbar's end */
+    hint?: string
+    /** the text area's accessible name */
+    label?: string
   } = $props()
 
   let area: HTMLTextAreaElement
@@ -56,11 +66,21 @@
 
   onMount(() => {
     area.value = value
-    if (autofocus) area.focus()
+    grow()
+    // The page keeps its top (the date, the mood) in view; the cursor waits at the end.
+    if (autofocus) area.focus({ preventScroll: variant === 'page' })
   })
+
+  /** grow fits the page variant's text area to its text: the page scrolls, not the area. */
+  function grow() {
+    if (variant !== 'page' || !area) return
+    area.style.height = 'auto'
+    area.style.height = `${area.scrollHeight}px`
+  }
 
   function changed() {
     onchange?.(area.value)
+    grow()
     complete()
   }
 
@@ -93,6 +113,7 @@
     }
     area.setSelectionRange(cursor, cursor)
     onchange?.(area.value)
+    grow()
   }
 
   function pick(s: ItemSummary) {
@@ -144,6 +165,7 @@
     area.value = area.value.slice(0, from) + text + area.value.slice(to)
     area.setSelectionRange(s, e)
     onchange?.(area.value)
+    grow()
   }
 
   /** replaceText replaces every from with to (an attachment ID, decision 0059). */
@@ -158,6 +180,7 @@
   /** set replaces the text (after a merge, the saved text is shown). */
   export function set(text: string) {
     if (area && text !== area.value) area.value = text
+    grow()
   }
 
   function keys(e: KeyboardEvent) {
@@ -171,10 +194,11 @@
   }
 </script>
 
-<div class="plain">
+<div class="plain" class:page={variant === 'page'}>
   <textarea
     bind:this={area}
     {placeholder}
+    aria-label={label}
     spellcheck="true"
     autocapitalize="sentences"
     oninput={changed}
@@ -202,6 +226,7 @@
       <button title={t('toolbar.attach')} aria-label={t('toolbar.attach')} onclick={() => picker?.click()}><Paperclip size={18} /></button>
       <input bind:this={picker} type="file" multiple hidden onchange={(e) => files(e.currentTarget.files)} />
     {/if}
+    {#if hint}<span class="hint">{hint}</span>{/if}
   </div>
 </div>
 
@@ -267,5 +292,58 @@
   }
   .found li:active {
     background: var(--bg-hover);
+  }
+
+  /* The journal's page: toolbar first, then the text in the reading font. */
+  .page {
+    border: none;
+    border-radius: 0;
+    background: none;
+    overflow: visible;
+  }
+  .page .bar {
+    order: -1;
+    align-items: center;
+    gap: 0.15rem;
+    padding: 0.35rem 0;
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    background: none;
+    overflow: visible;
+  }
+  .page .bar button {
+    flex: 0 0 2rem;
+    height: 2rem;
+    border-radius: var(--radius-sm);
+    color: var(--fg-muted);
+  }
+  .page .bar button:hover {
+    background: var(--bg-hover);
+    color: var(--fg);
+  }
+  .page .hint {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-left: auto;
+    padding-right: 0.25rem;
+    color: var(--fg-faint);
+    font-size: var(--text-sm);
+    white-space: nowrap;
+  }
+  .page textarea {
+    flex: none;
+    min-height: 12rem;
+    overflow: hidden;
+    padding: 1.25rem 0 !important;
+    background: none;
+    font-family: inherit;
+    font-size: 16px !important;
+    line-height: 1.75;
+  }
+  .page .found {
+    top: 3rem;
+    bottom: auto;
+    max-height: 18rem;
   }
 </style>
