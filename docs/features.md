@@ -192,8 +192,8 @@ What Life Suite does today, part by part. Planned features are in the
   title or text, `#tag`) and with chips: notebook, tag, category (or none),
   status for ideas, projects and articles, archived state, when they changed
   (today, this week, month or year) and pinned only; each type remembers its
-  order. Rows are grouped by date and show the start of the text, the
-  category, status and tags.
+  order. Rows are grouped by date and show the start of the text (links as
+  the titles they point to), the category, status and tags.
 - An item reads like a page: a breadcrumb, Read / Edit, the word count and
   reading time, tags you add and remove under the title, and a Details
   column with the properties, an outline that follows your reading, links

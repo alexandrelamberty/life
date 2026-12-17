@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 
@@ -122,10 +123,10 @@ func (s *ItemService) List(f ItemFilter) ([]ItemSummary, error) {
 	if err != nil {
 		return nil, err
 	}
-	nb := s.notebooks(ctx)
+	nb, title := s.notebooks(ctx), s.a.linkTitles(ctx)
 	out := []ItemSummary{}
 	for _, it := range list {
-		sum := s.summary(it, nb)
+		sum := s.summary(it, nb, title)
 		if sum.Board {
 			// The gallery shows each board's picture (decision 0108).
 			if pic, err := s.a.c.Items.BoardPicture(ctx, it.ID); err == nil && pic != nil {
@@ -183,10 +184,10 @@ func (s *ItemService) storeFilter(ctx context.Context, f ItemFilter) (store.Item
 	return sf, nil
 }
 
-func (s *ItemService) summary(it *model.Item, nb map[string]string) ItemSummary {
+func (s *ItemService) summary(it *model.Item, nb map[string]string, title func(string) string) ItemSummary {
 	sum := ItemSummary{ID: it.ID, Type: string(it.Type), Title: it.DisplayTitle(), Notebook: nb[it.CollectionID],
 		Tags: nonNil(it.Tags), Pinned: it.Pinned, Archived: it.Archived, Published: site.IsPublished(it),
-		Board: items.IsBoard(it), Created: s.a.ts(it.Created.Time), Updated: s.a.ts(it.Updated.Time), Excerpt: excerpt(it)}
+		Board: items.IsBoard(it), Created: s.a.ts(it.Created.Time), Updated: s.a.ts(it.Updated.Time), Excerpt: excerpt(it, title)}
 	for _, name := range []string{"status", "read_status"} {
 		if f, ok := model.MetaFieldByName(it.Meta, name); ok {
 			sum.Status = f.String()
@@ -201,8 +202,49 @@ func (s *ItemService) summary(it *model.Item, nb map[string]string) ItemSummary 
 	return sum
 }
 
-// excerpt is the start of the body as plain-ish text, for list rows.
-func excerpt(it *model.Item) string {
+// excerptLink is a wikilink in a body: [[ref]] or [[ref|label]].
+var excerptLink = regexp.MustCompile(`\[\[([^\[\]|\n]+)(?:\|([^\[\]\n]*))?\]\]`)
+
+// plainLinks writes each wikilink of line as words: its label, else the
+// title that title gives its ref, else the ref as written.
+func plainLinks(line string, title func(ref string) string) string {
+	return excerptLink.ReplaceAllStringFunc(line, func(m string) string {
+		g := excerptLink.FindStringSubmatch(m)
+		if l := strings.TrimSpace(g[2]); l != "" {
+			return l
+		}
+		ref := strings.TrimSpace(g[1])
+		if title != nil {
+			if t := title(ref); t != "" {
+				return t
+			}
+		}
+		return ref
+	})
+}
+
+// linkTitles returns the title of a wikilink's target, "" when it is not
+// found; each ref is looked up once.
+func (a *App) linkTitles(ctx context.Context) func(string) string {
+	seen := map[string]string{}
+	return func(ref string) string {
+		if t, ok := seen[ref]; ok {
+			return t
+		}
+		t := ""
+		if r, err := model.ParseRef(ref); err == nil {
+			if _, _, title, ok := a.resolveRef(ctx, r); ok {
+				t = title
+			}
+		}
+		seen[ref] = t
+		return t
+	}
+}
+
+// excerpt is the start of the body as plain-ish text, for list rows;
+// wikilinks show as their label or their target's title (title, may be nil).
+func excerpt(it *model.Item, title func(ref string) string) string {
 	board := items.IsBoard(it)
 	var parts []string
 	n := 0
@@ -212,6 +254,7 @@ func excerpt(it *model.Item) string {
 		if line == "" || (it.Title == "" && n == 0 && line == it.DisplayTitle()) || (board && strings.HasPrefix(line, "{{<")) {
 			continue
 		}
+		line = plainLinks(line, title)
 		parts = append(parts, line)
 		if n += len(line); n > 160 {
 			break
@@ -586,10 +629,10 @@ func (s *ItemService) Complete(text string, limit int) ([]ItemSummary, error) {
 	if err != nil {
 		return nil, err
 	}
-	nb := s.notebooks(ctx)
+	nb, title := s.notebooks(ctx), s.a.linkTitles(ctx)
 	out := []ItemSummary{}
 	for _, it := range list {
-		sum := s.summary(it, nb)
+		sum := s.summary(it, nb, title)
 		if sum.Board {
 			// The gallery shows each board's picture (decision 0108).
 			if pic, err := s.a.c.Items.BoardPicture(ctx, it.ID); err == nil && pic != nil {

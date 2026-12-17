@@ -870,13 +870,14 @@ func (s *JournalService) find(keep func(JournalSummary, string) bool) ([]Journal
 		return nil, err
 	}
 	out := []JournalSummary{}
+	title := s.a.linkTitles(context.Background())
 	for _, o := range objs {
 		f, err := dav.Parse(o.Raw)
 		if err != nil {
 			continue
 		}
 		sum := JournalSummary{ID: o.ID, Date: whenOf(f.Date).Date, Summary: deref(f.Summary),
-			Excerpt: excerpt(&model.Item{Body: f.Body, Title: "-"}), Mood: deref(f.Mood), Tags: nonNil(f.Categories), Words: words(f.Body)}
+			Excerpt: excerpt(&model.Item{Body: f.Body, Title: "-"}, title), Mood: deref(f.Mood), Tags: nonNil(f.Categories), Words: words(f.Body)}
 		if keep(sum, f.Body) {
 			out = append(out, sum)
 		}

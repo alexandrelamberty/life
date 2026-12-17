@@ -2028,7 +2028,8 @@ at one for its name, as used below):
     title A to Z or Z to A. The pin button puts pinned items on top. Each
     item type remembers its order on this device.
   - Sorted by date, the rows are grouped: This week, This month, each month,
-    each year. A row shows the title, the date, the start of the text, and
+    each year. A row shows the title, the date, the start of the text (a
+    `[[…]]` link in it shows the title of what it links to), and
     the category, status and tags.
   - **Categories** (notes, projects, articles; decision 0109): the tree
     button beside the list button shows the categories instead of the list,

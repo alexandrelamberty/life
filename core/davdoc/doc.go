@@ -334,6 +334,13 @@ func Parse(src []byte, defaultKind Kind) (Meta, Fields, error) {
 	} else if s != nil {
 		m.Rev, _ = strconv.ParseInt(*s, 10, 64)
 	}
+	// updated is read-only: a value that does not parse stays zero, which
+	// the edit flow reports as changed and puts back.
+	if s, err := scalar(KeyUpdated); err == nil && s != nil {
+		if t, perr := time.Parse(time.RFC3339Nano, *s); perr == nil {
+			m.Updated = model.Timestamp{Time: t.UTC().Truncate(time.Millisecond)}
+		}
+	}
 
 	for _, k := range keys {
 		var err error

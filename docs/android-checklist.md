@@ -89,6 +89,28 @@ and its Android version, and anything that fails.
 - [x] A tablet gets the same layout (side-by-side panes on a tablet are
       *later*).
 
+## The redesigned screens on the phone (v0.9)
+
+The v0.9 redesign (decisions 0098–0109) targets the desktop; the phone must
+keep the layout above. Check each screen in both themes:
+
+- [ ] More shows the menu's counts and saved filters; a tap filters.
+- [ ] Today: the header stats, capture, the task tabs and the shopping card
+      fit the width, nothing cut off; the task row actions work by tap.
+- [ ] Items: the filter field and chips wrap; rows show the start of the
+      text (links as titles); the item opens full screen, Details as a
+      sheet.
+- [ ] Tasks: the list (no board), the swipe to complete still works, a task
+      with subtasks shows them in its page.
+- [ ] Calendar: Day, Agenda and Month as before; a time block shows its
+      task.
+- [ ] Journal: today's entry with mood and tags; it saves on its own.
+- [ ] Contacts: list, star, a contact's page with its typed numbers.
+- [ ] Files: locations, the folder list, a file's preview.
+- [ ] Whiteboards: the gallery and a board open; Export saves an attachment.
+- [ ] Categories (notes): the panel opens from the list, a tap shows the
+      category's items.
+
 ## Conflicts
 
 - [x] Edit the same field of an item on the phone (offline) and on the

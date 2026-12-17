@@ -32,6 +32,22 @@ func davTitle(o *model.DavObject) string {
 var noun = map[davdoc.Kind]string{davdoc.Event: "event", davdoc.Task: "task", davdoc.Journal: "journal entry",
 	davdoc.Contact: "contact"}
 
+// aNoun is the kind's noun with its article: "an event", "a task".
+func aNoun(kind davdoc.Kind) string {
+	if strings.ContainsRune("aeiou", rune(noun[kind][0])) {
+		return "an " + noun[kind]
+	}
+	return "a " + noun[kind]
+}
+
+// nouns is the kind's noun in the plural: "events", "journal entries".
+func nouns(kind davdoc.Kind) string {
+	if n := noun[kind]; strings.HasSuffix(n, "y") {
+		return strings.TrimSuffix(n, "y") + "ies"
+	}
+	return noun[kind] + "s"
+}
+
 // resolveDav turns a ref into one object of kind; several matches open the
 // picker on a terminal, else exit with code 4.
 func (e *env) resolveDav(ctx context.Context, a *app, kind davdoc.Kind, ref string) (*model.DavObject, error) {
@@ -170,7 +186,7 @@ func (e *env) davShowCmd(kind davdoc.Kind) *cobra.Command {
 	var raw bool
 	cmd := &cobra.Command{
 		Use:               "show <ref>",
-		Short:             fmt.Sprintf("Print a %s as Life Markdown (--raw: as stored)", noun[kind]),
+		Short:             fmt.Sprintf("Print %s as Life Markdown (--raw: as stored)", aNoun(kind)),
 		Args:              exactArgs(1, "<ref>"),
 		ValidArgsFunction: e.completeDav(kind),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -209,7 +225,7 @@ func (e *env) davShowCmd(kind davdoc.Kind) *cobra.Command {
 func (e *env) davEditCmd(kind davdoc.Kind) *cobra.Command {
 	return &cobra.Command{
 		Use:               "edit <ref>",
-		Short:             fmt.Sprintf("Edit a %s in $EDITOR", noun[kind]),
+		Short:             fmt.Sprintf("Edit %s in $EDITOR", aNoun(kind)),
 		Args:              exactArgs(1, "<ref>"),
 		ValidArgsFunction: e.completeDav(kind),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -243,7 +259,7 @@ func (e *env) davRmCmd(kind davdoc.Kind) *cobra.Command {
 	var yes bool
 	cmd := &cobra.Command{
 		Use:               "rm <ref>",
-		Short:             fmt.Sprintf("Delete a %s", noun[kind]),
+		Short:             fmt.Sprintf("Delete %s", aNoun(kind)),
 		Args:              exactArgs(1, "<ref>"),
 		ValidArgsFunction: e.completeDav(kind),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -287,7 +303,7 @@ func (e *env) davMvCmd(kind davdoc.Kind) *cobra.Command {
 	var to string
 	cmd := &cobra.Command{
 		Use:               "mv <ref>... --to <slug>",
-		Short:             fmt.Sprintf("Move %ss to another %s", noun[kind], mvTo[kind]),
+		Short:             fmt.Sprintf("Move %s to another %s", nouns(kind), mvTo[kind]),
 		Args:              minArgs(1, "<ref>..."),
 		ValidArgsFunction: e.completeDav(kind),
 		RunE: func(cmd *cobra.Command, args []string) error {
