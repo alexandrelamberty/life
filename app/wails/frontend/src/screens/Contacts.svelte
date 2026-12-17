@@ -1,4 +1,5 @@
 <script lang="ts">
+  import IconButton from '../components/IconButton.svelte'
   // Contacts (v0.9 phase H, decision 0102). The list: the title with the
   // count and New, a search by name, e-mail, phone or company, filters
   // (All, Starred, one per address book; contacts dropped on a book move
@@ -296,7 +297,8 @@
       <header class="listhead">
         <h1>{t('contacts.title')}</h1>
         <span class="total">{list.length}</span>
-        <button class="primary new" onclick={() => (app.mobile ? go(href('contacts', 'new')) : (creating = true))} title={t('contacts.new')} aria-label={t('contacts.new')}><Plus size={18} /></button>
+        <span class="spacer"></span>
+        <IconButton kind="primary" icon={Plus} label={t('contacts.new')} onclick={() => (app.mobile ? go(href('contacts', 'new')) : (creating = true))} />
       </header>
       <div class="searchbox">
         <Search size={15} />
@@ -557,14 +559,16 @@
     margin: 0;
     font-size: var(--text-xl);
   }
+  /* The phone: the same title size as the item lists (app.css .toolbar h1). */
+  :global(html.mobile) .listhead h1 {
+    font-size: 1.25rem;
+  }
   .total {
     color: var(--fg-faint);
     font-variant-numeric: tabular-nums;
   }
-  .new {
-    margin-left: auto;
-    display: inline-flex;
-    padding: 0.35rem 0.5rem;
+  .listhead .spacer {
+    flex: 1;
   }
   .searchbox {
     display: flex;

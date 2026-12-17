@@ -1,4 +1,5 @@
 <script lang="ts">
+  import IconButton from '../components/IconButton.svelte'
   // Whiteboards (decision 0108): the gallery on the left, a card per board
   // with its picture, date and notebook, and a search that also reads the
   // words written on the boards; the board chosen fills the rest of the
@@ -85,9 +86,8 @@
       <header class="listhead">
         <h1>{t('types.board')}</h1>
         <span class="total">{boards.length}</span>
-        <button class="primary new" onclick={() => newBoard()} title={t('nav.new', { type: t('type.board') })} aria-label={t('nav.new', { type: t('type.board') })}>
-          <Plus size={18} />
-        </button>
+        <span class="spacer"></span>
+        <IconButton kind="primary" icon={Plus} label={t('nav.new', { type: t('type.board') })} onclick={() => newBoard()} />
       </header>
       <div class="searchbox">
         <Search size={15} />
@@ -183,14 +183,16 @@
     margin: 0;
     font-size: var(--text-xl);
   }
+  /* The phone: the same title size as the item lists (app.css .toolbar h1). */
+  :global(html.mobile) .listhead h1 {
+    font-size: 1.25rem;
+  }
   .total {
     color: var(--fg-faint);
     font-variant-numeric: tabular-nums;
   }
-  .new {
-    margin-left: auto;
-    display: inline-flex;
-    padding: 0.35rem 0.5rem;
+  .listhead .spacer {
+    flex: 1;
   }
   .searchbox {
     display: flex;

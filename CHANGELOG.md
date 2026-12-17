@@ -113,6 +113,10 @@ the new data (subtasks, mood, starred contacts and more).
   the screen, pushing the toolbar off to the right; it now ends in "…".
 - The phone: in Contacts, a long name or e-mail widened the list past the
   screen, hiding the + button and the A–Z rail; it now ends in "…".
+- The phone: in the category tree, an open category's arrow sat on its
+  folder icon.
+- The phone: the Whiteboards and Contacts headers had a stretched + button
+  and a larger title than the item lists; they now match.
 
 ### Upgrading
 

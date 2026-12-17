@@ -421,9 +421,16 @@
     margin-right: -0.35rem;
     background: linear-gradient(var(--border), var(--border)) no-repeat center / 1px 100%;
   }
+  /* A square box: the phone's min-height on buttons (app.css) made it tall,
+     and rotating it to open swung the arrow into the folder icon. */
   .chevron {
     display: inline-flex;
+    align-items: center;
+    justify-content: center;
     flex: none;
+    width: 1rem;
+    height: 1rem;
+    min-height: 0;
     border: none;
     padding: 0;
     background: none;
