@@ -216,6 +216,9 @@ func TestOrphanAttachmentsAndPrefix(t *testing.T) {
 	put(t, db, it)
 	owned := newAttachment(it.ID, "a.png", hash("a"))
 	orphan := newAttachment(model.NewID(), "b.png", hash("b"))
+	// Made in the same millisecond, two IDs share far more than the prefix
+	// looked up below (monotonic ULIDs): give the orphan another time.
+	orphan.ID = model.NewIDAt(time.Now().Add(-time.Hour))
 	putAttachment(t, db, owned)
 	putAttachment(t, db, orphan)
 	got, err := db.OrphanAttachments(ctx)
