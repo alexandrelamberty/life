@@ -31,7 +31,7 @@ What Life Suite does today, part by part. Planned features are in the
   table, cards with each page's picture, or folder tiles. One search covers
   titles, addresses, notes and `#tags`, and a pasted link offers to add it. Filter
   by tag, site, status or date added; sort by folder, title, site, date, tags,
-  link or last opened. Click a row for its details: description, read status,
+  link or last opened. Click a row for its details: the page's picture and description, read status,
   note, links, *Fix URL* for a moved page, *Merge* for copies of one address.
   Ctrl- or Shift-click to select, then move, tag, keep to read later, open,
   archive or delete them all at once, with keys (M, T, L, O, A, Del); drag rows

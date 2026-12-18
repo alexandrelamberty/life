@@ -7,6 +7,7 @@ package services
 
 import (
 	"context"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -58,6 +59,9 @@ type BookmarkRow struct {
 	FinalURL   string   `json:"final_url"` // where a moved link leads
 	Opened     string   `json:"opened"`    // last opened from Life
 	Excerpt    string   `json:"excerpt"`   // the first line of the notes
+	// Preview: /preview/<id> may have the page's picture: the last check
+	// found one, or the page was never checked and is checked when asked.
+	Preview bool `json:"preview"`
 }
 
 // BookmarkPage is a page of the library.
@@ -237,7 +241,13 @@ func (s *BookmarkService) row(r *bookmarks.Row) BookmarkRow {
 		Created: s.a.ts(r.Created), ReadStatus: string(r.ReadStatus), AddedVia: r.AddedVia, Archived: r.Archived, Pinned: r.Pinned,
 		Duplicate: r.Duplicate, Unsorted: bookmarks.Unsorted(r.Category), Link: r.State.Status, Code: r.State.Code,
 		Broken: r.Broken(), FinalURL: r.State.FinalURL, Opened: stampLocal(s.a, r.State.Opened), Excerpt: excerpt,
+		Preview: s.mayPreview(r),
 	}
+}
+
+// mayPreview reports whether r may have a picture at /preview/<id>.
+func (s *BookmarkService) mayPreview(r *bookmarks.Row) bool {
+	return r.State.Image != "" || (r.State.Checked == "" && s.checksOn() && webURL(r.URL))
 }
 
 // stampLocal is a stored RFC 3339 time in the app's zone; "" stays "".
@@ -315,7 +325,7 @@ type BookmarkDetail struct {
 	Notebook    string         `json:"notebook"` // its name
 	Body        string         `json:"body"`
 	Description string         `json:"description"` // the page's, from the last check
-	Preview     bool           `json:"preview"`     // the page has a picture: /preview/<id>
+	Preview     bool           `json:"preview"`     // the page may have a picture: /preview/<id> (as BookmarkRow.Preview)
 	Checked     string         `json:"checked"`
 	Error       string         `json:"error"`
 	Links       []LinkedObject `json:"links"`     // what it links to
@@ -335,7 +345,7 @@ func (s *BookmarkService) Detail(id string) (*BookmarkDetail, error) {
 		return nil, store.ErrNotFound
 	}
 	d := &BookmarkDetail{Row: s.row(r), Notebook: s.a.Items.notebooks(ctx)[r.Notebook], Body: r.Body,
-		Description: r.State.Description, Preview: r.State.Image != "", Checked: stampLocal(s.a, r.State.Checked),
+		Description: r.State.Description, Preview: s.mayPreview(r), Checked: stampLocal(s.a, r.State.Checked),
 		Error: r.State.Error, Copies: []BookmarkRow{}}
 	if d.Links, err = s.a.Items.Outgoing(id); err != nil {
 		return nil, err
@@ -362,6 +372,10 @@ type TriageCard struct {
 
 // sameSiteShown caps the same-site bookmarks a triage card shows.
 const sameSiteShown = 3
+
+// triageAhead is how many of the next unsorted bookmarks a triage card
+// has checked ahead, so their pictures are there when reached.
+const triageAhead = 3
 
 // Triage returns the triage card of bookmark id (decision 0119): suggested
 // folders and tags, sorted bookmarks of the same site, and the other
@@ -404,6 +418,20 @@ func (s *BookmarkService) Triage(id string) (*TriageCard, error) {
 	for _, sid := range x.Similar(r.Saved, queue) {
 		card.Similar = append(card.Similar, s.row(l.Row(sid)))
 	}
+	// The next cards' pages, checked ahead when they never were.
+	// Triage shows the queue oldest first.
+	byAge := slices.Clone(queue)
+	slices.SortStableFunc(byAge, func(a, b bookmarks.Saved) int { return a.Created.Compare(b.Created) })
+	var ahead []string
+	for _, q := range byAge {
+		if o := l.Row(q.ID); o != nil && o.State.Checked == "" && webURL(o.URL) {
+			ahead = append(ahead, o.URL)
+			if len(ahead) == triageAhead {
+				break
+			}
+		}
+	}
+	s.warm(ahead)
 	return card, nil
 }
 

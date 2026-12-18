@@ -49,7 +49,7 @@
       oncontextmenu={(e) => onmenu(e, r)}
     >
       <span class="shot">
-        {#if r.link && !failed[r.id]}
+        {#if r.preview && !failed[r.id]}
           <img src={`/preview/${r.id}`} alt="" loading="lazy" onerror={() => (failed[r.id] = true)} />
         {/if}
         <span class="tile"><Favicon url={r.url} size={32} /></span>

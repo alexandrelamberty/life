@@ -1391,8 +1391,9 @@ background, about once a month each, one site at a time (decision 0119; Settings
 Appearance → *Check bookmark links*, `app.link_checks`). *Broken links* in
 Bookmarks lists the pages that are gone, or that did not answer twice in a row. A
 moved page shows where it went, with *Fix URL*. The same check fetches each
-page's description and picture for the details and the cards. What it finds
-stays on that computer. The phone does not check. From the terminal:
+page's description and picture for the details and the cards; a card or triage
+card not checked yet is checked when it shows, so its picture comes at once. What
+it finds stays on that computer. The phone does not check. From the terminal:
 
 ```console
 $ life bookmark check --category Other --all
@@ -2628,7 +2629,7 @@ at one for its name, as used below):
       tags, link or last opened. Rows show the site's icon (a globe without one, or
       with `app.favicons` off: Settings → Appearance → *Site icons on bookmarks*),
       title, address, folder, tags, date and what the last link check found.
-    - **A click** opens a row's details in place: the page's description, the URL
+    - **A click** opens a row's details in place: the page's picture and description, the URL
       (copy it), the read status, your note and links, a notice for a moved page
       (*Fix URL*) or a broken one, the other copies of the address (*Merge*), and
       *Open*, *Edit*, *Move*, *Delete*. Enter or the ↗ on hover opens the URL in

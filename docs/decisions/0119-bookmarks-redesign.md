@@ -35,7 +35,7 @@ link health.
   are three layouts, kept per device: a table, cards (with the page's
   preview image, else the site icon) and folders (subfolder tiles over the
   folder's own bookmarks). A click opens the row's details in place:
-  description, URL, read status, note, links, a moved or broken notice
+  the page's picture and description, URL, read status, note, links, a moved or broken notice
   with *Fix URL*, copies with *Merge*, and *Open*, *Edit*, *Move*,
   *Delete*. Ctrl+click and Shift+click select, and a bar acts on the
   selection: Move (M), Tag (T), Read later (L), Open all (O), Archive (A),
@@ -70,7 +70,12 @@ link health.
   reached no site (offline: nothing is stored). The same check fetches the
   page's description and `og:image` for the details and the cards. The
   image is fetched only when shown (`/preview/<id>`, at most 1 MiB, kept
-  30 days in the state directory's `previews/`). The phone does not check
+  30 days in the state directory's `previews/`). A bookmark shown before
+  the background run reached it (a card, a triage card) has its page
+  checked at once, four at a time, and triage checks the next three cards
+  ahead; otherwise a big library would show no pictures for an hour. A
+  bookmark without a picture is answered 404 and not cached, so a later
+  check can still bring one. The phone does not check
   (`Platform.link_checks`). `life bookmark check` checks from the CLI.
 - **Link state is device-local**: client table `bookmark_state`
   (migration `0010`, no outbox rows), keyed by URL key: status, code, final

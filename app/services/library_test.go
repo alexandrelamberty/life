@@ -7,6 +7,8 @@ import (
 	"net/http/httptest"
 	"reflect"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -305,5 +307,81 @@ func TestLinkChecksAndPreview(t *testing.T) {
 		if w := get(p); w.Code != 404 {
 			t.Errorf("%s: %d", p, w.Code)
 		}
+	}
+}
+
+// A bookmark shown before the background checks reach it gets its page
+// checked on the spot: the picture and description are there at once,
+// the next triage cards are checked ahead, and a miss is not cached.
+func TestPreviewChecksUnseenPage(t *testing.T) {
+	a, _ := newApp(t, newEnv(t), nil)
+	var pages sync.Map // path -> times asked
+	mux := http.NewServeMux()
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		n, _ := pages.LoadOrStore(r.URL.Path, new(atomic.Int32))
+		n.(*atomic.Int32).Add(1)
+		w.Header().Set("Content-Type", "text/html")
+		w.Write([]byte(`<head><meta property="og:description" content="About it"><meta property="og:image" content="/pic.png"></head>`))
+	})
+	mux.HandleFunc("/pic.png", func(w http.ResponseWriter, r *http.Request) { w.Write(testPNG) })
+	mux.HandleFunc("/bare", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte(`<head></head>`)) })
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+	a.Bookmarks.client = srv.Client()
+	first := addBookmark(t, a, "First", srv.URL+"/a", "", 9)
+	addBookmark(t, a, "Second", srv.URL+"/b", "", 8)
+	bare := addBookmark(t, a, "Bare", srv.URL+"/bare", "Toolbar", 5)
+
+	if p, _ := a.Bookmarks.Library(BookmarkQuery{View: "unsorted"}); len(p.Rows) != 2 || !p.Rows[0].Preview {
+		t.Errorf("unchecked rows offer no preview: %+v", p.Rows)
+	}
+	d, err := a.Bookmarks.Detail(first)
+	if err != nil || !d.Preview || d.Description != "" {
+		t.Fatalf("unchecked detail: preview %v %q, %v", d.Preview, d.Description, err)
+	}
+	h := a.PreviewHandler()
+	get := func(id string) *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest("GET", PreviewPrefix+id, nil))
+		return w
+	}
+	if w := get(first); w.Code != 200 || w.Header().Get("Content-Type") != "image/png" {
+		t.Fatalf("preview of an unchecked page: %d %q", w.Code, w.Header().Get("Content-Type"))
+	}
+	if d, _ = a.Bookmarks.Detail(first); d.Description != "About it" || d.Checked == "" {
+		t.Errorf("after the preview: %q, checked %q", d.Description, d.Checked)
+	}
+	get(first)
+	if n, _ := pages.Load("/a"); n.(*atomic.Int32).Load() != 1 {
+		t.Errorf("page /a asked %d times", n.(*atomic.Int32).Load())
+	}
+
+	// Triage checks the next unsorted ones ahead.
+	if _, err := a.Bookmarks.Triage(first); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the next card checked", func() bool { _, ok := pages.Load("/b"); return ok })
+
+	// A page without a picture: 404, not cached.
+	if w := get(bare); w.Code != 404 || w.Header().Get("Cache-Control") != "no-store" {
+		t.Errorf("no picture: %d %q", w.Code, w.Header().Get("Cache-Control"))
+	}
+}
+
+// The phone checks nothing, not even for a picture.
+func TestPreviewNotOnPhone(t *testing.T) {
+	a, _ := newApp(t, newEnv(t), func(o *Options) { o.Platform = AndroidPlatform })
+	asked := false
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { asked = true }))
+	defer srv.Close()
+	a.Bookmarks.client = srv.Client()
+	id := addBookmark(t, a, "Page", srv.URL+"/", "", 1)
+	if d, _ := a.Bookmarks.Detail(id); d.Preview || d.Row.Preview {
+		t.Error("preview offered on the phone")
+	}
+	w := httptest.NewRecorder()
+	a.PreviewHandler().ServeHTTP(w, httptest.NewRequest("GET", PreviewPrefix+id, nil))
+	if w.Code != 404 || asked {
+		t.Errorf("phone: %d, site asked %v", w.Code, asked)
 	}
 }

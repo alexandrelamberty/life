@@ -25,13 +25,14 @@ type BookmarkService struct {
 	client  *http.Client
 	icons   *faviconCache
 	checks  *linkChecker  // decision 0119
+	peeks   chan struct{} // checks made because a bookmark is shown (peek)
 	program func() string // the life program; nil = lifeProgram (tests set it)
 }
 
 func newBookmarkService(a *App) *BookmarkService {
 	return &BookmarkService{a: a, client: &http.Client{Timeout: 10 * time.Second},
 		icons: &faviconCache{dir: filepath.Join(a.c.Config().Paths.StateDir, "favicons"), busy: map[string]*sync.WaitGroup{},
-			slots: make(chan struct{}, 6)}}
+			slots: make(chan struct{}, 6)}, peeks: make(chan struct{}, 4)}
 }
 
 // NewBookmark is a bookmark the app adds: the URL, and optionally its

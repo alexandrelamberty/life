@@ -1,7 +1,6 @@
 <script lang="ts">
-  import { app } from '../../lib/state.svelte'
-  // A bookmark opened in place in the library (decision 0119): what its
-  // page says about itself, its address with a copy button, its read state,
+  // A bookmark opened in place in the library (decision 0119): the page's
+  // picture and what it says about itself, its address with a copy button, its read state,
   // the start of its notes, what it links to, when it was added, opened and
   // checked, and Open, Edit, Move, Delete. A moved link offers its new
   // address; copies of the same address offer Merge.
@@ -12,10 +11,11 @@
   import Pencil from '@lucide/svelte/icons/pencil'
   import Trash from '@lucide/svelte/icons/trash'
   import Segmented from '../ui/Segmented.svelte'
-  import type { BookmarkDetail } from '../../lib/api'
+  import { BookmarkService, type BookmarkDetail } from '../../lib/api'
   import { origin } from '../../lib/bookmarks'
   import { locale, t } from '../../lib/i18n.svelte'
   import { routeFor } from '../../lib/route'
+  import { app } from '../../lib/state.svelte'
 
   let {
     detail,
@@ -39,6 +39,27 @@
     onmerge: () => void
   } = $props()
 
+  // The picture; a page never checked is checked as it loads, and then its
+  // description is there too.
+  let pictureFailed = $state(false)
+  let lateDescription = $state('')
+  $effect(() => {
+    void detail.row.id
+    pictureFailed = false
+    lateDescription = ''
+  })
+  const description = $derived(detail.description || lateDescription)
+  async function pictureLoaded() {
+    if (detail.description || detail.checked) return
+    const id = detail.row.id
+    const d = await BookmarkService.Detail(id).catch(() => null)
+    if (d && d.row.id === detail.row.id) lateDescription = d.description
+  }
+  async function pictureMissing() {
+    pictureFailed = true
+    await pictureLoaded()
+  }
+
   const date = (s: string) => (s ? new Date(s).toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' }) : '')
   const statuses = $derived([
     { id: '', label: t('bookmarks.status.none') },
@@ -56,10 +77,17 @@
 </script>
 
 <div class="detail">
-  {#if detail.description}<p class="desc">{detail.description}</p>{/if}
-  <div class="url">
-    <code>{detail.row.url}</code>
-    <button class="icon" onclick={oncopy} title={t('bookmarks.copy_link')} aria-label={t('bookmarks.copy_link')}><Copy size={14} /></button>
+  <div class="top">
+    <div class="about">
+      {#if description}<p class="desc">{description}</p>{/if}
+      <div class="url">
+        <code>{detail.row.url}</code>
+        <button class="icon" onclick={oncopy} title={t('bookmarks.copy_link')} aria-label={t('bookmarks.copy_link')}><Copy size={14} /></button>
+      </div>
+    </div>
+    {#if detail.preview && !pictureFailed}
+      <img class="picture" src={`/preview/${detail.row.id}`} alt="" onload={pictureLoaded} onerror={pictureMissing} />
+    {/if}
   </div>
   {#if detail.row.link === 'moved' && detail.row.final_url}
     <p class="notice warn">
@@ -113,6 +141,33 @@
     flex-direction: column;
     gap: 0.55rem;
     padding: 0 1rem 0.85rem 4.1rem;
+  }
+  .top {
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+  }
+  .about {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+  .picture {
+    flex: none;
+    width: 12rem;
+    aspect-ratio: 1.91;
+    object-fit: cover;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--control);
+  }
+  :global(html.mobile) .top {
+    flex-direction: column-reverse;
+  }
+  :global(html.mobile) .picture {
+    width: 100%;
   }
   .desc {
     margin: 0;

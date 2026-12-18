@@ -313,6 +313,12 @@ export interface BookmarkRow {
      * the first line of the notes
      */
     "excerpt": string;
+
+    /**
+     * Preview: /preview/<id> may have the page's picture: the last check
+     * found one, or the page was never checked and is checked when asked.
+     */
+    "preview": boolean;
 }
 
 /**

@@ -22,6 +22,7 @@ import (
 	"life/core/bookmarks"
 	"life/core/items"
 	"life/core/model"
+	"life/core/store"
 )
 
 // EventLinkChecks carries LinkChecks: a run started, moved on or ended.
@@ -201,13 +202,76 @@ func (s *BookmarkService) previewFile(u string) string {
 	return filepath.Join(s.a.c.Config().Paths.StateDir, "previews", hex.EncodeToString(h[:16])+".img")
 }
 
-// preview returns the picture of the bookmark id: kept, or fetched.
+// checksOn reports whether this device checks links: a platform that
+// does (the desktop) with app.link_checks on.
+func (s *BookmarkService) checksOn() bool {
+	return s.a.opts.Platform.LinkChecks && s.a.c.Config().Config.App.LinkChecks
+}
+
+// peekTimeout bounds one check made because a bookmark is shown.
+const peekTimeout = 15 * time.Second
+
+// peek checks the address raw now when it was never checked and this
+// device checks links, so a bookmark on screen gets its picture and
+// description without waiting for the background run (decision 0119). A
+// few run at once (s.peeks); the state after it is returned.
+func (s *BookmarkService) peek(ctx context.Context, raw string) (*store.BookmarkState, error) {
+	key := items.URLKey(raw)
+	st, err := s.a.c.DB.BookmarkState(ctx, key)
+	if err != nil || st.Checked != "" || !s.checksOn() || !webURL(raw) {
+		return st, err
+	}
+	select {
+	case s.peeks <- struct{}{}:
+		defer func() { <-s.peeks }()
+	case <-ctx.Done():
+		return st, ctx.Err()
+	}
+	// Another request may have checked it while this one waited.
+	if st, err = s.a.c.DB.BookmarkState(ctx, key); err != nil || st.Checked != "" {
+		return st, err
+	}
+	cctx, cancel := context.WithTimeout(ctx, peekTimeout)
+	res := bookmarks.Check(cctx, s.client, raw)
+	cancel()
+	if ctx.Err() != nil {
+		return st, ctx.Err()
+	}
+	err = s.a.c.DB.PutLinkCheck(context.WithoutCancel(ctx), key, store.LinkCheck{
+		Status: string(res.Status), Code: res.Code, FinalURL: res.FinalURL, Error: res.Err,
+		Description: res.Description, Image: res.Image,
+	}, time.Now())
+	if err != nil {
+		return st, err
+	}
+	return s.a.c.DB.BookmarkState(ctx, key)
+}
+
+// warm peeks at the bookmarks ids in the background, one after another:
+// the next ones in triage, so their cards are ready when reached.
+func (s *BookmarkService) warm(urls []string) {
+	if len(urls) == 0 || !s.checksOn() {
+		return
+	}
+	go func() {
+		for _, u := range urls {
+			s.peek(context.Background(), u)
+		}
+	}()
+}
+
+func webURL(raw string) bool {
+	return strings.HasPrefix(raw, "https://") || strings.HasPrefix(raw, "http://")
+}
+
+// preview returns the picture of the bookmark id: kept, or fetched (the
+// page checked first when it never was).
 func (s *BookmarkService) preview(ctx context.Context, id string) ([]byte, string, bool) {
 	it, err := s.a.c.DB.Item(ctx, id)
 	if err != nil || it.Type != model.TypeBookmark {
 		return nil, "", false
 	}
-	st, err := s.a.c.DB.BookmarkState(ctx, items.URLKey(model.URLOf(it.Meta)))
+	st, err := s.peek(ctx, model.URLOf(it.Meta))
 	if err != nil || st.Image == "" {
 		return nil, "", false
 	}
@@ -219,7 +283,7 @@ func (s *BookmarkService) preview(ctx context.Context, id string) ([]byte, strin
 			}
 		}
 	}
-	if !s.a.c.Config().Config.App.LinkChecks {
+	if !s.checksOn() {
 		return nil, "", false
 	}
 	b, err := fetchPicture(ctx, s.client, st.Image)
@@ -267,7 +331,8 @@ func fetchPicture(ctx context.Context, client *http.Client, u string) ([]byte, e
 }
 
 // PreviewHandler serves /preview/<bookmark ID>: the page's picture, from
-// the cache or fetched once (decision 0119); 404 when it has none.
+// the cache or fetched once, the page checked first when it never was
+// (decision 0119); 404 when it has none.
 func (a *App) PreviewHandler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		id := strings.TrimPrefix(r.URL.Path, PreviewPrefix)
@@ -275,11 +340,12 @@ func (a *App) PreviewHandler() http.Handler {
 			http.NotFound(w, r)
 			return
 		}
-		ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
+		ctx, cancel := context.WithTimeout(r.Context(), peekTimeout+20*time.Second)
 		defer cancel()
 		b, typ, ok := a.Bookmarks.preview(ctx, id)
 		if !ok {
-			w.Header().Set("Cache-Control", "max-age=3600")
+			// Not cached: a later check may find one.
+			w.Header().Set("Cache-Control", "no-store")
 			http.NotFound(w, r)
 			return
 		}
