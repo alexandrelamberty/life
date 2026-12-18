@@ -122,10 +122,17 @@ public class MainActivity extends AppCompatActivity {
         loadApplication(routeOf(getIntent()));
     }
 
-    /** A tapped notification's page ("#/task/<id>"); null when none. */
+    /** A tapped notification's page ("#/task/<id>"), or the Add bookmark
+     *  dialog for text shared from another app (decision 0114: the page
+     *  picks the link out of the text); null when none. */
     @Nullable
     private static String routeOf(@Nullable Intent intent) {
         if (intent == null) return null;
+        if (Intent.ACTION_SEND.equals(intent.getAction())) {
+            CharSequence text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
+            if (text == null || text.length() == 0 || text.length() > 8192) return null;
+            return "#/items/bookmark?add=" + Uri.encode(text.toString());
+        }
         String route = intent.getStringExtra(Reminders.EXTRA_ROUTE);
         return route != null && route.startsWith("#/") ? route : null;
     }

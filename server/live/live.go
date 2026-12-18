@@ -37,6 +37,7 @@ type Server struct {
 	backups *backup.Manager
 
 	mu        sync.RWMutex // held to read while serving, to write while swapping
+	wakeFeeds func()       // the feed reader's Wake (decision 0116)
 	db        *store.DB
 	h         http.Handler
 	restoring atomic.Bool
@@ -65,7 +66,8 @@ func (s *Server) serve(db *store.DB) {
 		return
 	}
 	opts := api.Options{Version: buildinfo.Version, ItemBodyBytes: int(s.cfg.Limits.ItemBodyBytes),
-		DavObjectBytes: int(s.cfg.Limits.DavObjectBytes), Blobs: s.blobs, Log: s.log, Limiter: s.lim}
+		DavObjectBytes: int(s.cfg.Limits.DavObjectBytes), Blobs: s.blobs, Log: s.log, Limiter: s.lim,
+		FeedsEnabled: s.cfg.Feeds.Enabled, WakeFeeds: s.wakeFeeds}
 	if s.backups != nil {
 		opts.Backups = admin{s}
 	}
@@ -100,6 +102,14 @@ func unavailable(w http.ResponseWriter) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusServiceUnavailable)
 	io.WriteString(w, `{"error":"the server is restoring a backup; try again shortly"}`+"\n")
+}
+
+// SetFeedWake gives POST /api/v1/feeds/refresh the feed reader to wake.
+func (s *Server) SetFeedWake(wake func()) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.wakeFeeds = wake
+	s.serve(s.db)
 }
 
 // Do runs fn on the live database; a restore waits for it. Background jobs

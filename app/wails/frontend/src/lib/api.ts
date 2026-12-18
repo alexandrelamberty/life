@@ -3,11 +3,13 @@
 export {
   AppsService,
   BackupService,
+  BookmarkService,
   CalendarService,
   CollectionService,
   ConflictService,
   ContactService,
   DeviceService,
+  FeedService,
   FileService,
   ImportService,
   ItemService,
@@ -28,6 +30,9 @@ export * as UI from '../../bindings/lifedesktop/shell'
 export type { Insets } from '../../bindings/lifedesktop/models'
 export type * from '../../bindings/life/app/services/models'
 export type { Draft, Pending } from '../../bindings/life/core/editflow/models'
+export type { Report as BookmarkReport } from '../../bindings/life/core/bookmarks/models'
+export type { Candidate as FeedCandidate, Report as FeedReport, Subscription as FeedSubscription } from '../../bindings/life/core/feeds/models'
+export type { HostState, Target as SyncedBrowser } from '../../bindings/life/core/browsersync/models'
 export type { Conflict, PinnedFolder, RestoreResult } from '../../bindings/life/core/client/models'
 export type {
   BackupInfo,
@@ -54,6 +59,8 @@ export const events = {
   runDone: 'run:done',
   importProgress: 'import:progress',
   siteServer: 'site:server',
+  /** LinkChecks: bookmark link checks started, moved on or ended (decision 0119) */
+  linkChecks: 'bookmarks:checks',
   /** files dropped from the file manager on the editor (desktop): { paths, x, y, target } */
   filesDropped: 'files:dropped',
 } as const

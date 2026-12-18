@@ -19,6 +19,7 @@ import (
 	"life/internal/buildinfo"
 	"life/server/backup"
 	"life/server/config"
+	"life/server/feedreader"
 	"life/server/live"
 )
 
@@ -86,6 +87,9 @@ func serve(ctx context.Context, cfg *config.Config, db *store.DB, log *slog.Logg
 
 	go purgeLoop(ctx, lv, bs, cfg.Retention.TombstoneDays, log)
 	go backupLoop(ctx, lv, bm)
+	fr := &feedreader.Reader{Cfg: cfg.Feeds, Log: log, Do: lv.Do}
+	lv.SetFeedWake(fr.Wake)
+	go fr.Run(ctx)
 
 	errc := make(chan error, 1)
 	go func() {
@@ -154,9 +158,9 @@ func purge(ctx context.Context, db *store.DB, bs *blobs.Store, days int, log *sl
 	case err != nil:
 		log.Error("purge tombstones", "err", err)
 		return
-	case s.Items+s.DavObjects+s.Attachments+s.Collections+s.Ops > 0:
+	case s.Items+s.DavObjects+s.Attachments+s.Collections+s.Entries+s.Ops > 0:
 		log.Info("purged tombstones", "items", s.Items, "dav_objects", s.DavObjects, "attachments", s.Attachments,
-			"collections", s.Collections, "ops", s.Ops, "horizon", s.Horizon)
+			"collections", s.Collections, "entries", s.Entries, "ops", s.Ops, "horizon", s.Horizon)
 	}
 	if n, err := removeUnusedBlobs(ctx, db, bs); err != nil {
 		log.Error("remove unused attachment files", "err", err)

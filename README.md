@@ -9,7 +9,7 @@ server. Conflicts never overwrite data silently.
 | --- | --- |
 | **`lifed`** | The server: one Go binary and one SQLite file. A sync API for the apps, and CalDAV/CardDAV for phones and other clients (a drop-in replacement for Radicale). |
 | **`life`** | An offline-first CLI: everything in `$EDITOR` as Markdown. |
-| **Desktop app** | Notes, tasks, calendar, journal and contacts in one window, with a command palette, quick capture and a tray icon. Linux and Windows. |
+| **Desktop app** | Notes, tasks, calendar, journal, contacts, bookmarks and feeds in one window, with a command palette, quick capture and a tray icon. Linux and Windows. |
 | **Android app** | The same app on a phone or tablet, with a touch layout and background sync. |
 
 The parts do not depend on each other: use any of them, with or without a server.
@@ -20,6 +20,10 @@ The parts do not depend on each other: use any of them, with or without a server
   backlinks, full-text search and attachments (images, audio, video, PDF, sheets).
 - Calendars, task lists, journals and address books that sync with DAVx⁵,
   Thunderbird and other CalDAV/CardDAV clients.
+- Bookmarks imported from Firefox and the Chromium browsers and kept in sync
+  with them through an extension, in a library with triage and link checks.
+- Feeds (RSS, Atom, JSON Feed, YouTube) read by your server, with their read and
+  starred state on every device.
 - Offline first: changes wait on the device and sync when the network is back.
   Merging works field by field and line by line, and keeps both sides of a real
   conflict.

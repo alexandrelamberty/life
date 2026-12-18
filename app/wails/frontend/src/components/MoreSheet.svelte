@@ -18,6 +18,8 @@
   import RefreshCw from '@lucide/svelte/icons/refresh-cw'
   import Settings from '@lucide/svelte/icons/settings'
   import StickyNote from '@lucide/svelte/icons/sticky-note'
+  import Bookmark from '@lucide/svelte/icons/bookmark'
+  import Rss from '@lucide/svelte/icons/rss'
   import Sheet from './Sheet.svelte'
   import { ItemService, SyncService, message } from '../lib/api'
   import { href, type ItemType } from '../lib/route'
@@ -56,6 +58,8 @@
   <div class="grid">
     <a href={href('journal')}><BookOpen size={20} />{t('nav.journal')}</a>
     <a href={href('contacts')}><Contact size={20} />{t('nav.contacts')}</a>
+    <a href={href('bookmarks')}><Bookmark size={20} />{typesName('bookmark')}</a>
+    <a href={href('feeds')}><Rss size={20} />{typesName('feed')}</a>
     <a href={href('files')}><FolderOpen size={20} />{t('nav.files')}</a>
     <a href={href('conflicts')}>
       <GitCompareArrows size={20} />{t('nav.conflicts')}

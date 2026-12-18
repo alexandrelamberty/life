@@ -40,7 +40,7 @@ func (e *Engine) resync(ctx context.Context, r *Report, reason string) error {
 			return err
 		}
 		seen := map[model.Entity]map[string]bool{model.EntityCollection: {}, model.EntityItem: {}, model.EntityDav: {},
-			model.EntityAttachment: {}}
+			model.EntityAttachment: {}, model.EntityEntry: {}}
 		for _, ch := range changes {
 			if seen[ch.Entity] == nil {
 				continue
@@ -56,7 +56,7 @@ func (e *Engine) resync(ctx context.Context, r *Report, reason string) error {
 			}
 		}
 		// Contents before collections: a collection is only deleted once empty.
-		for _, entity := range []model.Entity{model.EntityItem, model.EntityAttachment, model.EntityDav, model.EntityCollection} {
+		for _, entity := range []model.Entity{model.EntityEntry, model.EntityItem, model.EntityAttachment, model.EntityDav, model.EntityCollection} {
 			if err := e.missingFromSnapshot(tx, r, entity, seen[entity], reason); err != nil {
 				return err
 			}
@@ -90,10 +90,12 @@ func (e *Engine) missingFromSnapshot(tx *store.Tx, r *Report, entity model.Entit
 		if err != nil {
 			return err
 		}
-		if len(ob) > 0 {
+		if len(ob) > 0 && entity != model.EntityEntry {
 			continue // pushed with its base rev; the server answers gone, and the edit wins
 		}
-		if reason != "epoch" {
+		// An entry the server no longer has is gone, also after a restore:
+		// only the server makes entries (decision 0116).
+		if reason != "epoch" || entity == model.EntityEntry {
 			if err := tx.ApplyDelete(entity, id, rev); err != nil {
 				return err
 			}

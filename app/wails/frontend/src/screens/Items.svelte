@@ -22,6 +22,15 @@
   import Chip from '../components/ui/Chip.svelte'
   import ChipSelect from '../components/ui/ChipSelect.svelte'
   import TypeIcon from '../components/ui/TypeIcon.svelte'
+  import Favicon from '../components/ui/Favicon.svelte'
+  import ExternalLink from '@lucide/svelte/icons/external-link'
+  import FileInput from '@lucide/svelte/icons/file-input'
+  import FileOutput from '@lucide/svelte/icons/file-output'
+  import ImportBookmarksDialog from '../components/bookmarks/ImportBookmarksDialog.svelte'
+  import BrowserSyncDialog from '../components/bookmarks/BrowserSyncDialog.svelte'
+  import RefreshCw from '@lucide/svelte/icons/refresh-cw'
+  import { siteLabel } from '../lib/bookmarks'
+  import { bytesBase64 } from '../lib/pdf'
   import CategoryTree from '../components/CategoryTree.svelte'
   import ContextMenu, { type MenuEntry } from '../components/ContextMenu.svelte'
   import IconButton from '../components/IconButton.svelte'
@@ -31,7 +40,7 @@
   import Splitter from '../components/Splitter.svelte'
   import Edit from './Edit.svelte'
   import ItemView from './ItemView.svelte'
-  import { ItemService, message, type Category, type CategoryNode, type Collection, type ItemSummary, type Tag } from '../lib/api'
+  import { BookmarkService, ItemService, UI, message, type Category, type CategoryNode, type Collection, type ItemSummary, type Tag } from '../lib/api'
   import { categorized, categoryOptions, categoryProblem, normalizeCategory } from '../lib/categories'
   import { allPaths, joinPath, levelOf, mergeTargets, openTo, parentOf, renamed, treeKey, under } from '../lib/categorytree'
   import { kept, mods, none, select, selecting, type Mods, type Selection } from '../lib/move'
@@ -197,7 +206,38 @@
     return href('items', type || undefined) + (s ? '?' + s : '')
   }
 
+  // Bookmarks (decision 0114): opened in the browser, added, imported and
+  // exported from the list's toolbar; import and export on the desktop.
+  let importing = $state(false)
+  let syncing = $state(false)
+  let browsers = $derived(!!app.settings?.platform?.browsers)
+
+  // Text shared from another app (Android) arrives as ?add=…: the
+  // Bookmarks screen takes it (#/items/bookmark redirects, decision 0119).
+
+  function openURL(url: string) {
+    if (url) UI.OpenURL(url).catch((e) => app.notify(message(e), true))
+  }
+
+  async function exportBookmarks() {
+    try {
+      const html = await BookmarkService.Export(false)
+      const name = 'bookmarks.html'
+      if (await UI.SaveData(name, bytesBase64(new TextEncoder().encode(html)))) app.notify(t('bookmarks.export.done', { name }))
+    } catch (e) {
+      app.notify(message(e), true)
+    }
+  }
+
   function key(e: KeyboardEvent, order: string[] = items.map((it) => it.id)) {
+    if (e.key === 'Enter' && type === 'bookmark' && selected && !sel.ids.length) {
+      const it = items.find((x) => x.id === selected)
+      if (it?.url) {
+        openURL(it.url)
+        e.preventDefault()
+        return
+      }
+    }
     if (e.key === 'Escape' && sel.ids.length) {
       sel = none
       e.preventDefault()
@@ -318,6 +358,7 @@
       y,
       entries: [
         ...(one ? [{ label: t('common.open'), action: () => go(withQuery('id', it.id)) }] : []),
+        ...(one && it.url ? [{ label: t('bookmarks.open_browser'), action: () => openURL(it.url ?? '') }] : []),
         ...(categorized(type)
           ? [
               { label: t('items.menu.move_category'), action: () => act('category', ids) },
@@ -520,7 +561,19 @@
       <h1>{type ? typesName(type) : t('nav.items')}</h1>
       <span class="n">{items.length.toLocaleString(locale())}</span>
       <span class="spacer"></span>
-      {#if type === 'board'}
+      {#if type === 'bookmark'}
+        {#if browsers}
+          <IconButton icon={FileInput} label={t('bookmarks.import.title')} onclick={() => (importing = true)} />
+          <IconButton icon={FileOutput} label={t('bookmarks.export')} onclick={exportBookmarks} />
+          <IconButton icon={RefreshCw} label={t('browsersync.title')} onclick={() => (syncing = true)} />
+        {/if}
+        <IconButton
+          kind="primary"
+          icon={Plus}
+          label={t('nav.new', { type: typeName('bookmark') })}
+          onclick={() => (app.addBookmark = { notebook: q.notebook ?? '', category })}
+        />
+      {:else if type === 'board'}
         <IconButton kind="primary" icon={Plus} label={t('nav.new', { type: typeName('board') })} onclick={() => newBoard(q.notebook ?? '')} />
       {:else if type}
         <IconButton kind="primary" icon={Plus} label={t('nav.new', { type: typeName(type) })} onclick={() => openDraft(ItemService.New(type, q.notebook ?? ''))} />
@@ -551,7 +604,7 @@
       {/if}
       {#if statusChoices}
         <ChipSelect
-          label={type === 'article' ? t('items.read_status') : t('items.status')}
+          label={type === 'article' || type === 'bookmark' ? t('items.read_status') : t('items.status')}
           value={status}
           options={statusChoices.map((s) => ({ value: s, label: statusName(s) }))}
           onpick={(v) => go(withQuery('status', v))}
@@ -661,13 +714,14 @@
               }}
             >
               <span class="line">
-                {#if !type}<TypeIcon type={it.board ? 'board' : it.type} size={14} label />{/if}
+                {#if it.type === 'bookmark'}<Favicon url={it.url ?? ''} size={16} />{:else if !type}<TypeIcon type={it.board ? 'board' : it.type} size={14} label />{/if}
                 {#if it.pinned}<span class="pin" title={t('items.pin.label')} aria-label={t('items.pin.label')}><Pin size={13} /></span>{/if}
                 {#if it.published}<span class="pin" title={t('items.published')} aria-label={t('items.published.label')}><Globe size={13} /></span>{/if}
                 <strong class="title">{it.title || t('items.untitled')}</strong>
                 <span class="date">{shortDate(it)}</span>
               </span>
-              {#if it.excerpt}<span class="excerpt">{it.excerpt}</span>{/if}
+              {#if it.type === 'bookmark' && it.url}<span class="excerpt site">{siteLabel(it.url)}</span>
+              {:else if it.excerpt}<span class="excerpt">{it.excerpt}</span>{/if}
               {#if it.category || it.status || tg.shown.length}
                 <span class="meta">
                   {#if it.category}
@@ -679,6 +733,9 @@
                 </span>
               {/if}
             </a>
+            {#if it.type === 'bookmark' && it.url}
+              <button class="open-url" title={t('bookmarks.open_browser')} aria-label={t('bookmarks.open_browser')} onclick={() => openURL(it.url ?? '')}><ExternalLink size={14} /></button>
+            {/if}
           </li>
         {/each}
       {:else}
@@ -705,6 +762,8 @@
   </section>
 </div>
 
+{#if importing}<ImportBookmarksDialog onclose={() => (importing = false)} />{/if}
+{#if syncing}<BrowserSyncDialog onclose={() => (syncing = false)} />{/if}
 {#if menu}<ContextMenu x={menu.x} y={menu.y} entries={menu.entries} onclose={() => (menu = null)} />{/if}
 {#if prompt}
   {@const p = prompt}
@@ -904,6 +963,35 @@
     font-size: var(--text-sm);
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .site {
+    color: var(--fg-faint);
+  }
+  li.item {
+    position: relative;
+  }
+  .open-url {
+    position: absolute;
+    right: 0.4rem;
+    bottom: 0.45rem;
+    display: none;
+    align-items: center;
+    padding: 0.2rem;
+    border: none;
+    border-radius: 4px;
+    background: var(--bg);
+    color: var(--fg-muted);
+    cursor: pointer;
+  }
+  li.item:hover .open-url,
+  .open-url:focus-visible {
+    display: inline-flex;
+  }
+  .open-url:hover {
+    color: var(--accent);
+  }
+  :global(html.mobile) .open-url {
+    display: inline-flex;
   }
   .meta {
     display: flex;

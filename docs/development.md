@@ -22,7 +22,7 @@ the day-to-day mechanics.
 | `go vet ./...` | Static checks |
 | `gofmt -l .` | Lists files that need formatting (CI fails if any) |
 | `go mod tidy` | Keeps `go.mod`/`go.sum` clean (CI fails if it changes them) |
-| `task test` | `go vet` and `go test -race` |
+| `task test` | `go vet`, `go test -race`, and the browser extension's `node --test` |
 | `task cross` | What the CI cross job does: vet, link tests and build for every release target; vet and link tests for android/arm64 (no binaries: `core` and `app/services` only go into the Android app) |
 | `task sim` | The sync simulation at M2 acceptance size (5 clients × 10,000 operations, about an hour) |
 | `task fuzz` | Fuzz the merge code (`FUZZTIME=10m task fuzz` for longer) |
@@ -34,6 +34,7 @@ The desktop app is its own Go module in `app/wails` (outside `./...`):
 | --- | --- |
 | `wails3 build` | Bindings, frontend and `bin/life-desktop` (about a minute and a half) |
 | `wails3 task common:generate:bindings` | Regenerates `frontend/bindings` after a service method or type changes; commit the result (CI fails when they are stale) |
+| `go mod tidy` | Run it here too when `app/services` starts using a `core` package with new dependencies (gofeed came in with the Feeds screen); the bindings generator warns about missing `go.sum` entries |
 | `go test ./...` | The program's own tests (argument parsing) |
 | `npm test` (in `frontend/`) | Vitest: the TypeScript in `src/lib` |
 | `npm run check` (in `frontend/`) | `svelte-check`: types of every component against the bindings; warnings fail |
@@ -57,11 +58,27 @@ core/            shared library for every client and the server (no HTTP, no UI)
   editflow/      edit buffers, running the editor, recover, for items and DAV objects;
                  in-app drafts (inapp.go) and buffer owners (decisions 0011, 0026, 0031)
   search/        query syntax and FTS5 search
+  bookmarks/     browser bookmarks: read Firefox places.sqlite (from a copy), Chromium
+                 Bookmarks and Netscape HTML, write HTML, find profiles and the default
+                 browser, import as bookmark items (decision 0113); the library
+                 (decision 0119): views, duplicates, folder and tag suggestions
+                 (Index), Merge, link checks (Check, Classify, Due, Checker) and
+                 the page's description and og:image
+  feeds/         web feeds (decision 0116): Parse (RSS, Atom, JSON Feed through gofeed;
+                 YouTube's videos), Fetch (conditional GET, permanent redirects, 410),
+                 Discover (page links, YouTube, usual addresses), OPML, import as feed
+                 items; entries.go: subscriptions with counts, marking, excerpts
+                 (decision 0117); testdata/ has a feed of each kind
+  browsersync/   two-way sync with browsers (decision 0115): the pure three-way Merge,
+                 the native messaging Session the extension talks to (host.go), host
+                 manifests and registry keys per browser (install.go), the synced
+                 browser profiles (targets.go)
   site/          Hugo website from published items: site.toml, page bundles, body
                  rewriting, theme install, running hugo (decision 0042)
   render/        Markdown → sanitised HTML for the apps: wikilinks, attachment URLs,
                  shortcode placeholders (embed.go, decision 0037), highlighting, the
-                 sanitiser policy
+                 sanitiser policy; feed.go: feed entries' HTML as sanitised HTML, text
+                 or plain words (decision 0117)
   sheet/         CSV, XLSX, ODS and XLS sheets as text cells for the apps' sheet viewer
                  (excelize; ODS, and XLS's compound file and BIFF8 records, by hand,
                  decision 0057); testdata/*.xls with their .xlsx twins
@@ -106,6 +123,8 @@ server/          lifed only
   config/        lifed.toml and LIFED_* variables
   dav/           CalDAV/CardDAV handler: one file per method group, xml.go, props.go,
                  trace.go (decision 0021)
+  feedreader/    the job that reads feeds into entries (decision 0116): due feeds,
+                 conditional reads with backoff, entries within limits, hourly pruning
   importers/radicale/  `lifed import radicale` (decision 0023)
   live/          the handler lifed serves: /api/v1 and /dav/ over a database a restore
                  swaps while the server runs (decision 0073)
@@ -119,7 +138,8 @@ app/services/    the Go side of the desktop and Android apps: the services the f
                  calls, as plain Go without Wails; sync scheduler, phone lifecycle,
                  platform, running code blocks in run.go, config.toml from Settings
                  in config.go, the Files screen over the shares and /sharefile/ in
-                 files.go (decisions 0029, 0034, 0039, 0040, 0076)
+                 files.go, the Feeds screen in feeds.go (decisions 0029, 0034, 0039,
+                 0040, 0076, 0117)
 app/wails/       Wails v3 program (own Go module), desktop and Android: main.go (events,
                  bound services), main_desktop.go (flags, windows, single instance),
                  main_android.go (storage, Keystore, zone, lifecycle; services once per
@@ -133,13 +153,15 @@ app/wails/       Wails v3 program (own Go module), desktop and Android: main.go 
                  floating the small windows), xid_linux.go (cgo: a GTK window's
                  X11 id, to mark it for the window manager),
                  xtray/ (XEmbed system tray protocol in pure Go, xgb; decision
-                 0046), assets.go (/attachment/, /sharefile/); build/android
+                 0046), assets.go (/attachment/, /sharefile/, /favicon/,
+                 /preview/); build/android
                  (Gradle project, app id org.lifesuite.android)
   frontend/      Svelte 5 + TypeScript (decision 0028): src/App.svelte (routes; the
                  desktop shell with the sidebar, or the phone shell with TabBar),
                  screens/ (one per page), components/ (editor, PlainEditor, Sheet,
                  TabBar, Markdown, Palette (commands and search, its commands in
-                 lib/commands.ts), Dialog and ConfirmDialog…; embeds/: the
+                 lib/commands.ts), Dialog and ConfirmDialog…; bookmarks/ and
+                 feeds/: the parts of those screens; embeds/: the
                  shortcode viewers, three.js for 3D models; ui/: the design
                  components of decision 0098), app.css (the theme's variables),
                  lib/ (plain TypeScript with Vitest tests next to it; embeds/: the
@@ -149,6 +171,11 @@ internal/synctest/   real server + clients in one process: sync scenarios and th
 spikes/mobile/   M2 mobile spike (decision 0019): Go half, and in app/ the Wails app
                  (a separate Go module, outside `./...`; see its README)
 migrations/      SQL migrations per role + embed.go
+extension/       the Life bookmarks browser extension (decision 0115): src/ (background.js,
+                 sync.js with what the tests check, popup), manifest.firefox.json and
+                 manifest.chromium.json (its "key" fixes the unpacked extension's ID,
+                 browsersync.ChromiumID), extension.go embeds it for `life` to write
+                 out; tests: `node --test extension/src`
 testdata/radicale/  a small Radicale storage folder for the importer tests
 scripts/         dav-smoke.sh: DAV checks against a running server (docs/dav-compat.md);
                  vendor-site-js.sh: copies mermaid and viz.js from the app's node_modules
@@ -281,7 +308,19 @@ To change the schema:
 4. Update the SQL in spec section 6 in the same commit.
 5. Tests that check the schema version use `store.LatestVersion(role)`, so they
    need no change. Add a test that migrates a database of the previous version
-   (see `TestMigration0002OnM0Database`).
+   (see `TestMigration0002OnM0Database`; `firstMigrations` in
+   `core/store/migrate_test.go` gives the set cut after any version).
+6. SQLite cannot change a `CHECK` constraint (a new item type) in place: rebuild
+   the table. Create `<table>_new` with the same columns in the same order, copy
+   the rows, drop the old table, rename the new one, and create its indexes again
+   (migration 0007, decision 0112). This works inside the runner's transaction
+   with foreign keys on, as long as no table references the rebuilt one.
+7. A table one role has alone (client: `outbox`, `bases`, `sync_state`,
+   `settings`, `browser_targets`, `browser_pairs`, `bookmark_state`; server: `feed_state`) is named in
+   `clientOnly` or `serverOnly` in `core/store/store_test.go`, its automatic indexes in
+   `TestSharedSchemaIdentical`. Client and server numbering need not match
+   (client 0008 has no server twin, so the shared `feed_entries` is client 0009 and
+   server 0008).
 
 To inspect a database, use any SQLite shell, for example
 `sqlite3 ~/.local/share/life/life.db .schema`.
@@ -314,6 +353,13 @@ To inspect a database, use any SQLite shell, for example
   which the killed-edit test (`TestRecoverKilledEdit`) uses to kill a real process.
 - Golden files: `core/render/testdata/*.md` render to the `.html` next to them; after an
   intended change, rewrite them with `go test ./core/render -update` and review the diff.
+- The browser extension's pure parts (`extension/src/sync.js`) are tested with
+  `node --test extension/src` (`task test` and CI run it). The rest of browser sync
+  is tested in Go: `core/browsersync` runs whole syncs against a fake browser that
+  applies the changes as the extension does. A real browser is checked by hand: a
+  throwaway profile (`--user-data-dir` under a temporary `HOME`) with
+  `--load-extension`, and the host manifest's program a script that sets `LIFE_DB`
+  to a scratch database.
 - Frontend tests (Vitest) run with `TZ=Europe/Brussels` (set in `vite.config.ts`) so
   calendar layout is tested across DST changes. Components have no unit tests:
   `svelte-check` types them against the bindings, and behaviour lives in
@@ -387,8 +433,8 @@ To inspect a database, use any SQLite shell, for example
 
 | Workflow | Runs |
 | --- | --- |
-| `.forgejo/workflows/ci.yml` (main) | `test` on the `ci` runner: gofmt, tidy check, vet, `go test -race` on linux/amd64. `cross` on the `build` runner: vet, link all tests and build for linux/amd64, linux/arm64, darwin/arm64, windows/amd64 without cgo, and vet and link (no build) for android/arm64. `frontend` on the `ci` runner: `npm ci`, `svelte-check`, Vitest, `vite build` in `app/wails/frontend`. `app` on the `ci` runner: installs gcc, pkg-config and the GTK 4 and WebKitGTK 6 dev packages with `apt-get` (the runner must allow it, as root or with sudo), checks that `frontend/bindings` match what `wails3 generate bindings` makes, builds the frontend, then `go vet`, `go test` and a production build of `app/wails` |
-| `.github/workflows/ci.yml` | On every push of a branch other than `master` to GitHub, and called by `release.yml` (so on `master` it runs once, inside the edge build, which waits for it): `go test -race` natively on linux/amd64, linux/arm64 and windows/amd64; `svelte-check` and Vitest; `release-tooling`: shellcheck of the release and install scripts, `scripts/release/version_test.sh`, `scripts/release/notes_test.sh`, `goreleaser check` |
+| `.forgejo/workflows/ci.yml` (main) | `test` on the `ci` runner: gofmt, tidy check, vet, `go test -race` on linux/amd64. `cross` on the `build` runner: vet, link all tests and build for linux/amd64, linux/arm64, darwin/arm64, windows/amd64 without cgo, and vet and link (no build) for android/arm64. `frontend` on the `ci` runner: `npm ci`, `svelte-check`, Vitest, `vite build` in `app/wails/frontend`, and `node --test` of the browser extension. `app` on the `ci` runner: installs gcc, pkg-config and the GTK 4 and WebKitGTK 6 dev packages with `apt-get` (the runner must allow it, as root or with sudo), checks that `frontend/bindings` match what `wails3 generate bindings` makes, builds the frontend, then `go vet`, `go test` and a production build of `app/wails` |
+| `.github/workflows/ci.yml` | On every push of a branch other than `master` to GitHub, and called by `release.yml` (so on `master` it runs once, inside the edge build, which waits for it): `go test -race` natively on linux/amd64, linux/arm64 and windows/amd64; `svelte-check`, Vitest and the browser extension's `node --test`; `release-tooling`: shellcheck of the release and install scripts, `scripts/release/version_test.sh`, `scripts/release/notes_test.sh`, `goreleaser check` |
 | `.github/workflows/release.yml` | A `v*.*.*` tag: the release (next section). By hand (Actions → release → Run workflow): a dry run whose files stay as workflow artifacts |
 | `.github/workflows/edge.yml` | Every push to `master` (not docs-only): `release.yml` in edge mode, which replaces the `edge` pre-release and `ghcr.io/alexandrelamberty/lifed:edge` |
 | `.github/dependabot.yml` | Weekly updates of the pinned actions, the Go modules (both `go.mod`) and the npm packages, one grouped pull request each |

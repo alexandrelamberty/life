@@ -51,6 +51,8 @@ class AppState {
   notice = $state('')
   noticeError = $state(false)
   searchOpen = $state(false)
+  /** The Add bookmark dialog, open with what it starts from (decision 0114). */
+  addBookmark: { category?: string; notebook?: string; url?: string; via?: string } | null = $state(null)
   chooser: Chooser | null = $state(null)
   /** The confirmation dialog on screen (see confirmDialog). */
   confirm: ConfirmRequest | null = $state(null)
@@ -128,6 +130,13 @@ window.addEventListener('hashchange', () => {
 export function go(hash: string) {
   if (location.hash !== hash) location.hash = hash
   else app.route = parseRoute(hash)
+}
+
+/** goReplace shows hash in place of the current page: Back skips the page
+ *  left (a shared link's ?add=…, decision 0114). */
+export function goReplace(hash: string) {
+  history.replaceState(history.state, '', hash)
+  app.route = parseRoute(hash)
 }
 
 /**

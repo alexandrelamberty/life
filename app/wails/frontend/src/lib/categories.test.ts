@@ -24,6 +24,8 @@ describe('categorized', () => {
     ['note', true],
     ['project', true],
     ['article', true],
+    ['bookmark', true],
+    ['feed', true],
     ['idea', false],
     ['memo', false],
     ['', false],

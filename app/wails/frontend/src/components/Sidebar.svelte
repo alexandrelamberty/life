@@ -41,6 +41,10 @@
     { name: 'calendar', label: () => t('nav.calendar'), icon: CalendarDays, also: ['event'] },
     { name: 'journal', label: () => t('nav.journal'), icon: BookOpen, also: ['entry'] },
     { name: 'contacts', label: () => t('nav.contacts'), icon: Contact, also: [] },
+    // Bookmarks: a screen of its own, the library and triage (decisions 0114, 0119)
+    { name: 'bookmarks', label: () => typesName('bookmark'), icon: typeIcons.bookmark, also: [] },
+    // Feeds: their entries to read (decision 0117)
+    { name: 'feeds', label: () => typesName('feed'), icon: typeIcons.feed, also: [] },
     { name: 'files', label: () => t('nav.files'), icon: FolderOpen, also: [] },
   ]
   const types: (ItemType | 'board')[] = ['memo', 'note', 'project', 'idea', 'article', 'board']
@@ -81,8 +85,10 @@
   let lastFull = $derived(s?.last_sync ? new Date(s.last_sync).toLocaleString(locale()) : '')
 
   function active(name: string, also: string[] = []): boolean {
+    if (name === 'bookmarks') return r.name === 'bookmarks' || (r.name === 'items' && r.params[0] === 'bookmark' && !savedOn)
     return r.name === name || also.includes(r.name)
   }
+  const screenHref = (name: string) => href(name)
   // The saved filter whose list is shown: it, not its type, is marked.
   let savedOn = $derived(filters.find((f) => isSavedRoute(r.name, r.params, r.query, f))?.id ?? '')
   let onItems = $derived(r.name === 'items' && !savedOn)
@@ -168,7 +174,7 @@
   {/if}
 
   {#each screens as sc (sc.name)}
-    <a class="item" href={href(sc.name)} class:active={active(sc.name, sc.also)} title={folded ? sc.label() : undefined}>
+    <a class="item" href={screenHref(sc.name)} class:active={active(sc.name, sc.also)} title={folded ? sc.label() : undefined}>
       <sc.icon size={16} />
       {#if !folded}
         <span class="label">{sc.label()}</span>
@@ -178,6 +184,10 @@
           <CountPill n={counts.tasks} hideZero />
         {:else if sc.name === 'contacts' && counts}
           <CountPill n={counts.contacts} hideZero />
+        {:else if sc.name === 'bookmarks' && counts}
+          <CountPill n={counts.types?.bookmark ?? 0} hideZero />
+        {:else if sc.name === 'feeds' && counts}
+          <CountPill n={counts.feeds ?? 0} hideZero label={t('feeds.unread')} />
         {/if}
       {:else if sc.name === 'today' && counts?.today}
         <span class="dot accent"></span>

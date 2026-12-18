@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 
+	"life/core/feeds"
 	"life/core/model"
 )
 
@@ -20,6 +21,8 @@ type Counts struct {
 	Today int `json:"today"`
 	// Contacts are the contacts of every address book.
 	Contacts int `json:"contacts"`
+	// Feeds are the unread feed entries (decision 0117).
+	Feeds int `json:"feeds"`
 	// Filters are the counts of the filters asked for, in their order.
 	Filters []int `json:"filters"`
 }
@@ -37,6 +40,14 @@ func (s *ItemService) Counts(filters []ItemFilter) (*Counts, error) {
 		out.Types[string(t)] = n
 	}
 	out.Types["board"] = ic.Boards
+	if n := out.Types["bookmark"]; n > 0 { // hidden roots left out, as in the library (decision 0119)
+		if out.Types["bookmark"], err = s.a.Bookmarks.shownCount(ctx, n); err != nil {
+			return nil, err
+		}
+	}
+	for _, t := range model.SeparateTypes { // not in the list of all items (decision 0114)
+		out.All -= ic.ByType[t]
+	}
 	nb := s.notebooks(ctx)
 	for id, n := range ic.ByCollection {
 		if slug, ok := nb[id]; ok {
@@ -54,6 +65,15 @@ func (s *ItemService) Counts(filters []ItemFilter) (*Counts, error) {
 	out.Tasks, out.Today = len(open), len(today)
 	if out.Contacts, err = s.a.c.DB.CountDav(ctx, model.CompCard); err != nil {
 		return nil, err
+	}
+	subs, err := feeds.Subscriptions(ctx, s.a.c.DB, true)
+	if err != nil {
+		return nil, err
+	}
+	for _, f := range subs {
+		if !f.Muted { // muted feeds are left out of the unread counts (decision 0118)
+			out.Feeds += f.Unread
+		}
 	}
 	for _, f := range filters {
 		n, err := s.count(ctx, f)

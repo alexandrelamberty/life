@@ -67,10 +67,14 @@ tombstone_days = 365
 
 [limits]
 blob_bytes = 104857600
+
+[feeds]
+keep_days = 30
 `)
 	c, err := Load(Options{File: file, Getenv: env(map[string]string{
 		"LIFED_DATA_DIR":                envDir,
 		"LIFED_LIMITS_DAV_OBJECT_BYTES": "524288",
+		"LIFED_FEEDS_ENABLED":           "false",
 	})})
 	if err != nil {
 		t.Fatal(err)
@@ -81,6 +85,7 @@ blob_bytes = 104857600
 		TLS:       TLS{Mode: "files", CertFile: "cert.pem", KeyFile: "key.pem"},
 		Retention: Retention{TombstoneDays: 365},
 		Limits:    Limits{DavObjectBytes: 512 << 10, ItemBodyBytes: 5 << 20, BlobBytes: 100 << 20},
+		Feeds:     Feeds{Enabled: false, RefreshMinutes: 60, KeepDays: 30, Workers: 4}, // file and env over defaults
 		LogLevel:  "debug",
 		File:      file, // the file that was read, for backups
 	}
@@ -93,8 +98,11 @@ func TestEveryEnvBindingApplies(t *testing.T) {
 	var c Config
 	for name, field := range envBindings(&c) {
 		v := "7"
-		if _, ok := field.(*string); ok {
+		switch field.(type) {
+		case *string:
 			v = "x"
+		case *bool:
+			v = "false"
 		}
 		if err := applyEnv(&c, env(map[string]string{name: v})); err != nil {
 			t.Fatalf("%s: %v", name, err)
@@ -107,11 +115,15 @@ func TestEveryEnvBindingApplies(t *testing.T) {
 		len(c.TrustedProxies) != 2 || c.TrustedProxies[1] != "10.0.0.0/8" {
 		t.Fatalf("trusted proxies list: %v %v", c.TrustedProxies, err)
 	}
-	if c.Listen != "x" || c.TLS.KeyFile != "x" || c.LogLevel != "x" || c.Retention.TombstoneDays != 7 || c.Limits.BlobBytes != 7 {
+	if c.Listen != "x" || c.TLS.KeyFile != "x" || c.LogLevel != "x" || c.Retention.TombstoneDays != 7 || c.Limits.BlobBytes != 7 ||
+		c.Feeds.KeepDays != 7 || c.Feeds.Enabled {
 		t.Fatalf("not all bindings applied: %+v", c)
 	}
 	if err := applyEnv(&c, env(map[string]string{"LIFED_RETENTION_TOMBSTONE_DAYS": "lots"})); err == nil {
 		t.Fatal("non-integer: want error")
+	}
+	if err := applyEnv(&c, env(map[string]string{"LIFED_FEEDS_ENABLED": "maybe"})); err == nil {
+		t.Fatal("non-bool: want error")
 	}
 }
 
@@ -151,6 +163,10 @@ func TestValidate(t *testing.T) {
 		{"log level", func(c *Config) { c.LogLevel = "verbose" }, "log_level"},
 		{"trusted proxies", func(c *Config) { c.TrustedProxies = []string{"192.168.1.55", "fd00::/8"} }, ""},
 		{"trusted proxy by name", func(c *Config) { c.TrustedProxies = []string{"proxy.lan"} }, "trusted_proxies"},
+		{"feeds off", func(c *Config) { c.Feeds.Enabled = false }, ""},
+		{"feeds too often", func(c *Config) { c.Feeds.RefreshMinutes = 5 }, "feeds.refresh_minutes"},
+		{"feeds kept no day", func(c *Config) { c.Feeds.KeepDays = 0 }, "feeds.keep_days"},
+		{"feeds no worker", func(c *Config) { c.Feeds.Workers = 0 }, "feeds.workers"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

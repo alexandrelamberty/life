@@ -155,6 +155,20 @@
     else await reload()
   }
 
+  /** favicons turns the bookmarks' site icons on or off (app.favicons, decision 0114). */
+  async function favicons(on: boolean) {
+    const next = await attempt(SettingsService.SetConfig([{ key: 'app.favicons', value: on }]))
+    if (next) app.settings = next
+    else await reload()
+  }
+
+  /** linkChecks turns the bookmarks' link checks on or off (app.link_checks, decision 0119). */
+  async function linkChecks(on: boolean) {
+    const next = await attempt(SettingsService.SetConfig([{ key: 'app.link_checks', value: on }]))
+    if (next) app.settings = next
+    else await reload()
+  }
+
   async function keepViewers(on: boolean) {
     if (!s) return
     await attempt(SettingsService.SetPrefs({ ...s.prefs, keep_viewers: on }))
@@ -290,6 +304,18 @@
             <input type="checkbox" checked={!!s.config?.palette_apps} onchange={(e) => paletteApps(e.currentTarget.checked)} />
             {t('settings.appearance.apps')}
             <span class="muted">{t('settings.appearance.apps.hint')}</span>
+          </label>
+        {/if}
+        <label class="radio">
+          <input type="checkbox" checked={s.config?.favicons !== false} onchange={(e) => favicons(e.currentTarget.checked)} />
+          {t('settings.appearance.favicons')}
+          <span class="muted">{t('settings.appearance.favicons.hint')}</span>
+        </label>
+        {#if s.platform?.link_checks}
+          <label class="radio">
+            <input type="checkbox" checked={s.config?.link_checks !== false} onchange={(e) => linkChecks(e.currentTarget.checked)} />
+            {t('settings.appearance.link_checks')}
+            <span class="muted">{t('settings.appearance.link_checks.hint')}</span>
           </label>
         {/if}
       {:else if current === 'notifications'}

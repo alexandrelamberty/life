@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"strconv"
-	"strings"
 
 	"life/core/items"
 	"life/core/model"
@@ -31,39 +30,11 @@ func readStatus(s string) error {
 	return &model.ValidationError{Field: "read_status", Msg: fmt.Sprintf("%q: want unread, reading or read", s)}
 }
 
-// sameURL compares URLs as the user would: spaces and a trailing slash do
-// not count.
-func sameURL(a, b string) bool {
-	norm := func(s string) string { return strings.TrimSuffix(strings.TrimSpace(s), "/") }
-	return a != "" && b != "" && norm(a) == norm(b)
-}
-
-// DuplicateURLError says an article with the URL is already saved.
-type DuplicateURLError struct {
-	URL   string
-	Found *model.Item
-}
-
-func (e *DuplicateURLError) Error() string {
-	return fmt.Sprintf("an article with the URL %s is already saved: %s %q; change it with article_update instead",
-		e.URL, e.Found.ID, e.Found.DisplayTitle())
-}
-
-// noDuplicateURL refuses a second article with the same URL, archived ones
-// included.
+// noDuplicateURL refuses a second article, bookmark or feed with the same
+// URL, archived ones included.
 func noDuplicateURL(ctx context.Context, env *Env, it *model.Item) error {
-	url := it.Meta.(*model.ArticleMeta).URL
-	if url == "" {
-		return nil
-	}
-	all, err := env.C.DB.Items(ctx, store.ItemFilter{Type: model.TypeArticle, Archived: store.ArchivedInclude})
-	if err != nil {
-		return err
-	}
-	for _, other := range all {
-		if other.ID != it.ID && sameURL(other.Meta.(*model.ArticleMeta).URL, url) {
-			return &DuplicateURLError{URL: url, Found: other}
-		}
+	if err := env.C.Items.NoDuplicateURL(ctx, it); err != nil {
+		return fmt.Errorf("%w; change it with %s_update instead", err, it.Type)
 	}
 	return nil
 }

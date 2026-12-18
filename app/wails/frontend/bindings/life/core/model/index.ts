@@ -6,5 +6,6 @@ export {
 } from "./models.js";
 
 export type {
+    EntryMedia,
     Timestamp
 } from "./models.js";

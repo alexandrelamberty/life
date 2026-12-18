@@ -27,9 +27,11 @@
   import Section from '../components/ui/Section.svelte'
   import Segmented from '../components/ui/Segmented.svelte'
   import TypeIcon from '../components/ui/TypeIcon.svelte'
-  import { ItemService, message, type Collection, type Item } from '../lib/api'
+  import Favicon from '../components/ui/Favicon.svelte'
+  import { siteLabel } from '../lib/bookmarks'
+  import { ItemService, UI, message, type Collection, type Item } from '../lib/api'
   import { crumbs, currentHeading, outlineOf, readMinutes, wordCount } from '../lib/itemview'
-  import { href, itemHref } from '../lib/route'
+  import { href, itemHref, publishableTypes } from '../lib/route'
   import { app, attempt, confirmDialog, go, openDraft } from '../lib/state.svelte'
   import { openBoard } from '../lib/boards'
 
@@ -70,6 +72,8 @@
   let list = $derived(item ? href('items', item.type) : '')
   let notebookName = $derived(notebooks.find((n) => n.slug === item?.notebook)?.name || item?.notebook || '')
   let category = $derived(item?.fields?.find((f) => f.name === 'category')?.value ?? '')
+  // A bookmark's or feed's address, shown under its title (decision 0114).
+  let linkURL = $derived(item && (item.type === 'bookmark' || item.type === 'feed') ? (item.fields?.find((f) => f.name === 'url')?.value ?? '') : '')
   let words = $derived(wordCount(item?.body ?? ''))
   let outline = $derived(outlineOf(html))
 
@@ -237,12 +241,14 @@
           />
         {/if}
         <IconButton icon={Pin} label={item.pinned ? t('item.unpin') : t('item.pin')} pressed={item.pinned} onclick={togglePin} />
-        <IconButton
-          icon={Globe}
-          label={item.published ? t('item.publish.on') : t('item.publish.off')}
-          pressed={item.published}
-          onclick={togglePublish}
-        />
+        {#if (publishableTypes as readonly string[]).includes(item.type)}
+          <IconButton
+            icon={Globe}
+            label={item.published ? t('item.publish.on') : t('item.publish.off')}
+            pressed={item.published}
+            onclick={togglePublish}
+          />
+        {/if}
         {#if canExternal}
           <IconButton
             icon={external ? LoaderCircle : ExternalLink}
@@ -268,10 +274,21 @@
             <span>{t('item.meta.read', { n: readMinutes(words) })}</span>
           {/if}
         </p>
+        {#if linkURL}
+          <a
+            class="link-url"
+            href={linkURL}
+            title={linkURL}
+            onclick={(e) => {
+              e.preventDefault()
+              UI.OpenURL(linkURL).catch((err) => app.notify(message(err), true))
+            }}><Favicon url={linkURL} size={16} /><span>{siteLabel(linkURL)}</span><ExternalLink size={13} /></a
+          >
+        {/if}
         <ItemTags {item} onchange={(x) => (item = x)} />
       </header>
       </div>
-      {#if html.trim()}<Markdown {html} runItem={item.id} {tick} />{:else}<p class="muted">{t('item.no_text')}</p>{/if}
+      {#if html.trim()}<Markdown {html} runItem={item.id} {tick} />{:else if !linkURL}<p class="muted">{t('item.no_text')}</p>{/if}
     </article>
     {/if}
     {#if detailsShown}
@@ -449,5 +466,18 @@
   }
   :global(html.mobile) .crumbs {
     display: none;
+  }
+  .link-url {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    max-width: 100%;
+    margin: 0.1rem 0 0.5rem;
+    color: var(--accent);
+  }
+  .link-url span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 </style>

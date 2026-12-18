@@ -3,9 +3,9 @@
 What Life Suite does today, part by part. Planned features are in the
 [specification](SPEC.md); how to use each one is in [setup.md](setup.md).
 
-## Items: notes, memos, ideas, projects, articles
+## Items: notes, memos, ideas, projects, articles, bookmarks, feeds
 
-- `life` manages memos, notes, ideas, projects and articles in a local SQLite
+- `life` manages memos, notes, ideas, projects, articles, bookmarks and feeds in a local SQLite
   database: create, list, show, edit in `$EDITOR`, change fields with `set`,
   archive, delete, convert between types, promote an idea to a project.
 - Editing is crash-safe: `life recover` finishes edits left behind.
@@ -14,7 +14,96 @@ What Life Suite does today, part by part. Planned features are in the
 - Full-text search with filters, tags, links and backlinks.
 - Projects list where their source code is and their websites
   (`sources`, `websites`), shown as links in the app and on the website.
-- Notes, projects and articles have a `category` (`Software / Go`), each type
+- Bookmarks are web links with the folder they are kept in (`category`) and a
+  read-later state (`read_status: unread`); feeds are the RSS, Atom, JSON Feed
+  or YouTube feeds to follow. `life bookmark add <url>` and `life feed add <url>`
+  refuse a URL already saved (`http`/`https`, `www.`, a trailing slash and tracking
+  parameters do not count).
+- `life bookmark import` reads the bookmarks of Firefox, Chrome, Chromium, Brave,
+  Edge or Vivaldi (Linux and Windows; the default browser unless one is named,
+  `life bookmark browsers` lists the profiles) or of an exported HTML file, with
+  their folders as categories (`Toolbar / Dev`) and Firefox's tags, each URL once;
+  `life bookmark export` writes an HTML file any browser imports.
+- The app's Bookmarks screen (in the menu between Contacts and Files; decision 0119)
+  is a library: views that do the chores (All, Unsorted, Read later, Added this
+  week, Duplicates, Broken links), the folder tree with counts, and the top tags.
+  The browsers' root folders are left out: the folders of the toolbar, the menu and
+  Other bookmarks show together at the top (`AI`, not `Toolbar › AI`), and the
+  phone's Mobile bookmarks stay out of the library, while the bookmarks keep their
+  roots for import, export and browser sync. *View options* shows where the
+  bookmarks come from, with counts, and changes this per device: which roots show,
+  and whether they show as folders.
+  A folder shows its path and its bookmarks, subfolders included or not, as a
+  table, cards with each page's picture, or folder tiles. One search covers
+  titles, addresses, notes and `#tags`, and a pasted link offers to add it. Filter
+  by tag, site, status or date added; sort by folder, title, site, date, tags,
+  link or last opened. Click a row for its details: the page's picture and description, read status,
+  note, links, *Fix URL* for a moved page, *Merge* for copies of one address.
+  Ctrl- or Shift-click to select, then move, tag, keep to read later, open,
+  archive or delete them all at once, with keys (M, T, L, O, A, Del); drag rows
+  onto a folder. Each site's icon is shown (`app.favicons`). Add bookmark fetches
+  the page's title and points out a URL saved already. On the desktop, the ⋯ menu
+  imports from a browser profile or a file, exports an HTML file and sets up
+  browser sync.
+- Triage (Unsorted) files the bookmarks without a folder, oldest first: the page,
+  where it came from (an import, a shared link, the CLI, a feed…; `added_via`),
+  three suggested folders learned from where you filed similar ones (keys 1–3),
+  tags to accept, and the other unsorted ones that fit the same folder, to file
+  together. Enter files, L keeps to read later, A archives, D deletes, S skips,
+  Ctrl+Z undoes. Batch mode groups them all by suggested folder.
+- Link checks (desktop, `app.link_checks`, on by default) visit each bookmarked
+  address about once a month in the background, one site at a time. They find
+  pages that are gone or moved and fetch each page's description and picture.
+  What they find stays on that device. `life bookmark check` does the same
+  from the CLI, `life bookmark merge` merges copies of one address, and
+  `life bookmark list --view broken` (or `unsorted`, `later`, `week`,
+  `duplicates`, `archived`) lists a view.
+- On Android, Bookmarks shows one pane at a time and a link shared from another
+  app becomes a new bookmark; links are not checked there. Bookmarks and feeds
+  are not in the All items list (search and notebooks still show them).
+- Browser sync (decision 0115): the Life bookmarks extension for Firefox and the
+  Chromium family (Chrome, Chromium, Brave, Edge, Vivaldi), on Linux and Windows,
+  keeps the browser's bookmarks and yours the same both ways: titles, URLs and
+  folders (categories). A bookmark removed in the browser is archived in Life; one
+  archived or deleted in Life leaves the browser. `life bookmark sync install` (or
+  the app's Browser sync dialog) sets it up; a sync that would remove many bookmarks
+  waits for `life bookmark sync allow`. A Mozilla-signed Firefox build is *later*.
+- `life feed add <url>` takes a feed's address or a site's (decision 0116): it finds
+  the site's feed (the page's feed links, a YouTube channel's or playlist's videos,
+  or the usual addresses such as `/feed`) and fills in its title, kind and site.
+  `life feed discover <url>` lists a site's feeds; RSS, Atom, JSON Feed and YouTube
+  are read. `life feed import` and `life feed export` read and write OPML, as feed
+  readers do. New feeds go to the notebook `feeds`.
+- The server reads the feeds (decision 0116), every hour by default, and their
+  entries (posts, episodes, videos) sync to every device with their read and starred
+  state; entries are kept 90 days, starred ones always. `life feed status` shows how
+  each feed was last read, `life feed refresh` asks for a read now. Without a server,
+  feeds get no entries.
+- The app's Feeds screen (decisions 0117, 0118, in the menu between Bookmarks and
+  Files with the unread count) has Today, All unread, Starred and Read later, then the
+  feeds by folder (drag feeds onto a folder to move them). Entries are grouped by day,
+  newest or oldest first, and can be searched; the entry shows with its reading time
+  and progress, its HTML cleaned of scripts and styles, a YouTube video as its
+  picture, or on the desktop the site's own page (Original). Opening an entry marks it
+  read; J/K, M, S, L, V and O move, mark, star, read later, switch to Original and
+  open it in the browser. Read later saves a bookmark marked unread; an entry can
+  also be saved as a note or a bookmark. Three layouts: list and reader, cards, the
+  reader alone. On the phone it shows one pane at a time.
+- Manage feeds (decision 0118) shows which feeds are healthy, failing (from the
+  server), silent for 60 days, and how many entries wait unread, then a table of the
+  feeds with their folder, unread count, posts a week and last read. A feed's row
+  sets how often it is read, whether it opens in Original, hide rules (a new entry
+  whose title contains one arrives read) and mute (left out of the unread lists);
+  feeds can be renamed, moved, read now or unsubscribed, alone or several at once.
+  Add feed finds a site's feeds and shows how often each posts and its latest titles;
+  on the desktop OPML is imported and exported.
+- `life feed entries` lists the entries (unread ones by default), `life feed read`
+  prints one as text and marks it read, `life feed mark` marks entries read, unread,
+  starred or not (`--all` marks a feed's, a category's or older ones read); both
+  leave muted feeds out unless one is named. MCP's
+  `feeds` toolset lists, reads and marks entries too. Bookmarks and feeds are not
+  published on the website.
+- Notes, projects, articles, bookmarks and feeds have a `category` (`Software / Go`), each type
   its own: `life note list --category`, `life project categories`.
   `life <type> categories tree|add|mv|rm` shows the tree, makes an empty
   category (kept on that device), and renames, moves or removes a category
@@ -26,8 +115,8 @@ What Life Suite does today, part by part. Planned features are in the
 - `life export` writes everything as Markdown files (optionally committed to git);
   `life import` reads them back without overwriting anything.
 - `life import --markdown <dir>` brings a folder of Markdown files in as notes,
-  or with `--type` as memos, projects, ideas or articles: frontmatter fields
-  (a project's status, an article's url), a category from the folders (a tag on
+  or with `--type` as memos, projects, ideas, articles, bookmarks or feeds: frontmatter fields
+  (a project's status, an article's or bookmark's url), a category from the folders (a tag on
   memos and ideas), attachments and links between them; the desktop app does it
   from Settings → Import, with an "Import as" picker.
 - `life doctor`, `life config`, shell completion, `--json` output.
@@ -286,6 +375,7 @@ What Life Suite does today, part by part. Planned features are in the
   from the notification.
 - In the phone's language when it is French, or the one chosen in
   Settings → Appearance.
+- Share a link from another app to Life to save it as a bookmark.
 
 ## Website
 
@@ -306,8 +396,9 @@ What Life Suite does today, part by part. Planned features are in the
   `claude mcp add life -- life mcp`), on the local database, offline.
   `[mcp]` in `config.toml` picks the toolsets and read-only mode, and
   `life mcp tools` lists them.
-- Toolsets for notes, articles, memos, ideas and projects list, search, read,
-  create, change and archive them (mark an article read, promote an idea).
+- Toolsets for notes, articles, memos, ideas, projects, bookmarks and feeds list,
+  search, read, create, change and archive them (mark an article read, promote an
+  idea, list the read-later bookmarks).
 - Tasks, calendar, journal and contacts are listed (open or overdue tasks, the
   agenda, entries by day, contacts by name or phone), read, created and changed
   field by field, keeping the rest of the iCalendar or vCard as it was (complete

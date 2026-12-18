@@ -6,10 +6,16 @@
 import * as locales$0 from "../locales/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as browsersync$0 from "../../core/browsersync/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as client$0 from "../../core/client/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as davdoc$0 from "../../core/davdoc/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as feeds$0 from "../../core/feeds/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as model$0 from "../../core/model/models.js";
@@ -86,6 +92,15 @@ export interface About {
 }
 
 /**
+ * AddedBookmark is the bookmark added, or the one that already has the URL
+ * (Existing true, nothing added).
+ */
+export interface AddedBookmark {
+    "item": Item | null;
+    "existing": boolean;
+}
+
+/**
  * Attachment is an attached file for the frontend.
  */
 export interface Attachment {
@@ -132,6 +147,250 @@ export interface BackupState {
      * Shares: the shares a backup can be copied to (decision 0075).
      */
     "shares": string[] | null;
+}
+
+/**
+ * BookmarkDetail is a bookmark opened in place.
+ */
+export interface BookmarkDetail {
+    "row": BookmarkRow;
+
+    /**
+     * its name
+     */
+    "notebook": string;
+    "body": string;
+
+    /**
+     * the page's, from the last check
+     */
+    "description": string;
+
+    /**
+     * the page may have a picture: /preview/<id> (as BookmarkRow.Preview)
+     */
+    "preview": boolean;
+    "checked": string;
+    "error": string;
+
+    /**
+     * what it links to
+     */
+    "links": LinkedObject[] | null;
+
+    /**
+     * what links to it
+     */
+    "backlinks": LinkedObject[] | null;
+
+    /**
+     * other bookmarks of the same address
+     */
+    "copies": BookmarkRow[] | null;
+}
+
+/**
+ * BookmarkPage is a page of the library.
+ */
+export interface BookmarkPage {
+    "rows": BookmarkRow[] | null;
+
+    /**
+     * rows matching, on every page
+     */
+    "total": number;
+
+    /**
+     * folders those rows are in
+     */
+    "folders": number;
+}
+
+/**
+ * BookmarkQuery picks a page of the library.
+ */
+export interface BookmarkQuery {
+    /**
+     * all (""), unsorted, later, week, duplicates, broken, archived
+     */
+    "view": string;
+
+    /**
+     * a category; "" = every folder
+     */
+    "folder": string;
+
+    /**
+     * the folder alone, not its subfolders
+     */
+    "exact": boolean;
+
+    /**
+     * a tag; its child tags match too
+     */
+    "tag": string;
+
+    /**
+     * a host (bookmarks.Host)
+     */
+    "site": string;
+
+    /**
+     * later, reading, read, none; "" = any
+     */
+    "status": string;
+
+    /**
+     * week, month, year; "" = any time
+     */
+    "added": string;
+
+    /**
+     * Query matches every word in the title, address, notes or folder,
+     * case ignored; a word starting with # is a tag.
+     */
+    "query": string;
+
+    /**
+     * a notebook's slug; "" = all
+     */
+    "notebook": string;
+
+    /**
+     * folder (default), title, site, added, tags, link, opened
+     */
+    "sort": string;
+    "desc": boolean;
+    "offset": number;
+
+    /**
+     * 0 = all
+     */
+    "limit": number;
+}
+
+/**
+ * BookmarkRow is one bookmark of the library.
+ */
+export interface BookmarkRow {
+    "id": string;
+    "title": string;
+    "url": string;
+    "host": string;
+    "category": string;
+
+    /**
+     * the category's last level
+     */
+    "folder": string;
+    "tags": string[] | null;
+    "created": string;
+    "read_status": string;
+    "added_via": string;
+    "archived": boolean;
+    "pinned": boolean;
+    "duplicate": boolean;
+    "unsorted": boolean;
+
+    /**
+     * the last check: ok, moved, gone, error, restricted, skipped; "" = never checked
+     */
+    "link": string;
+    "code": number;
+    "broken": boolean;
+
+    /**
+     * where a moved link leads
+     */
+    "final_url": string;
+
+    /**
+     * last opened from Life
+     */
+    "opened": string;
+
+    /**
+     * the first line of the notes
+     */
+    "excerpt": string;
+
+    /**
+     * Preview: /preview/<id> may have the page's picture: the last check
+     * found one, or the page was never checked and is checked when asked.
+     */
+    "preview": boolean;
+}
+
+/**
+ * BookmarkSource is what to import: a browser profile's file (from
+ * Browsers) or a file chosen by the user; the reader is picked from the
+ * file's first bytes.
+ */
+export interface BookmarkSource {
+    "file": string;
+
+    /**
+     * "" = bookmarks
+     */
+    "notebook": string;
+}
+
+/**
+ * BookmarksOverview is the side column's numbers.
+ */
+export interface BookmarksOverview {
+    /**
+     * by view, archived included
+     */
+    "views": { [_ in string]?: number } | null;
+
+    /**
+     * the most used tags of live bookmarks
+     */
+    "tags": Tag[] | null;
+    "checks": LinkChecks;
+}
+
+/**
+ * BrowserProfile is a browser profile the Import page offers.
+ */
+export interface BrowserProfile {
+    /**
+     * firefox, chrome…
+     */
+    "browser": string;
+    "browser_name": string;
+    "name": string;
+    "file": string;
+
+    /**
+     * the browser's default profile
+     */
+    "default": boolean;
+
+    /**
+     * the system's default browser
+     */
+    "system_default": boolean;
+    "install": string;
+}
+
+/**
+ * BrowserSync is the state the Browser sync dialog shows.
+ */
+export interface BrowserSync {
+    "hosts": browsersync$0.HostState[] | null;
+    "browsers": browsersync$0.Target[] | null;
+
+    /**
+     * the life program found, "" when none
+     */
+    "program": string;
+
+    /**
+     * where Set up writes the extension
+     */
+    "extension": string;
 }
 
 /**
@@ -286,6 +545,16 @@ export interface ConfigView {
      * PaletteApps: app.palette_apps, applications in the palette (decision 0096).
      */
     "palette_apps": boolean;
+
+    /**
+     * Favicons: app.favicons, site icons on bookmarks (decision 0114).
+     */
+    "favicons": boolean;
+
+    /**
+     * LinkChecks: app.link_checks, bookmark link checks (decision 0119).
+     */
+    "link_checks": boolean;
     "run_enabled": boolean;
 
     /**
@@ -479,6 +748,11 @@ export interface Counts {
     "contacts": number;
 
     /**
+     * Feeds are the unread feed entries (decision 0117).
+     */
+    "feeds": number;
+
+    /**
      * Filters are the counts of the filters asked for, in their order.
      */
     "filters": number[] | null;
@@ -571,6 +845,97 @@ export interface DictionaryFiles {
 }
 
 /**
+ * EntryPage is a page of entries; Next pages on ("" = the last page).
+ * Total is how many the query selects in all.
+ */
+export interface EntryPage {
+    "entries": EntryRow[] | null;
+    "next": string;
+    "total": number;
+}
+
+/**
+ * EntryQuery selects the entries shown: of a feed or a category (neither =
+ * every feed but the muted ones), unread ones (State "unread", the
+ * default), all, or starred. View "today" keeps those published since
+ * midnight; view "later" lists the entries saved for later (a bookmark of
+ * theirs on the read-later list, whatever their state). Query searches the
+ * title and summary; Sort "oldest" lists oldest first. Since and Until
+ * (RFC 3339) bound the published time, for marking a day read. Before
+ * pages on (the Next of the page before); Limit is 50 when 0 (decision 0118).
+ */
+export interface EntryQuery {
+    "feed": string;
+    "category": string;
+    "state": string;
+    "view": string;
+    "query": string;
+    "sort": string;
+    "since": string;
+    "until": string;
+    "before": string;
+    "limit": number;
+}
+
+/**
+ * EntryRow is an entry in the list.
+ */
+export interface EntryRow {
+    "id": string;
+    "feed_id": string;
+    "feed": string;
+    "title": string;
+    "url": string;
+    "author": string;
+
+    /**
+     * RFC 3339, local
+     */
+    "published": string;
+    "read": boolean;
+    "starred": boolean;
+    "excerpt": string;
+    "image": string;
+
+    /**
+     * saved for later (decision 0118)
+     */
+    "later": boolean;
+}
+
+/**
+ * EntryView is one entry to read: HTML is its content (else its summary),
+ * sanitised, with links and images absolute; Minutes its reading time;
+ * Open how its feed is shown (reader or original, decision 0118).
+ */
+export interface EntryView {
+    "id": string;
+    "feed_id": string;
+    "feed": string;
+    "title": string;
+    "url": string;
+    "author": string;
+
+    /**
+     * RFC 3339, local
+     */
+    "published": string;
+    "read": boolean;
+    "starred": boolean;
+    "excerpt": string;
+    "image": string;
+
+    /**
+     * saved for later (decision 0118)
+     */
+    "later": boolean;
+    "html": string;
+    "enclosure": model$0.EntryMedia | null;
+    "minutes": number;
+    "open": string;
+}
+
+/**
  * Event is an event for the event form.
  */
 export interface Event {
@@ -633,6 +998,88 @@ export interface EventInput {
      * names the task's UID (decision 0103). "" keeps what the event has.
      */
     "task"?: string;
+}
+
+/**
+ * FeedHealth is how the server last read a feed (GET /api/v1/feeds,
+ * decision 0118), for the Manage feeds table: times in RFC 3339, local.
+ */
+export interface FeedHealth {
+    "feed_id": string;
+    "last_fetch": string;
+    "last_ok": string;
+    "last_error": string;
+
+    /**
+     * failures in a row
+     */
+    "errors": number;
+    "gone": boolean;
+}
+
+/**
+ * FeedSettings are what the Manage feeds table changes on one feed
+ * (decision 0118). Hide holds whole rules: spaces in a rule are kept, as
+ * `life feed set hide=…` cannot.
+ */
+export interface FeedSettings {
+    "title": string;
+    "url": string;
+    "category": string;
+    "refresh": number;
+    "open": string;
+    "muted": boolean;
+    "hide": string[] | null;
+}
+
+/**
+ * FeedStat is how often a feed posts, from the entries on this device:
+ * Weeks counts its entries a week, oldest week first, the last being the
+ * last 7 days; Last is its newest entry ("" = none kept).
+ */
+export interface FeedStat {
+    "feed_id": string;
+    "weeks": number[] | null;
+    "last": string;
+}
+
+/**
+ * FeedStats are the feeds' posting rates, and the oldest unread entry of
+ * the feeds not muted (decision 0118).
+ */
+export interface FeedStats {
+    "feeds": FeedStat[] | null;
+    "oldest_unread": string;
+}
+
+/**
+ * FeedsHealth is the server's view of the feeds. Online is false when it
+ * could not be asked (not paired, offline): Error says why, and the screen
+ * shows what the device knows.
+ */
+export interface FeedsHealth {
+    "online": boolean;
+
+    /**
+     * the server reads feeds (lifed.toml feeds.enabled)
+     */
+    "enabled": boolean;
+    "error": string;
+    "feeds": FeedHealth[] | null;
+}
+
+/**
+ * FeedsView is the feeds' list: every feed (archived ones too, marked), and
+ * the counts of the views: the unread entries of the feeds not muted, those
+ * of them published today, the starred ones and the read-later ones
+ * (decision 0118).
+ */
+export interface FeedsView {
+    "feeds": feeds$0.Subscription[] | null;
+    "unread": number;
+    "today": number;
+    "starred": number;
+    "later": number;
 }
 
 /**
@@ -920,9 +1367,14 @@ export interface ItemSummary {
     "due"?: string;
 
     /**
-     * notes, projects, articles (decisions 0041, 0080)
+     * notes, projects, articles, bookmarks, feeds (decisions 0041, 0080)
      */
     "category"?: string;
+
+    /**
+     * an article's, bookmark's or feed's (decision 0114)
+     */
+    "url"?: string;
     "created": string;
     "updated": string;
     "excerpt": string;
@@ -1025,6 +1477,96 @@ export interface JournalSummary {
 }
 
 /**
+ * LibraryOptions are the library's view options on this device.
+ */
+export interface LibraryOptions {
+    /**
+     * RootFolders shows the browser roots (Toolbar, Menu, Other) as folders;
+     * false lifts their subfolders to the top level.
+     */
+    "root_folders": boolean;
+
+    /**
+     * Hidden lists the roots whose bookmarks the library leaves out
+     * everywhere: folders, views, counts, search and triage.
+     */
+    "hidden": string[] | null;
+}
+
+/**
+ * LibrarySource is where bookmarks come from: a browser root, the folders
+ * outside every root (Kind "outside"), or no folder (Kind "none").
+ */
+export interface LibrarySource {
+    /**
+     * root, outside, none
+     */
+    "kind": string;
+
+    /**
+     * the root, for Kind root
+     */
+    "root": string;
+    "count": number;
+
+    /**
+     * the folders in and below it
+     */
+    "folders": number;
+    "hidden": boolean;
+}
+
+/**
+ * LibraryView is the view options with the sources they choose among.
+ */
+export interface LibraryView {
+    /**
+     * RootFolders shows the browser roots (Toolbar, Menu, Other) as folders;
+     * false lifts their subfolders to the top level.
+     */
+    "root_folders": boolean;
+
+    /**
+     * Hidden lists the roots whose bookmarks the library leaves out
+     * everywhere: folders, views, counts, search and triage.
+     */
+    "hidden": string[] | null;
+    "sources": LibrarySource[] | null;
+}
+
+/**
+ * LinkChecks is the state of the link checks (decision 0119).
+ */
+export interface LinkChecks {
+    /**
+     * this device checks links (the desktop)
+     */
+    "available": boolean;
+
+    /**
+     * app.link_checks
+     */
+    "enabled": boolean;
+    "running": boolean;
+
+    /**
+     * of the run under way
+     */
+    "done": number;
+
+    /**
+     * of the run under way
+     */
+    "total": number;
+
+    /**
+     * when a run last ended
+     */
+    "last": string;
+    "offline": boolean;
+}
+
+/**
  * LinkedObject is one end of a link, for the backlinks panel.
  */
 export interface LinkedObject {
@@ -1101,6 +1643,34 @@ export interface MoveResult {
      * the moved files and folders, where they are now
      */
     "entries": FileEntry[] | null;
+}
+
+/**
+ * NewBookmark is a bookmark the app adds: the URL, and optionally its
+ * title (the page's own when empty), category and notebook; ReadLater puts
+ * it on the read-later list.
+ */
+export interface NewBookmark {
+    "url": string;
+    "title": string;
+    "category": string;
+    "notebook": string;
+    "read_later": boolean;
+
+    /**
+     * Via is where it came from (decision 0119): "" is the app, share a
+     * link shared from another app, feed an entry of Feeds.
+     */
+    "via": string;
+}
+
+/**
+ * NewFeed is a feed the Add feed dialog saves: a candidate Discover found,
+ * with the category chosen.
+ */
+export interface NewFeed {
+    "candidate": feeds$0.Candidate;
+    "category": string;
 }
 
 /**
@@ -1237,6 +1807,18 @@ export interface Platform {
      * (decision 0096); Linux only.
      */
     "apps": boolean;
+
+    /**
+     * Browsers: bookmarks can be imported from the browsers installed here
+     * and from a file (decision 0114).
+     */
+    "browsers": boolean;
+
+    /**
+     * LinkChecks: bookmarked links are checked in the background while the
+     * app is open (decision 0119); the desktop only.
+     */
+    "link_checks": boolean;
 }
 
 /**
@@ -2007,6 +2589,44 @@ export interface TaskRef {
     "summary": string;
     "list": string;
     "done": boolean;
+}
+
+/**
+ * TriageCard is an unsorted bookmark with what helps file it.
+ */
+export interface TriageCard {
+    "detail": BookmarkDetail;
+
+    /**
+     * suggested, best first (keys 1–3)
+     */
+    "folders": string[] | null;
+
+    /**
+     * suggested tags it does not have
+     */
+    "tags": string[] | null;
+
+    /**
+     * sorted bookmarks of its site, a few
+     */
+    "same_site": BookmarkRow[] | null;
+
+    /**
+     * unsorted ones to file with it
+     */
+    "similar": BookmarkRow[] | null;
+}
+
+/**
+ * TriageGroup is unsorted bookmarks that share their best folder.
+ */
+export interface TriageGroup {
+    /**
+     * "" = no suggestion
+     */
+    "folder": string;
+    "rows": BookmarkRow[] | null;
 }
 
 /**

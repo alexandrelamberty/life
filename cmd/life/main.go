@@ -17,6 +17,7 @@ import (
 	"golang.org/x/term"
 
 	"life/core/backups"
+	"life/core/browsersync"
 	"life/core/client"
 	"life/core/collections"
 	"life/core/config"
@@ -100,6 +101,9 @@ type app struct {
 }
 
 func (e *env) run(args []string) int {
+	if browsersync.IsHostCall(args) { // a browser starting the extension's host
+		args = hostArgs
+	}
 	root := e.newRoot()
 	root.SetArgs(args)
 	root.SetIn(e.stdin)
@@ -157,10 +161,10 @@ func (e *env) run(args []string) int {
 		return exitSync
 	case errors.As(err, new(usageError)):
 		return exitUsage
-	case errors.As(err, new(ambiguousError)):
+	case errors.As(err, new(ambiguousError)), errors.Is(err, store.ErrAmbiguous):
 		return exitAmbiguous
-	case errors.As(err, &ve), errors.As(err, new(*items.TooLargeError)), errors.Is(err, backups.ErrSettings),
-		errors.Is(err, shares.ErrInvalid):
+	case errors.As(err, &ve), errors.As(err, new(*items.TooLargeError)), errors.As(err, new(*items.DuplicateURLError)),
+		errors.Is(err, backups.ErrSettings), errors.Is(err, shares.ErrInvalid):
 		return exitInvalid
 	case errors.Is(err, store.ErrNotFound), errors.Is(err, client.ErrNoShare):
 		return exitNotFound

@@ -101,6 +101,8 @@ read_only = false
 | `app.calendar.hours` | empty (the whole day) | The part of the day the calendar's day and week views show in the desktop and Android apps, `HH:MM-HH:MM` (`06:00-22:00`; also `6-22`, `7:30-19`): the start from `00:00`, the end up to `24:00`, at least an hour later. Those hours fit the window; events outside them are counted at the column's edges, and "Whole day" shows the rest (decision 0064) |
 | `app.vim` | `false` | Vim keys in the desktop app's editor: normal, insert and visual modes; `:w` saves, `:q` leaves an unchanged text, `:q!` drops the changes (decision 0095). Settings → Editor changes it |
 | `app.palette_apps` | `false` | Linux: the palette (Ctrl+K, `life-desktop --palette`) also lists the applications of your desktop's menu, their `.desktop` files, and opens them (decision 0096). Settings → Appearance changes it |
+| `app.favicons` | `true` | The desktop and Android apps show each bookmark's site icon (decision 0114): the app fetches it once from the site (its page's icon links, else `/favicon.ico`) and keeps it in `favicons/` in the state directory. Off: no request goes to the sites, a globe stands for every icon. Settings → Appearance changes it |
+| `app.link_checks` | `true` | The desktop app checks the bookmarks' links in the background (decision 0119): each address about once a month (a failed one again the next day), one site at a time, two sites at once, starting two minutes after the app. It finds pages gone or moved, and keeps each page's description and picture for Bookmarks. A bookmark shown as a card or in triage before its first check is checked right away, so its picture shows. The results stay on that computer (`bookmark_state` in the database). Off: no check runs and no picture is fetched; `life bookmark check` still works when asked. The phone never checks. Settings → Appearance changes it |
 | `app.spell.enabled` | `true` | Spell checking in the desktop app's editor (decision 0094). Settings → Editor changes it |
 | `app.spell.language` | `en` | The dictionary of items without a `lang:` field: `en`, `fr`, `en_GB`, `de-CH`… The same name wins, then the language's main country (`fr` → `fr_FR`, `en` → `en_US`), then any dictionary of the language; with none, nothing is underlined |
 | `app.run.languages.<lang>` | `bash = ["bash", "-c"]`, `sh = ["sh", "-c"]`, `python = ["python3", "-c"]` | The program and its first arguments; the block's code is appended as the last argument. A key here adds a language or replaces a default; `[]` turns one off. A language is `[a-z0-9_+-]`, 1–32 characters; the first word may not be empty |
@@ -108,7 +110,7 @@ read_only = false
 | `notify.sync` | `true` | The desktop and Android apps notify new conflicts, a sync failing for an hour (once, until it works again) and a failed scheduled backup (once a day) (decisions 0092, 0093) |
 | `notify.event_before` | empty (none) | A reminder this long before events that have no alarm, as a Go duration (`15m`, `1h30m`), more than 0 and at most `168h`; an all-day event gets it at `day_time` on its day. It is not written into the event |
 | `notify.day_time` | `09:00` | `HH:MM`, 24-hour: when a memo's due date, a task due on a day and the overdue count remind |
-| `mcp.toolsets` | `[]` (all) | The toolsets `life mcp` offers, by name; an unknown name makes `life mcp` exit with code 2. `--toolsets` overrides it. Toolsets: `articles`, `calendar`, `contacts`, `ideas`, `journal`, `memos`, `notes`, `projects`, `tasks`; `life mcp tools` lists what is offered |
+| `mcp.toolsets` | `[]` (all) | The toolsets `life mcp` offers, by name; an unknown name makes `life mcp` exit with code 2. `--toolsets` overrides it. Toolsets: `articles`, `bookmarks`, `calendar`, `contacts`, `feeds`, `ideas`, `journal`, `memos`, `notes`, `projects`, `tasks`; `life mcp tools` lists what is offered |
 | `mcp.read_only` | `false` | Offer only the tools that change nothing; `--read-only` turns it on for one run |
 | `defaults.calendar`, `task_list`, `journal`, `addressbook` | empty | A valid slug if set. The collection for new events, tasks, journal entries and contacts when the command names none; it wins over this device's defaults (see *Default collections*) |
 
@@ -144,6 +146,22 @@ rename keeps it); it does not sync to other devices. With nothing chosen, or
 when every chosen list was deleted or no longer takes tasks, the board shows
 every task list, by name. The phone shows the same lists' tasks as one list.
 
+### Bookmarks library view
+
+The desktop and Android apps' Bookmarks screen, ⋯ → *View options*, chooses
+which browser roots the library shows and whether they show as folders
+(decision 0119). The choice is kept in the database (`settings` table), not in
+`config.toml`, and does not sync, so a phone can show its Mobile bookmarks while
+the computer leaves them out:
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `bookmarks.hidden_roots` | `["Mobile"]` (unset) | A JSON list of the roots left out: `Toolbar`, `Menu`, `Other`, `Mobile`. `[]` shows them all |
+| `bookmarks.root_folders` | unset (false) | `true` shows `Toolbar`, `Menu` and `Other` as folders; otherwise their subfolders merge at the top |
+
+The CLI, the MCP server, export and browser sync ignore them: `life bookmark
+list` lists every bookmark.
+
 ### This device's backups
 
 `life backups schedule` and Settings → Backup keep their settings in the
@@ -176,7 +194,7 @@ Keystore (encrypted app preferences `wails_secure`, key `life-token:<server URL>
 | `~/.config/life/config.toml` | Settings (this page). Optional |
 | `~/.config/life/dictionaries/<name>.aff`, `<name>.dic` | Your Hunspell dictionaries for the desktop app's spell checking (decision 0094), named by language (`fr_FR`); Settings → Editor → Add a dictionary… puts them here. They win over the system's (`/usr/share/hunspell`, `/usr/share/myspell`) and the bundled English one. Optional |
 | `~/.config/life/words.txt` | Your words: right in every dictionary, one per line, `#` comments (the app rewrites the file sorted, without them). Optional |
-| `~/.config/life/templates/<type>.md` | Your template for `life <type> new` (`memo`, `note`, `project`, `idea`, `article`). Optional |
+| `~/.config/life/templates/<type>.md` | Your template for `life <type> new` (`memo`, `note`, `project`, `idea`, `article`, `bookmark`, `feed`). Optional |
 | `~/.local/share/life/life.db` | The local database (plus `-wal` and `-shm` files while in use). It also holds the sync state (server, device, cursor, outbox, merge bases, recorded conflicts) and this device's default collections |
 | `~/.local/share/life/life.db.lock` | Lock file next to the database: only one process syncs it at a time. Safe to delete when no `life` runs |
 | `~/.local/share/life/backups/` | This device's backups (`life backups`, Settings → Backup; decision 0074), unless `life backups schedule --dir` names another folder: one folder per backup (`life.db`, `config.toml`, `blobs.txt`, `manifest.json`) and the attachment files they share in `blobs/` |
@@ -184,8 +202,11 @@ Keystore (encrypted app preferences `wails_secure`, key `life-token:<server URL>
 | `~/.local/share/life/life.db.before-restore-<time>` | The database a restore replaced (`life restore` it to undo). Delete it when you no longer need it |
 | `~/.local/share/life/life.db.restoring` | The backup being restored, while `life restore` runs; removed after |
 | `~/.local/share/life/blobs/` | Attachment files, named by SHA-256 (`blobs/ab/cd/<sha256>`). Always in the folder of the database, so `--db` and `LIFE_DB` move it too. Files are never removed from it automatically |
+| `~/.local/share/life/browser-extension/` | The Life bookmarks extension, written by `life bookmark sync install` (decision 0115): `chromium/` to load unpacked in the Chromium family, `firefox.zip` for Firefox. Written again by each install; safe to delete when no browser loads it from there |
 | `~/.local/state/life/desktop.json` | The desktop app's own preferences (theme, `site_dir`: the folder of Settings → Website, `keep_quick_list`: Settings → Appearance → Keep the quick list open after opening an item, `palette_open`: `viewer` when Ctrl+K opens items in the quick viewer, absent for this window, `keep_viewers`: the quick viewers' pin, each item in a viewer of its own, `language`: Settings → Appearance → Language, absent for the system's, `system_languages`: the web view's languages, for notifications written while no page runs, `saved_filters`: the menu's saved filters, each an `id`, a `name`, a list `type` and its `query`, decision 0099). Written by the app |
 | `~/.local/state/life/app.log`, `app.log.1` | The app's log (decision 0067): what the desktop or Android app reports about itself, sync runs that changed something or failed, and errors, one line each, shown in Settings → Logs. Past 256 KiB it becomes `app.log.1` and a new one starts. Written by the app; the CLI writes nothing to it. Safe to delete |
+| `~/.local/state/life/favicons/` | The bookmarks' site icons (decision 0114): `<host>.icon` for a site's icon, `<host>.none` for a site that has none. An icon is fetched again after 30 days, a missing one after 7; with `app.favicons` off nothing is written. Safe to delete |
+| `~/.local/state/life/previews/` | The bookmarks' page pictures (decision 0119): `<hash>.img`, the page's `og:image` (at most 1 MiB) as the last link check found it, fetched when Bookmarks shows it and kept 30 days; with `app.link_checks` off nothing is written. Safe to delete |
 | `~/.local/state/life/edits/` | Edit buffers in progress: `<id>.md` and `<id>.json`. Kept after a crash until `life recover` handles them |
 | `~/.local/state/life/open/<id>/<name>` | Copies of attachments opened in another program (`life attachment open`, the app's open), under their own names. Safe to delete |
 
@@ -196,6 +217,41 @@ A template is a Life Markdown file. The keys it sets replace the defaults of a n
 item, and its body becomes the starting body; `id`, `type`, `created`, `updated`
 and `rev` in a template are ignored. A broken template makes `new` fail with the
 template's path in the message.
+
+### Browser bookmarks `life` reads
+
+`life bookmark browsers` and `life bookmark import` (decision 0113) read the
+browsers' own files and never write them; a Firefox database is read from a copy, so
+the browser may stay open. They look in these folders:
+
+| Browser | Linux (package, Flatpak, Snap) | Windows |
+| --- | --- | --- |
+| Firefox | `~/.mozilla/firefox`, `~/.config/mozilla/firefox`, `~/.var/app/org.mozilla.firefox/…`, `~/snap/firefox/common/.mozilla/firefox`: `profiles.ini` names the profiles, each with a `places.sqlite` | `%APPDATA%\Mozilla\Firefox` |
+| Google Chrome | `~/.config/google-chrome`, `~/.var/app/com.google.Chrome/config/google-chrome` | `%LOCALAPPDATA%\Google\Chrome\User Data` |
+| Chromium | `~/.config/chromium`, `~/.var/app/org.chromium.Chromium/config/chromium`, `~/snap/chromium/common/chromium` | `%LOCALAPPDATA%\Chromium\User Data` |
+| Brave | `~/.config/BraveSoftware/Brave-Browser`, `~/.var/app/com.brave.Browser/config/BraveSoftware/Brave-Browser`, `~/snap/brave/current/.config/BraveSoftware/Brave-Browser` | `%LOCALAPPDATA%\BraveSoftware\Brave-Browser\User Data` |
+| Microsoft Edge | `~/.config/microsoft-edge`, `~/.var/app/com.microsoft.Edge/config/microsoft-edge` | `%LOCALAPPDATA%\Microsoft\Edge\User Data` |
+| Vivaldi | `~/.config/vivaldi`, `~/.var/app/com.vivaldi.Vivaldi/config/vivaldi` | `%LOCALAPPDATA%\Vivaldi\User Data` |
+
+`~/.config` stands for `$XDG_CONFIG_HOME` when it is set, as the browsers read it.
+
+`life bookmark sync install` (decision 0115) writes the extension's host manifest,
+`org.lifesuite.bookmarks.json`, which tells a browser to start `life` for the Life
+bookmarks extension:
+
+| Browser | Linux | Windows |
+| --- | --- | --- |
+| Firefox | `~/.mozilla/native-messaging-hosts/` | `%LOCALAPPDATA%\life\browser\org.lifesuite.bookmarks.firefox.json`, named by the registry key `HKCU\Software\Mozilla\NativeMessagingHosts\org.lifesuite.bookmarks` |
+| Chromium family | `NativeMessagingHosts/` in the browser's folder above (`~/.config/google-chrome/NativeMessagingHosts/`…) | `%LOCALAPPDATA%\life\browser\org.lifesuite.bookmarks.chromium.json`, named by `HKCU\Software\<vendor>\NativeMessagingHosts\org.lifesuite.bookmarks` (`Google\Chrome`, `Chromium`, `BraveSoftware\Brave-Browser`, `Microsoft\Edge`, `Vivaldi`) |
+
+A browser counts as found when it has written its own files: `profiles.ini` for
+Firefox, `Local State` for the others. `life bookmark sync uninstall` removes the
+manifests and keys.
+In the Chromium family each profile is a folder (`Default`, `Profile 1`…) with a
+`Bookmarks` file; `Local State` names them and says which was used last, the default
+one. The default browser is what `xdg-settings get default-web-browser` says, else
+`x-scheme-handler/http` in `$XDG_CONFIG_HOME/mimeapps.list`; on Windows the
+`UserChoice` of http links. macOS is not searched: import a file by its path.
 
 ### The editor setting
 
@@ -238,6 +294,7 @@ the change applies without restarting the app. A key inside an inline table
 | `NO_COLOR` | Any value turns off colours in `show --render` |
 | `LC_ALL`, `LC_MESSAGES`, `LANG` | The desktop app's language when Settings → Appearance → Language is *System*: the first of them that is set (`fr_BE.UTF-8` → French), else the web view's languages; English when the app does not speak it (decision 0097). `life` and `lifed` are always in English |
 | `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_STATE_HOME` | Base directories (see *File locations*) |
+| `APPDATA`, `LOCALAPPDATA` | Where Windows browsers keep their profiles (see *Browser bookmarks `life` reads*) |
 
 ### Website (`site.toml`)
 
@@ -375,6 +432,12 @@ tombstone_days = 180
 dav_object_bytes = 1048576     # 1 MiB per iCalendar/vCard object (also the maximum)
 item_body_bytes  = 5242880     # 5 MB per Markdown body
 blob_bytes       = 52428800    # 50 MB per attachment
+
+[feeds]
+enabled         = true         # read the feed items' feeds (decision 0116)
+refresh_minutes = 60           # how often, when a feed's own refresh is empty
+keep_days       = 90           # entries are kept this long after they first arrive; starred ones always
+workers         = 4            # feeds read at the same time
 ```
 
 | Key | Environment variable | Default | Rules |
@@ -388,6 +451,10 @@ blob_bytes       = 52428800    # 50 MB per attachment
 | `limits.dav_object_bytes` | `LIFED_LIMITS_DAV_OBJECT_BYTES` | `1048576` | 1 to 1048576 |
 | `limits.item_body_bytes` | `LIFED_LIMITS_ITEM_BODY_BYTES` | `5242880` | ≥ 1 |
 | `limits.blob_bytes` | `LIFED_LIMITS_BLOB_BYTES` | `52428800` | ≥ 1 |
+| `feeds.enabled` | `LIFED_FEEDS_ENABLED` | `true` | `true` or `false`. Off: no feed is read, and `GET /api/v1/feeds` says so |
+| `feeds.refresh_minutes` | `LIFED_FEEDS_REFRESH_MINUTES` | `60` | 15 to 10080. A feed's own `refresh` field wins |
+| `feeds.keep_days` | `LIFED_FEEDS_KEEP_DAYS` | `90` | ≥ 1. An entry is removed when both its date and its arrival are older; starred entries stay. A feed's later reads skip new entries older than this |
+| `feeds.workers` | `LIFED_FEEDS_WORKERS` | `4` | 1 to 32 |
 | `metrics_listen` | `LIFED_METRICS_LISTEN` | empty | `host:port`, different from `listen` |
 | `log_level` | `LIFED_LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
 | `dav_trace_dir` | `LIFED_DAV_TRACE_DIR` | empty | Absolute path. Debugging only: the files hold calendar and contact data (passwords and cookies are left out) |
@@ -401,7 +468,8 @@ Every key is validated, and these take effect in `lifed serve`: `listen`,
 start and daily), `limits.item_body_bytes` (a larger item body is rejected),
 `limits.dav_object_bytes` (a larger DAV `PUT` gets `413`, and `lifed import
 radicale` rejects a larger file), `limits.blob_bytes` (a larger attachment upload
-gets `413`), `dav_trace_dir`, `trusted_proxies` and `log_level`. Not used yet: `metrics_listen`
+gets `413`), `dav_trace_dir`, `trusted_proxies`, `log_level` and `feeds.*` (the feed
+reader looks once a minute for feeds that are due). Not used yet: `metrics_listen`
 (`/metrics` is *later*; setting it logs a warning).
 
 ### Files `lifed` uses

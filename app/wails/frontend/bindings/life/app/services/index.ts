@@ -3,11 +3,13 @@
 
 import * as AppsService from "./appsservice.js";
 import * as BackupService from "./backupservice.js";
+import * as BookmarkService from "./bookmarkservice.js";
 import * as CalendarService from "./calendarservice.js";
 import * as CollectionService from "./collectionservice.js";
 import * as ConflictService from "./conflictservice.js";
 import * as ContactService from "./contactservice.js";
 import * as DeviceService from "./deviceservice.js";
+import * as FeedService from "./feedservice.js";
 import * as FileService from "./fileservice.js";
 import * as ImportService from "./importservice.js";
 import * as ItemService from "./itemservice.js";
@@ -26,11 +28,13 @@ import * as TaskService from "./taskservice.js";
 export {
     AppsService,
     BackupService,
+    BookmarkService,
     CalendarService,
     CollectionService,
     ConflictService,
     ContactService,
     DeviceService,
+    FeedService,
     FileService,
     ImportService,
     ItemService,
@@ -50,8 +54,17 @@ export {
 
 export type {
     About,
+    AddedBookmark,
     Attachment,
     BackupState,
+    BookmarkDetail,
+    BookmarkPage,
+    BookmarkQuery,
+    BookmarkRow,
+    BookmarkSource,
+    BookmarksOverview,
+    BrowserProfile,
+    BrowserSync,
     Category,
     CategoryNode,
     Collection,
@@ -70,8 +83,18 @@ export type {
     DesktopApp,
     Dictionary,
     DictionaryFiles,
+    EntryPage,
+    EntryQuery,
+    EntryRow,
+    EntryView,
     Event,
     EventInput,
+    FeedHealth,
+    FeedSettings,
+    FeedStat,
+    FeedStats,
+    FeedsHealth,
+    FeedsView,
     Field,
     FileEntry,
     FileInfo,
@@ -88,10 +111,16 @@ export type {
     JournalDay,
     JournalInput,
     JournalSummary,
+    LibraryOptions,
+    LibrarySource,
+    LibraryView,
+    LinkChecks,
     LinkedObject,
     LogEntry,
     MoveFailure,
     MoveResult,
+    NewBookmark,
+    NewFeed,
     NewItem,
     NotifyConfig,
     Occurrence,
@@ -131,6 +160,8 @@ export type {
     TaskFilter,
     TaskInput,
     TaskRef,
+    TriageCard,
+    TriageGroup,
     UpcomingReminder,
     When
 } from "./models.js";

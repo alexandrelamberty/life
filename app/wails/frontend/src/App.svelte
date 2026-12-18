@@ -10,6 +10,7 @@
   import SearchPalette from './components/SearchPalette.svelte'
   import DrawingPad from './components/DrawingPad.svelte'
   import CaptureDialog from './components/CaptureDialog.svelte'
+  import AddBookmarkDialog from './components/bookmarks/AddBookmarkDialog.svelte'
   import Sidebar from './components/Sidebar.svelte'
   import TabBar from './components/TabBar.svelte'
   import Calendar from './screens/Calendar.svelte'
@@ -22,6 +23,8 @@
   import QuickPalette from './screens/QuickPalette.svelte'
   import Conflicts from './screens/Conflicts.svelte'
   import Contacts from './screens/Contacts.svelte'
+  import Bookmarks from './screens/Bookmarks.svelte'
+  import Feeds from './screens/Feeds.svelte'
   import Files from './screens/Files.svelte'
   import Edit from './screens/Edit.svelte'
   import Entry from './screens/Entry.svelte'
@@ -38,6 +41,7 @@
   import { sketchpad } from './lib/sketchpad.svelte'
   import { capturepad } from './lib/capturepad.svelte'
   import { boardsRedirect, href, itemHref, parseRoute, type Route } from './lib/route'
+  import { bookmarksRedirect } from './lib/bookmarks'
   import { filesPlace, quickShareFile as quickShareFileOf } from './lib/files'
   import { applyTheme } from './lib/theme'
   import { keyboardHeight, safeAreaVars } from './lib/platform'
@@ -69,6 +73,12 @@
     if (to) location.replace(to)
   })
 
+  // #/items/bookmark (v0.10's first builds, Android's shared links): the Bookmarks screen (decision 0119).
+  $effect(() => {
+    const to = bookmarksRedirect(r)
+    if (to) location.replace(to)
+  })
+
   // #/item/<id> (--open, older links): open the item in its type's list instead.
   let itemError = $state('')
   $effect(() => {
@@ -82,7 +92,7 @@
   // A screen is built anew only when the screen changes. List screens follow
   // their selection (a contact, a task, a day, a section) through their props,
   // so a click in the list keeps the list, its scroll and its search.
-  const followsSelection = ['items', 'boards', 'tasks', 'task', 'calendar', 'journal', 'contacts', 'files', 'settings']
+  const followsSelection = ['items', 'boards', 'tasks', 'task', 'calendar', 'journal', 'contacts', 'bookmarks', 'feeds', 'files', 'settings']
   let screenKey = $derived(
     (s.name === 'task' ? 'tasks' : s.name) + '/' + (followsSelection.includes(s.name) ? '' : s.params.join('/')),
   )
@@ -205,7 +215,7 @@
     {#if s.name === 'today'}
       <Today />
     {:else if s.name === 'items'}
-      {#if !boardsRedirect(s)}<Items type={s.params[0] ?? ''} />{/if}
+      {#if !boardsRedirect(s) && !bookmarksRedirect(s)}<Items type={s.params[0] ?? ''} />{/if}
     {:else if s.name === 'boards'}
       <Whiteboards id={s.params[0] ?? ''} />
     {:else if s.name === 'item'}
@@ -224,6 +234,10 @@
       <Entry id={s.params[0]} />
     {:else if s.name === 'contacts'}
       <Contacts id={s.params[0]} />
+    {:else if s.name === 'bookmarks'}
+      <Bookmarks params={s.params} query={s.query} />
+    {:else if s.name === 'feeds'}
+      <Feeds params={s.params} query={s.query} />
     {:else if s.name === 'files'}
       <Files {...filesPlace(s.params, s.query)} />
     {:else if s.name === 'conflicts'}
@@ -272,6 +286,7 @@
   {#if app.searchOpen}<SearchPalette />{/if}
 {/if}
 {#if sketchpad.request}{#key sketchpad.request}<DrawingPad request={sketchpad.request} onclose={() => (sketchpad.request = null)} />{/key}{/if}
+{#if app.addBookmark}<AddBookmarkDialog {...app.addBookmark} onclose={() => (app.addBookmark = null)} />{/if}
 {#if capturepad.request}{#key capturepad.request}<CaptureDialog request={capturepad.request} onclose={() => (capturepad.request = null)} />{/key}{/if}
 {#if eventDialog}
   <Dialog labelledby="event-dialog-title" onclose={closeEvent} width="40rem" tall>

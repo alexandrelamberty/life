@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "Life bookmarks",
+  "description": "Syncs this browser's bookmarks with Life Suite, two ways.",
+  "version": "0.10.0",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA0fZGkvlUuP8UUb99soiy0tScysSa08mw7wuDNp6IVyFtq5az5yARF+6Ksjj8Rrs4WJ7nP0wbaxPjOhv0YogMpdyQqynCQHzEz0QSY/sURiupCEPuPbzF4OIIu7SID7bnPFmVBX+FxKS9dWziUFM35JKL1OD1ZZZkax6xONsMBdySQbeBNn3wTQl7IEjQex58KdUEfIJngf5CC44E/bi5KjH0fDSbc3cPf3IgARGlPHjB2xpowthGjlxkjQAjBA6LSB70HdgHAIobuznKweVkK5C8Z50gQ70lRHuLBremOplAwsyHmbHwrEqvIshZd3NilWOXJdnjxoGdv8EXo7zSPwIDAQAB",
+  "minimum_chrome_version": "110",
+  "permissions": ["bookmarks", "nativeMessaging", "alarms", "storage"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_popup": "popup.html", "default_icon": { "16": "icons/16.png", "32": "icons/32.png" } },
+  "icons": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" }
+}

@@ -6,22 +6,27 @@ import (
 	"io"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/spf13/cobra"
 
+	"life/core/bookmarks"
 	"life/core/doc"
 	"life/core/editflow"
+	"life/core/feeds"
 	"life/core/items"
 	"life/core/model"
 	"life/core/store"
 )
 
 var typeHelp = map[model.ItemType]string{
-	model.TypeMemo:    "Quick captures; `life memo \"text\"` saves one in one line",
-	model.TypeNote:    "Long-lived reference notes",
-	model.TypeProject: "Projects that group notes and ideas",
-	model.TypeIdea:    "Ideas with a lifecycle (seed → growing → ready → done)",
-	model.TypeArticle: "Saved or written articles",
+	model.TypeMemo:     "Quick captures; `life memo \"text\"` saves one in one line",
+	model.TypeNote:     "Long-lived reference notes",
+	model.TypeProject:  "Projects that group notes and ideas",
+	model.TypeIdea:     "Ideas with a lifecycle (seed → growing → ready → done)",
+	model.TypeArticle:  "Saved or written articles",
+	model.TypeBookmark: "Bookmarks: web links, kept in folders (categories), with a read-later list",
+	model.TypeFeed:     "Feeds (RSS, Atom, JSON Feed, YouTube) the server reads",
 }
 
 func (e *env) itemCommand(t model.ItemType) *cobra.Command {
@@ -42,8 +47,10 @@ func (e *env) itemCommand(t model.ItemType) *cobra.Command {
 		}
 	}
 	cmd.AddCommand(e.newCmd(t), e.listCmd(t), e.showCmd(t), e.editCmd(t), e.setCmd(t), e.rmCmd(t),
-		e.archiveCmd(t, true), e.archiveCmd(t, false), e.convertCmd(t), e.attachCmd(t), e.attachmentsCmd(t),
-		e.publishCmd(t, true), e.publishCmd(t, false))
+		e.archiveCmd(t, true), e.archiveCmd(t, false), e.convertCmd(t), e.attachCmd(t), e.attachmentsCmd(t))
+	if model.Publishable(t) {
+		cmd.AddCommand(e.publishCmd(t, true), e.publishCmd(t, false))
+	}
 	if model.Categorized(t) {
 		cmd.AddCommand(e.categoriesCmd(t))
 	}
@@ -51,8 +58,14 @@ func (e *env) itemCommand(t model.ItemType) *cobra.Command {
 	case model.TypeNote:
 	case model.TypeIdea:
 		cmd.AddCommand(e.promoteCmd())
-	case model.TypeArticle:
-		cmd.AddCommand(e.articleAddCmd())
+	case model.TypeArticle, model.TypeBookmark, model.TypeFeed:
+		cmd.AddCommand(e.urlAddCmd(t))
+	}
+	if t == model.TypeBookmark {
+		cmd.AddCommand(e.bookmarkCommands()...)
+	}
+	if t == model.TypeFeed {
+		cmd.AddCommand(e.feedCommands()...)
 	}
 	return cmd
 }
@@ -61,7 +74,8 @@ type newOpts struct {
 	tags       []string
 	collection string
 	noEdit     bool
-	title      string // article add
+	title      string // add <url>
+	noFetch    bool   // feed add <url>
 }
 
 func (e *env) newCmd(t model.ItemType) *cobra.Command {
@@ -160,6 +174,7 @@ type listOpts struct {
 	collection  string
 	category    string
 	pinnedFirst bool
+	view        string // bookmarks: a library view (decision 0119)
 }
 
 func (e *env) listCmd(t model.ItemType) *cobra.Command {
@@ -186,6 +201,10 @@ func (e *env) listCmd(t model.ItemType) *cobra.Command {
 		f.StringVar(&o.category, "category", "", fmt.Sprintf(`only %ss in this category or a lower level of it ("Software" includes "Software / Tools")`, t))
 		cmd.RegisterFlagCompletionFunc("category", e.completeCategories(t))
 	}
+	if t == model.TypeBookmark {
+		f.StringVar(&o.view, "view", "", "only the bookmarks of a view: unsorted, later, week, duplicates, broken (as checked on this device) or archived")
+		cmd.RegisterFlagCompletionFunc("view", cobra.FixedCompletions(bookmarks.Views, cobra.ShellCompDirectiveNoFileComp))
+	}
 	e.completeTags(cmd)
 	e.completeNotebooks(cmd, "collection")
 	cmd.RegisterFlagCompletionFunc("sort", cobra.FixedCompletions(store.ItemSorts, cobra.ShellCompDirectiveNoFileComp))
@@ -207,6 +226,22 @@ func (e *env) listItems(ctx context.Context, t model.ItemType, o listOpts) error
 	case o.archived:
 		f.Archived = store.ArchivedOnly
 	}
+	var inView map[string]bool // bookmarks of o.view (decision 0119)
+	if o.view != "" {
+		if bookmarks.CheckView(o.view) != nil {
+			return usagef("--view %q: want %s", o.view, strings.Join(bookmarks.Views, ", "))
+		}
+		l, err := bookmarks.LoadLibrary(ctx, a.db)
+		if err != nil {
+			return err
+		}
+		inView = map[string]bool{}
+		for _, r := range l.View(o.view, time.Now()) {
+			inView[r.ID] = true
+		}
+		f.Archived = store.ArchivedInclude // the view decides
+		f.Limit = 0                        // applied after the view
+	}
 	if o.collection != "" {
 		c, err := a.db.CollectionBySlug(ctx, model.KindNotebook, o.collection)
 		if err != nil {
@@ -217,6 +252,15 @@ func (e *env) listItems(ctx context.Context, t model.ItemType, o listOpts) error
 	list, err := a.db.Items(ctx, f)
 	if err != nil {
 		return err
+	}
+	if inView != nil {
+		kept := list[:0]
+		for _, it := range list {
+			if inView[it.ID] && (o.limit == 0 || len(kept) < o.limit) {
+				kept = append(kept, it)
+			}
+		}
+		list = kept
 	}
 	if e.format == "json" {
 		out := []itemJSON{}
@@ -504,11 +548,20 @@ func (e *env) promoteCmd() *cobra.Command {
 	}
 }
 
-func (e *env) articleAddCmd() *cobra.Command {
+var addHelp = map[model.ItemType]string{
+	model.TypeArticle:  "Save an article by URL (fetching its content is a later feature)",
+	model.TypeBookmark: "Bookmark a URL; a URL already bookmarked is refused",
+	model.TypeFeed:     "Add a feed by its address or its site's; a feed already added is refused",
+}
+
+// urlAddCmd is `life article|bookmark|feed add <url>`: a new item of type t
+// with its url field set (decision 0112). Bookmarks and feeds refuse a URL
+// one of their type already has; articles do not, as before.
+func (e *env) urlAddCmd(t model.ItemType) *cobra.Command {
 	var o newOpts
 	cmd := &cobra.Command{
 		Use:   "add <url>",
-		Short: "Save an article by URL (fetching its content is a later feature)",
+		Short: addHelp[t],
 		Args:  exactArgs(1, "<url>"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := cmd.Context()
@@ -516,24 +569,55 @@ func (e *env) articleAddCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			it, err := a.items.NewItem(model.TypeArticle)
+			it, err := a.items.NewItem(t)
 			if err != nil {
 				return err
 			}
-			m := it.Meta.(*model.ArticleMeta)
-			m.URL = args[0]
-			it.Title = o.title
+			url := strings.TrimSpace(args[0])
+			if f, ok := model.MetaFieldByName(it.Meta, "url"); ok {
+				if err := f.Set(url); err != nil {
+					return err
+				}
+			}
+			if t == model.TypeFeed && !o.noFetch { // find the feed and its title (decision 0116)
+				if err := e.discoverFeed(ctx, it, url); err != nil {
+					return err
+				}
+			}
+			if t != model.TypeArticle {
+				if err := a.items.NoDuplicateURL(ctx, it); err != nil {
+					return err
+				}
+			}
+			if o.title != "" {
+				it.Title = o.title
+			}
 			if it.Title == "" {
-				it.Title = args[0]
+				it.Title = model.URLOf(it.Meta)
 			}
 			it.Tags = model.NormalizeTags(o.tags)
-			if err := a.items.Save(ctx, it, o.collection); err != nil {
+			save := a.items.Save
+			switch t {
+			case model.TypeBookmark: // in the notebook bookmarks by default (decision 0114)
+				it.Meta.(*model.BookmarkMeta).AddedVia = model.ViaCLI // decision 0119
+				save = func(ctx context.Context, it *model.Item, slug string) error {
+					return bookmarks.Save(ctx, a.items, it, slug)
+				}
+			case model.TypeFeed: // in the notebook feeds by default (decision 0116)
+				save = func(ctx context.Context, it *model.Item, slug string) error {
+					return feeds.Save(ctx, a.items, it, slug)
+				}
+			}
+			if err := save(ctx, it, o.collection); err != nil {
 				return err
 			}
 			return e.reportItem(ctx, a, "created", it)
 		},
 	}
-	cmd.Flags().StringVar(&o.title, "title", "", "title (default: the URL)")
+	cmd.Flags().StringVar(&o.title, "title", "", "title (default: the URL; a feed's own title for feeds)")
+	if t == model.TypeFeed {
+		cmd.Flags().BoolVar(&o.noFetch, "no-fetch", false, "add the URL as given, without finding the feed or its title")
+	}
 	cmd.Flags().StringArrayVar(&o.tags, "tag", nil, "add a tag (repeatable)")
 	cmd.Flags().StringVar(&o.collection, "collection", "", "notebook slug")
 	e.completeTags(cmd)

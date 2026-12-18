@@ -37,9 +37,13 @@ type ConfigView struct {
 	AppEditor string            `json:"app_editor"`
 	Vim       bool              `json:"vim"` // app.vim: Vim keys in the editor (decision 0095)
 	// PaletteApps: app.palette_apps, applications in the palette (decision 0096).
-	PaletteApps bool   `json:"palette_apps"`
-	RunEnabled  bool   `json:"run_enabled"`
-	RunTimeout  string `json:"run_timeout"` // "" = the default
+	PaletteApps bool `json:"palette_apps"`
+	// Favicons: app.favicons, site icons on bookmarks (decision 0114).
+	Favicons bool `json:"favicons"`
+	// LinkChecks: app.link_checks, bookmark link checks (decision 0119).
+	LinkChecks bool   `json:"link_checks"`
+	RunEnabled bool   `json:"run_enabled"`
+	RunTimeout string `json:"run_timeout"` // "" = the default
 	// CalendarHours is app.calendar.hours as written ("" = the whole day).
 	CalendarHours string `json:"calendar_hours"`
 	// Languages are the [app.run.languages] the file sets; an empty list
@@ -82,7 +86,7 @@ var configKeys = map[string]string{
 	"defaults.notebook": "string", "defaults.calendar": "string", "defaults.task_list": "string",
 	"defaults.journal": "string", "defaults.addressbook": "string",
 	"app.editor": "string", "app.run.enabled": "bool", "app.run.timeout": "string",
-	"app.calendar.hours": "string", "app.spell.enabled": "bool", "app.vim": "bool", "app.palette_apps": "bool", "app.spell.language": "string",
+	"app.calendar.hours": "string", "app.spell.enabled": "bool", "app.vim": "bool", "app.palette_apps": "bool", "app.favicons": "bool", "app.link_checks": "bool", "app.spell.language": "string",
 	"notify.events": "bool", "notify.tasks": "bool", "notify.memos": "bool", "notify.overdue": "bool",
 	"notify.sync": "bool", "notify.event_before": "string", "notify.day_time": "string",
 }
@@ -220,7 +224,7 @@ func configView(cfg *config.Loaded, getenv func(string) string) ConfigView {
 	c := cfg.Config
 	v := ConfigView{ServerURL: c.ServerURL, Editor: c.Editor, DateFormat: c.DateFormat, WeekStart: c.WeekStart,
 		Timezone: c.Timezone, SystemZone: dav.LocalZone(""), SyncAuto: c.Sync.Auto, SyncAttachments: c.Sync.Attachments,
-		Defaults: map[string]string{}, AppEditor: c.App.Editor, Vim: c.App.Vim, PaletteApps: c.App.PaletteApps, RunEnabled: c.App.Run.Enabled, RunTimeout: c.App.Run.Timeout, CalendarHours: c.App.Calendar.Hours,
+		Defaults: map[string]string{}, AppEditor: c.App.Editor, Vim: c.App.Vim, PaletteApps: c.App.PaletteApps, Favicons: c.App.Favicons, LinkChecks: c.App.LinkChecks, RunEnabled: c.App.Run.Enabled, RunTimeout: c.App.Run.Timeout, CalendarHours: c.App.Calendar.Hours,
 		Languages: map[string][]string{}, DefaultLanguages: maps.Clone(config.DefaultRunLanguages),
 		DefaultTimeout: fmt.Sprintf("%gs", config.DefaultRunTimeout.Seconds()), EnvEditor: firstSet(getenv("VISUAL"), getenv("EDITOR")),
 		Notify: NotifyConfig{Events: c.Notify.Events, Tasks: c.Notify.Tasks, Memos: c.Notify.Memos, Overdue: c.Notify.Overdue,

@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 
+	"life/core/bookmarks"
+	"life/core/feeds"
 	"life/core/items"
 	"life/core/model"
 	"life/core/search"
@@ -401,7 +403,21 @@ func createTool(k itemKind, before func(context.Context, *Env, *model.Item) erro
 					return itemSummary{}, err
 				}
 			}
-			if err := env.C.Items.Save(ctx, it, slug); err != nil {
+			save := env.C.Items.Save
+			switch k.Type {
+			case model.TypeBookmark: // in the notebook bookmarks by default (decision 0114)
+				if m, ok := it.Meta.(*model.BookmarkMeta); ok && m.AddedVia == "" {
+					m.AddedVia = model.ViaMCP // decision 0119
+				}
+				save = func(ctx context.Context, it *model.Item, slug string) error {
+					return bookmarks.Save(ctx, env.C.Items, it, slug)
+				}
+			case model.TypeFeed: // in the notebook feeds by default (decision 0116)
+				save = func(ctx context.Context, it *model.Item, slug string) error {
+					return feeds.Save(ctx, env.C.Items, it, slug)
+				}
+			}
+			if err := save(ctx, it, slug); err != nil {
 				return itemSummary{}, err
 			}
 			nb, err := notebooks(ctx, env)

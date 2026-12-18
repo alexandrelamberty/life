@@ -223,3 +223,65 @@ What the Xvfb checks of v0.9 could not do: dragging, and the real desktop at
       list; items show under their categories and open on a click; a text
       filter opens the matching categories; drag a category onto another and
       onto the empty space; merge, pin to the menu, and the keyboard keys.
+
+## Bookmarks (v0.10)
+
+What the Xvfb check of decision 0119 could not do: dragging, the clipboard,
+opening the browser, and link checks against real sites. Import a browser's
+bookmarks into the scratch database first (`life bookmark import`).
+
+- [ ] The menu's Bookmarks opens `#/bookmarks`; an old `#/items/bookmark`
+      link lands there too. View counts match `life bookmark list --view …`
+      once *Mobile* is shown in *View options* (the CLI lists every root).
+- [ ] With your own browser's bookmarks: *View options* lists Toolbar, Menu,
+      Other and Mobile with counts that add up to `life bookmark list`; the
+      tree has no root folder, and two folders of one name show their root.
+      Turn Mobile on and off, and *Show as folders*: the tree, the views and
+      the menu's count follow at once and stay after a restart.
+- [ ] Drag a row (and a selection of several) onto a folder in the tree and
+      onto a folder tile: they move, and the counts follow.
+- [ ] The URL's copy button and *Copy link* put the address on the clipboard;
+      paste a link into the search and *Add this link* adds it to the folder
+      shown.
+- [ ] Enter and *Open* open the browser; *Open all* on more than ten asks
+      first; *Last opened* sorts them to the top afterwards.
+- [ ] With *Check bookmark links* on, a few minutes after start the header
+      shows the checks; afterwards *Broken links* lists dead pages and cards
+      show the pages' pictures. Turn it off: no checks after a restart.
+- [ ] Triage: 1–3, Enter, L, A, D, S and Ctrl+Z on real bookmarks; *File all*
+      files the ticked ones; *Sorted today* survives a restart.
+
+## Browser sync (v0.10)
+
+With a real browser profile, never the one you use every day at first: a
+new Brave, Chrome or Firefox profile with a few bookmarks.
+
+- [ ] Bookmarks → ⋯ → *Browser sync* finds the browser; *Set up these
+      browsers* registers `life`, and the dialog shows the extension's
+      folder and zip.
+- [ ] Load the extension (unpacked in the Chromium family, a temporary
+      add-on in Firefox): the first sync brings the profile's bookmarks in,
+      and the dialog lists the profile with its last sync.
+- [ ] Add, rename and move a bookmark in the browser: Life follows. Do the
+      same in Life: the browser follows.
+- [ ] Remove a bookmark in the browser: it is archived in Life. Remove many
+      at once: the sync waits, *Allow* lets it through once.
+- [ ] *Pause*, *Resume* and *Forget* do what they say; after *Forget* the
+      next sync pairs by address without making copies.
+
+## Feeds (v0.10)
+
+Against your own server, with a few real feeds (a blog, a YouTube channel,
+a site that only has a page).
+
+- [ ] *Add feed* with a site's address finds its feed, shows how often it
+      posts and its latest titles; the feed is read by the server within a
+      minute and its entries show.
+- [ ] The menu's Feeds count is the unread entries; opening one marks it
+      read here, on the phone and in `life feed entries`.
+- [ ] J/K, M, S, L, V and O; *Read later* makes a bookmark in *Read later*;
+      *Original* shows the site when it allows frames, the browser link
+      otherwise.
+- [ ] Manage feeds: a failing feed shows the server's error; a hide rule
+      makes a new matching entry arrive read; mute leaves a feed out of the
+      unread count; OPML export and import give the same feeds back.

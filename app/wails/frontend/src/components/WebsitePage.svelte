@@ -31,7 +31,7 @@
   } from '../lib/api'
   import { itemHref } from '../lib/route'
   import { app, confirmDialog } from '../lib/state.svelte'
-  import { itemTypes } from '../lib/route'
+  import { publishableTypes } from '../lib/route'
   import { isHome, isPage, newPageSection, newSection, previewPort, sameSections, sectionProblems, toggle } from '../lib/website'
 
   let st = $state<SiteState | null>(null)
@@ -526,7 +526,7 @@
           {:else}
           <div class="nbs">
             <span class="muted">{t('site.types')}</span>
-            {#each itemTypes as ty (ty)}
+            {#each publishableTypes as ty (ty)}
               <label class="check">
                 <input
                   type="checkbox"

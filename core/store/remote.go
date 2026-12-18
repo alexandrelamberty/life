@@ -154,6 +154,8 @@ func (t *Tx) SetRev(entity model.Entity, id string, rev int64) error {
 		return t.exec(`UPDATE dav_objects SET rev = ? WHERE id = ?`, rev, id)
 	case model.EntityAttachment:
 		return t.exec(`UPDATE attachments SET rev = ? WHERE id = ?`, rev, id)
+	case model.EntityEntry:
+		return t.exec(`UPDATE feed_entries SET rev = ? WHERE id = ?`, rev, id)
 	}
 	return fmt.Errorf("store: SetRev: unsupported entity %q", entity)
 }
@@ -171,6 +173,8 @@ func (t *Tx) LocalIDs(entity model.Entity) (map[string]int64, error) {
 		table = "dav_objects"
 	case model.EntityAttachment:
 		table = "attachments"
+	case model.EntityEntry:
+		table = "feed_entries"
 	default:
 		return nil, fmt.Errorf("store: LocalIDs: unsupported entity %q", entity)
 	}
@@ -301,6 +305,8 @@ func (t *Tx) ApplyDelete(entity model.Entity, id string, rev int64) error {
 		}
 		a.Deleted, a.Rev = true, rev
 		return t.ApplyAttachment(a)
+	case model.EntityEntry:
+		return t.dropEntry(id)
 	}
 	return fmt.Errorf("store: ApplyDelete: unsupported entity %q", entity)
 }

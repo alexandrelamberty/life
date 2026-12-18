@@ -39,7 +39,7 @@ Life Suite (working name) is a self-hosted, single-user system for personal data
 
 | Term | Meaning |
 | --- | --- |
-| Item | A Markdown document object: memo, note, project, idea, article |
+| Item | A Markdown document object: memo, note, project, idea, article, bookmark, feed |
 | DAV object | A raw iCalendar (VEVENT, VTODO, VJOURNAL) or vCard resource in a collection |
 | Collection | A DAV calendar or address book, or an item notebook |
 | Revision (`rev`) | Server-wide, monotonically increasing integer assigned to every change |
@@ -170,7 +170,7 @@ Every item has these fields, rendered first in frontmatter, in this order.
 | Field | Type | Editable | Notes |
 | --- | --- | --- | --- |
 | `id` | ULID | no | Generated on the client |
-| `type` | enum | no (use `life <type> convert`) | memo, note, project, idea, article |
+| `type` | enum | no (use `life <type> convert`) | memo, note, project, idea, article, bookmark, feed (decision 0112) |
 | `title` | string | yes | Optional for memos (derived from first line) |
 | `collection` | string | yes | Notebook slug; default `inbox` (created on first use). An unknown notebook is a validation error (decision 0012) |
 | `tags` | string\[\] | yes | Lowercase, `/` for hierarchy (`dev/go`) |
@@ -192,6 +192,8 @@ Any other frontmatter key is kept in `extra` and written back unchanged. `board:
 | idea | `status`: seed · growing · ready · done · dropped; `promoted_to` (project ID) | Ideas with a lifecycle; `life idea promote` creates a project |
 | project | `status`: planned · active · paused · done · cancelled; `start`, `due` (dates); `area` (string); `category` (as a note's, decision 0080); `sources`, `websites` (lists of http(s) URLs: source code and sites, decision 0065) | Groups notes and ideas; no tasks (decision 0077) |
 | article | `url`, `author`, `site`, `category` (as a note's, decision 0080), `published` (date), `read_status`: unread · reading · read; `rating` (1–5) | Saved or written articles; body holds the content or your notes |
+| bookmark | `url` (absolute, any scheme: http(s), `file:`, a `javascript:` bookmarklet; at most 64 KiB); `site` (http(s)); `category` (as a note's: the browser folder, e.g. `Toolbar / Dev`); `read_status`: empty · unread · reading · read (unread = on the read-later list); `added_via` (how it came in: `app`, `share`, `browser`, `cli`, `mcp`, `feed`, `import:<browser>` or `import:file`; at most 40 characters of `[a-z0-9:_-]`, decision 0119) | A web link; body holds your notes. `life bookmark add` refuses a URL another bookmark has (decision 0112) and saves in the notebook `bookmarks` unless told otherwise (decision 0114) |
+| feed | `url` (the feed, http(s)); `kind`: rss · atom · json · youtube (empty until known); `site` (http(s)); `category` (as a note's); `refresh` (minutes between reads, 15–10080; empty = the server's default); `open`: reader · original (the view its entries open in; empty = reader); `muted`: true · false (left out of the unread views and counts); `hide` (up to 50 rules of up to 200 characters: a new entry whose title contains one, case ignored, arrives read) (decision 0118) | A feed the server reads; body holds your notes. Its entries are not items (decision 0112) |
 
 Schemas live in code (`core/model`) with a version number so a client can validate and migrate frontmatter.
 
@@ -240,7 +242,7 @@ CREATE TABLE collections (
 CREATE TABLE items (
   id            TEXT PRIMARY KEY,          -- ULID
   collection_id TEXT NOT NULL REFERENCES collections(id),
-  type          TEXT NOT NULL CHECK (type IN ('memo','note','project','idea','article')),
+  type          TEXT NOT NULL CHECK (type IN ('memo','note','project','idea','article','bookmark','feed')), -- bookmark, feed: migration 0007 (decision 0112)
   title         TEXT NOT NULL DEFAULT '',
   tags          TEXT NOT NULL DEFAULT '[]',
   links         TEXT NOT NULL DEFAULT '[]',
@@ -298,6 +300,23 @@ CREATE INDEX items_collection ON items(collection_id); -- migration 0002
 CREATE VIRTUAL TABLE search_fts USING fts5(
   ref UNINDEXED, kind UNINDEXED, title, body, tags, tokenize = 'unicode61 remove_diacritics 2'
 );
+
+-- Feed entries (server migration 0008, client migration 0009; decision 0116): synced
+-- as the entity "entry". The server writes them from the feeds it reads; devices
+-- change only read and starred. Clients keep no entry tombstones.
+CREATE TABLE feed_entries (
+  id TEXT PRIMARY KEY, feed_id TEXT NOT NULL, key TEXT NOT NULL,  -- key: the feed's own ID for it
+  url TEXT NOT NULL DEFAULT '', title TEXT NOT NULL DEFAULT '', author TEXT NOT NULL DEFAULT '',
+  published TEXT NOT NULL, updated TEXT NOT NULL,                  -- published: the feed's date, else first read
+  summary TEXT NOT NULL DEFAULT '', content TEXT NOT NULL DEFAULT '', image TEXT NOT NULL DEFAULT '',
+  enclosure TEXT NOT NULL DEFAULT '',                              -- JSON {url, type, length}, or ''
+  read INTEGER NOT NULL DEFAULT 0, starred INTEGER NOT NULL DEFAULT 0,
+  created TEXT NOT NULL, rev INTEGER NOT NULL DEFAULT 0, deleted INTEGER NOT NULL DEFAULT 0,
+  UNIQUE (feed_id, key)
+);
+CREATE INDEX feed_entries_feed ON feed_entries(feed_id, deleted, published);
+CREATE INDEX feed_entries_unread ON feed_entries(deleted, read, published);
+CREATE INDEX feed_entries_rev ON feed_entries(rev);
 ```
 
 ### Server-only tables
@@ -305,7 +324,7 @@ CREATE VIRTUAL TABLE search_fts USING fts5(
 ```sql
 CREATE TABLE changes (
   rev        INTEGER PRIMARY KEY AUTOINCREMENT, -- the global revision (D4)
-  entity     TEXT NOT NULL,                     -- 'collection' | 'item' | 'dav' | 'attachment'
+  entity     TEXT NOT NULL,                     -- 'collection' | 'item' | 'dav' | 'attachment' | 'entry'
   entity_id  TEXT NOT NULL,
   collection_id TEXT,
   op         TEXT NOT NULL CHECK (op IN ('put','delete')),
@@ -333,6 +352,13 @@ CREATE TABLE conflicts (
 CREATE TABLE server_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 -- keys: epoch (ULID, set on creation and regenerated after a restore; decision 0003),
 --       purge_horizon (newest purged tombstone rev; decision 0013)
+
+CREATE TABLE feed_state (               -- how each feed was last read (migration 0008, decision 0116)
+  feed_id TEXT PRIMARY KEY, url TEXT NOT NULL,          -- url: the address the validators belong to
+  etag TEXT NOT NULL DEFAULT '', last_modified TEXT NOT NULL DEFAULT '',
+  last_fetch TEXT NOT NULL DEFAULT '', last_ok TEXT NOT NULL DEFAULT '', next_fetch TEXT NOT NULL DEFAULT '',
+  last_error TEXT NOT NULL DEFAULT '', errors INTEGER NOT NULL DEFAULT 0, gone INTEGER NOT NULL DEFAULT 0
+);
 
 CREATE TABLE pairing_codes (            -- one-time codes from `lifed pair` (decision 0017)
   code_hash TEXT PRIMARY KEY, created TEXT NOT NULL, expires TEXT NOT NULL,
@@ -376,6 +402,37 @@ CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);  -- migration
 -- keys: default.notebook, default.event, default.task, default.journal, default.contact
 --       (a collection ID: this device's default collections; local, never synced, no outbox row);
 --       categories.empty.<type> (JSON list of empty note/project/article categories; decision 0081)
+
+-- Browser sync (migration 0008, decision 0115): each browser profile with the Life
+-- extension, and the pairs of its bookmarks with bookmark items, with what both
+-- sides had when they last agreed (the base of the three-way merge).
+CREATE TABLE browser_targets (
+  id TEXT PRIMARY KEY,                 -- the extension's install ID, one per browser profile
+  browser TEXT NOT NULL DEFAULT '', label TEXT NOT NULL DEFAULT '',
+  roots TEXT NOT NULL DEFAULT '[]',    -- its root folders: toolbar, menu, other, mobile
+  created TEXT NOT NULL, last_sync TEXT NOT NULL DEFAULT '', last_error TEXT NOT NULL DEFAULT '',
+  stats TEXT NOT NULL DEFAULT '{}',    -- what the last sync did
+  paused INTEGER NOT NULL DEFAULT 0, held TEXT NOT NULL DEFAULT '', allow_once INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE browser_pairs (
+  target TEXT NOT NULL REFERENCES browser_targets(id) ON DELETE CASCADE,
+  node TEXT NOT NULL, item TEXT NOT NULL,
+  l_title TEXT NOT NULL, l_url TEXT NOT NULL, l_category TEXT NOT NULL,
+  b_title TEXT NOT NULL, b_url TEXT NOT NULL, b_category TEXT NOT NULL,
+  PRIMARY KEY (target, node), UNIQUE (target, item)
+);
+
+-- Bookmark state (migration 0010, decision 0119): what this device knows of each
+-- bookmarked address, keyed by items.URLKey. A cache: not synced, no outbox rows.
+CREATE TABLE bookmark_state (
+  url_key TEXT PRIMARY KEY,
+  status TEXT NOT NULL DEFAULT '',     -- ok, moved, gone, error, restricted, skipped; '' = never checked
+  code INTEGER NOT NULL DEFAULT 0, final_url TEXT NOT NULL DEFAULT '', error TEXT NOT NULL DEFAULT '',
+  fails INTEGER NOT NULL DEFAULT 0,    -- failed checks in a row; broken from 2
+  description TEXT NOT NULL DEFAULT '', image TEXT NOT NULL DEFAULT '',  -- the page's, from the last check
+  checked TEXT NOT NULL DEFAULT '', opened TEXT NOT NULL DEFAULT ''      -- last check; last opened from Life
+);
+CREATE INDEX bookmark_state_checked ON bookmark_state(checked);
 ```
 
 The outbox holds the **whole object** after each change (several changes to one object collapse into the latest), not a list of operations. That keeps push simple and merging deterministic.
@@ -466,9 +523,11 @@ The server is a simple compare-and-swap store; **all merging happens on the clie
 | `POST /api/v1/devices/pair` | Exchange a one-time pairing code (shown by `lifed`) for a device token |
 | `GET /api/v1/sync/pull?since=<rev>&limit=500` | Changes after a cursor |
 | `POST /api/v1/sync/push` | Up to 200 operations per request |
-| `GET /api/v1/sync/snapshot` | Full state as NDJSON stream, for first sync and resync: one change per line (collections first, then items, attachments, then DAV objects; tombstones included), then a trailer `{"epoch", "cursor"}` (decision 0013) |
+| `GET /api/v1/sync/snapshot` | Full state as NDJSON stream, for first sync and resync: one change per line (collections first, then items, attachments, then DAV objects; tombstones included; then the live feed entries, decision 0116), then a trailer `{"epoch", "cursor"}` (decision 0013) |
 | `PUT /api/v1/blobs/<sha256>` / `GET` / `HEAD` | Attachment files, content-addressed and idempotent: `PUT` answers `204` (also when the file exists, which refreshes its age), `400` when the digest differs, `413` over the size limit; `GET` answers `404` for an unknown file (decision 0032) |
 | `GET /api/v1/health` | Version, epoch, protocol range |
+| `GET /api/v1/feeds` | Every feed item with how the server last read it (last attempt, last success, next read, last error, failures in a row, gone) and its entry counts; `enabled` says whether the server reads feeds (decision 0116) |
+| `POST /api/v1/feeds/refresh` `{"feed_id"}` | Make a feed (or every feed, without `feed_id`) due now and wake the reader; `404` for an unknown feed |
 | `GET /api/v1/devices/self` | This device: name, admin or not (decision 0070) |
 | `POST /api/v1/admin/pair-codes` | A one-time pairing code (`{"admin": true}`: for an admin device), for the QR code an admin device shows (decision 0071) |
 | `GET /api/v1/admin/devices`, `POST …/{id}/revoke`, `PUT …/{id}/admin` | Admin devices only (`403` for the others): list devices, revoke another device, give or take the admin right; not for the device asking (`409`) (decision 0070) |
@@ -519,6 +578,8 @@ POST /api/v1/sync/push
 
 New objects are pushed with `base_rev: 0`. A `base_rev: 0` put on an ID that already exists is `stale`. A put whose `base_rev` is a tombstone's rev revives the object; any other op on a deleted or purged object is `gone` (decision 0013).
 
+Feed entries (entity `entry`, decision 0116) are made, changed and removed by the server alone. A device pushes a `put` whose object is the state only, `{"id", "feed_id", "read", "starred"}`, on top of the entry's rev; a `delete` is rejected (`invalid`), and an entry the server does not have is `gone`. Older clients skip the entity.
+
 Reject codes: `invalid`, `collection` (notebook, calendar or address book missing or deleted), `not_empty` (deleting a collection that has items or DAV objects on the server), `slug_taken`, `uid_taken` (another live object of the calendar or address book has the UID or href), `component` (the calendar does not take this component), `entity` (not stored by this server version), `blob` (an attachment whose file the server does not have, or of another size: upload it, then push again; decision 0032). DAV objects pushed by clients follow the write rules of section 7 (decision 0025).
 
 ### Sync cycle (client)
@@ -554,6 +615,7 @@ A merge takes three versions: **base** (last server version the client saw), **l
 | DAV object (events, tasks, journal) | Each property of each component, matched by `UID` + `RECURRENCE-ID`; `VALARM`s by `UID` or content | Remote wins for that property; whole local `raw` saved in `conflicts` |
 | Contact (vCard) | Each property; multi-value properties (`EMAIL`, `TEL`, `ADR`) merged as sets | Remote wins for that property; local `raw` saved |
 | Collection properties | Each property | Remote wins; local value recorded in a conflict |
+| Feed entry (`read`, `starred`; decision 0116) | Each flag, against the base; the rest of the entry is always the server's | Cannot differ (a flag changed on both sides changed the same way). Without a base, `read` on either side stays read and `starred` is the server's |
 
 ### Body conflict copy
 
@@ -702,7 +764,7 @@ life-export-2026-11-23/
 
 ### Website (Hugo)
 
-Items marked with the extra key `publish: true` (`life <type> publish <ref>`) can become a static website built by Hugo (`core/site`, decision 0042). Like an export, the site is a one-way projection.
+Items marked with the extra key `publish: true` (`life <type> publish <ref>`) can become a static website built by Hugo (`core/site`, decision 0042). Like an export, the site is a one-way projection. Bookmarks and feeds are not published: they get no section and cannot be marked (decision 0112).
 
 - A site is a folder: `site.toml` lists sections (`[[section]]` with `name`, `title`, `types`, `notebooks`, `include_archived`); `hugo.toml`, `themes/` and your own pages are Hugo's. A section at `/<name>/` takes the marked items of its types and notebooks (an empty list takes all); an item goes to the first section it matches; marked items no section takes are reported, not published. A new site has one section per type; a section with nothing published is left out.
 - `life site build <dir>` writes one page bundle per item (`content/<section>/<slug>/index.md` plus the attachments its body uses), then runs `hugo` into `public/`. Wikilinks to published items become relative links; other wikilinks become their label. Attachment links point at the copies; Life shortcodes stay the app's shortcodes (`image`, `audio`, `video`, `pdf`, `sheet`, `text`, `model`, `file`), which the build writes into the site's `layouts/` with the partial they share; a sheet's table is read at build time into JSON next to it; other shortcode syntax is escaped.
@@ -718,17 +780,17 @@ The CLI uses one grammar, `life <noun> <verb> [args] [flags]`, and works entirel
 
 ### Item commands
 
-The same verbs apply to `memo`, `note`, `project`, `idea` and `article`.
+The same verbs apply to `memo`, `note`, `project`, `idea`, `article`, `bookmark` and `feed`; `publish` and `unpublish` not to bookmarks and feeds (decision 0112).
 
 | Command | Behaviour |
 | --- | --- |
 | `life <type> new [title] [--tag t] [--collection c] [--no-edit]` | Create; opens the editor unless `--no-edit` or text is piped on stdin |
-| `life <type> list [--tag] [--status] [--archived\|--all] [--sort updated\|updated-asc\|created\|created-asc\|title\|title-desc] [--pinned-first] [--limit n] [--collection c]` | Table output. `--archived` lists only archived items, `--all` both (decision 0012). `--pinned-first` lists pinned items first (decision 0061). Notes also take `--category c`, which includes its lower levels (decision 0041) |
-| `life note\|project\|article categories` | Categories of that type with counts (decisions 0041, 0080) |
-| `life note\|project\|article categories tree` | The categories as a tree, each with the items in it and below it; empty categories marked (decision 0081) |
-| `life note\|project\|article categories add <category>` | Make an empty category: kept in this device's `settings` table (key `categories.empty.<type>`), not synced, until an item has it |
-| `life note\|project\|article categories mv <category> <new>` | Rename or move a category with its lower levels (`Home` to `House` makes `Home / Garden` `House / Garden`); merges into an existing one; refuses a target inside itself. Rewrites each item's `category` with its outbox row, all in one transaction |
-| `life note\|project\|article categories rm <category> [--to c \| --none]` | Remove a category: its items go to the category above (default), to `--to`, or to none, and its lower levels move up with them. No item is deleted |
+| `life <type> list [--tag] [--status] [--archived\|--all] [--sort updated\|updated-asc\|created\|created-asc\|title\|title-desc] [--pinned-first] [--limit n] [--collection c]` | Table output. `--archived` lists only archived items, `--all` both (decision 0012). `--pinned-first` lists pinned items first (decision 0061). Notes also take `--category c`, which includes its lower levels (decision 0041). Bookmarks take `--view unsorted\|later\|week\|duplicates\|broken\|archived` (decision 0119; broken as checked on this device; an unknown view is exit code 2) |
+| `life note\|project\|article\|bookmark\|feed categories` | Categories of that type with counts (decisions 0041, 0080) |
+| `life note\|project\|article\|bookmark\|feed categories tree` | The categories as a tree, each with the items in it and below it; empty categories marked (decision 0081) |
+| `life note\|project\|article\|bookmark\|feed categories add <category>` | Make an empty category: kept in this device's `settings` table (key `categories.empty.<type>`), not synced, until an item has it |
+| `life note\|project\|article\|bookmark\|feed categories mv <category> <new>` | Rename or move a category with its lower levels (`Home` to `House` makes `Home / Garden` `House / Garden`); merges into an existing one; refuses a target inside itself. Rewrites each item's `category` with its outbox row, all in one transaction |
+| `life note\|project\|article\|bookmark\|feed categories rm <category> [--to c \| --none]` | Remove a category: its items go to the category above (default), to `--to`, or to none, and its lower levels move up with them. No item is deleted |
 | `life <type> show <ref> [--raw\|--render]` | Life Markdown to stdout; `--raw` = body only; `--render` = formatted for the terminal |
 | `life <type> edit <ref>` | Editor flow (section 10) |
 | `life <type> set <ref> key=value…` | Change fields without opening the editor (`status=active`, `tags+=go`, `sources+=https://…`; `+=`/`-=` on tags, links and list fields) |
@@ -737,7 +799,21 @@ The same verbs apply to `memo`, `note`, `project`, `idea` and `article`.
 | `life <type> convert <ref> <new-type>` | Change type; fields not valid for the new type move to `extra` (as `<oldtype>_<field>` when the new type has a field of that name), so converting back restores them (decision 0012) |
 | `life memo "text"` | Shortcut: capture a memo in one line |
 | `life idea promote <ref>` | Create a project from an idea and link both |
-| `life article add <url>` | Create an article with `url`; fetching content is a later feature |
+| `life article\|bookmark\|feed add <url> [--title t] [--tag t]… [--collection c]` | Create one with `url`; the title defaults to the URL. Bookmarks and feeds refuse a URL another item of their type has, archived ones included (exit code 5; `items.URLKey`: http and https, `www.`, a trailing slash, tracking parameters and spaces do not count, decisions 0112, 0113); articles do not. Bookmarks go to the notebook `bookmarks`, feeds to `feeds`, unless `--collection` (decisions 0114, 0116). Fetching an article's content is a later feature |
+| `life feed add <url> [--no-fetch]` | A feed is found first (`feeds.Discover`) and its url, kind, site and title set from it; no feed on a page that was read is exit code 5, an unreachable site a warning (added as given) (decision 0116) |
+| `life feed discover <url>` | The feeds of a page or site: the address itself if it is a feed; YouTube channel and playlist addresses mapped to `/feeds/videos.xml`; the page's `<link rel="alternate">` feeds (comment feeds last; YouTube's markup for the channel ID when it has none); else `/feed`, `/rss`, `/feed.xml`, `/rss.xml`, `/atom.xml`, `/index.xml`, `/feed.json`. Each is read to check it |
+| `life feed import <file.opml> [--notebook n] [--dry-run]`, `life feed export [file] [--archived]` | OPML in and out: folders ↔ categories, one item per URL key, notebook `feeds` |
+| `life feed status`, `life feed refresh [ref]` | The server's state of each feed (`GET /api/v1/feeds`); a read now (`POST /api/v1/feeds/refresh`) (decision 0116) |
+| `life feed entries [feed]... [--all\|--starred] [--category c] [-n 50]`, `life feed read <entry> [--keep-unread]`, `life feed mark read\|unread\|star\|unstar <entry>...`, `life feed mark read --all [--feed f]... [--category c] [--older-than 7d]` | The synced entries, newest first (unread by default); one as text (`render.FeedText`), marked read; their state. Entry refs are 4+ characters from the start or end of the ID (`store.EntryByRef`); tables show the last 10, as one read's IDs share their start (decision 0117). Without a feed named, `entries` and `mark --all` leave muted feeds out (decision 0118) |
+| `life bookmark browsers` | Browser profiles with bookmarks (`core/bookmarks`: Firefox, Chrome, Chromium, Brave, Edge, Vivaldi; Linux packages, Flatpak, Snap and Windows), the default browser and each browser's default profile marked, with bookmark counts (decision 0113) |
+| `life bookmark import [browser\|file] [--profile p] [--notebook n] [--dry-run]` | Import from a browser profile (default: the system's default browser, its default profile) or a file (Netscape HTML, `places.sqlite`, Chromium `Bookmarks`), read-only and from a copy. Folders become categories under the roots `Toolbar`, `Menu`, `Other`, `Mobile`; Firefox tags become tags; a URL any bookmark has (by `URLKey`) is skipped, and one the source has twice comes in once. One transaction; new bookmarks go to the notebook `bookmarks` (made when missing); `created` and the ID's time are the date the browser added it |
+| `life bookmark export [file] [--archived]` | Write bookmarks as Netscape HTML: `Toolbar` and `Other` as the marked folders, `Menu` at the top level, tags in `TAGS`, the body as `<DD>` |
+| `life bookmark check [ref]... [--all] [--category c]` | Check whether links still work (decision 0119): the bookmarks named, those of a category (with its lower levels), or with neither the addresses due (never checked, or last checked 30 days ago, a failed one after a day); `--all` every address. One GET per address following redirects, one site at a time; progress on stderr, then `checked N: …` and the broken and moved links (JSON with `--json`). Results go to this device's `bookmark_state`, as the app's background checks do; exit code 1 when no site answered (offline, nothing stored) |
+| `life bookmark merge <keep> <ref>...` | Merge copies of one address into `keep` (decision 0119): tags and links joined, notes appended after `---`, the furthest read status, category and `added_via` when `keep` has none; the others deleted; one transaction. A bookmark with another address is exit code 5 |
+| `life bookmark sync install\|uninstall [browser]...` | Register (or remove) `life` as the native messaging host `org.lifesuite.bookmarks` with the browsers named or found (Firefox, Chrome, Chromium, Brave, Edge, Vivaldi; Linux and Windows: manifest files, and registry keys on Windows), and write the extension to `browser-extension/` in the data folder (decision 0115) |
+| `life bookmark sync status\|pause\|resume\|allow\|forget` | The browsers and the synced browser profiles; refuse or take a profile's syncs, let a held-back sync go ahead once, forget a profile and its pairs |
+| `life bookmark sync extension <dir\|file.zip>` | Write the extension, unpacked (Chromium) or zipped (Firefox) |
+| (host) | A browser starts `life <chrome-extension://…/>` or `life <manifest> bookmarks@lifesuite.org`: `life` runs as the host, `browsersync.Session` on stdin and stdout (decision 0115) |
 | `life <type> attach <ref> <file>… [--insert]` | Attach files (50 MB each); prints a Markdown reference per file, or with `--insert` adds them to the end of the body (decision 0032) |
 | `life <type> attachments <ref>` | The item's attachments: ID, name, size, type, and whether the file is on this device |
 
@@ -833,7 +909,7 @@ Paths follow XDG on Linux and the platform conventions on macOS and Windows (dec
 
 ### MCP server (`life mcp`)
 
-`life mcp` serves MCP tools on stdin/stdout so an AI assistant can read and change the user's data (decision 0044). It is a client: it works on the local database through the core services, offline, and its changes sync like any other. The tools live in `core/mcp`, grouped in toolsets, one per domain (`notes`, `articles`, `memos`, `ideas`, `projects`, `tasks`, `calendar`, `journal`, `contacts`; decision 0049); each tool declares whether it reads, writes or may remove data, which becomes its MCP annotations. `[mcp]` in `config.toml` (or `--toolsets`, `--read-only`) chooses the toolsets and can leave out every tool that writes. Events, tasks, journal entries and contacts are read and written with the editor's fields (section 10), through `davdoc`, so only the properties that changed are rewritten. Updates carry the `updated` value the model read and are refused when the item changed since; there is no delete tool. An HTTP transport for remote assistants is *later*.
+`life mcp` serves MCP tools on stdin/stdout so an AI assistant can read and change the user's data (decision 0044). It is a client: it works on the local database through the core services, offline, and its changes sync like any other. The tools live in `core/mcp`, grouped in toolsets, one per domain (`notes`, `articles`, `memos`, `ideas`, `projects`, `bookmarks`, `feeds`, `tasks`, `calendar`, `journal`, `contacts`; decisions 0049, 0112; the `feeds` toolset also lists, reads and marks entries: `feed_entries_list`, `feed_entry_get`, `feed_entries_mark`, decision 0117); each tool declares whether it reads, writes or may remove data, which becomes its MCP annotations. `[mcp]` in `config.toml` (or `--toolsets`, `--read-only`) chooses the toolsets and can leave out every tool that writes. Events, tasks, journal entries and contacts are read and written with the editor's fields (section 10), through `davdoc`, so only the properties that changed are rewritten. Updates carry the `updated` value the model read and are refused when the item changed since; there is no delete tool. An HTTP transport for remote assistants is *later*.
 
 ### Shell integration
 
@@ -857,6 +933,8 @@ One Wails v3 project (`app/wails`) builds the desktop app (Linux first; macOS an
 | `SyncService` | `Status()`, `SyncNow(full)`, events `sync:started`, `sync:finished`, `sync:conflict`, `data:changed` |
 | `ConflictService` | `List(all)`, `Resolve(id)` |
 | `ImportService` | `Preview(dir, notebook)` (the dry run) and `Import(dir, notebook)` of a folder of Markdown notes, with `import:progress` events; desktop only (decision 0041). `UIService.ChooseFolder(title)` opens the folder picker |
+| `BookmarkService` | Bookmarks (decision 0114): `Add({url, title, category, notebook, read_later})` (a bare host gets `https://`; no title: the page's own, `bookmarks.PageInfo`, else the URL; a URL saved already, by `items.URLKey`, adds nothing and returns that bookmark with `existing`; no notebook given: `bookmarks`, as for imports, also for `life bookmark add` and MCP), `SameURL(url)` (the Add dialog's "saved already"), `Browsers()` and `Import(source, dryRun)` (decision 0113; desktop only, `Platform.browsers`), `Export(archived)` (the HTML bookmark file, saved with `shell.SaveData`); browser sync (decision 0115, desktop only): `BrowserSync()` (the browsers found and whether `life` is their host, the synced profiles, the `life` program found next to the app or on `PATH`), `SetUpBrowserSync(browsers)` (as `life bookmark sync install`), `SetBrowser(id, pause|resume|allow|forget)`. Site icons: `/favicon/<host>` (`App.FaviconHandler`), fetched once per host (the page's icon links, else `/favicon.ico`, at most 256 KiB), kept 30 days in the state directory's `favicons/` (a miss 7 days), off with `app.favicons`. The library (decision 0119): `Overview()` (view counts, top tags, link-check state), `Library({view, folder, exact, tag, site, status, added, query, notebook, sort, desc, offset, limit})` (a page of rows with what this device knows of each link and whether `/preview/<id>` may have a picture, the total, the folders the rows are in), `Detail(id)` (description, note, links, backlinks, copies of the address), `Triage(id)` (the card: three suggested folders, tags, a filed bookmark of the same site, up to 8 similar unsorted ones), `TriageGroups()` (the unsorted ones by suggested folder), `Opened(ids)`, `Merge(keep, ids)`, `FixURL(id)` (a moved bookmark's URL set to where it leads), `CheckLinks(query)` and `LinkChecks()`; event `bookmarks:checks`. Link checks run in the desktop app's background (`Platform.link_checks`; off with `app.link_checks`): 40 addresses a run, two minutes after start, 30 s apart while some are due. Page pictures: `/preview/<id>` (`App.PreviewHandler`, the page's `og:image`, at most 1 MiB, kept 30 days in the state directory's `previews/`, fetched only with link checks on; a page never checked is checked then, four at a time, and triage checks the next three cards ahead; a miss is a 404 that is not cached) |
+| `FeedService` | The Feeds screen (decision 0117): `Feeds()` (every feed with its total and unread entries, `core/feeds.Subscriptions`; all unread; starred), `Entries({feed, category, view, state, query, sort, since, until, before, limit})` (a page, newest or oldest first, with excerpts and the total; `next` pages on; muted feeds left out of the views), `Entry(id)` (the content, else the summary, as `render.FeedHTML`, with the reading time), `MarkEntries(ids, {read?, starred?})`, `MarkAllRead(query)`, `Refresh(id)` (`POST /api/v1/feeds/refresh`; not paired: an error), `Discover(url)` (each feed with posts a month, last post and latest titles), `Add({candidate, category})` (notebook `feeds`; a URL saved already is refused), `ImportOPML(file, dryRun)` (desktop only) and `ExportOPML()`; for Manage feeds (decision 0118) `Health()` (`GET /api/v1/feeds`; says when the server could not be asked), `Stats()` (entries a week over 8 weeks; the oldest unread), `SetFeed(id, {url, category, refresh, open, muted, hide})` (a URL another feed has is refused); `SetLater(id, on)` (a bookmark marked unread), `SaveBookmark(id)`, `SaveNote(id)` |
 | `SiteService` | The website of this device (decision 0042), desktop only: `State` (folder, sections, theme, hugo, warnings, the pages a build writes), `SetDir`, `Create(title, baseURL, notebooks)` (none = a section per type), `SaveSections`, `InstallTheme(source)`, `Build`, `Serve(port)` / `Refresh` / `StopServe` (hugo server on 127.0.0.1, event `site:server`), `OpenFolder` |
 | `SettingsService` | `Get` (server, device, editor, config file, every `config.toml` key and which ones the file sets, and the platform: what works on this device, decision 0034), `SetConfig(changes)` (writes keys of `config.toml`, changing only their lines, and applies them at once; decision 0040), `About` (version, commit, Go and Wails versions, this device, counts of its data), `Pair(url, code, name)`, `Unpair`, `SetPrefs` (theme, language; the site folder is kept, `SiteService.SetDir` changes it), `SetSystemLanguages` (the web view's languages, for what Go writes while no page runs), `SetSavedFilters(list)` (the menu's saved filters on this device, decision 0099) |
 
@@ -870,6 +948,8 @@ Bindings are generated by Wails into TypeScript. Every method works offline.
 | --- | --- | --- |
 | Home / Today | The day at a glance (late tasks, events, to buy, last journal entry); quick capture of a memo, task, idea or note (Tab switches the type); unsaved edits as banners (Resume, Discard); three columns that fill the window: tasks (Overdue / Today / Upcoming tabs, move to today, snooze, Move all to today, add a task for today), the agenda as a timeline of the day's hours with a now line and tomorrow, the journal (the week's days, today's entry written in place, prompts), shopping lists (together, duplicates merged, or one; decision 0066) and pinned items (decision 0106) | Same, single column |
 | Whiteboards | A screen of its own, `#/boards/<id>` (decision 0108; older `#/items/board` links redirect): a gallery of whiteboards (notes with `board: true`, left out of Notes; `ItemFilter.Boards`) with each one's picture (`ItemSummary.picture`), date and notebook, + to make one, and a search that also reads the words on the boards (`board_text`); the board beside it: title, notebook and tags edited in place, the save state (autosave 1.5 s after a change, on hide, on leaving, Ctrl+S), ⋯ (Open as a note, Fit, Delete), ⓘ Details (properties, links, attachments), the links count, Export (SVG with the scene, PNG at twice the size, PDF with a page per frame; `shell.SaveData`) and Present (frame by frame over the whole window, arrows and Esc). Excalidraw in the app's style on a dotted grid, clean lines and Nunito by default, properties on the right, Fit in its footer; the board's tools: sticky notes, *Add files* (attached, placed as a preview for pictures, downscaled to 1600 px, or as a card), the board's files, *Card or preview*, *Link to a note…* (`item:<id>` links, also added to `links`); a placed file's link opens it in the viewer over the board. A save stores `board.svg` with the scene, referenced at the top of the body, and the words in `board_text`, in one transaction (`ItemService.NewBoard`, `BoardPicture`, `SaveBoard`; decisions 0089, 0108). Minimap *later* | Same, one pane at a time; Export attaches the file to the board |
+| Bookmarks | In the menu between Contacts and Files (decisions 0114, 0119): `#/bookmarks?view=…\|folder=…&exact=1&tag=…&site=…&status=…&added=…&q=…&sort=…&desc=1&open=…`; `#/items/bookmark` without an item leads there. Left: the views (All, Unsorted, Read later, Added this week, Duplicates, Broken links, with counts), the folder tree without the browser roots (the subfolders of `Toolbar`, `Menu` and `Other` at the top with the folders outside them, a faint root beside two of one name; a root itself listed only for bookmarks directly in it; names typed in Move, Rename and New folder go under `Toolbar`, then `Menu`, then `Other`; categories keep the roots), `Mobile` left out of the tree, views, counts, search and triage; ⋯ → View options, per device (`settings` keys `bookmarks.hidden_roots`, `bookmarks.root_folders`): each source (the roots, folders outside them, no folder) with its counts and a switch per root, and roots merged at the top or shown as folders (fold, drop rows on a folder, new folder; right-click: open, rename or move, new folder inside, check links), top tags; ⋯ has View options, Import, Export, Browser sync and Check links, + adds. The library: the folder's path and "n bookmarks in m folders", one search (a pasted URL offers Add this link), chips for subfolders, tag, site, status (archived there) and date added, a sort; three layouts kept per device (table, cards with the page's picture, folders); 200 rows at a time as it scrolls. A row opens in place (the page's picture and description, URL, read status, note, links; a moved link with Fix URL, a broken one, copies with Merge; Open, Edit, Move, Delete); Ctrl and Shift select, and a bar moves (M), tags (T), keeps to read later (L), opens (O), archives (A) and deletes (Del). J/K, Enter opens, Space shows, X selects, E edits, / searches. `#/bookmarks/triage?mode=one\|batch`: the unsorted ones oldest first with the page, where it came from, three suggested folders (1–3, F), tags, up to 8 similar ones to file with it; File (Enter), Read later (L), Archive (A), Delete (D), Skip (S), Ctrl+Z; batch: groups by suggested folder with File all. The Add dialog, import, export and browser sync are those of decision 0113–0115 | One pane at a time (views and folders, library, triage) with a link back; details open in place; triage's actions in a bar at the bottom; no link checks, no import or export. A link shared from another app (`ACTION_SEND`, text) opens Add bookmark with the first `http(s)` URL of the text |
+| Feeds | In the menu between Bookmarks and Files, with the unread count of the feeds not muted (decisions 0117, 0118): `#/feeds?feed=…\|category=…\|view=today\|later&show=unread\|all\|starred&sort=oldest&q=…&entry=…`. Columns: the feeds (Today, All unread, Starred, Read later, then the folders with unread counts, empty ones too; fold, drag feeds onto a folder to move them, new folder, rename; a warning on failing feeds; right-click: mark all read, read now, open the site, edit; Manage feeds at the foot), the entries (grouped by day with Mark read; Unread / All / Starred, newest or oldest first, search; star, read later and read on hover; a paywall chip; paged as it scrolls) and the entry (progress bar, n of total, reading time; Reader or Original — the page in a sandboxed frame; star, read later, save as note, bookmark, open; the next entry as a card; `render.FeedHTML`: sanitised, links and images absolute, images lazy without a referrer; a YouTube video as its picture linking to it; an enclosure as a link). Three layouts kept per device: list with reader, cards, reader alone. Opening an entry marks it read; entries read there stay listed until another feed is picked. J/K, M, S, L, V, O, Shift+A. `#/feeds/manage`: cards (healthy, failing, silent 60 days, unread with Mark older than 7 days read) and a sortable table (folder, unread, posts a week, last fetch) whose rows open the feed's settings (fetch interval, open in, hide rules, rename, move, mute, read now, unsubscribe, Find new URL when failing), with bulk actions; Add feed (discover, preview, folder) and OPML import and export (desktop). Ctrl+B hides the feeds column | One pane at a time (feeds, entries, entry, Manage feeds) with a link back; Original opens the browser; no OPML |
 | Item list per type | Three panes: list (a filter field over title and text, where `#word` picks the tag; chips for notebook, tag, category (or none) for notes, projects and articles, status for ideas, projects and articles, the period it changed in, archived, pinned only; a Sort menu and "pinned on top", remembered per type on the device, decision 0061; *Save this filter in the menu*, decision 0099; rows grouped by date (this week, this month, each month, each year) with an excerpt and a meta line of category, status and tags, decision 0107), the selected item's view, its details; every item link opens here | List with the same filters and order; tap to open |
 | Categories (notes, projects, articles) | A view of the list (the List / Tree switch, decisions 0082, 0109, 0110): the list's header, filter field, chips and order stay; the list's items (all its filters) under their categories, an open category showing its lower categories then its items, *No category* last; counts that include the levels below, no count and greyed when nothing is in it; while the list is filtered empties are left out and a text filter opens what matches; hide empty (per type on the device) folds the empties into "N empty categories · Show", listed by path; one button that collapses all, or expands all when nothing is open; new category; List / Tree as one segmented control; indent guides, the open item a tint with a bar; hover + (new subcategory) and ⋯; a right-click menu with shortcuts: new subcategory N, rename F2, move M, merge into (an existing category: `MoveCategory`), show its items (the list with that category), pin to sidebar (a saved filter, decision 0099), delete Del (`RemoveCategory`: items kept); an item's own menu on its row; drag a category onto another to nest it, onto the empty space for the top level; arrows move and fold (a WAI-ARIA tree), Enter opens an item or folds a category, Home, End; a hint line at the bottom | The tree with its items; a tap folds a category or opens an item; no menu, dragging or hover actions |
 | Item view | On top, staying there while the text scrolls under it: a breadcrumb (notebook › category › title), Read / Edit, pin, publish (decision 0042), external editor, ⋯ (promote, delete); the title with a meta line (type, updated, created, words, read time) and its tags; the rendered Markdown. The Details column: Properties (a grid: type, notebook, fields, dates, pinned, archived), Outline (the headings, the one being read marked), Links (links and backlinks in one list, with direction), Attachments (drop files on it) (decision 0107) | Rendered view; the same details in a sheet |
@@ -879,7 +959,7 @@ Bindings are generated by Wails into TypeScript. Every method works offline.
 | Journal | Search by text, a month with the days that have an entry, stats (entries this year, best streak, days since the last), entries by month; the day's entry written in place and saved as you type (no "write one" step), with ‹ › Today, Write / Read, mood, tags, a formatting bar with `[[` completion and section prompts; "This day" beside it: the day's activity (Insert writes it into the entry), links both ways, on this day in earlier years, the last entry (decision 0101) | The entry first, then the month and the list; This day in a sheet |
 | Contacts | The title with the count and New; search by name, e-mail, phone or company; All, Starred and address book chips; letter headers, avatars and an A–Z rail; one line under each name. The contact: avatar, name and star, role and company, address book and tags; Call, Message, E-mail, Directions, Share vCard; a duplicate banner with Compare and Not the same; fields by kind with their type and the primary one, copy on hover; birthday with age and countdown; beside it Linked, Upcoming (the birthday) and Same company (decision 0102; the map preview is *later*); the contact centred on wide screens; New opens the form in a dialog over the contact shown, Edit changes it in place | List + detail; tap to call/email |
 | Search | Global, `Ctrl/Cmd+K`: the palette, commands and search (decision 0048); a found item opens in this window or in the quick viewer, as Settings → Appearance says, Shift+Enter the other way (decision 0062); `life-desktop --palette` in a window of its own; on Linux with `app.palette_apps`, the desktop's applications (their `.desktop` files) too, opened detached (decision 0096) | Search tab |
-| Menu | Search; Today (with its count), Tasks, Calendar, Journal, Contacts, Files; Items: All and each type with counts; Notebooks with their colours and counts, + makes one; Saved filters with counts (right-click: rename, move, delete); the sync state, conflicts and settings at the bottom (decision 0099) | More sheet |
+| Menu | Search; Today (with its count), Tasks, Calendar, Journal, Contacts, Bookmarks (decisions 0114, 0119), Feeds (unread entries, decision 0117), Files; Items: All and each type with counts; Notebooks with their colours and counts, + makes one; Saved filters with counts (right-click: rename, move, delete); the sync state, conflicts and settings at the bottom (decision 0099) | More sheet |
 | Sync & conflicts | Sync state at the bottom of the menu, conflicts view | Status in settings, conflict banner |
 | Notifications | While the app runs, reminders (`core/remind`, decision 0091) and sync problems (new conflicts, sync failing for an hour, a failed backup) as notifications through Wails' notifications service (D-Bus, Windows toasts; only with a session bus): a click opens what it is about, *Snooze 10 min*, *Done* on a task. Settings → Notifications: the `[notify]` keys, a test notification, what is coming in two days (`NotifyService`, decision 0092) | The same reminders, also while the app is closed: Go plans them (`App.NotificationPlan`), `AlarmManager` alarms post them at their minute, after a reboot too; *Snooze 10 min* and *Done* without opening the app; a tap opens the page (decision 0093) |
 | Logs | Settings → Logs: the app's log (`app.log` in the state directory, capped), newest first, with a level filter, Copy and Open the file (decision 0067) | Same, without Open |
@@ -912,7 +992,7 @@ The desktop and Android apps speak English and French (decision 0097); `life` an
 
 - Database and blobs in the app's private storage; device token in the Android Keystore.
 - Sync on launch, on resume, after changes, and in OS background tasks when the OS allows.
-- Quick capture from the share sheet (URL → article, text → memo) is a later milestone.
+- A link shared from another app opens Add bookmark (decision 0114). Quick capture of other shared text (text → memo) is *later*.
 - Platform code behind `//go:build android`. iOS is not a target (decision 0020).
 - **Risk:** Wails v3 mobile is younger than desktop. M2 includes a spike that builds a minimal app with SQLite and one sync call on Android. If it fails, the fallback is the same `core` compiled with `gomobile bind` inside a thin native shell. Result: the spike passed on Android, so M6 uses Wails (decision 0019).
 
@@ -930,6 +1010,7 @@ The desktop and Android apps speak English and French (decision 0097); `life` an
 - Task-list boxes become `<input data-task="<n>" disabled type="checkbox">`, numbered in document order. The app enables them in an item's text and the editor's preview: ticking box n changes the one character between its brackets (`x`, or a space to untick), found again in the saved body (`ItemService.SetTask`, refused when the item changed since it was shown) or in the editor's text (`ItemService.PreviewTask`) with the same parser (`render.ToggleTask`), so the numbers always match (decision 0054).
 - Extensions: GFM tables, task lists, footnotes, `[[id]]` wikilinks (resolved to titles), syntax highlighting. Highlighting uses CSS classes; the app serves one stylesheet for both themes at `/highlight.css` (`render.ThemedCSS`).
 - Frontmatter is never shown as text; it becomes the properties panel.
+- Feed entries (decision 0117) are HTML or text written for another site: `render.FeedHTML` keeps text, lists, tables, quotes, code, figures and images; makes links and images absolute against the entry's address; adds `loading="lazy"` and `referrerpolicy="no-referrer"` to images and `rel="noreferrer"` to links; drops classes, ids, styles, scripts, frames, forms and every URL scheme but http, https and mailto. Plain text (YouTube descriptions) becomes paragraphs with its addresses as links. `render.FeedText` gives the same as text for the CLI and MCP (links as `<url>`, images as `[image: alt]`), `render.FeedWords` the words alone for excerpts.
 
 ## 13. Search, links and attachments
 
@@ -987,12 +1068,12 @@ Search runs locally on every client with SQLite FTS5, so it works offline. The s
 
 - Binary `lifed` plus `lifed.toml` (listen address, data dir, TLS, retention, limits). Environment variables override the file (decision 0005):
   - File: `--config`, else `LIFED_CONFIG` (both must exist), else `/etc/lifed/lifed.toml` (optional).
-  - Keys: `listen` (default `127.0.0.1:5232`), `data_dir` (default `/var/lib/lifed`; database `lifed.db`, blobs `blobs/`), `[tls] mode` (`off` | `files`), `cert_file`, `key_file`, `[retention] tombstone_days` (180), `[limits] dav_object_bytes`, `item_body_bytes`, `blob_bytes`, `metrics_listen`, `log_level`, `trusted_proxies` (reverse proxies whose `X-Forwarded-For` gives the client's address for the limit of failed logins, decision 0035).
+  - Keys: `listen` (default `127.0.0.1:5232`), `data_dir` (default `/var/lib/lifed`; database `lifed.db`, blobs `blobs/`), `[tls] mode` (`off` | `files`), `cert_file`, `key_file`, `[retention] tombstone_days` (180), `[limits] dav_object_bytes`, `item_body_bytes`, `blob_bytes`, `[feeds] enabled` (true), `refresh_minutes` (60), `keep_days` (90), `workers` (4) (decision 0116), `metrics_listen`, `log_level`, `trusted_proxies` (reverse proxies whose `X-Forwarded-For` gives the client's address for the limit of failed logins, decision 0035).
   - Environment: `LIFED_<SECTION>_<KEY>`, e.g. `LIFED_DATA_DIR`, `LIFED_TLS_MODE`, `LIFED_LIMITS_BLOB_BYTES`.
   - `tls.mode = "off"` is only accepted on a loopback listen address, i.e. behind a local reverse proxy that terminates TLS. Tailscale certificates use `files`. Built-in ACME is not implemented yet.
   - Unknown keys are an error.
 - Docker image and a systemd unit provided (`deploy/`, decision 0027).
-- `lifed serve` runs the server; it migrates at start (`lifed migrate` does only that). Migrations are forward-only and tested on a copy of real data first. Expired tombstones are purged at start and daily; then attachment files no row names, older than 24 hours, are deleted (decision 0032).
+- `lifed serve` runs the server; it migrates at start (`lifed migrate` does only that). Migrations are forward-only and tested on a copy of real data first. Expired tombstones are purged at start and daily; then attachment files no row names, older than 24 hours, are deleted (decision 0032). The feed reader (`server/feedreader`, decision 0116) looks once a minute for feeds that are due and removes expired entries hourly; a new entry whose title matches one of its feed's `hide` rules is saved read (decision 0118).
 - Logs: structured JSON (`log/slog`). Metrics: optional `/metrics` (Prometheus) on a separate port.
 - Admin commands: `lifed pair [--admin] [--qr --url <url>]`, `lifed devices list|revoke|add-dav|admin|unadmin` (M2, decisions 0017, 0070); `lifed collections list|new|rename|rm`, `lifed export <dir> [--git]`, `lifed check [--blobs]` (integrity check: SQLite, change log, DAV objects and etags, collections, FTS, attachment files; `--blobs` also checks each file's SHA-256), `lifed backup <file>` and `lifed restore <backup>` (a backup name, folder or database file; M4, decisions 0027, 0073); `lifed backups [list]|now|schedule` (decision 0072). They are top-level commands, not under `lifed admin`.
 - `lifed serve` holds an exclusive lock on `<data_dir>/lifed.lock`; `lifed restore` refuses to run while it is held.

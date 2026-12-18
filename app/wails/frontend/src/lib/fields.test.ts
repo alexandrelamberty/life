@@ -7,6 +7,11 @@ describe('fields', () => {
     expect(choices('idea', 'status')).toContain('seed')
     expect(choices('note', 'status')).toBeNull()
     expect(choices('project', 'due')).toBeNull()
+    // Bookmarks: the list filters by reading state; the property can be cleared (decision 0112).
+    expect(choices('bookmark', 'status')).toEqual(['unread', 'reading', 'read'])
+    expect(choices('bookmark', 'read_status')).toEqual(['', 'unread', 'reading', 'read'])
+    expect(choices('feed', 'kind')).toEqual(['rss', 'atom', 'json', 'youtube'])
+    expect(choices('feed', 'url')).toBeNull()
   })
   it('builds set expressions', () => {
     expect(setExpr('due', ' 2027-03-31 ')).toBe('due=2027-03-31')

@@ -5,6 +5,14 @@ const status: Record<string, string[]> = {
   project: ['planned', 'active', 'paused', 'done', 'cancelled'],
   idea: ['seed', 'growing', 'ready', 'done', 'dropped'],
   article: ['unread', 'reading', 'read'],
+  bookmark: ['unread', 'reading', 'read'], // the list's filter: read_status (decision 0112)
+}
+
+// Fields with fixed values besides status. "" is a value the user can pick:
+// a plain bookmark has no reading state.
+const fixed: Record<string, Record<string, string[]>> = {
+  bookmark: { read_status: ['', 'unread', 'reading', 'read'] },
+  feed: { kind: ['rss', 'atom', 'json', 'youtube'] },
 }
 
 // i18n: status.*
@@ -14,7 +22,7 @@ export const statusName = (v: string) => tx(`status.${v}`, undefined, v)
 /** choices lists the values of a field of an item type, or null for free text. */
 export function choices(type: string, field: string): string[] | null {
   if (field === 'status') return status[type] ?? null
-  return null
+  return fixed[type]?.[field] ?? null
 }
 
 /** setExpr is the `life <type> set` expression for a value; "" clears the field. */

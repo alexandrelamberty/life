@@ -89,10 +89,11 @@ become its attachments, and links between the files become wikilinks. A file
 imported before is not imported again.
 
 --type imports the files as another item type (decision 0084): memo, note,
-project, idea or article. Frontmatter keys named as a field of the type fill it
-(a project's status and due, an article's url and rating); a value the field
-refuses stays an extra key. Folders give notes, projects and articles their
-category, and memos and ideas one tag ("Home / Garden" becomes home/garden).`,
+project, idea, article, bookmark or feed. Frontmatter keys named as a field of
+the type fill it (a project's status and due, an article's or bookmark's url);
+a value the field refuses stays an extra key. Folders give notes, projects,
+articles, bookmarks and feeds their category, and memos and ideas one tag
+("Home / Garden" becomes home/garden).`,
 		Args: exactArgs(1, "<dir>"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := cmd.Context()
@@ -103,7 +104,7 @@ category, and memos and ideas one tag ("Home / Garden" becomes home/garden).`,
 			if markdown {
 				t := model.ItemType(typ)
 				if !t.Valid() {
-					return usagef("--type: unknown item type %q (memo, note, project, idea, article)", typ)
+					return usagef("--type: unknown item type %q (memo, note, project, idea, article, bookmark, feed)", typ)
 				}
 				return e.importMarkdown(ctx, a, args[0], notebook, t, dryRun)
 			}
@@ -154,7 +155,7 @@ category, and memos and ideas one tag ("Home / Garden" becomes home/garden).`,
 	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "print the plan without writing")
 	cmd.Flags().BoolVar(&markdown, "markdown", false, "import a folder of Markdown files as items (notes unless --type)")
 	cmd.Flags().StringVar(&notebook, "notebook", "notes", "with --markdown: the notebook the items go to (created when missing)")
-	cmd.Flags().StringVar(&typ, "type", "note", "with --markdown: the item type the files become (memo, note, project, idea, article)")
+	cmd.Flags().StringVar(&typ, "type", "note", "with --markdown: the item type the files become (memo, note, project, idea, article, bookmark, feed)")
 	e.completeNotebooks(cmd, "notebook")
 	cmd.RegisterFlagCompletionFunc("type", func(*cobra.Command, []string, string) ([]string, cobra.ShellCompDirective) {
 		var out []string

@@ -54,7 +54,7 @@ func (e *Env) wrote() {
 
 // Instructions tell the model what the server is for and how to treat what
 // it reads.
-const Instructions = `Life Suite holds the user's personal data: notes, articles, memos, ideas, projects, tasks, calendar events, journal entries and contacts, in a local database that syncs to their own server.
+const Instructions = `Life Suite holds the user's personal data: notes, articles, memos, ideas, projects, bookmarks, feeds, tasks, calendar events, journal entries and contacts, in a local database that syncs to their own server.
 
 - Find items with the list and search tools (tasks_list, events_agenda, journal_list, contacts_search for the others); read one with its get tool before you change it.
 - Dates and times are in the user's time zone; list results carry the current day or time. Tools that take a date also take words: today, tomorrow 9:00, fri, +3d.

@@ -35,6 +35,11 @@ const (
 	PathBlobs    = "/api/v1/blobs/" // + lower-case hex SHA-256: PUT, GET, HEAD
 	PathSelf     = "/api/v1/devices/self"
 
+	// Feeds the server reads (decision 0116): GET their state; POST
+	// PathFeedsRefresh to read one or all of them now.
+	PathFeeds        = "/api/v1/feeds"
+	PathFeedsRefresh = "/api/v1/feeds/refresh"
+
 	// Admin devices only (decision 0070); 403 for the others.
 	PathAdminDevices = "/api/v1/admin/devices"    // GET: list; + "/{id}/revoke" POST, + "/{id}/admin" PUT
 	PathPairCodes    = "/api/v1/admin/pair-codes" // POST: a one-time pairing code (decision 0071)
@@ -247,4 +252,34 @@ type PushResponse struct {
 // Error is the body of every non-2xx answer.
 type Error struct {
 	Error string `json:"error"`
+}
+
+// FeedStatus is how the server last read one feed (GET /api/v1/feeds).
+type FeedStatus struct {
+	FeedID    string     `json:"feed_id"`
+	Title     string     `json:"title"`
+	URL       string     `json:"url"`
+	Archived  bool       `json:"archived,omitempty"` // not read while archived
+	LastFetch *time.Time `json:"last_fetch,omitempty"`
+	LastOK    *time.Time `json:"last_ok,omitempty"`
+	NextFetch *time.Time `json:"next_fetch,omitempty"` // nil = at the next look (within a minute)
+	LastError string     `json:"last_error,omitempty"`
+	Errors    int        `json:"errors,omitempty"` // failures in a row
+	Gone      bool       `json:"gone,omitempty"`   // answered 410: not read until its URL changes
+	Entries   int        `json:"entries"`
+	Unread    int        `json:"unread"`
+}
+
+// Feeds is the answer to GET /api/v1/feeds.
+type Feeds struct {
+	Enabled bool         `json:"enabled"` // lifed.toml feeds.enabled
+	Feeds   []FeedStatus `json:"feeds"`
+}
+
+// FeedRefresh asks the server to read a feed now, or every feed when
+// FeedID is empty (POST /api/v1/feeds/refresh). The answer says how many
+// were made due; they are read within seconds.
+type FeedRefresh struct {
+	FeedID string `json:"feed_id,omitempty"`
+	Due    int    `json:"due,omitempty"`
 }

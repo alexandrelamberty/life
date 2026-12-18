@@ -25,12 +25,18 @@ type Platform struct {
 	// Apps: the desktop's applications can open from the command palette
 	// (decision 0096); Linux only.
 	Apps bool `json:"apps"`
+	// Browsers: bookmarks can be imported from the browsers installed here
+	// and from a file (decision 0114).
+	Browsers bool `json:"browsers"`
+	// LinkChecks: bookmarked links are checked in the background while the
+	// app is open (decision 0119); the desktop only.
+	LinkChecks bool `json:"link_checks"`
 }
 
 // The platforms the app runs on.
 var (
 	DesktopPlatform = Platform{Name: "desktop", ExternalEditor: true, OpenFiles: true, RunCode: true, ImportFolder: true, Website: true,
-		Apps: runtime.GOOS == "linux"}
+		Apps: runtime.GOOS == "linux", Browsers: true, LinkChecks: true}
 	AndroidPlatform = Platform{Name: "android", Mobile: true}
 )
 

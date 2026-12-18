@@ -17,6 +17,8 @@ var (
 	ErrNotEmpty = errors.New("collection is not empty")
 	// ErrSlugTaken: another live collection of the same kind has the slug.
 	ErrSlugTaken = errors.New("slug already in use")
+	// ErrAmbiguous: a short ID matches several objects.
+	ErrAmbiguous = errors.New("several match; give more of the ID")
 )
 
 // Tx is a write transaction. Every data mutation made through it writes its

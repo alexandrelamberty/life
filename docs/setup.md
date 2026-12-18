@@ -261,8 +261,15 @@ sudo -u lifed lifed serve
 `serve` answers the sync API under `/api/` and CalDAV/CardDAV under `/dav/` (see
 *Calendars and contacts over DAV* below). It logs JSON lines to stderr (one per request, at `log_level`), stops cleanly
 on Ctrl-C or SIGTERM, and removes deleted items older than
-`retention.tombstone_days` at start and then daily. Clients reach it over HTTPS
-only (see *Configure*).
+`retention.tombstone_days` at start and then daily. It also reads the feeds of your
+feed items (decision 0116): each one every hour (`feeds.refresh_minutes`, or the
+feed's own `refresh`), asking only for what changed; their entries reach your
+devices when they sync, and entries older than 90 days (`feeds.keep_days`) are
+removed unless starred. A feed that fails is tried again later and later (at most
+daily); one that answers *410 Gone* is not read again until its URL changes; one
+that moved for good gets its new URL. The server reads any address a feed item
+names, local network ones included. Clients reach it over HTTPS only (see
+*Configure*).
 
 Only one `lifed serve` can run on a data directory: a second one exits with
 "lifed is running on <data_dir>".
@@ -653,18 +660,19 @@ The grammar is `life <noun> <verb> [args] [flags]`. Run `life --help`, or
 
 #### Items
 
-There are five item types: `memo`, `note`, `project`, `idea` and `article`. Every
-type has the same verbs.
+There are seven item types: `memo`, `note`, `project`, `idea`, `article`,
+`bookmark` and `feed`. Every type has the same verbs, except that bookmarks and
+feeds have no `publish` (they are not put on the website).
 
 | Command | Does |
 | --- | --- |
 | `life <type> new [title] [--tag t]… [--collection c] [--no-edit]` | Create an item. Opens the editor, unless `--no-edit` is given or text is piped on stdin (it becomes the body) |
-| `life <type> list [--tag t]… [--status s] [--archived\|--all] [--sort order] [--pinned-first] [--limit n] [--collection c]` | List items, newest change first. `--sort` takes `updated` or `created` (newest first), `title` (A to Z), or `updated-asc`, `created-asc`, `title-desc` the other way round; `--pinned-first` lists pinned items before the others. Pinned items are marked `*`. Archived items are hidden unless `--archived` (only archived) or `--all`. For notes, `--category c` lists that category and those under it (case ignored), and the fourth column is the category |
-| `life note\|project\|article categories` | The categories of that type, with how many items each has |
-| `life note\|project\|article categories tree` | The same as a tree; each count includes the levels below |
-| `life note\|project\|article categories add <category>` | Make an empty category, to fill later. It is kept on this device only, until an item has it |
-| `life note\|project\|article categories mv <category> <new>` | Rename or move a category with everything below it. Into an existing category, the two merge |
-| `life note\|project\|article categories rm <category> [--to c\|--none]` | Remove a category. Its items go to the category above it, to `--to`, or to no category with `--none`; the levels below move up with them. No item is deleted |
+| `life <type> list [--tag t]… [--status s] [--archived\|--all] [--sort order] [--pinned-first] [--limit n] [--collection c]` | List items, newest change first. `--sort` takes `updated` or `created` (newest first), `title` (A to Z), or `updated-asc`, `created-asc`, `title-desc` the other way round; `--pinned-first` lists pinned items before the others. Pinned items are marked `*`. Archived items are hidden unless `--archived` (only archived) or `--all`. For notes, `--category c` lists that category and those under it (case ignored), and the fourth column is the category. For bookmarks, `--view` lists one of the app's views: `unsorted` (no folder, or directly in `Other` or `Mobile`), `later`, `week` (added in the last 7 days), `duplicates`, `broken` (as checked on this computer) or `archived` |
+| `life note\|project\|article\|bookmark\|feed categories` | The categories of that type, with how many items each has |
+| `life note\|project\|article\|bookmark\|feed categories tree` | The same as a tree; each count includes the levels below |
+| `life note\|project\|article\|bookmark\|feed categories add <category>` | Make an empty category, to fill later. It is kept on this device only, until an item has it |
+| `life note\|project\|article\|bookmark\|feed categories mv <category> <new>` | Rename or move a category with everything below it. Into an existing category, the two merge |
+| `life note\|project\|article\|bookmark\|feed categories rm <category> [--to c\|--none]` | Remove a category. Its items go to the category above it, to `--to`, or to no category with `--none`; the levels below move up with them. No item is deleted |
 | `life <type> show <ref> [--raw\|--render]` | Print the item as Life Markdown. `--raw` prints only the body; `--render` formats it for the terminal |
 | `life <type> edit <ref>` | Edit the item in your editor (see below) |
 | `life <type> set <ref> key=value…` | Change fields without the editor |
@@ -673,7 +681,27 @@ type has the same verbs.
 | `life <type> convert <ref> <new-type>` | Change the type. Fields the new type lacks move to extra fields, so converting back restores them |
 | `life memo "text"` | Capture a memo in one line |
 | `life idea promote <ref>` | Create a project from an idea; both are linked and the idea's `promoted_to` is set |
-| `life article add <url> [--title t] [--tag t]…` | Save an article by URL (fetching its content is *later*) |
+| `life article\|bookmark\|feed add <url> [--title t] [--tag t]… [--collection c]` | Save an article, a bookmark or a feed by URL; the title is the URL unless `--title`. A bookmark or feed whose URL is already saved (`http`/`https`, `www.`, a trailing slash and tracking parameters do not count) is refused with exit code 5. A bookmark goes to the notebook `bookmarks`, a feed to `feeds` (made when missing) unless `--collection` names one. Fetching an article's content and a page's title are *later* |
+| `life feed add <url> [--no-fetch]` | For a feed, `<url>` may be the feed or its site (`https://` is added when missing): `life` finds the feed as `life feed discover` does, adds the first one with its title, kind and site, and lists the others it found. A page with no feed is refused (exit code 5); when the site cannot be reached, the URL is added as given with a warning. `--no-fetch` adds it as given without reading anything |
+| `life feed discover <url>` | List the feeds of a page or site, the best first, each read once to check it (URL, kind, entries, title): the page's feed links, a YouTube channel's or playlist's videos (an `@name` page too), or else the usual feed addresses (`/feed`, `/rss.xml`, `/atom.xml`…). Exit code 3 when there is none |
+| `life feed import <file.opml> [--notebook n] [--dry-run]` | Import the feeds of an OPML file, as feed readers export them: folders become categories, a URL a feed already has is skipped, new feeds go to the notebook `feeds` (made when missing). Nothing is fetched |
+| `life feed export [file] [--archived]` | Write the feeds as an OPML file, which feed readers import (stdout without a file); categories become folders |
+| `life feed status` | How the server last read each feed: when, when next, its entries (and unread ones) and the last error. Needs the server (`life login`) |
+| `life feed refresh [ref]` | Ask the server to read a feed, or every feed, now; the new entries arrive with the next `life sync`. A feed not yet on the server is refused |
+| `life feed entries [feed]... [--all] [--starred] [--category c] [-n 50]` | The entries synced from the server, newest first: the unread ones of every feed (or of those named, or of a category and below it); `--all` adds the read ones, `--starred` lists only starred ones. Muted feeds are left out unless named. `•` marks unread, `★` starred. The first column is the entry's ref |
+| `life feed read <entry> [--keep-unread]` | Print an entry as text (title, feed, date, address, then its content or summary, links as `<url>`) and mark it read. `<entry>` is the ref `entries` shows, or 4 or more characters from the start or end of its ID |
+| `life feed mark read\|unread\|star\|unstar <entry>...` | Change entries' state; it syncs to your other devices |
+| `life feed mark read --all [--feed f]... [--category c] [--older-than 7d]` | Mark every entry read (muted feeds left out unless named), or those of some feeds, of a category, or older than a number of days |
+| `life bookmark browsers` | The browser profiles with bookmarks on this computer (Firefox, Chrome, Chromium, Brave, Edge, Vivaldi; Linux and Windows), each with its bookmark count; DEFAULT says which is the default browser and each browser's default profile |
+| `life bookmark import [browser\|file] [--profile p] [--notebook n] [--dry-run]` | Import bookmarks from a browser (the default browser when none is named; its default profile unless `--profile`) or a file (an exported `.html`, a `places.sqlite`, a Chromium `Bookmarks`). Folders become categories under `Toolbar`, `Menu`, `Other` or `Mobile`; Firefox tags become tags; a URL already bookmarked is skipped. New bookmarks go to the notebook `bookmarks` (made when missing). Lists failures, or everything with `--dry-run` |
+| `life bookmark export [file] [--archived]` | Write the bookmarks as an HTML bookmark file, which every browser imports (stdout without a file) |
+| `life bookmark check [ref]... [--all] [--category c]` | Check whether links still work: the bookmarks named, those of a category (and below), or without either the ones due (never checked, or more than 30 days ago; a failed one after a day). `--all` checks every one. Lists the broken and moved links (see *Checking links*). Exit code 1 when no site answered (offline) |
+| `life bookmark merge <keep> <ref>...` | Merge copies of one address into `keep`: their tags, links and notes are added to it, and they are deleted. Exit code 5 for a bookmark with another address |
+| `life bookmark sync install [browser]... [--program p]` | Register `life` as the Life bookmarks extension's host with the browsers named, or every one found, and write the extension to `browser-extension/` in the data folder (see *Bookmarks in the browser*) |
+| `life bookmark sync uninstall [browser]...` | Unregister `life` from the browsers named, or all |
+| `life bookmark sync status` | Which browsers are found and registered, and each synced browser profile: its last sync, how many bookmarks are paired, and whether it is paused, held back or failing |
+| `life bookmark sync pause\|resume\|allow\|forget <browser>` | Refuse a browser profile's syncs, take them again, let a held-back sync go ahead once, or forget the profile (its next sync pairs by URL again). `<browser>` is the profile's ID from `status` (or its start) or its browser's name when only one profile has it |
+| `life bookmark sync extension <dir\|file.zip> [--browser chromium\|firefox]` | Write the extension unpacked into a folder (Chromium family) or as a zip (Firefox) |
 
 
 A `<ref>` is a full ID, a unique ID prefix of 4 or more characters, or part of the
@@ -741,10 +769,12 @@ Fields per type:
 | idea | `status`: seed, growing, ready, done, dropped; `promoted_to` (project ID) |
 | project | `status`: planned, active, paused, done, cancelled; `start`, `due` (dates); `area`; `category`; `sources`, `websites` (lists of `http(s)://` URLs: where its source code is, its sites; at most 20 each) |
 | article | `url`, `author`, `site`, `category`, `published` (date), `read_status`: unread, reading, read; `rating` (1–5) |
+| bookmark | `url` (any absolute URL: `https://…`, `file://…`, a `javascript:` bookmarklet); `site` (`http(s)://`); `category` (the folder); `read_status`: empty, or unread (on the read-later list), reading, read |
+| feed | `url` (the feed, `http(s)://`); `kind`: rss, atom, json, youtube; `site` (`http(s)://`); `category`; `refresh` (minutes between reads, 15 to 10080; empty = the server's default); `open`: reader, original (the view its entries open in, in the app); `muted`: true, false (left out of the unread lists and counts); `hide` (words: a new entry whose title contains one, case ignored, arrives read; `life feed set` splits on spaces, the app's Manage feeds keeps phrases whole) |
 
 Dates are written `YYYY-MM-DD`.
 
-A note's, project's or article's `category` places it in a topic tree:
+A note's, project's, article's, bookmark's or feed's `category` places it in a topic tree:
 `Software Engineering / Tools`; each type has its own (`life project list
 --category`, `life article categories`).
 Any `/` separates levels and spaces are tidied, so `Software/Go` is stored as
@@ -1173,7 +1203,7 @@ life import --markdown ~/notes --dry-run      # what would happen, one line per 
 life import --markdown ~/notes                # into the notebook "notes"
 life import --markdown ~/notes --notebook kb  # another notebook (created when missing)
 life note categories                          # the categories it found
-life import --markdown ~/projects-md --type project  # as projects (memo, note, project, idea, article)
+life import --markdown ~/projects-md --type project  # as projects (memo, note, project, idea, article, bookmark, feed)
 ```
 
 Every `.md` file becomes a note, or an item of the `--type` given (`.git`,
@@ -1205,9 +1235,10 @@ Every `.md` file becomes a note, or an item of the `--type` given (`.git`,
 - **Other types** (`--type`, decision 0084). Frontmatter keys named as a field
   of the type fill it: a project's `status`, `start`, `due`, `area`; an
   article's `url`, `author`, `site`, `published`, `read_status`, `rating`; an
-  idea's `status`; a memo's `due`. A value the field refuses (`status: someday`
+  idea's `status`; a memo's `due`; a bookmark's `url`, `site`, `read_status`; a
+  feed's `url`, `kind`, `site`, `refresh`, `open`, `muted`, `hide`. A value the field refuses (`status: someday`
   on a project) stays a field of the item and the line says why, ending in
-  `kept as an extra key`. Projects and articles get the category like
+  `kept as an extra key`. Projects, articles, bookmarks and feeds get the category like
   notes; memos and ideas have none, so the folders become one tag:
   `home/garden/pond.md` → `home/garden`. `source` is a plain field except on
   notes. A memo's title becomes the first line of its text. A file imported
@@ -1219,6 +1250,195 @@ category and anything to look at; the summary goes to stderr. The exit code is
 
 All your devices and the server need a build with categories (decision 0041)
 before notes with one sync: an older build cannot read them.
+
+#### Bookmarks from the browser
+
+`life bookmark import` brings a browser's bookmarks in as bookmark items (decision
+0113). The browser can stay open: its files are only read.
+
+```sh
+life bookmark browsers                       # which browsers and profiles were found
+life bookmark import --dry-run               # the default browser: what would come in
+life bookmark import                         # import it
+life bookmark import firefox --profile work  # another browser or profile
+life bookmark import ~/bookmarks.html        # an exported file (any browser)
+life bookmark export ~/life-bookmarks.html   # back out, for any browser to import
+```
+
+```text
+$ life bookmark browsers
+BROWSER   PROFILE   DEFAULT  INSTALL  BOOKMARKS  FILE
+chromium  Person 1  profile  system   3          /home/me/.config/chromium/Default/Bookmarks
+$ life bookmark import chromium --dry-run
+ACTION  TITLE  CATEGORY       URL                                DETAIL
+add     Go     Toolbar        https://go.dev/
+add     Delve  Toolbar / Dev  https://github.com/go-delve/delve
+add     LWN    Other          https://lwn.net/
+would import 3 bookmark(s) from Chromium (Person 1) into bookmarks; 0 saved already, 0 duplicate(s), 0 failed
+```
+
+- **Folders** become the bookmark's `category`, below the browser's root folder,
+  named the same in every browser and language: `Toolbar` (the bookmarks bar),
+  `Menu` (Firefox's bookmarks menu), `Other` and `Mobile`. A `/` in a folder's
+  name becomes `-`, since it would start a new level.
+- **Firefox tags** become tags. Firefox's smart folders (`place:` queries) and
+  separators are left out; bookmarklets (`javascript:`) come in.
+- **Once per URL.** A URL a bookmark already has, archived ones included, is not
+  added again, and a URL the browser has in several folders comes in once, from the
+  first. `http` and `https`, `www.`, a trailing slash and tracking parameters
+  (`utm_…`, `fbclid`…) do not make URLs different. Running the import again adds
+  only new bookmarks; it never changes or removes one.
+- **Dates.** A bookmark keeps the date the browser added it as its `created`.
+- **HTML files.** In a browser's export, the folder marked as the toolbar is
+  `Toolbar`, the one marked as other bookmarks `Other`, and everything else at the
+  top `Menu` (Firefox writes its menu there). A file without those marks keeps its
+  own folders. `life bookmark export` writes the same way, so a file it writes
+  reads back as it was, except `Mobile` and categories outside the four roots,
+  which come back under `Menu`.
+
+#### Bookmarks in the browser
+
+The Life bookmarks extension keeps a browser's bookmarks and yours the same, both
+ways (decision 0115), in Firefox and the Chromium family (Chrome, Chromium, Brave,
+Edge, Vivaldi) on Linux and Windows. It syncs when the browser starts, a few seconds
+after its bookmarks change, and every five minutes (for changes made in Life). The
+extension cannot reach your data by itself: each time, the browser starts `life`,
+which does the sync on this computer's database. So the `life` program must be
+installed (the desktop app alone is not enough), and Flatpak and Snap browsers, whose
+sandbox does not run programs outside it, cannot sync.
+
+1. Register `life` with your browsers. This also writes the extension to
+   `browser-extension/` in life's data folder (`~/.local/share/life` on Linux):
+
+   ```text
+   $ life bookmark sync install
+   Registered /usr/bin/life with Firefox, Brave.
+   Chromium family: open the extensions page (chrome://extensions, brave://extensions…),
+   turn on Developer mode, Load unpacked: /home/me/.local/share/life/browser-extension/chromium
+   Firefox: install /home/me/.local/share/life/browser-extension/firefox.zip (see docs/setup.md, Bookmarks in the browser)
+   ```
+
+   The desktop app does the same: Bookmarks → the sync button (↻) → *Set up these
+   browsers*. Run it again after moving `life` to another folder.
+2. Add the extension to the browser:
+   - **Chrome, Chromium, Brave, Edge, Vivaldi:** open the extensions page, turn on
+     *Developer mode*, choose *Load unpacked* and pick the `chromium` folder above.
+     After updating Life, run `life bookmark sync install` again and press the
+     extension's reload button.
+   - **Firefox:** a release Firefox installs only extensions signed by Mozilla; a
+     signed Life bookmarks is *later*. Until then, either load it for this session
+     (`about:debugging` → *This Firefox* → *Load Temporary Add-on…* → `firefox.zip`;
+     it goes away when Firefox quits), or in Firefox Developer Edition or Nightly set
+     `xpinstall.signatures.required` to `false` in `about:config` and install
+     `firefox.zip` from *Add-ons* → ⚙ → *Install Add-on From File…*.
+3. The first sync starts at once. The extension's button shows how it went, with
+   *Sync now*.
+
+```text
+$ life bookmark sync status
+BROWSER   FOUND  REGISTERED  PROGRAM
+firefox   no     no
+chrome    no     no
+chromium  no     no
+brave     yes    yes         /usr/bin/life
+edge      no     no
+vivaldi   no     no
+
+ID          BROWSER    LAST SYNC         PAIRED  STATE
+b24acf94-e  Brave 156  2026-12-18 02:11  3       ok
+```
+
+How the two sides are kept the same:
+
+- **The first sync** of a browser profile pairs each of its bookmarks with the
+  bookmark that has its URL (as the import compares them: `http`/`https`, `www.`, a
+  trailing slash and tracking parameters do not count). Where the two differ, Life's
+  title and category win, except that a bookmark without a category in Life takes the
+  browser's folder. The browser's other bookmarks become bookmarks in the notebook
+  `bookmarks`; Life's other bookmarks are added to the browser. A URL the browser has
+  twice is synced once; the second copy is left alone. Nothing is removed by a first
+  sync.
+- **After that**, a change on either side goes to the other: the title, the URL, and
+  the folder, which is the category (`Toolbar / Dev` is the folder *Dev* on the
+  bookmarks bar). When both sides changed the same thing since the last sync, Life's
+  change wins.
+- **Removing.** A bookmark removed in the browser is archived in Life (unarchive it
+  and it comes back). A bookmark archived or deleted in Life is removed from the
+  browser. If the other side changed it in the meantime, it is kept and comes back
+  instead.
+- **Folders.** A category is created as folders where needed. A category that starts
+  with none of the root folders goes under *Other bookmarks* (`Dev / Go` becomes
+  *Other bookmarks › Dev › Go*); a category under `Menu` goes under *Other
+  bookmarks › Menu* in the Chromium family, which has no bookmarks menu. A folder that
+  a sync empties is removed; other empty folders are left alone.
+- **Safety.** A sync that would remove more than 20 bookmarks (and more than a tenth
+  of those paired) is held back, as when a browser lost its bookmarks. `life
+  bookmark sync status` says why; `life bookmark sync allow <browser>` (or *Allow* in
+  the app) lets the next sync go ahead.
+- **Several browsers** each sync with Life, and so with each other through it. If a
+  browser also syncs its bookmarks across computers itself (Firefox Sync, Chrome
+  sync), set up Life's sync for it on one computer only: on two, each would add the
+  bookmarks the other added, and the browser's sync would bring the copies over
+  (Life then leaves the second copy of a URL alone, but the browser keeps both).
+- **Not synced:** separators, the order inside a folder (Life adds new bookmarks at
+  the end), Firefox tags, and descriptions. Pause a browser with `life bookmark sync
+  pause <browser>`.
+
+#### Checking links
+
+Pages move and disappear. The desktop app checks your bookmarks' links in the
+background, about once a month each, one site at a time (decision 0119; Settings →
+Appearance → *Check bookmark links*, `app.link_checks`). *Broken links* in
+Bookmarks lists the pages that are gone, or that did not answer twice in a row. A
+moved page shows where it went, with *Fix URL*. The same check fetches each
+page's description and picture for the details and the cards; a card or triage
+card not checked yet is checked when it shows, so its picture comes at once. What
+it finds stays on that computer. The phone does not check. From the terminal:
+
+```console
+$ life bookmark check --category Other --all
+checking 154 address(es)…
+  25/154
+  …
+checked 154: 3 ok, 1 moved, 2 gone, 147 error, 1 restricted
+ID          TITLE                  LINK                                    URL
+01KBS35DF8  A page that is gone    gone 404                                http://127.0.0.1:8765/gone
+01KBS35GD0  Deleted blog post      gone 404                                http://127.0.0.1:8765/gone2
+01KBS35EEG  An article that moved  moved → http://127.0.0.1:8765/new-home  http://127.0.0.1:8765/moved
+```
+
+- **ok**, **moved** (a permanent redirect, 301 or 308, to another address),
+  **gone** (404 or 410), **error** (no answer: a broken link from the second time
+  in a row), **restricted** (the site refuses robots: 401, 403, 405, 406, 429; the
+  page may well be fine) and **skipped** (not a web address).
+- Each address is asked once, however many bookmarks have it. A check that reaches
+  no site at all (offline) stores nothing and exits with code 1.
+- `life bookmark list --view broken` lists what the checks found;
+  `life bookmark merge <keep> <ref>...` merges copies of one address.
+
+#### Reading feeds
+
+Your server reads the feeds (every hour by default, see `lifed serve` above), and
+their entries reach each device when it syncs. In the terminal:
+
+```console
+$ life feed entries xkcd
+REF            DATE        FEED      TITLE
+fwewrv8gc7  •  2026-12-16  xkcd.com  Internet Friends
+er27d6638g  •  2026-12-14  xkcd.com  Helicopter Tree Trimming
+$ life feed read fwewrv8gc7
+Internet Friends
+xkcd.com · 2026-12-16
+https://xkcd.com/3338/
+…
+$ life feed mark star fwewrv8gc7
+1 entry marked starred
+$ life feed mark read --all --feed xkcd
+4 entries marked read
+```
+
+`life feed read` marks the entry read; `--keep-unread` does not. The app's Feeds
+screen does the same with the mouse or J, K, M, S and O (see *Desktop app*).
 
 #### Website (Hugo)
 
@@ -1391,63 +1611,80 @@ life mcp --toolsets notes --read-only    # override [mcp] in config.toml
 `life mcp tools` prints:
 
 ```text
-TOOLSET   TOOL                ACCESS  TITLE
-articles  articles_list       read    List articles
-articles  articles_search     read    Search articles
-articles  article_get         read    Read an article
-articles  article_categories  read    List article categories
-articles  article_create      write   Create an article
-articles  article_update      write   Change an article
-articles  article_set_status  write   Mark an article read
-articles  article_archive     write   Archive an article
-articles  notebooks_list      read    List notebooks
-articles  tags_list           read    List tags
-calendar  events_agenda       read    Show the agenda
-calendar  event_get           read    Read an event
-calendar  event_create        write   Create an event
-calendar  event_update        write   Change an event
-calendar  calendars_list      read    List calendars
-contacts  contacts_search     read    Find contacts
-contacts  contact_get         read    Read a contact
-contacts  contact_create      write   Create a contact
-contacts  contact_update      write   Change a contact
-contacts  addressbooks_list   read    List address books
-ideas     ideas_list          read    List ideas
-ideas     ideas_search        read    Search ideas
-ideas     idea_get            read    Read an idea
-ideas     idea_create         write   Create an idea
-ideas     idea_update         write   Change an idea
-ideas     idea_promote        write   Turn an idea into a project
-ideas     idea_archive        write   Archive an idea
-journal   journal_list        read    List journal entries
-journal   journal_get         read    Read a journal entry
-journal   journal_write       write   Write in the journal
-journal   journal_update      write   Change a journal entry
-memos     memos_list          read    List memos
-memos     memos_search        read    Search memos
-memos     memo_get            read    Read a memo
-memos     memo_create         write   Create a memo
-memos     memo_update         write   Change a memo
-memos     memo_archive        write   Archive a memo
-notes     notes_list          read    List notes
-notes     notes_search        read    Search notes
-notes     note_get            read    Read a note
-notes     note_categories     read    List note categories
-notes     note_create         write   Create a note
-notes     note_update         write   Change a note
-notes     note_archive        write   Archive a note
-projects  projects_list       read    List projects
-projects  projects_search     read    Search projects
-projects  project_get         read    Read a project
-projects  project_categories  read    List project categories
-projects  project_create      write   Create a project
-projects  project_update      write   Change a project
-projects  project_archive     write   Archive a project
-tasks     tasks_list          read    List tasks
-tasks     task_get            read    Read a task
-tasks     task_create         write   Create a task
-tasks     task_update         write   Change a task
-tasks     task_done           write   Complete a task
+TOOLSET    TOOL                 ACCESS  TITLE
+articles   articles_list        read    List articles
+articles   articles_search      read    Search articles
+articles   article_get          read    Read an article
+articles   article_categories   read    List article categories
+articles   article_create       write   Create an article
+articles   article_update       write   Change an article
+articles   article_set_status   write   Mark an article read
+articles   article_archive      write   Archive an article
+articles   notebooks_list       read    List notebooks
+articles   tags_list            read    List tags
+bookmarks  bookmarks_list       read    List bookmarks
+bookmarks  bookmarks_search     read    Search bookmarks
+bookmarks  bookmark_get         read    Read a bookmark
+bookmarks  bookmark_categories  read    List bookmark categories
+bookmarks  bookmark_create      write   Create a bookmark
+bookmarks  bookmark_update      write   Change a bookmark
+bookmarks  bookmark_archive     write   Archive a bookmark
+calendar   events_agenda        read    Show the agenda
+calendar   event_get            read    Read an event
+calendar   event_create         write   Create an event
+calendar   event_update         write   Change an event
+calendar   calendars_list       read    List calendars
+contacts   contacts_search      read    Find contacts
+contacts   contact_get          read    Read a contact
+contacts   contact_create       write   Create a contact
+contacts   contact_update       write   Change a contact
+contacts   addressbooks_list    read    List address books
+feeds      feeds_list           read    List feeds
+feeds      feeds_search         read    Search feeds
+feeds      feed_get             read    Read a feed
+feeds      feed_categories      read    List feed categories
+feeds      feed_create          write   Create a feed
+feeds      feed_update          write   Change a feed
+feeds      feed_archive         write   Archive a feed
+feeds      feed_entries_list    read    List feed entries
+feeds      feed_entry_get       read    Read a feed entry
+feeds      feed_entries_mark    write   Mark feed entries
+ideas      ideas_list           read    List ideas
+ideas      ideas_search         read    Search ideas
+ideas      idea_get             read    Read an idea
+ideas      idea_create          write   Create an idea
+ideas      idea_update          write   Change an idea
+ideas      idea_promote         write   Turn an idea into a project
+ideas      idea_archive         write   Archive an idea
+journal    journal_list         read    List journal entries
+journal    journal_get          read    Read a journal entry
+journal    journal_write        write   Write in the journal
+journal    journal_update       write   Change a journal entry
+memos      memos_list           read    List memos
+memos      memos_search         read    Search memos
+memos      memo_get             read    Read a memo
+memos      memo_create          write   Create a memo
+memos      memo_update          write   Change a memo
+memos      memo_archive         write   Archive a memo
+notes      notes_list           read    List notes
+notes      notes_search         read    Search notes
+notes      note_get             read    Read a note
+notes      note_categories      read    List note categories
+notes      note_create          write   Create a note
+notes      note_update          write   Change a note
+notes      note_archive         write   Archive a note
+projects   projects_list        read    List projects
+projects   projects_search      read    Search projects
+projects   project_get          read    Read a project
+projects   project_categories   read    List project categories
+projects   project_create       write   Create a project
+projects   project_update       write   Change a project
+projects   project_archive      write   Archive a project
+tasks      tasks_list           read    List tasks
+tasks      task_get             read    Read a task
+tasks      task_create          write   Create a task
+tasks      task_update          write   Change a task
+tasks      task_done            write   Complete a task
 ```
 
 | Tool | What it does |
@@ -1467,6 +1704,8 @@ tasks     task_done           write   Complete a task
 | `ideas_…`, `idea_…` | The same for ideas; `ideas_list` filters by `status` (`seed`, `growing`, `ready`, `done`, `dropped`) |
 | `idea_promote` | Makes a project from an idea, linked both ways, as `life idea promote` |
 | `projects_…`, `project_…` | The same for projects (with `project_categories`); fields `status`, `start`, `due`, `area`, `category`, `sources` and `websites` (URLs separated by spaces; setting one replaces its list); `projects_list` also filters by `status` |
+| `bookmarks_…`, `bookmark_…` | The same for bookmarks (with `bookmark_categories`); fields `url`, `site`, `category` (the folder) and `read_status` (empty, or `unread` for the read-later list, `reading`, `read`); `bookmarks_list` also filters by `read_status`; `bookmark_create` refuses a URL already bookmarked and saves in the notebook `bookmarks` unless one is named |
+| `feeds_…`, `feed_…` | The same for feeds (with `feed_categories`); fields `url`, `kind` (`rss`, `atom`, `json`, `youtube`), `site`, `category`, `refresh` (minutes), `open`, `muted` and `hide`; `feed_create` refuses a feed already added and saves in the notebook `feeds` unless one is named; it does not look for the feed as `life feed add` does. Entries: `feed_entries_list` (unread by default, or `all`, `starred`; of a `feed` or `category`; pages with `before`), `feed_entry_get` (the text, in parts of `max_chars`; reading does not mark it read) and `feed_entries_mark` (`read` and/or `starred` by `ids`, or `all_read` of a feed, a category or `older_than_days`) |
 | `tasks_list` | Open tasks (or `today`, `overdue`, `all`) by due date then priority, with the current local time; filters: task lists, category |
 | `task_get`, `event_get`, `contact_get` | One object with the fields of the editor (`life task edit` shows the same), its calendar or address book, and its text |
 | `task_create`, `task_update` | Fields `summary`, `due`, `start`, `status`, `priority`, `percent`, `categories`, `parent` (a task's ID, UID or summary), and the description. An update changes only the fields given and keeps every other line of the iCalendar as it was; it takes `updated` like `note_update` |
@@ -1985,7 +2224,8 @@ What the app offers (on an item and in the editor the buttons show icons; point
 at one for its name, as used below):
 
 - **The menu** (decision 0099): search (Ctrl+K); Today with how many tasks
-  are due today or late; Tasks, Calendar, Journal, Contacts and Files; all
+  are due today or late; Tasks, Calendar, Journal, Contacts, Bookmarks, Feeds (with the
+  unread entries) and Files; all
   items and each type, with counts (+ on hover makes one); the notebooks in
   their colours (+ makes one); your saved filters, with counts (right-click
   one to rename, move or delete it); the sync state, conflicts and settings
@@ -2372,6 +2612,96 @@ at one for its name, as used below):
   contact shown; *Edit* changes a contact in place. The form, like those of
   events and tasks, changes only the properties you touched; "Edit as text"
   opens every property as Life Markdown, as `life cal edit` does.
+- **Bookmarks** (decisions 0114, 0119): on the left, the views (*All bookmarks*,
+  *Unsorted*, *Read later*, *Added this week*, *Duplicates*, *Broken links*), the
+  folders as a tree with their counts, without the browsers' root folders: the
+  folders of *Toolbar*, *Menu* and *Other* are at the top with your own, a root
+  is listed only for bookmarks directly in it, and two folders of one name show
+  their root beside them, faint; a folder you name in Move, Rename or New folder
+  goes under *Toolbar* (fold them; right-click: *Open*, *Rename or
+  move*, *New folder inside*, *Check links*), and the top tags. *Mobile*, the
+  phone's bookmarks, is left out of the library. In the header, ⋯
+  holds *View options*, *Import*, *Export*, *Browser sync* and *Check links* (desktop), and **+**
+  adds a bookmark.
+    - **View options** lists where the bookmarks come from: *Toolbar*, *Menu*,
+      *Other* and *Mobile* with what each browser calls them, your own folders
+      outside them, and bookmarks with no folder, each with how many bookmarks and
+      folders it holds. A switch per root shows or hides it: a hidden root's
+      bookmarks leave the tree, *All bookmarks*, the views and their counts,
+      search and triage on this device, but stay saved, synced and exported, and a
+      link to one still opens it. *Root folders* merges the roots at the top (the
+      default) or shows them as folders, as in the browser. The options are this
+      device's own (see [configuration](configuration.md), *Bookmarks library
+      view*). Bookmarks are not in *All* items; search and the notebooks still
+  show them.
+    - **The library** shows the folder's path as its title, how many bookmarks are
+      in how many folders, and three layouts (kept on this computer): a table, cards
+      with each page's picture, or folder tiles above the folder's own bookmarks.
+      Search titles, addresses, notes and `#tags`; paste a link there and *Add
+      this link* adds it. The chips filter: subfolders included or not, a tag, a
+      site, the status (*Read later*, *Reading*, *Read*, none, or *Archived*) and
+      when it was added; the sort menu orders by folder, title, site, date added,
+      tags, link or last opened. Rows show the site's icon (a globe without one, or
+      with `app.favicons` off: Settings → Appearance → *Site icons on bookmarks*),
+      title, address, folder, tags, date and what the last link check found.
+    - **A click** opens a row's details in place: the page's picture and description, the URL
+      (copy it), the read status, your note and links, a notice for a moved page
+      (*Fix URL*) or a broken one, the other copies of the address (*Merge*), and
+      *Open*, *Edit*, *Move*, *Delete*. Enter or the ↗ on hover opens the URL in
+      your browser.
+    - **Many at once**: Ctrl+click adds a row to the selection, Shift+click
+      selects a range, Ctrl+A all. A bar then moves (M), tags (T), keeps to read
+      later (L), opens (O), archives (A) or deletes (Del) them. Drag rows onto a
+      folder in the tree or onto a folder tile. J and K move, Space opens the
+      details, X selects, E edits, / goes to the search, Escape clears.
+    - **+** adds a bookmark: the URL (`go.dev/doc` gets `https://`), and if you
+      like a title (else the page's own, fetched from it), a category and *Read
+      later*. A URL saved already is pointed out as you type (`http`/`https`,
+      `www.`, a trailing slash and tracking parameters do not count); adding it
+      opens that bookmark instead. It goes to the notebook `bookmarks`, where
+      imports go (made when missing).
+    - **Import** lists the browser profiles with bookmarks on this computer, the
+      default browser first (as `life bookmark browsers`), and *A file…* (an
+      exported `.html`, a Chromium `Bookmarks`, a Firefox `places.sqlite`).
+      Choosing one shows what would come in (new, saved already, twice in the
+      source); *Import* adds the new ones to the notebook `bookmarks`, as
+      `life bookmark import` does. **Export** saves every bookmark as an HTML
+      bookmark file. **Browser sync** lists the browsers on this computer and
+      whether `life` is set up as their extension's host (*Set up these browsers*
+      does it, as `life bookmark sync install`), where the extension is, and the
+      browsers that sync, with their last sync and *Pause*, *Resume*, *Allow* (a
+      held-back sync) and *Forget*. See *Bookmarks in the browser*.
+    - **Unsorted** opens triage, for the bookmarks without a folder (or directly in
+      `Other` or `Mobile`), oldest first. *One by one* shows the page, where the
+      bookmark came from, a bookmark of the same site you filed already, a saved
+      copy of the same address, three suggested folders (1–3; F for another), tags
+      to add, and the other unsorted bookmarks that fit the same folder, ticked, to
+      file with it (*File all*). Enter files it, L keeps it to read later (it moves
+      to the end), A archives, D deletes, S skips, J and K move through the queue,
+      O opens the page, Ctrl+Z undoes. *Batch* groups the whole queue by suggested
+      folder, with *File all* or *Other folder…* for each group. Suggestions come
+      from where you filed bookmarks of the same site or with the same words in
+      their titles.
+    - On a phone: one pane at a time (the views and folders, then the library or
+      triage) with a link back; triage's buttons stay at the bottom. A link shared
+      from another app opens *Add bookmark* with it. Links are not checked there.
+- **Feeds** (decision 0117): three columns. On the left, *All feeds*, *Starred* and
+  the feeds by category, each with its unread entries (right-click a feed: *Mark all
+  read*, *Read now*, *Open the site*, *Edit feed*). In the middle, the entries of
+  what you picked, newest first, *Unread*, *All* or *Starred*, with the feed, the
+  age, the start of the text and the picture; more load as you scroll. On the
+  right, the entry: its title (a link to the page), the feed and author, the date,
+  a YouTube video's picture (click it to watch), an attached file, and the text as
+  the feed gives it (scripts, styles and forms removed; pictures load from their
+  sites without telling them where they are shown). Opening an entry marks it
+  read; it stays in the *Unread* list until you pick another feed. The buttons over
+  it, or the keys, mark it unread (M), star it (S) and open it in the browser (O or
+  Enter); J and K go to the next and previous entry, Shift+A marks all read (asking
+  first above ten). In the header: ↻ asks the server to read every feed now, +
+  adds a feed (an address or a site's, a YouTube channel or playlist: *Find* lists
+  the feeds there; pick one and a category), and ⋯ imports an OPML file from
+  another feed reader or exports yours. Ctrl+B hides the feeds column. Feeds need
+  a server: the server reads them, not the app.
 - **Files**: a file manager over the network shares of Settings → Network
   shares (see *Network shares* above). On the left, *Locations*: every share
   with its protocol (SMB, WebDAV, SFTP, Disk) and a dot, green when it
@@ -2614,7 +2944,7 @@ are in [android-checklist.md](android-checklist.md).
 The app uses a touch layout on Android (a tablet gets the same one):
 
 - **Tabs** at the bottom: Today, Items, Calendar, Tasks, Search and More. More
-  opens a sheet with Journal, Contacts, the item types (each with a + to make a
+  opens a sheet with Journal, Contacts, Bookmarks, Feeds, the item types (each with a + to make a
   new one), Files, Conflicts, Settings, and the sync state with *Sync now*.
 - **One pane at a time**: a list, then the item, task or contact full screen,
   with a link back to the list at the top. Android's Back button goes back too.
@@ -2640,6 +2970,12 @@ The app uses a touch layout on Android (a tablet gets the same one):
   The field at the top adds a task with + (or the keyboard's send key).
 - **Contacts**: tap a phone number to open the dialer, an e-mail address to
   write a mail.
+- **Bookmarks**: the desktop's list, with ↗ on every row to open the link in the
+  browser and + to add one; no import or export. *Share* a page from the
+  browser (or any app) and pick Life: Add bookmark opens with the link (the first
+  `http(s)` address of what was shared).
+- **Feeds**: one column at a time: the feeds, then a feed's entries, then the
+  entry, each with a link back. + adds a feed; no OPML import or export.
 - **Files**: the share's folder (no tree; a menu picks the share), then a file
   full screen with its viewer, as on the desktop. Upload picks files with the phone's picker; attach, rename and
   delete work as on the desktop. Opening a file in another app, popping out and

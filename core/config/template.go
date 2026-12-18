@@ -36,6 +36,8 @@ const Template = `# Life Suite client configuration. Every key is optional.
 # editor = "foot -e nvim"                        # for "Edit in $EDITOR"; default: editor above
 # vim    = false                                 # Vim keys in the desktop app's editor
 # palette_apps = false                           # Linux: open your applications from the command palette
+# favicons = true                                # bookmarks show their site's icon, fetched from the site
+# link_checks = true                             # desktop: check bookmarked links about once a month
 
 [app.calendar]         # the calendar's day and week views (decision 0064)
 # hours = "06:00-22:00"                          # the part of the day they show; default: all of it
