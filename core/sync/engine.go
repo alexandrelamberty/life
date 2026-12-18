@@ -258,6 +258,10 @@ func (e *Engine) known(tx *store.Tx, ch syncapi.Change) bool {
 		if a, err := tx.AttachmentAny(ch.ID); err == nil {
 			rev = a.Rev
 		}
+	case model.EntityEntry:
+		if en, err := tx.EntryAny(ch.ID); err == nil {
+			rev = en.Rev
+		}
 	}
 	return rev == ch.Rev
 }
@@ -266,7 +270,7 @@ func (e *Engine) known(tx *store.Tx, ch syncapi.Change) bool {
 // from a pull, a snapshot, or a stale/gone push result.
 func (e *Engine) handle(tx *store.Tx, r *Report, entity model.Entity, id string, op model.Op, rev int64, obj json.RawMessage, opID string) error {
 	switch entity {
-	case model.EntityItem, model.EntityCollection, model.EntityDav, model.EntityAttachment:
+	case model.EntityItem, model.EntityCollection, model.EntityDav, model.EntityAttachment, model.EntityEntry:
 	default:
 		return nil // not stored by this client version
 	}
@@ -317,6 +321,8 @@ func (e *Engine) handle(tx *store.Tx, r *Report, entity model.Entity, id string,
 		return e.reconcileDav(tx, r, id, op == model.OpDelete, rev, obj, localDeleted)
 	case model.EntityAttachment:
 		return e.reconcileAttachment(tx, id, op == model.OpDelete, rev, obj, localDeleted)
+	case model.EntityEntry:
+		return e.reconcileEntry(tx, id, op == model.OpDelete, rev, obj)
 	}
 	return e.reconcileCollection(tx, r, id, op == model.OpDelete, rev, obj, localDeleted)
 }
@@ -350,6 +356,15 @@ func (e *Engine) setBaseFrom(tx *store.Tx, entity model.Entity, id string, op mo
 		}
 		a.Rev, a.Deleted = rev, op == model.OpDelete
 		return tx.SetBase(entity, id, rev, &a)
+	case model.EntityEntry:
+		if op == model.OpDelete {
+			return tx.ApplyDelete(entity, id, rev)
+		}
+		var s model.EntryState // the payload, or the server's whole entry
+		if err := json.Unmarshal(src, &s); err != nil {
+			return err
+		}
+		return tx.SetBase(entity, id, rev, s)
 	default:
 		var c model.Collection
 		if err := json.Unmarshal(src, &c); err != nil {
@@ -409,6 +424,12 @@ func (e *Engine) applyRemote(tx *store.Tx, r *Report, entity model.Entity, id st
 			return err
 		}
 		return tx.ApplyAttachment(&a)
+	case model.EntityEntry:
+		var en model.Entry
+		if err := json.Unmarshal(obj, &en); err != nil {
+			return err
+		}
+		return tx.ApplyEntry(&en)
 	default:
 		var c model.Collection
 		if err := json.Unmarshal(obj, &c); err != nil {

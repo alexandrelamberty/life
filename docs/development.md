@@ -117,6 +117,8 @@ server/          lifed only
   config/        lifed.toml and LIFED_* variables
   dav/           CalDAV/CardDAV handler: one file per method group, xml.go, props.go,
                  trace.go (decision 0021)
+  feedreader/    the job that reads feeds into entries (decision 0116): due feeds,
+                 conditional reads with backoff, entries within limits, hourly pruning
   importers/radicale/  `lifed import radicale` (decision 0023)
   live/          the handler lifed serves: /api/v1 and /dav/ over a database a restore
                  swaps while the server runs (decision 0073)
@@ -305,10 +307,11 @@ To change the schema:
    (migration 0007, decision 0112). This works inside the runner's transaction
    with foreign keys on, as long as no table references the rebuilt one.
 7. A table one role has alone (client: `outbox`, `bases`, `sync_state`,
-   `settings`, `browser_targets`, `browser_pairs`) is named in `clientOnly` or
-   `serverOnly` in `core/store/store_test.go`, its automatic indexes in
+   `settings`, `browser_targets`, `browser_pairs`; server: `feed_state`) is named in
+   `clientOnly` or `serverOnly` in `core/store/store_test.go`, its automatic indexes in
    `TestSharedSchemaIdentical`. Client and server numbering need not match
-   (client 0008 has no server twin).
+   (client 0008 has no server twin, so the shared `feed_entries` is client 0009 and
+   server 0008).
 
 To inspect a database, use any SQLite shell, for example
 `sqlite3 ~/.local/share/life/life.db .schema`.

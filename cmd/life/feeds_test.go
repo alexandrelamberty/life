@@ -107,3 +107,35 @@ func TestFeedImportExport(t *testing.T) {
 	}
 	c.fails(exitUsage, "feed", "import", filepath.Join(c.home, "subs.opml.missing"))
 }
+
+// `life feed status` and `refresh` ask the server (decision 0116).
+func TestFeedStatusAndRefresh(t *testing.T) {
+	s := newTestServer(t)
+	c := s.machine(t)
+	c.fails(exitError, "feed", "status") // not logged in
+	s.login(c, "laptop")
+	f := id(c.ok("feed", "add", "--no-fetch", "https://site.example/feed", "--title", "Site"))
+	out, errOut, code := c.runIn("", "feed", "status")
+	if code != 0 || !strings.Contains(out, "Site") || !strings.Contains(out, "not read yet") ||
+		!strings.Contains(errOut, "does not read feeds") {
+		t.Fatalf("status: %d\n%s\n%s", code, out, errOut)
+	}
+	_, errOut, code = c.runIn("", "feed", "refresh", "Site")
+	if code != 0 || !strings.Contains(errOut, "reads the feed now") {
+		t.Errorf("refresh one: %d %s", code, errOut)
+	}
+	_, errOut, _ = c.runIn("", "feed", "refresh")
+	if !strings.Contains(errOut, "reads every feed now") {
+		t.Errorf("refresh all: %s", errOut)
+	}
+	local := id(c.ok("feed", "add", "--no-fetch", "https://other.example/feed", "--title", "Local", "--no-sync"))
+	c.fails(exitUsage, "feed", "refresh", local)
+	var st struct {
+		Feeds []struct {
+			FeedID string `json:"feed_id"`
+		}
+	}
+	if err := json.Unmarshal([]byte(c.ok("feed", "status", "--json")), &st); err != nil || len(st.Feeds) != 1 || st.Feeds[0].FeedID != f {
+		t.Errorf("status json %+v %v", st, err)
+	}
+}

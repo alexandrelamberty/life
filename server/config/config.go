@@ -48,6 +48,7 @@ type Config struct {
 	TLS           TLS       `toml:"tls"`
 	Retention     Retention `toml:"retention"`
 	Limits        Limits    `toml:"limits"`
+	Feeds         Feeds     `toml:"feeds"`
 	MetricsListen string    `toml:"metrics_listen"` // "" = no /metrics
 	LogLevel      string    `toml:"log_level"`      // debug, info, warn, error
 	// TrustedProxies are the reverse proxies (addresses or networks) whose
@@ -81,6 +82,18 @@ type Limits struct {
 	BlobBytes      int64 `toml:"blob_bytes"`
 }
 
+// Feeds configure the reading of feed items (decision 0116).
+type Feeds struct {
+	Enabled bool `toml:"enabled"`
+	// RefreshMinutes is how often a feed is read when its refresh field is
+	// empty: 15 to 10080.
+	RefreshMinutes int `toml:"refresh_minutes"`
+	// KeepDays is how long an entry is kept (starred ones always).
+	KeepDays int `toml:"keep_days"`
+	// Workers is how many feeds are read at the same time.
+	Workers int `toml:"workers"`
+}
+
 // Default returns the built-in configuration.
 func Default() Config {
 	return Config{
@@ -89,6 +102,7 @@ func Default() Config {
 		TLS:       TLS{Mode: "off"},
 		Retention: Retention{TombstoneDays: 180},
 		Limits:    Limits{DavObjectBytes: model.MaxDavObjectSize, ItemBodyBytes: model.MaxBodySize, BlobBytes: 50 << 20},
+		Feeds:     Feeds{Enabled: true, RefreshMinutes: 60, KeepDays: 90, Workers: 4},
 		LogLevel:  "info",
 	}
 }
@@ -155,6 +169,10 @@ func envBindings(c *Config) map[string]any {
 		"LIFED_LOG_LEVEL":                &c.LogLevel,
 		"LIFED_DAV_TRACE_DIR":            &c.DavTraceDir,
 		"LIFED_TRUSTED_PROXIES":          &c.TrustedProxies, // comma-separated
+		"LIFED_FEEDS_ENABLED":            &c.Feeds.Enabled,
+		"LIFED_FEEDS_REFRESH_MINUTES":    &c.Feeds.RefreshMinutes,
+		"LIFED_FEEDS_KEEP_DAYS":          &c.Feeds.KeepDays,
+		"LIFED_FEEDS_WORKERS":            &c.Feeds.Workers,
 	}
 }
 
@@ -181,6 +199,12 @@ func applyEnv(c *Config, getenv func(string) string) error {
 			*f = n
 		case *[]string:
 			*f = strings.Split(v, ",")
+		case *bool:
+			b, err := strconv.ParseBool(v)
+			if err != nil {
+				return fmt.Errorf("config: %s=%q: want true or false", name, v)
+			}
+			*f = b
 		}
 	}
 	return nil
@@ -216,6 +240,15 @@ func (c *Config) Validate() error {
 	}
 	if c.Limits.DavObjectBytes > model.MaxDavObjectSize {
 		return invalid("limits.dav_object_bytes", "%d: at most %d", c.Limits.DavObjectBytes, model.MaxDavObjectSize)
+	}
+	if c.Feeds.RefreshMinutes < model.MinFeedRefresh || c.Feeds.RefreshMinutes > model.MaxFeedRefresh {
+		return invalid("feeds.refresh_minutes", "%d: want %d to %d", c.Feeds.RefreshMinutes, model.MinFeedRefresh, model.MaxFeedRefresh)
+	}
+	if c.Feeds.KeepDays < 1 {
+		return invalid("feeds.keep_days", "%d: want at least 1", c.Feeds.KeepDays)
+	}
+	if c.Feeds.Workers < 1 || c.Feeds.Workers > 32 {
+		return invalid("feeds.workers", "%d: want 1 to 32", c.Feeds.Workers)
 	}
 	if c.Retention.TombstoneDays < 1 {
 		return invalid("retention.tombstone_days", "%d: want at least 1", c.Retention.TombstoneDays)

@@ -300,6 +300,23 @@ CREATE INDEX items_collection ON items(collection_id); -- migration 0002
 CREATE VIRTUAL TABLE search_fts USING fts5(
   ref UNINDEXED, kind UNINDEXED, title, body, tags, tokenize = 'unicode61 remove_diacritics 2'
 );
+
+-- Feed entries (server migration 0008, client migration 0009; decision 0116): synced
+-- as the entity "entry". The server writes them from the feeds it reads; devices
+-- change only read and starred. Clients keep no entry tombstones.
+CREATE TABLE feed_entries (
+  id TEXT PRIMARY KEY, feed_id TEXT NOT NULL, key TEXT NOT NULL,  -- key: the feed's own ID for it
+  url TEXT NOT NULL DEFAULT '', title TEXT NOT NULL DEFAULT '', author TEXT NOT NULL DEFAULT '',
+  published TEXT NOT NULL, updated TEXT NOT NULL,                  -- published: the feed's date, else first read
+  summary TEXT NOT NULL DEFAULT '', content TEXT NOT NULL DEFAULT '', image TEXT NOT NULL DEFAULT '',
+  enclosure TEXT NOT NULL DEFAULT '',                              -- JSON {url, type, length}, or ''
+  read INTEGER NOT NULL DEFAULT 0, starred INTEGER NOT NULL DEFAULT 0,
+  created TEXT NOT NULL, rev INTEGER NOT NULL DEFAULT 0, deleted INTEGER NOT NULL DEFAULT 0,
+  UNIQUE (feed_id, key)
+);
+CREATE INDEX feed_entries_feed ON feed_entries(feed_id, deleted, published);
+CREATE INDEX feed_entries_unread ON feed_entries(deleted, read, published);
+CREATE INDEX feed_entries_rev ON feed_entries(rev);
 ```
 
 ### Server-only tables
@@ -307,7 +324,7 @@ CREATE VIRTUAL TABLE search_fts USING fts5(
 ```sql
 CREATE TABLE changes (
   rev        INTEGER PRIMARY KEY AUTOINCREMENT, -- the global revision (D4)
-  entity     TEXT NOT NULL,                     -- 'collection' | 'item' | 'dav' | 'attachment'
+  entity     TEXT NOT NULL,                     -- 'collection' | 'item' | 'dav' | 'attachment' | 'entry'
   entity_id  TEXT NOT NULL,
   collection_id TEXT,
   op         TEXT NOT NULL CHECK (op IN ('put','delete')),
@@ -335,6 +352,13 @@ CREATE TABLE conflicts (
 CREATE TABLE server_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 -- keys: epoch (ULID, set on creation and regenerated after a restore; decision 0003),
 --       purge_horizon (newest purged tombstone rev; decision 0013)
+
+CREATE TABLE feed_state (               -- how each feed was last read (migration 0008, decision 0116)
+  feed_id TEXT PRIMARY KEY, url TEXT NOT NULL,          -- url: the address the validators belong to
+  etag TEXT NOT NULL DEFAULT '', last_modified TEXT NOT NULL DEFAULT '',
+  last_fetch TEXT NOT NULL DEFAULT '', last_ok TEXT NOT NULL DEFAULT '', next_fetch TEXT NOT NULL DEFAULT '',
+  last_error TEXT NOT NULL DEFAULT '', errors INTEGER NOT NULL DEFAULT 0, gone INTEGER NOT NULL DEFAULT 0
+);
 
 CREATE TABLE pairing_codes (            -- one-time codes from `lifed pair` (decision 0017)
   code_hash TEXT PRIMARY KEY, created TEXT NOT NULL, expires TEXT NOT NULL,
@@ -487,9 +511,11 @@ The server is a simple compare-and-swap store; **all merging happens on the clie
 | `POST /api/v1/devices/pair` | Exchange a one-time pairing code (shown by `lifed`) for a device token |
 | `GET /api/v1/sync/pull?since=<rev>&limit=500` | Changes after a cursor |
 | `POST /api/v1/sync/push` | Up to 200 operations per request |
-| `GET /api/v1/sync/snapshot` | Full state as NDJSON stream, for first sync and resync: one change per line (collections first, then items, attachments, then DAV objects; tombstones included), then a trailer `{"epoch", "cursor"}` (decision 0013) |
+| `GET /api/v1/sync/snapshot` | Full state as NDJSON stream, for first sync and resync: one change per line (collections first, then items, attachments, then DAV objects; tombstones included; then the live feed entries, decision 0116), then a trailer `{"epoch", "cursor"}` (decision 0013) |
 | `PUT /api/v1/blobs/<sha256>` / `GET` / `HEAD` | Attachment files, content-addressed and idempotent: `PUT` answers `204` (also when the file exists, which refreshes its age), `400` when the digest differs, `413` over the size limit; `GET` answers `404` for an unknown file (decision 0032) |
 | `GET /api/v1/health` | Version, epoch, protocol range |
+| `GET /api/v1/feeds` | Every feed item with how the server last read it (last attempt, last success, next read, last error, failures in a row, gone) and its entry counts; `enabled` says whether the server reads feeds (decision 0116) |
+| `POST /api/v1/feeds/refresh` `{"feed_id"}` | Make a feed (or every feed, without `feed_id`) due now and wake the reader; `404` for an unknown feed |
 | `GET /api/v1/devices/self` | This device: name, admin or not (decision 0070) |
 | `POST /api/v1/admin/pair-codes` | A one-time pairing code (`{"admin": true}`: for an admin device), for the QR code an admin device shows (decision 0071) |
 | `GET /api/v1/admin/devices`, `POST …/{id}/revoke`, `PUT …/{id}/admin` | Admin devices only (`403` for the others): list devices, revoke another device, give or take the admin right; not for the device asking (`409`) (decision 0070) |
@@ -540,6 +566,8 @@ POST /api/v1/sync/push
 
 New objects are pushed with `base_rev: 0`. A `base_rev: 0` put on an ID that already exists is `stale`. A put whose `base_rev` is a tombstone's rev revives the object; any other op on a deleted or purged object is `gone` (decision 0013).
 
+Feed entries (entity `entry`, decision 0116) are made, changed and removed by the server alone. A device pushes a `put` whose object is the state only, `{"id", "feed_id", "read", "starred"}`, on top of the entry's rev; a `delete` is rejected (`invalid`), and an entry the server does not have is `gone`. Older clients skip the entity.
+
 Reject codes: `invalid`, `collection` (notebook, calendar or address book missing or deleted), `not_empty` (deleting a collection that has items or DAV objects on the server), `slug_taken`, `uid_taken` (another live object of the calendar or address book has the UID or href), `component` (the calendar does not take this component), `entity` (not stored by this server version), `blob` (an attachment whose file the server does not have, or of another size: upload it, then push again; decision 0032). DAV objects pushed by clients follow the write rules of section 7 (decision 0025).
 
 ### Sync cycle (client)
@@ -575,6 +603,7 @@ A merge takes three versions: **base** (last server version the client saw), **l
 | DAV object (events, tasks, journal) | Each property of each component, matched by `UID` + `RECURRENCE-ID`; `VALARM`s by `UID` or content | Remote wins for that property; whole local `raw` saved in `conflicts` |
 | Contact (vCard) | Each property; multi-value properties (`EMAIL`, `TEL`, `ADR`) merged as sets | Remote wins for that property; local `raw` saved |
 | Collection properties | Each property | Remote wins; local value recorded in a conflict |
+| Feed entry (`read`, `starred`; decision 0116) | Each flag, against the base; the rest of the entry is always the server's | Cannot differ (a flag changed on both sides changed the same way). Without a base, `read` on either side stays read and `starred` is the server's |
 
 ### Body conflict copy
 
@@ -762,6 +791,7 @@ The same verbs apply to `memo`, `note`, `project`, `idea`, `article`, `bookmark`
 | `life feed add <url> [--no-fetch]` | A feed is found first (`feeds.Discover`) and its url, kind, site and title set from it; no feed on a page that was read is exit code 5, an unreachable site a warning (added as given) (decision 0116) |
 | `life feed discover <url>` | The feeds of a page or site: the address itself if it is a feed; YouTube channel and playlist addresses mapped to `/feeds/videos.xml`; the page's `<link rel="alternate">` feeds (comment feeds last; YouTube's markup for the channel ID when it has none); else `/feed`, `/rss`, `/feed.xml`, `/rss.xml`, `/atom.xml`, `/index.xml`, `/feed.json`. Each is read to check it |
 | `life feed import <file.opml> [--notebook n] [--dry-run]`, `life feed export [file] [--archived]` | OPML in and out: folders ↔ categories, one item per URL key, notebook `feeds` |
+| `life feed status`, `life feed refresh [ref]` | The server's state of each feed (`GET /api/v1/feeds`); a read now (`POST /api/v1/feeds/refresh`) (decision 0116) |
 | `life bookmark browsers` | Browser profiles with bookmarks (`core/bookmarks`: Firefox, Chrome, Chromium, Brave, Edge, Vivaldi; Linux packages, Flatpak, Snap and Windows), the default browser and each browser's default profile marked, with bookmark counts (decision 0113) |
 | `life bookmark import [browser\|file] [--profile p] [--notebook n] [--dry-run]` | Import from a browser profile (default: the system's default browser, its default profile) or a file (Netscape HTML, `places.sqlite`, Chromium `Bookmarks`), read-only and from a copy. Folders become categories under the roots `Toolbar`, `Menu`, `Other`, `Mobile`; Firefox tags become tags; a URL any bookmark has (by `URLKey`) is skipped, and one the source has twice comes in once. One transaction; new bookmarks go to the notebook `bookmarks` (made when missing); `created` and the ID's time are the date the browser added it |
 | `life bookmark export [file] [--archived]` | Write bookmarks as Netscape HTML: `Toolbar` and `Other` as the marked folders, `Menu` at the top level, tags in `TAGS`, the body as `<DD>` |
@@ -1020,12 +1050,12 @@ Search runs locally on every client with SQLite FTS5, so it works offline. The s
 
 - Binary `lifed` plus `lifed.toml` (listen address, data dir, TLS, retention, limits). Environment variables override the file (decision 0005):
   - File: `--config`, else `LIFED_CONFIG` (both must exist), else `/etc/lifed/lifed.toml` (optional).
-  - Keys: `listen` (default `127.0.0.1:5232`), `data_dir` (default `/var/lib/lifed`; database `lifed.db`, blobs `blobs/`), `[tls] mode` (`off` | `files`), `cert_file`, `key_file`, `[retention] tombstone_days` (180), `[limits] dav_object_bytes`, `item_body_bytes`, `blob_bytes`, `metrics_listen`, `log_level`, `trusted_proxies` (reverse proxies whose `X-Forwarded-For` gives the client's address for the limit of failed logins, decision 0035).
+  - Keys: `listen` (default `127.0.0.1:5232`), `data_dir` (default `/var/lib/lifed`; database `lifed.db`, blobs `blobs/`), `[tls] mode` (`off` | `files`), `cert_file`, `key_file`, `[retention] tombstone_days` (180), `[limits] dav_object_bytes`, `item_body_bytes`, `blob_bytes`, `[feeds] enabled` (true), `refresh_minutes` (60), `keep_days` (90), `workers` (4) (decision 0116), `metrics_listen`, `log_level`, `trusted_proxies` (reverse proxies whose `X-Forwarded-For` gives the client's address for the limit of failed logins, decision 0035).
   - Environment: `LIFED_<SECTION>_<KEY>`, e.g. `LIFED_DATA_DIR`, `LIFED_TLS_MODE`, `LIFED_LIMITS_BLOB_BYTES`.
   - `tls.mode = "off"` is only accepted on a loopback listen address, i.e. behind a local reverse proxy that terminates TLS. Tailscale certificates use `files`. Built-in ACME is not implemented yet.
   - Unknown keys are an error.
 - Docker image and a systemd unit provided (`deploy/`, decision 0027).
-- `lifed serve` runs the server; it migrates at start (`lifed migrate` does only that). Migrations are forward-only and tested on a copy of real data first. Expired tombstones are purged at start and daily; then attachment files no row names, older than 24 hours, are deleted (decision 0032).
+- `lifed serve` runs the server; it migrates at start (`lifed migrate` does only that). Migrations are forward-only and tested on a copy of real data first. Expired tombstones are purged at start and daily; then attachment files no row names, older than 24 hours, are deleted (decision 0032). The feed reader (`server/feedreader`, decision 0116) looks once a minute for feeds that are due and removes expired entries hourly.
 - Logs: structured JSON (`log/slog`). Metrics: optional `/metrics` (Prometheus) on a separate port.
 - Admin commands: `lifed pair [--admin] [--qr --url <url>]`, `lifed devices list|revoke|add-dav|admin|unadmin` (M2, decisions 0017, 0070); `lifed collections list|new|rename|rm`, `lifed export <dir> [--git]`, `lifed check [--blobs]` (integrity check: SQLite, change log, DAV objects and etags, collections, FTS, attachment files; `--blobs` also checks each file's SHA-256), `lifed backup <file>` and `lifed restore <backup>` (a backup name, folder or database file; M4, decisions 0027, 0073); `lifed backups [list]|now|schedule` (decision 0072). They are top-level commands, not under `lifed admin`.
 - `lifed serve` holds an exclusive lock on `<data_dir>/lifed.lock`; `lifed restore` refuses to run while it is held.

@@ -414,6 +414,12 @@ tombstone_days = 180
 dav_object_bytes = 1048576     # 1 MiB per iCalendar/vCard object (also the maximum)
 item_body_bytes  = 5242880     # 5 MB per Markdown body
 blob_bytes       = 52428800    # 50 MB per attachment
+
+[feeds]
+enabled         = true         # read the feed items' feeds (decision 0116)
+refresh_minutes = 60           # how often, when a feed's own refresh is empty
+keep_days       = 90           # entries are kept this long after they first arrive; starred ones always
+workers         = 4            # feeds read at the same time
 ```
 
 | Key | Environment variable | Default | Rules |
@@ -427,6 +433,10 @@ blob_bytes       = 52428800    # 50 MB per attachment
 | `limits.dav_object_bytes` | `LIFED_LIMITS_DAV_OBJECT_BYTES` | `1048576` | 1 to 1048576 |
 | `limits.item_body_bytes` | `LIFED_LIMITS_ITEM_BODY_BYTES` | `5242880` | ≥ 1 |
 | `limits.blob_bytes` | `LIFED_LIMITS_BLOB_BYTES` | `52428800` | ≥ 1 |
+| `feeds.enabled` | `LIFED_FEEDS_ENABLED` | `true` | `true` or `false`. Off: no feed is read, and `GET /api/v1/feeds` says so |
+| `feeds.refresh_minutes` | `LIFED_FEEDS_REFRESH_MINUTES` | `60` | 15 to 10080. A feed's own `refresh` field wins |
+| `feeds.keep_days` | `LIFED_FEEDS_KEEP_DAYS` | `90` | ≥ 1. An entry is removed when both its date and its arrival are older; starred entries stay. A feed's later reads skip new entries older than this |
+| `feeds.workers` | `LIFED_FEEDS_WORKERS` | `4` | 1 to 32 |
 | `metrics_listen` | `LIFED_METRICS_LISTEN` | empty | `host:port`, different from `listen` |
 | `log_level` | `LIFED_LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
 | `dav_trace_dir` | `LIFED_DAV_TRACE_DIR` | empty | Absolute path. Debugging only: the files hold calendar and contact data (passwords and cookies are left out) |
@@ -440,7 +450,8 @@ Every key is validated, and these take effect in `lifed serve`: `listen`,
 start and daily), `limits.item_body_bytes` (a larger item body is rejected),
 `limits.dav_object_bytes` (a larger DAV `PUT` gets `413`, and `lifed import
 radicale` rejects a larger file), `limits.blob_bytes` (a larger attachment upload
-gets `413`), `dav_trace_dir`, `trusted_proxies` and `log_level`. Not used yet: `metrics_listen`
+gets `413`), `dav_trace_dir`, `trusted_proxies`, `log_level` and `feeds.*` (the feed
+reader looks once a minute for feeds that are due). Not used yet: `metrics_listen`
 (`/metrics` is *later*; setting it logs a warning).
 
 ### Files `lifed` uses

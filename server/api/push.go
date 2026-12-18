@@ -53,6 +53,8 @@ func (s *Server) apply(tx *store.Tx, dev *store.Device, op syncapi.PushOp) (sync
 			return reject(syncapi.CodeEntity, "this server does not store attachments")
 		}
 		res, err = s.applyAttachment(tx, op)
+	case model.EntityEntry:
+		res, err = s.applyEntry(tx, op)
 	default:
 		return reject(syncapi.CodeEntity, "this server does not store %q objects yet", op.Entity)
 	}
@@ -289,5 +291,46 @@ func (s *Server) applyDav(tx *store.Tx, op syncapi.PushOp) (syncapi.PushResult, 
 		return res, err
 	}
 	res.Status, res.Rev = syncapi.Applied, o.Rev
+	return res, nil
+}
+
+// applyEntry sets a feed entry's read and starred state (decision 0116).
+// Devices never make or delete entries: the server does, from the feeds it
+// reads. An entry that is not there (removed, purged) is gone.
+func (s *Server) applyEntry(tx *store.Tx, op syncapi.PushOp) (syncapi.PushResult, error) {
+	res := syncapi.PushResult{OpID: op.OpID}
+	if op.Op != model.OpPut {
+		res.Status, res.Code, res.Error = syncapi.Rejected, syncapi.CodeInvalid, "entries are removed by the server only"
+		return res, nil
+	}
+	var st model.EntryState
+	if err := json.Unmarshal(op.Object, &st); err != nil || st.ID != op.ID {
+		res.Status, res.Code, res.Error = syncapi.Rejected, syncapi.CodeInvalid, fmt.Sprintf("entry state for %s: bad object", op.ID)
+		return res, nil
+	}
+	cur, err := tx.EntryAny(op.ID)
+	if errors.Is(err, store.ErrNotFound) {
+		res.Status = syncapi.Gone
+		return res, nil
+	}
+	if err != nil {
+		return res, err
+	}
+	res, ok, err := check(op, true, cur.Deleted, cur.Rev, func() (json.RawMessage, error) { return json.Marshal(cur) })
+	if err != nil || !ok {
+		return res, err
+	}
+	if cur.Deleted {
+		res.Status, res.Rev = syncapi.Gone, cur.Rev
+		return res, nil
+	}
+	if err := tx.SetEntryState(st); err != nil {
+		return res, err
+	}
+	after, err := tx.EntryAny(op.ID)
+	if err != nil {
+		return res, err
+	}
+	res.Status, res.Rev = syncapi.Applied, after.Rev
 	return res, nil
 }

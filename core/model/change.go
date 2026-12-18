@@ -8,6 +8,9 @@ const (
 	EntityItem       Entity = "item"
 	EntityDav        Entity = "dav"
 	EntityAttachment Entity = "attachment"
+	// EntityEntry is a feed's entry (decision 0116): written by the server;
+	// devices push only its read and starred state.
+	EntityEntry Entity = "entry"
 )
 
 // Op is a mutation in the change log or outbox.

@@ -18,9 +18,10 @@ import (
 	"life/core/store"
 )
 
-// feedCommands are `life feed discover|import|export` (decision 0116).
+// feedCommands are `life feed discover|import|export|status|refresh`
+// (decision 0116).
 func (e *env) feedCommands() []*cobra.Command {
-	return []*cobra.Command{e.feedDiscoverCmd(), e.feedImportCmd(), e.feedExportCmd()}
+	return []*cobra.Command{e.feedDiscoverCmd(), e.feedImportCmd(), e.feedExportCmd(), e.feedStatusCmd(), e.feedRefreshCmd()}
 }
 
 // webClient reads feeds and pages: the env's client (tests), else one with
@@ -197,4 +198,108 @@ folders, sorted with their feeds by title. Archived feeds are left out unless --
 	}
 	cmd.Flags().BoolVar(&archived, "archived", false, "include archived feeds")
 	return cmd
+}
+
+func (e *env) feedStatusCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "status",
+		Short: "Show how the server last read each feed, and its entries",
+		Long: `Show how the server last read each feed (decision 0116): when, when it reads it next,
+how many entries it keeps (and how many are unread), and the last error. The server reads
+feeds; this device gets their entries when it syncs. Needs the server (life login).`,
+		Args: noArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			ctx := cmd.Context()
+			s, err := e.adminSession(ctx)
+			if err != nil {
+				return err
+			}
+			fs, err := s.Transport.Feeds(ctx)
+			if err != nil {
+				return adminError(err)
+			}
+			if e.format == "json" {
+				return writeJSON(e.stdout, fs)
+			}
+			if !fs.Enabled {
+				fmt.Fprintln(e.stderr, "the server does not read feeds (feeds.enabled = false in lifed.toml)")
+			}
+			if len(fs.Feeds) == 0 {
+				fmt.Fprintln(e.stdout, "No feeds. Add one with `life feed add <url>`.")
+				return nil
+			}
+			when := func(t *time.Time) string {
+				if t == nil {
+					return "-"
+				}
+				return t.Local().Format("2006-01-02 15:04")
+			}
+			tb := e.newTable("TITLE", "LAST READ", "NEXT", "ENTRIES", "STATE")
+			for _, f := range fs.Feeds {
+				state := "ok"
+				switch {
+				case f.Archived:
+					state = "archived: not read"
+				case f.Gone:
+					state = "gone (410): not read until its URL changes"
+				case f.LastError != "":
+					state = fmt.Sprintf("failing (%d): %s", f.Errors, f.LastError)
+				case f.LastFetch == nil:
+					state = "not read yet"
+				}
+				next := when(f.NextFetch)
+				if f.NextFetch == nil && !f.Archived && !f.Gone {
+					next = "now"
+				}
+				tb.row(f.Title, when(f.LastOK), next, fmt.Sprintf("%d (%d unread)", f.Entries, f.Unread), state)
+			}
+			tb.flush()
+			return nil
+		},
+	}
+}
+
+func (e *env) feedRefreshCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:               "refresh [ref]",
+		Short:             "Ask the server to read a feed now, or every feed",
+		Long:              `Ask the server to read a feed now, or every feed when none is named (decision 0116). New entries arrive with the next sync (life sync).`,
+		Args:              cobra.MaximumNArgs(1),
+		ValidArgsFunction: e.completeRefs(model.TypeFeed),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			ctx := cmd.Context()
+			id := ""
+			if len(args) == 1 {
+				a, err := e.open(ctx)
+				if err != nil {
+					return err
+				}
+				it, err := e.resolve(ctx, a, model.TypeFeed, args[0])
+				if err != nil {
+					return err
+				}
+				if it.Rev == 0 {
+					return usagef("%s is not on the server yet: run life sync first", it.Title)
+				}
+				id = it.ID
+			}
+			s, err := e.adminSession(ctx)
+			if err != nil {
+				return err
+			}
+			res, err := s.Transport.RefreshFeeds(ctx, id)
+			if err != nil {
+				return adminError(err)
+			}
+			if e.format == "json" {
+				return writeJSON(e.stdout, res)
+			}
+			what := "every feed"
+			if id != "" {
+				what = "the feed"
+			}
+			fmt.Fprintf(e.stderr, "the server reads %s now; new entries arrive with the next sync (life sync)\n", what)
+			return nil
+		},
+	}
 }

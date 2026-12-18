@@ -261,8 +261,15 @@ sudo -u lifed lifed serve
 `serve` answers the sync API under `/api/` and CalDAV/CardDAV under `/dav/` (see
 *Calendars and contacts over DAV* below). It logs JSON lines to stderr (one per request, at `log_level`), stops cleanly
 on Ctrl-C or SIGTERM, and removes deleted items older than
-`retention.tombstone_days` at start and then daily. Clients reach it over HTTPS
-only (see *Configure*).
+`retention.tombstone_days` at start and then daily. It also reads the feeds of your
+feed items (decision 0116): each one every hour (`feeds.refresh_minutes`, or the
+feed's own `refresh`), asking only for what changed; their entries reach your
+devices when they sync, and entries older than 90 days (`feeds.keep_days`) are
+removed unless starred. A feed that fails is tried again later and later (at most
+daily); one that answers *410 Gone* is not read again until its URL changes; one
+that moved for good gets its new URL. The server reads any address a feed item
+names, local network ones included. Clients reach it over HTTPS only (see
+*Configure*).
 
 Only one `lifed serve` can run on a data directory: a second one exits with
 "lifed is running on <data_dir>".
@@ -679,6 +686,8 @@ feeds have no `publish` (they are not put on the website).
 | `life feed discover <url>` | List the feeds of a page or site, the best first, each read once to check it (URL, kind, entries, title): the page's feed links, a YouTube channel's or playlist's videos (an `@name` page too), or else the usual feed addresses (`/feed`, `/rss.xml`, `/atom.xml`…). Exit code 3 when there is none |
 | `life feed import <file.opml> [--notebook n] [--dry-run]` | Import the feeds of an OPML file, as feed readers export them: folders become categories, a URL a feed already has is skipped, new feeds go to the notebook `feeds` (made when missing). Nothing is fetched |
 | `life feed export [file] [--archived]` | Write the feeds as an OPML file, which feed readers import (stdout without a file); categories become folders |
+| `life feed status` | How the server last read each feed: when, when next, its entries (and unread ones) and the last error. Needs the server (`life login`) |
+| `life feed refresh [ref]` | Ask the server to read a feed, or every feed, now; the new entries arrive with the next `life sync`. A feed not yet on the server is refused |
 | `life bookmark browsers` | The browser profiles with bookmarks on this computer (Firefox, Chrome, Chromium, Brave, Edge, Vivaldi; Linux and Windows), each with its bookmark count; DEFAULT says which is the default browser and each browser's default profile |
 | `life bookmark import [browser\|file] [--profile p] [--notebook n] [--dry-run]` | Import bookmarks from a browser (the default browser when none is named; its default profile unless `--profile`) or a file (an exported `.html`, a `places.sqlite`, a Chromium `Bookmarks`). Folders become categories under `Toolbar`, `Menu`, `Other` or `Mobile`; Firefox tags become tags; a URL already bookmarked is skipped. New bookmarks go to the notebook `bookmarks` (made when missing). Lists failures, or everything with `--dry-run` |
 | `life bookmark export [file] [--archived]` | Write the bookmarks as an HTML bookmark file, which every browser imports (stdout without a file) |

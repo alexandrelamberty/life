@@ -37,6 +37,10 @@ type Options struct {
 	Limiter *auth.Limiter
 	// Backups serves /api/v1/admin/backups; nil = 404 there.
 	Backups BackupAdmin
+	// FeedsEnabled says whether lifed reads feeds (lifed.toml feeds.enabled);
+	// WakeFeeds asks its reader to look now (nil = it looks within a minute).
+	FeedsEnabled bool
+	WakeFeeds    func()
 }
 
 // Server is the /api/v1 handler.
@@ -76,6 +80,8 @@ func New(db *store.DB, opts Options) *Server {
 	s.mux.Handle("PUT "+syncapi.PathBlobs+"{sum}", s.protocol(s.authed(s.putBlob)))
 	s.mux.Handle("GET "+syncapi.PathBlobs+"{sum}", s.protocol(s.authed(s.getBlob)))
 	s.mux.Handle("GET "+syncapi.PathSelf, s.protocol(s.authed(s.self)))
+	s.mux.Handle("GET "+syncapi.PathFeeds, s.protocol(s.authed(s.feeds)))
+	s.mux.Handle("POST "+syncapi.PathFeedsRefresh, s.protocol(s.authed(s.refreshFeeds)))
 	s.mux.Handle("GET "+syncapi.PathAdminDevices, s.protocol(s.admin(s.listDevices)))
 	s.mux.Handle("POST "+syncapi.PathAdminDevices+"/{id}/revoke", s.protocol(s.admin(s.revokeDevice)))
 	s.mux.Handle("PUT "+syncapi.PathAdminDevices+"/{id}/admin", s.protocol(s.admin(s.setDeviceAdmin)))

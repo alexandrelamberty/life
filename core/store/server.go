@@ -417,7 +417,8 @@ func (db *DB) Changes(ctx context.Context, since int64, limit int) (objs []Objec
 		rows, err := tx.QueryContext(ctx, `SELECT 'collection', id, rev FROM collections WHERE rev > ?1
 			UNION ALL SELECT 'item', id, rev FROM items WHERE rev > ?1
 			UNION ALL SELECT 'dav', id, rev FROM dav_objects WHERE rev > ?1
-			UNION ALL SELECT 'attachment', id, rev FROM attachments WHERE rev > ?1 ORDER BY 3 LIMIT ?2`, since, limit+1)
+			UNION ALL SELECT 'attachment', id, rev FROM attachments WHERE rev > ?1
+			UNION ALL SELECT 'entry', id, rev FROM feed_entries WHERE rev > ?1 ORDER BY 3 LIMIT ?2`, since, limit+1)
 		if err != nil {
 			return err
 		}
@@ -481,6 +482,12 @@ func loadObject(ctx context.Context, tx *sql.Tx, entity model.Entity, id string)
 			return o, err
 		}
 		o.Rev, o.Deleted, o.Value = a.Rev, a.Deleted, a
+	case model.EntityEntry:
+		e, err := getEntry(ctx, tx, `id = ?`, id)
+		if err != nil {
+			return o, err
+		}
+		o.Rev, o.Deleted, o.Value = e.Rev, e.Deleted, e
 	default:
 		return o, fmt.Errorf("store: unsupported entity %q", entity)
 	}
@@ -494,7 +501,8 @@ func loadObject(ctx context.Context, tx *sql.Tx, entity model.Entity, id string)
 }
 
 // Snapshot calls fn for every object, tombstones included: collections
-// first, then items, then attachments, then DAV objects. It reads one
+// first, then items, then attachments, then DAV objects, then the live feed
+// entries. It reads one
 // consistent state and returns the cursor that state corresponds to.
 func (db *DB) Snapshot(ctx context.Context, fn func(Object) error) (cursor int64, err error) {
 	if err := db.mustBeServer("Snapshot"); err != nil {
@@ -512,6 +520,8 @@ func (db *DB) Snapshot(ctx context.Context, fn func(Object) error) (cursor int64
 			{model.EntityItem, `SELECT id FROM items ORDER BY rev`},
 			{model.EntityAttachment, `SELECT id FROM attachments ORDER BY rev`},
 			{model.EntityDav, `SELECT id FROM dav_objects ORDER BY rev`},
+			// Live entries only: clients keep no entry tombstones (decision 0116).
+			{model.EntityEntry, `SELECT id FROM feed_entries WHERE deleted = 0 ORDER BY rev`},
 		} {
 			rows, err := tx.QueryContext(ctx, q.query)
 			if err != nil {
@@ -555,8 +565,8 @@ func (db *DB) readTx(ctx context.Context, fn func(*sql.Tx) error) error {
 
 // PurgeStats reports what Purge removed.
 type PurgeStats struct {
-	Items, DavObjects, Attachments, Collections, Ops int
-	Horizon                                          int64
+	Items, DavObjects, Attachments, Collections, Entries, Ops int
+	Horizon                                                   int64
 }
 
 // Purge deletes tombstones whose delete reached the server before cutoff,
@@ -575,10 +585,11 @@ func (db *DB) Purge(ctx context.Context, cutoff time.Time) (PurgeStats, error) {
 			SELECT rev FROM items WHERE deleted = 1 AND rev IN (`+old+`)
 			UNION ALL SELECT rev FROM dav_objects WHERE deleted = 1 AND rev IN (`+old+`)
 			UNION ALL SELECT rev FROM attachments WHERE deleted = 1 AND rev IN (`+old+`)
+			UNION ALL SELECT rev FROM feed_entries WHERE deleted = 1 AND rev IN (`+old+`)
 			UNION ALL SELECT rev FROM collections WHERE deleted = 1 AND rev IN (`+old+`)
 				AND id NOT IN (SELECT collection_id FROM items WHERE deleted = 0 OR rev NOT IN (`+old+`))
 				AND id NOT IN (SELECT collection_id FROM dav_objects WHERE deleted = 0 OR rev NOT IN (`+old+`)))`,
-			at, at, at, at, at, at, at).Scan(&h); err != nil {
+			at, at, at, at, at, at, at, at).Scan(&h); err != nil {
 			return err
 		}
 		res, err := tx.ExecContext(ctx, `DELETE FROM items WHERE deleted = 1 AND rev IN (`+old+`)`, at)
@@ -599,6 +610,12 @@ func (db *DB) Purge(ctx context.Context, cutoff time.Time) (PurgeStats, error) {
 		}
 		n, _ = res.RowsAffected()
 		s.Attachments = int(n)
+		res, err = tx.ExecContext(ctx, `DELETE FROM feed_entries WHERE deleted = 1 AND rev IN (`+old+`)`, at)
+		if err != nil {
+			return err
+		}
+		n, _ = res.RowsAffected()
+		s.Entries = int(n)
 		res, err = tx.ExecContext(ctx, `DELETE FROM collections WHERE deleted = 1 AND rev IN (`+old+`)
 			AND id NOT IN (SELECT collection_id FROM items) AND id NOT IN (SELECT collection_id FROM dav_objects)`, at)
 		if err != nil {

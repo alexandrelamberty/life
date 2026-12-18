@@ -58,8 +58,8 @@ func tables(t *testing.T, db *sql.DB) []string {
 }
 
 var (
-	sharedTables = []string{"attachments", "collections", "conflicts", "dav_objects", "items", "links", "search_fts"}
-	serverOnly   = []string{"applied_ops", "changes", "devices", "pairing_codes", "server_meta"}
+	sharedTables = []string{"attachments", "collections", "conflicts", "dav_objects", "feed_entries", "items", "links", "search_fts"}
+	serverOnly   = []string{"applied_ops", "changes", "devices", "feed_state", "pairing_codes", "server_meta"}
 	clientOnly   = []string{"bases", "browser_pairs", "browser_targets", "outbox", "settings", "sync_state"}
 )
 

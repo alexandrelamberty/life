@@ -43,8 +43,13 @@ What Life Suite does today, part by part. Planned features are in the
   `life feed discover <url>` lists a site's feeds; RSS, Atom, JSON Feed and YouTube
   are read. `life feed import` and `life feed export` read and write OPML, as feed
   readers do. New feeds go to the notebook `feeds`.
-- Reading feeds' entries and the Feeds screen are *later* (v0.10.0); until then
-  feeds open in the app's item list (from search or the palette). Bookmarks and
+- The server reads the feeds (decision 0116), every hour by default, and their
+  entries (posts, episodes, videos) sync to every device with their read and starred
+  state; entries are kept 90 days, starred ones always. `life feed status` shows how
+  each feed was last read, `life feed refresh` asks for a read now. Without a server,
+  feeds get no entries.
+- Reading entries (the Feeds screen, `life feed` entries) is *later* (v0.10.0); until
+  then feeds open in the app's item list (from search or the palette). Bookmarks and
   feeds are not published on the website.
 - Notes, projects, articles, bookmarks and feeds have a `category` (`Software / Go`), each type
   its own: `life note list --category`, `life project categories`.
