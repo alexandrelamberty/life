@@ -67,43 +67,88 @@ func (t *Tx) EntryByKey(feedID, key string) (*model.Entry, error) {
 // EntryFilter selects live entries for Entries.
 type EntryFilter struct {
 	FeedIDs []string // only these feeds; none = all
+	IDs     []string // only these entries; none = any (decision 0118: the read-later view)
 	Unread  bool     // only unread ones
 	Starred bool     // only starred ones
-	// Before and BeforeID page through the list: only entries older than
-	// the last one shown (published, then id, as the list is ordered).
-	// A zero Before starts at the newest; BeforeID "" compares by date only.
+	// Since and Until bound the published time: Since included, Until not
+	// (a day's entries, today's). Zero = no bound.
+	Since time.Time
+	Until time.Time
+	// Query keeps entries whose title or summary holds it (case ignored
+	// for ASCII letters, as SQLite's LIKE).
+	Query string
+	// Oldest lists oldest first instead of newest first.
+	Oldest bool
+	// Before and BeforeID page through the list: only entries after the
+	// last one shown in the list's order (published, then id), so older
+	// ones when newest first and newer ones when Oldest. A zero Before
+	// starts at the top; BeforeID "" compares by date only.
 	Before   time.Time
 	BeforeID string
 	Limit    int // 0 = all
 }
 
-// Entries lists live entries, newest first.
-func (db *DB) Entries(ctx context.Context, f EntryFilter) ([]*model.Entry, error) {
+// where is the filter as SQL conditions and their arguments. The cursor
+// (Before) and the state flags are left to the caller when page is false.
+func (f EntryFilter) where(page bool) ([]string, []any) {
 	where := []string{"deleted = 0"}
 	var args []any
-	if len(f.FeedIDs) > 0 {
-		where = append(where, "feed_id IN (?"+strings.Repeat(",?", len(f.FeedIDs)-1)+")")
-		for _, id := range f.FeedIDs {
-			args = append(args, id)
+	in := func(col string, vals []string) {
+		where = append(where, col+" IN (?"+strings.Repeat(",?", len(vals)-1)+")")
+		for _, v := range vals {
+			args = append(args, v)
 		}
 	}
-	if f.Unread {
-		where = append(where, "read = 0")
+	if len(f.FeedIDs) > 0 {
+		in("feed_id", f.FeedIDs)
+	}
+	if len(f.IDs) > 0 {
+		in("id", f.IDs)
 	}
 	if f.Starred {
 		where = append(where, "starred = 1")
 	}
-	if !f.Before.IsZero() {
-		b := model.Timestamp{Time: f.Before}
-		if f.BeforeID != "" {
-			where = append(where, "(published < ? OR (published = ? AND id < ?))")
-			args = append(args, b, b, f.BeforeID)
-		} else {
-			where = append(where, "published < ?")
-			args = append(args, b)
-		}
+	if !f.Since.IsZero() {
+		where = append(where, "published >= ?")
+		args = append(args, model.Timestamp{Time: f.Since})
 	}
-	q := `SELECT ` + entryCols + ` FROM feed_entries WHERE ` + strings.Join(where, " AND ") + ` ORDER BY published DESC, id DESC`
+	if !f.Until.IsZero() {
+		where = append(where, "published < ?")
+		args = append(args, model.Timestamp{Time: f.Until})
+	}
+	if q := strings.TrimSpace(f.Query); q != "" {
+		like := "%" + likeEscape(q) + "%"
+		where = append(where, `(title LIKE ? ESCAPE '\' OR summary LIKE ? ESCAPE '\')`)
+		args = append(args, like, like)
+	}
+	if !page || f.Before.IsZero() {
+		return where, args
+	}
+	b, op := model.Timestamp{Time: f.Before}, "<"
+	if f.Oldest {
+		op = ">"
+	}
+	if f.BeforeID != "" {
+		where = append(where, "(published "+op+" ? OR (published = ? AND id "+op+" ?))")
+		args = append(args, b, b, f.BeforeID)
+	} else {
+		where = append(where, "published "+op+" ?")
+		args = append(args, b)
+	}
+	return where, args
+}
+
+// Entries lists live entries, newest first (oldest first with f.Oldest).
+func (db *DB) Entries(ctx context.Context, f EntryFilter) ([]*model.Entry, error) {
+	where, args := f.where(true)
+	if f.Unread {
+		where = append(where, "read = 0")
+	}
+	order := "published DESC, id DESC"
+	if f.Oldest {
+		order = "published ASC, id ASC"
+	}
+	q := `SELECT ` + entryCols + ` FROM feed_entries WHERE ` + strings.Join(where, " AND ") + ` ORDER BY ` + order
 	if f.Limit > 0 {
 		q += fmt.Sprintf(" LIMIT %d", f.Limit)
 	}
@@ -121,6 +166,78 @@ func (db *DB) Entries(ctx context.Context, f EntryFilter) ([]*model.Entry, error
 		out = append(out, e)
 	}
 	return out, rows.Err()
+}
+
+// CountEntries counts the live entries f selects, its cursor and limit
+// ignored.
+func (db *DB) CountEntries(ctx context.Context, f EntryFilter) (int, error) {
+	where, args := f.where(false)
+	if f.Unread {
+		where = append(where, "read = 0")
+	}
+	var n int
+	err := db.QueryRowContext(ctx, `SELECT count(*) FROM feed_entries WHERE `+strings.Join(where, " AND "), args...).Scan(&n)
+	return n, err
+}
+
+// EntryURL is a live entry's ID and address, for matching entries to
+// bookmarks (decision 0118).
+type EntryURL struct {
+	ID     string
+	FeedID string
+	URL    string
+}
+
+// EntryURLs lists the live entries that have an address.
+func (db *DB) EntryURLs(ctx context.Context) ([]EntryURL, error) {
+	rows, err := db.QueryContext(ctx, `SELECT id, feed_id, url FROM feed_entries WHERE deleted = 0 AND url != ''`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []EntryURL
+	for rows.Next() {
+		var e EntryURL
+		if err := rows.Scan(&e.ID, &e.FeedID, &e.URL); err != nil {
+			return nil, err
+		}
+		out = append(out, e)
+	}
+	return out, rows.Err()
+}
+
+// EntryDates returns the published times of each feed's live entries
+// published at or after since, for how often a feed posts (decision 0118).
+func (db *DB) EntryDates(ctx context.Context, since time.Time) (map[string][]time.Time, error) {
+	rows, err := db.QueryContext(ctx, `SELECT feed_id, published FROM feed_entries WHERE deleted = 0 AND published >= ?`,
+		model.Timestamp{Time: since})
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string][]time.Time{}
+	for rows.Next() {
+		var id string
+		var at model.Timestamp
+		if err := rows.Scan(&id, &at); err != nil {
+			return nil, err
+		}
+		out[id] = append(out[id], at.Time)
+	}
+	return out, rows.Err()
+}
+
+// EntryOldestUnread returns the published time of the oldest unread live
+// entry among feeds (none = all); zero when there is none.
+func (db *DB) EntryOldestUnread(ctx context.Context, feedIDs []string) (time.Time, error) {
+	where, args := EntryFilter{FeedIDs: feedIDs}.where(false)
+	var at model.Timestamp
+	err := db.QueryRowContext(ctx, `SELECT published FROM feed_entries WHERE `+strings.Join(where, " AND ")+
+		` AND read = 0 ORDER BY published LIMIT 1`, args...).Scan(&at)
+	if errors.Is(err, sql.ErrNoRows) {
+		return time.Time{}, nil
+	}
+	return at.Time, err
 }
 
 // EntryCount is how many live entries, and unread ones, a feed has.
@@ -397,21 +514,13 @@ func (db *DB) ExpiredEntries(ctx context.Context, cutoff time.Time, limit int) (
 // SetEntryState, and returns how many changed. f.Limit is ignored; on a
 // client every change is an outbox row (decision 0117).
 func (t *Tx) MarkEntriesRead(f EntryFilter, read bool) (int, error) {
-	where := []string{"deleted = 0", "read = ?"}
-	args := []any{!read}
-	if len(f.FeedIDs) > 0 {
-		where = append(where, "feed_id IN (?"+strings.Repeat(",?", len(f.FeedIDs)-1)+")")
-		for _, id := range f.FeedIDs {
-			args = append(args, id)
-		}
+	if f.Until.IsZero() {
+		f.Until = f.Before // older than: Before bounds the dates here
 	}
-	if f.Starred {
-		where = append(where, "starred = 1")
-	}
-	if !f.Before.IsZero() {
-		where = append(where, "published < ?")
-		args = append(args, model.Timestamp{Time: f.Before})
-	}
+	f.Before, f.BeforeID = time.Time{}, ""
+	where, args := f.where(false)
+	where = append(where, "read = ?")
+	args = append(args, !read)
 	rows, err := t.q().QueryContext(t.ctx, `SELECT id, starred FROM feed_entries WHERE `+strings.Join(where, " AND "), args...)
 	if err != nil {
 		return 0, err

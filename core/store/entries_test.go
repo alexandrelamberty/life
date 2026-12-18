@@ -218,3 +218,108 @@ func TestExpiredEntriesAndFeedState(t *testing.T) {
 		t.Errorf("state kept: %v", states)
 	}
 }
+
+// The filter's dates, search, order, page cursor both ways, IDs and count
+// (decision 0118), and marking a range read.
+func TestEntryFilter(t *testing.T) {
+	db := mustOpen(t, tempPath(t), RoleServer)
+	f := serverFeed(t, db)
+	day := time.Date(2026, 12, 18, 0, 0, 0, 0, time.UTC)
+	es := []*model.Entry{
+		newEntry(f.ID, "a", day.Add(-30*time.Hour)), // the day before
+		newEntry(f.ID, "b", day.Add(2*time.Hour)),
+		newEntry(f.ID, "c", day.Add(5*time.Hour)),
+		newEntry(f.ID, "d", day.Add(9*time.Hour)),
+	}
+	es[2].Title = "Go 1.26 is 100% released"
+	es[3].Summary = "<p>about FUSE_mounts</p>"
+	if err := db.ServerUpdate(ctx, func(tx *Tx) error {
+		for _, e := range es {
+			if err := tx.PutEntry(e); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	keys := func(f EntryFilter) string {
+		t.Helper()
+		list, err := db.Entries(ctx, f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var s string
+		for _, e := range list {
+			s += e.Key
+		}
+		return s
+	}
+	cases := []struct {
+		name string
+		f    EntryFilter
+		want string
+	}{
+		{"newest first", EntryFilter{}, "dcba"},
+		{"oldest first", EntryFilter{Oldest: true}, "abcd"},
+		{"since", EntryFilter{Since: day}, "dcb"},
+		{"a day", EntryFilter{Since: day, Until: day.Add(6 * time.Hour)}, "cb"},
+		{"until", EntryFilter{Until: day}, "a"},
+		{"title, wildcard kept literal", EntryFilter{Query: "100%"}, "c"},
+		{"summary, case ignored", EntryFilter{Query: "fuse_MOUNTS"}, "d"},
+		{"underscore is no wildcard", EntryFilter{Query: "FUSExmounts"}, ""},
+		{"ids", EntryFilter{IDs: []string{es[0].ID, es[3].ID}}, "da"},
+		{"page newest first", EntryFilter{Before: es[2].Published.Time, BeforeID: es[2].ID}, "ba"},
+		{"page oldest first", EntryFilter{Oldest: true, Before: es[1].Published.Time, BeforeID: es[1].ID}, "cd"},
+		{"page with limit", EntryFilter{Oldest: true, Limit: 2}, "ab"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := keys(c.f); got != c.want {
+				t.Errorf("got %q, want %q", got, c.want)
+			}
+			n, err := db.CountEntries(ctx, c.f)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if c.f.Before.IsZero() && c.f.Limit == 0 && n != len(c.want) {
+				t.Errorf("count %d, want %d", n, len(c.want))
+			}
+		})
+	}
+
+	if at, err := db.EntryOldestUnread(ctx, nil); err != nil || !at.Equal(es[0].Published.Time) {
+		t.Errorf("oldest unread %v, %v", at, err)
+	}
+	dates, err := db.EntryDates(ctx, day)
+	if err != nil || len(dates[f.ID]) != 3 {
+		t.Errorf("dates %v, %v", dates, err)
+	}
+	urls, err := db.EntryURLs(ctx)
+	if err != nil || len(urls) != 4 || urls[0].FeedID != f.ID {
+		t.Errorf("urls %v, %v", urls, err)
+	}
+
+	// Mark one day read; Before alone still means older than.
+	var n int
+	if err := db.ServerUpdate(ctx, func(tx *Tx) error {
+		var err error
+		n, err = tx.MarkEntriesRead(EntryFilter{Since: day, Until: day.Add(6 * time.Hour)}, true)
+		return err
+	}); err != nil || n != 2 {
+		t.Fatalf("mark a day: %d, %v", n, err)
+	}
+	if err := db.ServerUpdate(ctx, func(tx *Tx) error {
+		var err error
+		n, err = tx.MarkEntriesRead(EntryFilter{Before: day}, true)
+		return err
+	}); err != nil || n != 1 {
+		t.Fatalf("mark older: %d, %v", n, err)
+	}
+	if got := keys(EntryFilter{Unread: true}); got != "d" {
+		t.Errorf("unread after marks %q", got)
+	}
+	if at, _ := db.EntryOldestUnread(ctx, []string{f.ID}); !at.Equal(es[3].Published.Time) {
+		t.Errorf("oldest unread after marks %v", at)
+	}
+}

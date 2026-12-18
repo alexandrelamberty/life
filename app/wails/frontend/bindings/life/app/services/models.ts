@@ -653,21 +653,33 @@ export interface DictionaryFiles {
 
 /**
  * EntryPage is a page of entries; Next pages on ("" = the last page).
+ * Total is how many the query selects in all.
  */
 export interface EntryPage {
     "entries": EntryRow[] | null;
     "next": string;
+    "total": number;
 }
 
 /**
  * EntryQuery selects the entries shown: of a feed or a category (neither =
- * all feeds), unread ones (State "unread", the default), all, or starred.
- * Before pages on (the Next of the page before); Limit is 50 when 0.
+ * every feed but the muted ones), unread ones (State "unread", the
+ * default), all, or starred. View "today" keeps those published since
+ * midnight; view "later" lists the entries saved for later (a bookmark of
+ * theirs on the read-later list, whatever their state). Query searches the
+ * title and summary; Sort "oldest" lists oldest first. Since and Until
+ * (RFC 3339) bound the published time, for marking a day read. Before
+ * pages on (the Next of the page before); Limit is 50 when 0 (decision 0118).
  */
 export interface EntryQuery {
     "feed": string;
     "category": string;
     "state": string;
+    "view": string;
+    "query": string;
+    "sort": string;
+    "since": string;
+    "until": string;
     "before": string;
     "limit": number;
 }
@@ -691,11 +703,17 @@ export interface EntryRow {
     "starred": boolean;
     "excerpt": string;
     "image": string;
+
+    /**
+     * saved for later (decision 0118)
+     */
+    "later": boolean;
 }
 
 /**
  * EntryView is one entry to read: HTML is its content (else its summary),
- * sanitised, with links and images absolute.
+ * sanitised, with links and images absolute; Minutes its reading time;
+ * Open how its feed is shown (reader or original, decision 0118).
  */
 export interface EntryView {
     "id": string;
@@ -713,8 +731,15 @@ export interface EntryView {
     "starred": boolean;
     "excerpt": string;
     "image": string;
+
+    /**
+     * saved for later (decision 0118)
+     */
+    "later": boolean;
     "html": string;
     "enclosure": model$0.EntryMedia | null;
+    "minutes": number;
+    "open": string;
 }
 
 /**
@@ -783,13 +808,85 @@ export interface EventInput {
 }
 
 /**
- * FeedsView is the feeds' list: every feed (archived ones too, marked), the
- * unread entries of all of them and the starred ones.
+ * FeedHealth is how the server last read a feed (GET /api/v1/feeds,
+ * decision 0118), for the Manage feeds table: times in RFC 3339, local.
+ */
+export interface FeedHealth {
+    "feed_id": string;
+    "last_fetch": string;
+    "last_ok": string;
+    "last_error": string;
+
+    /**
+     * failures in a row
+     */
+    "errors": number;
+    "gone": boolean;
+}
+
+/**
+ * FeedSettings are what the Manage feeds table changes on one feed
+ * (decision 0118). Hide holds whole rules: spaces in a rule are kept, as
+ * `life feed set hide=…` cannot.
+ */
+export interface FeedSettings {
+    "title": string;
+    "url": string;
+    "category": string;
+    "refresh": number;
+    "open": string;
+    "muted": boolean;
+    "hide": string[] | null;
+}
+
+/**
+ * FeedStat is how often a feed posts, from the entries on this device:
+ * Weeks counts its entries a week, oldest week first, the last being the
+ * last 7 days; Last is its newest entry ("" = none kept).
+ */
+export interface FeedStat {
+    "feed_id": string;
+    "weeks": number[] | null;
+    "last": string;
+}
+
+/**
+ * FeedStats are the feeds' posting rates, and the oldest unread entry of
+ * the feeds not muted (decision 0118).
+ */
+export interface FeedStats {
+    "feeds": FeedStat[] | null;
+    "oldest_unread": string;
+}
+
+/**
+ * FeedsHealth is the server's view of the feeds. Online is false when it
+ * could not be asked (not paired, offline): Error says why, and the screen
+ * shows what the device knows.
+ */
+export interface FeedsHealth {
+    "online": boolean;
+
+    /**
+     * the server reads feeds (lifed.toml feeds.enabled)
+     */
+    "enabled": boolean;
+    "error": string;
+    "feeds": FeedHealth[] | null;
+}
+
+/**
+ * FeedsView is the feeds' list: every feed (archived ones too, marked), and
+ * the counts of the views: the unread entries of the feeds not muted, those
+ * of them published today, the starred ones and the read-later ones
+ * (decision 0118).
  */
 export interface FeedsView {
     "feeds": feeds$0.Subscription[] | null;
     "unread": number;
+    "today": number;
     "starred": number;
+    "later": number;
 }
 
 /**

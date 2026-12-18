@@ -9,6 +9,7 @@ export type {
     Candidate,
     ImportEntry,
     Mark,
+    Preview,
     Report,
     Subscription
 } from "./models.js";

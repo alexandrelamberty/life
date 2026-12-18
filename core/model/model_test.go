@@ -293,6 +293,12 @@ func TestMetaValidate(t *testing.T) {
 		{"feed refresh too often", &FeedMeta{URL: "https://go.dev/feed", Refresh: 5}, false},
 		{"feed refresh too rare", &FeedMeta{URL: "https://go.dev/feed", Refresh: MaxFeedRefresh + 1}, false},
 		{"feed refresh max", &FeedMeta{URL: "https://go.dev/feed", Refresh: MaxFeedRefresh}, true},
+		{"feed settings", &FeedMeta{URL: "https://go.dev/feed", Open: FeedOpenOriginal, Muted: "true", Hide: []string{"Weekly Bits", "[sponsored]"}}, true},
+		{"feed open reader", &FeedMeta{Open: FeedOpenReader, Muted: "false"}, true},
+		{"feed bad open", &FeedMeta{Open: "browser"}, false},
+		{"feed bad muted", &FeedMeta{Muted: "yes"}, false},
+		{"feed too many rules", &FeedMeta{Hide: make([]string, MaxFeedHideRules+1)}, false},
+		{"feed rule too long", &FeedMeta{Hide: []string{strings.Repeat("x", MaxFeedHideRule+1)}}, false},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

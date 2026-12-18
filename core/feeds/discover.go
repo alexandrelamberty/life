@@ -9,7 +9,9 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
+	"time"
 
 	xhtml "golang.org/x/net/html"
 )
@@ -21,7 +23,24 @@ type Candidate struct {
 	Title   string `json:"title"`
 	Site    string `json:"site,omitempty"`
 	Entries int    `json:"entries"`
+	// PerMonth is about how many entries it publishes a month, from the
+	// dates it lists (0 when it lists fewer than two dated ones); Last is
+	// its newest entry's date; Latest its newest few, for a preview
+	// (decision 0118).
+	PerMonth float64   `json:"per_month"`
+	Last     time.Time `json:"last,omitzero"`
+	Latest   []Preview `json:"latest,omitempty"`
 }
+
+// Preview is an entry of a feed found, before it is added.
+type Preview struct {
+	Title     string    `json:"title"`
+	URL       string    `json:"url,omitempty"`
+	Published time.Time `json:"published,omitzero"`
+}
+
+// previewCount is how many entries a candidate's preview has.
+const previewCount = 5
 
 // ErrNoFeed: the page names no feed and none is at the usual addresses.
 var ErrNoFeed = errors.New("no feed found")
@@ -112,7 +131,38 @@ func candidate(ctx context.Context, client *http.Client, u string) (Candidate, e
 }
 
 func fromFeed(f *Feed) Candidate {
-	return Candidate{URL: f.URL, Kind: f.Kind, Title: f.Title, Site: f.Site, Entries: len(f.Entries)}
+	c := Candidate{URL: f.URL, Kind: f.Kind, Title: f.Title, Site: f.Site, Entries: len(f.Entries)}
+	es := slices.Clone(f.Entries)
+	slices.SortStableFunc(es, func(a, b Entry) int { return b.Published.Compare(a.Published) })
+	c.PerMonth, c.Last = Rate(es)
+	for _, e := range es[:min(len(es), previewCount)] {
+		c.Latest = append(c.Latest, Preview{Title: e.Title, URL: e.URL, Published: e.Published})
+	}
+	return c
+}
+
+// Rate is how many entries a month entries (newest first) were published
+// at, over the span from the oldest dated one to the newest, and the newest
+// date. Fewer than two dated entries give no rate.
+func Rate(entries []Entry) (perMonth float64, last time.Time) {
+	var dated []time.Time
+	for _, e := range entries {
+		if !e.Published.IsZero() {
+			dated = append(dated, e.Published)
+		}
+	}
+	if len(dated) == 0 {
+		return 0, time.Time{}
+	}
+	last = dated[0]
+	if len(dated) < 2 {
+		return 0, last
+	}
+	days := last.Sub(dated[len(dated)-1]).Hours() / 24
+	if days < 1 {
+		days = 1
+	}
+	return float64(len(dated)-1) / days * 30, last
 }
 
 // feedTypes are the link types of feeds.

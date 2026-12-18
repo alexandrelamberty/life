@@ -284,7 +284,11 @@ func (r *Reader) save(tx *store.Tx, j job, res *feeds.Result, ferr error) (Stats
 	}
 	s := Stats{Read: 1}
 	first := j.state.LastOK.IsZero() // never read before, or read afresh after a URL change
-	added, updated, err := r.saveEntries(tx, it.ID, res.Feed.Entries, now, first)
+	var hide []string
+	if m, ok := it.Meta.(*model.FeedMeta); ok {
+		hide = m.Hide
+	}
+	added, updated, err := r.saveEntries(tx, it.ID, res.Feed.Entries, now, first, hide)
 	if err != nil {
 		return s, err
 	}
@@ -329,8 +333,9 @@ func (r *Reader) updateFeedItem(tx *store.Tx, it *model.Item, res *feeds.Result)
 // An entry the server removed (a tombstone) is not added again. A feed's
 // first read adds what it lists, whatever its age, so a feed that posts
 // rarely does not look empty; later reads skip new entries published
-// before keep_days.
-func (r *Reader) saveEntries(tx *store.Tx, feedID string, entries []feeds.Entry, now time.Time, first bool) (added, updated int, err error) {
+// before keep_days. A new entry whose title matches one of the feed's hide
+// rules arrives read (decision 0118).
+func (r *Reader) saveEntries(tx *store.Tx, feedID string, entries []feeds.Entry, now time.Time, first bool, hide []string) (added, updated int, err error) {
 	cutoff := now.AddDate(0, 0, -r.Cfg.KeepDays)
 	seen := map[string]bool{}
 	for _, fe := range entries {
@@ -363,6 +368,7 @@ func (r *Reader) saveEntries(tx *store.Tx, feedID string, entries []feeds.Entry,
 			}
 		} else {
 			e.ID = model.NewID()
+			e.Read = feeds.Hidden(e.Title, hide)
 		}
 		if err := tx.PutEntry(e); err != nil {
 			var ve *model.ValidationError

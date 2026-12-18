@@ -41,8 +41,9 @@ type entryOut struct {
 }
 
 // feedSelection reads feed refs and --category into feed IDs. none = every
-// feed (nil); a category with no feed is not found.
-func (e *env) feedSelection(ctx context.Context, a *app, refs []string, category string) ([]string, map[string]feeds.Subscription, error) {
+// feed but the muted ones, or every feed (nil) for starred entries
+// (feeds.Scope, decision 0118); a category with no feed is not found.
+func (e *env) feedSelection(ctx context.Context, a *app, refs []string, category string, starred bool) ([]string, map[string]feeds.Subscription, error) {
 	subs, err := feeds.Subscriptions(ctx, a.db, true)
 	if err != nil {
 		return nil, nil, err
@@ -66,7 +67,7 @@ func (e *env) feedSelection(ctx context.Context, a *app, refs []string, category
 		}
 		ids = append(ids, in...)
 	}
-	return ids, byID, nil
+	return feeds.Scope(subs, ids, starred), byID, nil
 }
 
 func (e *env) feedEntriesCmd() *cobra.Command {
@@ -87,7 +88,7 @@ each sync.`,
 			if err != nil {
 				return err
 			}
-			ids, subs, err := e.feedSelection(ctx, a, args, category)
+			ids, subs, err := e.feedSelection(ctx, a, args, category, starred)
 			if err != nil {
 				return err
 			}
@@ -267,7 +268,7 @@ and your other devices with the next sync.`,
 			}
 			var n int
 			if all {
-				ids, _, err := e.feedSelection(ctx, a, feedRefs, category)
+				ids, _, err := e.feedSelection(ctx, a, feedRefs, category, false)
 				if err != nil {
 					return err
 				}

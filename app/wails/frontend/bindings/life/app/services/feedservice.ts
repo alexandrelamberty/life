@@ -68,6 +68,13 @@ export function Feeds(): $CancellablePromise<$models.FeedsView | null> {
 }
 
 /**
+ * Health asks the server how it last read each feed.
+ */
+export function Health(): $CancellablePromise<$models.FeedsHealth | null> {
+    return $Call.ByID(201256203);
+}
+
+/**
  * ImportOPML imports the feeds of an OPML file (decision 0116); with dryRun,
  * only what would happen. Desktop only: the phone has no file to read.
  */
@@ -76,8 +83,9 @@ export function ImportOPML(file: string, dryRun: boolean): $CancellablePromise<f
 }
 
 /**
- * MarkAllRead marks every entry q selects read (its State, Before and Limit
- * do not matter) and returns how many.
+ * MarkAllRead marks every entry q selects read (its State, Sort, Before and
+ * Limit do not matter) and returns how many: of a feed, a category, a view,
+ * a day (Since, Until) or older than a time (Until alone).
  */
 export function MarkAllRead(q: $models.EntryQuery): $CancellablePromise<number> {
     return $Call.ByID(585653323, q);
@@ -98,4 +106,45 @@ export function MarkEntries(ids: string[] | null, mark: feeds$0.Mark): $Cancella
  */
 export function Refresh(id: string): $CancellablePromise<void> {
     return $Call.ByID(1223665048, id);
+}
+
+/**
+ * SaveBookmark bookmarks an entry's address (decision 0118); a bookmark
+ * that has it already is returned (Existing).
+ */
+export function SaveBookmark(id: string): $CancellablePromise<$models.AddedBookmark | null> {
+    return $Call.ByID(1155631780, id);
+}
+
+/**
+ * SaveNote makes a note of an entry (decision 0118): its title, its text
+ * as render.FeedText gives it, and its address as the note's source, in the
+ * default notebook.
+ */
+export function SaveNote(id: string): $CancellablePromise<$models.ItemSummary | null> {
+    return $Call.ByID(3669793288, id);
+}
+
+/**
+ * SetFeed changes a feed's settings. A URL another feed has is refused.
+ */
+export function SetFeed(id: string, $in: $models.FeedSettings): $CancellablePromise<$models.ItemSummary | null> {
+    return $Call.ByID(1676293579, id, $in);
+}
+
+/**
+ * SetLater puts an entry on the read-later list or takes it off (decision
+ * 0118): on adds a bookmark of its address marked unread (to the notebook
+ * bookmarks), or marks the bookmark that has it unread; off marks that
+ * bookmark read. An entry without an address cannot be saved.
+ */
+export function SetLater(id: string, on: boolean): $CancellablePromise<void> {
+    return $Call.ByID(2471950835, id, on);
+}
+
+/**
+ * Stats counts the entries of each feed a week over the last weeks.
+ */
+export function Stats(): $CancellablePromise<$models.FeedStats | null> {
+    return $Call.ByID(4058284584);
 }

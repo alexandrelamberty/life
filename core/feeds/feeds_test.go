@@ -236,6 +236,9 @@ func TestDiscover(t *testing.T) {
 	if got[0].Kind != KindAtom || got[0].Title != "Atom Example" || got[0].Entries != 1 || got[0].Site != "https://atom.example.com/" {
 		t.Errorf("candidate: %+v", got[0])
 	}
+	if len(got[0].Latest) != 1 || got[0].Latest[0].Title == "" || got[0].Last.IsZero() {
+		t.Errorf("candidate preview: %+v", got[0])
+	}
 
 	got, err = Discover(ctx, c, srv.URL+"/blog/rss.xml")
 	if err != nil || len(got) != 1 || got[0].URL != srv.URL+"/blog/rss.xml" || got[0].Kind != KindRSS {

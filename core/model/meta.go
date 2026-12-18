@@ -118,14 +118,35 @@ const (
 
 // FeedMeta is a feed the server reads (decision 0112): url is the feed
 // itself (a feed without one is not read), site the web site it belongs to, refresh how often it is read in
-// minutes (0 = the server's default).
+// minutes (0 = the server's default). open is how the app shows its entries
+// (reader, the default, or original), muted ("true") keeps it read but out of
+// the unread views and counts, and hide lists title rules: a new entry whose
+// title has one of them arrives read (decision 0118).
 type FeedMeta struct {
 	URL      string   `json:"url"`
 	Kind     FeedKind `json:"kind,omitempty"`
 	Site     string   `json:"site,omitempty"`
 	Category string   `json:"category,omitempty"` // as a note's (decision 0080)
 	Refresh  int      `json:"refresh,omitempty"`
+	Open     string   `json:"open,omitempty"`
+	Muted    string   `json:"muted,omitempty"`
+	Hide     []string `json:"hide,omitempty"`
 }
+
+// Feed open values: how the app shows a feed's entries.
+const (
+	FeedOpenReader   = "reader"
+	FeedOpenOriginal = "original"
+)
+
+// MaxFeedHideRules and MaxFeedHideRule bound a feed's hide rules.
+const (
+	MaxFeedHideRules = 50
+	MaxFeedHideRule  = 200
+)
+
+// IsMuted reports whether the feed is muted.
+func (m *FeedMeta) IsMuted() bool { return m.Muted == "true" }
 
 // Feed refresh limits, in minutes: a quarter of an hour to a week.
 const (
@@ -389,6 +410,24 @@ func (m *FeedMeta) Validate() error {
 	}
 	if m.Refresh != 0 && (m.Refresh < MinFeedRefresh || m.Refresh > MaxFeedRefresh) {
 		return invalid("refresh", "%d minutes: want %d to %d", m.Refresh, MinFeedRefresh, MaxFeedRefresh)
+	}
+	switch m.Open {
+	case "", FeedOpenReader, FeedOpenOriginal:
+	default:
+		return invalid("open", "%q: want reader or original", m.Open)
+	}
+	switch m.Muted {
+	case "", "true", "false":
+	default:
+		return invalid("muted", "%q: want true or false", m.Muted)
+	}
+	if len(m.Hide) > MaxFeedHideRules {
+		return invalid("hide", "%d rules: at most %d", len(m.Hide), MaxFeedHideRules)
+	}
+	for _, r := range m.Hide {
+		if len(r) > MaxFeedHideRule {
+			return invalid("hide", "a rule longer than %d bytes", MaxFeedHideRule)
+		}
 	}
 	return nil
 }

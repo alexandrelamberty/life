@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 
+	"life/core/feeds"
 	"life/core/model"
 )
 
@@ -60,12 +61,14 @@ func (s *ItemService) Counts(filters []ItemFilter) (*Counts, error) {
 	if out.Contacts, err = s.a.c.DB.CountDav(ctx, model.CompCard); err != nil {
 		return nil, err
 	}
-	ec, err := s.a.c.DB.EntryCounts(ctx)
+	subs, err := feeds.Subscriptions(ctx, s.a.c.DB, true)
 	if err != nil {
 		return nil, err
 	}
-	for _, c := range ec {
-		out.Feeds += c.Unread
+	for _, f := range subs {
+		if !f.Muted { // muted feeds are left out of the unread counts (decision 0118)
+			out.Feeds += f.Unread
+		}
 	}
 	for _, f := range filters {
 		n, err := s.count(ctx, f)

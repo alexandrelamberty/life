@@ -40,6 +40,16 @@ export interface Candidate {
     "title": string;
     "site"?: string;
     "entries": number;
+
+    /**
+     * PerMonth is about how many entries it publishes a month, from the
+     * dates it lists (0 when it lists fewer than two dated ones); Last is
+     * its newest entry's date; Latest its newest few, for a preview
+     * (decision 0118).
+     */
+    "per_month": number;
+    "last"?: string;
+    "latest"?: Preview[] | null;
 }
 
 /**
@@ -67,6 +77,15 @@ export interface Mark {
 }
 
 /**
+ * Preview is an entry of a feed found, before it is added.
+ */
+export interface Preview {
+    "title": string;
+    "url"?: string;
+    "published"?: string;
+}
+
+/**
  * Report is the result of an import.
  */
 export interface Report {
@@ -90,6 +109,31 @@ export interface Subscription {
     "site": string;
     "category": string;
     "archived": boolean;
+
+    /**
+     * minutes; 0 = the server's default
+     */
+    "refresh": number;
+
+    /**
+     * "", reader or original (decision 0118)
+     */
+    "open": string;
+
+    /**
+     * out of the unread views and counts
+     */
+    "muted": boolean;
+
+    /**
+     * title rules: matching new entries arrive read
+     */
+    "hide"?: string[] | null;
+
+    /**
+     * when the feed was added (RFC 3339)
+     */
+    "created": string;
     "total": number;
     "unread": number;
 }

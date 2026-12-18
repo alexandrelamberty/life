@@ -48,16 +48,28 @@ What Life Suite does today, part by part. Planned features are in the
   state; entries are kept 90 days, starred ones always. `life feed status` shows how
   each feed was last read, `life feed refresh` asks for a read now. Without a server,
   feeds get no entries.
-- The app's Feeds screen (decision 0117, in the menu between Bookmarks and Files with
-  the unread count) lists the feeds by category, the entries of one feed, a category
-  or all of them (unread, all or starred), and the entry itself, its HTML cleaned of
-  scripts and styles, a YouTube video as its picture. Opening an entry marks it read;
-  J/K, M, S and O move, mark, star and open it in the browser. + adds a feed by a
-  site's address (the feeds found are listed), and on the desktop OPML is imported
-  and exported. On the phone it shows one column at a time.
+- The app's Feeds screen (decisions 0117, 0118, in the menu between Bookmarks and
+  Files with the unread count) has Today, All unread, Starred and Read later, then the
+  feeds by folder (drag feeds onto a folder to move them). Entries are grouped by day,
+  newest or oldest first, and can be searched; the entry shows with its reading time
+  and progress, its HTML cleaned of scripts and styles, a YouTube video as its
+  picture, or on the desktop the site's own page (Original). Opening an entry marks it
+  read; J/K, M, S, L, V and O move, mark, star, read later, switch to Original and
+  open it in the browser. Read later saves a bookmark marked unread; an entry can
+  also be saved as a note or a bookmark. Three layouts: list and reader, cards, the
+  reader alone. On the phone it shows one pane at a time.
+- Manage feeds (decision 0118) shows which feeds are healthy, failing (from the
+  server), silent for 60 days, and how many entries wait unread, then a table of the
+  feeds with their folder, unread count, posts a week and last read. A feed's row
+  sets how often it is read, whether it opens in Original, hide rules (a new entry
+  whose title contains one arrives read) and mute (left out of the unread lists);
+  feeds can be renamed, moved, read now or unsubscribed, alone or several at once.
+  Add feed finds a site's feeds and shows how often each posts and its latest titles;
+  on the desktop OPML is imported and exported.
 - `life feed entries` lists the entries (unread ones by default), `life feed read`
   prints one as text and marks it read, `life feed mark` marks entries read, unread,
-  starred or not (`--all` marks a feed's, a category's or older ones read). MCP's
+  starred or not (`--all` marks a feed's, a category's or older ones read); both
+  leave muted feeds out unless one is named. MCP's
   `feeds` toolset lists, reads and marks entries too. Bookmarks and feeds are not
   published on the website.
 - Notes, projects, articles, bookmarks and feeds have a `category` (`Software / Go`), each type

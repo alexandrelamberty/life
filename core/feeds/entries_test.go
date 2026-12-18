@@ -2,6 +2,7 @@ package feeds
 
 import (
 	"context"
+	"math"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -161,5 +162,72 @@ func TestExcerpt(t *testing.T) {
 	}
 	if got := Excerpt(&model.Entry{Content: "Plain text"}, 50); got != "Plain text" {
 		t.Errorf("content when no summary: %q", got)
+	}
+}
+
+func TestHidden(t *testing.T) {
+	cases := []struct {
+		title string
+		rules []string
+		want  bool
+	}{
+		{"Debian Weekly Bits #12", []string{"weekly bits"}, true},
+		{"Debian Weekly Bits #12", []string{"  WEEKLY BITS  "}, true},
+		{"A real post", []string{"weekly bits"}, false},
+		{"Anything", []string{"", "   "}, false},
+		{"Anything", nil, false},
+		{"[Sponsored] Buy", []string{"nope", "[sponsored]"}, true},
+		{"Café crème", []string{"CAFÉ"}, true},
+	}
+	for _, c := range cases {
+		if got := Hidden(c.title, c.rules); got != c.want {
+			t.Errorf("Hidden(%q, %q) = %v, want %v", c.title, c.rules, got, c.want)
+		}
+	}
+}
+
+func TestScope(t *testing.T) {
+	subs := []Subscription{{ID: "a"}, {ID: "m", Muted: true}, {ID: "x", Archived: true}}
+	allMuted := []Subscription{{ID: "m", Muted: true}}
+	cases := []struct {
+		name    string
+		subs    []Subscription
+		ids     []string
+		starred bool
+		want    []string
+	}{
+		{"all but muted", subs, nil, false, []string{"a", "x"}},
+		{"picked kept, muted too", subs, []string{"m"}, false, []string{"m"}},
+		{"starred: every feed", subs, nil, true, nil},
+		{"all muted: nothing", allMuted, nil, false, []string{"-"}},
+		{"no feeds: nothing", nil, nil, false, []string{"-"}},
+	}
+	for _, c := range cases {
+		if got := Scope(c.subs, c.ids, c.starred); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s: %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
+func TestRate(t *testing.T) {
+	day := time.Date(2026, 12, 18, 0, 0, 0, 0, time.UTC)
+	at := func(d int) Entry { return Entry{Published: day.AddDate(0, 0, -d)} }
+	cases := []struct {
+		name    string
+		entries []Entry
+		per     float64
+		last    time.Time
+	}{
+		{"none", nil, 0, time.Time{}},
+		{"one", []Entry{at(3)}, 0, day.AddDate(0, 0, -3)},
+		{"undated left out", []Entry{{}, at(0)}, 0, day},
+		{"weekly over a month", []Entry{at(0), at(7), at(14), at(21), at(28)}, 4.0 / 28 * 30, day},
+		{"same day counts as one day", []Entry{at(0), at(0), at(0)}, 60, day},
+	}
+	for _, c := range cases {
+		per, last := Rate(c.entries)
+		if math.Abs(per-c.per) > 1e-9 || !last.Equal(c.last) {
+			t.Errorf("%s: %v %v, want %v %v", c.name, per, last, c.per, c.last)
+		}
 	}
 }

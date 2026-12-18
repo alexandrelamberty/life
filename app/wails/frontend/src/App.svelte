@@ -227,7 +227,7 @@
     {:else if s.name === 'contacts'}
       <Contacts id={s.params[0]} />
     {:else if s.name === 'feeds'}
-      <Feeds query={s.query} />
+      <Feeds params={s.params} query={s.query} />
     {:else if s.name === 'files'}
       <Files {...filesPlace(s.params, s.query)} />
     {:else if s.name === 'conflicts'}

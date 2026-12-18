@@ -89,8 +89,10 @@ func parseEntryCursor(s string) (time.Time, string, error) {
 	return t, id, nil
 }
 
-// entryFeeds selects the feed IDs of a feed ID or a category; none = all.
-func entryFeeds(ctx context.Context, env *Env, feed, category string) ([]string, map[string]feeds.Subscription, error) {
+// entryFeeds selects the feed IDs of a feed ID or a category; none = every
+// feed but the muted ones, or every feed (nil) for starred entries
+// (feeds.Scope, decision 0118).
+func entryFeeds(ctx context.Context, env *Env, feed, category string, starred bool) ([]string, map[string]feeds.Subscription, error) {
 	subs, err := feeds.Subscriptions(ctx, env.C.DB, true)
 	if err != nil {
 		return nil, nil, err
@@ -113,7 +115,7 @@ func entryFeeds(ctx context.Context, env *Env, feed, category string) ([]string,
 		}
 		ids = append(ids, in...)
 	}
-	return ids, byID, nil
+	return feeds.Scope(subs, ids, starred), byID, nil
 }
 
 func summarize(e *model.Entry, subs map[string]feeds.Subscription, loc *time.Location) entrySummary {
@@ -130,7 +132,7 @@ var entriesListTool = NewTool(Tool{Name: "feed_entries_list", Title: "List feed 
 		if err != nil {
 			return entriesListOutput{}, err
 		}
-		ids, subs, err := entryFeeds(ctx, env, in.Feed, in.Category)
+		ids, subs, err := entryFeeds(ctx, env, in.Feed, in.Category, in.State == "starred")
 		if err != nil {
 			return entriesListOutput{}, err
 		}
@@ -221,7 +223,7 @@ var entriesMarkTool = NewTool(Tool{Name: "feed_entries_mark", Title: "Mark feed 
 			if in.OlderThanDays < 0 {
 				return entriesMarkOutput{}, &model.ValidationError{Field: "older_than_days", Msg: "want 0 or more"}
 			}
-			ids, _, err := entryFeeds(ctx, env, in.Feed, in.Category)
+			ids, _, err := entryFeeds(ctx, env, in.Feed, in.Category, false)
 			if err != nil {
 				return entriesMarkOutput{}, err
 			}

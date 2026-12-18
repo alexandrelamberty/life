@@ -15,7 +15,9 @@ var bookmarkKind = itemKind{Type: model.TypeBookmark, One: "bookmark", Many: "bo
 
 var feedKind = itemKind{Type: model.TypeFeed, One: "feed", Many: "feeds",
 	Fields: "url (the feed's http(s) address), kind (rss, atom, json or youtube; empty until known), site (the site's http(s) address), " +
-		categoryField + ", refresh (minutes between reads, 15 to 10080; empty = the server's default)"}
+		categoryField + ", refresh (minutes between reads, 15 to 10080; empty = the server's default), " +
+		"open (reader or original: the view its entries open in), muted (true or false: left out of the unread lists), " +
+		"hide (words separated by spaces: a new entry whose title contains one arrives read)"}
 
 type bookmarksListInput struct {
 	listCommon

@@ -688,10 +688,10 @@ feeds have no `publish` (they are not put on the website).
 | `life feed export [file] [--archived]` | Write the feeds as an OPML file, which feed readers import (stdout without a file); categories become folders |
 | `life feed status` | How the server last read each feed: when, when next, its entries (and unread ones) and the last error. Needs the server (`life login`) |
 | `life feed refresh [ref]` | Ask the server to read a feed, or every feed, now; the new entries arrive with the next `life sync`. A feed not yet on the server is refused |
-| `life feed entries [feed]... [--all] [--starred] [--category c] [-n 50]` | The entries synced from the server, newest first: the unread ones of every feed (or of those named, or of a category and below it); `--all` adds the read ones, `--starred` lists only starred ones. `•` marks unread, `★` starred. The first column is the entry's ref |
+| `life feed entries [feed]... [--all] [--starred] [--category c] [-n 50]` | The entries synced from the server, newest first: the unread ones of every feed (or of those named, or of a category and below it); `--all` adds the read ones, `--starred` lists only starred ones. Muted feeds are left out unless named. `•` marks unread, `★` starred. The first column is the entry's ref |
 | `life feed read <entry> [--keep-unread]` | Print an entry as text (title, feed, date, address, then its content or summary, links as `<url>`) and mark it read. `<entry>` is the ref `entries` shows, or 4 or more characters from the start or end of its ID |
 | `life feed mark read\|unread\|star\|unstar <entry>...` | Change entries' state; it syncs to your other devices |
-| `life feed mark read --all [--feed f]... [--category c] [--older-than 7d]` | Mark every entry read, or those of some feeds, of a category, or older than a number of days |
+| `life feed mark read --all [--feed f]... [--category c] [--older-than 7d]` | Mark every entry read (muted feeds left out unless named), or those of some feeds, of a category, or older than a number of days |
 | `life bookmark browsers` | The browser profiles with bookmarks on this computer (Firefox, Chrome, Chromium, Brave, Edge, Vivaldi; Linux and Windows), each with its bookmark count; DEFAULT says which is the default browser and each browser's default profile |
 | `life bookmark import [browser\|file] [--profile p] [--notebook n] [--dry-run]` | Import bookmarks from a browser (the default browser when none is named; its default profile unless `--profile`) or a file (an exported `.html`, a `places.sqlite`, a Chromium `Bookmarks`). Folders become categories under `Toolbar`, `Menu`, `Other` or `Mobile`; Firefox tags become tags; a URL already bookmarked is skipped. New bookmarks go to the notebook `bookmarks` (made when missing). Lists failures, or everything with `--dry-run` |
 | `life bookmark export [file] [--archived]` | Write the bookmarks as an HTML bookmark file, which every browser imports (stdout without a file) |
@@ -768,7 +768,7 @@ Fields per type:
 | project | `status`: planned, active, paused, done, cancelled; `start`, `due` (dates); `area`; `category`; `sources`, `websites` (lists of `http(s)://` URLs: where its source code is, its sites; at most 20 each) |
 | article | `url`, `author`, `site`, `category`, `published` (date), `read_status`: unread, reading, read; `rating` (1–5) |
 | bookmark | `url` (any absolute URL: `https://…`, `file://…`, a `javascript:` bookmarklet); `site` (`http(s)://`); `category` (the folder); `read_status`: empty, or unread (on the read-later list), reading, read |
-| feed | `url` (the feed, `http(s)://`); `kind`: rss, atom, json, youtube; `site` (`http(s)://`); `category`; `refresh` (minutes between reads, 15 to 10080; empty = the server's default) |
+| feed | `url` (the feed, `http(s)://`); `kind`: rss, atom, json, youtube; `site` (`http(s)://`); `category`; `refresh` (minutes between reads, 15 to 10080; empty = the server's default); `open`: reader, original (the view its entries open in, in the app); `muted`: true, false (left out of the unread lists and counts); `hide` (words: a new entry whose title contains one, case ignored, arrives read; `life feed set` splits on spaces, the app's Manage feeds keeps phrases whole) |
 
 Dates are written `YYYY-MM-DD`.
 
@@ -1234,7 +1234,7 @@ Every `.md` file becomes a note, or an item of the `--type` given (`.git`,
   of the type fill it: a project's `status`, `start`, `due`, `area`; an
   article's `url`, `author`, `site`, `published`, `read_status`, `rating`; an
   idea's `status`; a memo's `due`; a bookmark's `url`, `site`, `read_status`; a
-  feed's `url`, `kind`, `site`, `refresh`. A value the field refuses (`status: someday`
+  feed's `url`, `kind`, `site`, `refresh`, `open`, `muted`, `hide`. A value the field refuses (`status: someday`
   on a project) stays a field of the item and the line says why, ending in
   `kept as an extra key`. Projects, articles, bookmarks and feeds get the category like
   notes; memos and ideas have none, so the folders become one tag:
@@ -1671,7 +1671,7 @@ tasks      task_done            write   Complete a task
 | `idea_promote` | Makes a project from an idea, linked both ways, as `life idea promote` |
 | `projects_…`, `project_…` | The same for projects (with `project_categories`); fields `status`, `start`, `due`, `area`, `category`, `sources` and `websites` (URLs separated by spaces; setting one replaces its list); `projects_list` also filters by `status` |
 | `bookmarks_…`, `bookmark_…` | The same for bookmarks (with `bookmark_categories`); fields `url`, `site`, `category` (the folder) and `read_status` (empty, or `unread` for the read-later list, `reading`, `read`); `bookmarks_list` also filters by `read_status`; `bookmark_create` refuses a URL already bookmarked and saves in the notebook `bookmarks` unless one is named |
-| `feeds_…`, `feed_…` | The same for feeds (with `feed_categories`); fields `url`, `kind` (`rss`, `atom`, `json`, `youtube`), `site`, `category` and `refresh` (minutes); `feed_create` refuses a feed already added and saves in the notebook `feeds` unless one is named; it does not look for the feed as `life feed add` does. Entries: `feed_entries_list` (unread by default, or `all`, `starred`; of a `feed` or `category`; pages with `before`), `feed_entry_get` (the text, in parts of `max_chars`; reading does not mark it read) and `feed_entries_mark` (`read` and/or `starred` by `ids`, or `all_read` of a feed, a category or `older_than_days`) |
+| `feeds_…`, `feed_…` | The same for feeds (with `feed_categories`); fields `url`, `kind` (`rss`, `atom`, `json`, `youtube`), `site`, `category`, `refresh` (minutes), `open`, `muted` and `hide`; `feed_create` refuses a feed already added and saves in the notebook `feeds` unless one is named; it does not look for the feed as `life feed add` does. Entries: `feed_entries_list` (unread by default, or `all`, `starred`; of a `feed` or `category`; pages with `before`), `feed_entry_get` (the text, in parts of `max_chars`; reading does not mark it read) and `feed_entries_mark` (`read` and/or `starred` by `ids`, or `all_read` of a feed, a category or `older_than_days`) |
 | `tasks_list` | Open tasks (or `today`, `overdue`, `all`) by due date then priority, with the current local time; filters: task lists, category |
 | `task_get`, `event_get`, `contact_get` | One object with the fields of the editor (`life task edit` shows the same), its calendar or address book, and its text |
 | `task_create`, `task_update` | Fields `summary`, `due`, `start`, `status`, `priority`, `percent`, `categories`, `parent` (a task's ID, UID or summary), and the description. An update changes only the fields given and keeps every other line of the iCalendar as it was; it takes `updated` like `note_update` |

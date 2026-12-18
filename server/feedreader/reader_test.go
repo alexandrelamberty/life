@@ -333,3 +333,41 @@ func TestReaderOff(t *testing.T) {
 	r.Wake() // never blocks
 	r.Wake()
 }
+
+// A new entry whose title matches a hide rule of its feed arrives read
+// (decision 0118); one already there keeps its state.
+func TestReaderHideRules(t *testing.T) {
+	f := newFixture(t, "/feed")
+	f.site.set(func() {
+		f.site.items = []string{item("a", "Weekly Bits 12", f.now.Add(-time.Hour)), item("b", "A real post", f.now.Add(-2*time.Hour))}
+	})
+	f.pass(t)
+	for _, e := range f.entries(t) {
+		if e.Read {
+			t.Fatalf("%q read before any rule", e.Title)
+		}
+	}
+	it, err := f.db.Item(ctx, f.feed.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	it.Meta.(*model.FeedMeta).Hide = []string{"  weekly BITS "}
+	if err := f.db.ServerUpdate(ctx, func(tx *store.Tx) error { return tx.PutItem(it) }); err != nil {
+		t.Fatal(err)
+	}
+	f.site.set(func() {
+		f.site.items = append(f.site.items, item("c", "Weekly Bits 13", f.now), item("d", "Another post", f.now))
+	})
+	f.now = f.now.Add(61 * time.Minute)
+	f.pass(t)
+	got := map[string]bool{}
+	for _, e := range f.entries(t) {
+		got[e.Key] = e.Read
+	}
+	want := map[string]bool{"a": false, "b": false, "c": true, "d": false}
+	for k, w := range want {
+		if got[k] != w {
+			t.Errorf("entry %s read = %v, want %v", k, got[k], w)
+		}
+	}
+}
