@@ -1,0 +1,10 @@
+{
+  "version": "https://jsonfeed.org/version/1.1",
+  "title": "JSON Example",
+  "home_page_url": "https://json.example.com/",
+  "feed_url": "https://json.example.com/feed.json",
+  "items": [
+    {"id": "1", "url": "https://json.example.com/1", "title": "One", "content_html": "<p>One</p>",
+     "date_published": "2026-12-10T09:00:00Z", "authors": [{"name": "Lin"}], "image": "https://json.example.com/1.png"}
+  ]
+}

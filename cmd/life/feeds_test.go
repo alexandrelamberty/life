@@ -1,0 +1,109 @@
+package main
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+const testAtom = `<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>Test Blog</title>
+  <link rel="alternate" href="https://blog.example/"/>
+  <id>urn:test</id><updated>2026-12-17T00:00:00Z</updated>
+  <entry><title>Hi</title><id>urn:1</id><link href="https://blog.example/hi"/><updated>2026-12-17T00:00:00Z</updated></entry>
+</feed>`
+
+// feedServer serves a page that links its feed, the feed, and a page
+// without one.
+func feedServer(t *testing.T) *httptest.Server {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/":
+			w.Header().Set("Content-Type", "text/html")
+			w.Write([]byte(`<html><head><link rel="alternate" type="application/atom+xml" href="/feed.atom"></head></html>`))
+		case "/feed.atom":
+			w.Write([]byte(testAtom))
+		case "/plain":
+			w.Header().Set("Content-Type", "text/html")
+			w.Write([]byte(`<html><head></head></html>`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+// `life feed add` finds the feed of a page and its title, kind and site;
+// discover lists them (decision 0116).
+func TestFeedAddDiscovers(t *testing.T) {
+	c := newCLI(t)
+	srv := feedServer(t)
+	c.httpClient = srv.Client()
+
+	var cands []struct{ URL, Kind, Title string }
+	if err := json.Unmarshal([]byte(c.ok("feed", "discover", srv.URL+"/", "--json")), &cands); err != nil {
+		t.Fatal(err)
+	}
+	if len(cands) != 1 || cands[0].URL != srv.URL+"/feed.atom" || cands[0].Kind != "atom" || cands[0].Title != "Test Blog" {
+		t.Fatalf("discover: %+v", cands)
+	}
+	c.fails(exitNotFound, "feed", "discover", srv.URL+"/plain")
+
+	f := id(c.ok("feed", "add", srv.URL+"/"))
+	out := c.ok("feed", "show", f)
+	for _, want := range []string{"title: Test Blog", "url: " + srv.URL + "/feed.atom", "kind: atom", "site: https://blog.example/", "collection: feeds"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("show lacks %q:\n%s", want, out)
+		}
+	}
+	// The same feed through its address is a duplicate.
+	c.fails(exitInvalid, "feed", "add", srv.URL+"/feed.atom")
+	// A page without a feed is refused; --no-fetch adds it as given.
+	c.fails(exitInvalid, "feed", "add", srv.URL+"/plain")
+	c.ok("feed", "add", "--no-fetch", srv.URL+"/plain", "--title", "Mine")
+	// Unreachable: a warning, and the URL as given.
+	_, errOut, code := c.runIn("", "feed", "add", "http://127.0.0.1:1/feed")
+	if code != 0 || !strings.Contains(errOut, "warning: could not read") {
+		t.Errorf("unreachable: %d %s", code, errOut)
+	}
+}
+
+func TestFeedImportExport(t *testing.T) {
+	c := newCLI(t)
+	opml := filepath.Join(c.home, "subs.opml")
+	writeFile(t, opml, `<?xml version="1.0"?>
+<opml version="2.0"><head><title>x</title></head><body>
+  <outline text="Dev"><outline type="rss" text="Go" xmlUrl="https://go.dev/blog/feed.atom" htmlUrl="https://go.dev/blog"/></outline>
+  <outline type="rss" text="LWN" xmlUrl="https://lwn.net/headlines/rss"/>
+  <outline type="rss" text="LWN again" xmlUrl="https://www.lwn.net/headlines/rss/"/>
+</body></opml>`)
+	_, errOut, code := c.runIn("", "feed", "import", opml, "--dry-run")
+	if code != 0 || !strings.Contains(errOut, "would import 2 feed(s)") || !strings.Contains(errOut, "1 duplicate(s)") {
+		t.Fatalf("dry run: %d %s", code, errOut)
+	}
+	_, errOut, _ = c.runIn("", "feed", "import", opml)
+	if !strings.Contains(errOut, "imported 2 feed(s) from "+opml+" into feeds") {
+		t.Fatalf("import: %s", errOut)
+	}
+	if !strings.Contains(c.ok("feed", "categories"), "Dev") {
+		t.Error("folder as category")
+	}
+	out := c.ok("feed", "export")
+	for _, want := range []string{`<outline text="Dev" title="Dev">`, `xmlUrl="https://go.dev/blog/feed.atom"`, `htmlUrl="https://go.dev/blog"`, `xmlUrl="https://lwn.net/headlines/rss"`} {
+		if !strings.Contains(out, want) {
+			t.Errorf("export lacks %s:\n%s", want, out)
+		}
+	}
+	file := filepath.Join(c.home, "out.opml")
+	_, errOut, _ = c.runIn("", "feed", "export", file)
+	if b, err := os.ReadFile(file); err != nil || !strings.Contains(string(b), "<opml") || !strings.Contains(errOut, "wrote 2 feed(s)") {
+		t.Errorf("export to a file: %v %s", err, errOut)
+	}
+	c.fails(exitUsage, "feed", "import", filepath.Join(c.home, "subs.opml.missing"))
+}

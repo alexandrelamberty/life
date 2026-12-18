@@ -339,7 +339,7 @@ func (s *Session) applyLife(tx *store.Tx, plan *Plan, now time.Time) error {
 				continue
 			}
 			if nb == nil {
-				if nb, err = bookmarks.NotebookTx(tx, bookmarks.DefaultNotebook, now); err != nil {
+				if nb, err = items.NotebookTx(tx, bookmarks.DefaultNotebook, now); err != nil {
 					return err
 				}
 			}

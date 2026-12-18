@@ -37,9 +37,15 @@ What Life Suite does today, part by part. Planned features are in the
   archived or deleted in Life leaves the browser. `life bookmark sync install` (or
   the app's Browser sync dialog) sets it up; a sync that would remove many bookmarks
   waits for `life bookmark sync allow`. A Mozilla-signed Firefox build is *later*.
-- Reading feeds and the Feeds screen are *later* (v0.10.0); until then feeds open in
-  the app's item list (from search or the palette). Bookmarks and feeds are not
-  published on the website.
+- `life feed add <url>` takes a feed's address or a site's (decision 0116): it finds
+  the site's feed (the page's feed links, a YouTube channel's or playlist's videos,
+  or the usual addresses such as `/feed`) and fills in its title, kind and site.
+  `life feed discover <url>` lists a site's feeds; RSS, Atom, JSON Feed and YouTube
+  are read. `life feed import` and `life feed export` read and write OPML, as feed
+  readers do. New feeds go to the notebook `feeds`.
+- Reading feeds' entries and the Feeds screen are *later* (v0.10.0); until then
+  feeds open in the app's item list (from search or the palette). Bookmarks and
+  feeds are not published on the website.
 - Notes, projects, articles, bookmarks and feeds have a `category` (`Software / Go`), each type
   its own: `life note list --category`, `life project categories`.
   `life <type> categories tree|add|mv|rm` shows the tree, makes an empty

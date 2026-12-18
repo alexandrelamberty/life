@@ -60,6 +60,10 @@ core/            shared library for every client and the server (no HTTP, no UI)
   bookmarks/     browser bookmarks: read Firefox places.sqlite (from a copy), Chromium
                  Bookmarks and Netscape HTML, write HTML, find profiles and the default
                  browser, import as bookmark items (decision 0113)
+  feeds/         web feeds (decision 0116): Parse (RSS, Atom, JSON Feed through gofeed;
+                 YouTube's videos), Fetch (conditional GET, permanent redirects, 410),
+                 Discover (page links, YouTube, usual addresses), OPML, import as feed
+                 items; testdata/ has a feed of each kind
   browsersync/   two-way sync with browsers (decision 0115): the pure three-way Merge,
                  the native messaging Session the extension talks to (host.go), host
                  manifests and registry keys per browser (install.go), the synced

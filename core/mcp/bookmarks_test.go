@@ -29,6 +29,9 @@ func TestBookmarksAndFeeds(t *testing.T) {
 	if writes != 2 {
 		t.Errorf("writes %d", writes)
 	}
+	if b.Notebook != "bookmarks" || f.Notebook != "feeds" {
+		t.Errorf("notebooks: bookmark %q, feed %q", b.Notebook, f.Notebook)
+	}
 
 	var later listOutput
 	decode(t, cs, "bookmarks_list", map[string]any{"read_status": "unread"}, &later)

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xml:base="https://atom.example.com/">
+  <title>Atom Example</title>
+  <link rel="self" href="https://atom.example.com/feed.atom"/>
+  <link rel="alternate" href="https://atom.example.com/"/>
+  <id>urn:uuid:60a76c80-d399-11d9-b93C-0003939e0af6</id>
+  <updated>2026-12-17T18:30:02Z</updated>
+  <entry>
+    <title>Hello</title>
+    <link rel="alternate" href="https://atom.example.com/hello"/>
+    <id>tag:atom.example.com,2026:hello</id>
+    <updated>2026-12-17T18:30:02Z</updated>
+    <author><name>Grace</name></author>
+    <summary>Hi there</summary>
+  </entry>
+</feed>

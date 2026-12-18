@@ -2,7 +2,6 @@ package bookmarks
 
 import (
 	"context"
-	"errors"
 	"net/url"
 	"strings"
 	"time"
@@ -189,7 +188,7 @@ func Import(ctx context.Context, svc *items.Service, bms []Bookmark, opts Import
 		return rep, nil
 	}
 	err = svc.DB.Update(ctx, func(tx *store.Tx) error {
-		nb, err := NotebookTx(tx, opts.Notebook, now)
+		nb, err := items.NotebookTx(tx, opts.Notebook, now)
 		if err != nil {
 			return err
 		}
@@ -210,21 +209,6 @@ func Import(ctx context.Context, svc *items.Service, bms []Bookmark, opts Import
 	return rep, nil
 }
 
-// NotebookTx is the notebook slug, made when missing (with its outbox row).
-func NotebookTx(tx *store.Tx, slug string, now time.Time) (*model.Collection, error) {
-	nb, err := tx.CollectionBySlug(model.KindNotebook, slug)
-	if errors.Is(err, store.ErrNotFound) {
-		ts := model.Timestamp{Time: now.UTC().Truncate(time.Millisecond)}
-		nb = &model.Collection{ID: model.NewID(), Kind: model.KindNotebook, Slug: slug,
-			DisplayName: displayName(slug), Created: ts, Updated: ts}
-		err = tx.PutCollection(nb)
-	}
-	if err != nil {
-		return nil, err
-	}
-	return nb, nil
-}
-
 // Save saves a new or changed bookmark: in notebook slug, or when neither
 // slug nor the item names one, in DefaultNotebook, made when missing — where
 // imported bookmarks go too (decision 0114).
@@ -232,22 +216,7 @@ func Save(ctx context.Context, svc *items.Service, it *model.Item, slug string) 
 	if slug != "" || it.CollectionID != "" {
 		return svc.Save(ctx, it, slug)
 	}
-	return svc.DB.Update(ctx, func(tx *store.Tx) error {
-		nb, err := NotebookTx(tx, DefaultNotebook, time.Now())
-		if err != nil {
-			return err
-		}
-		it.CollectionID = nb.ID
-		return svc.SaveTx(tx, it, "")
-	})
-}
-
-// displayName is a new notebook's name: its slug with a capital.
-func displayName(slug string) string {
-	if slug == "" {
-		return slug
-	}
-	return strings.ToUpper(slug[:1]) + slug[1:]
+	return svc.SaveIn(ctx, it, DefaultNotebook)
 }
 
 // FromItems turns bookmark items into bookmarks, for WriteHTML: the category

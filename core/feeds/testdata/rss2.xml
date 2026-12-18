@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+<channel>
+  <title>  Example   Blog </title>
+  <link>https://example.org/</link>
+  <atom:link href="https://example.org/feed.xml" rel="self" type="application/rss+xml"/>
+  <description>Notes from an example</description>
+  <image><url>/logo.png</url><title>Example</title><link>https://example.org/</link></image>
+  <item>
+    <title>First post</title>
+    <link>/2026/first</link>
+    <guid isPermaLink="false">post-1</guid>
+    <dc:creator>Ada</dc:creator>
+    <pubDate>Tue, 15 Dec 2026 10:00:00 +0100</pubDate>
+    <description>&lt;p&gt;Short&lt;/p&gt;</description>
+    <content:encoded><![CDATA[<p>The whole <b>post</b></p>]]></content:encoded>
+  </item>
+  <item>
+    <title>Episode 2</title>
+    <link>https://example.org/2026/ep2</link>
+    <pubDate>Wed, 16 Dec 2026 08:30:00 GMT</pubDate>
+    <enclosure url="https://cdn.example.org/ep2.mp3" length="12345" type="audio/mpeg"/>
+  </item>
+  <item>
+    <description>A note without a title or a link, long enough that its title is cut at eighty characters of text.</description>
+  </item>
+</channel>
+</rss>

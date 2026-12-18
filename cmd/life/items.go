@@ -12,6 +12,7 @@ import (
 	"life/core/bookmarks"
 	"life/core/doc"
 	"life/core/editflow"
+	"life/core/feeds"
 	"life/core/items"
 	"life/core/model"
 	"life/core/store"
@@ -62,6 +63,9 @@ func (e *env) itemCommand(t model.ItemType) *cobra.Command {
 	if t == model.TypeBookmark {
 		cmd.AddCommand(e.bookmarkCommands()...)
 	}
+	if t == model.TypeFeed {
+		cmd.AddCommand(e.feedCommands()...)
+	}
 	return cmd
 }
 
@@ -70,6 +74,7 @@ type newOpts struct {
 	collection string
 	noEdit     bool
 	title      string // add <url>
+	noFetch    bool   // feed add <url>
 }
 
 func (e *env) newCmd(t model.ItemType) *cobra.Command {
@@ -515,7 +520,7 @@ func (e *env) promoteCmd() *cobra.Command {
 var addHelp = map[model.ItemType]string{
 	model.TypeArticle:  "Save an article by URL (fetching its content is a later feature)",
 	model.TypeBookmark: "Bookmark a URL; a URL already bookmarked is refused",
-	model.TypeFeed:     "Add a feed by its URL; a feed already added is refused",
+	model.TypeFeed:     "Add a feed by its address or its site's; a feed already added is refused",
 }
 
 // urlAddCmd is `life article|bookmark|feed add <url>`: a new item of type t
@@ -543,20 +548,32 @@ func (e *env) urlAddCmd(t model.ItemType) *cobra.Command {
 					return err
 				}
 			}
+			if t == model.TypeFeed && !o.noFetch { // find the feed and its title (decision 0116)
+				if err := e.discoverFeed(ctx, it, url); err != nil {
+					return err
+				}
+			}
 			if t != model.TypeArticle {
 				if err := a.items.NoDuplicateURL(ctx, it); err != nil {
 					return err
 				}
 			}
-			it.Title = o.title
+			if o.title != "" {
+				it.Title = o.title
+			}
 			if it.Title == "" {
-				it.Title = url
+				it.Title = model.URLOf(it.Meta)
 			}
 			it.Tags = model.NormalizeTags(o.tags)
 			save := a.items.Save
-			if t == model.TypeBookmark { // in the notebook bookmarks by default (decision 0114)
+			switch t {
+			case model.TypeBookmark: // in the notebook bookmarks by default (decision 0114)
 				save = func(ctx context.Context, it *model.Item, slug string) error {
 					return bookmarks.Save(ctx, a.items, it, slug)
+				}
+			case model.TypeFeed: // in the notebook feeds by default (decision 0116)
+				save = func(ctx context.Context, it *model.Item, slug string) error {
+					return feeds.Save(ctx, a.items, it, slug)
 				}
 			}
 			if err := save(ctx, it, o.collection); err != nil {
@@ -565,7 +582,10 @@ func (e *env) urlAddCmd(t model.ItemType) *cobra.Command {
 			return e.reportItem(ctx, a, "created", it)
 		},
 	}
-	cmd.Flags().StringVar(&o.title, "title", "", "title (default: the URL)")
+	cmd.Flags().StringVar(&o.title, "title", "", "title (default: the URL; a feed's own title for feeds)")
+	if t == model.TypeFeed {
+		cmd.Flags().BoolVar(&o.noFetch, "no-fetch", false, "add the URL as given, without finding the feed or its title")
+	}
 	cmd.Flags().StringArrayVar(&o.tags, "tag", nil, "add a tag (repeatable)")
 	cmd.Flags().StringVar(&o.collection, "collection", "", "notebook slug")
 	e.completeTags(cmd)

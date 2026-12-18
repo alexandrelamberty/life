@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<opml version="1.0">
+  <head><title>Subscriptions</title></head>
+  <body>
+    <outline text="Dev" title="Dev">
+      <outline text="Go" title="Go">
+        <outline type="rss" text="The Go Blog" title="The Go Blog" xmlUrl="https://go.dev/blog/feed.atom" htmlUrl="https://go.dev/blog"/>
+      </outline>
+      <outline type="rss" text="Svelte" xmlurl="https://svelte.dev/blog/rss.xml"/>
+    </outline>
+    <outline type="rss" text="Loose" xmlUrl="https://loose.example.com/feed" category="/News/World,tag"/>
+    <outline type="rss" text="No folder" xmlUrl="https://plain.example.com/rss" description="Plain"/>
+    <outline text="Empty folder"/>
+    <outline type="rss" text="Again" xmlUrl="http://www.go.dev/blog/feed.atom/"/>
+  </body>
+</opml>

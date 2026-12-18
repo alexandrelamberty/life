@@ -330,7 +330,7 @@ func TestSessionPages(t *testing.T) {
 	s, _ := newSession(t)
 	long := strings.Repeat("x", 5000) // 200 long URLs fill more than a page
 	err := s.Items.DB.Update(ctx, func(tx *store.Tx) error {
-		nb, err := bookmarks.NotebookTx(tx, "bookmarks", time.Now())
+		nb, err := items.NotebookTx(tx, "bookmarks", time.Now())
 		if err != nil {
 			return err
 		}

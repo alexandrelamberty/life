@@ -351,11 +351,11 @@ func TestBookmarkAndFeedAdd(t *testing.T) {
 		t.Error("bookmark list")
 	}
 
-	f := id(c.ok("feed", "add", "https://go.dev/blog/feed.atom"))
+	f := id(c.ok("feed", "add", "--no-fetch", "https://go.dev/blog/feed.atom"))
 	if !strings.Contains(c.ok("feed", "show", f), "title: https://go.dev/blog/feed.atom") {
 		t.Error("feed title defaults to the URL")
 	}
-	c.fails(exitInvalid, "feed", "add", "https://go.dev/blog/feed.atom/")
+	c.fails(exitInvalid, "feed", "add", "--no-fetch", "https://go.dev/blog/feed.atom/")
 	c.fails(exitInvalid, "feed", "add", "file:///tmp/feed.xml")
 	c.fails(exitInvalid, "feed", "set", f, "refresh=5")
 	c.ok("feed", "set", f, "refresh=60", "kind=atom")

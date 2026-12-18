@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"life/core/bookmarks"
+	"life/core/feeds"
 	"life/core/items"
 	"life/core/model"
 	"life/core/search"
@@ -403,9 +404,14 @@ func createTool(k itemKind, before func(context.Context, *Env, *model.Item) erro
 				}
 			}
 			save := env.C.Items.Save
-			if k.Type == model.TypeBookmark { // in the notebook bookmarks by default (decision 0114)
+			switch k.Type {
+			case model.TypeBookmark: // in the notebook bookmarks by default (decision 0114)
 				save = func(ctx context.Context, it *model.Item, slug string) error {
 					return bookmarks.Save(ctx, env.C.Items, it, slug)
+				}
+			case model.TypeFeed: // in the notebook feeds by default (decision 0116)
+				save = func(ctx context.Context, it *model.Item, slug string) error {
+					return feeds.Save(ctx, env.C.Items, it, slug)
 				}
 			}
 			if err := save(ctx, it, slug); err != nil {
