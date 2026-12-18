@@ -164,6 +164,8 @@ type App struct {
 	// Bookmarks: adding, importing and exporting bookmarks, and their
 	// sites' icons (decision 0114).
 	Bookmarks *BookmarkService
+	// Feeds: the feeds' entries to read, and their state (decision 0117).
+	Feeds *FeedService
 
 	log     *slog.Logger
 	logFile *logFile
@@ -246,6 +248,7 @@ func New(ctx context.Context, o Options) (*App, error) {
 	a.Spell = &SpellService{a: a}
 	a.Apps = newAppsService(a)
 	a.Bookmarks = newBookmarkService(a)
+	a.Feeds = &FeedService{a: a}
 	if q, ok := o.Poster.(*queuePoster); ok {
 		q.a = a
 	}

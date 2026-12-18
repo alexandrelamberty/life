@@ -19,9 +19,10 @@ import (
 )
 
 // feedCommands are `life feed discover|import|export|status|refresh`
-// (decision 0116).
+// (decision 0116) and `entries|read|mark` (decision 0117).
 func (e *env) feedCommands() []*cobra.Command {
-	return []*cobra.Command{e.feedDiscoverCmd(), e.feedImportCmd(), e.feedExportCmd(), e.feedStatusCmd(), e.feedRefreshCmd()}
+	return []*cobra.Command{e.feedDiscoverCmd(), e.feedImportCmd(), e.feedExportCmd(), e.feedStatusCmd(), e.feedRefreshCmd(),
+		e.feedEntriesCmd(), e.feedReadCmd(), e.feedMarkCmd()}
 }
 
 // webClient reads feeds and pages: the env's client (tests), else one with

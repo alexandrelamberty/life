@@ -9,6 +9,7 @@ import * as CollectionService from "./collectionservice.js";
 import * as ConflictService from "./conflictservice.js";
 import * as ContactService from "./contactservice.js";
 import * as DeviceService from "./deviceservice.js";
+import * as FeedService from "./feedservice.js";
 import * as FileService from "./fileservice.js";
 import * as ImportService from "./importservice.js";
 import * as ItemService from "./itemservice.js";
@@ -33,6 +34,7 @@ export {
     ConflictService,
     ContactService,
     DeviceService,
+    FeedService,
     FileService,
     ImportService,
     ItemService,
@@ -76,8 +78,13 @@ export type {
     DesktopApp,
     Dictionary,
     DictionaryFiles,
+    EntryPage,
+    EntryQuery,
+    EntryRow,
+    EntryView,
     Event,
     EventInput,
+    FeedsView,
     Field,
     FileEntry,
     FileInfo,
@@ -99,6 +106,7 @@ export type {
     MoveFailure,
     MoveResult,
     NewBookmark,
+    NewFeed,
     NewItem,
     NotifyConfig,
     Occurrence,

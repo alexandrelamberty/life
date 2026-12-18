@@ -14,6 +14,8 @@ export const columns = {
   'items.list': { side: 'left', min: 220, max: 720 },
   'journal.list': { side: 'left', min: 220, max: 720 },
   'contacts.list': { side: 'left', min: 240, max: 720 },
+  'feeds.side': { side: 'left', min: 200, max: 480 },
+  'feeds.list': { side: 'left', min: 300, max: 760 },
   'boards.list': { side: 'left', min: 240, max: 640 },
   'calendar.side': { side: 'left', min: 220, max: 520 },
   'board.details': { side: 'right', min: 260, max: 640 },

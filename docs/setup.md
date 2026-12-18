@@ -688,6 +688,10 @@ feeds have no `publish` (they are not put on the website).
 | `life feed export [file] [--archived]` | Write the feeds as an OPML file, which feed readers import (stdout without a file); categories become folders |
 | `life feed status` | How the server last read each feed: when, when next, its entries (and unread ones) and the last error. Needs the server (`life login`) |
 | `life feed refresh [ref]` | Ask the server to read a feed, or every feed, now; the new entries arrive with the next `life sync`. A feed not yet on the server is refused |
+| `life feed entries [feed]... [--all] [--starred] [--category c] [-n 50]` | The entries synced from the server, newest first: the unread ones of every feed (or of those named, or of a category and below it); `--all` adds the read ones, `--starred` lists only starred ones. `•` marks unread, `★` starred. The first column is the entry's ref |
+| `life feed read <entry> [--keep-unread]` | Print an entry as text (title, feed, date, address, then its content or summary, links as `<url>`) and mark it read. `<entry>` is the ref `entries` shows, or 4 or more characters from the start or end of its ID |
+| `life feed mark read\|unread\|star\|unstar <entry>...` | Change entries' state; it syncs to your other devices |
+| `life feed mark read --all [--feed f]... [--category c] [--older-than 7d]` | Mark every entry read, or those of some feeds, of a category, or older than a number of days |
 | `life bookmark browsers` | The browser profiles with bookmarks on this computer (Firefox, Chrome, Chromium, Brave, Edge, Vivaldi; Linux and Windows), each with its bookmark count; DEFAULT says which is the default browser and each browser's default profile |
 | `life bookmark import [browser\|file] [--profile p] [--notebook n] [--dry-run]` | Import bookmarks from a browser (the default browser when none is named; its default profile unless `--profile`) or a file (an exported `.html`, a `places.sqlite`, a Chromium `Bookmarks`). Folders become categories under `Toolbar`, `Menu`, `Other` or `Mobile`; Firefox tags become tags; a URL already bookmarked is skipped. New bookmarks go to the notebook `bookmarks` (made when missing). Lists failures, or everything with `--dry-run` |
 | `life bookmark export [file] [--archived]` | Write the bookmarks as an HTML bookmark file, which every browser imports (stdout without a file) |
@@ -1378,6 +1382,30 @@ How the two sides are kept the same:
   the end), Firefox tags, and descriptions. Pause a browser with `life bookmark sync
   pause <browser>`.
 
+#### Reading feeds
+
+Your server reads the feeds (every hour by default, see `lifed serve` above), and
+their entries reach each device when it syncs. In the terminal:
+
+```console
+$ life feed entries xkcd
+REF            DATE        FEED      TITLE
+fwewrv8gc7  •  2026-12-16  xkcd.com  Internet Friends
+er27d6638g  •  2026-12-14  xkcd.com  Helicopter Tree Trimming
+$ life feed read fwewrv8gc7
+Internet Friends
+xkcd.com · 2026-12-16
+https://xkcd.com/3338/
+…
+$ life feed mark star fwewrv8gc7
+1 entry marked starred
+$ life feed mark read --all --feed xkcd
+4 entries marked read
+```
+
+`life feed read` marks the entry read; `--keep-unread` does not. The app's Feeds
+screen does the same with the mouse or J, K, M, S and O (see *Desktop app*).
+
 #### Website (Hugo)
 
 `life site` builds a static website from the items you mark as published. It
@@ -1584,6 +1612,9 @@ feeds      feed_categories      read    List feed categories
 feeds      feed_create          write   Create a feed
 feeds      feed_update          write   Change a feed
 feeds      feed_archive         write   Archive a feed
+feeds      feed_entries_list    read    List feed entries
+feeds      feed_entry_get       read    Read a feed entry
+feeds      feed_entries_mark    write   Mark feed entries
 ideas      ideas_list           read    List ideas
 ideas      ideas_search         read    Search ideas
 ideas      idea_get             read    Read an idea
@@ -1640,7 +1671,7 @@ tasks      task_done            write   Complete a task
 | `idea_promote` | Makes a project from an idea, linked both ways, as `life idea promote` |
 | `projects_…`, `project_…` | The same for projects (with `project_categories`); fields `status`, `start`, `due`, `area`, `category`, `sources` and `websites` (URLs separated by spaces; setting one replaces its list); `projects_list` also filters by `status` |
 | `bookmarks_…`, `bookmark_…` | The same for bookmarks (with `bookmark_categories`); fields `url`, `site`, `category` (the folder) and `read_status` (empty, or `unread` for the read-later list, `reading`, `read`); `bookmarks_list` also filters by `read_status`; `bookmark_create` refuses a URL already bookmarked and saves in the notebook `bookmarks` unless one is named |
-| `feeds_…`, `feed_…` | The same for feeds (with `feed_categories`); fields `url`, `kind` (`rss`, `atom`, `json`, `youtube`), `site`, `category` and `refresh` (minutes); `feed_create` refuses a feed already added and saves in the notebook `feeds` unless one is named; it does not look for the feed as `life feed add` does. Their entries are *later* |
+| `feeds_…`, `feed_…` | The same for feeds (with `feed_categories`); fields `url`, `kind` (`rss`, `atom`, `json`, `youtube`), `site`, `category` and `refresh` (minutes); `feed_create` refuses a feed already added and saves in the notebook `feeds` unless one is named; it does not look for the feed as `life feed add` does. Entries: `feed_entries_list` (unread by default, or `all`, `starred`; of a `feed` or `category`; pages with `before`), `feed_entry_get` (the text, in parts of `max_chars`; reading does not mark it read) and `feed_entries_mark` (`read` and/or `starred` by `ids`, or `all_read` of a feed, a category or `older_than_days`) |
 | `tasks_list` | Open tasks (or `today`, `overdue`, `all`) by due date then priority, with the current local time; filters: task lists, category |
 | `task_get`, `event_get`, `contact_get` | One object with the fields of the editor (`life task edit` shows the same), its calendar or address book, and its text |
 | `task_create`, `task_update` | Fields `summary`, `due`, `start`, `status`, `priority`, `percent`, `categories`, `parent` (a task's ID, UID or summary), and the description. An update changes only the fields given and keeps every other line of the iCalendar as it was; it takes `updated` like `note_update` |
@@ -2159,7 +2190,8 @@ What the app offers (on an item and in the editor the buttons show icons; point
 at one for its name, as used below):
 
 - **The menu** (decision 0099): search (Ctrl+K); Today with how many tasks
-  are due today or late; Tasks, Calendar, Journal, Contacts, Bookmarks and Files; all
+  are due today or late; Tasks, Calendar, Journal, Contacts, Bookmarks, Feeds (with the
+  unread entries) and Files; all
   items and each type, with counts (+ on hover makes one); the notebooks in
   their colours (+ makes one); your saved filters, with counts (right-click
   one to rename, move or delete it); the sync state, conflicts and settings
@@ -2572,6 +2604,23 @@ at one for its name, as used below):
       does it, as `life bookmark sync install`), where the extension is, and the
       browsers that sync, with their last sync and *Pause*, *Resume*, *Allow* (a
       held-back sync) and *Forget*. See *Bookmarks in the browser*.
+- **Feeds** (decision 0117): three columns. On the left, *All feeds*, *Starred* and
+  the feeds by category, each with its unread entries (right-click a feed: *Mark all
+  read*, *Read now*, *Open the site*, *Edit feed*). In the middle, the entries of
+  what you picked, newest first, *Unread*, *All* or *Starred*, with the feed, the
+  age, the start of the text and the picture; more load as you scroll. On the
+  right, the entry: its title (a link to the page), the feed and author, the date,
+  a YouTube video's picture (click it to watch), an attached file, and the text as
+  the feed gives it (scripts, styles and forms removed; pictures load from their
+  sites without telling them where they are shown). Opening an entry marks it
+  read; it stays in the *Unread* list until you pick another feed. The buttons over
+  it, or the keys, mark it unread (M), star it (S) and open it in the browser (O or
+  Enter); J and K go to the next and previous entry, Shift+A marks all read (asking
+  first above ten). In the header: ↻ asks the server to read every feed now, +
+  adds a feed (an address or a site's, a YouTube channel or playlist: *Find* lists
+  the feeds there; pick one and a category), and ⋯ imports an OPML file from
+  another feed reader or exports yours. Ctrl+B hides the feeds column. Feeds need
+  a server: the server reads them, not the app.
 - **Files**: a file manager over the network shares of Settings → Network
   shares (see *Network shares* above). On the left, *Locations*: every share
   with its protocol (SMB, WebDAV, SFTP, Disk) and a dot, green when it
@@ -2814,7 +2863,7 @@ are in [android-checklist.md](android-checklist.md).
 The app uses a touch layout on Android (a tablet gets the same one):
 
 - **Tabs** at the bottom: Today, Items, Calendar, Tasks, Search and More. More
-  opens a sheet with Journal, Contacts, Bookmarks, the item types (each with a + to make a
+  opens a sheet with Journal, Contacts, Bookmarks, Feeds, the item types (each with a + to make a
   new one), Files, Conflicts, Settings, and the sync state with *Sync now*.
 - **One pane at a time**: a list, then the item, task or contact full screen,
   with a link back to the list at the top. Android's Back button goes back too.
@@ -2844,6 +2893,8 @@ The app uses a touch layout on Android (a tablet gets the same one):
   browser and + to add one; no import or export. *Share* a page from the
   browser (or any app) and pick Life: Add bookmark opens with the link (the first
   `http(s)` address of what was shared).
+- **Feeds**: one column at a time: the feeds, then a feed's entries, then the
+  entry, each with a link back. + adds a feed; no OPML import or export.
 - **Files**: the share's folder (no tree; a menu picks the share), then a file
   full screen with its viewer, as on the desktop. Upload picks files with the phone's picker; attach, rename and
   delete work as on the desktop. Opening a file in another app, popping out and

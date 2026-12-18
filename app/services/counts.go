@@ -20,6 +20,8 @@ type Counts struct {
 	Today int `json:"today"`
 	// Contacts are the contacts of every address book.
 	Contacts int `json:"contacts"`
+	// Feeds are the unread feed entries (decision 0117).
+	Feeds int `json:"feeds"`
 	// Filters are the counts of the filters asked for, in their order.
 	Filters []int `json:"filters"`
 }
@@ -57,6 +59,13 @@ func (s *ItemService) Counts(filters []ItemFilter) (*Counts, error) {
 	out.Tasks, out.Today = len(open), len(today)
 	if out.Contacts, err = s.a.c.DB.CountDav(ctx, model.CompCard); err != nil {
 		return nil, err
+	}
+	ec, err := s.a.c.DB.EntryCounts(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, c := range ec {
+		out.Feeds += c.Unread
 	}
 	for _, f := range filters {
 		n, err := s.count(ctx, f)

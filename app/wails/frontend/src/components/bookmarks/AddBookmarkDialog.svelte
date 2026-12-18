@@ -52,6 +52,9 @@
   }
 
   async function add() {
+    // WebKit leaves the focus in a field when a button is clicked: leaving
+    // it commits the category typed (SuggestInput commits on blur).
+    ;(document.activeElement as HTMLElement | null)?.blur()
     if (!url.trim() || busy) return
     busy = true
     error = ''

@@ -6,8 +6,8 @@ import (
 )
 
 // The bookmarks and feeds toolsets (decision 0112): web links with the
-// folder they are kept in, and the feeds the server reads. Feed entries
-// get their own tools with the feed reader.
+// folder they are kept in, and the feeds the server reads, with their
+// entries (feedentries.go, decision 0117).
 
 var bookmarkKind = itemKind{Type: model.TypeBookmark, One: "bookmark", Many: "bookmarks",
 	Fields: "url (absolute: http, https, file, a javascript: bookmarklet…), site (the site's http(s) address), " + categoryField +
@@ -56,7 +56,7 @@ func init() {
 	})
 	register(Toolset{
 		Name:        "feeds",
-		Description: "Feeds: the RSS, Atom, JSON Feed and YouTube feeds the server reads, by category.",
+		Description: "Feeds: the RSS, Atom, JSON Feed and YouTube feeds the server reads, by category, and their entries to read.",
 		Tools: []Tool{
 			listTool(feedKind, "Filter by notebook, tags, title, category or archive state.",
 				func(in feedsListInput, f *store.ItemFilter) error {
@@ -69,6 +69,9 @@ func init() {
 			createTool(feedKind, noDuplicateURL),
 			updateTool(feedKind),
 			archiveTool(feedKind),
+			entriesListTool,
+			entryGetTool,
+			entriesMarkTool,
 			notebooksTool,
 			tagsTool,
 		},

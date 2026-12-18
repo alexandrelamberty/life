@@ -9,6 +9,7 @@ export {
   ConflictService,
   ContactService,
   DeviceService,
+  FeedService,
   FileService,
   ImportService,
   ItemService,
@@ -30,6 +31,7 @@ export type { Insets } from '../../bindings/lifedesktop/models'
 export type * from '../../bindings/life/app/services/models'
 export type { Draft, Pending } from '../../bindings/life/core/editflow/models'
 export type { Report as BookmarkReport } from '../../bindings/life/core/bookmarks/models'
+export type { Candidate as FeedCandidate, Report as FeedReport, Subscription as FeedSubscription } from '../../bindings/life/core/feeds/models'
 export type { HostState, Target as SyncedBrowser } from '../../bindings/life/core/browsersync/models'
 export type { Conflict, PinnedFolder, RestoreResult } from '../../bindings/life/core/client/models'
 export type {

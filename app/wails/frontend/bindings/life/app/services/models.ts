@@ -15,6 +15,9 @@ import * as client$0 from "../../core/client/models.js";
 import * as davdoc$0 from "../../core/davdoc/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as feeds$0 from "../../core/feeds/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as model$0 from "../../core/model/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -552,6 +555,11 @@ export interface Counts {
     "contacts": number;
 
     /**
+     * Feeds are the unread feed entries (decision 0117).
+     */
+    "feeds": number;
+
+    /**
      * Filters are the counts of the filters asked for, in their order.
      */
     "filters": number[] | null;
@@ -644,6 +652,72 @@ export interface DictionaryFiles {
 }
 
 /**
+ * EntryPage is a page of entries; Next pages on ("" = the last page).
+ */
+export interface EntryPage {
+    "entries": EntryRow[] | null;
+    "next": string;
+}
+
+/**
+ * EntryQuery selects the entries shown: of a feed or a category (neither =
+ * all feeds), unread ones (State "unread", the default), all, or starred.
+ * Before pages on (the Next of the page before); Limit is 50 when 0.
+ */
+export interface EntryQuery {
+    "feed": string;
+    "category": string;
+    "state": string;
+    "before": string;
+    "limit": number;
+}
+
+/**
+ * EntryRow is an entry in the list.
+ */
+export interface EntryRow {
+    "id": string;
+    "feed_id": string;
+    "feed": string;
+    "title": string;
+    "url": string;
+    "author": string;
+
+    /**
+     * RFC 3339, local
+     */
+    "published": string;
+    "read": boolean;
+    "starred": boolean;
+    "excerpt": string;
+    "image": string;
+}
+
+/**
+ * EntryView is one entry to read: HTML is its content (else its summary),
+ * sanitised, with links and images absolute.
+ */
+export interface EntryView {
+    "id": string;
+    "feed_id": string;
+    "feed": string;
+    "title": string;
+    "url": string;
+    "author": string;
+
+    /**
+     * RFC 3339, local
+     */
+    "published": string;
+    "read": boolean;
+    "starred": boolean;
+    "excerpt": string;
+    "image": string;
+    "html": string;
+    "enclosure": model$0.EntryMedia | null;
+}
+
+/**
  * Event is an event for the event form.
  */
 export interface Event {
@@ -706,6 +780,16 @@ export interface EventInput {
      * names the task's UID (decision 0103). "" keeps what the event has.
      */
     "task"?: string;
+}
+
+/**
+ * FeedsView is the feeds' list: every feed (archived ones too, marked), the
+ * unread entries of all of them and the starred ones.
+ */
+export interface FeedsView {
+    "feeds": feeds$0.Subscription[] | null;
+    "unread": number;
+    "starred": number;
 }
 
 /**
@@ -1192,6 +1276,15 @@ export interface NewBookmark {
     "category": string;
     "notebook": string;
     "read_later": boolean;
+}
+
+/**
+ * NewFeed is a feed the Add feed dialog saves: a candidate Discover found,
+ * with the category chosen.
+ */
+export interface NewFeed {
+    "candidate": feeds$0.Candidate;
+    "category": string;
 }
 
 /**

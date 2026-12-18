@@ -23,6 +23,7 @@
   import QuickPalette from './screens/QuickPalette.svelte'
   import Conflicts from './screens/Conflicts.svelte'
   import Contacts from './screens/Contacts.svelte'
+  import Feeds from './screens/Feeds.svelte'
   import Files from './screens/Files.svelte'
   import Edit from './screens/Edit.svelte'
   import Entry from './screens/Entry.svelte'
@@ -83,7 +84,7 @@
   // A screen is built anew only when the screen changes. List screens follow
   // their selection (a contact, a task, a day, a section) through their props,
   // so a click in the list keeps the list, its scroll and its search.
-  const followsSelection = ['items', 'boards', 'tasks', 'task', 'calendar', 'journal', 'contacts', 'files', 'settings']
+  const followsSelection = ['items', 'boards', 'tasks', 'task', 'calendar', 'journal', 'contacts', 'feeds', 'files', 'settings']
   let screenKey = $derived(
     (s.name === 'task' ? 'tasks' : s.name) + '/' + (followsSelection.includes(s.name) ? '' : s.params.join('/')),
   )
@@ -225,6 +226,8 @@
       <Entry id={s.params[0]} />
     {:else if s.name === 'contacts'}
       <Contacts id={s.params[0]} />
+    {:else if s.name === 'feeds'}
+      <Feeds query={s.query} />
     {:else if s.name === 'files'}
       <Files {...filesPlace(s.params, s.query)} />
     {:else if s.name === 'conflicts'}

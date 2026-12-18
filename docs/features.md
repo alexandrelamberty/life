@@ -48,9 +48,18 @@ What Life Suite does today, part by part. Planned features are in the
   state; entries are kept 90 days, starred ones always. `life feed status` shows how
   each feed was last read, `life feed refresh` asks for a read now. Without a server,
   feeds get no entries.
-- Reading entries (the Feeds screen, `life feed` entries) is *later* (v0.10.0); until
-  then feeds open in the app's item list (from search or the palette). Bookmarks and
-  feeds are not published on the website.
+- The app's Feeds screen (decision 0117, in the menu between Bookmarks and Files with
+  the unread count) lists the feeds by category, the entries of one feed, a category
+  or all of them (unread, all or starred), and the entry itself, its HTML cleaned of
+  scripts and styles, a YouTube video as its picture. Opening an entry marks it read;
+  J/K, M, S and O move, mark, star and open it in the browser. + adds a feed by a
+  site's address (the feeds found are listed), and on the desktop OPML is imported
+  and exported. On the phone it shows one column at a time.
+- `life feed entries` lists the entries (unread ones by default), `life feed read`
+  prints one as text and marks it read, `life feed mark` marks entries read, unread,
+  starred or not (`--all` marks a feed's, a category's or older ones read). MCP's
+  `feeds` toolset lists, reads and marks entries too. Bookmarks and feeds are not
+  published on the website.
 - Notes, projects, articles, bookmarks and feeds have a `category` (`Software / Go`), each type
   its own: `life note list --category`, `life project categories`.
   `life <type> categories tree|add|mv|rm` shows the tree, makes an empty

@@ -34,6 +34,7 @@ The desktop app is its own Go module in `app/wails` (outside `./...`):
 | --- | --- |
 | `wails3 build` | Bindings, frontend and `bin/life-desktop` (about a minute and a half) |
 | `wails3 task common:generate:bindings` | Regenerates `frontend/bindings` after a service method or type changes; commit the result (CI fails when they are stale) |
+| `go mod tidy` | Run it here too when `app/services` starts using a `core` package with new dependencies (gofeed came in with the Feeds screen); the bindings generator warns about missing `go.sum` entries |
 | `go test ./...` | The program's own tests (argument parsing) |
 | `npm test` (in `frontend/`) | Vitest: the TypeScript in `src/lib` |
 | `npm run check` (in `frontend/`) | `svelte-check`: types of every component against the bindings; warnings fail |
@@ -63,7 +64,8 @@ core/            shared library for every client and the server (no HTTP, no UI)
   feeds/         web feeds (decision 0116): Parse (RSS, Atom, JSON Feed through gofeed;
                  YouTube's videos), Fetch (conditional GET, permanent redirects, 410),
                  Discover (page links, YouTube, usual addresses), OPML, import as feed
-                 items; testdata/ has a feed of each kind
+                 items; entries.go: subscriptions with counts, marking, excerpts
+                 (decision 0117); testdata/ has a feed of each kind
   browsersync/   two-way sync with browsers (decision 0115): the pure three-way Merge,
                  the native messaging Session the extension talks to (host.go), host
                  manifests and registry keys per browser (install.go), the synced
@@ -72,7 +74,8 @@ core/            shared library for every client and the server (no HTTP, no UI)
                  rewriting, theme install, running hugo (decision 0042)
   render/        Markdown → sanitised HTML for the apps: wikilinks, attachment URLs,
                  shortcode placeholders (embed.go, decision 0037), highlighting, the
-                 sanitiser policy
+                 sanitiser policy; feed.go: feed entries' HTML as sanitised HTML, text
+                 or plain words (decision 0117)
   sheet/         CSV, XLSX, ODS and XLS sheets as text cells for the apps' sheet viewer
                  (excelize; ODS, and XLS's compound file and BIFF8 records, by hand,
                  decision 0057); testdata/*.xls with their .xlsx twins
@@ -132,7 +135,8 @@ app/services/    the Go side of the desktop and Android apps: the services the f
                  calls, as plain Go without Wails; sync scheduler, phone lifecycle,
                  platform, running code blocks in run.go, config.toml from Settings
                  in config.go, the Files screen over the shares and /sharefile/ in
-                 files.go (decisions 0029, 0034, 0039, 0040, 0076)
+                 files.go, the Feeds screen in feeds.go (decisions 0029, 0034, 0039,
+                 0040, 0076, 0117)
 app/wails/       Wails v3 program (own Go module), desktop and Android: main.go (events,
                  bound services), main_desktop.go (flags, windows, single instance),
                  main_android.go (storage, Keystore, zone, lifecycle; services once per

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -8,6 +9,10 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
+
+	"life/core/model"
+	"life/core/store"
 )
 
 const testAtom = `<?xml version="1.0" encoding="utf-8"?>
@@ -137,5 +142,94 @@ func TestFeedStatusAndRefresh(t *testing.T) {
 	}
 	if err := json.Unmarshal([]byte(c.ok("feed", "status", "--json")), &st); err != nil || len(st.Feeds) != 1 || st.Feeds[0].FeedID != f {
 		t.Errorf("status json %+v %v", st, err)
+	}
+}
+
+// addEntries puts entries of feed into the CLI's database as a sync would.
+func addEntries(t *testing.T, c *cli, feed string, es ...*model.Entry) {
+	t.Helper()
+	ctx := context.Background()
+	db, err := store.Open(ctx, filepath.Join(c.vars["XDG_DATA_HOME"], "life", "life.db"), store.RoleClient)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	for i, e := range es {
+		e.FeedID, e.Rev, e.Updated, e.Created = feed, int64(100+i), e.Published, e.Published
+		if err := db.Update(ctx, func(tx *store.Tx) error { return tx.ApplyEntry(e) }); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// `life feed entries|read|mark` list the synced entries and change their
+// state (decision 0117).
+func TestFeedEntriesCLI(t *testing.T) {
+	c := newCLI(t)
+	c.ok("feed", "entries") // no feeds yet: a hint, exit 0
+	go1 := id(c.ok("feed", "add", "--no-fetch", "https://go.example/feed", "--title", "Go News"))
+	c.ok("feed", "set", go1, "category=Dev")
+	other := id(c.ok("feed", "add", "--no-fetch", "https://other.example/feed", "--title", "Other"))
+	day := func(d int) model.Timestamp {
+		return model.Timestamp{Time: time.Date(2026, 12, d, 9, 0, 0, 0, time.UTC)}
+	}
+	a := &model.Entry{ID: model.NewID(), Key: "a", Title: "Generics", URL: "https://go.example/generics", Published: day(10),
+		Content: `<p>Type <a href="/params">parameters</a> arrive.</p><ul><li>one</li></ul>`, Author: "Ada"}
+	b := &model.Entry{ID: model.NewID(), Key: "b", Title: "Older", Published: day(1), Summary: "Plain summary"}
+	o := &model.Entry{ID: model.NewID(), Key: "o", Title: "Elsewhere", Published: day(5)}
+	addEntries(t, c, go1, a, b)
+	addEntries(t, c, other, o)
+
+	out := c.ok("feed", "entries")
+	if !strings.Contains(out, entryRef(a.ID)) || strings.Index(out, "Generics") > strings.Index(out, "Elsewhere") ||
+		strings.Index(out, "Elsewhere") > strings.Index(out, "Older") {
+		t.Errorf("entries, newest first:\n%s", out)
+	}
+	if out := c.ok("feed", "entries", "--category", "dev"); strings.Contains(out, "Elsewhere") || !strings.Contains(out, "Older") {
+		t.Errorf("by category:\n%s", out)
+	}
+	c.fails(exitNotFound, "feed", "entries", "--category", "Sport")
+
+	out = c.ok("feed", "read", entryRef(a.ID))
+	for _, want := range []string{"Generics\nGo News · ", "Ada", "https://go.example/generics", "Type parameters <https://go.example/params> arrive.\n\n- one"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("read lacks %q:\n%s", want, out)
+		}
+	}
+	if strings.Contains(c.ok("feed", "entries"), "Generics") {
+		t.Error("a read entry still listed as unread")
+	}
+	if !strings.Contains(c.ok("feed", "entries", "--all"), "Generics") {
+		t.Error("--all lists read entries")
+	}
+	c.ok("feed", "read", "--keep-unread", b.ID)
+	c.ok("feed", "mark", "star", entryRef(b.ID))
+	if out := c.ok("feed", "entries", "--starred"); !strings.Contains(out, "Older") || strings.Contains(out, "Generics") {
+		t.Errorf("starred:\n%s", out)
+	}
+	c.fails(exitNotFound, "feed", "read", "zzzzzzzz")
+	c.fails(exitUsage, "feed", "mark", "maybe", b.ID)
+	c.fails(exitUsage, "feed", "mark", "star", "--all")
+	c.fails(exitUsage, "feed", "mark", "read")
+
+	_, errOut, _ := c.runIn("", "feed", "mark", "read", "--all", "--feed", "Other")
+	if !strings.Contains(errOut, "1 entry marked read") {
+		t.Errorf("mark all of one feed: %s", errOut)
+	}
+	_, errOut, _ = c.runIn("", "feed", "mark", "read", "--all", "--older-than", "1d")
+	if !strings.Contains(errOut, "1 entry marked read") {
+		t.Errorf("mark all: %s", errOut)
+	}
+	var list []entryOut
+	if err := json.Unmarshal([]byte(c.ok("feed", "entries", "--all", "--json")), &list); err != nil {
+		t.Fatal(err)
+	}
+	if len(list) != 3 || list[0].Feed != "Go News" || !list[2].Starred || list[2].Excerpt != "Plain summary" {
+		t.Errorf("json: %+v", list)
+	}
+	for _, e := range list {
+		if !e.Read {
+			t.Errorf("unread after mark --all: %+v", e)
+		}
 	}
 }

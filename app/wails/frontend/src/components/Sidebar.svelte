@@ -43,6 +43,8 @@
     { name: 'contacts', label: () => t('nav.contacts'), icon: Contact, also: [] },
     // Bookmarks: the list of bookmark items, a screen of its own (decision 0114)
     { name: 'bookmarks', label: () => typesName('bookmark'), icon: typeIcons.bookmark, also: [] },
+    // Feeds: their entries to read (decision 0117)
+    { name: 'feeds', label: () => typesName('feed'), icon: typeIcons.feed, also: [] },
     { name: 'files', label: () => t('nav.files'), icon: FolderOpen, also: [] },
   ]
   const types: (ItemType | 'board')[] = ['memo', 'note', 'project', 'idea', 'article', 'board']
@@ -184,6 +186,8 @@
           <CountPill n={counts.contacts} hideZero />
         {:else if sc.name === 'bookmarks' && counts}
           <CountPill n={counts.types?.bookmark ?? 0} hideZero />
+        {:else if sc.name === 'feeds' && counts}
+          <CountPill n={counts.feeds ?? 0} hideZero label={t('feeds.unread')} />
         {/if}
       {:else if sc.name === 'today' && counts?.today}
         <span class="dot accent"></span>

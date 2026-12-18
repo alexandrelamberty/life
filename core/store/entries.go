@@ -69,8 +69,12 @@ type EntryFilter struct {
 	FeedIDs []string // only these feeds; none = all
 	Unread  bool     // only unread ones
 	Starred bool     // only starred ones
-	Before  time.Time
-	Limit   int // 0 = all
+	// Before and BeforeID page through the list: only entries older than
+	// the last one shown (published, then id, as the list is ordered).
+	// A zero Before starts at the newest; BeforeID "" compares by date only.
+	Before   time.Time
+	BeforeID string
+	Limit    int // 0 = all
 }
 
 // Entries lists live entries, newest first.
@@ -90,8 +94,14 @@ func (db *DB) Entries(ctx context.Context, f EntryFilter) ([]*model.Entry, error
 		where = append(where, "starred = 1")
 	}
 	if !f.Before.IsZero() {
-		where = append(where, "published < ?")
-		args = append(args, model.Timestamp{Time: f.Before})
+		b := model.Timestamp{Time: f.Before}
+		if f.BeforeID != "" {
+			where = append(where, "(published < ? OR (published = ? AND id < ?))")
+			args = append(args, b, b, f.BeforeID)
+		} else {
+			where = append(where, "published < ?")
+			args = append(args, b)
+		}
 	}
 	q := `SELECT ` + entryCols + ` FROM feed_entries WHERE ` + strings.Join(where, " AND ") + ` ORDER BY published DESC, id DESC`
 	if f.Limit > 0 {
@@ -381,4 +391,81 @@ func (db *DB) ExpiredEntries(ctx context.Context, cutoff time.Time, limit int) (
 		out = append(out, id)
 	}
 	return out, rows.Err()
+}
+
+// MarkEntriesRead marks the entries f selects read (or unread), each with
+// SetEntryState, and returns how many changed. f.Limit is ignored; on a
+// client every change is an outbox row (decision 0117).
+func (t *Tx) MarkEntriesRead(f EntryFilter, read bool) (int, error) {
+	where := []string{"deleted = 0", "read = ?"}
+	args := []any{!read}
+	if len(f.FeedIDs) > 0 {
+		where = append(where, "feed_id IN (?"+strings.Repeat(",?", len(f.FeedIDs)-1)+")")
+		for _, id := range f.FeedIDs {
+			args = append(args, id)
+		}
+	}
+	if f.Starred {
+		where = append(where, "starred = 1")
+	}
+	if !f.Before.IsZero() {
+		where = append(where, "published < ?")
+		args = append(args, model.Timestamp{Time: f.Before})
+	}
+	rows, err := t.q().QueryContext(t.ctx, `SELECT id, starred FROM feed_entries WHERE `+strings.Join(where, " AND "), args...)
+	if err != nil {
+		return 0, err
+	}
+	var states []model.EntryState
+	for rows.Next() {
+		var s model.EntryState
+		if err := rows.Scan(&s.ID, &s.Starred); err != nil {
+			rows.Close()
+			return 0, err
+		}
+		s.Read = read
+		states = append(states, s)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return 0, err
+	}
+	for _, s := range states {
+		if err := t.SetEntryState(s); err != nil {
+			return 0, err
+		}
+	}
+	return len(states), nil
+}
+
+// EntryByRef returns the live entry whose ID starts or ends with ref (at
+// least 4 characters, case ignored): entries of one server read share the
+// start of their IDs (the time), so lists show the end (decision 0117).
+// ErrNotFound when none matches, ErrAmbiguous when several do.
+func (db *DB) EntryByRef(ctx context.Context, ref string) (*model.Entry, error) {
+	ref = strings.ToUpper(strings.TrimSpace(ref))
+	if len(ref) < 4 || strings.ContainsAny(ref, "%_") {
+		return nil, ErrNotFound
+	}
+	rows, err := db.QueryContext(ctx, `SELECT id FROM feed_entries WHERE deleted = 0 AND (id LIKE ? OR id LIKE ?) LIMIT 2`, ref+"%", "%"+ref)
+	if err != nil {
+		return nil, err
+	}
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	rows.Close()
+	switch {
+	case len(ids) == 0:
+		return nil, ErrNotFound
+	case len(ids) > 1:
+		return nil, ErrAmbiguous
+	}
+	return db.Entry(ctx, ids[0])
 }
