@@ -50,10 +50,13 @@ type App struct {
 	Vim bool `toml:"vim"`
 	// PaletteApps lists the Linux desktop's applications in the desktop
 	// app's command palette (decision 0096).
-	PaletteApps bool     `toml:"palette_apps"`
-	Run         Run      `toml:"run"`
-	Calendar    Calendar `toml:"calendar"`
-	Spell       Spell    `toml:"spell"`
+	PaletteApps bool `toml:"palette_apps"`
+	// Favicons shows bookmarks with their site's icon, fetched from the
+	// site and kept on this device (decision 0114); default on.
+	Favicons bool     `toml:"favicons"`
+	Run      Run      `toml:"run"`
+	Calendar Calendar `toml:"calendar"`
+	Spell    Spell    `toml:"spell"`
 }
 
 // Spell is the desktop app's spell checking (decision 0094). The Android
@@ -254,7 +257,7 @@ func Default() Config {
 		WeekStart:  "monday",
 		Sync:       Sync{Auto: true, Attachments: AttachmentsLazy},
 		Defaults:   Defaults{Notebook: "inbox"},
-		App:        App{Spell: Spell{Enabled: true}},
+		App:        App{Spell: Spell{Enabled: true}, Favicons: true},
 		Notify:     Notify{Events: true, Tasks: true, Memos: true, Overdue: true, Sync: true},
 	}
 }

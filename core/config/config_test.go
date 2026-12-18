@@ -153,7 +153,7 @@ editor = "foot -e nvim"
 		ServerURL: "https://lifed.example.ts.net", Editor: "nvim", DateFormat: "02.01.2006", WeekStart: "sunday",
 		Sync:     Sync{Auto: false, Attachments: AttachmentsAll},
 		Defaults: Defaults{Notebook: "notes", Calendar: "personal", TaskList: "tasks", Journal: "journal", Addressbook: "contacts"},
-		App:      App{Editor: "foot -e nvim", Spell: Default().App.Spell},
+		App:      App{Editor: "foot -e nvim", Favicons: true, Spell: Default().App.Spell},
 		Notify:   Default().Notify,
 	}
 	if !reflect.DeepEqual(l.Config, want) {

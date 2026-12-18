@@ -68,7 +68,8 @@ type ItemSummary struct {
 	Picture   string   `json:"picture,omitempty"`  // a whiteboard's picture (board.svg) for its thumbnail; "" before its first save (decision 0108)
 	Status    string   `json:"status,omitempty"`   // idea/project status, article read_status
 	Due       string   `json:"due,omitempty"`      // memo/project due date
-	Category  string   `json:"category,omitempty"` // notes, projects, articles (decisions 0041, 0080)
+	Category  string   `json:"category,omitempty"` // notes, projects, articles, bookmarks, feeds (decisions 0041, 0080)
+	URL       string   `json:"url,omitempty"`      // an article's, bookmark's or feed's (decision 0114)
 	Created   string   `json:"created"`
 	Updated   string   `json:"updated"`
 	Excerpt   string   `json:"excerpt"`
@@ -181,6 +182,9 @@ func (s *ItemService) storeFilter(ctx context.Context, f ItemFilter) (store.Item
 		}
 		sf.CollectionID = c.ID
 	}
+	if f.Type == "" && f.Notebook == "" {
+		sf.NotTypes = model.SeparateTypes // the list of all items (decision 0114)
+	}
 	return sf, nil
 }
 
@@ -199,6 +203,7 @@ func (s *ItemService) summary(it *model.Item, nb map[string]string, title func(s
 	if f, ok := model.MetaFieldByName(it.Meta, "category"); ok {
 		sum.Category = f.String()
 	}
+	sum.URL = model.URLOf(it.Meta)
 	return sum
 }
 

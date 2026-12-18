@@ -24,9 +24,15 @@ What Life Suite does today, part by part. Planned features are in the
   `life bookmark browsers` lists the profiles) or of an exported HTML file, with
   their folders as categories (`Toolbar / Dev`) and Firefox's tags, each URL once;
   `life bookmark export` writes an HTML file any browser imports.
-- Browser sync, reading feeds and their screens in the app are *later* (v0.10.0);
-  until then bookmarks and feeds open in the app's item list (from search or the
-  palette). Bookmarks and feeds are not published on the website.
+- The app's Bookmarks screen (in the menu between Contacts and Files) lists the
+  bookmarks with each site's icon (`app.favicons`), opens them in the browser, adds
+  one by URL (the page's title fetched, a URL saved already pointed out), and on the
+  desktop imports from a browser profile or a file and exports an HTML file. On
+  Android, a link shared from another app becomes a new bookmark. Bookmarks and
+  feeds are not in the All items list (search and notebooks still show them).
+- Browser sync, reading feeds and the Feeds screen are *later* (v0.10.0); until then
+  feeds open in the app's item list (from search or the palette). Bookmarks and
+  feeds are not published on the website.
 - Notes, projects, articles, bookmarks and feeds have a `category` (`Software / Go`), each type
   its own: `life note list --category`, `life project categories`.
   `life <type> categories tree|add|mv|rm` shows the tree, makes an empty
@@ -299,6 +305,7 @@ What Life Suite does today, part by part. Planned features are in the
   from the notification.
 - In the phone's language when it is French, or the one chosen in
   Settings → Appearance.
+- Share a link from another app to Life to save it as a bookmark.
 
 ## Website
 

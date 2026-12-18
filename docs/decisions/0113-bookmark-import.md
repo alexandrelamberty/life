@@ -109,7 +109,7 @@ browser's lock and its WAL file stay untouched, and the copy's WAL brings in
 the newest changes.
 
 Fixed root names make a category mean the same in every browser, which
-two-way sync (decision 0114) needs: Toolbar is the toolbar wherever the
+two-way sync (decision 0115) needs: Toolbar is the toolbar wherever the
 bookmark goes.
 
 ## Consequences
@@ -119,7 +119,7 @@ bookmark goes.
   file into an empty database gives the same categories and counts.
 - An import adds and never updates, so renaming a folder in the browser
   does not move bookmarks that are already imported. Keeping the two in step
-  is the job of browser sync (decision 0114).
+  is the job of browser sync (decision 0115).
 - `items.SameURL` now treats `http://www.x/` and `https://x` as the same
   URL. That is stricter for `life article add`, which still allows
   duplicates, and for the MCP create tools, which refuse them.

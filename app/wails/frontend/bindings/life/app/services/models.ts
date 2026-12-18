@@ -86,6 +86,15 @@ export interface About {
 }
 
 /**
+ * AddedBookmark is the bookmark added, or the one that already has the URL
+ * (Existing true, nothing added).
+ */
+export interface AddedBookmark {
+    "item": Item | null;
+    "existing": boolean;
+}
+
+/**
  * Attachment is an attached file for the frontend.
  */
 export interface Attachment {
@@ -132,6 +141,44 @@ export interface BackupState {
      * Shares: the shares a backup can be copied to (decision 0075).
      */
     "shares": string[] | null;
+}
+
+/**
+ * BookmarkSource is what to import: a browser profile's file (from
+ * Browsers) or a file chosen by the user; the reader is picked from the
+ * file's first bytes.
+ */
+export interface BookmarkSource {
+    "file": string;
+
+    /**
+     * "" = bookmarks
+     */
+    "notebook": string;
+}
+
+/**
+ * BrowserProfile is a browser profile the Import page offers.
+ */
+export interface BrowserProfile {
+    /**
+     * firefox, chrome…
+     */
+    "browser": string;
+    "browser_name": string;
+    "name": string;
+    "file": string;
+
+    /**
+     * the browser's default profile
+     */
+    "default": boolean;
+
+    /**
+     * the system's default browser
+     */
+    "system_default": boolean;
+    "install": string;
 }
 
 /**
@@ -286,6 +333,11 @@ export interface ConfigView {
      * PaletteApps: app.palette_apps, applications in the palette (decision 0096).
      */
     "palette_apps": boolean;
+
+    /**
+     * Favicons: app.favicons, site icons on bookmarks (decision 0114).
+     */
+    "favicons": boolean;
     "run_enabled": boolean;
 
     /**
@@ -920,9 +972,14 @@ export interface ItemSummary {
     "due"?: string;
 
     /**
-     * notes, projects, articles (decisions 0041, 0080)
+     * notes, projects, articles, bookmarks, feeds (decisions 0041, 0080)
      */
     "category"?: string;
+
+    /**
+     * an article's, bookmark's or feed's (decision 0114)
+     */
+    "url"?: string;
     "created": string;
     "updated": string;
     "excerpt": string;
@@ -1104,6 +1161,19 @@ export interface MoveResult {
 }
 
 /**
+ * NewBookmark is a bookmark the app adds: the URL, and optionally its
+ * title (the page's own when empty), category and notebook; ReadLater puts
+ * it on the read-later list.
+ */
+export interface NewBookmark {
+    "url": string;
+    "title": string;
+    "category": string;
+    "notebook": string;
+    "read_later": boolean;
+}
+
+/**
  * NewItem is a quick-capture request.
  */
 export interface NewItem {
@@ -1237,6 +1307,12 @@ export interface Platform {
      * (decision 0096); Linux only.
      */
     "apps": boolean;
+
+    /**
+     * Browsers: bookmarks can be imported from the browsers installed here
+     * and from a file (decision 0114).
+     */
+    "browsers": boolean;
 }
 
 /**

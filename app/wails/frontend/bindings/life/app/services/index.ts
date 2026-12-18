@@ -3,6 +3,7 @@
 
 import * as AppsService from "./appsservice.js";
 import * as BackupService from "./backupservice.js";
+import * as BookmarkService from "./bookmarkservice.js";
 import * as CalendarService from "./calendarservice.js";
 import * as CollectionService from "./collectionservice.js";
 import * as ConflictService from "./conflictservice.js";
@@ -26,6 +27,7 @@ import * as TaskService from "./taskservice.js";
 export {
     AppsService,
     BackupService,
+    BookmarkService,
     CalendarService,
     CollectionService,
     ConflictService,
@@ -50,8 +52,11 @@ export {
 
 export type {
     About,
+    AddedBookmark,
     Attachment,
     BackupState,
+    BookmarkSource,
+    BrowserProfile,
     Category,
     CategoryNode,
     Collection,
@@ -92,6 +97,7 @@ export type {
     LogEntry,
     MoveFailure,
     MoveResult,
+    NewBookmark,
     NewItem,
     NotifyConfig,
     Occurrence,

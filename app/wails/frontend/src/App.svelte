@@ -10,6 +10,7 @@
   import SearchPalette from './components/SearchPalette.svelte'
   import DrawingPad from './components/DrawingPad.svelte'
   import CaptureDialog from './components/CaptureDialog.svelte'
+  import AddBookmarkDialog from './components/bookmarks/AddBookmarkDialog.svelte'
   import Sidebar from './components/Sidebar.svelte'
   import TabBar from './components/TabBar.svelte'
   import Calendar from './screens/Calendar.svelte'
@@ -272,6 +273,7 @@
   {#if app.searchOpen}<SearchPalette />{/if}
 {/if}
 {#if sketchpad.request}{#key sketchpad.request}<DrawingPad request={sketchpad.request} onclose={() => (sketchpad.request = null)} />{/key}{/if}
+{#if app.addBookmark}<AddBookmarkDialog {...app.addBookmark} onclose={() => (app.addBookmark = null)} />{/if}
 {#if capturepad.request}{#key capturepad.request}<CaptureDialog request={capturepad.request} onclose={() => (capturepad.request = null)} />{/key}{/if}
 {#if eventDialog}
   <Dialog labelledby="event-dialog-title" onclose={closeEvent} width="40rem" tall>

@@ -37,6 +37,9 @@ func (s *ItemService) Counts(filters []ItemFilter) (*Counts, error) {
 		out.Types[string(t)] = n
 	}
 	out.Types["board"] = ic.Boards
+	for _, t := range model.SeparateTypes { // not in the list of all items (decision 0114)
+		out.All -= ic.ByType[t]
+	}
 	nb := s.notebooks(ctx)
 	for id, n := range ic.ByCollection {
 		if slug, ok := nb[id]; ok {

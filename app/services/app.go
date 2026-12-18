@@ -161,6 +161,9 @@ type App struct {
 	Spell *SpellService
 	// Apps: the desktop's applications in the palette (decision 0096).
 	Apps *AppsService
+	// Bookmarks: adding, importing and exporting bookmarks, and their
+	// sites' icons (decision 0114).
+	Bookmarks *BookmarkService
 
 	log     *slog.Logger
 	logFile *logFile
@@ -242,6 +245,7 @@ func New(ctx context.Context, o Options) (*App, error) {
 	a.Notify = newNotifyService(a)
 	a.Spell = &SpellService{a: a}
 	a.Apps = newAppsService(a)
+	a.Bookmarks = newBookmarkService(a)
 	if q, ok := o.Poster.(*queuePoster); ok {
 		q.a = a
 	}

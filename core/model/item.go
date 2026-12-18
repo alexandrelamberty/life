@@ -25,6 +25,10 @@ const (
 // ItemTypes lists all item types in display order.
 var ItemTypes = []ItemType{TypeMemo, TypeNote, TypeProject, TypeIdea, TypeArticle, TypeBookmark, TypeFeed}
 
+// SeparateTypes have screens of their own and are left out of the list of
+// all items (decision 0114); search and notebooks still show them.
+var SeparateTypes = []ItemType{TypeBookmark, TypeFeed}
+
 // Publishable reports whether items of type t can go on the website:
 // documents, not bookmarks and feeds (decision 0112).
 func Publishable(t ItemType) bool {

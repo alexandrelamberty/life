@@ -101,6 +101,7 @@ read_only = false
 | `app.calendar.hours` | empty (the whole day) | The part of the day the calendar's day and week views show in the desktop and Android apps, `HH:MM-HH:MM` (`06:00-22:00`; also `6-22`, `7:30-19`): the start from `00:00`, the end up to `24:00`, at least an hour later. Those hours fit the window; events outside them are counted at the column's edges, and "Whole day" shows the rest (decision 0064) |
 | `app.vim` | `false` | Vim keys in the desktop app's editor: normal, insert and visual modes; `:w` saves, `:q` leaves an unchanged text, `:q!` drops the changes (decision 0095). Settings → Editor changes it |
 | `app.palette_apps` | `false` | Linux: the palette (Ctrl+K, `life-desktop --palette`) also lists the applications of your desktop's menu, their `.desktop` files, and opens them (decision 0096). Settings → Appearance changes it |
+| `app.favicons` | `true` | The desktop and Android apps show each bookmark's site icon (decision 0114): the app fetches it once from the site (its page's icon links, else `/favicon.ico`) and keeps it in `favicons/` in the state directory. Off: no request goes to the sites, a globe stands for every icon. Settings → Appearance changes it |
 | `app.spell.enabled` | `true` | Spell checking in the desktop app's editor (decision 0094). Settings → Editor changes it |
 | `app.spell.language` | `en` | The dictionary of items without a `lang:` field: `en`, `fr`, `en_GB`, `de-CH`… The same name wins, then the language's main country (`fr` → `fr_FR`, `en` → `en_US`), then any dictionary of the language; with none, nothing is underlined |
 | `app.run.languages.<lang>` | `bash = ["bash", "-c"]`, `sh = ["sh", "-c"]`, `python = ["python3", "-c"]` | The program and its first arguments; the block's code is appended as the last argument. A key here adds a language or replaces a default; `[]` turns one off. A language is `[a-z0-9_+-]`, 1–32 characters; the first word may not be empty |
@@ -186,6 +187,7 @@ Keystore (encrypted app preferences `wails_secure`, key `life-token:<server URL>
 | `~/.local/share/life/blobs/` | Attachment files, named by SHA-256 (`blobs/ab/cd/<sha256>`). Always in the folder of the database, so `--db` and `LIFE_DB` move it too. Files are never removed from it automatically |
 | `~/.local/state/life/desktop.json` | The desktop app's own preferences (theme, `site_dir`: the folder of Settings → Website, `keep_quick_list`: Settings → Appearance → Keep the quick list open after opening an item, `palette_open`: `viewer` when Ctrl+K opens items in the quick viewer, absent for this window, `keep_viewers`: the quick viewers' pin, each item in a viewer of its own, `language`: Settings → Appearance → Language, absent for the system's, `system_languages`: the web view's languages, for notifications written while no page runs, `saved_filters`: the menu's saved filters, each an `id`, a `name`, a list `type` and its `query`, decision 0099). Written by the app |
 | `~/.local/state/life/app.log`, `app.log.1` | The app's log (decision 0067): what the desktop or Android app reports about itself, sync runs that changed something or failed, and errors, one line each, shown in Settings → Logs. Past 256 KiB it becomes `app.log.1` and a new one starts. Written by the app; the CLI writes nothing to it. Safe to delete |
+| `~/.local/state/life/favicons/` | The bookmarks' site icons (decision 0114): `<host>.icon` for a site's icon, `<host>.none` for a site that has none. An icon is fetched again after 30 days, a missing one after 7; with `app.favicons` off nothing is written. Safe to delete |
 | `~/.local/state/life/edits/` | Edit buffers in progress: `<id>.md` and `<id>.json`. Kept after a crash until `life recover` handles them |
 | `~/.local/state/life/open/<id>/<name>` | Copies of attachments opened in another program (`life attachment open`, the app's open), under their own names. Safe to delete |
 
@@ -212,6 +214,7 @@ the browser may stay open. They look in these folders:
 | Microsoft Edge | `~/.config/microsoft-edge`, `~/.var/app/com.microsoft.Edge/config/microsoft-edge` | `%LOCALAPPDATA%\Microsoft\Edge\User Data` |
 | Vivaldi | `~/.config/vivaldi`, `~/.var/app/com.vivaldi.Vivaldi/config/vivaldi` | `%LOCALAPPDATA%\Vivaldi\User Data` |
 
+`~/.config` stands for `$XDG_CONFIG_HOME` when it is set, as the browsers read it.
 In the Chromium family each profile is a folder (`Default`, `Profile 1`…) with a
 `Bookmarks` file; `Local State` names them and says which was used last, the default
 one. The default browser is what `xdg-settings get default-web-browser` says, else

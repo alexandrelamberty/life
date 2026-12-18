@@ -181,7 +181,7 @@ func TestEditTemplate(t *testing.T) {
 	want := Config{ServerURL: "https://life.example.org", Editor: "nvim", DateFormat: "02.01.2006", WeekStart: "sunday",
 		Timezone: "Europe/Brussels", Sync: Sync{Auto: false, Attachments: "all"},
 		Defaults: Defaults{Notebook: "inbox", Calendar: "work"},
-		App: App{Editor: "foot -e nvim", Run: Run{Enabled: true, Timeout: "5m",
+		App: App{Editor: "foot -e nvim", Favicons: true, Run: Run{Enabled: true, Timeout: "5m",
 			Languages: map[string][]string{"node": {"node", "-e"}, "sh": {}}}, Spell: Default().App.Spell},
 		Notify: Default().Notify}
 	if !reflect.DeepEqual(c, want) {

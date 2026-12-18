@@ -1,5 +1,7 @@
 <script lang="ts" module>
   import BookOpen from '@lucide/svelte/icons/book-open'
+  import Bookmark from '@lucide/svelte/icons/bookmark'
+  import Rss from '@lucide/svelte/icons/rss'
   import CalendarDays from '@lucide/svelte/icons/calendar-days'
   import Contact from '@lucide/svelte/icons/contact'
   import File from '@lucide/svelte/icons/file'
@@ -18,6 +20,8 @@
     project: FolderKanban,
     idea: Lightbulb,
     article: Newspaper,
+    bookmark: Bookmark,
+    feed: Rss,
     board: Presentation,
     task: SquareCheck,
     event: CalendarDays,

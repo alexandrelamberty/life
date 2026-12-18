@@ -23,11 +23,11 @@ Plan of the version (approved 2026-12-18):
 | --- | --- |
 | A | The model: item types `bookmark` and `feed`, migration 0007, CLI, MCP (this decision) |
 | B | Bookmark import from Firefox, the Chromium family and Netscape HTML; profiles; the default browser (decision 0113) |
-| C | The Bookmarks screen on desktop and phone |
-| D | Browser sync: a WebExtension for Firefox and Chromium with a native messaging host `life browser-host`, two-way, the whole bookmark tree (decision 0114) |
+| C | The Bookmarks screen on desktop and phone: add, import, export, site icons, share to add on Android (decision 0114) |
+| D | Browser sync: a WebExtension for Firefox and Chromium with a native messaging host `life browser-host`, two-way, the whole bookmark tree (decision 0115) |
 | E | Feeds core: parsing, discovery, YouTube, OPML |
-| F | Feed entries: a shared table, synced; read by the server; kept 90 days, starred ones always (decision 0115) |
-| G | The Feeds screen, `life feed` entries, MCP (decision 0116) |
+| F | Feed entries: a shared table, synced; read by the server; kept 90 days, starred ones always (decision 0116) |
+| G | The Feeds screen, `life feed` entries, MCP (decision 0117) |
 | H | Docs, checklists, release |
 
 The user's choices:
@@ -66,7 +66,7 @@ This decision covers phase A.
   - `category`;
   - `refresh`: minutes, 15 to 10080; empty means the server's default.
 
-  A feed's entries are not items (decision 0115).
+  A feed's entries are not items (decision 0116).
 - **The URL may be empty**, as an article's: a new item is valid before its
   fields are filled in (the editor flow, `NewMeta` defaults). `add <url>`
   always sets one, and the server skips a feed without one.
@@ -100,7 +100,7 @@ Items give bookmarks and feeds sync, merges and search with no protocol
 change, and they share the folder model the category tree already has.
 
 Entries are the exception: they are many, written by the server, and mostly
-read rather than edited (decision 0115).
+read rather than edited (decision 0116).
 
 ## Consequences
 

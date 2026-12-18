@@ -71,37 +71,45 @@ type root struct {
 }
 
 // roots lists the folders browser id may use on env's system (decision
-// 0113): Linux packages, Flatpak and Snap, and Windows. macOS has no app,
+// 0113): Linux packages (under $XDG_CONFIG_HOME, as the browsers read it),
+// Flatpak and Snap, and Windows. macOS has no app,
 // so none: a file can still be imported by its path.
 func roots(env Env, id string) []root {
 	h := func(p ...string) string { return filepath.Join(append([]string{env.Home}, p...)...) }
+	cfg := func(p ...string) string { // $XDG_CONFIG_HOME, as the browsers read it
+		base := env.ConfigHome
+		if base == "" {
+			base = filepath.Join(env.Home, ".config")
+		}
+		return filepath.Join(append([]string{base}, p...)...)
+	}
 	switch env.OS {
 	case "linux", "freebsd", "openbsd", "netbsd":
 		switch id {
 		case "firefox":
 			return []root{
 				{h(".mozilla", "firefox"), "system"},
-				{h(".config", "mozilla", "firefox"), "system"},
+				{cfg("mozilla", "firefox"), "system"},
 				{h(".var", "app", "org.mozilla.firefox", ".mozilla", "firefox"), "flatpak"},
 				{h(".var", "app", "org.mozilla.firefox", "config", "mozilla", "firefox"), "flatpak"},
 				{h("snap", "firefox", "common", ".mozilla", "firefox"), "snap"},
 			}
 		case "chrome":
-			return []root{{h(".config", "google-chrome"), "system"},
+			return []root{{cfg("google-chrome"), "system"},
 				{h(".var", "app", "com.google.Chrome", "config", "google-chrome"), "flatpak"}}
 		case "chromium":
-			return []root{{h(".config", "chromium"), "system"},
+			return []root{{cfg("chromium"), "system"},
 				{h(".var", "app", "org.chromium.Chromium", "config", "chromium"), "flatpak"},
 				{h("snap", "chromium", "common", "chromium"), "snap"}}
 		case "brave":
-			return []root{{h(".config", "BraveSoftware", "Brave-Browser"), "system"},
+			return []root{{cfg("BraveSoftware", "Brave-Browser"), "system"},
 				{h(".var", "app", "com.brave.Browser", "config", "BraveSoftware", "Brave-Browser"), "flatpak"},
 				{h("snap", "brave", "current", ".config", "BraveSoftware", "Brave-Browser"), "snap"}}
 		case "edge":
-			return []root{{h(".config", "microsoft-edge"), "system"},
+			return []root{{cfg("microsoft-edge"), "system"},
 				{h(".var", "app", "com.microsoft.Edge", "config", "microsoft-edge"), "flatpak"}}
 		case "vivaldi":
-			return []root{{h(".config", "vivaldi"), "system"},
+			return []root{{cfg("vivaldi"), "system"},
 				{h(".var", "app", "com.vivaldi.Vivaldi", "config", "vivaldi"), "flatpak"}}
 		}
 	case "windows":

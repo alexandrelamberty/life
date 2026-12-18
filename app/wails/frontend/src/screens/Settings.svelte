@@ -155,6 +155,13 @@
     else await reload()
   }
 
+  /** favicons turns the bookmarks' site icons on or off (app.favicons, decision 0114). */
+  async function favicons(on: boolean) {
+    const next = await attempt(SettingsService.SetConfig([{ key: 'app.favicons', value: on }]))
+    if (next) app.settings = next
+    else await reload()
+  }
+
   async function keepViewers(on: boolean) {
     if (!s) return
     await attempt(SettingsService.SetPrefs({ ...s.prefs, keep_viewers: on }))
@@ -292,6 +299,11 @@
             <span class="muted">{t('settings.appearance.apps.hint')}</span>
           </label>
         {/if}
+        <label class="radio">
+          <input type="checkbox" checked={s.config?.favicons !== false} onchange={(e) => favicons(e.currentTarget.checked)} />
+          {t('settings.appearance.favicons')}
+          <span class="muted">{t('settings.appearance.favicons.hint')}</span>
+        </label>
       {:else if current === 'notifications'}
         <NotificationsPage {s} />
       {:else if current === 'editor'}

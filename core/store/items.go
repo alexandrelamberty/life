@@ -77,10 +77,11 @@ const (
 // ItemFilter selects items. Zero values mean "any".
 type ItemFilter struct {
 	Type         model.ItemType
-	Tags         []string // every tag must match; a tag also matches its children (dev matches dev/go)
-	Status       string   // idea/project status, article read_status
-	Category     string   // a category; also matches its lower levels, case ignored (decisions 0041, 0080)
-	NoCategory   bool     // only items without a category (a saved filter, decision 0099)
+	NotTypes     []model.ItemType // leave these types out (an "all items" list without bookmarks and feeds, decision 0114)
+	Tags         []string         // every tag must match; a tag also matches its children (dev matches dev/go)
+	Status       string           // idea/project status, article read_status
+	Category     string           // a category; also matches its lower levels, case ignored (decisions 0041, 0080)
+	NoCategory   bool             // only items without a category (a saved filter, decision 0099)
 	CollectionID string
 	Archived     Archived
 	IDPrefix     string // upper-cased before matching
@@ -236,6 +237,10 @@ func itemWhere(f ItemFilter) ([]string, []any) {
 		where = append(where, "type = ?")
 		args = append(args, f.Type)
 	}
+	for _, t := range f.NotTypes {
+		where = append(where, "type <> ?")
+		args = append(args, t)
+	}
 	for _, t := range f.Tags {
 		where = append(where, `EXISTS (SELECT 1 FROM json_each(items.tags) WHERE value = ? OR substr(value, 1, ?) = ?)`)
 		args = append(args, t, len(t)+1, t+"/")
@@ -282,10 +287,12 @@ func itemWhere(f ItemFilter) ([]string, []any) {
 		args = append(args, len(f.IDPrefix), strings.ToUpper(f.IDPrefix))
 	}
 	for _, w := range strings.Fields(f.Text) {
-		// A whiteboard's words count as its text (decision 0108).
+		// A whiteboard's words count as its text (decision 0108), and a
+		// link's URL (articles, bookmarks, feeds; decision 0114).
 		where = append(where, `(instr(lower(title), lower(?)) > 0 OR instr(lower(body), lower(?)) > 0
-			OR instr(lower(coalesce(json_extract(extra, '$.board_text'), '')), lower(?)) > 0)`)
-		args = append(args, w, w, w)
+			OR instr(lower(coalesce(json_extract(extra, '$.board_text'), '')), lower(?)) > 0
+			OR instr(lower(coalesce(json_extract(meta, '$.url'), '')), lower(?)) > 0)`)
+		args = append(args, w, w, w, w)
 	}
 	if f.TitleLike != "" {
 		// instr on lower() is a plain substring test: no LIKE wildcards to escape.

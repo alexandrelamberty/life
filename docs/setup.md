@@ -2055,7 +2055,7 @@ What the app offers (on an item and in the editor the buttons show icons; point
 at one for its name, as used below):
 
 - **The menu** (decision 0099): search (Ctrl+K); Today with how many tasks
-  are due today or late; Tasks, Calendar, Journal, Contacts and Files; all
+  are due today or late; Tasks, Calendar, Journal, Contacts, Bookmarks and Files; all
   items and each type, with counts (+ on hover makes one); the notebooks in
   their colours (+ makes one); your saved filters, with counts (right-click
   one to rename, move or delete it); the sync state, conflicts and settings
@@ -2442,6 +2442,27 @@ at one for its name, as used below):
   contact shown; *Edit* changes a contact in place. The form, like those of
   events and tasks, changes only the properties you touched; "Edit as text"
   opens every property as Life Markdown, as `life cal edit` does.
+- **Bookmarks** (decision 0114): the bookmarks, each with its site's icon (a
+  globe for a site without one, or every one with `app.favicons` off; Settings →
+  Appearance → *Site icons on bookmarks*), its title, its address, its category and
+  whether it is to read. Bookmarks are not in *All* items; search and the
+  notebooks still show them. Enter, the ↗ on a row (on hover) or *Open in the
+  browser* in its right-click menu opens the URL in your browser; the bookmark's
+  own page shows the link under its title. In the toolbar:
+    - **+** adds a bookmark: the URL (`go.dev/doc` gets `https://`), and if you
+      like a title (else the page's own, fetched from it), a category and *Read
+      later*. A URL saved already is pointed out as you type (`http`/`https`,
+      `www.`, a trailing slash and tracking parameters do not count); adding it
+      opens that bookmark instead. It goes to the notebook the list shows, else
+      your default notebook.
+    - **Import** (the arrow into a page) lists the browser profiles with bookmarks
+      on this computer, the default browser first (as `life bookmark browsers`), and
+      *A file…* (an exported `.html`, a Chromium `Bookmarks`, a Firefox
+      `places.sqlite`). Choosing one shows what would come in (new, saved already,
+      twice in the source); *Import* adds the new ones to the notebook
+      `bookmarks`, as `life bookmark import` does.
+    - **Export** saves every bookmark as an HTML bookmark file, which every
+      browser imports.
 - **Files**: a file manager over the network shares of Settings → Network
   shares (see *Network shares* above). On the left, *Locations*: every share
   with its protocol (SMB, WebDAV, SFTP, Disk) and a dot, green when it
@@ -2684,7 +2705,7 @@ are in [android-checklist.md](android-checklist.md).
 The app uses a touch layout on Android (a tablet gets the same one):
 
 - **Tabs** at the bottom: Today, Items, Calendar, Tasks, Search and More. More
-  opens a sheet with Journal, Contacts, the item types (each with a + to make a
+  opens a sheet with Journal, Contacts, Bookmarks, the item types (each with a + to make a
   new one), Files, Conflicts, Settings, and the sync state with *Sync now*.
 - **One pane at a time**: a list, then the item, task or contact full screen,
   with a link back to the list at the top. Android's Back button goes back too.
@@ -2710,6 +2731,10 @@ The app uses a touch layout on Android (a tablet gets the same one):
   The field at the top adds a task with + (or the keyboard's send key).
 - **Contacts**: tap a phone number to open the dialer, an e-mail address to
   write a mail.
+- **Bookmarks**: the desktop's list, with ↗ on every row to open the link in the
+  browser and + to add one; no import or export. *Share* a page from the
+  browser (or any app) and pick Life: Add bookmark opens with the link (the first
+  `http(s)` address of what was shared).
 - **Files**: the share's folder (no tree; a menu picks the share), then a file
   full screen with its viewer, as on the desktop. Upload picks files with the phone's picker; attach, rename and
   delete work as on the desktop. Opening a file in another app, popping out and
