@@ -41,7 +41,7 @@
     { name: 'calendar', label: () => t('nav.calendar'), icon: CalendarDays, also: ['event'] },
     { name: 'journal', label: () => t('nav.journal'), icon: BookOpen, also: ['entry'] },
     { name: 'contacts', label: () => t('nav.contacts'), icon: Contact, also: [] },
-    // Bookmarks: the list of bookmark items, a screen of its own (decision 0114)
+    // Bookmarks: a screen of its own, the library and triage (decisions 0114, 0119)
     { name: 'bookmarks', label: () => typesName('bookmark'), icon: typeIcons.bookmark, also: [] },
     // Feeds: their entries to read (decision 0117)
     { name: 'feeds', label: () => typesName('feed'), icon: typeIcons.feed, also: [] },
@@ -85,10 +85,10 @@
   let lastFull = $derived(s?.last_sync ? new Date(s.last_sync).toLocaleString(locale()) : '')
 
   function active(name: string, also: string[] = []): boolean {
-    if (name === 'bookmarks') return r.name === 'items' && r.params[0] === 'bookmark' && !savedOn
+    if (name === 'bookmarks') return r.name === 'bookmarks' || (r.name === 'items' && r.params[0] === 'bookmark' && !savedOn)
     return r.name === name || also.includes(r.name)
   }
-  const screenHref = (name: string) => (name === 'bookmarks' ? href('items', 'bookmark') : href(name))
+  const screenHref = (name: string) => href(name)
   // The saved filter whose list is shown: it, not its type, is marked.
   let savedOn = $derived(filters.find((f) => isSavedRoute(r.name, r.params, r.query, f))?.id ?? '')
   let onItems = $derived(r.name === 'items' && !savedOn)

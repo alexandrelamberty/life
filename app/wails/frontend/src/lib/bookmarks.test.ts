@@ -1,5 +1,24 @@
 import { describe, expect, it } from 'vitest'
-import { faviconHost, looksLikeURL, sharedURL, siteLabel } from './bookmarks'
+import {
+  bookmarksHref,
+  bookmarksPane,
+  bookmarksPlace,
+  bookmarksRedirect,
+  countSorted,
+  dayKey,
+  faviconHost,
+  folderCrumbs,
+  looksLikeURL,
+  origin,
+  readLayout,
+  select,
+  sharedURL,
+  siteLabel,
+  sortedToday,
+  triageHref,
+  undoExprs,
+  writeLayout,
+} from './bookmarks'
 
 describe('faviconHost', () => {
   it.each([
@@ -41,4 +60,154 @@ describe('sharedURL', () => {
     ['go.dev', 'go.dev'],
     ['just some words', ''],
   ])('%s', (s, want) => expect(sharedURL(s)).toBe(want))
+})
+
+describe('bookmarksPlace and bookmarksHref', () => {
+  const place = (qs: string) => bookmarksPlace(Object.fromEntries(new URLSearchParams(qs)))
+  it('defaults', () => {
+    expect(place('')).toEqual({
+      view: 'all', folder: '', exact: false, tag: '', site: '', status: '', added: '', q: '', sort: 'folder', desc: false, open: '', notebook: '',
+    })
+  })
+  it.each([
+    ['view=broken', { view: 'broken', sort: 'folder' }],
+    ['view=week', { view: 'week', sort: 'added', desc: true }],
+    ['view=unsorted', { view: 'unsorted', sort: 'added', desc: false }],
+    ['view=nope', { view: 'all' }],
+    ['folder=Toolbar / AI&view=later', { view: 'all', folder: 'Toolbar / AI', exact: false }],
+    ['folder=Toolbar&sub=0', { folder: 'Toolbar', exact: true }],
+    ['sub=0', { exact: false }],
+    ['status=archived', { view: 'archived', status: '' }],
+    ['status=reading&added=month&sort=link&desc=1', { status: 'reading', added: 'month', sort: 'link', desc: true }],
+    ['status=bogus&added=decade&sort=bogus', { status: '', added: '', sort: 'folder' }],
+    ['view=week&desc=0', { desc: false }],
+  ])('%s', (qs, want) => expect(place(qs)).toMatchObject(want))
+
+  it.each([
+    [{}, '#/bookmarks'],
+    [{ view: 'all' as const }, '#/bookmarks'],
+    [{ view: 'broken' as const }, '#/bookmarks?view=broken'],
+    [{ view: 'archived' as const, status: 'read' }, '#/bookmarks?status=archived'],
+    [{ folder: 'Toolbar / AI', view: 'later' as const, exact: true }, '#/bookmarks?folder=Toolbar+%2F+AI&sub=0'],
+    [{ view: 'week' as const, sort: 'added' as const, desc: true }, '#/bookmarks?view=week'],
+    [{ view: 'week' as const, sort: 'added' as const, desc: false }, '#/bookmarks?view=week&desc=0'],
+    [{ sort: 'folder' as const, desc: false }, '#/bookmarks'],
+    [{ sort: 'title' as const, desc: true, tag: 'ai', site: 'go.dev', q: 'x y', open: 'ID' }, '#/bookmarks?tag=ai&site=go.dev&q=x+y&sort=title&desc=1&open=ID'],
+  ])('href %j', (p, want) => expect(bookmarksHref(p)).toBe(want))
+
+  it('round trips', () => {
+    for (const qs of ['view=week&q=go', 'folder=A+%2F+B&sub=0&tag=x&sort=site&desc=1', 'status=archived&sort=title', 'status=later&added=year&open=X&notebook=work']) {
+      const p = place(qs)
+      expect(place(bookmarksHref(p).split('?')[1] ?? '')).toEqual(p)
+    }
+  })
+})
+
+describe('triageHref', () => {
+  it.each([
+    [{}, '#/bookmarks/triage'],
+    [{ id: 'X' }, '#/bookmarks/triage?id=X'],
+    [{ mode: 'batch' as const, id: 'X' }, '#/bookmarks/triage?mode=batch'],
+  ])('%j', (p, want) => expect(triageHref(p)).toBe(want))
+})
+
+describe('bookmarksRedirect', () => {
+  const r = (params: string[], query: Record<string, string> = {}) => ({ name: 'items', params, query })
+  it.each([
+    [r(['bookmark']), '#/bookmarks'],
+    [r(['bookmark'], { add: 'https://go.dev' }), '#/bookmarks?add=https%3A%2F%2Fgo.dev'],
+    [r(['bookmark'], { add: '' }), '#/bookmarks?add='],
+    [r(['bookmark'], { notebook: 'work', tag: 'x' }), '#/bookmarks?notebook=work'],
+    [r(['bookmark'], { id: 'X' }), null],
+    [r(['bookmark'], { edit: 'D' }), null],
+    [r(['note']), null],
+    [{ name: 'feeds', params: [], query: {} }, null],
+  ])('%j', (route, want) => expect(bookmarksRedirect(route)).toBe(want))
+})
+
+describe('bookmarksPane', () => {
+  it.each([
+    [[], {}, 'side'],
+    [[], { add: 'x' }, 'side'],
+    [[], { view: 'later' }, 'list'],
+    [[], { folder: 'A' }, 'list'],
+    [['triage'], {}, 'triage'],
+  ])('%j %j', (params, q, want) => expect(bookmarksPane(params, q)).toBe(want))
+})
+
+describe('layout', () => {
+  it('reads and writes', () => {
+    const m = new Map<string, string>()
+    const store = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) }
+    expect(readLayout(store)).toBe('list')
+    writeLayout('cards', store)
+    expect(readLayout(store)).toBe('cards')
+    m.set('life.bookmarks.layout', 'bogus')
+    expect(readLayout(store)).toBe('list')
+    expect(readLayout(null)).toBe('list')
+  })
+})
+
+describe('select', () => {
+  const order = ['a', 'b', 'c', 'd', 'e']
+  it.each([
+    [[], '', 'b', 'one', ['b']],
+    [['b'], 'b', 'b', 'one', []],
+    [['a', 'b'], 'a', 'b', 'one', ['b']],
+    [['a'], 'a', 'c', 'toggle', ['a', 'c']],
+    [['a', 'c'], 'a', 'c', 'toggle', ['a']],
+    [['b'], 'b', 'd', 'range', ['b', 'c', 'd']],
+    [['d'], 'd', 'b', 'range', ['d', 'b', 'c']],
+    [['a'], 'gone', 'c', 'range', ['a', 'c']],
+  ] as [string[], string, string, 'one' | 'toggle' | 'range', string[]][])('%j anchor %s click %s %s', (sel, anchor, id, how, want) =>
+    expect(select(order, sel, anchor, id, how)).toEqual(want),
+  )
+})
+
+describe('folderCrumbs', () => {
+  it.each([
+    ['Toolbar / AI / Agents', ['Toolbar', 'AI', 'Agents']],
+    ['', []],
+    ['Other', ['Other']],
+  ])('%s', (c, want) => expect(folderCrumbs(c)).toEqual(want))
+})
+
+describe('undoExprs', () => {
+  const before = { id: 'X', category: 'Other', read_status: '', archived: false, tags: ['ai'] }
+  it('restores the folder, read state and archived flag', () =>
+    expect(undoExprs(before)).toEqual(['category=Other', 'read_status=', 'archived=false']))
+  it('takes off only the tags the action added', () =>
+    expect(undoExprs(before, ['ai', 'models', 'datasets'])).toEqual(['category=Other', 'read_status=', 'archived=false', 'tags-=models,datasets']))
+})
+
+describe('sorted today', () => {
+  it('counts per local day', () => {
+    const m = new Map<string, string>()
+    const store = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) }
+    const d1 = new Date(2026, 11, 18, 9)
+    const d2 = new Date(2026, 11, 19, 9)
+    expect(dayKey(d1)).toBe('2026-12-18')
+    expect(sortedToday(d1, store)).toBe(0)
+    expect(countSorted(d1, 3, store)).toBe(3)
+    expect(countSorted(d1, -1, store)).toBe(2)
+    expect(countSorted(d1, -5, store)).toBe(0)
+    countSorted(d1, 4, store)
+    expect(sortedToday(d1, store)).toBe(4)
+    expect(sortedToday(d2, store)).toBe(0)
+    expect(sortedToday(d1, null)).toBe(0)
+  })
+})
+
+describe('origin', () => {
+  it.each([
+    ['import:firefox', { kind: 'import', browser: 'Firefox' }],
+    ['import:brave', { kind: 'import', browser: 'Brave' }],
+    ['import:netscape', { kind: 'import', browser: 'netscape' }],
+    ['import:file', { kind: 'file', browser: '' }],
+    ['share', { kind: 'share', browser: '' }],
+    ['browser', { kind: 'browser', browser: '' }],
+    ['feed', { kind: 'feed', browser: '' }],
+    ['', { kind: '', browser: '' }],
+    ['weird', { kind: '', browser: '' }],
+  ])('%s', (via, want) => expect(origin(via)).toEqual(want))
 })

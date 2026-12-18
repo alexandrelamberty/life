@@ -51,6 +51,32 @@ type Report struct {
 type ImportOptions struct {
 	Notebook string
 	DryRun   bool
+	Via      string // the new bookmarks' added_via: import:<browser> or import:file (SourceVia, decision 0119)
+}
+
+// SourceVia is the added_via of bookmarks imported from file (decision
+// 0119): import:<browser> when file is a profile's bookmarks, else by its
+// name (places.sqlite is Firefox's, Bookmarks the Chromium family's),
+// else import:file.
+func SourceVia(file string, profiles []Profile) string {
+	for _, p := range profiles {
+		if p.File != "" && p.File == file {
+			return model.ViaImport + p.Browser.ID
+		}
+	}
+	switch baseOf(file) {
+	case "places.sqlite":
+		return model.ViaImport + "firefox"
+	case "Bookmarks":
+		return model.ViaImport + "chromium"
+	}
+	return model.ViaImport + "file"
+}
+
+// baseOf is the last element of a slash or backslash path.
+func baseOf(p string) string {
+	p = strings.ReplaceAll(p, `\`, "/")
+	return p[strings.LastIndex(p, "/")+1:]
 }
 
 // planned is an entry and, for an add, its item.
@@ -197,6 +223,9 @@ func Import(ctx context.Context, svc *items.Service, bms []Bookmark, opts Import
 				continue
 			}
 			s.item.CollectionID = nb.ID
+			if opts.Via != "" {
+				s.item.Meta.(*model.BookmarkMeta).AddedVia = opts.Via
+			}
 			if err := svc.SaveTx(tx, s.item, ""); err != nil {
 				return err
 			}

@@ -166,6 +166,7 @@
   "board.today_at": "Aujourd’hui {time}",
   "board.tools": "Outils du tableau blanc",
   "board.unsaved": "Pas encore enregistré",
+  "bookmarks.add": "Ajouter",
   "bookmarks.add.category": "Catégorie",
   "bookmarks.add.done": "Signet ajouté : {title}",
   "bookmarks.add.exists": "Déjà enregistré :",
@@ -175,8 +176,81 @@
   "bookmarks.add.title": "Titre",
   "bookmarks.add.title_hint": "Le titre de la page",
   "bookmarks.add.url": "URL",
+  "bookmarks.add_this": "Ajouter ce lien",
+  "bookmarks.added.month": "Ce mois-ci",
+  "bookmarks.added.week": "Cette semaine",
+  "bookmarks.added.year": "Cette année",
+  "bookmarks.archive": "Archiver",
+  "bookmarks.archived": {
+    "one": "{n} signet archivé",
+    "other": "{n} signets archivés"
+  },
+  "bookmarks.check_links": "Vérifier les liens",
+  "bookmarks.checking": {
+    "one": "Vérification de {n} lien en arrière-plan",
+    "other": "Vérification de {n} liens en arrière-plan"
+  },
+  "bookmarks.checking_none": "Aucun lien à vérifier",
+  "bookmarks.checks.running": "Vérification des liens {done}/{total}",
+  "bookmarks.chip.archived": "Archivé",
+  "bookmarks.chip.duplicate": "Doublon",
+  "bookmarks.chip.later": "Plus tard",
+  "bookmarks.col.added": "Ajouté",
+  "bookmarks.col.folder": "Dossier",
+  "bookmarks.col.link": "Lien",
+  "bookmarks.col.tags": "Étiquettes",
+  "bookmarks.col.title": "Titre",
+  "bookmarks.copied": "Lien copié",
+  "bookmarks.copies": {
+    "one": "{n} autre copie de cette adresse :",
+    "other": "{n} autres copies de cette adresse :"
+  },
+  "bookmarks.copy_link": "Copier le lien",
+  "bookmarks.count": {
+    "one": "{n} signet",
+    "other": "{n} signets"
+  },
+  "bookmarks.count_in_folders": {
+    "one": "{n} signet dans {folders} dossiers",
+    "other": "{n} signets dans {folders} dossiers"
+  },
+  "bookmarks.delete": "Supprimer",
+  "bookmarks.delete.many": {
+    "one": "Supprimer {n} signet ? Il va à la corbeille.",
+    "other": "Supprimer {n} signets ? Ils vont à la corbeille."
+  },
+  "bookmarks.delete.one": "Supprimer « {title} » ? Il va à la corbeille.",
+  "bookmarks.delete.title": {
+    "one": "Supprimer le signet",
+    "other": "Supprimer {n} signets"
+  },
+  "bookmarks.deleted": {
+    "one": "{n} signet supprimé",
+    "other": "{n} signets supprimés"
+  },
+  "bookmarks.edit": "Modifier",
+  "bookmarks.empty": "Aucun signet pour l’instant",
+  "bookmarks.empty.broken": "Les liens sont vérifiés en arrière-plan ; ceux qui ne répondent plus apparaissent ici.",
+  "bookmarks.empty.here": "Rien ici",
+  "bookmarks.empty.hint": "Ajoutez un lien, collez-en un dans la recherche ou importez les signets de votre navigateur.",
   "bookmarks.export": "Exporter les signets",
   "bookmarks.export.done": "Signets enregistrés sous {name}",
+  "bookmarks.filter.added": "Ajouté",
+  "bookmarks.filter.none": "Rien à choisir",
+  "bookmarks.filter.site": "Site",
+  "bookmarks.filter.status": "État",
+  "bookmarks.filter.subfolders": "Sous-dossiers",
+  "bookmarks.filter.tag": "Étiquette",
+  "bookmarks.filter.this_folder": "Ce dossier seulement",
+  "bookmarks.fix_url": "Corriger l’URL",
+  "bookmarks.fixed": "Adresse mise à jour",
+  "bookmarks.folder.new": "Nouveau dossier",
+  "bookmarks.folder.new_in": "Nouveau dossier dedans",
+  "bookmarks.folder.none": "Aucun dossier",
+  "bookmarks.folder.open": "Ouvrir le dossier",
+  "bookmarks.folder.rename": "Renommer ou déplacer le dossier",
+  "bookmarks.folders": "Dossiers",
+  "bookmarks.folders.none": "Aucun dossier pour l’instant",
   "bookmarks.import.choose": "Fichier de signets (HTML, Bookmarks ou places.sqlite)",
   "bookmarks.import.default": "navigateur par défaut",
   "bookmarks.import.done": "{n} signets importés",
@@ -190,8 +264,167 @@
   "bookmarks.import.reading": "Lecture des signets…",
   "bookmarks.import.run": "Importer {n}",
   "bookmarks.import.title": "Importer des signets",
+  "bookmarks.later.off": "Retirer de « À lire plus tard »",
+  "bookmarks.later_off": {
+    "one": "{n} signet retiré de « À lire plus tard »",
+    "other": "{n} signets retirés de « À lire plus tard »"
+  },
+  "bookmarks.later_on": {
+    "one": "{n} signet gardé pour plus tard",
+    "other": "{n} signets gardés pour plus tard"
+  },
+  "bookmarks.layout": "Disposition",
+  "bookmarks.layout.cards": "Cartes",
+  "bookmarks.layout.folders": "Dossiers",
+  "bookmarks.layout.list": "Liste",
+  "bookmarks.link.error_short": "Sans réponse",
+  "bookmarks.link.failing": "Le site n’a pas répondu aux dernières vérifications : {error}",
+  "bookmarks.link.gone_code": "Cette page n’existe plus (le site répond {code}).",
+  "bookmarks.link.gone_short": "{code} Disparu",
+  "bookmarks.link.moved_short": "{code} Déplacé",
+  "bookmarks.link.ok": "OK",
+  "bookmarks.link.ok_long": "Lien valide",
+  "bookmarks.link.retry": "Nouvel essai bientôt",
+  "bookmarks.linked": "Liens :",
+  "bookmarks.loading": "Chargement…",
+  "bookmarks.merge": "Fusionner",
+  "bookmarks.merged": "Copies fusionnées en un signet",
+  "bookmarks.meta.checked": "Lien vérifié le {date}",
+  "bookmarks.meta.created": "Ajouté le {date}",
+  "bookmarks.meta.never_opened": "Jamais ouvert",
+  "bookmarks.meta.visited": "Ouvert le {date}",
+  "bookmarks.more": "Plus",
+  "bookmarks.move": "Déplacer",
+  "bookmarks.move_here": {
+    "one": "Déplacer {n} signet ici",
+    "other": "Déplacer {n} signets ici"
+  },
+  "bookmarks.move_to": {
+    "one": "Déplacer {n} signet vers",
+    "other": "Déplacer {n} signets vers"
+  },
+  "bookmarks.moved": {
+    "one": "{n} signet déplacé vers {folder}",
+    "other": "{n} signets déplacés vers {folder}"
+  },
+  "bookmarks.moved_out": {
+    "one": "{n} signet sorti de son dossier",
+    "other": "{n} signets sortis de leurs dossiers"
+  },
+  "bookmarks.moved_to": "Cette page a déménagé vers",
+  "bookmarks.note": "Note : {text}",
+  "bookmarks.open": "Ouvrir",
+  "bookmarks.open_all": "Tout ouvrir",
+  "bookmarks.open_all.message": "Chacun s’ouvre dans un onglet du navigateur.",
+  "bookmarks.open_all.title": {
+    "one": "Ouvrir {n} lien ?",
+    "other": "Ouvrir {n} liens ?"
+  },
   "bookmarks.open_browser": "Ouvrir dans le navigateur",
+  "bookmarks.read_status": "Lecture",
+  "bookmarks.rename": "Renommer",
+  "bookmarks.resize": "Redimensionner les dossiers",
+  "bookmarks.search": "Chercher titres, URL, notes, #étiquettes — ou coller une URL pour l’ajouter",
+  "bookmarks.search.clear": "Effacer la recherche",
+  "bookmarks.select_all": "Tout sélectionner",
+  "bookmarks.select_none": "Effacer la sélection",
+  "bookmarks.selected": {
+    "one": "{n} sélectionné",
+    "other": "{n} sélectionnés"
+  },
   "bookmarks.share.no_link": "Le texte partagé ne contient aucun lien à enregistrer",
+  "bookmarks.sort.added": "Date d’ajout",
+  "bookmarks.sort.asc": "Croissant",
+  "bookmarks.sort.desc": "Décroissant",
+  "bookmarks.sort.folder": "Dossier",
+  "bookmarks.sort.link": "État du lien",
+  "bookmarks.sort.opened": "Dernière ouverture",
+  "bookmarks.sort.site": "Site",
+  "bookmarks.sort.tags": "Étiquettes",
+  "bookmarks.sort.title": "Titre",
+  "bookmarks.status.later": "À lire plus tard",
+  "bookmarks.status.none": "Sans état",
+  "bookmarks.status.read": "Lu",
+  "bookmarks.status.reading": "En cours",
+  "bookmarks.status_set": "État modifié",
+  "bookmarks.sync.title": "Synchro avec les navigateurs",
+  "bookmarks.tag": "Étiqueter",
+  "bookmarks.tag_title": {
+    "one": "Étiqueter {n} signet",
+    "other": "Étiqueter {n} signets"
+  },
+  "bookmarks.tagged": {
+    "one": "{n} signet étiqueté #{tag}",
+    "other": "{n} signets étiquetés #{tag}"
+  },
+  "bookmarks.title": "Signets",
+  "bookmarks.top_tags": "Étiquettes fréquentes",
+  "bookmarks.triage.added_from": "Ajouté le {date} depuis {from}",
+  "bookmarks.triage.archived": "Archivé",
+  "bookmarks.triage.batch": "Par lots",
+  "bookmarks.triage.empty": "Tout est rangé",
+  "bookmarks.triage.empty_hint": "Les nouveaux signets sans dossier arrivent ici.",
+  "bookmarks.triage.file_all": {
+    "one": "Ranger {n} dans {folder}",
+    "other": "Ranger les {n} dans {folder}"
+  },
+  "bookmarks.triage.file_in": "Ranger dans {folder}",
+  "bookmarks.triage.file_into": "Ranger dans",
+  "bookmarks.triage.filed": {
+    "one": "{n} rangé dans {folder}",
+    "other": "{n} rangés dans {folder}"
+  },
+  "bookmarks.triage.keys": "1–3 choisir · F autre dossier · Entrée ranger · L plus tard · A archiver · D supprimer · S passer · J/K aller · O ouvrir · Ctrl+Z annuler",
+  "bookmarks.triage.later_done": "Gardé pour plus tard ; il reste dans la file",
+  "bookmarks.triage.mode": "Mode de tri",
+  "bookmarks.triage.more": {
+    "one": "et {n} autre",
+    "other": "et {n} autres"
+  },
+  "bookmarks.triage.next": "À suivre",
+  "bookmarks.triage.no_suggestion": "Aucune suggestion",
+  "bookmarks.triage.oldest": "les plus anciens d’abord",
+  "bookmarks.triage.one": "Un par un",
+  "bookmarks.triage.other_folder": "Autre dossier…",
+  "bookmarks.triage.pick_folder": "Choisir un dossier",
+  "bookmarks.triage.same_site": "Vous avez rangé « {title} » de ce site dans {folder}",
+  "bookmarks.triage.same_url": "Déjà enregistré comme « {title} » dans {folder}",
+  "bookmarks.triage.similar": {
+    "one": "{n} signet semblable à ranger",
+    "other": "{n} signets semblables à ranger"
+  },
+  "bookmarks.triage.skip": "Passer",
+  "bookmarks.triage.sorted_today": {
+    "one": "{n} rangé aujourd’hui",
+    "other": "{n} rangés aujourd’hui"
+  },
+  "bookmarks.triage.suggested": "suggérés",
+  "bookmarks.triage.to_sort": {
+    "one": "{n} à ranger",
+    "other": "{n} à ranger"
+  },
+  "bookmarks.triage.undone": "Annulé : {what}",
+  "bookmarks.unarchive": "Désarchiver",
+  "bookmarks.unarchived": {
+    "one": "{n} signet désarchivé",
+    "other": "{n} signets désarchivés"
+  },
+  "bookmarks.via.app": "l’application",
+  "bookmarks.via.browser": "la synchro du navigateur",
+  "bookmarks.via.cli": "la ligne de commande",
+  "bookmarks.via.feed": "un flux",
+  "bookmarks.via.file": "un fichier importé",
+  "bookmarks.via.import": "l’import de {browser}",
+  "bookmarks.via.mcp": "un assistant (MCP)",
+  "bookmarks.via.share": "un lien partagé",
+  "bookmarks.view.all": "Tous les signets",
+  "bookmarks.view.archived": "Archivés",
+  "bookmarks.view.broken": "Liens morts",
+  "bookmarks.view.duplicates": "Doublons",
+  "bookmarks.view.later": "À lire plus tard",
+  "bookmarks.view.unsorted": "À ranger",
+  "bookmarks.view.week": "Ajoutés cette semaine",
+  "bookmarks.views": "Vues",
   "browsersync.allow": "Permettre",
   "browsersync.allowed": "permise pour la prochaine synchronisation",
   "browsersync.browsers": "Navigateurs de cet ordinateur",
@@ -1910,6 +2143,8 @@
   "settings.appearance.keep_list": "Garder la liste rapide ouverte après avoir ouvert un élément",
   "settings.appearance.keep_viewers": "Garder les visionneuses rapides ouvertes : chaque élément s’ouvre dans sa propre visionneuse (l’épingle d’une visionneuse)",
   "settings.appearance.language": "Langue",
+  "settings.appearance.link_checks": "Vérifier les liens des signets",
+  "settings.appearance.link_checks.hint": "en arrière-plan, environ une fois par mois par lien et un site à la fois : repère les liens morts ou déplacés, récupère les aperçus des pages",
   "settings.appearance.palette_here": "dans cette fenêtre",
   "settings.appearance.palette_open": "Ctrl+K ouvre les éléments",
   "settings.appearance.palette_shift": "(Maj+Entrée pour l’autre)",

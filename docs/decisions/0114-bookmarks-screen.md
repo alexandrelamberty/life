@@ -2,6 +2,10 @@
 
 2026-12-18 · v0.10.0 (bookmarks and feeds), phase C · Spec section 12
 
+> Superseded in part by [0119](0119-bookmarks-redesign.md): Bookmarks has its own screen (`#/bookmarks`)
+> with views, triage and link checks; the list in Items below is gone. The Add dialog, import, export,
+> browser sync and site icons stay as described here.
+
 ## Context
 
 Bookmarks are items (decision 0112) and can be imported from the browsers

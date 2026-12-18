@@ -162,6 +162,13 @@
     else await reload()
   }
 
+  /** linkChecks turns the bookmarks' link checks on or off (app.link_checks, decision 0119). */
+  async function linkChecks(on: boolean) {
+    const next = await attempt(SettingsService.SetConfig([{ key: 'app.link_checks', value: on }]))
+    if (next) app.settings = next
+    else await reload()
+  }
+
   async function keepViewers(on: boolean) {
     if (!s) return
     await attempt(SettingsService.SetPrefs({ ...s.prefs, keep_viewers: on }))
@@ -304,6 +311,13 @@
           {t('settings.appearance.favicons')}
           <span class="muted">{t('settings.appearance.favicons.hint')}</span>
         </label>
+        {#if s.platform?.link_checks}
+          <label class="radio">
+            <input type="checkbox" checked={s.config?.link_checks !== false} onchange={(e) => linkChecks(e.currentTarget.checked)} />
+            {t('settings.appearance.link_checks')}
+            <span class="muted">{t('settings.appearance.link_checks.hint')}</span>
+          </label>
+        {/if}
       {:else if current === 'notifications'}
         <NotificationsPage {s} />
       {:else if current === 'editor'}

@@ -10,6 +10,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	xhtml "golang.org/x/net/html"
 )
@@ -25,8 +27,10 @@ const (
 
 // Page is what a web page says about itself.
 type Page struct {
-	Title string   // <title>, else og:title
-	Icons []string // its icon links, absolute, best first
+	Title       string   // <title>, else og:title
+	Icons       []string // its icon links, absolute, best first
+	Description string   // og:description, else <meta name=description> (decision 0119)
+	Image       string   // og:image (or twitter:image), absolute http(s): the preview (decision 0119)
 }
 
 // ErrNotHTML: the URL does not lead to an HTML page.
@@ -79,23 +83,36 @@ type iconLink struct {
 func parsePage(r io.Reader, base *url.URL) Page {
 	z := xhtml.NewTokenizer(r)
 	var p Page
-	var og string
-	var icons []iconLink
 	inTitle := false
 	var title strings.Builder
+	var og, ogDesc, desc, img string
+	var icons []iconLink
+	finish := func() Page {
+		p.Title = clean(title.String())
+		if p.Title == "" {
+			p.Title = clean(og)
+		}
+		p.Description = clean(ogDesc)
+		if p.Description == "" {
+			p.Description = clean(desc)
+		}
+		if len(p.Description) > maxDescription {
+			p.Description = cut(p.Description, maxDescription)
+		}
+		if h, err := base.Parse(strings.TrimSpace(img)); err == nil && img != "" && (h.Scheme == "http" || h.Scheme == "https") {
+			p.Image = h.String()
+		}
+		sortIcons(icons)
+		for _, i := range icons {
+			p.Icons = append(p.Icons, i.href)
+		}
+		return p
+	}
 	for {
 		tt := z.Next()
 		switch tt {
 		case xhtml.ErrorToken:
-			p.Title = clean(title.String())
-			if p.Title == "" {
-				p.Title = clean(og)
-			}
-			sortIcons(icons)
-			for _, i := range icons {
-				p.Icons = append(p.Icons, i.href)
-			}
-			return p
+			return finish()
 		case xhtml.TextToken:
 			if inTitle {
 				title.Write(z.Text())
@@ -107,15 +124,7 @@ func parsePage(r io.Reader, base *url.URL) Page {
 				inTitle = false
 			case "head":
 				// Icons and titles are in <head>; the rest is not read.
-				p.Title = clean(title.String())
-				if p.Title == "" {
-					p.Title = clean(og)
-				}
-				sortIcons(icons)
-				for _, i := range icons {
-					p.Icons = append(p.Icons, i.href)
-				}
-				return p
+				return finish()
 			}
 		case xhtml.StartTagToken, xhtml.SelfClosingTagToken:
 			name, hasAttr := z.TagName()
@@ -129,8 +138,19 @@ func parsePage(r io.Reader, base *url.URL) Page {
 			case "title":
 				inTitle = title.Len() == 0
 			case "meta":
-				if attrs["property"] == "og:title" && og == "" {
+				prop := strings.ToLower(attrs["property"])
+				if prop == "" {
+					prop = strings.ToLower(attrs["name"])
+				}
+				switch {
+				case prop == "og:title" && og == "":
 					og = attrs["content"]
+				case prop == "og:description" && ogDesc == "":
+					ogDesc = attrs["content"]
+				case prop == "description" && desc == "":
+					desc = attrs["content"]
+				case (prop == "og:image" || prop == "og:image:url" || prop == "twitter:image") && img == "":
+					img = attrs["content"]
 				}
 			case "link":
 				rel := " " + strings.ToLower(attrs["rel"]) + " "
@@ -183,6 +203,21 @@ func sortIcons(icons []iconLink) {
 }
 
 func clean(s string) string { return strings.Join(strings.Fields(s), " ") }
+
+// maxDescription caps a page's description: a line or two in the list.
+const maxDescription = 500
+
+// cut shortens s to at most n bytes at a rune boundary, with an ellipsis.
+func cut(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	s = s[:n-len("…")]
+	for !utf8.ValidString(s) { // a rune cut in two
+		s = s[:len(s)-1]
+	}
+	return strings.TrimRightFunc(s, unicode.IsSpace) + "…"
+}
 
 // Favicon fetches a site's icon (decision 0114): the icons its home page
 // links to, then /favicon.ico. It returns the bytes and their type; only

@@ -21,6 +21,7 @@ func assetHandler(svc *services.App) http.Handler {
 	shareFiles := svc.ShareFileHandler()
 	appIcons := svc.AppIconHandler()
 	favicons := svc.FaviconHandler()
+	previews := svc.PreviewHandler()
 	files := application.AssetFileServerFS(assets)
 	highlight, err := render.ThemedCSS("github", "github-dark", `:root[data-theme="dark"]`)
 	if err != nil {
@@ -39,6 +40,8 @@ func assetHandler(svc *services.App) http.Handler {
 			appIcons.ServeHTTP(w, r)
 		case strings.HasPrefix(r.URL.Path, services.FaviconPrefix):
 			favicons.ServeHTTP(w, r)
+		case strings.HasPrefix(r.URL.Path, services.PreviewPrefix):
+			previews.ServeHTTP(w, r)
 		default:
 			files.ServeHTTP(w, r)
 		}

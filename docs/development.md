@@ -60,7 +60,10 @@ core/            shared library for every client and the server (no HTTP, no UI)
   search/        query syntax and FTS5 search
   bookmarks/     browser bookmarks: read Firefox places.sqlite (from a copy), Chromium
                  Bookmarks and Netscape HTML, write HTML, find profiles and the default
-                 browser, import as bookmark items (decision 0113)
+                 browser, import as bookmark items (decision 0113); the library
+                 (decision 0119): views, duplicates, folder and tag suggestions
+                 (Index), Merge, link checks (Check, Classify, Due, Checker) and
+                 the page's description and og:image
   feeds/         web feeds (decision 0116): Parse (RSS, Atom, JSON Feed through gofeed;
                  YouTube's videos), Fetch (conditional GET, permanent redirects, 410),
                  Discover (page links, YouTube, usual addresses), OPML, import as feed
@@ -150,13 +153,15 @@ app/wails/       Wails v3 program (own Go module), desktop and Android: main.go 
                  floating the small windows), xid_linux.go (cgo: a GTK window's
                  X11 id, to mark it for the window manager),
                  xtray/ (XEmbed system tray protocol in pure Go, xgb; decision
-                 0046), assets.go (/attachment/, /sharefile/); build/android
+                 0046), assets.go (/attachment/, /sharefile/, /favicon/,
+                 /preview/); build/android
                  (Gradle project, app id org.lifesuite.android)
   frontend/      Svelte 5 + TypeScript (decision 0028): src/App.svelte (routes; the
                  desktop shell with the sidebar, or the phone shell with TabBar),
                  screens/ (one per page), components/ (editor, PlainEditor, Sheet,
                  TabBar, Markdown, Palette (commands and search, its commands in
-                 lib/commands.ts), Dialog and ConfirmDialog…; embeds/: the
+                 lib/commands.ts), Dialog and ConfirmDialog…; bookmarks/ and
+                 feeds/: the parts of those screens; embeds/: the
                  shortcode viewers, three.js for 3D models; ui/: the design
                  components of decision 0098), app.css (the theme's variables),
                  lib/ (plain TypeScript with Vitest tests next to it; embeds/: the
@@ -311,7 +316,7 @@ To change the schema:
    (migration 0007, decision 0112). This works inside the runner's transaction
    with foreign keys on, as long as no table references the rebuilt one.
 7. A table one role has alone (client: `outbox`, `bases`, `sync_state`,
-   `settings`, `browser_targets`, `browser_pairs`; server: `feed_state`) is named in
+   `settings`, `browser_targets`, `browser_pairs`, `bookmark_state`; server: `feed_state`) is named in
    `clientOnly` or `serverOnly` in `core/store/store_test.go`, its automatic indexes in
    `TestSharedSchemaIdentical`. Client and server numbering need not match
    (client 0008 has no server twin, so the shared `feed_entries` is client 0009 and

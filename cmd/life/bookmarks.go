@@ -19,7 +19,8 @@ import (
 // bookmarkCommands are `life bookmark browsers|import|export` (decision 0113)
 // and `life bookmark sync` (decision 0115).
 func (e *env) bookmarkCommands() []*cobra.Command {
-	return []*cobra.Command{e.bookmarkBrowsersCmd(), e.bookmarkImportCmd(), e.bookmarkExportCmd(), e.bookmarkSyncCmd()}
+	return []*cobra.Command{e.bookmarkBrowsersCmd(), e.bookmarkImportCmd(), e.bookmarkExportCmd(), e.bookmarkSyncCmd(),
+		e.bookmarkCheckCmd(), e.bookmarkMergeCmd()}
 }
 
 // bookmarkEnv is where browsers keep their profiles, from this command's
@@ -97,15 +98,16 @@ func (e *env) bookmarkBrowsersCmd() *cobra.Command {
 
 // bookmarkSource reads what `life bookmark import` is given: a browser ID
 // (its default profile, or --profile), a file, or nothing for the default
-// browser. It returns the bookmarks and where they came from.
-func bookmarkSource(ctx context.Context, env bookmarks.Env, arg, profile string) ([]bookmarks.Bookmark, string, error) {
+// browser. It returns the bookmarks, where they came from as said to the
+// user, and as the bookmarks' added_via (decision 0119).
+func bookmarkSource(ctx context.Context, env bookmarks.Env, arg, profile string) (bms []bookmarks.Bookmark, from, via string, err error) {
 	b, isBrowser := bookmarks.BrowserByID(strings.ToLower(arg))
 	if arg == "" {
 		id := bookmarks.DefaultBrowser(ctx, env)
 		if b, isBrowser = bookmarks.BrowserByID(id); !isBrowser {
 			ps := bookmarks.Profiles(env)
 			if len(ps) == 0 {
-				return nil, "", usagef("no default browser Life knows and no browser profile found: name a browser (%s) or a file",
+				return nil, "", "", usagef("no default browser Life knows and no browser profile found: name a browser (%s) or a file",
 					strings.Join(browserIDs(), ", "))
 			}
 			b, isBrowser = ps[0].Browser, true
@@ -113,20 +115,20 @@ func bookmarkSource(ctx context.Context, env bookmarks.Env, arg, profile string)
 	}
 	if !isBrowser {
 		if profile != "" {
-			return nil, "", usagef("--profile goes with a browser, not a file")
+			return nil, "", "", usagef("--profile goes with a browser, not a file")
 		}
 		if _, err := os.Stat(arg); err != nil {
-			return nil, "", usagef("%s is neither a browser (%s) nor a file", arg, strings.Join(browserIDs(), ", "))
+			return nil, "", "", usagef("%s is neither a browser (%s) nor a file", arg, strings.Join(browserIDs(), ", "))
 		}
-		bms, err := bookmarks.ReadFile(ctx, arg)
+		bms, err = bookmarks.ReadFile(ctx, arg)
 		if err != nil {
-			return nil, "", &model.ValidationError{Field: "file", Msg: err.Error()}
+			return nil, "", "", &model.ValidationError{Field: "file", Msg: err.Error()}
 		}
-		return bms, arg, nil
+		return bms, arg, bookmarks.SourceVia(arg, nil), nil
 	}
 	ps := bookmarks.BrowserProfiles(env, b)
 	if len(ps) == 0 {
-		return nil, "", fmt.Errorf("%w: no %s profile with bookmarks on this computer", store.ErrNotFound, b.Name)
+		return nil, "", "", fmt.Errorf("%w: no %s profile with bookmarks on this computer", store.ErrNotFound, b.Name)
 	}
 	p := ps[0]
 	if profile != "" {
@@ -142,14 +144,14 @@ func bookmarkSource(ctx context.Context, env bookmarks.Env, arg, profile string)
 			for _, c := range ps {
 				names = append(names, c.Name)
 			}
-			return nil, "", fmt.Errorf("%w: no %s profile %q (%s)", store.ErrNotFound, b.Name, profile, strings.Join(names, ", "))
+			return nil, "", "", fmt.Errorf("%w: no %s profile %q (%s)", store.ErrNotFound, b.Name, profile, strings.Join(names, ", "))
 		}
 	}
-	bms, err := bookmarks.ReadProfile(ctx, p)
+	bms, err = bookmarks.ReadProfile(ctx, p)
 	if err != nil {
-		return nil, "", err
+		return nil, "", "", err
 	}
-	return bms, fmt.Sprintf("%s (%s)", b.Name, p.Name), nil
+	return bms, fmt.Sprintf("%s (%s)", b.Name, p.Name), model.ViaImport + b.ID, nil
 }
 
 func baseName(p string) string {
@@ -185,7 +187,7 @@ missing) unless --notebook names another.`,
 			if len(args) == 1 {
 				arg = args[0]
 			}
-			bms, from, err := bookmarkSource(ctx, e.bookmarkEnv(), arg, profile)
+			bms, from, via, err := bookmarkSource(ctx, e.bookmarkEnv(), arg, profile)
 			if err != nil {
 				return err
 			}
@@ -193,7 +195,7 @@ missing) unless --notebook names another.`,
 			if err != nil {
 				return err
 			}
-			rep, err := bookmarks.Import(ctx, a.items, bms, bookmarks.ImportOptions{Notebook: notebook, DryRun: dryRun})
+			rep, err := bookmarks.Import(ctx, a.items, bms, bookmarks.ImportOptions{Notebook: notebook, DryRun: dryRun, Via: via})
 			if err != nil {
 				return err
 			}

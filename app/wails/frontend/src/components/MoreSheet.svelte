@@ -58,7 +58,7 @@
   <div class="grid">
     <a href={href('journal')}><BookOpen size={20} />{t('nav.journal')}</a>
     <a href={href('contacts')}><Contact size={20} />{t('nav.contacts')}</a>
-    <a href={href('items', 'bookmark')}><Bookmark size={20} />{typesName('bookmark')}</a>
+    <a href={href('bookmarks')}><Bookmark size={20} />{typesName('bookmark')}</a>
     <a href={href('feeds')}><Rss size={20} />{typesName('feed')}</a>
     <a href={href('files')}><FolderOpen size={20} />{t('nav.files')}</a>
     <a href={href('conflicts')}>

@@ -59,6 +59,8 @@ export const events = {
   runDone: 'run:done',
   importProgress: 'import:progress',
   siteServer: 'site:server',
+  /** LinkChecks: bookmark link checks started, moved on or ended (decision 0119) */
+  linkChecks: 'bookmarks:checks',
   /** files dropped from the file manager on the editor (desktop): { paths, x, y, target } */
   filesDropped: 'files:dropped',
 } as const

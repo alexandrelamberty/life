@@ -24,6 +24,7 @@ type BookmarkService struct {
 	a       *App
 	client  *http.Client
 	icons   *faviconCache
+	checks  *linkChecker  // decision 0119
 	program func() string // the life program; nil = lifeProgram (tests set it)
 }
 
@@ -42,6 +43,9 @@ type NewBookmark struct {
 	Category  string `json:"category"`
 	Notebook  string `json:"notebook"`
 	ReadLater bool   `json:"read_later"`
+	// Via is where it came from (decision 0119): "" is the app, share a
+	// link shared from another app, feed an entry of Feeds.
+	Via string `json:"via"`
 }
 
 // AddedBookmark is the bookmark added, or the one that already has the URL
@@ -91,6 +95,12 @@ func (s *BookmarkService) Add(in NewBookmark) (*AddedBookmark, error) {
 	}
 	if in.ReadLater {
 		m.ReadStatus = model.ReadUnread
+	}
+	switch in.Via {
+	case model.ViaShare, model.ViaFeed:
+		m.AddedVia = in.Via
+	default:
+		m.AddedVia = model.ViaApp
 	}
 	if err := m.Validate(); err != nil {
 		return nil, err
@@ -199,7 +209,8 @@ func (s *BookmarkService) Import(src BookmarkSource, dryRun bool) (*bookmarks.Re
 		}
 		return nil, &model.ValidationError{Field: "file", Msg: err.Error()}
 	}
-	rep, err := bookmarks.Import(ctx, s.a.c.Items, bms, bookmarks.ImportOptions{Notebook: src.Notebook, DryRun: dryRun})
+	via := bookmarks.SourceVia(src.File, bookmarks.Profiles(s.browserEnv()))
+	rep, err := bookmarks.Import(ctx, s.a.c.Items, bms, bookmarks.ImportOptions{Notebook: src.Notebook, DryRun: dryRun, Via: via})
 	if err != nil {
 		return nil, err
 	}

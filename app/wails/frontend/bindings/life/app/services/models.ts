@@ -150,6 +150,172 @@ export interface BackupState {
 }
 
 /**
+ * BookmarkDetail is a bookmark opened in place.
+ */
+export interface BookmarkDetail {
+    "row": BookmarkRow;
+
+    /**
+     * its name
+     */
+    "notebook": string;
+    "body": string;
+
+    /**
+     * the page's, from the last check
+     */
+    "description": string;
+
+    /**
+     * the page has a picture: /preview/<id>
+     */
+    "preview": boolean;
+    "checked": string;
+    "error": string;
+
+    /**
+     * what it links to
+     */
+    "links": LinkedObject[] | null;
+
+    /**
+     * what links to it
+     */
+    "backlinks": LinkedObject[] | null;
+
+    /**
+     * other bookmarks of the same address
+     */
+    "copies": BookmarkRow[] | null;
+}
+
+/**
+ * BookmarkPage is a page of the library.
+ */
+export interface BookmarkPage {
+    "rows": BookmarkRow[] | null;
+
+    /**
+     * rows matching, on every page
+     */
+    "total": number;
+
+    /**
+     * folders those rows are in
+     */
+    "folders": number;
+}
+
+/**
+ * BookmarkQuery picks a page of the library.
+ */
+export interface BookmarkQuery {
+    /**
+     * all (""), unsorted, later, week, duplicates, broken, archived
+     */
+    "view": string;
+
+    /**
+     * a category; "" = every folder
+     */
+    "folder": string;
+
+    /**
+     * the folder alone, not its subfolders
+     */
+    "exact": boolean;
+
+    /**
+     * a tag; its child tags match too
+     */
+    "tag": string;
+
+    /**
+     * a host (bookmarks.Host)
+     */
+    "site": string;
+
+    /**
+     * later, reading, read, none; "" = any
+     */
+    "status": string;
+
+    /**
+     * week, month, year; "" = any time
+     */
+    "added": string;
+
+    /**
+     * Query matches every word in the title, address, notes or folder,
+     * case ignored; a word starting with # is a tag.
+     */
+    "query": string;
+
+    /**
+     * a notebook's slug; "" = all
+     */
+    "notebook": string;
+
+    /**
+     * folder (default), title, site, added, tags, link, opened
+     */
+    "sort": string;
+    "desc": boolean;
+    "offset": number;
+
+    /**
+     * 0 = all
+     */
+    "limit": number;
+}
+
+/**
+ * BookmarkRow is one bookmark of the library.
+ */
+export interface BookmarkRow {
+    "id": string;
+    "title": string;
+    "url": string;
+    "host": string;
+    "category": string;
+
+    /**
+     * the category's last level
+     */
+    "folder": string;
+    "tags": string[] | null;
+    "created": string;
+    "read_status": string;
+    "added_via": string;
+    "archived": boolean;
+    "pinned": boolean;
+    "duplicate": boolean;
+    "unsorted": boolean;
+
+    /**
+     * the last check: ok, moved, gone, error, restricted, skipped; "" = never checked
+     */
+    "link": string;
+    "code": number;
+    "broken": boolean;
+
+    /**
+     * where a moved link leads
+     */
+    "final_url": string;
+
+    /**
+     * last opened from Life
+     */
+    "opened": string;
+
+    /**
+     * the first line of the notes
+     */
+    "excerpt": string;
+}
+
+/**
  * BookmarkSource is what to import: a browser profile's file (from
  * Browsers) or a file chosen by the user; the reader is picked from the
  * file's first bytes.
@@ -161,6 +327,22 @@ export interface BookmarkSource {
      * "" = bookmarks
      */
     "notebook": string;
+}
+
+/**
+ * BookmarksOverview is the side column's numbers.
+ */
+export interface BookmarksOverview {
+    /**
+     * by view, archived included
+     */
+    "views": { [_ in string]?: number } | null;
+
+    /**
+     * the most used tags of live bookmarks
+     */
+    "tags": Tag[] | null;
+    "checks": LinkChecks;
 }
 
 /**
@@ -362,6 +544,11 @@ export interface ConfigView {
      * Favicons: app.favicons, site icons on bookmarks (decision 0114).
      */
     "favicons": boolean;
+
+    /**
+     * LinkChecks: app.link_checks, bookmark link checks (decision 0119).
+     */
+    "link_checks": boolean;
     "run_enabled": boolean;
 
     /**
@@ -1284,6 +1471,38 @@ export interface JournalSummary {
 }
 
 /**
+ * LinkChecks is the state of the link checks (decision 0119).
+ */
+export interface LinkChecks {
+    /**
+     * this device checks links (the desktop)
+     */
+    "available": boolean;
+
+    /**
+     * app.link_checks
+     */
+    "enabled": boolean;
+    "running": boolean;
+
+    /**
+     * of the run under way
+     */
+    "done": number;
+
+    /**
+     * of the run under way
+     */
+    "total": number;
+
+    /**
+     * when a run last ended
+     */
+    "last": string;
+    "offline": boolean;
+}
+
+/**
  * LinkedObject is one end of a link, for the backlinks panel.
  */
 export interface LinkedObject {
@@ -1373,6 +1592,12 @@ export interface NewBookmark {
     "category": string;
     "notebook": string;
     "read_later": boolean;
+
+    /**
+     * Via is where it came from (decision 0119): "" is the app, share a
+     * link shared from another app, feed an entry of Feeds.
+     */
+    "via": string;
 }
 
 /**
@@ -1524,6 +1749,12 @@ export interface Platform {
      * and from a file (decision 0114).
      */
     "browsers": boolean;
+
+    /**
+     * LinkChecks: bookmarked links are checked in the background while the
+     * app is open (decision 0119); the desktop only.
+     */
+    "link_checks": boolean;
 }
 
 /**
@@ -2294,6 +2525,44 @@ export interface TaskRef {
     "summary": string;
     "list": string;
     "done": boolean;
+}
+
+/**
+ * TriageCard is an unsorted bookmark with what helps file it.
+ */
+export interface TriageCard {
+    "detail": BookmarkDetail;
+
+    /**
+     * suggested, best first (keys 1–3)
+     */
+    "folders": string[] | null;
+
+    /**
+     * suggested tags it does not have
+     */
+    "tags": string[] | null;
+
+    /**
+     * sorted bookmarks of its site, a few
+     */
+    "same_site": BookmarkRow[] | null;
+
+    /**
+     * unsorted ones to file with it
+     */
+    "similar": BookmarkRow[] | null;
+}
+
+/**
+ * TriageGroup is unsorted bookmarks that share their best folder.
+ */
+export interface TriageGroup {
+    /**
+     * "" = no suggestion
+     */
+    "folder": string;
+    "rows": BookmarkRow[] | null;
 }
 
 /**

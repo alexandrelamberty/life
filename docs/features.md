@@ -24,12 +24,37 @@ What Life Suite does today, part by part. Planned features are in the
   `life bookmark browsers` lists the profiles) or of an exported HTML file, with
   their folders as categories (`Toolbar / Dev`) and Firefox's tags, each URL once;
   `life bookmark export` writes an HTML file any browser imports.
-- The app's Bookmarks screen (in the menu between Contacts and Files) lists the
-  bookmarks with each site's icon (`app.favicons`), opens them in the browser, adds
-  one by URL (the page's title fetched, a URL saved already pointed out), and on the
-  desktop imports from a browser profile or a file and exports an HTML file. On
-  Android, a link shared from another app becomes a new bookmark. Bookmarks and
-  feeds are not in the All items list (search and notebooks still show them).
+- The app's Bookmarks screen (in the menu between Contacts and Files; decision 0119)
+  is a library: views that do the chores (All, Unsorted, Read later, Added this
+  week, Duplicates, Broken links), the folder tree with counts, and the top tags.
+  A folder shows its path and its bookmarks, subfolders included or not, as a
+  table, cards with each page's picture, or folder tiles. One search covers
+  titles, addresses, notes and `#tags`, and a pasted link offers to add it. Filter
+  by tag, site, status or date added; sort by folder, title, site, date, tags,
+  link or last opened. Click a row for its details: description, read status,
+  note, links, *Fix URL* for a moved page, *Merge* for copies of one address.
+  Ctrl- or Shift-click to select, then move, tag, keep to read later, open,
+  archive or delete them all at once, with keys (M, T, L, O, A, Del); drag rows
+  onto a folder. Each site's icon is shown (`app.favicons`). Add bookmark fetches
+  the page's title and points out a URL saved already. On the desktop, the ⋯ menu
+  imports from a browser profile or a file, exports an HTML file and sets up
+  browser sync.
+- Triage (Unsorted) files the bookmarks without a folder, oldest first: the page,
+  where it came from (an import, a shared link, the CLI, a feed…; `added_via`),
+  three suggested folders learned from where you filed similar ones (keys 1–3),
+  tags to accept, and the other unsorted ones that fit the same folder, to file
+  together. Enter files, L keeps to read later, A archives, D deletes, S skips,
+  Ctrl+Z undoes. Batch mode groups them all by suggested folder.
+- Link checks (desktop, `app.link_checks`, on by default) visit each bookmarked
+  address about once a month in the background, one site at a time. They find
+  pages that are gone or moved and fetch each page's description and picture.
+  What they find stays on that device. `life bookmark check` does the same
+  from the CLI, `life bookmark merge` merges copies of one address, and
+  `life bookmark list --view broken` (or `unsorted`, `later`, `week`,
+  `duplicates`, `archived`) lists a view.
+- On Android, Bookmarks shows one pane at a time and a link shared from another
+  app becomes a new bookmark; links are not checked there. Bookmarks and feeds
+  are not in the All items list (search and notebooks still show them).
 - Browser sync (decision 0115): the Life bookmarks extension for Firefox and the
   Chromium family (Chrome, Chromium, Brave, Edge, Vivaldi), on Linux and Windows,
   keeps the browser's bookmarks and yours the same both ways: titles, URLs and

@@ -122,6 +122,7 @@ func Meta(t model.ItemType) *rapid.Generator[model.Meta] {
 			return &model.BookmarkMeta{
 				URL: optURL().Draw(rt, "url"), Site: optURL().Draw(rt, "site"), Category: category().Draw(rt, "category"),
 				ReadStatus: rapid.SampledFrom([]model.ReadStatus{"", model.ReadUnread, model.ReadReading, model.ReadRead}).Draw(rt, "read_status"),
+				AddedVia:   rapid.SampledFrom([]string{"", model.ViaApp, model.ViaShare, model.ViaBrowser, model.ViaImport + "firefox"}).Draw(rt, "added_via"),
 			}
 		case model.TypeFeed:
 			refresh := rapid.IntRange(model.MinFeedRefresh, model.MaxFeedRefresh).Draw(rt, "refresh")

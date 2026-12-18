@@ -438,7 +438,7 @@ func TestImport(t *testing.T) {
 	if n, _ := db.Items(ctx, store.ItemFilter{Type: model.TypeBookmark}); len(n) != 0 {
 		t.Fatalf("dry run wrote %d items", len(n))
 	}
-	rep, err := Import(ctx, svc, bms, ImportOptions{})
+	rep, err := Import(ctx, svc, bms, ImportOptions{Via: "import:brave"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -448,6 +448,11 @@ func TestImport(t *testing.T) {
 	all, err := db.Items(ctx, store.ItemFilter{Type: model.TypeBookmark})
 	if err != nil || len(all) != 3 {
 		t.Fatalf("%d bookmarks, %v", len(all), err)
+	}
+	for _, it := range all {
+		if via := it.Meta.(*model.BookmarkMeta).AddedVia; via != "import:brave" {
+			t.Errorf("%s: added_via %q", it.Title, via)
+		}
 	}
 	slug, _ := svc.CollectionSlug(ctx, all[0].CollectionID)
 	if slug != DefaultNotebook {
@@ -515,5 +520,25 @@ func TestSave(t *testing.T) {
 	a.Title = "Go"
 	if err := Save(ctx, svc, a, ""); err != nil || slugOf(a) != DefaultNotebook {
 		t.Errorf("resave in %s, %v", slugOf(a), err)
+	}
+}
+
+func TestSourceVia(t *testing.T) {
+	ps := []Profile{
+		{Browser: Browser{ID: "brave", Family: FamilyChromium}, File: "/home/u/.config/BraveSoftware/Brave-Browser/Default/Bookmarks"},
+		{Browser: Browser{ID: "firefox", Family: FamilyFirefox}, File: "/home/u/.mozilla/firefox/x.default/places.sqlite"},
+	}
+	cases := map[string]string{
+		"/home/u/.config/BraveSoftware/Brave-Browser/Default/Bookmarks": "import:brave",
+		"/home/u/.mozilla/firefox/x.default/places.sqlite":              "import:firefox",
+		"/tmp/copy/places.sqlite":                                       "import:firefox",
+		`C:\Users\u\Desktop\Bookmarks`:                                  "import:chromium",
+		"/home/u/bookmarks.html":                                        "import:file",
+		"":                                                              "import:file",
+	}
+	for in, want := range cases {
+		if got := SourceVia(in, ps); got != want {
+			t.Errorf("SourceVia(%q) = %q, want %q", in, got, want)
+		}
 	}
 }

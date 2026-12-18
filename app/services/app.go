@@ -248,6 +248,7 @@ func New(ctx context.Context, o Options) (*App, error) {
 	a.Spell = &SpellService{a: a}
 	a.Apps = newAppsService(a)
 	a.Bookmarks = newBookmarkService(a)
+	a.Bookmarks.checks = newLinkChecker(a)
 	a.Feeds = &FeedService{a: a}
 	if q, ok := o.Poster.(*queuePoster); ok {
 		q.a = a
@@ -285,7 +286,13 @@ func (a *App) Start(ctx context.Context) error {
 	a.watcher, a.cancel, a.done = w, cancel, make(chan struct{})
 	go func() {
 		defer close(a.done)
-		bdone, ndone := make(chan struct{}), make(chan struct{})
+		bdone, ndone, ldone := make(chan struct{}), make(chan struct{}), make(chan struct{})
+		go func() {
+			defer close(ldone)
+			if a.opts.Platform.LinkChecks {
+				a.Bookmarks.checks.run(ctx)
+			}
+		}()
 		go func() {
 			defer close(bdone)
 			a.Backup.run(ctx)
@@ -297,6 +304,7 @@ func (a *App) Start(ctx context.Context) error {
 		a.Sync.run(ctx, w)
 		<-bdone
 		<-ndone
+		<-ldone
 	}()
 	return nil
 }

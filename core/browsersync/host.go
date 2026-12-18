@@ -338,6 +338,7 @@ func (s *Session) applyLife(tx *store.Tx, plan *Plan, now time.Time) error {
 				s.fail(fmt.Sprintf("%s: %v", op.URL, err))
 				continue
 			}
+			it.Meta.(*model.BookmarkMeta).AddedVia = model.ViaBrowser // decision 0119
 			if nb == nil {
 				if nb, err = items.NotebookTx(tx, bookmarks.DefaultNotebook, now); err != nil {
 					return err

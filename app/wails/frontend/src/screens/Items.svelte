@@ -29,7 +29,7 @@
   import ImportBookmarksDialog from '../components/bookmarks/ImportBookmarksDialog.svelte'
   import BrowserSyncDialog from '../components/bookmarks/BrowserSyncDialog.svelte'
   import RefreshCw from '@lucide/svelte/icons/refresh-cw'
-  import { sharedURL, siteLabel } from '../lib/bookmarks'
+  import { siteLabel } from '../lib/bookmarks'
   import { bytesBase64 } from '../lib/pdf'
   import CategoryTree from '../components/CategoryTree.svelte'
   import ContextMenu, { type MenuEntry } from '../components/ContextMenu.svelte'
@@ -48,7 +48,7 @@
   import { choices, statusName } from '../lib/fields'
   import { orderOf, parseStored, sorts, storageKey, type Order } from '../lib/listsort'
   import { href } from '../lib/route'
-  import { app, attempt, confirmDialog, go, goReplace, openDraft } from '../lib/state.svelte'
+  import { app, attempt, confirmDialog, go, openDraft } from '../lib/state.svelte'
   import { newBoard } from '../lib/boards'
   import { defaultName, filterOf, filterQuery, hasFilter, isSavedRoute, periods } from '../lib/itemquery'
   import { saveFilter, savedFilters } from '../lib/savedfilters.svelte'
@@ -212,15 +212,8 @@
   let syncing = $state(false)
   let browsers = $derived(!!app.settings?.platform?.browsers)
 
-  // Text shared from another app (Android) arrives as ?add=…: the Add
-  // dialog opens with its link, and the list's address loses the query.
-  $effect(() => {
-    if (type !== 'bookmark' || q.add === undefined) return
-    const url = sharedURL(q.add)
-    goReplace(href('items', 'bookmark'))
-    if (url) app.addBookmark = { url }
-    else app.notify(t('bookmarks.share.no_link'), true)
-  })
+  // Text shared from another app (Android) arrives as ?add=…: the
+  // Bookmarks screen takes it (#/items/bookmark redirects, decision 0119).
 
   function openURL(url: string) {
     if (url) UI.OpenURL(url).catch((e) => app.notify(message(e), true))

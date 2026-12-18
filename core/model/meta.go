@@ -104,7 +104,26 @@ type BookmarkMeta struct {
 	Site       string     `json:"site,omitempty"`
 	Category   string     `json:"category,omitempty"` // as a note's (decision 0080)
 	ReadStatus ReadStatus `json:"read_status,omitempty"`
+	// AddedVia says where the bookmark came from (decision 0119): app, cli,
+	// mcp, share (another app on the phone), browser (browser sync), feed
+	// (an entry saved from Feeds), import:<browser> or import:file. Empty
+	// for bookmarks made before it existed.
+	AddedVia string `json:"added_via,omitempty"`
 }
+
+// Where a bookmark came from (BookmarkMeta.AddedVia, decision 0119).
+const (
+	ViaApp     = "app"
+	ViaCLI     = "cli"
+	ViaMCP     = "mcp"
+	ViaShare   = "share"
+	ViaBrowser = "browser"
+	ViaFeed    = "feed"
+	ViaImport  = "import:" // followed by the browser's ID or "file"
+)
+
+// maxVia caps added_via: a short word, not a description.
+const maxVia = 40
 
 // FeedKind is the format of a feed; "" until it is known.
 type FeedKind string
@@ -386,6 +405,11 @@ func (m *BookmarkMeta) Validate() error {
 	case "", ReadUnread, ReadReading, ReadRead:
 	default:
 		return invalid("read_status", "%q: want unread, reading or read, or nothing", m.ReadStatus)
+	}
+	if len(m.AddedVia) > maxVia || strings.IndexFunc(m.AddedVia, func(r rune) bool {
+		return !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r == ':' || r == '-' || r == '_')
+	}) >= 0 {
+		return invalid("added_via", "%q: want a short lower-case word such as app, share or import:firefox", m.AddedVia)
 	}
 	return nil
 }

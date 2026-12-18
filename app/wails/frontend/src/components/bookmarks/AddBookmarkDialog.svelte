@@ -1,7 +1,9 @@
 <script lang="ts">
   // Add bookmark (decision 0114): the URL, and optionally a title (else the
   // page's own), a category and "read later". A URL saved already is shown
-  // as it is typed; adding it opens the bookmark that has it.
+  // as it is typed; adding it opens the bookmark that has it, in place in
+  // the library (decision 0119). via says where the link came from (share:
+  // another app on the phone).
   import { t, typeName } from '../../lib/i18n.svelte'
   import { onMount } from 'svelte'
   import Dialog from '../Dialog.svelte'
@@ -9,10 +11,16 @@
   import Favicon from '../ui/Favicon.svelte'
   import { BookmarkService, ItemService, message, type ItemSummary } from '../../lib/api'
   import { debounce } from '../../lib/debounce'
-  import { href } from '../../lib/route'
+  import { bookmarksHref } from '../../lib/bookmarks'
   import { app, go } from '../../lib/state.svelte'
 
-  let { category = '', notebook = '', url: start = '', onclose }: { category?: string; notebook?: string; url?: string; onclose: () => void } = $props()
+  let {
+    category = '',
+    notebook = '',
+    url: start = '',
+    via = '',
+    onclose,
+  }: { category?: string; notebook?: string; url?: string; via?: string; onclose: () => void } = $props()
 
   // svelte-ignore state_referenced_locally
   let url = $state(start)
@@ -48,7 +56,7 @@
 
   function show(id: string) {
     onclose()
-    go(href('items', 'bookmark') + '?id=' + encodeURIComponent(id))
+    go(bookmarksHref({ open: id }))
   }
 
   async function add() {
@@ -59,7 +67,7 @@
     busy = true
     error = ''
     try {
-      const r = await BookmarkService.Add({ url, title: title.trim(), category: cat.trim(), notebook, read_later: later })
+      const r = await BookmarkService.Add({ url, title: title.trim(), category: cat.trim(), notebook, read_later: later, via })
       if (!r?.item) return
       app.changed()
       app.notify(r.existing ? t('bookmarks.add.exists_note') : t('bookmarks.add.done', { title: r.item.title }))

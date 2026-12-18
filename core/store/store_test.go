@@ -60,7 +60,7 @@ func tables(t *testing.T, db *sql.DB) []string {
 var (
 	sharedTables = []string{"attachments", "collections", "conflicts", "dav_objects", "feed_entries", "items", "links", "search_fts"}
 	serverOnly   = []string{"applied_ops", "changes", "devices", "feed_state", "pairing_codes", "server_meta"}
-	clientOnly   = []string{"bases", "browser_pairs", "browser_targets", "outbox", "settings", "sync_state"}
+	clientOnly   = []string{"bases", "bookmark_state", "browser_pairs", "browser_targets", "outbox", "settings", "sync_state"}
 )
 
 func sorted(lists ...[]string) []string {
@@ -177,7 +177,8 @@ func TestSharedSchemaIdentical(t *testing.T) {
 		"sqlite_autoindex_devices_1": true, "sqlite_autoindex_server_meta_1": true, "sqlite_autoindex_pairing_codes_1": true,
 		"sqlite_autoindex_outbox_1": true, "sqlite_autoindex_bases_1": true, "sqlite_autoindex_sync_state_1": true,
 		"sqlite_autoindex_settings_1": true, "sqlite_autoindex_browser_targets_1": true,
-		"sqlite_autoindex_browser_pairs_1": true, "sqlite_autoindex_browser_pairs_2": true}
+		"sqlite_autoindex_browser_pairs_1": true, "sqlite_autoindex_browser_pairs_2": true,
+		"sqlite_autoindex_bookmark_state_1": true, "bookmark_state_checked": true}
 	for _, n := range sorted(serverOnly, clientOnly) {
 		roleOnly[n] = true
 	}

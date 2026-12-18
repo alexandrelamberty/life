@@ -11,11 +11,12 @@ import (
 
 func TestMetaFieldNames(t *testing.T) {
 	want := map[ItemType][]string{
-		TypeMemo:    {"due"},
-		TypeNote:    {"source", "category"},
-		TypeIdea:    {"status", "promoted_to"},
-		TypeProject: {"status", "start", "due", "area", "category", "sources", "websites"},
-		TypeArticle: {"url", "author", "site", "category", "published", "read_status", "rating"},
+		TypeMemo:     {"due"},
+		TypeNote:     {"source", "category"},
+		TypeIdea:     {"status", "promoted_to"},
+		TypeProject:  {"status", "start", "due", "area", "category", "sources", "websites"},
+		TypeArticle:  {"url", "author", "site", "category", "published", "read_status", "rating"},
+		TypeBookmark: {"url", "site", "category", "read_status", "added_via"},
 	}
 	for typ, names := range want {
 		if got := MetaFieldNames(typ); !reflect.DeepEqual(got, names) {

@@ -223,3 +223,24 @@ What the Xvfb checks of v0.9 could not do: dragging, and the real desktop at
       list; items show under their categories and open on a click; a text
       filter opens the matching categories; drag a category onto another and
       onto the empty space; merge, pin to the menu, and the keyboard keys.
+
+## Bookmarks (v0.10)
+
+What the Xvfb check of decision 0119 could not do: dragging, the clipboard,
+opening the browser, and link checks against real sites. Import a browser's
+bookmarks into the scratch database first (`life bookmark import`).
+
+- [ ] The menu's Bookmarks opens `#/bookmarks`; an old `#/items/bookmark`
+      link lands there too. View counts match `life bookmark list --view …`.
+- [ ] Drag a row (and a selection of several) onto a folder in the tree and
+      onto a folder tile: they move, and the counts follow.
+- [ ] The URL's copy button and *Copy link* put the address on the clipboard;
+      paste a link into the search and *Add this link* adds it to the folder
+      shown.
+- [ ] Enter and *Open* open the browser; *Open all* on more than ten asks
+      first; *Last opened* sorts them to the top afterwards.
+- [ ] With *Check bookmark links* on, a few minutes after start the header
+      shows the checks; afterwards *Broken links* lists dead pages and cards
+      show the pages' pictures. Turn it off: no checks after a restart.
+- [ ] Triage: 1–3, Enter, L, A, D, S and Ctrl+Z on real bookmarks; *File all*
+      files the ticked ones; *Sorted today* survives a restart.

@@ -667,7 +667,7 @@ feeds have no `publish` (they are not put on the website).
 | Command | Does |
 | --- | --- |
 | `life <type> new [title] [--tag t]… [--collection c] [--no-edit]` | Create an item. Opens the editor, unless `--no-edit` is given or text is piped on stdin (it becomes the body) |
-| `life <type> list [--tag t]… [--status s] [--archived\|--all] [--sort order] [--pinned-first] [--limit n] [--collection c]` | List items, newest change first. `--sort` takes `updated` or `created` (newest first), `title` (A to Z), or `updated-asc`, `created-asc`, `title-desc` the other way round; `--pinned-first` lists pinned items before the others. Pinned items are marked `*`. Archived items are hidden unless `--archived` (only archived) or `--all`. For notes, `--category c` lists that category and those under it (case ignored), and the fourth column is the category |
+| `life <type> list [--tag t]… [--status s] [--archived\|--all] [--sort order] [--pinned-first] [--limit n] [--collection c]` | List items, newest change first. `--sort` takes `updated` or `created` (newest first), `title` (A to Z), or `updated-asc`, `created-asc`, `title-desc` the other way round; `--pinned-first` lists pinned items before the others. Pinned items are marked `*`. Archived items are hidden unless `--archived` (only archived) or `--all`. For notes, `--category c` lists that category and those under it (case ignored), and the fourth column is the category. For bookmarks, `--view` lists one of the app's views: `unsorted` (no folder, or directly in `Other` or `Mobile`), `later`, `week` (added in the last 7 days), `duplicates`, `broken` (as checked on this computer) or `archived` |
 | `life note\|project\|article\|bookmark\|feed categories` | The categories of that type, with how many items each has |
 | `life note\|project\|article\|bookmark\|feed categories tree` | The same as a tree; each count includes the levels below |
 | `life note\|project\|article\|bookmark\|feed categories add <category>` | Make an empty category, to fill later. It is kept on this device only, until an item has it |
@@ -695,6 +695,8 @@ feeds have no `publish` (they are not put on the website).
 | `life bookmark browsers` | The browser profiles with bookmarks on this computer (Firefox, Chrome, Chromium, Brave, Edge, Vivaldi; Linux and Windows), each with its bookmark count; DEFAULT says which is the default browser and each browser's default profile |
 | `life bookmark import [browser\|file] [--profile p] [--notebook n] [--dry-run]` | Import bookmarks from a browser (the default browser when none is named; its default profile unless `--profile`) or a file (an exported `.html`, a `places.sqlite`, a Chromium `Bookmarks`). Folders become categories under `Toolbar`, `Menu`, `Other` or `Mobile`; Firefox tags become tags; a URL already bookmarked is skipped. New bookmarks go to the notebook `bookmarks` (made when missing). Lists failures, or everything with `--dry-run` |
 | `life bookmark export [file] [--archived]` | Write the bookmarks as an HTML bookmark file, which every browser imports (stdout without a file) |
+| `life bookmark check [ref]... [--all] [--category c]` | Check whether links still work: the bookmarks named, those of a category (and below), or without either the ones due (never checked, or more than 30 days ago; a failed one after a day). `--all` checks every one. Lists the broken and moved links (see *Checking links*). Exit code 1 when no site answered (offline) |
+| `life bookmark merge <keep> <ref>...` | Merge copies of one address into `keep`: their tags, links and notes are added to it, and they are deleted. Exit code 5 for a bookmark with another address |
 | `life bookmark sync install [browser]... [--program p]` | Register `life` as the Life bookmarks extension's host with the browsers named, or every one found, and write the extension to `browser-extension/` in the data folder (see *Bookmarks in the browser*) |
 | `life bookmark sync uninstall [browser]...` | Unregister `life` from the browsers named, or all |
 | `life bookmark sync status` | Which browsers are found and registered, and each synced browser profile: its last sync, how many bookmarks are paired, and whether it is paused, held back or failing |
@@ -1381,6 +1383,37 @@ How the two sides are kept the same:
 - **Not synced:** separators, the order inside a folder (Life adds new bookmarks at
   the end), Firefox tags, and descriptions. Pause a browser with `life bookmark sync
   pause <browser>`.
+
+#### Checking links
+
+Pages move and disappear. The desktop app checks your bookmarks' links in the
+background, about once a month each, one site at a time (decision 0119; Settings →
+Appearance → *Check bookmark links*, `app.link_checks`). *Broken links* in
+Bookmarks lists the pages that are gone, or that did not answer twice in a row. A
+moved page shows where it went, with *Fix URL*. The same check fetches each
+page's description and picture for the details and the cards. What it finds
+stays on that computer. The phone does not check. From the terminal:
+
+```console
+$ life bookmark check --category Other --all
+checking 154 address(es)…
+  25/154
+  …
+checked 154: 3 ok, 1 moved, 2 gone, 147 error, 1 restricted
+ID          TITLE                  LINK                                    URL
+01KBS35DF8  A page that is gone    gone 404                                http://127.0.0.1:8765/gone
+01KBS35GD0  Deleted blog post      gone 404                                http://127.0.0.1:8765/gone2
+01KBS35EEG  An article that moved  moved → http://127.0.0.1:8765/new-home  http://127.0.0.1:8765/moved
+```
+
+- **ok**, **moved** (a permanent redirect, 301 or 308, to another address),
+  **gone** (404 or 410), **error** (no answer: a broken link from the second time
+  in a row), **restricted** (the site refuses robots: 401, 403, 405, 406, 429; the
+  page may well be fine) and **skipped** (not a web address).
+- Each address is asked once, however many bookmarks have it. A check that reaches
+  no site at all (offline) stores nothing and exits with code 1.
+- `life bookmark list --view broken` lists what the checks found;
+  `life bookmark merge <keep> <ref>...` merges copies of one address.
 
 #### Reading feeds
 
@@ -2578,32 +2611,64 @@ at one for its name, as used below):
   contact shown; *Edit* changes a contact in place. The form, like those of
   events and tasks, changes only the properties you touched; "Edit as text"
   opens every property as Life Markdown, as `life cal edit` does.
-- **Bookmarks** (decision 0114): the bookmarks, each with its site's icon (a
-  globe for a site without one, or every one with `app.favicons` off; Settings →
-  Appearance → *Site icons on bookmarks*), its title, its address, its category and
-  whether it is to read. Bookmarks are not in *All* items; search and the
-  notebooks still show them. Enter, the ↗ on a row (on hover) or *Open in the
-  browser* in its right-click menu opens the URL in your browser; the bookmark's
-  own page shows the link under its title. In the toolbar:
+- **Bookmarks** (decisions 0114, 0119): on the left, the views (*All bookmarks*,
+  *Unsorted*, *Read later*, *Added this week*, *Duplicates*, *Broken links*), the
+  folders as a tree with their counts (fold them; right-click: *Open*, *Rename or
+  move*, *New folder inside*, *Check links*), and the top tags. In the header, ⋯
+  holds *Import*, *Export*, *Browser sync* and *Check links* (desktop), and **+**
+  adds a bookmark. Bookmarks are not in *All* items; search and the notebooks still
+  show them.
+    - **The library** shows the folder's path as its title, how many bookmarks are
+      in how many folders, and three layouts (kept on this computer): a table, cards
+      with each page's picture, or folder tiles above the folder's own bookmarks.
+      Search titles, addresses, notes and `#tags`; paste a link there and *Add
+      this link* adds it. The chips filter: subfolders included or not, a tag, a
+      site, the status (*Read later*, *Reading*, *Read*, none, or *Archived*) and
+      when it was added; the sort menu orders by folder, title, site, date added,
+      tags, link or last opened. Rows show the site's icon (a globe without one, or
+      with `app.favicons` off: Settings → Appearance → *Site icons on bookmarks*),
+      title, address, folder, tags, date and what the last link check found.
+    - **A click** opens a row's details in place: the page's description, the URL
+      (copy it), the read status, your note and links, a notice for a moved page
+      (*Fix URL*) or a broken one, the other copies of the address (*Merge*), and
+      *Open*, *Edit*, *Move*, *Delete*. Enter or the ↗ on hover opens the URL in
+      your browser.
+    - **Many at once**: Ctrl+click adds a row to the selection, Shift+click
+      selects a range, Ctrl+A all. A bar then moves (M), tags (T), keeps to read
+      later (L), opens (O), archives (A) or deletes (Del) them. Drag rows onto a
+      folder in the tree or onto a folder tile. J and K move, Space opens the
+      details, X selects, E edits, / goes to the search, Escape clears.
     - **+** adds a bookmark: the URL (`go.dev/doc` gets `https://`), and if you
       like a title (else the page's own, fetched from it), a category and *Read
       later*. A URL saved already is pointed out as you type (`http`/`https`,
       `www.`, a trailing slash and tracking parameters do not count); adding it
-      opens that bookmark instead. It goes to the notebook the list shows, else
-      to the notebook `bookmarks`, where imports go (made when missing).
-    - **Import** (the arrow into a page) lists the browser profiles with bookmarks
-      on this computer, the default browser first (as `life bookmark browsers`), and
-      *A file…* (an exported `.html`, a Chromium `Bookmarks`, a Firefox
-      `places.sqlite`). Choosing one shows what would come in (new, saved already,
-      twice in the source); *Import* adds the new ones to the notebook
-      `bookmarks`, as `life bookmark import` does.
-    - **Export** saves every bookmark as an HTML bookmark file, which every
-      browser imports.
-    - **Browser sync** (↻, decision 0115) lists the browsers on this computer and
+      opens that bookmark instead. It goes to the notebook `bookmarks`, where
+      imports go (made when missing).
+    - **Import** lists the browser profiles with bookmarks on this computer, the
+      default browser first (as `life bookmark browsers`), and *A file…* (an
+      exported `.html`, a Chromium `Bookmarks`, a Firefox `places.sqlite`).
+      Choosing one shows what would come in (new, saved already, twice in the
+      source); *Import* adds the new ones to the notebook `bookmarks`, as
+      `life bookmark import` does. **Export** saves every bookmark as an HTML
+      bookmark file. **Browser sync** lists the browsers on this computer and
       whether `life` is set up as their extension's host (*Set up these browsers*
       does it, as `life bookmark sync install`), where the extension is, and the
       browsers that sync, with their last sync and *Pause*, *Resume*, *Allow* (a
       held-back sync) and *Forget*. See *Bookmarks in the browser*.
+    - **Unsorted** opens triage, for the bookmarks without a folder (or directly in
+      `Other` or `Mobile`), oldest first. *One by one* shows the page, where the
+      bookmark came from, a bookmark of the same site you filed already, a saved
+      copy of the same address, three suggested folders (1–3; F for another), tags
+      to add, and the other unsorted bookmarks that fit the same folder, ticked, to
+      file with it (*File all*). Enter files it, L keeps it to read later (it moves
+      to the end), A archives, D deletes, S skips, J and K move through the queue,
+      O opens the page, Ctrl+Z undoes. *Batch* groups the whole queue by suggested
+      folder, with *File all* or *Other folder…* for each group. Suggestions come
+      from where you filed bookmarks of the same site or with the same words in
+      their titles.
+    - On a phone: one pane at a time (the views and folders, then the library or
+      triage) with a link back; triage's buttons stay at the bottom. A link shared
+      from another app opens *Add bookmark* with it. Links are not checked there.
 - **Feeds** (decision 0117): three columns. On the left, *All feeds*, *Starred* and
   the feeds by category, each with its unread entries (right-click a feed: *Mark all
   read*, *Read now*, *Open the site*, *Edit feed*). In the middle, the entries of

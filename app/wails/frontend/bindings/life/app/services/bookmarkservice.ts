@@ -45,6 +45,22 @@ export function Browsers(): $CancellablePromise<$models.BrowserProfile[] | null>
 }
 
 /**
+ * CheckLinks checks the links q picks at once, however recently they were
+ * checked (decision 0119), and returns how many addresses. Desktop only:
+ * checks need the app's background work.
+ */
+export function CheckLinks(q: $models.BookmarkQuery): $CancellablePromise<number> {
+    return $Call.ByID(3758992340, q);
+}
+
+/**
+ * Detail returns the bookmark id with all this device knows of it.
+ */
+export function Detail(id: string): $CancellablePromise<$models.BookmarkDetail | null> {
+    return $Call.ByID(3639653992, id);
+}
+
+/**
  * Export is the bookmarks as an HTML bookmark file (decision 0113), for the
  * shell to save; archived ones only when asked.
  */
@@ -53,11 +69,56 @@ export function Export(archived: boolean): $CancellablePromise<string> {
 }
 
 /**
+ * FixURL gives a moved bookmark the address it now leads to (the last
+ * check's). Refused when another bookmark has that address: merge them.
+ */
+export function FixURL(id: string): $CancellablePromise<$models.Item | null> {
+    return $Call.ByID(2009919829, id);
+}
+
+/**
  * Import imports bookmarks from a source (decision 0113): with dryRun, only
  * what would happen. Desktop only.
  */
 export function Import(src: $models.BookmarkSource, dryRun: boolean): $CancellablePromise<bookmarks$0.Report | null> {
     return $Call.ByID(708535232, src, dryRun);
+}
+
+/**
+ * Library returns a page of the bookmarks q picks (decision 0119).
+ */
+export function Library(q: $models.BookmarkQuery): $CancellablePromise<$models.BookmarkPage | null> {
+    return $Call.ByID(1318916420, q);
+}
+
+/**
+ * LinkChecks returns the state of the link checks.
+ */
+export function LinkChecks(): $CancellablePromise<$models.LinkChecks> {
+    return $Call.ByID(2469427012);
+}
+
+/**
+ * Merge merges copies of one address into keep (decision 0119): their
+ * tags, links and notes go to keep, they are deleted.
+ */
+export function Merge(keep: string, ids: string[] | null): $CancellablePromise<$models.Item | null> {
+    return $Call.ByID(1464863763, keep, ids);
+}
+
+/**
+ * Opened records that bookmarks were opened from Life (the page opens the
+ * address itself): "Visited" in the library, "Never opened" in triage.
+ */
+export function Opened(ids: string[] | null): $CancellablePromise<void> {
+    return $Call.ByID(1247299852, ids);
+}
+
+/**
+ * Overview counts the views and the most used tags.
+ */
+export function Overview(): $CancellablePromise<$models.BookmarksOverview | null> {
+    return $Call.ByID(2819399934);
 }
 
 /**
@@ -83,4 +144,23 @@ export function SetBrowser(id: string, change: string): $CancellablePromise<$mod
  */
 export function SetUpBrowserSync(browsers: string[] | null): $CancellablePromise<$models.BrowserSync | null> {
     return $Call.ByID(955380285, browsers);
+}
+
+/**
+ * Triage returns the triage card of bookmark id (decision 0119): suggested
+ * folders and tags, sorted bookmarks of the same site, and the other
+ * unsorted ones that can be filed with it.
+ */
+export function Triage(id: string): $CancellablePromise<$models.TriageCard | null> {
+    return $Call.ByID(599438797, id);
+}
+
+/**
+ * TriageGroups puts the unsorted bookmarks in groups by their best
+ * suggested folder, for filing many at once (triage's Batch mode): the
+ * biggest groups first, then by folder; the bookmarks without a suggestion
+ * last. Each group's bookmarks are oldest first.
+ */
+export function TriageGroups(): $CancellablePromise<$models.TriageGroup[] | null> {
+    return $Call.ByID(4018054309);
 }

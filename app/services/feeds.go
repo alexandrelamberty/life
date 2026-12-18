@@ -631,7 +631,7 @@ func (s *FeedService) SetLater(id string, on bool) error {
 		if !on {
 			return nil
 		}
-		_, err := s.a.Bookmarks.Add(NewBookmark{URL: e.URL, Title: e.Title, ReadLater: true})
+		_, err := s.a.Bookmarks.Add(NewBookmark{URL: e.URL, Title: e.Title, ReadLater: true, Via: model.ViaFeed})
 		return err
 	}
 	status := model.ReadRead
@@ -655,7 +655,7 @@ func (s *FeedService) SaveBookmark(id string) (*AddedBookmark, error) {
 	if e.URL == "" {
 		return nil, &model.ValidationError{Field: "url", Msg: "the entry has no address"}
 	}
-	return s.a.Bookmarks.Add(NewBookmark{URL: e.URL, Title: e.Title})
+	return s.a.Bookmarks.Add(NewBookmark{URL: e.URL, Title: e.Title, Via: model.ViaFeed})
 }
 
 // SaveNote makes a note of an entry (decision 0118): its title, its text

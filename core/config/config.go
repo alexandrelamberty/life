@@ -53,10 +53,13 @@ type App struct {
 	PaletteApps bool `toml:"palette_apps"`
 	// Favicons shows bookmarks with their site's icon, fetched from the
 	// site and kept on this device (decision 0114); default on.
-	Favicons bool     `toml:"favicons"`
-	Run      Run      `toml:"run"`
-	Calendar Calendar `toml:"calendar"`
-	Spell    Spell    `toml:"spell"`
+	Favicons bool `toml:"favicons"`
+	// LinkChecks lets the desktop app check bookmarked links in the
+	// background, about once a month each (decision 0119); default on.
+	LinkChecks bool     `toml:"link_checks"`
+	Run        Run      `toml:"run"`
+	Calendar   Calendar `toml:"calendar"`
+	Spell      Spell    `toml:"spell"`
 }
 
 // Spell is the desktop app's spell checking (decision 0094). The Android
@@ -257,7 +260,7 @@ func Default() Config {
 		WeekStart:  "monday",
 		Sync:       Sync{Auto: true, Attachments: AttachmentsLazy},
 		Defaults:   Defaults{Notebook: "inbox"},
-		App:        App{Spell: Spell{Enabled: true}, Favicons: true},
+		App:        App{Spell: Spell{Enabled: true}, Favicons: true, LinkChecks: true},
 		Notify:     Notify{Events: true, Tasks: true, Memos: true, Overdue: true, Sync: true},
 	}
 }

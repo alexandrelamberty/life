@@ -6,6 +6,7 @@ import (
 	"io"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -173,6 +174,7 @@ type listOpts struct {
 	collection  string
 	category    string
 	pinnedFirst bool
+	view        string // bookmarks: a library view (decision 0119)
 }
 
 func (e *env) listCmd(t model.ItemType) *cobra.Command {
@@ -199,6 +201,10 @@ func (e *env) listCmd(t model.ItemType) *cobra.Command {
 		f.StringVar(&o.category, "category", "", fmt.Sprintf(`only %ss in this category or a lower level of it ("Software" includes "Software / Tools")`, t))
 		cmd.RegisterFlagCompletionFunc("category", e.completeCategories(t))
 	}
+	if t == model.TypeBookmark {
+		f.StringVar(&o.view, "view", "", "only the bookmarks of a view: unsorted, later, week, duplicates, broken (as checked on this device) or archived")
+		cmd.RegisterFlagCompletionFunc("view", cobra.FixedCompletions(bookmarks.Views, cobra.ShellCompDirectiveNoFileComp))
+	}
 	e.completeTags(cmd)
 	e.completeNotebooks(cmd, "collection")
 	cmd.RegisterFlagCompletionFunc("sort", cobra.FixedCompletions(store.ItemSorts, cobra.ShellCompDirectiveNoFileComp))
@@ -220,6 +226,22 @@ func (e *env) listItems(ctx context.Context, t model.ItemType, o listOpts) error
 	case o.archived:
 		f.Archived = store.ArchivedOnly
 	}
+	var inView map[string]bool // bookmarks of o.view (decision 0119)
+	if o.view != "" {
+		if bookmarks.CheckView(o.view) != nil {
+			return usagef("--view %q: want %s", o.view, strings.Join(bookmarks.Views, ", "))
+		}
+		l, err := bookmarks.LoadLibrary(ctx, a.db)
+		if err != nil {
+			return err
+		}
+		inView = map[string]bool{}
+		for _, r := range l.View(o.view, time.Now()) {
+			inView[r.ID] = true
+		}
+		f.Archived = store.ArchivedInclude // the view decides
+		f.Limit = 0                        // applied after the view
+	}
 	if o.collection != "" {
 		c, err := a.db.CollectionBySlug(ctx, model.KindNotebook, o.collection)
 		if err != nil {
@@ -230,6 +252,15 @@ func (e *env) listItems(ctx context.Context, t model.ItemType, o listOpts) error
 	list, err := a.db.Items(ctx, f)
 	if err != nil {
 		return err
+	}
+	if inView != nil {
+		kept := list[:0]
+		for _, it := range list {
+			if inView[it.ID] && (o.limit == 0 || len(kept) < o.limit) {
+				kept = append(kept, it)
+			}
+		}
+		list = kept
 	}
 	if e.format == "json" {
 		out := []itemJSON{}
@@ -568,6 +599,7 @@ func (e *env) urlAddCmd(t model.ItemType) *cobra.Command {
 			save := a.items.Save
 			switch t {
 			case model.TypeBookmark: // in the notebook bookmarks by default (decision 0114)
+				it.Meta.(*model.BookmarkMeta).AddedVia = model.ViaCLI // decision 0119
 				save = func(ctx context.Context, it *model.Item, slug string) error {
 					return bookmarks.Save(ctx, a.items, it, slug)
 				}

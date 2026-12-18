@@ -52,7 +52,7 @@ class AppState {
   noticeError = $state(false)
   searchOpen = $state(false)
   /** The Add bookmark dialog, open with what it starts from (decision 0114). */
-  addBookmark: { category?: string; notebook?: string; url?: string } | null = $state(null)
+  addBookmark: { category?: string; notebook?: string; url?: string; via?: string } | null = $state(null)
   chooser: Chooser | null = $state(null)
   /** The confirmation dialog on screen (see confirmDialog). */
   confirm: ConfirmRequest | null = $state(null)

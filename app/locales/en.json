@@ -166,6 +166,7 @@
   "board.today_at": "Today {time}",
   "board.tools": "Whiteboard tools",
   "board.unsaved": "Not saved yet",
+  "bookmarks.add": "Add",
   "bookmarks.add.category": "Category",
   "bookmarks.add.done": "Bookmark added: {title}",
   "bookmarks.add.exists": "Saved already:",
@@ -175,8 +176,81 @@
   "bookmarks.add.title": "Title",
   "bookmarks.add.title_hint": "The page's own title",
   "bookmarks.add.url": "URL",
+  "bookmarks.add_this": "Add this link",
+  "bookmarks.added.month": "This month",
+  "bookmarks.added.week": "This week",
+  "bookmarks.added.year": "This year",
+  "bookmarks.archive": "Archive",
+  "bookmarks.archived": {
+    "one": "Archived {n} bookmark",
+    "other": "Archived {n} bookmarks"
+  },
+  "bookmarks.check_links": "Check links",
+  "bookmarks.checking": {
+    "one": "Checking {n} link in the background",
+    "other": "Checking {n} links in the background"
+  },
+  "bookmarks.checking_none": "No links to check",
+  "bookmarks.checks.running": "Checking links {done}/{total}",
+  "bookmarks.chip.archived": "Archived",
+  "bookmarks.chip.duplicate": "Duplicate",
+  "bookmarks.chip.later": "Later",
+  "bookmarks.col.added": "Added",
+  "bookmarks.col.folder": "Folder",
+  "bookmarks.col.link": "Link",
+  "bookmarks.col.tags": "Tags",
+  "bookmarks.col.title": "Title",
+  "bookmarks.copied": "Link copied",
+  "bookmarks.copies": {
+    "one": "{n} other copy of this address:",
+    "other": "{n} other copies of this address:"
+  },
+  "bookmarks.copy_link": "Copy link",
+  "bookmarks.count": {
+    "one": "{n} bookmark",
+    "other": "{n} bookmarks"
+  },
+  "bookmarks.count_in_folders": {
+    "one": "{n} bookmark in {folders} folders",
+    "other": "{n} bookmarks in {folders} folders"
+  },
+  "bookmarks.delete": "Delete",
+  "bookmarks.delete.many": {
+    "one": "Delete {n} bookmark? It goes to the trash.",
+    "other": "Delete {n} bookmarks? They go to the trash."
+  },
+  "bookmarks.delete.one": "Delete “{title}”? It goes to the trash.",
+  "bookmarks.delete.title": {
+    "one": "Delete bookmark",
+    "other": "Delete {n} bookmarks"
+  },
+  "bookmarks.deleted": {
+    "one": "Deleted {n} bookmark",
+    "other": "Deleted {n} bookmarks"
+  },
+  "bookmarks.edit": "Edit",
+  "bookmarks.empty": "No bookmarks yet",
+  "bookmarks.empty.broken": "Links are checked in the background; broken ones show here.",
+  "bookmarks.empty.here": "Nothing here",
+  "bookmarks.empty.hint": "Add a link, paste one in the search, or import your browser’s bookmarks.",
   "bookmarks.export": "Export bookmarks",
   "bookmarks.export.done": "Bookmarks saved as {name}",
+  "bookmarks.filter.added": "Added",
+  "bookmarks.filter.none": "Nothing to choose",
+  "bookmarks.filter.site": "Site",
+  "bookmarks.filter.status": "Status",
+  "bookmarks.filter.subfolders": "Subfolders",
+  "bookmarks.filter.tag": "Tag",
+  "bookmarks.filter.this_folder": "This folder only",
+  "bookmarks.fix_url": "Fix URL",
+  "bookmarks.fixed": "Address updated",
+  "bookmarks.folder.new": "New folder",
+  "bookmarks.folder.new_in": "New folder inside",
+  "bookmarks.folder.none": "No folder",
+  "bookmarks.folder.open": "Open folder",
+  "bookmarks.folder.rename": "Rename or move folder",
+  "bookmarks.folders": "Folders",
+  "bookmarks.folders.none": "No folders yet",
   "bookmarks.import.choose": "Bookmarks file (HTML, Bookmarks or places.sqlite)",
   "bookmarks.import.default": "default browser",
   "bookmarks.import.done": "{n} bookmarks imported",
@@ -190,8 +264,167 @@
   "bookmarks.import.reading": "Reading the bookmarks…",
   "bookmarks.import.run": "Import {n}",
   "bookmarks.import.title": "Import bookmarks",
+  "bookmarks.later.off": "Remove from Read later",
+  "bookmarks.later_off": {
+    "one": "Removed {n} bookmark from Read later",
+    "other": "Removed {n} bookmarks from Read later"
+  },
+  "bookmarks.later_on": {
+    "one": "Kept {n} bookmark to read later",
+    "other": "Kept {n} bookmarks to read later"
+  },
+  "bookmarks.layout": "Layout",
+  "bookmarks.layout.cards": "Cards",
+  "bookmarks.layout.folders": "Folders",
+  "bookmarks.layout.list": "List",
+  "bookmarks.link.error_short": "No answer",
+  "bookmarks.link.failing": "The site did not answer the last checks: {error}",
+  "bookmarks.link.gone_code": "This page is gone (the site answers {code}).",
+  "bookmarks.link.gone_short": "{code} Gone",
+  "bookmarks.link.moved_short": "{code} Moved",
+  "bookmarks.link.ok": "OK",
+  "bookmarks.link.ok_long": "Link OK",
+  "bookmarks.link.retry": "Retry soon",
+  "bookmarks.linked": "Linked:",
+  "bookmarks.loading": "Loading…",
+  "bookmarks.merge": "Merge",
+  "bookmarks.merged": "Copies merged into one bookmark",
+  "bookmarks.meta.checked": "Link checked {date}",
+  "bookmarks.meta.created": "Added {date}",
+  "bookmarks.meta.never_opened": "Never opened",
+  "bookmarks.meta.visited": "Last opened {date}",
+  "bookmarks.more": "More",
+  "bookmarks.move": "Move",
+  "bookmarks.move_here": {
+    "one": "Move {n} bookmark here",
+    "other": "Move {n} bookmarks here"
+  },
+  "bookmarks.move_to": {
+    "one": "Move {n} bookmark to",
+    "other": "Move {n} bookmarks to"
+  },
+  "bookmarks.moved": {
+    "one": "Moved {n} bookmark to {folder}",
+    "other": "Moved {n} bookmarks to {folder}"
+  },
+  "bookmarks.moved_out": {
+    "one": "Took {n} bookmark out of its folder",
+    "other": "Took {n} bookmarks out of their folders"
+  },
+  "bookmarks.moved_to": "This page has moved to",
+  "bookmarks.note": "Note: {text}",
+  "bookmarks.open": "Open",
+  "bookmarks.open_all": "Open all",
+  "bookmarks.open_all.message": "Each one opens in a tab of your browser.",
+  "bookmarks.open_all.title": {
+    "one": "Open {n} link?",
+    "other": "Open {n} links?"
+  },
   "bookmarks.open_browser": "Open in the browser",
+  "bookmarks.read_status": "Reading",
+  "bookmarks.rename": "Rename",
+  "bookmarks.resize": "Resize the folders",
+  "bookmarks.search": "Search titles, URLs, notes, #tags — or paste a URL to add it",
+  "bookmarks.search.clear": "Clear search",
+  "bookmarks.select_all": "Select all",
+  "bookmarks.select_none": "Clear selection",
+  "bookmarks.selected": {
+    "one": "{n} selected",
+    "other": "{n} selected"
+  },
   "bookmarks.share.no_link": "The shared text holds no link to bookmark",
+  "bookmarks.sort.added": "Date added",
+  "bookmarks.sort.asc": "Ascending",
+  "bookmarks.sort.desc": "Descending",
+  "bookmarks.sort.folder": "Folder",
+  "bookmarks.sort.link": "Link status",
+  "bookmarks.sort.opened": "Last opened",
+  "bookmarks.sort.site": "Site",
+  "bookmarks.sort.tags": "Tags",
+  "bookmarks.sort.title": "Title",
+  "bookmarks.status.later": "Read later",
+  "bookmarks.status.none": "No status",
+  "bookmarks.status.read": "Read",
+  "bookmarks.status.reading": "Reading",
+  "bookmarks.status_set": "Status changed",
+  "bookmarks.sync.title": "Browser sync",
+  "bookmarks.tag": "Tag",
+  "bookmarks.tag_title": {
+    "one": "Tag {n} bookmark",
+    "other": "Tag {n} bookmarks"
+  },
+  "bookmarks.tagged": {
+    "one": "Tagged {n} bookmark #{tag}",
+    "other": "Tagged {n} bookmarks #{tag}"
+  },
+  "bookmarks.title": "Bookmarks",
+  "bookmarks.top_tags": "Top tags",
+  "bookmarks.triage.added_from": "Added {date} from {from}",
+  "bookmarks.triage.archived": "Archived",
+  "bookmarks.triage.batch": "Batch",
+  "bookmarks.triage.empty": "Everything is sorted",
+  "bookmarks.triage.empty_hint": "New bookmarks without a folder come here.",
+  "bookmarks.triage.file_all": {
+    "one": "File {n} in {folder}",
+    "other": "File all {n} in {folder}"
+  },
+  "bookmarks.triage.file_in": "File in {folder}",
+  "bookmarks.triage.file_into": "File into",
+  "bookmarks.triage.filed": {
+    "one": "Filed {n} in {folder}",
+    "other": "Filed {n} in {folder}"
+  },
+  "bookmarks.triage.keys": "1–3 pick · F other folder · Enter file · L later · A archive · D delete · S skip · J/K move · O open · Ctrl+Z undo",
+  "bookmarks.triage.later_done": "Kept to read later; it stays in the queue",
+  "bookmarks.triage.mode": "Triage mode",
+  "bookmarks.triage.more": {
+    "one": "and {n} more",
+    "other": "and {n} more"
+  },
+  "bookmarks.triage.next": "Up next",
+  "bookmarks.triage.no_suggestion": "No suggestion",
+  "bookmarks.triage.oldest": "oldest first",
+  "bookmarks.triage.one": "One by one",
+  "bookmarks.triage.other_folder": "Other folder…",
+  "bookmarks.triage.pick_folder": "Pick a folder",
+  "bookmarks.triage.same_site": "You filed “{title}” from this site in {folder}",
+  "bookmarks.triage.same_url": "Already saved as “{title}” in {folder}",
+  "bookmarks.triage.similar": {
+    "one": "{n} similar bookmark to sort",
+    "other": "{n} similar bookmarks to sort"
+  },
+  "bookmarks.triage.skip": "Skip",
+  "bookmarks.triage.sorted_today": {
+    "one": "{n} sorted today",
+    "other": "{n} sorted today"
+  },
+  "bookmarks.triage.suggested": "suggested",
+  "bookmarks.triage.to_sort": {
+    "one": "{n} to sort",
+    "other": "{n} to sort"
+  },
+  "bookmarks.triage.undone": "Undone: {what}",
+  "bookmarks.unarchive": "Unarchive",
+  "bookmarks.unarchived": {
+    "one": "Unarchived {n} bookmark",
+    "other": "Unarchived {n} bookmarks"
+  },
+  "bookmarks.via.app": "the app",
+  "bookmarks.via.browser": "browser sync",
+  "bookmarks.via.cli": "the command line",
+  "bookmarks.via.feed": "a feed",
+  "bookmarks.via.file": "an imported file",
+  "bookmarks.via.import": "{browser} import",
+  "bookmarks.via.mcp": "an assistant (MCP)",
+  "bookmarks.via.share": "a shared link",
+  "bookmarks.view.all": "All bookmarks",
+  "bookmarks.view.archived": "Archived",
+  "bookmarks.view.broken": "Broken links",
+  "bookmarks.view.duplicates": "Duplicates",
+  "bookmarks.view.later": "Read later",
+  "bookmarks.view.unsorted": "Unsorted",
+  "bookmarks.view.week": "Added this week",
+  "bookmarks.views": "Views",
   "browsersync.allow": "Allow",
   "browsersync.allowed": "allowed for the next sync",
   "browsersync.browsers": "Browsers on this computer",
@@ -1910,6 +2143,8 @@
   "settings.appearance.keep_list": "Keep the quick list open after opening an item",
   "settings.appearance.keep_viewers": "Keep quick viewers open: each item opens in a viewer of its own (the pin in a viewer)",
   "settings.appearance.language": "Language",
+  "settings.appearance.link_checks": "Check bookmark links",
+  "settings.appearance.link_checks.hint": "in the background, about once a month per link and one site at a time: finds broken and moved links, fetches page previews",
   "settings.appearance.palette_here": "in this window",
   "settings.appearance.palette_open": "Ctrl+K opens items",
   "settings.appearance.palette_shift": "(Shift+Enter the other way)",
