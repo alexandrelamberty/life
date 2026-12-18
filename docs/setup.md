@@ -2644,7 +2644,15 @@ at one for its name, as used below):
       tags, link or last opened. Rows show the site's icon (a globe without one, or
       with `app.favicons` off: Settings → Appearance → *Site icons on bookmarks*),
       title, address, folder, tags, date and what the last link check found.
-    - **A click** opens a row's details in place: the page's picture and description, the URL
+    - **The details column** (desktop; the panel button left of *Add* shows or
+      hides it, kept on this computer): a click on a row shows the bookmark there,
+      under a preview of the website, live and scaled down. A site that does not
+      let other pages show it (many large ones, such as GitHub) shows its picture
+      instead, or its icon. A click on the preview opens the page in your browser.
+      The live preview asks the site first, like the link checks, so it needs
+      *Check bookmark links* on. In triage the same preview tops the card; the
+      window button in its toolbar switches between the live page and pictures.
+    - **A click** with the details column off opens a row's details in place: the page's picture and description, the URL
       (copy it), the read status, your note and links, a notice for a moved page
       (*Fix URL*) or a broken one, the other copies of the address (*Merge*), and
       *Open*, *Edit*, *Move*, *Delete*. Enter or the ↗ on hover opens the URL in

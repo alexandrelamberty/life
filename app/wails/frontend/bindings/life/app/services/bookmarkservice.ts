@@ -77,6 +77,16 @@ export function FixURL(id: string): $CancellablePromise<$models.Item | null> {
 }
 
 /**
+ * Framable reports whether the page at raw lets the app show it live, in a
+ * frame (decision 0119: the website preview of triage and the details
+ * column). It asks the site once a day at most, and only on a device that
+ * checks links: showing the page reads it from the site, as a check does.
+ */
+export function Framable(raw: string): $CancellablePromise<boolean> {
+    return $Call.ByID(3560709399, raw);
+}
+
+/**
  * Import imports bookmarks from a source (decision 0113): with dryRun, only
  * what would happen. Desktop only.
  */

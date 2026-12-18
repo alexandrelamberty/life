@@ -24,6 +24,7 @@
   import LayoutGrid from '@lucide/svelte/icons/layout-grid'
   import List from '@lucide/svelte/icons/list'
   import Pencil from '@lucide/svelte/icons/pencil'
+  import PanelRight from '@lucide/svelte/icons/panel-right'
   import Plus from '@lucide/svelte/icons/plus'
   import RefreshCw from '@lucide/svelte/icons/refresh-cw'
   import Search from '@lucide/svelte/icons/search'
@@ -34,6 +35,9 @@
   import X from '@lucide/svelte/icons/x'
   import ContextMenu, { type MenuEntry } from '../components/ContextMenu.svelte'
   import IconButton from '../components/IconButton.svelte'
+  import Splitter from '../components/Splitter.svelte'
+  import WebPreview from '../components/bookmarks/WebPreview.svelte'
+  import Favicon from '../components/ui/Favicon.svelte'
   import PromptDialog from '../components/PromptDialog.svelte'
   import BookmarkCards from '../components/bookmarks/BookmarkCards.svelte'
   import BookmarkDetail from '../components/bookmarks/BookmarkDetail.svelte'
@@ -72,9 +76,11 @@
     shownFolders,
     looksLikeURL,
     readLayout,
+    readSwitch,
     select,
     sharedURL,
     writeLayout,
+    writeSwitch,
     type BookmarkSort,
     type BookmarksLayout,
     type BookmarksPlace,
@@ -105,6 +111,12 @@
   let focus = $state('')
   let shownDetail = $state<Detail | null>(null)
   let layout: BookmarksLayout = $state(readLayout())
+  // The details column beside the list (desktop), kept on this device; its preview shows the site live unless turned off in triage.
+  let details = $state(readSwitch('details'))
+  const split = $derived(details && !app.mobile)
+  const live = readSwitch('live')
+  let aside: HTMLElement | undefined = $state()
+  let detailsWidth = $derived(app.columnWidths['bookmarks.details'])
   let menu: { x: number; y: number; entries: MenuEntry[] } | null = $state(null)
   let prompt: { title: string; value: string; action: string; options?: string[]; answer: (s: string) => void } | null = $state(null)
   let importing = $state(false)
@@ -769,6 +781,15 @@
           <IconButton icon={LayoutGrid} label={t('bookmarks.layout.cards')} onclick={() => setLayout('cards')} pressed={layout === 'cards'} flat />
           <IconButton icon={Folder} label={t('bookmarks.layout.folders')} onclick={() => setLayout('folders')} pressed={layout === 'folders'} flat />
         </div>
+        {#if !app.mobile}
+          <IconButton
+            icon={PanelRight}
+            label={details ? t('bookmarks.details.hide') : t('bookmarks.details.show')}
+            pressed={details}
+            onclick={() => writeSwitch('details', (details = !details))}
+            flat
+          />
+        {/if}
         <button class="primary add" onclick={() => (app.addBookmark = { category: place.folder, notebook: place.notebook })}><Plus size={16} />{t('bookmarks.add')}</button>
       </header>
 
@@ -806,9 +827,10 @@
         <button class="sort" onclick={sortMenu}><ArrowUpDown size={15} />{t(`bookmarks.sort.${place.sort}`)}{place.desc ? ' ↓' : ''}</button>
       </div>
 
+      <div class="body" class:split style:--details-w={detailsWidth ? `${detailsWidth}px` : null}>
       <div class="scroll" bind:this={listEl}>
         {#if error}<p class="error">{error}</p>{/if}
-        {#if shownDetail && !openRow}
+        {#if shownDetail && !openRow && !split}
           <!-- Opened from elsewhere (search, Add): not on this page of the list. -->
           <div class="pinned">
             <div class="pinhead">
@@ -832,7 +854,7 @@
           />
         {:else if layout === 'cards'}
           <BookmarkCards {rows} {selected} {focus} onclick={rowClick} onmenu={rowMenu} />
-          {#if shownDetail && openRow}<div class="pinned">{@render detailOf(shownDetail)}</div>{/if}
+          {#if shownDetail && openRow && !split}<div class="pinned">{@render detailOf(shownDetail)}</div>{/if}
         {:else if rows.length && !(layout === 'folders' && !place.folder && place.view === 'all')}
           <BookmarkTable
             {rows}
@@ -852,11 +874,31 @@
             onmenu={rowMenu}
           >
             {#snippet detail(r: BookmarkRow)}
-              {#if shownDetail && shownDetail.row.id === r.id}{@render detailOf(shownDetail)}{/if}
+              {#if !split && shownDetail && shownDetail.row.id === r.id}{@render detailOf(shownDetail)}{/if}
             {/snippet}
           </BookmarkTable>
         {/if}
         {#if rows.length < total}<div class="sentinel" bind:this={sentinel}>{loadingMore ? t('bookmarks.loading') : ''}</div>{/if}
+      </div>
+      {#if split}
+        <!-- in the grid, not the column: the column scrolls -->
+        <Splitter column="bookmarks.details" label={t('bookmarks.details.resize')} gridColumn="2" target={aside} />
+        <aside class="details" bind:this={aside} aria-label={t('bookmarks.details')}>
+          {#if shownDetail}
+            {@const d = shownDetail}
+            <WebPreview id={d.row.id} url={d.row.url} host={d.row.host} picture={d.preview} description={d.description} {live} onopen={() => openURL(d.row)} />
+            <div class="dhead">
+              <Favicon url={d.row.url} size={20} />
+              <h2>{d.row.title}</h2>
+              <IconButton icon={X} label={t('common.close')} onclick={() => goReplace(to({ open: '' }))} size={16} flat />
+            </div>
+            <p class="dfolder">{shownFolder(d.row.category) || t('bookmarks.folder.none')}</p>
+            {@render detailOf(d, true)}
+          {:else}
+            <EmptyState title={t('bookmarks.details.none')} hint={t('bookmarks.details.none_hint')} />
+          {/if}
+        </aside>
+      {/if}
       </div>
 
       {#if selected.length}
@@ -875,9 +917,10 @@
   {/if}
 </div>
 
-{#snippet detailOf(d: Detail)}
+{#snippet detailOf(d: Detail, side = false)}
   <BookmarkDetail
     detail={d}
+    {side}
     onopen={() => openURL(d.row)}
     oncopy={() => copy(d.row.url)}
     onedit={() => openDraft(ItemService.Edit(d.row.id))}
@@ -1061,11 +1104,52 @@
     background: none;
     color: var(--fg-muted);
   }
-  .scroll {
+  .body {
+    position: relative;
     flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .body.split {
+    grid-template-columns: minmax(0, 1fr) var(--details-w, 32rem);
+  }
+  @media (min-width: 1600px) {
+    .body.split {
+      grid-template-columns: minmax(0, 1fr) var(--details-w, 38rem);
+    }
+  }
+  .scroll {
     min-height: 0;
     overflow-y: auto;
     padding: 0 1.5rem 6rem;
+  }
+  .details {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0.25rem 1.25rem 2rem;
+    border-left: 1px solid var(--border);
+  }
+  .dhead {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin-top: 0.4rem;
+  }
+  .dhead h2 {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    font-size: var(--text-lg);
+    overflow-wrap: anywhere;
+  }
+  .dfolder {
+    margin: -0.3rem 0 0;
+    color: var(--fg-muted);
+    font-size: var(--text-sm);
   }
   .pinned {
     margin: 0.3rem 0 0.75rem;

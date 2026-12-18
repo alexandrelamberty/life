@@ -34,7 +34,10 @@ link health.
   tags, link or last opened. It pages 200 at a time as it scrolls. There
   are three layouts, kept per device: a table, cards (with the page's
   preview image, else the site icon) and folders (subfolder tiles over the
-  folder's own bookmarks). A click opens the row's details in place:
+  folder's own bookmarks). On the desktop a toolbar button (kept per
+  device, on by default) puts a **details column** beside the list: a click
+  shows the bookmark there, under a preview of the website; turned off, a
+  click opens the row's details in place:
   the page's picture and description, URL, read status, note, links, a moved or broken notice
   with *Fix URL*, copies with *Merge*, and *Open*, *Edit*, *Move*,
   *Delete*. Ctrl+click and Shift+click select, and a bar acts on the
@@ -73,6 +76,18 @@ link health.
   them and they do not sync: a phone can show `Mobile` while the computer
   leaves it out. The CLI, the MCP server, export and browser sync ignore
   them.
+- **Website preview.** Triage and the details column show the page as a
+  small browser window: the site itself, live, laid out 1280 pixels wide
+  and scaled down, when it lets another page frame it; otherwise the page's
+  picture, else its icon and description. Whether it may be framed is asked
+  of the site (`BookmarkService.Framable`: one GET, the body not read;
+  `X-Frame-Options`, or a `Content-Security-Policy` with `frame-ancestors`
+  but no `*`, says no), once a day at most per address, and only where
+  links are checked (desktop, `app.link_checks`). Many large sites refuse
+  (GitHub, Google's); they show their picture. The frame runs the page's
+  scripts in a sandbox without its own origin, takes no clicks (a click
+  opens the page in the browser) and sends no referrer. A button in
+  triage's toolbar turns the live page off (pictures only), kept per device.
 - **Triage** files the *Unsorted* ones. In *One by one* mode it shows the
   oldest first: the page (its preview), where it came from (`added_via`), a
   bookmark of the same site already filed, a saved copy of the same

@@ -450,3 +450,36 @@ func TestLibraryOptions(t *testing.T) {
 		t.Errorf("everything: %d", all.Total)
 	}
 }
+
+// Framable asks the site once whether its page may be shown live, and
+// never on the phone.
+func TestFramable(t *testing.T) {
+	var asked atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked.Add(1)
+		w.Header().Set("Content-Type", "text/html")
+		if r.URL.Path == "/deny" {
+			w.Header().Set("X-Frame-Options", "SAMEORIGIN")
+		}
+	}))
+	defer srv.Close()
+
+	a, _ := newApp(t, newEnv(t), nil)
+	a.Bookmarks.client = srv.Client()
+	if !a.Bookmarks.Framable(srv.URL+"/open") || a.Bookmarks.Framable(srv.URL+"/deny") {
+		t.Error("open or deny answered wrong")
+	}
+	a.Bookmarks.Framable(srv.URL + "/open")
+	if n := asked.Load(); n != 2 {
+		t.Errorf("site asked %d times, want 2 (answers kept)", n)
+	}
+	if a.Bookmarks.Framable("file:///etc/passwd") {
+		t.Error("a file: URL framable")
+	}
+
+	phone, _ := newApp(t, newEnv(t), func(o *Options) { o.Platform = AndroidPlatform })
+	phone.Bookmarks.client = srv.Client()
+	if phone.Bookmarks.Framable(srv.URL+"/open") || asked.Load() != 2 {
+		t.Error("the phone asked the site")
+	}
+}

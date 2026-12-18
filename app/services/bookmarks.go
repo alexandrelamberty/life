@@ -26,6 +26,7 @@ type BookmarkService struct {
 	icons   *faviconCache
 	checks  *linkChecker  // decision 0119
 	peeks   chan struct{} // checks made because a bookmark is shown (peek)
+	frames  sync.Map      // URL → frameAnswer: whether the page may be shown live (Framable)
 	program func() string // the life program; nil = lifeProgram (tests set it)
 }
 

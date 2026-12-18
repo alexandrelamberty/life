@@ -260,6 +260,34 @@ func (s *BookmarkService) warm(urls []string) {
 	}()
 }
 
+// frameKeep is how long an answer of Framable is kept.
+const frameKeep = 24 * time.Hour
+
+type frameAnswer struct {
+	ok bool
+	at time.Time
+}
+
+// Framable reports whether the page at raw lets the app show it live, in a
+// frame (decision 0119: the website preview of triage and the details
+// column). It asks the site once a day at most, and only on a device that
+// checks links: showing the page reads it from the site, as a check does.
+func (s *BookmarkService) Framable(raw string) bool {
+	if !s.checksOn() || !webURL(raw) {
+		return false
+	}
+	if v, ok := s.frames.Load(raw); ok {
+		if a := v.(frameAnswer); time.Since(a.at) < frameKeep {
+			return a.ok
+		}
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), peekTimeout)
+	defer cancel()
+	ok := bookmarks.FrameCheck(ctx, s.client, raw)
+	s.frames.Store(raw, frameAnswer{ok: ok, at: time.Now()})
+	return ok
+}
+
 func webURL(raw string) bool {
 	return strings.HasPrefix(raw, "https://") || strings.HasPrefix(raw, "http://")
 }

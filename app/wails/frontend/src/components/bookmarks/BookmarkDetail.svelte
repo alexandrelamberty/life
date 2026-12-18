@@ -27,8 +27,11 @@
     onstatus,
     onfix,
     onmerge,
+    side = false,
   }: {
     detail: BookmarkDetail
+    /** in the details column: the preview is above it, so no picture of its own */
+    side?: boolean
     onopen: () => void
     oncopy: () => void
     onedit: () => void
@@ -76,7 +79,7 @@
   let moveEl: HTMLElement | undefined = $state()
 </script>
 
-<div class="detail">
+<div class="detail" class:side>
   <div class="top">
     <div class="about">
       {#if description}<p class="desc">{description}</p>{/if}
@@ -85,7 +88,7 @@
         <button class="icon" onclick={oncopy} title={t('bookmarks.copy_link')} aria-label={t('bookmarks.copy_link')}><Copy size={14} /></button>
       </div>
     </div>
-    {#if detail.preview && !pictureFailed}
+    {#if detail.preview && !pictureFailed && !side}
       <img class="picture" src={`/preview/${detail.row.id}`} alt="" onload={pictureLoaded} onerror={pictureMissing} />
     {/if}
   </div>
@@ -141,6 +144,9 @@
     flex-direction: column;
     gap: 0.55rem;
     padding: 0 1rem 0.85rem 4.1rem;
+  }
+  .detail.side {
+    padding: 0;
   }
   .top {
     display: flex;

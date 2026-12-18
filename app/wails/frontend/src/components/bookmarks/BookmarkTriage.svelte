@@ -21,6 +21,9 @@
   import PromptDialog from '../PromptDialog.svelte'
   import EmptyState from '../ui/EmptyState.svelte'
   import Favicon from '../ui/Favicon.svelte'
+  import IconButton from '../IconButton.svelte'
+  import WebPreview from './WebPreview.svelte'
+  import AppWindow from '@lucide/svelte/icons/app-window'
   import Segmented from '../ui/Segmented.svelte'
   import { BookmarkService, ItemService, UI, message, type BookmarkRow, type TriageCard, type TriageGroup } from '../../lib/api'
   import {
@@ -28,11 +31,13 @@
     folderCrumbs,
     folderPath,
     origin,
+    readSwitch,
     shownFolder,
     shownFolders,
     sortedToday,
     triageHref,
     undoExprs,
+    writeSwitch,
     type TriageMode,
     type Undoable,
   } from '../../lib/bookmarks'
@@ -54,7 +59,7 @@
   let sorted = $state(sortedToday(new Date()))
   let choosing = $state(false)
   let busy = $state(false)
-  let previewFailed = $state(false)
+  let live = $state(readSwitch('live'))
   let undo: { label: string; items: { before: Undoable; tags: string[] }[]; counted: number; skip?: string }[] = []
 
   // The queue in the order worked through: skipped ones go last.
@@ -108,7 +113,6 @@
     picked = 0
     chosen = ''
     accepted = []
-    previewFailed = false
     BookmarkService.Triage(id)
       .then((c) => {
         if (cardFor !== id) return
@@ -297,6 +301,15 @@
     <span class="bar" aria-hidden="true"><span style:width="{Math.round(progress * 100)}%"></span></span>
     <span class="done">{t('bookmarks.triage.sorted_today', { n: sorted })}</span>
     <span class="spacer"></span>
+    {#if mode === 'one' && !app.mobile}
+      <IconButton
+        icon={AppWindow}
+        label={live ? t('bookmarks.preview.live_off') : t('bookmarks.preview.live_on')}
+        pressed={live}
+        onclick={() => writeSwitch('live', (live = !live))}
+        flat
+      />
+    {/if}
     <Segmented options={modes} value={mode} label={t('bookmarks.triage.mode')} onchange={(id) => goReplace(triageHref({ mode: id as TriageMode }))} />
   </header>
 
@@ -326,16 +339,15 @@
 
       {#if current}
         <div class="card">
-          <div class="shot">
-            <div class="chrome"><span></span><span></span><span></span><code>{current.host || current.url}</code></div>
-            <div class="pic">
-              {#if card?.detail?.preview && !previewFailed}
-                <img src={`/preview/${current.id}`} alt="" onerror={() => (previewFailed = true)} />
-              {:else}
-                <span class="tile"><Favicon url={current.url} size={40} /><span class="faint">{card?.detail?.description ?? ''}</span></span>
-              {/if}
-            </div>
-          </div>
+          <WebPreview
+            id={current.id}
+            url={current.url}
+            host={current.host}
+            picture={!!card?.detail?.preview}
+            description={card?.detail?.description ?? ''}
+            {live}
+            onopen={open}
+          />
 
           <h2><Favicon url={current.url} size={22} />{current.title}</h2>
           <p class="facts">
@@ -622,56 +634,6 @@
   }
   :global(html.mobile) .card {
     padding: 0.75rem 0.9rem 6rem;
-  }
-  .shot {
-    overflow: hidden;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
-    background: var(--panel);
-  }
-  .chrome {
-    display: flex;
-    align-items: center;
-    gap: 0.35rem;
-    padding: 0.5rem 0.8rem;
-    border-bottom: 1px solid var(--border);
-    background: var(--bg-alt);
-  }
-  .chrome > span {
-    width: 0.65rem;
-    height: 0.65rem;
-    border-radius: 50%;
-    background: var(--border-strong);
-  }
-  .chrome code {
-    margin-left: 0.8rem;
-    padding: 0.1rem 0.8rem;
-    border-radius: 999px;
-    background: var(--panel);
-    color: var(--fg-muted);
-    font-size: var(--text-xs);
-  }
-  .pic {
-    position: relative;
-    height: 15rem;
-  }
-  :global(html.mobile) .pic {
-    height: 9rem;
-  }
-  .pic img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-  }
-  .tile {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 0.75rem;
-    height: 100%;
-    padding: 1rem 3rem;
-    text-align: center;
   }
   h2 {
     display: flex;

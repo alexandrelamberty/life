@@ -15,6 +15,8 @@ import {
   looksLikeURL,
   origin,
   readLayout,
+  readSwitch,
+  writeSwitch,
   rootOf,
   select,
   shownFolders,
@@ -324,4 +326,21 @@ describe('origin', () => {
     ['', { kind: '', browser: '' }],
     ['weird', { kind: '', browser: '' }],
   ])('%s', (via, want) => expect(origin(via)).toEqual(want))
+})
+
+describe('readSwitch', () => {
+  const store = () => {
+    const m = new Map<string, string>()
+    return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) }
+  }
+  it('is on until turned off, each switch on its own', () => {
+    const s = store()
+    expect(readSwitch('details', s)).toBe(true)
+    writeSwitch('details', false, s)
+    expect(readSwitch('details', s)).toBe(false)
+    expect(readSwitch('live', s)).toBe(true)
+    writeSwitch('details', true, s)
+    expect(readSwitch('details', s)).toBe(true)
+  })
+  it('is on without storage', () => expect(readSwitch('live', null)).toBe(true))
 })

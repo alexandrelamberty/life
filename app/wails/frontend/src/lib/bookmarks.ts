@@ -303,6 +303,35 @@ export function liftRoots<T extends { name: string; path: string; count: number;
   return out
 }
 
+/** Switches of the library kept on this device (decision 0119). */
+export type BookmarksSwitch = 'details' | 'live'
+const switchKeys: Record<BookmarksSwitch, string> = { details: 'life.bookmarks.details', live: 'life.bookmarks.live' }
+
+/**
+ * readSwitch reads a switch kept on this device: details, the library's
+ * details column beside the list; live, the website shown live in the
+ * preview. Both are on until turned off.
+ */
+export function readSwitch(k: BookmarksSwitch, store: Pick<Storage, 'getItem'> | null = globalThis.localStorage ?? null): boolean {
+  try {
+    return store?.getItem(switchKeys[k]) !== 'off'
+  } catch {
+    return true
+  }
+}
+
+/** writeSwitch keeps a switch on this device. */
+export function writeSwitch(k: BookmarksSwitch, on: boolean, store: Pick<Storage, 'setItem'> | null = globalThis.localStorage ?? null) {
+  try {
+    store?.setItem(switchKeys[k], on ? 'on' : 'off')
+  } catch {
+    // storage unavailable
+  }
+}
+
+/** pageWidth is the width a live preview lays the page out at, then scales it down. */
+export const pageWidth = 1280
+
 /** The part of a bookmark row an action changes, to undo it. */
 export interface Undoable {
   id: string
