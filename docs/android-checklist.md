@@ -111,6 +111,21 @@ keep the layout above. Check each screen in both themes:
 - [ ] Notes tree: the switch keeps the filter and chips; a tap opens a
       category, then an item full screen.
 
+## Bookmarks and feeds on the phone (v0.10)
+
+Update the server before the phone: an older phone stops syncing on the
+first bookmark it pulls.
+
+- [ ] Bookmarks: one pane at a time; views, folders (no root folders, no
+      Mobile until shown in ⋯ → *View options*), a bookmark's details, triage
+      with its actions at the bottom.
+- [ ] Share a link from the browser or another app to Life: *Add bookmark*
+      opens with the link, and it lands in *Unsorted*.
+- [ ] *View options* on the phone: show Mobile there; the computer still
+      leaves it out (the options do not sync).
+- [ ] Feeds: the unread count in More, an entry opens full screen, read
+      and starred follow to the desktop, *Read later* makes a bookmark.
+
 ## Conflicts
 
 - [x] Edit the same field of an item on the phone (offline) and on the

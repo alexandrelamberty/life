@@ -5,6 +5,107 @@ version covers the whole suite: `lifed`, `life`, the desktop app and the
 Android app. The section of a version is the text of its GitHub release
 (decision 0069); its pre-releases (`-rc.1`, …) use the same section.
 
+## v0.10.0 — Bookmarks and feeds (unreleased)
+
+Your browser's bookmarks and the feeds you follow now live in Life, next
+to your notes: two new item types, a Bookmarks library and a feed reader,
+in the desktop app, the Android app and the CLI.
+
+### Bookmarks
+
+- A new item type, `bookmark`: a web link with its folder (`category`), tags,
+  your notes, and a read-later state (decision 0112). `life bookmark add
+  <url>` refuses an address already saved; `http`/`https`, `www.`, a trailing
+  slash and tracking parameters (`utm_*`, `fbclid`…) do not count.
+- Import from Firefox, Chrome, Chromium, Brave, Edge or Vivaldi on Linux and
+  Windows, or from an exported HTML file: folders become categories, Firefox's
+  tags become tags, each address comes in once (decision 0113). `life
+  bookmark import` uses the default browser unless told otherwise; `life
+  bookmark browsers` lists the profiles; `life bookmark export` writes an
+  HTML file any browser imports.
+- Browser sync: the Life bookmarks extension keeps a browser's bookmarks and
+  yours the same, both ways (decision 0115). A bookmark removed in the
+  browser is archived in Life; a sync that would remove many waits for your
+  OK (`life bookmark sync allow`). Set it up with `life bookmark sync
+  install` or the app's *Browser sync* dialog.
+
+### The Bookmarks screen
+
+- In the menu between Contacts and Files: a library with views that do the
+  chores (*All*, *Unsorted*, *Read later*, *Added this week*, *Duplicates*,
+  *Broken links*), your folders as a tree with counts, and the top tags
+  (decisions 0114, 0119).
+- No browser root folders: the folders of the toolbar, the menu and *Other
+  bookmarks* show together at the top, and the phone's *Mobile* bookmarks
+  stay out of the library. *View options* (⋯) shows where your bookmarks
+  come from, with counts, and changes this on each device.
+- A table, cards with each page's picture, or folder tiles. One search for
+  titles, addresses, notes and `#tags`; paste a link to add it. Select
+  several and move, tag, keep to read later, open, archive or delete them,
+  with keys; drag rows onto a folder. A bookmark's details show the page's
+  description, *Fix URL* for a page that moved and *Merge* for copies.
+- Triage files the unsorted ones, oldest first: three suggested folders
+  learned from where you filed similar ones (keys 1–3), tags to accept, and
+  the others that fit the same folder, to file together. Batch mode groups
+  them by suggested folder.
+- Link checks (desktop, `app.link_checks`): each address is visited about
+  once a month in the background, one site at a time, to find pages gone or
+  moved and fetch their picture. `life bookmark check` does it from the
+  CLI, `life bookmark merge` merges copies, `life bookmark list --view
+  broken` (and `unsorted`, `later`, `week`, `duplicates`) lists a view.
+- Site icons next to every bookmark (`app.favicons`).
+- Android: one pane at a time, and a link shared from another app becomes a
+  new bookmark.
+
+### Feeds
+
+- A new item type, `feed`: RSS, Atom, JSON Feed or a YouTube channel or
+  playlist (decision 0116). `life feed add <url>` takes a site's address and
+  finds its feed; `life feed discover` lists a site's feeds; `life feed
+  import` and `export` read and write OPML.
+- The server reads the feeds, every hour by default (`[feeds]` in
+  `lifed.toml`), and their entries sync to every device with their read and
+  starred state. Entries are kept 90 days, starred ones always. `life feed
+  status` shows how each feed was last read; `life feed refresh` reads them
+  now. Without a server, feeds get no entries.
+- The Feeds screen, with the unread count in the menu (decisions 0117, 0118):
+  *Today*, *All unread*, *Starred*, *Read later*, then the feeds by folder.
+  Entries grouped by day, search, the entry cleaned of scripts and styles
+  with its reading time, or the site's own page (*Original*, desktop). Keys
+  J/K, M, S, L, V, O. *Read later* saves a bookmark to read; an entry can be
+  saved as a note too. Three layouts; one pane at a time on the phone.
+- *Manage feeds*: which feeds are healthy, failing or silent, and a table to
+  set how often each is read, hide rules (a new entry whose title has one of
+  the words arrives read), mute, rename, move or unsubscribe, several at
+  once.
+- `life feed entries`, `life feed read` and `life feed mark` in the CLI; the
+  MCP server lists, reads and marks entries too.
+
+### Upgrading
+
+- **Update the server first, then every device.** The new item types need
+  both: an older app stops syncing when it pulls a bookmark or a feed
+  ("unknown item type") until it is updated, and an older server refuses
+  them.
+- Database migrations run by themselves at start: the server's `items`
+  table is rebuilt once (well under a second for a few thousand items) and
+  gets the feed entries; clients also get browser sync's state and the link
+  checks' results, which stay on that device.
+- Feeds are read by the server: it makes outgoing requests to every feed
+  address, local network ones included. `feeds.enabled = false` in
+  `lifed.toml` turns that off.
+- Bookmarks and feeds are not in the *All* items list; search and the
+  notebooks (`bookmarks`, `feeds`, made on first use) still show them.
+- The Firefox extension is not signed by Mozilla yet: Firefox loads it as a
+  temporary add-on, or in Developer Edition and Nightly with signatures
+  off. The Chromium family loads it unpacked with Developer mode on. After
+  updating Life, run `life bookmark sync install` again and reload the
+  extension.
+- A browser that syncs its own bookmarks between computers should be synced
+  with Life on one computer only.
+- Left for later: podcasts, fetching an article's full text, notifications
+  for new entries, and a Mozilla-signed Firefox extension.
+
 ## v0.9.0 — Redesign (2026-12-18)
 
 The desktop app has a new look, in light and dark, and every main screen

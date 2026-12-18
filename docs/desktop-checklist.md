@@ -250,3 +250,38 @@ bookmarks into the scratch database first (`life bookmark import`).
       show the pages' pictures. Turn it off: no checks after a restart.
 - [ ] Triage: 1–3, Enter, L, A, D, S and Ctrl+Z on real bookmarks; *File all*
       files the ticked ones; *Sorted today* survives a restart.
+
+## Browser sync (v0.10)
+
+With a real browser profile, never the one you use every day at first: a
+new Brave, Chrome or Firefox profile with a few bookmarks.
+
+- [ ] Bookmarks → ⋯ → *Browser sync* finds the browser; *Set up these
+      browsers* registers `life`, and the dialog shows the extension's
+      folder and zip.
+- [ ] Load the extension (unpacked in the Chromium family, a temporary
+      add-on in Firefox): the first sync brings the profile's bookmarks in,
+      and the dialog lists the profile with its last sync.
+- [ ] Add, rename and move a bookmark in the browser: Life follows. Do the
+      same in Life: the browser follows.
+- [ ] Remove a bookmark in the browser: it is archived in Life. Remove many
+      at once: the sync waits, *Allow* lets it through once.
+- [ ] *Pause*, *Resume* and *Forget* do what they say; after *Forget* the
+      next sync pairs by address without making copies.
+
+## Feeds (v0.10)
+
+Against your own server, with a few real feeds (a blog, a YouTube channel,
+a site that only has a page).
+
+- [ ] *Add feed* with a site's address finds its feed, shows how often it
+      posts and its latest titles; the feed is read by the server within a
+      minute and its entries show.
+- [ ] The menu's Feeds count is the unread entries; opening one marks it
+      read here, on the phone and in `life feed entries`.
+- [ ] J/K, M, S, L, V and O; *Read later* makes a bookmark in *Read later*;
+      *Original* shows the site when it allows frames, the browser link
+      otherwise.
+- [ ] Manage feeds: a failing feed shows the server's error; a hide rule
+      makes a new matching entry arrive read; mute leaves a feed out of the
+      unread count; OPML export and import give the same feeds back.
