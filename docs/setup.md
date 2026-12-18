@@ -2614,12 +2614,25 @@ at one for its name, as used below):
   opens every property as Life Markdown, as `life cal edit` does.
 - **Bookmarks** (decisions 0114, 0119): on the left, the views (*All bookmarks*,
   *Unsorted*, *Read later*, *Added this week*, *Duplicates*, *Broken links*), the
-  folders as a tree with their counts, without the browsers' toolbar level: its
-  folders are at the top, and *Toolbar* is listed only for bookmarks directly on
-  the bar; a folder you name in Move, Rename or New folder goes under it (fold them; right-click: *Open*, *Rename or
-  move*, *New folder inside*, *Check links*), and the top tags. In the header, ⋯
-  holds *Import*, *Export*, *Browser sync* and *Check links* (desktop), and **+**
-  adds a bookmark. Bookmarks are not in *All* items; search and the notebooks still
+  folders as a tree with their counts, without the browsers' root folders: the
+  folders of *Toolbar*, *Menu* and *Other* are at the top with your own, a root
+  is listed only for bookmarks directly in it, and two folders of one name show
+  their root beside them, faint; a folder you name in Move, Rename or New folder
+  goes under *Toolbar* (fold them; right-click: *Open*, *Rename or
+  move*, *New folder inside*, *Check links*), and the top tags. *Mobile*, the
+  phone's bookmarks, is left out of the library. In the header, ⋯
+  holds *View options*, *Import*, *Export*, *Browser sync* and *Check links* (desktop), and **+**
+  adds a bookmark.
+    - **View options** lists where the bookmarks come from: *Toolbar*, *Menu*,
+      *Other* and *Mobile* with what each browser calls them, your own folders
+      outside them, and bookmarks with no folder, each with how many bookmarks and
+      folders it holds. A switch per root shows or hides it: a hidden root's
+      bookmarks leave the tree, *All bookmarks*, the views and their counts,
+      search and triage on this device, but stay saved, synced and exported, and a
+      link to one still opens it. *Root folders* merges the roots at the top (the
+      default) or shows them as folders, as in the browser. The options are this
+      device's own (see [configuration](configuration.md), *Bookmarks library
+      view*). Bookmarks are not in *All* items; search and the notebooks still
   show them.
     - **The library** shows the folder's path as its title, how many bookmarks are
       in how many folders, and three layouts (kept on this computer): a table, cards

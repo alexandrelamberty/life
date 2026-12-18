@@ -92,6 +92,14 @@ export function Library(q: $models.BookmarkQuery): $CancellablePromise<$models.B
 }
 
 /**
+ * LibraryOptions returns the view options and, for each source, how many
+ * live bookmarks and folders come from it.
+ */
+export function LibraryOptions(): $CancellablePromise<$models.LibraryView | null> {
+    return $Call.ByID(2699696794);
+}
+
+/**
  * LinkChecks returns the state of the link checks.
  */
 export function LinkChecks(): $CancellablePromise<$models.LinkChecks> {
@@ -135,6 +143,13 @@ export function SameURL(raw: string): $CancellablePromise<$models.ItemSummary | 
  */
 export function SetBrowser(id: string, change: string): $CancellablePromise<$models.BrowserSync | null> {
     return $Call.ByID(930833109, id, change);
+}
+
+/**
+ * SetLibraryOptions changes the view options on this device.
+ */
+export function SetLibraryOptions(o: $models.LibraryOptions): $CancellablePromise<$models.LibraryView | null> {
+    return $Call.ByID(1250674748, o);
 }
 
 /**

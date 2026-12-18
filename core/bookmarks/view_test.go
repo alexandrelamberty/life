@@ -134,3 +134,50 @@ func TestMergeInto(t *testing.T) {
 		t.Errorf("no delete in the outbox for %s: %+v", b.ID, ob)
 	}
 }
+
+func TestRootOf(t *testing.T) {
+	for in, want := range map[string]string{
+		"Toolbar / AI": RootToolbar, "toolbar": RootToolbar, "Menu": RootMenu, " other / x": RootOther,
+		"Mobile / Read": RootMobile, "Recipes": "", "": "", "Toolbars / x": "",
+	} {
+		if got := RootOf(in); got != want {
+			t.Errorf("RootOf(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+// Hidden roots leave the library before duplicates are found: a copy in a
+// hidden root does not mark the one shown as a duplicate.
+func TestLoadLibraryHides(t *testing.T) {
+	ctx := context.Background()
+	db, err := store.Open(ctx, filepath.Join(t.TempDir(), "life.db"), store.RoleClient)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	svc := items.New(db, "inbox")
+	save := func(url, category string) string {
+		it, err := svc.NewItem(model.TypeBookmark)
+		if err != nil {
+			t.Fatal(err)
+		}
+		it.Title = url
+		m := it.Meta.(*model.BookmarkMeta)
+		m.URL, m.Category = url, category
+		if err := svc.Save(ctx, it, ""); err != nil {
+			t.Fatal(err)
+		}
+		return it.ID
+	}
+	desk := save("https://a.org/", "Toolbar / AI")
+	save("https://a.org", "Mobile")
+	save("https://b.org/", "Mobile / Read")
+	all, err := LoadLibrary(ctx, db)
+	if err != nil || len(all.Rows) != 3 || !all.Row(desk).Duplicate {
+		t.Fatalf("all: %d rows, %v", len(all.Rows), err)
+	}
+	l, err := LoadLibrary(ctx, db, RootMobile)
+	if err != nil || len(l.Rows) != 1 || l.Row(desk) == nil || l.Row(desk).Duplicate {
+		t.Fatalf("without Mobile: %d rows, %v", len(l.Rows), err)
+	}
+}

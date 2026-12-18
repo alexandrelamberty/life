@@ -27,8 +27,12 @@ What Life Suite does today, part by part. Planned features are in the
 - The app's Bookmarks screen (in the menu between Contacts and Files; decision 0119)
   is a library: views that do the chores (All, Unsorted, Read later, Added this
   week, Duplicates, Broken links), the folder tree with counts, and the top tags.
-  The browsers' toolbar level is left out: its folders show at the top (`AI`, not
-  `Toolbar › AI`), while the bookmarks keep it for import, export and browser sync.
+  The browsers' root folders are left out: the folders of the toolbar, the menu and
+  Other bookmarks show together at the top (`AI`, not `Toolbar › AI`), and the
+  phone's Mobile bookmarks stay out of the library, while the bookmarks keep their
+  roots for import, export and browser sync. *View options* shows where the
+  bookmarks come from, with counts, and changes this per device: which roots show,
+  and whether they show as folders.
   A folder shows its path and its bookmarks, subfolders included or not, as a
   table, cards with each page's picture, or folder tiles. One search covers
   titles, addresses, notes and `#tags`, and a pasted link offers to add it. Filter

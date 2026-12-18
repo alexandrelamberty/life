@@ -92,8 +92,10 @@ type BookmarksOverview struct {
 // topTags is how many tags the side column shows.
 const topTags = 12
 
+// library loads the bookmarks the view options show (decision 0119): those
+// under a hidden root are left out of every list, view, count and triage.
 func (s *BookmarkService) library(ctx context.Context) (*bookmarks.Library, error) {
-	return bookmarks.LoadLibrary(ctx, s.a.c.DB)
+	return bookmarks.LoadLibrary(ctx, s.a.c.DB, s.options(ctx).Hidden...)
 }
 
 // Overview counts the views and the most used tags.
@@ -341,8 +343,13 @@ func (s *BookmarkService) Detail(id string) (*BookmarkDetail, error) {
 		return nil, err
 	}
 	r := l.Row(id)
-	if r == nil {
-		return nil, store.ErrNotFound
+	if r == nil { // under a hidden root, opened by its link
+		if l, err = bookmarks.LoadLibrary(ctx, s.a.c.DB); err != nil {
+			return nil, err
+		}
+		if r = l.Row(id); r == nil {
+			return nil, store.ErrNotFound
+		}
 	}
 	d := &BookmarkDetail{Row: s.row(r), Notebook: s.a.Items.notebooks(ctx)[r.Notebook], Body: r.Body,
 		Description: r.State.Description, Preview: s.mayPreview(r), Checked: stampLocal(s.a, r.State.Checked),

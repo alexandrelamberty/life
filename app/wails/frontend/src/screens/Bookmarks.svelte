@@ -27,6 +27,7 @@
   import Plus from '@lucide/svelte/icons/plus'
   import RefreshCw from '@lucide/svelte/icons/refresh-cw'
   import Search from '@lucide/svelte/icons/search'
+  import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal'
   import Tag from '@lucide/svelte/icons/tag'
   import Trash from '@lucide/svelte/icons/trash'
   import Upload from '@lucide/svelte/icons/upload'
@@ -42,6 +43,7 @@
   import BookmarksSide from '../components/bookmarks/BookmarksSide.svelte'
   import BrowserSyncDialog from '../components/bookmarks/BrowserSyncDialog.svelte'
   import ImportBookmarksDialog from '../components/bookmarks/ImportBookmarksDialog.svelte'
+  import LibraryViewDialog from '../components/bookmarks/LibraryViewDialog.svelte'
   import EmptyState from '../components/ui/EmptyState.svelte'
   import {
     BookmarkService,
@@ -64,8 +66,8 @@
     bookmarksPlace,
     crumbPaths,
     folderPath,
-    isBarRoot,
-    liftBar,
+    isLiftedRoot,
+    liftRoots,
     shownFolder,
     shownFolders,
     looksLikeURL,
@@ -78,6 +80,7 @@
     type BookmarksPlace,
   } from '../lib/bookmarks'
   import { showList } from '../lib/columns'
+  import { setLibraryView } from '../lib/libraryview.svelte'
   import { debounce } from '../lib/debounce'
   import { t } from '../lib/i18n.svelte'
   import { bytesBase64 } from '../lib/pdf'
@@ -106,6 +109,7 @@
   let prompt: { title: string; value: string; action: string; options?: string[]; answer: (s: string) => void } | null = $state(null)
   let importing = $state(false)
   let syncing = $state(false)
+  let viewing = $state(false)
   // svelte-ignore state_referenced_locally
   let search = $state(place.q)
   let checks = $state<LinkChecks | null>(null)
@@ -122,7 +126,7 @@
   let node = $derived(findNode(tree, place.folder))
   let crumbs = $derived(crumbPaths(place.folder))
   // The tree as shown: the toolbar root's subfolders at the top (decision 0119).
-  let shownTree = $derived(liftBar(tree))
+  let shownTree = $derived(liftRoots(tree))
   let folderChoices = $derived(shownFolders(allFolders))
   const asFolder = (shown: string) => folderPath(shown, allFolders)
   let pasted = $derived(looksLikeURL(search) ? search.trim() : '')
@@ -170,6 +174,15 @@
       checks = overview?.checks ?? null
     } catch (e) {
       error = message(e)
+    }
+  }
+
+  /** The view options of this device (decision 0119): which roots show, and how. */
+  async function loadView() {
+    try {
+      setLibraryView(await BookmarkService.LibraryOptions())
+    } catch {
+      // the defaults stay
     }
   }
 
@@ -262,6 +275,7 @@
     void app.version
     if (firstVersion) {
       firstVersion = false
+      void loadView()
       void loadOverview()
       void loadTree()
       return
@@ -427,7 +441,7 @@
   function newFolder() {
     prompt = {
       title: t('bookmarks.folder.new'),
-      value: place.folder && !isBarRoot(place.folder) ? shownFolder(place.folder) + ' / ' : '',
+      value: place.folder && !isLiftedRoot(place.folder) ? shownFolder(place.folder) + ' / ' : '',
       action: t('common.add'),
       answer: async (name) => {
         if ((await attempt(ItemService.AddCategory('bookmark', asFolder(name)))) === undefined) return
@@ -442,7 +456,7 @@
       x: e.clientX,
       y: e.clientY,
       entries: [
-        { label: t('bookmarks.folder.open'), icon: FolderOpen, action: () => go(bookmarksHref({ folder: path, exact: isBarRoot(path) })) },
+        { label: t('bookmarks.folder.open'), icon: FolderOpen, action: () => go(bookmarksHref({ folder: path, exact: isLiftedRoot(path) })) },
         {
           label: t('bookmarks.folder.rename'),
           icon: Pencil,
@@ -479,7 +493,7 @@
   function newFolderIn(path: string) {
     prompt = {
       title: t('bookmarks.folder.new'),
-      value: isBarRoot(path) ? '' : shownFolder(path) + ' / ',
+      value: isLiftedRoot(path) ? '' : shownFolder(path) + ' / ',
       action: t('common.add'),
       answer: async (name) => {
         if ((await attempt(ItemService.AddCategory('bookmark', asFolder(name)))) === undefined) return
@@ -494,11 +508,18 @@
       x: r.left,
       y: r.bottom + 4,
       entries: [
-        { label: t('bookmarks.import.title'), icon: FileInput, action: () => (importing = true) },
-        { label: t('bookmarks.export'), icon: Upload, action: exportBookmarks },
-        { label: t('bookmarks.sync.title'), icon: RefreshCw, action: () => (syncing = true) },
-        null,
-        { label: t('bookmarks.check_links'), icon: Check, disabled: !checks?.available, action: checkLinks },
+        { label: t('bookmarks.options'), icon: SlidersHorizontal, action: () => (viewing = true) },
+        // Import, export, browser sync and link checks are the desktop's (decision 0114).
+        ...(app.settings?.platform?.browsers
+          ? [
+              null,
+              { label: t('bookmarks.import.title'), icon: FileInput, action: () => (importing = true) },
+              { label: t('bookmarks.export'), icon: Upload, action: exportBookmarks },
+              { label: t('bookmarks.sync.title'), icon: RefreshCw, action: () => (syncing = true) },
+              null,
+              { label: t('bookmarks.check_links'), icon: Check, disabled: !checks?.available, action: checkLinks },
+            ]
+          : []),
       ],
     }
   }
@@ -871,6 +892,7 @@
 {#if menu}<ContextMenu x={menu.x} y={menu.y} entries={menu.entries} onclose={() => (menu = null)} />{/if}
 {#if importing}<ImportBookmarksDialog onclose={() => (importing = false)} />{/if}
 {#if syncing}<BrowserSyncDialog onclose={() => (syncing = false)} />{/if}
+{#if viewing}<LibraryViewDialog onclose={() => (viewing = false)} onchange={() => app.changed()} />{/if}
 {#if prompt}
   {@const p = prompt}
   <PromptDialog

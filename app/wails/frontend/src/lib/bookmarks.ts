@@ -1,5 +1,7 @@
 // Bookmarks in the app (decision 0114).
 
+import { libraryView, roots } from './libraryview.svelte'
+
 /** faviconHost is the host whose icon /favicon/<host> serves for a URL:
  *  lower-case, with its port; "" for a URL that is not http(s). */
 export function faviconHost(url: string): string {
@@ -208,20 +210,35 @@ function levels(category: string): string[] {
 }
 
 /**
- * barRoot is the browsers' toolbar folder, the root every browser has
- * (decision 0113). The library keeps it out of sight (decision 0119): its
- * subfolders show at the top, and "Toolbar / AI" reads "AI". Categories
- * keep it, so imports, exports and browser sync are unchanged.
+ * rootOf is the browser root (decision 0113) a category is under, spelt as
+ * roots spells it, or "" for a folder outside every root.
  */
-export const barRoot = 'Toolbar'
+export function rootOf(category: string): string {
+  const first = (levels(category)[0] ?? '').toLowerCase()
+  return roots.find((r) => r.toLowerCase() === first) ?? ''
+}
 
-/** isBarRoot says whether path is the toolbar root itself. */
-export const isBarRoot = (path: string) => path.trim().toLowerCase() === barRoot.toLowerCase()
+/**
+ * liftedRoots are the roots the library keeps out of sight (decision 0119):
+ * their subfolders show at the top, so "Toolbar / AI" reads "AI". All the
+ * roots shown, unless the view options show them as folders. Categories
+ * keep them, so imports, exports and browser sync are unchanged.
+ */
+export const liftedRoots = (): string[] => (libraryView.root_folders ? [] : roots.filter((r) => !libraryView.hidden.includes(r)))
 
-/** folderCrumbs splits a category into the levels shown, the toolbar root left out ("Toolbar / AI" → ["AI"]; "Toolbar" alone stays). */
+/** isHidden says whether a category is under a root the view options hide. */
+export const isHidden = (category: string) => {
+  const r = rootOf(category)
+  return r !== '' && libraryView.hidden.includes(r)
+}
+
+/** isLiftedRoot says whether path is a lifted root itself (opened with exact: its own bookmarks only). */
+export const isLiftedRoot = (path: string) => levels(path).length === 1 && liftedRoots().includes(rootOf(path))
+
+/** folderCrumbs splits a category into the levels shown, a lifted root left out ("Toolbar / AI" → ["AI"]; "Toolbar" alone stays). */
 export function folderCrumbs(category: string): string[] {
   const l = levels(category)
-  return l.length > 1 && isBarRoot(l[0]) ? l.slice(1) : l
+  return l.length > 1 && liftedRoots().includes(rootOf(category)) ? l.slice(1) : l
 }
 
 /** crumbPaths pairs each level shown of a category with the category it opens: "Toolbar / AI / Agents" → AI (Toolbar / AI), Agents (…). */
@@ -236,39 +253,53 @@ export const shownFolder = (category: string) => folderCrumbs(category).join(' /
 
 /**
  * folderPath turns a folder typed or picked as shown back into its
- * category: a folder under the toolbar root first, else one that exists as
- * typed, else a new one under the toolbar root when the library has one
- * (the top level the library shows), else as typed. known lists every
- * category.
+ * category: one under a lifted root first (Toolbar, then Menu, then Other),
+ * else one that exists as typed, else a new one under the first lifted root
+ * the library has (the top level it shows), else as typed. known lists
+ * every category.
  */
 export function folderPath(shown: string, known: string[]): string {
   const typed = levels(shown).join(' / ')
   if (!typed) return ''
-  const has = (p: string) => known.some((k) => k.toLowerCase() === p.toLowerCase())
-  const find = (p: string) => known.find((k) => k.toLowerCase() === p.toLowerCase()) ?? p
-  const under = `${barRoot} / ${typed}`
-  if (has(under)) return find(under)
-  if (has(typed) || isBarRoot(levels(typed)[0])) return find(typed)
-  return known.some((k) => isBarRoot(levels(k)[0] ?? '')) ? under : typed
+  const find = (p: string) => known.find((k) => k.toLowerCase() === p.toLowerCase())
+  const lifted = liftedRoots()
+  for (const r of lifted) {
+    const under = find(`${r} / ${typed}`)
+    if (under) return under
+  }
+  if (rootOf(typed)) return find(typed) ?? typed
+  const as = find(typed)
+  if (as) return as
+  const top = lifted.find((r) => known.some((k) => rootOf(k) === r))
+  return top ? `${top} / ${typed}` : typed
 }
 
-/** shownFolders lists the categories as shown, each once, for a folder picker. */
+/** shownFolders lists the categories as shown, each once, hidden roots left out, for a folder picker. */
 export function shownFolders(known: string[]): string[] {
-  return [...new Set(known.map(shownFolder))]
+  return [...new Set(known.filter((k) => !isHidden(k)).map(shownFolder))]
 }
 
 /**
- * liftBar returns the folder tree as the library shows it: the toolbar
- * root's subfolders at the top level with the other roots, sorted by name.
- * The root itself stays (holding only its own bookmarks; open it with
- * exact) when bookmarks sit directly in it.
+ * liftRoots returns the folder tree as the library shows it: the hidden
+ * roots left out, and the lifted roots' subfolders at the top level with
+ * the folders outside every root, sorted by name. A subfolder whose name
+ * another top-level folder has too gets from: its root's name, to tell
+ * them apart. A lifted root itself stays, after the folders (holding only
+ * its own bookmarks; open it with exact), when bookmarks sit directly in it.
  */
-export function liftBar<T extends { name: string; path: string; count: number; total: number; children?: T[] | null }>(tree: T[]): T[] {
-  const bar = tree.find((n) => isBarRoot(n.path))
-  if (!bar) return tree
-  const out = [...tree.filter((n) => n !== bar), ...(bar.children ?? [])]
-  out.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
-  if (bar.count > 0 || !(bar.children ?? []).length) out.push({ ...bar, children: [], total: bar.count })
+export function liftRoots<T extends { name: string; path: string; count: number; total: number; children?: T[] | null }>(tree: T[]): (T & { from?: string })[] {
+  const lifted = liftedRoots()
+  const kept = tree.filter((n) => !(levels(n.path).length === 1 && isHidden(n.path)))
+  const up = kept.filter((n) => isLiftedRoot(n.path))
+  if (!up.length) return kept.length === tree.length ? tree : kept
+  const out: (T & { from?: string })[] = [...kept.filter((n) => !up.includes(n)), ...up.flatMap((r) => (r.children ?? []).map((c) => ({ ...c, from: r.name })))]
+  const named = (n: { name: string }) => n.name.toLowerCase()
+  for (const n of out) {
+    if (n.from !== undefined && out.filter((o) => named(o) === named(n)).length < 2) delete n.from
+  }
+  out.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) || (a.from ?? '').localeCompare(b.from ?? ''))
+  up.sort((a, b) => lifted.indexOf(rootOf(a.path)) - lifted.indexOf(rootOf(b.path)))
+  for (const r of up) if (r.count > 0 || !(r.children ?? []).length) out.push({ ...r, children: [], total: r.count })
   return out
 }
 

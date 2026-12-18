@@ -7,6 +7,7 @@ package bookmarks
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -56,11 +57,22 @@ type Library struct {
 	byID map[string]*Row
 }
 
-// LoadLibrary reads the bookmarks and the client's bookmark state.
-func LoadLibrary(ctx context.Context, db *store.DB) (*Library, error) {
+// LoadLibrary reads the bookmarks and the client's bookmark state. The
+// bookmarks under the browser roots in hide are left out (decision 0119:
+// the library's sources), before duplicates are looked for.
+func LoadLibrary(ctx context.Context, db *store.DB, hide ...string) (*Library, error) {
 	its, err := db.Items(ctx, store.ItemFilter{Type: model.TypeBookmark, Archived: store.ArchivedInclude})
 	if err != nil {
 		return nil, err
+	}
+	if len(hide) > 0 {
+		kept := its[:0]
+		for _, it := range its {
+			if m, _ := it.Meta.(*model.BookmarkMeta); m == nil || !slices.Contains(hide, RootOf(m.Category)) {
+				kept = append(kept, it)
+			}
+		}
+		its = kept
 	}
 	states, err := db.BookmarkStates(ctx)
 	if err != nil {

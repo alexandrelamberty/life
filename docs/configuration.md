@@ -146,6 +146,22 @@ rename keeps it); it does not sync to other devices. With nothing chosen, or
 when every chosen list was deleted or no longer takes tasks, the board shows
 every task list, by name. The phone shows the same lists' tasks as one list.
 
+### Bookmarks library view
+
+The desktop and Android apps' Bookmarks screen, ⋯ → *View options*, chooses
+which browser roots the library shows and whether they show as folders
+(decision 0119). The choice is kept in the database (`settings` table), not in
+`config.toml`, and does not sync, so a phone can show its Mobile bookmarks while
+the computer leaves them out:
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `bookmarks.hidden_roots` | `["Mobile"]` (unset) | A JSON list of the roots left out: `Toolbar`, `Menu`, `Other`, `Mobile`. `[]` shows them all |
+| `bookmarks.root_folders` | unset (false) | `true` shows `Toolbar`, `Menu` and `Other` as folders; otherwise their subfolders merge at the top |
+
+The CLI, the MCP server, export and browser sync ignore them: `life bookmark
+list` lists every bookmark.
+
 ### This device's backups
 
 `life backups schedule` and Settings → Backup keep their settings in the

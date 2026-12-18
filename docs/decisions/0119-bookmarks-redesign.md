@@ -42,17 +42,37 @@ link health.
   Delete (Del). Rows drag onto a folder in the tree or onto a folder tile.
   The folder menu has Open, Rename or move (`MoveCategory`), New folder
   inside and Check links.
-- **No toolbar level.** Every browser has a toolbar folder, so the
-  library leaves the root `Toolbar` out of sight: its subfolders show at
-  the top of the tree with the other roots (`Menu`, `Other`, `Mobile`) and
-  categories outside them, sorted by name, and titles, breadcrumbs and
-  triage read `AI › Agents` for `Toolbar / AI / Agents`. A `Toolbar` entry
-  stays at the end of the tree, holding only its own bookmarks, when some
-  sit directly on the bar. Only the display changes: categories keep the
-  root, so imports, exports and browser sync are as before. A folder typed
-  in Move, Rename or New folder is matched under the toolbar first, then
-  as typed; a new one goes under the toolbar (the top level shown) when
-  the library has one.
+- **No root folders.** Every browser keeps its bookmarks under root
+  folders (`Toolbar`, `Menu`, `Other`, `Mobile`, decision 0113), which say
+  nothing about the bookmarks. The library lifts them out of sight: the
+  subfolders of `Toolbar`, `Menu` and `Other` show at the top of the tree
+  with the categories outside every root, sorted by name, and titles,
+  breadcrumbs and triage read `AI › Agents` for `Toolbar / AI / Agents`.
+  Two top folders of one name (`Toolbar / Dev`, `Menu / Dev`) show their
+  root beside them, faint. A root stays at the end of the tree, holding
+  only its own bookmarks, when some sit directly in it. Only the display
+  changes: categories keep the root, so imports, exports and browser sync
+  are as before. A folder typed in Move, Rename or New folder is matched
+  under `Toolbar`, then `Menu`, then `Other`, then as typed; a new one goes
+  under the first of them the library has.
+- **Mobile is left out.** The phone's own bookmarks (`Mobile`) have little
+  use on a computer, so the library leaves them out on a new device: from
+  the tree, *All*, the views and their counts, the menu's count, search,
+  triage and its suggestions, and duplicates (a copy in `Mobile` does not
+  mark one on the bar). They stay in the database, sync, export and open
+  from a link (`#/bookmarks?open=<id>`).
+- **View options** (⋯ → *View options*) are per device: which roots the
+  library shows, and whether the roots shown merge at the top (the
+  default) or show as folders, as in the browser. The dialog lists where
+  the bookmarks come from: each root with what the browsers call it, the
+  folders outside them, and bookmarks with no folder, each with how many
+  bookmarks and folders, and what a hidden root leaves out. A change
+  applies at once. The options are kept in the client's `settings` table
+  (`bookmarks.hidden_roots`, a JSON list, unset meaning `["Mobile"]`;
+  `bookmarks.root_folders`), so the CLI and the app on one database share
+  them and they do not sync: a phone can show `Mobile` while the computer
+  leaves it out. The CLI, the MCP server, export and browser sync ignore
+  them.
 - **Triage** files the *Unsorted* ones. In *One by one* mode it shows the
   oldest first: the page (its preview), where it came from (`added_via`), a
   bookmark of the same site already filed, a saved copy of the same

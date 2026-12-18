@@ -40,6 +40,11 @@ func (s *ItemService) Counts(filters []ItemFilter) (*Counts, error) {
 		out.Types[string(t)] = n
 	}
 	out.Types["board"] = ic.Boards
+	if n := out.Types["bookmark"]; n > 0 { // hidden roots left out, as in the library (decision 0119)
+		if out.Types["bookmark"], err = s.a.Bookmarks.shownCount(ctx, n); err != nil {
+			return nil, err
+		}
+	}
 	for _, t := range model.SeparateTypes { // not in the list of all items (decision 0114)
 		out.All -= ic.ByType[t]
 	}

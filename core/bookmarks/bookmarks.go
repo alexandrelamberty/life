@@ -20,6 +20,22 @@ const (
 	RootMobile  = "Mobile"  // Mobile Bookmarks in both
 )
 
+// Roots lists the browser roots in the order browsers show them.
+var Roots = []string{RootToolbar, RootMenu, RootOther, RootMobile}
+
+// RootOf returns the browser root category is under, by its first level
+// (case ignored), as Roots spells it; "" when it is under none.
+func RootOf(category string) string {
+	first, _, _ := strings.Cut(category, " / ")
+	first = strings.TrimSpace(first)
+	for _, r := range Roots {
+		if strings.EqualFold(first, r) {
+			return r
+		}
+	}
+	return ""
+}
+
 // Bookmark is one bookmark as a browser keeps it.
 type Bookmark struct {
 	Title       string

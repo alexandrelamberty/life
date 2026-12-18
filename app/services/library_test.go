@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -144,6 +145,10 @@ func TestBookmarkLibrary(t *testing.T) {
 func TestBookmarkDetailTriageMerge(t *testing.T) {
 	a, _ := newApp(t, newEnv(t), nil)
 	ctx := context.Background()
+	// The copy sits in Mobile: show every root.
+	if _, err := a.Bookmarks.SetLibraryOptions(LibraryOptions{Hidden: []string{}}); err != nil {
+		t.Fatal(err)
+	}
 	research := addBookmark(t, a, "Hugging Face docs", "https://huggingface.co/docs", "Toolbar / AI / Research", 40, "ai")
 	addBookmark(t, a, "Models hub", "https://huggingface.co/models", "Toolbar / AI / Research", 30, "models")
 	addBookmark(t, a, "Code models", "https://github.com/models", "Toolbar / AI / Code", 30)
@@ -383,5 +388,65 @@ func TestPreviewNotOnPhone(t *testing.T) {
 	a.PreviewHandler().ServeHTTP(w, httptest.NewRequest("GET", PreviewPrefix+id, nil))
 	if w.Code != 404 || asked {
 		t.Errorf("phone: %d, site asked %v", w.Code, asked)
+	}
+}
+
+// The view options are this device's: Mobile is hidden until shown, and a
+// hidden root leaves every list, count and the triage queue; its bookmarks
+// still open by their link.
+func TestLibraryOptions(t *testing.T) {
+	a, _ := newApp(t, newEnv(t), nil)
+	addBookmark(t, a, "Ollama", "https://ollama.com/", "Toolbar / AI", 2)
+	addBookmark(t, a, "Agents", "https://agents.example/", "Toolbar / AI / Agents", 2)
+	addBookmark(t, a, "Menu one", "https://menu.example/", "Menu / Read", 2)
+	phone := addBookmark(t, a, "On the phone", "https://phone.example/", "Mobile", 2)
+	addBookmark(t, a, "Recipe", "https://food.example/", "Recipes", 2)
+	addBookmark(t, a, "Loose", "https://loose.example/", "", 2)
+
+	v := must[*LibraryView](t)(a.Bookmarks.LibraryOptions())
+	if v.RootFolders || !reflect.DeepEqual(v.Hidden, []string{"Mobile"}) {
+		t.Fatalf("defaults: %+v", v.LibraryOptions)
+	}
+	got := map[string][3]int{}
+	for _, s := range v.Sources {
+		h := 0
+		if s.Hidden {
+			h = 1
+		}
+		got[s.Kind+":"+s.Root] = [3]int{s.Count, s.Folders, h}
+	}
+	want := map[string][3]int{"root:Toolbar": {2, 2, 0}, "root:Menu": {1, 1, 0}, "root:Other": {0, 0, 0}, "root:Mobile": {1, 0, 1}, "outside:": {1, 1, 0}, "none:": {1, 0, 0}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("sources %v, want %v", got, want)
+	}
+	all := must[*BookmarkPage](t)(a.Bookmarks.Library(BookmarkQuery{}))
+	if all.Total != 5 {
+		t.Errorf("with Mobile hidden: %d bookmarks %v", all.Total, titles(all))
+	}
+	if c := must[*Counts](t)(a.Items.Counts(nil)); c.Types["bookmark"] != 5 {
+		t.Errorf("the menu counts %d bookmarks, want 5", c.Types["bookmark"])
+	}
+	if _, err := a.Bookmarks.Detail(phone); err != nil {
+		t.Errorf("a hidden bookmark by its link: %v", err)
+	}
+	unsorted := must[*BookmarkPage](t)(a.Bookmarks.Library(BookmarkQuery{View: "unsorted"}))
+	if !reflect.DeepEqual(titles(unsorted), []string{"Loose"}) {
+		t.Errorf("unsorted without Mobile: %v", titles(unsorted))
+	}
+
+	v = must[*LibraryView](t)(a.Bookmarks.SetLibraryOptions(LibraryOptions{RootFolders: true, Hidden: []string{"menu", "Nope", "Menu"}}))
+	if !v.RootFolders || !reflect.DeepEqual(v.Hidden, []string{"Menu"}) {
+		t.Fatalf("set: %+v", v.LibraryOptions)
+	}
+	all = must[*BookmarkPage](t)(a.Bookmarks.Library(BookmarkQuery{}))
+	if all.Total != 5 || slices.Contains(titles(all), "Menu one") {
+		t.Errorf("with Menu hidden: %v", titles(all))
+	}
+	v = must[*LibraryView](t)(a.Bookmarks.SetLibraryOptions(LibraryOptions{Hidden: []string{}}))
+	if v.RootFolders || len(v.Hidden) != 0 {
+		t.Errorf("nothing hidden: %+v", v.LibraryOptions)
+	}
+	if all = must[*BookmarkPage](t)(a.Bookmarks.Library(BookmarkQuery{})); all.Total != 6 {
+		t.Errorf("everything: %d", all.Total)
 	}
 }

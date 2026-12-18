@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import {
   bookmarksHref,
   bookmarksPane,
@@ -10,10 +10,12 @@ import {
   faviconHost,
   folderCrumbs,
   folderPath,
-  liftBar,
+  isLiftedRoot,
+  liftRoots,
   looksLikeURL,
   origin,
   readLayout,
+  rootOf,
   select,
   shownFolders,
   sharedURL,
@@ -23,6 +25,7 @@ import {
   undoExprs,
   writeLayout,
 } from './bookmarks'
+import { setLibraryView } from './libraryview.svelte'
 
 describe('faviconHost', () => {
   it.each([
@@ -168,15 +171,35 @@ describe('select', () => {
   )
 })
 
+// The defaults: every root shown is lifted, Mobile is hidden.
+const view = (root_folders = false, hidden = ['Mobile']) => setLibraryView({ root_folders, hidden })
+beforeEach(() => view())
+
+describe('rootOf', () => {
+  it.each([
+    ['Toolbar / AI', 'Toolbar'],
+    ['menu', 'Menu'],
+    ['Mobile / x', 'Mobile'],
+    ['Recipes', ''],
+    ['', ''],
+  ])('%s', (c, want) => expect(rootOf(c)).toBe(want))
+})
+
 describe('folderCrumbs', () => {
   it.each([
     ['Toolbar / AI / Agents', ['AI', 'Agents']],
     ['toolbar / AI', ['AI']],
     ['Toolbar', ['Toolbar']],
-    ['Menu / Home', ['Menu', 'Home']],
+    ['Menu / Home', ['Home']],
     ['', []],
     ['Other', ['Other']],
+    ['Recipes / Cakes', ['Recipes', 'Cakes']],
   ])('%s', (c, want) => expect(folderCrumbs(c)).toEqual(want))
+  it('keeps the roots shown as folders', () => {
+    view(true, [])
+    expect(folderCrumbs('Toolbar / AI')).toEqual(['Toolbar', 'AI'])
+    expect(isLiftedRoot('Toolbar')).toBe(false)
+  })
 })
 
 describe('crumbPaths', () => {
@@ -185,34 +208,39 @@ describe('crumbPaths', () => {
       { name: 'AI', path: 'Toolbar / AI' },
       { name: 'Agents', path: 'Toolbar / AI / Agents' },
     ])
-    expect(crumbPaths('Menu / Home')).toEqual([
-      { name: 'Menu', path: 'Menu' },
-      { name: 'Home', path: 'Menu / Home' },
-    ])
+    expect(crumbPaths('Menu / Home')).toEqual([{ name: 'Home', path: 'Menu / Home' }])
   })
 })
 
 describe('folderPath', () => {
-  const known = ['Toolbar', 'Toolbar / AI', 'Toolbar / AI / Agents', 'Menu', 'Menu / Home', 'Recipes']
+  const known = ['Toolbar', 'Toolbar / AI', 'Toolbar / AI / Agents', 'Menu', 'Menu / Home', 'Recipes', 'Mobile / Read']
   it.each([
     ['AI / Agents', 'Toolbar / AI / Agents'],
     ['ai', 'Toolbar / AI'],
+    ['Home', 'Menu / Home'],
     ['Menu / Home', 'Menu / Home'],
     ['Recipes', 'Recipes'],
     ['Toolbar', 'Toolbar'],
     ['Toolbar / AI', 'Toolbar / AI'],
     ['New / Place', 'Toolbar / New / Place'],
+    ['Read', 'Toolbar / Read'],
     ['  ', ''],
   ])('%s', (typed, want) => expect(folderPath(typed, known)).toBe(want))
-  it('keeps a new folder as typed without a toolbar root', () => {
-    expect(folderPath('New', ['Menu'])).toBe('New')
+  it('keeps a new folder as typed without a lifted root', () => {
+    expect(folderPath('New', ['Recipes'])).toBe('New')
+    view(true, [])
+    expect(folderPath('New', known)).toBe('New')
+    expect(folderPath('AI', known)).toBe('AI')
   })
-  it('lists the folders as shown, each once', () => {
-    expect(shownFolders(known)).toEqual(['Toolbar', 'AI', 'AI / Agents', 'Menu', 'Menu / Home', 'Recipes'])
+  it('puts a new folder under the first lifted root there is', () => {
+    expect(folderPath('New', ['Menu / Home'])).toBe('Menu / New')
+  })
+  it('lists the folders as shown, each once, without the hidden roots', () => {
+    expect(shownFolders(known)).toEqual(['Toolbar', 'AI', 'AI / Agents', 'Menu', 'Home', 'Recipes'])
   })
 })
 
-describe('liftBar', () => {
+describe('liftRoots', () => {
   type Node = { name: string; path: string; count: number; total: number; children: Node[] }
   const node = (path: string, count: number, children: Node[] = []): Node => ({
     name: path.split(' / ').pop() ?? '',
@@ -221,21 +249,40 @@ describe('liftBar', () => {
     total: count + children.reduce((n, c) => n + c.total, 0),
     children,
   })
-  it('puts the toolbar subfolders at the top', () => {
-    const tree = [node('Menu', 1), node('Toolbar', 0, [node('Toolbar / Dev', 2), node('Toolbar / AI', 3)])]
-    expect(liftBar(tree).map((n) => n.path)).toEqual(['Toolbar / AI', 'Toolbar / Dev', 'Menu'])
+  const paths = (t: { path: string }[]) => t.map((n) => n.path)
+  it('puts the roots subfolders at the top and leaves Mobile out', () => {
+    const tree = [
+      node('Menu', 0, [node('Menu / Home', 1)]),
+      node('Mobile', 0, [node('Mobile / Read', 1)]),
+      node('Recipes', 2),
+      node('Toolbar', 0, [node('Toolbar / Dev', 2), node('Toolbar / AI', 3)]),
+    ]
+    expect(paths(liftRoots(tree))).toEqual(['Toolbar / AI', 'Toolbar / Dev', 'Menu / Home', 'Recipes'])
   })
-  it('keeps the root for its own bookmarks', () => {
-    const tree = [node('Toolbar', 4, [node('Toolbar / Dev', 2)])]
-    const got = liftBar(tree)
-    expect(got.map((n) => [n.path, n.total, n.children?.length])).toEqual([
+  it('keeps a root for its own bookmarks, after the folders', () => {
+    const tree = [node('Other', 1), node('Toolbar', 4, [node('Toolbar / Dev', 2)])]
+    expect(liftRoots(tree).map((n) => [n.path, n.total, n.children?.length])).toEqual([
       ['Toolbar / Dev', 2, 0],
       ['Toolbar', 4, 0],
+      ['Other', 1, 0],
     ])
   })
-  it('leaves a tree without a toolbar alone', () => {
+  it('tells apart two folders of one name', () => {
+    const tree = [node('Menu', 0, [node('Menu / Dev', 1)]), node('Toolbar', 0, [node('Toolbar / Dev', 2), node('Toolbar / AI', 1)])]
+    expect(liftRoots(tree).map((n) => [n.path, n.from])).toEqual([
+      ['Toolbar / AI', undefined],
+      ['Menu / Dev', 'Menu'],
+      ['Toolbar / Dev', 'Toolbar'],
+    ])
+  })
+  it('shows the roots as folders when asked, without the hidden ones', () => {
+    view(true, ['Menu'])
+    const tree = [node('Menu', 1), node('Mobile', 1), node('Toolbar', 0, [node('Toolbar / Dev', 2)])]
+    expect(paths(liftRoots(tree))).toEqual(['Mobile', 'Toolbar'])
+  })
+  it('leaves a tree without roots alone', () => {
     const tree = [node('Recipes', 1)]
-    expect(liftBar(tree)).toBe(tree)
+    expect(liftRoots(tree)).toBe(tree)
   })
 })
 

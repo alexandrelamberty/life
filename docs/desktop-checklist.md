@@ -231,7 +231,13 @@ opening the browser, and link checks against real sites. Import a browser's
 bookmarks into the scratch database first (`life bookmark import`).
 
 - [ ] The menu's Bookmarks opens `#/bookmarks`; an old `#/items/bookmark`
-      link lands there too. View counts match `life bookmark list --view …`.
+      link lands there too. View counts match `life bookmark list --view …`
+      once *Mobile* is shown in *View options* (the CLI lists every root).
+- [ ] With your own browser's bookmarks: *View options* lists Toolbar, Menu,
+      Other and Mobile with counts that add up to `life bookmark list`; the
+      tree has no root folder, and two folders of one name show their root.
+      Turn Mobile on and off, and *Show as folders*: the tree, the views and
+      the menu's count follow at once and stay after a restart.
 - [ ] Drag a row (and a selection of several) onto a folder in the tree and
       onto a folder tile: they move, and the counts follow.
 - [ ] The URL's copy button and *Copy link* put the address on the clipboard;

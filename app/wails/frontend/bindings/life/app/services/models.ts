@@ -1477,6 +1477,64 @@ export interface JournalSummary {
 }
 
 /**
+ * LibraryOptions are the library's view options on this device.
+ */
+export interface LibraryOptions {
+    /**
+     * RootFolders shows the browser roots (Toolbar, Menu, Other) as folders;
+     * false lifts their subfolders to the top level.
+     */
+    "root_folders": boolean;
+
+    /**
+     * Hidden lists the roots whose bookmarks the library leaves out
+     * everywhere: folders, views, counts, search and triage.
+     */
+    "hidden": string[] | null;
+}
+
+/**
+ * LibrarySource is where bookmarks come from: a browser root, the folders
+ * outside every root (Kind "outside"), or no folder (Kind "none").
+ */
+export interface LibrarySource {
+    /**
+     * root, outside, none
+     */
+    "kind": string;
+
+    /**
+     * the root, for Kind root
+     */
+    "root": string;
+    "count": number;
+
+    /**
+     * the folders in and below it
+     */
+    "folders": number;
+    "hidden": boolean;
+}
+
+/**
+ * LibraryView is the view options with the sources they choose among.
+ */
+export interface LibraryView {
+    /**
+     * RootFolders shows the browser roots (Toolbar, Menu, Other) as folders;
+     * false lifts their subfolders to the top level.
+     */
+    "root_folders": boolean;
+
+    /**
+     * Hidden lists the roots whose bookmarks the library leaves out
+     * everywhere: folders, views, counts, search and triage.
+     */
+    "hidden": string[] | null;
+    "sources": LibrarySource[] | null;
+}
+
+/**
  * LinkChecks is the state of the link checks (decision 0119).
  */
 export interface LinkChecks {

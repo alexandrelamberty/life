@@ -26,7 +26,7 @@
   import Splitter from '../Splitter.svelte'
   import CountPill from '../ui/CountPill.svelte'
   import type { BookmarksOverview, CategoryNode } from '../../lib/api'
-  import { bookmarksHref, isBarRoot, shownFolder, triageHref, type BookmarkView, type BookmarksPlace } from '../../lib/bookmarks'
+  import { bookmarksHref, isLiftedRoot, shownFolder, triageHref, type BookmarkView, type BookmarksPlace } from '../../lib/bookmarks'
   import { t } from '../../lib/i18n.svelte'
   import { app } from '../../lib/state.svelte'
 
@@ -42,7 +42,8 @@
     onmove,
   }: {
     overview: BookmarksOverview | null
-    tree: CategoryNode[]
+    /** the tree as shown (liftRoots): from names the root of a top folder whose name another has too */
+    tree: (CategoryNode & { from?: string })[]
     place: BookmarksPlace
     triage: boolean
     onadd: () => void
@@ -76,7 +77,7 @@
     }
   }
 
-  // Folded unless the folder shown is inside (the tree's top is the toolbar's subfolders, decision 0119).
+  // Folded unless the folder shown is inside (the tree's top is the roots' subfolders, decision 0119).
   const isFolded = (path: string) => folded[path] ?? !place.folder.toLowerCase().startsWith(path.toLowerCase() + ' / ')
 
   const views: { id: BookmarkView; icon: typeof Inbox; label: () => string; tone?: 'accent' | 'danger' }[] = [
@@ -118,9 +119,7 @@
     <h1>{t('bookmarks.title')}</h1>
     <span class="total">{(overview?.views?.all ?? 0).toLocaleString()}</span>
     <span class="spacer"></span>
-    {#if app.settings?.platform?.browsers}
-      <span class="anchor" bind:this={moreEl}><IconButton icon={Ellipsis} label={t('bookmarks.more')} onclick={() => moreEl && onmore(moreEl)} flat /></span>
-    {/if}
+    <span class="anchor" bind:this={moreEl}><IconButton icon={Ellipsis} label={t('bookmarks.more')} onclick={() => moreEl && onmore(moreEl)} flat /></span>
     <IconButton kind="primary" icon={Plus} label={t('bookmarks.add')} onclick={onadd} />
   </header>
 
@@ -142,7 +141,7 @@
       <span>{t('bookmarks.folders')}</span>
       <IconButton icon={FolderPlus} label={t('bookmarks.folder.new')} onclick={onnewfolder} size={15} flat />
     </div>
-    {#snippet branch(nodes: CategoryNode[], depth: number)}
+    {#snippet branch(nodes: (CategoryNode & { from?: string })[], depth: number)}
       <ul class="tree">
         {#each nodes as n (n.path)}
           {@const kids = n.children ?? []}
@@ -163,8 +162,9 @@
               {:else}
                 <span class="twisty"></span>
               {/if}
-              <a href={bookmarksHref({ folder: n.path, exact: isBarRoot(n.path) })} oncontextmenu={(e) => onfoldermenu(e, n.path)} title={shownFolder(n.path)}>
+              <a href={bookmarksHref({ folder: n.path, exact: isLiftedRoot(n.path) })} oncontextmenu={(e) => onfoldermenu(e, n.path)} title={n.from ? n.path : shownFolder(n.path)}>
                 <Folder size={16} /><span class="name">{n.name}</span>
+                {#if n.from}<span class="from">{n.from}</span>{/if}
                 {#if dropOn === n.path}
                   <span class="move-here">{t('bookmarks.move_here', { n: dragCount })}</span>
                 {:else}
@@ -288,6 +288,11 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .from {
+    flex: none;
+    color: var(--fg-faint);
+    font-size: var(--text-xs);
   }
   .label {
     display: flex;
