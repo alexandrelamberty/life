@@ -23,7 +23,19 @@
   import Favicon from '../ui/Favicon.svelte'
   import Segmented from '../ui/Segmented.svelte'
   import { BookmarkService, ItemService, UI, message, type BookmarkRow, type TriageCard, type TriageGroup } from '../../lib/api'
-  import { countSorted, folderCrumbs, origin, sortedToday, triageHref, undoExprs, type TriageMode, type Undoable } from '../../lib/bookmarks'
+  import {
+    countSorted,
+    folderCrumbs,
+    folderPath,
+    origin,
+    shownFolder,
+    shownFolders,
+    sortedToday,
+    triageHref,
+    undoExprs,
+    type TriageMode,
+    type Undoable,
+  } from '../../lib/bookmarks'
   import { locale, t } from '../../lib/i18n.svelte'
   import { app, attempt, confirmDialog, goReplace } from '../../lib/state.svelte'
 
@@ -131,7 +143,7 @@
     const rows = withOthers ? [current, ...queue.filter((r) => others.includes(r.id))] : [current]
     const exprs = ['category=' + folder]
     if (accepted.length) exprs.push('tags+=' + accepted.join(','))
-    void act(rows, exprs, t('bookmarks.triage.filed', { n: rows.length, folder }), true, accepted)
+    void act(rows, exprs, t('bookmarks.triage.filed', { n: rows.length, folder: shownFolder(folder) }), true, accepted)
   }
 
   function later() {
@@ -208,7 +220,7 @@
   }
 
   function fileGroup(g: TriageGroup, folderName: string) {
-    void act(g.rows ?? [], ['category=' + folderName], t('bookmarks.triage.filed', { n: (g.rows ?? []).length, folder: folderName }), true).then(loadGroups)
+    void act(g.rows ?? [], ['category=' + folderName], t('bookmarks.triage.filed', { n: (g.rows ?? []).length, folder: shownFolder(folderName) }), true).then(loadGroups)
   }
 
   let groupFolder: Record<string, string> = $state({})
@@ -437,11 +449,11 @@
   <PromptDialog
     title={t('bookmarks.triage.other_folder')}
     action={t('bookmarks.move')}
-    options={folders}
+    options={shownFolders(folders)}
     onanswer={(text) => {
       choosing = false
       if (text) {
-        chosen = text
+        chosen = folderPath(text, folders)
         picked = -1
       }
     }}
@@ -452,11 +464,11 @@
   <PromptDialog
     title={t('bookmarks.triage.other_folder')}
     action={t('bookmarks.move')}
-    options={folders}
-    value={groupFolder[g.folder] ?? g.folder}
+    options={shownFolders(folders)}
+    value={shownFolder(groupFolder[g.folder] ?? g.folder)}
     onanswer={(text) => {
       pickingGroup = null
-      if (text) groupFolder[g.folder] = text
+      if (text) groupFolder[g.folder] = folderPath(text, folders)
     }}
   />
 {/if}

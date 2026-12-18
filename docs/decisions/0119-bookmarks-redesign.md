@@ -42,6 +42,17 @@ link health.
   Delete (Del). Rows drag onto a folder in the tree or onto a folder tile.
   The folder menu has Open, Rename or move (`MoveCategory`), New folder
   inside and Check links.
+- **No toolbar level.** Every browser has a toolbar folder, so the
+  library leaves the root `Toolbar` out of sight: its subfolders show at
+  the top of the tree with the other roots (`Menu`, `Other`, `Mobile`) and
+  categories outside them, sorted by name, and titles, breadcrumbs and
+  triage read `AI › Agents` for `Toolbar / AI / Agents`. A `Toolbar` entry
+  stays at the end of the tree, holding only its own bookmarks, when some
+  sit directly on the bar. Only the display changes: categories keep the
+  root, so imports, exports and browser sync are as before. A folder typed
+  in Move, Rename or New folder is matched under the toolbar first, then
+  as typed; a new one goes under the toolbar (the top level shown) when
+  the library has one.
 - **Triage** files the *Unsorted* ones. In *One by one* mode it shows the
   oldest first: the page (its preview), where it came from (`added_via`), a
   bookmark of the same site already filed, a saved copy of the same

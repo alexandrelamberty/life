@@ -199,12 +199,77 @@ export function select(order: string[], selected: string[], anchor: string, id: 
   return selected.length === 1 && selected[0] === id ? [] : [id]
 }
 
-/** folderCrumbs splits a category into its levels, for the title "Toolbar › AI". */
-export function folderCrumbs(category: string): string[] {
+/** levels splits a category into its levels: "Toolbar / AI" → ["Toolbar", "AI"]. */
+function levels(category: string): string[] {
   return category
     .split(' / ')
     .map((s) => s.trim())
     .filter(Boolean)
+}
+
+/**
+ * barRoot is the browsers' toolbar folder, the root every browser has
+ * (decision 0113). The library keeps it out of sight (decision 0119): its
+ * subfolders show at the top, and "Toolbar / AI" reads "AI". Categories
+ * keep it, so imports, exports and browser sync are unchanged.
+ */
+export const barRoot = 'Toolbar'
+
+/** isBarRoot says whether path is the toolbar root itself. */
+export const isBarRoot = (path: string) => path.trim().toLowerCase() === barRoot.toLowerCase()
+
+/** folderCrumbs splits a category into the levels shown, the toolbar root left out ("Toolbar / AI" → ["AI"]; "Toolbar" alone stays). */
+export function folderCrumbs(category: string): string[] {
+  const l = levels(category)
+  return l.length > 1 && isBarRoot(l[0]) ? l.slice(1) : l
+}
+
+/** crumbPaths pairs each level shown of a category with the category it opens: "Toolbar / AI / Agents" → AI (Toolbar / AI), Agents (…). */
+export function crumbPaths(category: string): { name: string; path: string }[] {
+  const l = levels(category)
+  const skip = l.length - folderCrumbs(category).length
+  return l.slice(skip).map((name, i) => ({ name, path: l.slice(0, skip + i + 1).join(' / ') }))
+}
+
+/** shownFolder is a category as the library shows it: "Toolbar / AI / Agents" → "AI / Agents". */
+export const shownFolder = (category: string) => folderCrumbs(category).join(' / ')
+
+/**
+ * folderPath turns a folder typed or picked as shown back into its
+ * category: a folder under the toolbar root first, else one that exists as
+ * typed, else a new one under the toolbar root when the library has one
+ * (the top level the library shows), else as typed. known lists every
+ * category.
+ */
+export function folderPath(shown: string, known: string[]): string {
+  const typed = levels(shown).join(' / ')
+  if (!typed) return ''
+  const has = (p: string) => known.some((k) => k.toLowerCase() === p.toLowerCase())
+  const find = (p: string) => known.find((k) => k.toLowerCase() === p.toLowerCase()) ?? p
+  const under = `${barRoot} / ${typed}`
+  if (has(under)) return find(under)
+  if (has(typed) || isBarRoot(levels(typed)[0])) return find(typed)
+  return known.some((k) => isBarRoot(levels(k)[0] ?? '')) ? under : typed
+}
+
+/** shownFolders lists the categories as shown, each once, for a folder picker. */
+export function shownFolders(known: string[]): string[] {
+  return [...new Set(known.map(shownFolder))]
+}
+
+/**
+ * liftBar returns the folder tree as the library shows it: the toolbar
+ * root's subfolders at the top level with the other roots, sorted by name.
+ * The root itself stays (holding only its own bookmarks; open it with
+ * exact) when bookmarks sit directly in it.
+ */
+export function liftBar<T extends { name: string; path: string; count: number; total: number; children?: T[] | null }>(tree: T[]): T[] {
+  const bar = tree.find((n) => isBarRoot(n.path))
+  if (!bar) return tree
+  const out = [...tree.filter((n) => n !== bar), ...(bar.children ?? [])]
+  out.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
+  if (bar.count > 0 || !(bar.children ?? []).length) out.push({ ...bar, children: [], total: bar.count })
+  return out
 }
 
 /** The part of a bookmark row an action changes, to undo it. */

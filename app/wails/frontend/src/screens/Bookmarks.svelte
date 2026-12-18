@@ -62,7 +62,12 @@
     bookmarksHref,
     bookmarksPane,
     bookmarksPlace,
-    folderCrumbs,
+    crumbPaths,
+    folderPath,
+    isBarRoot,
+    liftBar,
+    shownFolder,
+    shownFolders,
     looksLikeURL,
     readLayout,
     select,
@@ -115,7 +120,11 @@
   let ids = $derived(rows.map((r) => r.id))
   let allFolders = $derived(flatten(tree))
   let node = $derived(findNode(tree, place.folder))
-  let crumbs = $derived(folderCrumbs(place.folder))
+  let crumbs = $derived(crumbPaths(place.folder))
+  // The tree as shown: the toolbar root's subfolders at the top (decision 0119).
+  let shownTree = $derived(liftBar(tree))
+  let folderChoices = $derived(shownFolders(allFolders))
+  const asFolder = (shown: string) => folderPath(shown, allFolders)
   let pasted = $derived(looksLikeURL(search) ? search.trim() : '')
   let openRow = $derived(rows.find((r) => r.id === place.open) ?? null)
 
@@ -324,12 +333,12 @@
   }
 
   function moveTo(list: string[], folder: string) {
-    void setMany(list, ['category=' + folder], folder ? t('bookmarks.moved', { n: list.length, folder }) : t('bookmarks.moved_out', { n: list.length }))
+    void setMany(list, ['category=' + folder], folder ? t('bookmarks.moved', { n: list.length, folder: shownFolder(folder) }) : t('bookmarks.moved_out', { n: list.length }))
   }
 
   function askMove(list: string[]) {
     if (!list.length) return
-    prompt = { title: t('bookmarks.move_to', { n: list.length }), value: '', action: t('bookmarks.move'), options: allFolders, answer: (f) => moveTo(list, f) }
+    prompt = { title: t('bookmarks.move_to', { n: list.length }), value: '', action: t('bookmarks.move'), options: folderChoices, answer: (f) => moveTo(list, asFolder(f)) }
   }
 
   function askTag(list: string[]) {
@@ -418,10 +427,10 @@
   function newFolder() {
     prompt = {
       title: t('bookmarks.folder.new'),
-      value: place.folder ? place.folder + ' / ' : '',
+      value: place.folder && !isBarRoot(place.folder) ? shownFolder(place.folder) + ' / ' : '',
       action: t('common.add'),
       answer: async (name) => {
-        if ((await attempt(ItemService.AddCategory('bookmark', name))) === undefined) return
+        if ((await attempt(ItemService.AddCategory('bookmark', asFolder(name)))) === undefined) return
         void loadTree()
       },
     }
@@ -433,17 +442,19 @@
       x: e.clientX,
       y: e.clientY,
       entries: [
-        { label: t('bookmarks.folder.open'), icon: FolderOpen, action: () => go(bookmarksHref({ folder: path })) },
+        { label: t('bookmarks.folder.open'), icon: FolderOpen, action: () => go(bookmarksHref({ folder: path, exact: isBarRoot(path) })) },
         {
           label: t('bookmarks.folder.rename'),
           icon: Pencil,
           action: () =>
             (prompt = {
               title: t('bookmarks.folder.rename'),
-              value: path,
+              value: shownFolder(path),
               action: t('bookmarks.rename'),
-              options: allFolders,
-              answer: async (name) => {
+              options: folderChoices,
+              answer: async (shown) => {
+                const name = asFolder(shown)
+                if (name.toLowerCase() === path.toLowerCase()) return
                 if ((await attempt(ItemService.MoveCategory('bookmark', path, name))) === undefined) return
                 app.changed()
                 if (place.folder.toLowerCase() === path.toLowerCase()) go(to({ folder: name }))
@@ -468,10 +479,10 @@
   function newFolderIn(path: string) {
     prompt = {
       title: t('bookmarks.folder.new'),
-      value: path + ' / ',
+      value: isBarRoot(path) ? '' : shownFolder(path) + ' / ',
       action: t('common.add'),
       answer: async (name) => {
-        if ((await attempt(ItemService.AddCategory('bookmark', name))) === undefined) return
+        if ((await attempt(ItemService.AddCategory('bookmark', asFolder(name)))) === undefined) return
         void loadTree()
       },
     }
@@ -699,7 +710,7 @@
   {#if sideShown && (!app.mobile || pane === 'side')}
     <BookmarksSide
       {overview}
-      {tree}
+      tree={shownTree}
       {place}
       {triage}
       onadd={() => (app.addBookmark = { category: place.folder, notebook: place.notebook })}
@@ -718,11 +729,11 @@
         {#if app.mobile}<a class="back" href="#/bookmarks" aria-label={t('bookmarks.title')}><ChevronLeft size={20} /></a>{/if}
         <h1 id="library-title" class="crumbs">
           {#if crumbs.length}
-            {#each crumbs as c, i (i)}
+            {#each crumbs as c, i (c.path)}
               {#if i < crumbs.length - 1}
-                <a href={bookmarksHref({ folder: crumbs.slice(0, i + 1).join(' / ') })}>{c}</a><ChevronRight size={18} />
+                <a href={bookmarksHref({ folder: c.path })}>{c.name}</a><ChevronRight size={18} />
               {:else}
-                <span>{c}</span>
+                <span>{c.name}</span>
               {/if}
             {/each}
           {:else}
@@ -791,7 +802,7 @@
         {#if layout === 'folders' && node?.children?.length}
           <BookmarkFolders folders={node.children} onmove={moveTo} />
         {:else if layout === 'folders' && !place.folder && place.view === 'all'}
-          <BookmarkFolders folders={tree} onmove={moveTo} />
+          <BookmarkFolders folders={shownTree} onmove={moveTo} />
         {/if}
         {#if loaded && !rows.length && !(layout === 'folders' && (node?.children?.length || (!place.folder && place.view === 'all')))}
           <EmptyState

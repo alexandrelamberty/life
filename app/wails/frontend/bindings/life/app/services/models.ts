@@ -167,7 +167,7 @@ export interface BookmarkDetail {
     "description": string;
 
     /**
-     * the page has a picture: /preview/<id>
+     * the page may have a picture: /preview/<id> (as BookmarkRow.Preview)
      */
     "preview": boolean;
     "checked": string;

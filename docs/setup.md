@@ -2614,7 +2614,9 @@ at one for its name, as used below):
   opens every property as Life Markdown, as `life cal edit` does.
 - **Bookmarks** (decisions 0114, 0119): on the left, the views (*All bookmarks*,
   *Unsorted*, *Read later*, *Added this week*, *Duplicates*, *Broken links*), the
-  folders as a tree with their counts (fold them; right-click: *Open*, *Rename or
+  folders as a tree with their counts, without the browsers' toolbar level: its
+  folders are at the top, and *Toolbar* is listed only for bookmarks directly on
+  the bar; a folder you name in Move, Rename or New folder goes under it (fold them; right-click: *Open*, *Rename or
   move*, *New folder inside*, *Check links*), and the top tags. In the header, ⋯
   holds *Import*, *Export*, *Browser sync* and *Check links* (desktop), and **+**
   adds a bookmark. Bookmarks are not in *All* items; search and the notebooks still

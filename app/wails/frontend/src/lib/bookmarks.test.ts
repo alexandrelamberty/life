@@ -5,13 +5,17 @@ import {
   bookmarksPlace,
   bookmarksRedirect,
   countSorted,
+  crumbPaths,
   dayKey,
   faviconHost,
   folderCrumbs,
+  folderPath,
+  liftBar,
   looksLikeURL,
   origin,
   readLayout,
   select,
+  shownFolders,
   sharedURL,
   siteLabel,
   sortedToday,
@@ -166,10 +170,73 @@ describe('select', () => {
 
 describe('folderCrumbs', () => {
   it.each([
-    ['Toolbar / AI / Agents', ['Toolbar', 'AI', 'Agents']],
+    ['Toolbar / AI / Agents', ['AI', 'Agents']],
+    ['toolbar / AI', ['AI']],
+    ['Toolbar', ['Toolbar']],
+    ['Menu / Home', ['Menu', 'Home']],
     ['', []],
     ['Other', ['Other']],
   ])('%s', (c, want) => expect(folderCrumbs(c)).toEqual(want))
+})
+
+describe('crumbPaths', () => {
+  it('links each level shown to its full category', () => {
+    expect(crumbPaths('Toolbar / AI / Agents')).toEqual([
+      { name: 'AI', path: 'Toolbar / AI' },
+      { name: 'Agents', path: 'Toolbar / AI / Agents' },
+    ])
+    expect(crumbPaths('Menu / Home')).toEqual([
+      { name: 'Menu', path: 'Menu' },
+      { name: 'Home', path: 'Menu / Home' },
+    ])
+  })
+})
+
+describe('folderPath', () => {
+  const known = ['Toolbar', 'Toolbar / AI', 'Toolbar / AI / Agents', 'Menu', 'Menu / Home', 'Recipes']
+  it.each([
+    ['AI / Agents', 'Toolbar / AI / Agents'],
+    ['ai', 'Toolbar / AI'],
+    ['Menu / Home', 'Menu / Home'],
+    ['Recipes', 'Recipes'],
+    ['Toolbar', 'Toolbar'],
+    ['Toolbar / AI', 'Toolbar / AI'],
+    ['New / Place', 'Toolbar / New / Place'],
+    ['  ', ''],
+  ])('%s', (typed, want) => expect(folderPath(typed, known)).toBe(want))
+  it('keeps a new folder as typed without a toolbar root', () => {
+    expect(folderPath('New', ['Menu'])).toBe('New')
+  })
+  it('lists the folders as shown, each once', () => {
+    expect(shownFolders(known)).toEqual(['Toolbar', 'AI', 'AI / Agents', 'Menu', 'Menu / Home', 'Recipes'])
+  })
+})
+
+describe('liftBar', () => {
+  type Node = { name: string; path: string; count: number; total: number; children: Node[] }
+  const node = (path: string, count: number, children: Node[] = []): Node => ({
+    name: path.split(' / ').pop() ?? '',
+    path,
+    count,
+    total: count + children.reduce((n, c) => n + c.total, 0),
+    children,
+  })
+  it('puts the toolbar subfolders at the top', () => {
+    const tree = [node('Menu', 1), node('Toolbar', 0, [node('Toolbar / Dev', 2), node('Toolbar / AI', 3)])]
+    expect(liftBar(tree).map((n) => n.path)).toEqual(['Toolbar / AI', 'Toolbar / Dev', 'Menu'])
+  })
+  it('keeps the root for its own bookmarks', () => {
+    const tree = [node('Toolbar', 4, [node('Toolbar / Dev', 2)])]
+    const got = liftBar(tree)
+    expect(got.map((n) => [n.path, n.total, n.children?.length])).toEqual([
+      ['Toolbar / Dev', 2, 0],
+      ['Toolbar', 4, 0],
+    ])
+  })
+  it('leaves a tree without a toolbar alone', () => {
+    const tree = [node('Recipes', 1)]
+    expect(liftBar(tree)).toBe(tree)
+  })
 })
 
 describe('undoExprs', () => {

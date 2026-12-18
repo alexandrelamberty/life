@@ -26,7 +26,7 @@
   import Splitter from '../Splitter.svelte'
   import CountPill from '../ui/CountPill.svelte'
   import type { BookmarksOverview, CategoryNode } from '../../lib/api'
-  import { bookmarksHref, triageHref, type BookmarkView, type BookmarksPlace } from '../../lib/bookmarks'
+  import { bookmarksHref, isBarRoot, shownFolder, triageHref, type BookmarkView, type BookmarksPlace } from '../../lib/bookmarks'
   import { t } from '../../lib/i18n.svelte'
   import { app } from '../../lib/state.svelte'
 
@@ -76,7 +76,8 @@
     }
   }
 
-  const isFolded = (path: string) => folded[path] ?? (path.includes(' / ') && !place.folder.toLowerCase().startsWith(path.toLowerCase() + ' / '))
+  // Folded unless the folder shown is inside (the tree's top is the toolbar's subfolders, decision 0119).
+  const isFolded = (path: string) => folded[path] ?? !place.folder.toLowerCase().startsWith(path.toLowerCase() + ' / ')
 
   const views: { id: BookmarkView; icon: typeof Inbox; label: () => string; tone?: 'accent' | 'danger' }[] = [
     { id: 'all', icon: Library, label: () => t('bookmarks.view.all') },
@@ -162,7 +163,7 @@
               {:else}
                 <span class="twisty"></span>
               {/if}
-              <a href={bookmarksHref({ folder: n.path })} oncontextmenu={(e) => onfoldermenu(e, n.path)} title={n.path}>
+              <a href={bookmarksHref({ folder: n.path, exact: isBarRoot(n.path) })} oncontextmenu={(e) => onfoldermenu(e, n.path)} title={shownFolder(n.path)}>
                 <Folder size={16} /><span class="name">{n.name}</span>
                 {#if dropOn === n.path}
                   <span class="move-here">{t('bookmarks.move_here', { n: dragCount })}</span>

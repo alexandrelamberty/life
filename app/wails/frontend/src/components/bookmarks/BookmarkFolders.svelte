@@ -5,7 +5,7 @@
   import Folder from '@lucide/svelte/icons/folder'
   import { bookmarkDrag, bookmarkDragType } from './BookmarksSide.svelte'
   import type { CategoryNode } from '../../lib/api'
-  import { bookmarksHref } from '../../lib/bookmarks'
+  import { bookmarksHref, isBarRoot } from '../../lib/bookmarks'
   import { t } from '../../lib/i18n.svelte'
 
   let { folders, onmove }: { folders: CategoryNode[]; onmove: (ids: string[], folder: string) => void } = $props()
@@ -37,7 +37,7 @@
       <a
         class="tile"
         class:drop={dropOn === f.path}
-        href={bookmarksHref({ folder: f.path })}
+        href={bookmarksHref({ folder: f.path, exact: isBarRoot(f.path) })}
         ondragover={(e) => dragOver(e, f.path)}
         ondragleave={() => dropOn === f.path && (dropOn = '')}
         ondrop={(e) => drop(e, f.path)}
