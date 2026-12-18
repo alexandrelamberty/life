@@ -17,6 +17,7 @@ import (
 	"golang.org/x/term"
 
 	"life/core/backups"
+	"life/core/browsersync"
 	"life/core/client"
 	"life/core/collections"
 	"life/core/config"
@@ -100,6 +101,9 @@ type app struct {
 }
 
 func (e *env) run(args []string) int {
+	if browsersync.IsHostCall(args) { // a browser starting the extension's host
+		args = hostArgs
+	}
 	root := e.newRoot()
 	root.SetArgs(args)
 	root.SetIn(e.stdin)

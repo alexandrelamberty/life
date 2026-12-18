@@ -27,6 +27,8 @@
   import FileInput from '@lucide/svelte/icons/file-input'
   import FileOutput from '@lucide/svelte/icons/file-output'
   import ImportBookmarksDialog from '../components/bookmarks/ImportBookmarksDialog.svelte'
+  import BrowserSyncDialog from '../components/bookmarks/BrowserSyncDialog.svelte'
+  import RefreshCw from '@lucide/svelte/icons/refresh-cw'
   import { sharedURL, siteLabel } from '../lib/bookmarks'
   import { bytesBase64 } from '../lib/pdf'
   import CategoryTree from '../components/CategoryTree.svelte'
@@ -207,6 +209,7 @@
   // Bookmarks (decision 0114): opened in the browser, added, imported and
   // exported from the list's toolbar; import and export on the desktop.
   let importing = $state(false)
+  let syncing = $state(false)
   let browsers = $derived(!!app.settings?.platform?.browsers)
 
   // Text shared from another app (Android) arrives as ?add=…: the Add
@@ -569,6 +572,7 @@
         {#if browsers}
           <IconButton icon={FileInput} label={t('bookmarks.import.title')} onclick={() => (importing = true)} />
           <IconButton icon={FileOutput} label={t('bookmarks.export')} onclick={exportBookmarks} />
+          <IconButton icon={RefreshCw} label={t('browsersync.title')} onclick={() => (syncing = true)} />
         {/if}
         <IconButton
           kind="primary"
@@ -766,6 +770,7 @@
 </div>
 
 {#if importing}<ImportBookmarksDialog onclose={() => (importing = false)} />{/if}
+{#if syncing}<BrowserSyncDialog onclose={() => (syncing = false)} />{/if}
 {#if menu}<ContextMenu x={menu.x} y={menu.y} entries={menu.entries} onclose={() => (menu = null)} />{/if}
 {#if prompt}
   {@const p = prompt}

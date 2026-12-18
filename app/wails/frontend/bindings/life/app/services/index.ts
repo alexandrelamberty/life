@@ -57,6 +57,7 @@ export type {
     BackupState,
     BookmarkSource,
     BrowserProfile,
+    BrowserSync,
     Category,
     CategoryNode,
     Collection,

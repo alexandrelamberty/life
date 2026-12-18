@@ -16,9 +16,10 @@ import (
 	"life/core/store"
 )
 
-// bookmarkCommands are `life bookmark browsers|import|export` (decision 0113).
+// bookmarkCommands are `life bookmark browsers|import|export` (decision 0113)
+// and `life bookmark sync` (decision 0115).
 func (e *env) bookmarkCommands() []*cobra.Command {
-	return []*cobra.Command{e.bookmarkBrowsersCmd(), e.bookmarkImportCmd(), e.bookmarkExportCmd()}
+	return []*cobra.Command{e.bookmarkBrowsersCmd(), e.bookmarkImportCmd(), e.bookmarkExportCmd(), e.bookmarkSyncCmd()}
 }
 
 // bookmarkEnv is where browsers keep their profiles, from this command's

@@ -678,6 +678,11 @@ feeds have no `publish` (they are not put on the website).
 | `life bookmark browsers` | The browser profiles with bookmarks on this computer (Firefox, Chrome, Chromium, Brave, Edge, Vivaldi; Linux and Windows), each with its bookmark count; DEFAULT says which is the default browser and each browser's default profile |
 | `life bookmark import [browser\|file] [--profile p] [--notebook n] [--dry-run]` | Import bookmarks from a browser (the default browser when none is named; its default profile unless `--profile`) or a file (an exported `.html`, a `places.sqlite`, a Chromium `Bookmarks`). Folders become categories under `Toolbar`, `Menu`, `Other` or `Mobile`; Firefox tags become tags; a URL already bookmarked is skipped. New bookmarks go to the notebook `bookmarks` (made when missing). Lists failures, or everything with `--dry-run` |
 | `life bookmark export [file] [--archived]` | Write the bookmarks as an HTML bookmark file, which every browser imports (stdout without a file) |
+| `life bookmark sync install [browser]... [--program p]` | Register `life` as the Life bookmarks extension's host with the browsers named, or every one found, and write the extension to `browser-extension/` in the data folder (see *Bookmarks in the browser*) |
+| `life bookmark sync uninstall [browser]...` | Unregister `life` from the browsers named, or all |
+| `life bookmark sync status` | Which browsers are found and registered, and each synced browser profile: its last sync, how many bookmarks are paired, and whether it is paused, held back or failing |
+| `life bookmark sync pause\|resume\|allow\|forget <browser>` | Refuse a browser profile's syncs, take them again, let a held-back sync go ahead once, or forget the profile (its next sync pairs by URL again). `<browser>` is the profile's ID from `status` (or its start) or its browser's name when only one profile has it |
+| `life bookmark sync extension <dir\|file.zip> [--browser chromium\|firefox]` | Write the extension unpacked into a folder (Chromium family) or as a zip (Firefox) |
 
 
 A `<ref>` is a full ID, a unique ID prefix of 4 or more characters, or part of the
@@ -1272,7 +1277,93 @@ would import 3 bookmark(s) from Chromium (Person 1) into bookmarks; 0 saved alre
   reads back as it was, except `Mobile` and categories outside the four roots,
   which come back under `Menu`.
 
-Syncing with the browser, both ways and on its own, is *later* (v0.10.0).
+#### Bookmarks in the browser
+
+The Life bookmarks extension keeps a browser's bookmarks and yours the same, both
+ways (decision 0115), in Firefox and the Chromium family (Chrome, Chromium, Brave,
+Edge, Vivaldi) on Linux and Windows. It syncs when the browser starts, a few seconds
+after its bookmarks change, and every five minutes (for changes made in Life). The
+extension cannot reach your data by itself: each time, the browser starts `life`,
+which does the sync on this computer's database. So the `life` program must be
+installed (the desktop app alone is not enough), and Flatpak and Snap browsers, whose
+sandbox does not run programs outside it, cannot sync.
+
+1. Register `life` with your browsers. This also writes the extension to
+   `browser-extension/` in life's data folder (`~/.local/share/life` on Linux):
+
+   ```text
+   $ life bookmark sync install
+   Registered /usr/bin/life with Firefox, Brave.
+   Chromium family: open the extensions page (chrome://extensions, brave://extensions…),
+   turn on Developer mode, Load unpacked: /home/me/.local/share/life/browser-extension/chromium
+   Firefox: install /home/me/.local/share/life/browser-extension/firefox.zip (see docs/setup.md, Bookmarks in the browser)
+   ```
+
+   The desktop app does the same: Bookmarks → the sync button (↻) → *Set up these
+   browsers*. Run it again after moving `life` to another folder.
+2. Add the extension to the browser:
+   - **Chrome, Chromium, Brave, Edge, Vivaldi:** open the extensions page, turn on
+     *Developer mode*, choose *Load unpacked* and pick the `chromium` folder above.
+     After updating Life, run `life bookmark sync install` again and press the
+     extension's reload button.
+   - **Firefox:** a release Firefox installs only extensions signed by Mozilla; a
+     signed Life bookmarks is *later*. Until then, either load it for this session
+     (`about:debugging` → *This Firefox* → *Load Temporary Add-on…* → `firefox.zip`;
+     it goes away when Firefox quits), or in Firefox Developer Edition or Nightly set
+     `xpinstall.signatures.required` to `false` in `about:config` and install
+     `firefox.zip` from *Add-ons* → ⚙ → *Install Add-on From File…*.
+3. The first sync starts at once. The extension's button shows how it went, with
+   *Sync now*.
+
+```text
+$ life bookmark sync status
+BROWSER   FOUND  REGISTERED  PROGRAM
+firefox   no     no
+chrome    no     no
+chromium  no     no
+brave     yes    yes         /usr/bin/life
+edge      no     no
+vivaldi   no     no
+
+ID          BROWSER    LAST SYNC         PAIRED  STATE
+b24acf94-e  Brave 156  2026-12-18 02:11  3       ok
+```
+
+How the two sides are kept the same:
+
+- **The first sync** of a browser profile pairs each of its bookmarks with the
+  bookmark that has its URL (as the import compares them: `http`/`https`, `www.`, a
+  trailing slash and tracking parameters do not count). Where the two differ, Life's
+  title and category win, except that a bookmark without a category in Life takes the
+  browser's folder. The browser's other bookmarks become bookmarks in the notebook
+  `bookmarks`; Life's other bookmarks are added to the browser. A URL the browser has
+  twice is synced once; the second copy is left alone. Nothing is removed by a first
+  sync.
+- **After that**, a change on either side goes to the other: the title, the URL, and
+  the folder, which is the category (`Toolbar / Dev` is the folder *Dev* on the
+  bookmarks bar). When both sides changed the same thing since the last sync, Life's
+  change wins.
+- **Removing.** A bookmark removed in the browser is archived in Life (unarchive it
+  and it comes back). A bookmark archived or deleted in Life is removed from the
+  browser. If the other side changed it in the meantime, it is kept and comes back
+  instead.
+- **Folders.** A category is created as folders where needed. A category that starts
+  with none of the root folders goes under *Other bookmarks* (`Dev / Go` becomes
+  *Other bookmarks › Dev › Go*); a category under `Menu` goes under *Other
+  bookmarks › Menu* in the Chromium family, which has no bookmarks menu. A folder that
+  a sync empties is removed; other empty folders are left alone.
+- **Safety.** A sync that would remove more than 20 bookmarks (and more than a tenth
+  of those paired) is held back, as when a browser lost its bookmarks. `life
+  bookmark sync status` says why; `life bookmark sync allow <browser>` (or *Allow* in
+  the app) lets the next sync go ahead.
+- **Several browsers** each sync with Life, and so with each other through it. If a
+  browser also syncs its bookmarks across computers itself (Firefox Sync, Chrome
+  sync), set up Life's sync for it on one computer only: on two, each would add the
+  bookmarks the other added, and the browser's sync would bring the copies over
+  (Life then leaves the second copy of a URL alone, but the browser keeps both).
+- **Not synced:** separators, the order inside a folder (Life adds new bookmarks at
+  the end), Firefox tags, and descriptions. Pause a browser with `life bookmark sync
+  pause <browser>`.
 
 #### Website (Hugo)
 
@@ -2463,6 +2554,11 @@ at one for its name, as used below):
       `bookmarks`, as `life bookmark import` does.
     - **Export** saves every bookmark as an HTML bookmark file, which every
       browser imports.
+    - **Browser sync** (↻, decision 0115) lists the browsers on this computer and
+      whether `life` is set up as their extension's host (*Set up these browsers*
+      does it, as `life bookmark sync install`), where the extension is, and the
+      browsers that sync, with their last sync and *Pause*, *Resume*, *Allow* (a
+      held-back sync) and *Forget*. See *Bookmarks in the browser*.
 - **Files**: a file manager over the network shares of Settings → Network
   shares (see *Network shares* above). On the left, *Locations*: every share
   with its protocol (SMB, WebDAV, SFTP, Disk) and a dot, green when it

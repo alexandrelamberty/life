@@ -30,9 +30,16 @@ What Life Suite does today, part by part. Planned features are in the
   desktop imports from a browser profile or a file and exports an HTML file. On
   Android, a link shared from another app becomes a new bookmark. Bookmarks and
   feeds are not in the All items list (search and notebooks still show them).
-- Browser sync, reading feeds and the Feeds screen are *later* (v0.10.0); until then
-  feeds open in the app's item list (from search or the palette). Bookmarks and
-  feeds are not published on the website.
+- Browser sync (decision 0115): the Life bookmarks extension for Firefox and the
+  Chromium family (Chrome, Chromium, Brave, Edge, Vivaldi), on Linux and Windows,
+  keeps the browser's bookmarks and yours the same both ways: titles, URLs and
+  folders (categories). A bookmark removed in the browser is archived in Life; one
+  archived or deleted in Life leaves the browser. `life bookmark sync install` (or
+  the app's Browser sync dialog) sets it up; a sync that would remove many bookmarks
+  waits for `life bookmark sync allow`. A Mozilla-signed Firefox build is *later*.
+- Reading feeds and the Feeds screen are *later* (v0.10.0); until then feeds open in
+  the app's item list (from search or the palette). Bookmarks and feeds are not
+  published on the website.
 - Notes, projects, articles, bookmarks and feeds have a `category` (`Software / Go`), each type
   its own: `life note list --category`, `life project categories`.
   `life <type> categories tree|add|mv|rm` shows the tree, makes an empty

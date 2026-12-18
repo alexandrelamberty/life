@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Life bookmarks</title>
+    <style>
+      body {
+        width: 18rem;
+        margin: 0;
+        padding: 0.8rem 0.9rem;
+        font: 13px/1.45 system-ui, sans-serif;
+        color: #1d1e20;
+        background: #fff;
+      }
+      @media (prefers-color-scheme: dark) {
+        body { color: #e8e6e3; background: #1d1e20; }
+        code { background: #2b2d30; }
+      }
+      h1 { display: flex; align-items: center; gap: 0.45rem; margin: 0 0 0.6rem; font-size: 14px; }
+      h1 img { width: 18px; height: 18px; }
+      p { margin: 0.35rem 0; }
+      .muted { color: #6b6e73; }
+      .error { color: #b4413a; }
+      .warn { color: #a3661f; }
+      code { padding: 0 0.25rem; border-radius: 3px; background: #f1f0ee; font-size: 12px; }
+      button {
+        margin-top: 0.6rem; padding: 0.35rem 0.8rem; border: none; border-radius: 6px;
+        background: #2e6b53; color: #fff; font: inherit; cursor: pointer;
+      }
+      button:disabled { opacity: 0.6; cursor: default; }
+    </style>
+  </head>
+  <body>
+    <h1><img src="icons/48.png" alt="" />Life bookmarks</h1>
+    <div id="status"><p class="muted">Not synced yet.</p></div>
+    <button id="now">Sync now</button>
+    <script src="sync.js"></script>
+    <script src="popup.js"></script>
+  </body>
+</html>

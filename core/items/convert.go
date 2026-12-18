@@ -38,14 +38,27 @@ func Convert(it *model.Item, to model.ItemType) error {
 		it.Extra = map[string]any{}
 	}
 	// Old values still at their type's default (idea status seed) carry no
-	// information and are not kept.
+	// information and are not kept, unless the new type has the field with
+	// another default: then the value is taken if valid there (an article's
+	// read_status unread on a bookmark, whose default is none), and an empty
+	// one goes to extra (a bookmark's empty read_status on an article
+	// becomes bookmark_read_status), so converting back restores either.
 	defaults, _ := model.NewMeta(it.Type)
 	old := map[string]any{}
+	onlyTaken := map[string]bool{} // defaults kept only for the new field
 	for _, f := range model.MetaFields(it.Meta) {
 		d, _ := model.MetaFieldByName(defaults, f.Name)
-		if v := f.Value(); v != nil && v != d.Value() {
-			old[f.Name] = v
+		v := f.Value()
+		if v == d.Value() {
+			if !takesOther(to, f.Name, v) {
+				continue
+			}
+			onlyTaken[f.Name] = v != nil
 		}
+		if v == nil {
+			v = ""
+		}
+		old[f.Name] = v
 	}
 	taken := map[string]bool{}
 	for _, f := range model.MetaFields(meta) {
@@ -72,7 +85,7 @@ func Convert(it *model.Item, to model.ItemType) error {
 		}
 	}
 	for k, v := range old {
-		if taken[k] {
+		if taken[k] || onlyTaken[k] {
 			continue
 		}
 		if _, clash := model.MetaFieldByName(meta, k); clash {
@@ -88,6 +101,17 @@ func Convert(it *model.Item, to model.ItemType) error {
 	}
 	it.Type, it.Meta = to, meta
 	return nil
+}
+
+// takesOther reports whether type to has field name with a default other
+// than v, and accepts v there or v is empty.
+func takesOther(to model.ItemType, name string, v any) bool {
+	m, _ := model.NewMeta(to)
+	f, ok := model.MetaFieldByName(m, name)
+	if !ok || f.Value() == v {
+		return false
+	}
+	return v == nil && f.Kind == model.FieldString || v != nil && f.SetValue(v) == nil && !fieldInvalid(m, name)
 }
 
 // fieldInvalid reports whether m's validation fails on field name.

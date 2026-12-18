@@ -22,7 +22,7 @@ the day-to-day mechanics.
 | `go vet ./...` | Static checks |
 | `gofmt -l .` | Lists files that need formatting (CI fails if any) |
 | `go mod tidy` | Keeps `go.mod`/`go.sum` clean (CI fails if it changes them) |
-| `task test` | `go vet` and `go test -race` |
+| `task test` | `go vet`, `go test -race`, and the browser extension's `node --test` |
 | `task cross` | What the CI cross job does: vet, link tests and build for every release target; vet and link tests for android/arm64 (no binaries: `core` and `app/services` only go into the Android app) |
 | `task sim` | The sync simulation at M2 acceptance size (5 clients × 10,000 operations, about an hour) |
 | `task fuzz` | Fuzz the merge code (`FUZZTIME=10m task fuzz` for longer) |
@@ -60,6 +60,10 @@ core/            shared library for every client and the server (no HTTP, no UI)
   bookmarks/     browser bookmarks: read Firefox places.sqlite (from a copy), Chromium
                  Bookmarks and Netscape HTML, write HTML, find profiles and the default
                  browser, import as bookmark items (decision 0113)
+  browsersync/   two-way sync with browsers (decision 0115): the pure three-way Merge,
+                 the native messaging Session the extension talks to (host.go), host
+                 manifests and registry keys per browser (install.go), the synced
+                 browser profiles (targets.go)
   site/          Hugo website from published items: site.toml, page bundles, body
                  rewriting, theme install, running hugo (decision 0042)
   render/        Markdown → sanitised HTML for the apps: wikilinks, attachment URLs,
@@ -152,6 +156,11 @@ internal/synctest/   real server + clients in one process: sync scenarios and th
 spikes/mobile/   M2 mobile spike (decision 0019): Go half, and in app/ the Wails app
                  (a separate Go module, outside `./...`; see its README)
 migrations/      SQL migrations per role + embed.go
+extension/       the Life bookmarks browser extension (decision 0115): src/ (background.js,
+                 sync.js with what the tests check, popup), manifest.firefox.json and
+                 manifest.chromium.json (its "key" fixes the unpacked extension's ID,
+                 browsersync.ChromiumID), extension.go embeds it for `life` to write
+                 out; tests: `node --test extension/src`
 testdata/radicale/  a small Radicale storage folder for the importer tests
 scripts/         dav-smoke.sh: DAV checks against a running server (docs/dav-compat.md);
                  vendor-site-js.sh: copies mermaid and viz.js from the app's node_modules
@@ -291,6 +300,11 @@ To change the schema:
    the rows, drop the old table, rename the new one, and create its indexes again
    (migration 0007, decision 0112). This works inside the runner's transaction
    with foreign keys on, as long as no table references the rebuilt one.
+7. A table one role has alone (client: `outbox`, `bases`, `sync_state`,
+   `settings`, `browser_targets`, `browser_pairs`) is named in `clientOnly` or
+   `serverOnly` in `core/store/store_test.go`, its automatic indexes in
+   `TestSharedSchemaIdentical`. Client and server numbering need not match
+   (client 0008 has no server twin).
 
 To inspect a database, use any SQLite shell, for example
 `sqlite3 ~/.local/share/life/life.db .schema`.
@@ -323,6 +337,13 @@ To inspect a database, use any SQLite shell, for example
   which the killed-edit test (`TestRecoverKilledEdit`) uses to kill a real process.
 - Golden files: `core/render/testdata/*.md` render to the `.html` next to them; after an
   intended change, rewrite them with `go test ./core/render -update` and review the diff.
+- The browser extension's pure parts (`extension/src/sync.js`) are tested with
+  `node --test extension/src` (`task test` and CI run it). The rest of browser sync
+  is tested in Go: `core/browsersync` runs whole syncs against a fake browser that
+  applies the changes as the extension does. A real browser is checked by hand: a
+  throwaway profile (`--user-data-dir` under a temporary `HOME`) with
+  `--load-extension`, and the host manifest's program a script that sets `LIFE_DB`
+  to a scratch database.
 - Frontend tests (Vitest) run with `TZ=Europe/Brussels` (set in `vite.config.ts`) so
   calendar layout is tested across DST changes. Components have no unit tests:
   `svelte-check` types them against the bindings, and behaviour lives in
@@ -396,8 +417,8 @@ To inspect a database, use any SQLite shell, for example
 
 | Workflow | Runs |
 | --- | --- |
-| `.forgejo/workflows/ci.yml` (main) | `test` on the `ci` runner: gofmt, tidy check, vet, `go test -race` on linux/amd64. `cross` on the `build` runner: vet, link all tests and build for linux/amd64, linux/arm64, darwin/arm64, windows/amd64 without cgo, and vet and link (no build) for android/arm64. `frontend` on the `ci` runner: `npm ci`, `svelte-check`, Vitest, `vite build` in `app/wails/frontend`. `app` on the `ci` runner: installs gcc, pkg-config and the GTK 4 and WebKitGTK 6 dev packages with `apt-get` (the runner must allow it, as root or with sudo), checks that `frontend/bindings` match what `wails3 generate bindings` makes, builds the frontend, then `go vet`, `go test` and a production build of `app/wails` |
-| `.github/workflows/ci.yml` | On every push of a branch other than `master` to GitHub, and called by `release.yml` (so on `master` it runs once, inside the edge build, which waits for it): `go test -race` natively on linux/amd64, linux/arm64 and windows/amd64; `svelte-check` and Vitest; `release-tooling`: shellcheck of the release and install scripts, `scripts/release/version_test.sh`, `scripts/release/notes_test.sh`, `goreleaser check` |
+| `.forgejo/workflows/ci.yml` (main) | `test` on the `ci` runner: gofmt, tidy check, vet, `go test -race` on linux/amd64. `cross` on the `build` runner: vet, link all tests and build for linux/amd64, linux/arm64, darwin/arm64, windows/amd64 without cgo, and vet and link (no build) for android/arm64. `frontend` on the `ci` runner: `npm ci`, `svelte-check`, Vitest, `vite build` in `app/wails/frontend`, and `node --test` of the browser extension. `app` on the `ci` runner: installs gcc, pkg-config and the GTK 4 and WebKitGTK 6 dev packages with `apt-get` (the runner must allow it, as root or with sudo), checks that `frontend/bindings` match what `wails3 generate bindings` makes, builds the frontend, then `go vet`, `go test` and a production build of `app/wails` |
+| `.github/workflows/ci.yml` | On every push of a branch other than `master` to GitHub, and called by `release.yml` (so on `master` it runs once, inside the edge build, which waits for it): `go test -race` natively on linux/amd64, linux/arm64 and windows/amd64; `svelte-check`, Vitest and the browser extension's `node --test`; `release-tooling`: shellcheck of the release and install scripts, `scripts/release/version_test.sh`, `scripts/release/notes_test.sh`, `goreleaser check` |
 | `.github/workflows/release.yml` | A `v*.*.*` tag: the release (next section). By hand (Actions → release → Run workflow): a dry run whose files stay as workflow artifacts |
 | `.github/workflows/edge.yml` | Every push to `master` (not docs-only): `release.yml` in edge mode, which replaces the `edge` pre-release and `ghcr.io/alexandrelamberty/lifed:edge` |
 | `.github/dependabot.yml` | Weekly updates of the pinned actions, the Go modules (both `go.mod`) and the npm packages, one grouped pull request each |

@@ -185,6 +185,7 @@ Keystore (encrypted app preferences `wails_secure`, key `life-token:<server URL>
 | `~/.local/share/life/life.db.before-restore-<time>` | The database a restore replaced (`life restore` it to undo). Delete it when you no longer need it |
 | `~/.local/share/life/life.db.restoring` | The backup being restored, while `life restore` runs; removed after |
 | `~/.local/share/life/blobs/` | Attachment files, named by SHA-256 (`blobs/ab/cd/<sha256>`). Always in the folder of the database, so `--db` and `LIFE_DB` move it too. Files are never removed from it automatically |
+| `~/.local/share/life/browser-extension/` | The Life bookmarks extension, written by `life bookmark sync install` (decision 0115): `chromium/` to load unpacked in the Chromium family, `firefox.zip` for Firefox. Written again by each install; safe to delete when no browser loads it from there |
 | `~/.local/state/life/desktop.json` | The desktop app's own preferences (theme, `site_dir`: the folder of Settings → Website, `keep_quick_list`: Settings → Appearance → Keep the quick list open after opening an item, `palette_open`: `viewer` when Ctrl+K opens items in the quick viewer, absent for this window, `keep_viewers`: the quick viewers' pin, each item in a viewer of its own, `language`: Settings → Appearance → Language, absent for the system's, `system_languages`: the web view's languages, for notifications written while no page runs, `saved_filters`: the menu's saved filters, each an `id`, a `name`, a list `type` and its `query`, decision 0099). Written by the app |
 | `~/.local/state/life/app.log`, `app.log.1` | The app's log (decision 0067): what the desktop or Android app reports about itself, sync runs that changed something or failed, and errors, one line each, shown in Settings → Logs. Past 256 KiB it becomes `app.log.1` and a new one starts. Written by the app; the CLI writes nothing to it. Safe to delete |
 | `~/.local/state/life/favicons/` | The bookmarks' site icons (decision 0114): `<host>.icon` for a site's icon, `<host>.none` for a site that has none. An icon is fetched again after 30 days, a missing one after 7; with `app.favicons` off nothing is written. Safe to delete |
@@ -215,6 +216,19 @@ the browser may stay open. They look in these folders:
 | Vivaldi | `~/.config/vivaldi`, `~/.var/app/com.vivaldi.Vivaldi/config/vivaldi` | `%LOCALAPPDATA%\Vivaldi\User Data` |
 
 `~/.config` stands for `$XDG_CONFIG_HOME` when it is set, as the browsers read it.
+
+`life bookmark sync install` (decision 0115) writes the extension's host manifest,
+`org.lifesuite.bookmarks.json`, which tells a browser to start `life` for the Life
+bookmarks extension:
+
+| Browser | Linux | Windows |
+| --- | --- | --- |
+| Firefox | `~/.mozilla/native-messaging-hosts/` | `%LOCALAPPDATA%\life\browser\org.lifesuite.bookmarks.firefox.json`, named by the registry key `HKCU\Software\Mozilla\NativeMessagingHosts\org.lifesuite.bookmarks` |
+| Chromium family | `NativeMessagingHosts/` in the browser's folder above (`~/.config/google-chrome/NativeMessagingHosts/`…) | `%LOCALAPPDATA%\life\browser\org.lifesuite.bookmarks.chromium.json`, named by `HKCU\Software\<vendor>\NativeMessagingHosts\org.lifesuite.bookmarks` (`Google\Chrome`, `Chromium`, `BraveSoftware\Brave-Browser`, `Microsoft\Edge`, `Vivaldi`) |
+
+A browser counts as found when it has written its own files: `profiles.ini` for
+Firefox, `Local State` for the others. `life bookmark sync uninstall` removes the
+manifests and keys.
 In the Chromium family each profile is a folder (`Default`, `Profile 1`…) with a
 `Bookmarks` file; `Local State` names them and says which was used last, the default
 one. The default browser is what `xdg-settings get default-web-browser` says, else

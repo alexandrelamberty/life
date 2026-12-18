@@ -88,6 +88,10 @@ func site(raw string) string {
 	return u.Scheme + "://" + u.Host
 }
 
+// ToItem is the new bookmark item of b, as an import makes it (decision
+// 0113); browser sync makes its items the same way.
+func ToItem(b Bookmark, now time.Time) (*model.Item, error) { return toItem(b, now) }
+
 // toItem makes the bookmark item of b: title (the URL when it has none),
 // url, site, category, tags and description as the body; its ID and created
 // time from when it was added (now when unknown).
@@ -185,7 +189,7 @@ func Import(ctx context.Context, svc *items.Service, bms []Bookmark, opts Import
 		return rep, nil
 	}
 	err = svc.DB.Update(ctx, func(tx *store.Tx) error {
-		nb, err := notebookTx(tx, opts.Notebook, now)
+		nb, err := NotebookTx(tx, opts.Notebook, now)
 		if err != nil {
 			return err
 		}
@@ -206,8 +210,8 @@ func Import(ctx context.Context, svc *items.Service, bms []Bookmark, opts Import
 	return rep, nil
 }
 
-// notebookTx is the notebook slug, made when missing (with its outbox row).
-func notebookTx(tx *store.Tx, slug string, now time.Time) (*model.Collection, error) {
+// NotebookTx is the notebook slug, made when missing (with its outbox row).
+func NotebookTx(tx *store.Tx, slug string, now time.Time) (*model.Collection, error) {
 	nb, err := tx.CollectionBySlug(model.KindNotebook, slug)
 	if errors.Is(err, store.ErrNotFound) {
 		ts := model.Timestamp{Time: now.UTC().Truncate(time.Millisecond)}
@@ -229,7 +233,7 @@ func Save(ctx context.Context, svc *items.Service, it *model.Item, slug string) 
 		return svc.Save(ctx, it, slug)
 	}
 	return svc.DB.Update(ctx, func(tx *store.Tx) error {
-		nb, err := notebookTx(tx, DefaultNotebook, time.Now())
+		nb, err := NotebookTx(tx, DefaultNotebook, time.Now())
 		if err != nil {
 			return err
 		}

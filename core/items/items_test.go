@@ -260,6 +260,24 @@ func TestConvert(t *testing.T) {
 		t.Errorf("back to idea: meta %+v extra %v", im, idea.Extra)
 	}
 
+	// An article's read_status unread is its default but not a bookmark's
+	// (none); a bookmark's none is not valid on an article. Both come back.
+	for _, rs := range []model.ReadStatus{model.ReadUnread, ""} {
+		bm := &model.Item{Type: model.TypeBookmark, Title: "B", Meta: &model.BookmarkMeta{URL: "https://go.dev", ReadStatus: rs}, Extra: map[string]any{}}
+		if err := Convert(bm, model.TypeArticle); err != nil {
+			t.Fatal(err)
+		}
+		if am := bm.Meta.(*model.ArticleMeta); am.ReadStatus != model.ReadUnread {
+			t.Errorf("bookmark %q → article: meta %+v extra %v", rs, am, bm.Extra)
+		}
+		if err := Convert(bm, model.TypeBookmark); err != nil {
+			t.Fatal(err)
+		}
+		if m := bm.Meta.(*model.BookmarkMeta); m.ReadStatus != rs || len(bm.Extra) != 0 {
+			t.Errorf("bookmark %q back: meta %+v extra %v", rs, m, bm.Extra)
+		}
+	}
+
 	memo := &model.Item{Type: model.TypeMemo, Body: "Call Bob\nabout it", Meta: &model.MemoMeta{}, Extra: map[string]any{}}
 	if err := Convert(memo, model.TypeNote); err != nil || memo.Title != "Call Bob" {
 		t.Errorf("memo → note: title %q, %v", memo.Title, err)

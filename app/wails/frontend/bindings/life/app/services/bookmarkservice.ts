@@ -30,6 +30,13 @@ export function Add($in: $models.NewBookmark): $CancellablePromise<$models.Added
 }
 
 /**
+ * BrowserSync reads the state of browser sync.
+ */
+export function BrowserSync(): $CancellablePromise<$models.BrowserSync | null> {
+    return $Call.ByID(1961183428);
+}
+
+/**
  * Browsers lists this computer's browser profiles with bookmarks, the
  * default browser's first (decision 0113). Desktop only.
  */
@@ -59,4 +66,21 @@ export function Import(src: $models.BookmarkSource, dryRun: boolean): $Cancellab
  */
 export function SameURL(raw: string): $CancellablePromise<$models.ItemSummary | null> {
     return $Call.ByID(3914023608, raw);
+}
+
+/**
+ * SetBrowser pauses, resumes, allows or forgets a browser profile: change
+ * is pause, resume, allow or forget.
+ */
+export function SetBrowser(id: string, change: string): $CancellablePromise<$models.BrowserSync | null> {
+    return $Call.ByID(930833109, id, change);
+}
+
+/**
+ * SetUpBrowserSync registers the life program with the browsers named
+ * (those found when none is) and writes the extension, as `life bookmark
+ * sync install` does.
+ */
+export function SetUpBrowserSync(browsers: string[] | null): $CancellablePromise<$models.BrowserSync | null> {
+    return $Call.ByID(955380285, browsers);
 }

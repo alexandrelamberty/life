@@ -71,6 +71,9 @@ jobs:
         run: npm run check
       - name: vitest
         run: npm test
+      - name: browser extension (decision 0115)
+        working-directory: extension
+        run: node --test src
 
   # The release tooling: scripts and GoReleaser config.
   release-tooling:

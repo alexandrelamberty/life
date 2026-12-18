@@ -21,9 +21,10 @@ import (
 // BookmarkService adds bookmarks from the app, imports them from the
 // browsers, exports them, and serves their sites' icons (decision 0114).
 type BookmarkService struct {
-	a      *App
-	client *http.Client
-	icons  *faviconCache
+	a       *App
+	client  *http.Client
+	icons   *faviconCache
+	program func() string // the life program; nil = lifeProgram (tests set it)
 }
 
 func newBookmarkService(a *App) *BookmarkService {

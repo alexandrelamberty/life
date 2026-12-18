@@ -6,6 +6,9 @@
 import * as locales$0 from "../locales/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as browsersync$0 from "../../core/browsersync/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as client$0 from "../../core/client/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -179,6 +182,24 @@ export interface BrowserProfile {
      */
     "system_default": boolean;
     "install": string;
+}
+
+/**
+ * BrowserSync is the state the Browser sync dialog shows.
+ */
+export interface BrowserSync {
+    "hosts": browsersync$0.HostState[] | null;
+    "browsers": browsersync$0.Target[] | null;
+
+    /**
+     * the life program found, "" when none
+     */
+    "program": string;
+
+    /**
+     * where Set up writes the extension
+     */
+    "extension": string;
 }
 
 /**

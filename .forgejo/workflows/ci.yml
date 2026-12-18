@@ -76,6 +76,9 @@ jobs:
         run: npm run check
       - name: vitest
         run: npm test
+      - name: browser extension (decision 0115)
+        working-directory: extension
+        run: node --test src
       - name: build
         run: npm run build
 
