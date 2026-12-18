@@ -674,7 +674,7 @@ feeds have no `publish` (they are not put on the website).
 | `life <type> convert <ref> <new-type>` | Change the type. Fields the new type lacks move to extra fields, so converting back restores them |
 | `life memo "text"` | Capture a memo in one line |
 | `life idea promote <ref>` | Create a project from an idea; both are linked and the idea's `promoted_to` is set |
-| `life article\|bookmark\|feed add <url> [--title t] [--tag t]… [--collection c]` | Save an article, a bookmark or a feed by URL; the title is the URL unless `--title`. A bookmark or feed whose URL is already saved (a trailing slash does not count) is refused with exit code 5. Fetching an article's content, a page's title and a feed's entries are *later* |
+| `life article\|bookmark\|feed add <url> [--title t] [--tag t]… [--collection c]` | Save an article, a bookmark or a feed by URL; the title is the URL unless `--title`. A bookmark or feed whose URL is already saved (a trailing slash does not count) is refused with exit code 5. A bookmark goes to the notebook `bookmarks` (made when missing) unless `--collection` names one. Fetching an article's content, a page's title and a feed's entries are *later* |
 | `life bookmark browsers` | The browser profiles with bookmarks on this computer (Firefox, Chrome, Chromium, Brave, Edge, Vivaldi; Linux and Windows), each with its bookmark count; DEFAULT says which is the default browser and each browser's default profile |
 | `life bookmark import [browser\|file] [--profile p] [--notebook n] [--dry-run]` | Import bookmarks from a browser (the default browser when none is named; its default profile unless `--profile`) or a file (an exported `.html`, a `places.sqlite`, a Chromium `Bookmarks`). Folders become categories under `Toolbar`, `Menu`, `Other` or `Mobile`; Firefox tags become tags; a URL already bookmarked is skipped. New bookmarks go to the notebook `bookmarks` (made when missing). Lists failures, or everything with `--dry-run` |
 | `life bookmark export [file] [--archived]` | Write the bookmarks as an HTML bookmark file, which every browser imports (stdout without a file) |
@@ -2454,7 +2454,7 @@ at one for its name, as used below):
       later*. A URL saved already is pointed out as you type (`http`/`https`,
       `www.`, a trailing slash and tracking parameters do not count); adding it
       opens that bookmark instead. It goes to the notebook the list shows, else
-      your default notebook.
+      to the notebook `bookmarks`, where imports go (made when missing).
     - **Import** (the arrow into a page) lists the browser profiles with bookmarks
       on this computer, the default browser first (as `life bookmark browsers`), and
       *A file…* (an exported `.html`, a Chromium `Bookmarks`, a Firefox

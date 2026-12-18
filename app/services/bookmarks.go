@@ -98,7 +98,7 @@ func (s *BookmarkService) Add(in NewBookmark) (*AddedBookmark, error) {
 	if it.Title == "" {
 		it.Title = s.pageTitle(ctx, u)
 	}
-	if err := s.a.c.Items.Save(ctx, it, in.Notebook); err != nil {
+	if err := bookmarks.Save(ctx, s.a.c.Items, it, in.Notebook); err != nil {
 		return nil, err
 	}
 	s.a.changed()

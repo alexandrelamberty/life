@@ -31,7 +31,9 @@ a URL rather than by writing.
   `<title>`, the first MiB of the page, 10 s), else uses the URL. A URL saved
   already (`items.URLKey`) is shown as it is typed (`SameURL`), and adding it
   opens that bookmark instead of adding a second. It goes to the notebook of
-  the list shown, else the default notebook. The item list's text filter also
+  the list shown, else to `bookmarks`, the notebook imports go to (made when
+  missing; `bookmarks.Save`, used by `life bookmark add` and MCP's
+  `bookmark_create` too, which also take a notebook). The item list's text filter also
   matches the `url` field, so a pasted address finds its bookmark.
 - **Import and export on the desktop.** Import lists the browser profiles
   (`BookmarkService.Browsers`, the system's default browser first) and *A

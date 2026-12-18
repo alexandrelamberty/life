@@ -9,6 +9,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"life/core/bookmarks"
 	"life/core/doc"
 	"life/core/editflow"
 	"life/core/items"
@@ -552,7 +553,13 @@ func (e *env) urlAddCmd(t model.ItemType) *cobra.Command {
 				it.Title = url
 			}
 			it.Tags = model.NormalizeTags(o.tags)
-			if err := a.items.Save(ctx, it, o.collection); err != nil {
+			save := a.items.Save
+			if t == model.TypeBookmark { // in the notebook bookmarks by default (decision 0114)
+				save = func(ctx context.Context, it *model.Item, slug string) error {
+					return bookmarks.Save(ctx, a.items, it, slug)
+				}
+			}
+			if err := save(ctx, it, o.collection); err != nil {
 				return err
 			}
 			return e.reportItem(ctx, a, "created", it)

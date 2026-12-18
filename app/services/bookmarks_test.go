@@ -37,7 +37,7 @@ func TestBookmarkAdd(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Existing || got.Item.Title != "The Go blog" || got.Item.Type != "bookmark" {
+	if got.Existing || got.Item.Title != "The Go blog" || got.Item.Type != "bookmark" || got.Item.Notebook != "bookmarks" {
 		t.Fatalf("added %+v", got.Item)
 	}
 	fields := map[string]string{}

@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"life/core/bookmarks"
 	"life/core/items"
 	"life/core/model"
 	"life/core/search"
@@ -401,7 +402,13 @@ func createTool(k itemKind, before func(context.Context, *Env, *model.Item) erro
 					return itemSummary{}, err
 				}
 			}
-			if err := env.C.Items.Save(ctx, it, slug); err != nil {
+			save := env.C.Items.Save
+			if k.Type == model.TypeBookmark { // in the notebook bookmarks by default (decision 0114)
+				save = func(ctx context.Context, it *model.Item, slug string) error {
+					return bookmarks.Save(ctx, env.C.Items, it, slug)
+				}
+			}
+			if err := save(ctx, it, slug); err != nil {
 				return itemSummary{}, err
 			}
 			nb, err := notebooks(ctx, env)

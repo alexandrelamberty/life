@@ -474,3 +474,46 @@ func TestImport(t *testing.T) {
 		t.Fatalf("read back %d, %v", len(back), err)
 	}
 }
+
+func TestSave(t *testing.T) {
+	db, err := store.Open(ctx, filepath.Join(t.TempDir(), "life.db"), store.RoleClient)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	svc := items.New(db, "inbox")
+	slugOf := func(it *model.Item) string {
+		t.Helper()
+		c, err := db.Collection(ctx, it.CollectionID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return c.Slug
+	}
+	add := func(url, slug string) *model.Item {
+		t.Helper()
+		it, err := svc.NewItem(model.TypeBookmark)
+		if err != nil {
+			t.Fatal(err)
+		}
+		it.Meta.(*model.BookmarkMeta).URL, it.Title = url, url
+		if err := Save(ctx, svc, it, slug); err != nil {
+			t.Fatal(err)
+		}
+		return it
+	}
+	// No notebook named: bookmarks, made the first time, found after.
+	a, b := add("https://go.dev/", ""), add("https://svelte.dev/", "")
+	if slugOf(a) != DefaultNotebook || a.CollectionID != b.CollectionID {
+		t.Errorf("default notebooks %s, %s", slugOf(a), slugOf(b))
+	}
+	// A notebook named is kept.
+	if c := add("https://sqlite.org/", "inbox"); slugOf(c) != "inbox" {
+		t.Errorf("named notebook %s", slugOf(c))
+	}
+	// A saved bookmark stays where it is.
+	a.Title = "Go"
+	if err := Save(ctx, svc, a, ""); err != nil || slugOf(a) != DefaultNotebook {
+		t.Errorf("resave in %s, %v", slugOf(a), err)
+	}
+}
