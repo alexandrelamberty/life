@@ -1,54 +1,47 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/brand/banner-dark.png">
-  <img alt="Life Suite: notes, tasks, calendar, journal and contacts, offline on every device, synced through your own server" src="docs/brand/banner-light.png">
+  <img alt="Life Suite: notes, tasks, calendar, journal, contacts, bookmarks and feeds, offline first, on your own server. The desktop app with the phone app in front of it." src="docs/brand/banner-light.png">
 </picture>
+
+<p align="center">
+  <a href="https://github.com/alexandrelamberty/life/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/alexandrelamberty/life?include_prereleases&label=release&color=2e6b53"></a>
+  <a href="https://github.com/alexandrelamberty/life/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/alexandrelamberty/life/ci.yml?branch=master&label=ci"></a>
+  <img alt="Linux, Windows, Android" src="https://img.shields.io/badge/platforms-Linux%20%C2%B7%20Windows%20%C2%B7%20Android-2e6b53">
+  <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-2e6b53"></a>
+</p>
 
 # Life Suite
 
-A self-hosted suite for personal data: notes, memos, ideas, projects and articles
-as Markdown, plus calendars, tasks, journal and contacts over CalDAV/CardDAV.
-Every device keeps a full local copy, works offline and syncs through your own
-server. Conflicts never overwrite data silently.
+Your notes, tasks, calendar, journal and contacts, your bookmarks and the feeds
+you follow, in one app on the desktop, the phone and the command line. Every
+device keeps a full copy, works offline and syncs through a server you run
+yourself.
+
+| | |
+| --- | --- |
+| **Yours** | One server you run: one Go binary and one SQLite file. No account anywhere else. |
+| **Offline first** | Every device keeps all your data. Changes wait on the device and sync when the network is back; edits from two devices merge field by field and line by line. |
+| **Open standards** | Calendars and contacts over CalDAV and CardDAV (DAVx⁵, Thunderbird…), notes as Markdown, feeds as OPML, an export to plain files and git. |
+| **All in one place** | Links, backlinks, tags and one search across everything; a command palette, quick capture and a tray icon on the desktop. |
+
+| Part | What it is |
+| --- | --- |
+| **Desktop app** | Today, tasks, calendar, journal, contacts, notes, bookmarks, feeds, files and whiteboards in one window. Linux and Windows. |
+| **Android app** | The same app on a phone or tablet, with a touch layout and background sync. |
+| **`life`** | An offline-first CLI: everything in `$EDITOR` as Markdown. |
+| **`lifed`** | The server: a sync API for the apps, and CalDAV/CardDAV for other apps (a drop-in replacement for Radicale). |
+
+The parts do not depend on each other: use any of them, with or without a server.
+
+## A look around
+
+The desktop app, in the light or dark theme to match yours (click a picture to
+see it full size).
 
 <a href="docs/screenshots/today-light.png"><picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/today-dark.png">
   <img alt="The desktop app's Today screen: overdue tasks, the day's agenda, shopping lists, the journal's week and pinned items" src="docs/screenshots/today-light.png">
 </picture></a>
-
-| Part | What it is |
-| --- | --- |
-| **`lifed`** | The server: one Go binary and one SQLite file. A sync API for the apps, and CalDAV/CardDAV for phones and other clients (a drop-in replacement for Radicale). |
-| **`life`** | An offline-first CLI: everything in `$EDITOR` as Markdown. |
-| **Desktop app** | Notes, tasks, calendar, journal, contacts, bookmarks and feeds in one window, with a command palette, quick capture and a tray icon. Linux and Windows. |
-| **Android app** | The same app on a phone or tablet, with a touch layout and background sync. |
-
-The parts do not depend on each other: use any of them, with or without a server.
-
-## Features
-
-- Notes, memos, ideas, projects and articles as Markdown, with tags, links,
-  backlinks, full-text search and attachments (images, audio, video, PDF, sheets).
-- Calendars, task lists, journals and address books that sync with DAVx⁵,
-  Thunderbird and other CalDAV/CardDAV clients.
-- Bookmarks imported from Firefox and the Chromium browsers and kept in sync
-  with them through an extension, in a library with triage and link checks.
-- Feeds (RSS, Atom, JSON Feed, YouTube) read by your server, with their read and
-  starred state on every device; videos and podcasts play in mpv.
-- Offline first: changes wait on the device and sync when the network is back.
-  Merging works field by field and line by line, and keeps both sides of a real
-  conflict.
-- A desktop app with live Markdown preview, a task board, a day/week/month
-  calendar and a Ctrl+K palette; an Android app that syncs in the background.
-- A Hugo website from the items you mark as published.
-- MCP tools, so an AI assistant can read and update your data, offline.
-- Backups, integrity checks, an export to Markdown files (optionally in git), and
-  an importer for Radicale.
-
-Everything in detail: [docs/features.md](docs/features.md).
-
-## A look around
-
-The desktop app, in the light or dark theme to match yours (click a picture to see it full size).
 
 <table>
 <tr>
@@ -112,6 +105,78 @@ The desktop app, in the light or dark theme to match yours (click a picture to s
 </td>
 </tr>
 </table>
+
+And on the phone, the same app with a touch layout:
+
+<table>
+<tr>
+<td width="33%">
+
+<a href="docs/screenshots/phone-today-light.png"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/phone-today-dark.png">
+  <img alt="The phone app's Today screen" src="docs/screenshots/phone-today-light.png">
+</picture></a>
+
+<p align="center"><b>Today</b></p>
+</td>
+<td width="33%">
+
+<a href="docs/screenshots/phone-calendar-light.png"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/phone-calendar-dark.png">
+  <img alt="The phone app's calendar agenda" src="docs/screenshots/phone-calendar-light.png">
+</picture></a>
+
+<p align="center"><b>Calendar</b></p>
+</td>
+<td width="33%">
+
+<a href="docs/screenshots/phone-items-light.png"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/phone-items-dark.png">
+  <img alt="The phone app's list of notes, ideas and projects" src="docs/screenshots/phone-items-light.png">
+</picture></a>
+
+<p align="center"><b>Items</b></p>
+</td>
+</tr>
+</table>
+
+## How it fits together
+
+<a href="docs/brand/ecosystem-light.png"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/ecosystem-dark.png">
+  <img alt="Your devices (desktop app, Android app, CLI) sync with lifed through its sync API; DAVx⁵, Thunderbird and other CalDAV/CardDAV apps reach it over CalDAV and CardDAV; lifed reads web feeds. On each device, without a server: the browser extension, MCP tools for AI assistants, network shares, a Hugo website and a Markdown export." src="docs/brand/ecosystem-light.png">
+</picture></a>
+
+Your own devices sync everything through `lifed`'s sync API; `/dav/` is there
+for other apps. A change made offline waits in the device's outbox, the server
+puts every change in one log, and each device merges what it pulls:
+
+<a href="docs/brand/sync-light.png"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/sync-dark.png">
+  <img alt="A phone edits a checklist and adds a task offline; back online it pushes them; lifed logs each change with a revision number; the laptop pulls them. The same checklist edited on both devices ends up with both edits." src="docs/brand/sync-light.png">
+</picture></a>
+
+## Features
+
+- Notes, memos, ideas, projects and articles as Markdown, with tags, links,
+  backlinks, full-text search and attachments (images, audio, video, PDF, sheets).
+- Calendars, task lists, journals and address books that sync with DAVx⁵,
+  Thunderbird and other CalDAV/CardDAV clients.
+- Bookmarks imported from Firefox and the Chromium browsers and kept in sync
+  with them through an extension, in a library with triage and link checks.
+- Feeds (RSS, Atom, JSON Feed, YouTube) read by your server, with their read and
+  starred state on every device; videos and podcasts play in mpv.
+- Offline first: changes wait on the device and sync when the network is back.
+  Merging works field by field and line by line, and keeps both sides of a real
+  conflict.
+- A desktop app with live Markdown preview, a task board, a day/week/month
+  calendar and a Ctrl+K palette; an Android app that syncs in the background.
+- A Hugo website from the items you mark as published.
+- MCP tools, so an AI assistant can read and update your data, offline.
+- Backups, integrity checks, an export to Markdown files (optionally in git), and
+  an importer for Radicale.
+
+Everything in detail: [docs/features.md](docs/features.md).
 
 ## Install
 
