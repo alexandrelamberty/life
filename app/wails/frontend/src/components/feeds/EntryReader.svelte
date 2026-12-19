@@ -24,8 +24,8 @@
   import Rss from '@lucide/svelte/icons/rss'
   import Star from '@lucide/svelte/icons/star'
   import IconButton from '../IconButton.svelte'
+  import PanelRightClose from '@lucide/svelte/icons/panel-right-close'
   import Markdown from '../Markdown.svelte'
-  import PanelToggles from '../PanelToggles.svelte'
   import EmptyState from '../ui/EmptyState.svelte'
   import Favicon from '../ui/Favicon.svelte'
   import Segmented from '../ui/Segmented.svelte'
@@ -46,7 +46,7 @@
     feedOf,
     mode = $bindable(),
     readerEl = $bindable(),
-    showToggles,
+    onhide,
     layout,
     onlayout,
     onmove,
@@ -69,7 +69,8 @@
     feedOf: Map<string, FeedSubscription>
     mode: 'reader' | 'original'
     readerEl?: HTMLElement
-    showToggles: boolean
+    /** hides the reader (the list layout only); absent elsewhere */
+    onhide?: () => void
     /** the reader alone: the layout switch is here, the list being hidden */
     layout?: FeedsLayout
     onlayout?: (l: FeedsLayout) => void
@@ -127,8 +128,8 @@
         <a class="back" href={feedsHref({ ...place, entry: '' })} aria-label={scope}><ChevronLeft size={20} /></a>
       {:else if layout === 'reader' && onlayout}
         <Segmented options={layouts} value={layout} label={t('feeds.layout')} onchange={(id) => onlayout(id as FeedsLayout)} />
-      {:else if showToggles}
-        <PanelToggles panels={['list']} />
+      {:else if onhide}
+        <IconButton icon={PanelRightClose} label={t('feeds.reader.hide')} onclick={onhide} />
       {/if}
       <IconButton icon={ChevronUp} label={t('feeds.previous')} disabled={position <= 1} onclick={() => onmove(-1)} />
       <IconButton icon={ChevronDown} label={t('feeds.next')} disabled={!next} onclick={() => onmove(1)} />
@@ -220,6 +221,9 @@
   {:else if error}
     <p class="error">{error}</p>
   {:else if !app.mobile}
+    {#if onhide}
+      <header class="top empty"><IconButton icon={PanelRightClose} label={t('feeds.reader.hide')} onclick={onhide} /></header>
+    {/if}
     <div class="placeholder">
       <EmptyState title={t('feeds.pick')} hint={t('feeds.keys')} icon={Rss} />
     </div>
@@ -455,10 +459,15 @@
     padding: 1rem 1.5rem;
     color: var(--danger);
   }
+  .top.empty {
+    /* in line with the bar of an entry open: its progress line is 3px */
+    padding-top: calc(0.6rem + 3px);
+  }
   .placeholder {
     display: flex;
     align-items: center;
     justify-content: center;
-    height: 100%;
+    flex: 1;
+    min-height: 0;
   }
 </style>

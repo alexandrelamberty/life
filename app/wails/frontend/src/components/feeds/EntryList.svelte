@@ -14,12 +14,12 @@
   import Clock from '@lucide/svelte/icons/clock'
   import LayoutGrid from '@lucide/svelte/icons/layout-grid'
   import List from '@lucide/svelte/icons/list'
-  import PanelRightClose from '@lucide/svelte/icons/panel-right-close'
   import PanelRightOpen from '@lucide/svelte/icons/panel-right-open'
   import Search from '@lucide/svelte/icons/search'
   import Star from '@lucide/svelte/icons/star'
   import X from '@lucide/svelte/icons/x'
   import IconButton from '../IconButton.svelte'
+  import PanelToggles from '../PanelToggles.svelte'
   import Splitter from '../Splitter.svelte'
   import EmptyState from '../ui/EmptyState.svelte'
   import Favicon from '../ui/Favicon.svelte'
@@ -62,7 +62,7 @@
     loadingMore: boolean
     hasFeeds: boolean
     now: Date
-    /** the reader column is on screen (the list layout's hide button) */
+    /** the reader column is on screen (else the list offers to show it) */
     readerOpen?: boolean
     listEl?: HTMLElement
     sentinel?: HTMLElement
@@ -147,13 +147,11 @@
     <span class="spacer"></span>
     {#if !app.mobile}
       <Segmented options={layouts} value={layout} label={t('feeds.layout')} onchange={(id) => onlayout(id as FeedsLayout)} />
-      {#if layout === 'list'}
-        <!-- hides the reader so the list takes the width; an entry opened shows it again -->
-        <IconButton
-          icon={readerOpen ? PanelRightClose : PanelRightOpen}
-          label={readerOpen ? t('feeds.reader.hide') : t('feeds.reader.show')}
-          onclick={onreader}
-        />
+      <!-- the feeds column hides only while an entry is open beside the list (decision 0060) -->
+      {#if place.entry}<PanelToggles panels={['list']} />{/if}
+      <!-- the reader hidden: its button is here, the reader's own bar being gone -->
+      {#if layout === 'list' && !readerOpen}
+        <IconButton icon={PanelRightOpen} label={t('feeds.reader.show')} onclick={onreader} />
       {/if}
     {/if}
     {#if place.state !== 'starred' && place.view !== 'later'}

@@ -677,7 +677,7 @@
       next={nextRow}
       bind:mode
       bind:readerEl
-      showToggles={layout !== 'reader'}
+      onhide={layout === 'list' ? toggleReader : undefined}
       {layout}
       onlayout={setLayout}
       onmove={move}
