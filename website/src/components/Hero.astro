@@ -1,0 +1,50 @@
+---
+// The landing page's hero, in place of Starlight's (astro.config.mjs,
+// components.Hero): a centred headline, the actions and the hero picture.
+import { Icon as SlIcon } from '@astrojs/starlight/components'
+import Icon from './landing/Icon.astro'
+import ThemeImage from './ThemeImage.astro'
+import heroLight from '../assets/generated/hero-light.png'
+import heroDark from '../assets/generated/hero-dark.png'
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, '')
+const repo = 'https://github.com/alexandrelamberty/life'
+---
+
+<div class="lp-hero not-content">
+  <a class="lp-pill" href={`${base}/docs/changelog/`}>
+    <span class="lp-pill-tag">v0.10 preview</span>
+    <span>Bookmarks and feeds join your notes</span>
+    <Icon name="arrow-right" size={14} />
+  </a>
+  <h1>
+    Your life's data,<br />
+    <span class="lp-grad">on your own server.</span>
+  </h1>
+  <p class="lp-tagline">
+    Notes, tasks, calendar, journal and contacts, your bookmarks and the feeds you follow: one app on the
+    desktop, the phone and the command line. Every device keeps a full copy, works offline and syncs through a
+    server you run yourself.
+  </p>
+  <div class="lp-actions">
+    <a class="lp-btn lp-btn-primary" href={`${base}/docs/setup/`}>Get started <Icon name="arrow-right" size={16} /></a>
+    <a class="lp-btn lp-btn-ghost" href={`${repo}/releases/latest`}><Icon name="download" size={16} /> Download</a>
+    <a class="lp-btn lp-btn-ghost" href={repo}><SlIcon name="github" size="1rem" /> GitHub</a>
+  </div>
+  <ul class="lp-platforms">
+    <li><Icon name="monitor" size={15} /> Linux</li>
+    <li><Icon name="monitor" size={15} /> Windows</li>
+    <li><Icon name="smartphone" size={15} /> Android</li>
+    <li><Icon name="square-terminal" size={15} /> Command line</li>
+    <li><Icon name="server" size={15} /> Docker</li>
+  </ul>
+  <div class="lp-hero-shot">
+    <ThemeImage
+      light={heroLight}
+      dark={heroDark}
+      alt="The desktop app's Today screen, with the phone app's calendar in front of it"
+      class="lp-hero-img"
+      sizes="(min-width: 84rem) 76rem, 100vw"
+    />
+  </div>
+</div>

@@ -1,0 +1,25 @@
+---
+// A Lucide icon (ISC licence) from icons.json, drawn in the text colour.
+import icons from './icons.json'
+
+interface Props {
+  name: keyof typeof icons
+  size?: number
+  class?: string
+}
+const { name, size = 20, class: cls } = Astro.props
+---
+
+<svg
+  class={cls}
+  width={size}
+  height={size}
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.8"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+  aria-hidden="true"
+  set:html={icons[name]}
+/>

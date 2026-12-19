@@ -15,7 +15,8 @@ export default defineConfig({
       logo: { src: './src/assets/generated/logo.svg', alt: '' },
       favicon: '/favicon.svg',
       social: [{ icon: 'github', label: 'GitHub', href: repo }],
-      customCss: ['./src/styles/custom.css'],
+      customCss: ['@fontsource-variable/inter', '@fontsource-variable/jetbrains-mono', './src/styles/custom.css'],
+      components: { Hero: './src/components/Hero.astro' },
       head: [
         { tag: 'meta', attrs: { property: 'og:image', content: 'https://alexandrelamberty.github.io/life/og.png' } },
         { tag: 'meta', attrs: { name: 'twitter:card', content: 'summary_large_image' } },

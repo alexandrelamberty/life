@@ -31,7 +31,11 @@ to the screens.
   already needs; Astro 6 needs Node 22). A landing page (the hero, four
   reasons, the screens in tabs, the phone, the diagrams, install tabs) and
   the user and development docs with search, light and dark themes. The
-  spec and the decisions stay on GitHub, linked from the sidebar.
+  spec and the decisions stay on GitHub, linked from the sidebar. Every
+  page sits in a centred frame (84rem, two lines from the top bar down,
+  a dotted background outside), the header's items included; the landing
+  page has a hero of its own and bands that run across the frame. Text in
+  Inter, code in JetBrains Mono, both self-hosted (fontsource).
 - **The docs keep one copy.** `website/scripts/sync-docs.mjs` copies
   `docs/*.md` and `CHANGELOG.md` into the site at each build, turns each
   page's title into front matter, and points links at the site or, for

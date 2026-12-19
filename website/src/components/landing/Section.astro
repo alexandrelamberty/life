@@ -1,0 +1,28 @@
+---
+// One band of the landing page: a line across the frame above it, an
+// eyebrow, a title and a lead, then its content.
+interface Props {
+  id?: string
+  eyebrow?: string
+  title?: string
+  lead?: string
+  center?: boolean
+  tint?: boolean
+}
+const { id, eyebrow, title, lead, center = false, tint = false } = Astro.props
+---
+
+<section id={id} class:list={['lp-section', 'not-content', { 'lp-center': center, 'lp-tint': tint }]}>
+  <span class="lp-cross lp-cross-l" aria-hidden="true"></span>
+  <span class="lp-cross lp-cross-r" aria-hidden="true"></span>
+  {
+    (eyebrow || title || lead) && (
+      <header class="lp-head">
+        {eyebrow && <p class="lp-eyebrow">{eyebrow}</p>}
+        {title && <h2>{title}</h2>}
+        {lead && <p class="lp-lead">{lead}</p>}
+      </header>
+    )
+  }
+  <slot />
+</section>

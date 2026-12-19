@@ -185,8 +185,11 @@ spikes/mobile/   M2 mobile spike (decision 0019): Go half, and in app/ the Wails
                  (a separate Go module, outside `./...`; see its README)
 migrations/      SQL migrations per role + embed.go
 website/         the website (decision 0126): Astro Starlight, a landing page in
-                 src/content/docs/index.mdx; scripts/sync-docs.mjs copies docs/*.md and
-                 CHANGELOG.md in at each build (the docs stay the only copy)
+                 src/content/docs/index.mdx with its hero and bands in src/components
+                 (Hero.astro replaces Starlight's; landing/ holds Section, Icon and a Lucide
+                 subset); src/styles/custom.css has the colours, Inter and JetBrains Mono, and
+                 the centred frame every page sits in; scripts/sync-docs.mjs copies docs/*.md
+                 and CHANGELOG.md in at each build (the docs stay the only copy)
 extension/       the Life bookmarks browser extension (decision 0115): src/ (background.js,
                  sync.js with what the tests check, popup), manifest.firefox.json and
                  manifest.chromium.json (its "key" fixes the unpacked extension's ID,
