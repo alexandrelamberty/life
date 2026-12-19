@@ -126,7 +126,8 @@
     <IconButton kind="primary" icon={Plus} label={t('feeds.add')} onclick={onadd} />
   </header>
 
-  <div class="scroll">
+  <!-- The views and the Folders label stay; only the folders scroll. -->
+  <div class="top">
     <ul class="views">
       <li class:selected={isView('today')}>
         <a href={pick({ view: 'today' })}><Sun size={16} /><span class="name">{t('feeds.view.today')}</span><CountPill n={view?.today ?? 0} hideZero /></a>
@@ -146,6 +147,9 @@
       <span>{t('feeds.folders')}</span>
       <IconButton icon={FolderPlus} label={t('feeds.folder.new')} onclick={onnewfolder} size={15} flat />
     </div>
+  </div>
+
+  <div class="scroll">
     <ul class="folders">
       {#each groups as g (g.category)}
         {@const name = g.category || t('feeds.folder.none')}
@@ -233,11 +237,15 @@
   .spacer {
     flex: 1;
   }
+  .top {
+    flex: none;
+    padding: 0.2rem 0.5rem 0;
+  }
   .scroll {
     flex: 1;
     min-height: 0;
     overflow-y: auto;
-    padding: 0.2rem 0.5rem 1rem;
+    padding: 0 0.5rem 1rem;
   }
   ul {
     list-style: none;

@@ -123,7 +123,8 @@
     <IconButton kind="primary" icon={Plus} label={t('bookmarks.add')} onclick={onadd} />
   </header>
 
-  <div class="scroll">
+  <!-- The views and the Folders label stay; only the folders scroll. -->
+  <div class="top">
     <div class="label"><span>{t('bookmarks.views')}</span></div>
     <ul class="views">
       {#each views as v (v.id)}
@@ -141,6 +142,9 @@
       <span>{t('bookmarks.folders')}</span>
       <IconButton icon={FolderPlus} label={t('bookmarks.folder.new')} onclick={onnewfolder} size={15} flat />
     </div>
+  </div>
+
+  <div class="scroll">
     {#snippet branch(nodes: (CategoryNode & { from?: string })[], depth: number)}
       <ul class="tree">
         {#each nodes as n (n.path)}
@@ -237,11 +241,15 @@
   .anchor {
     display: inline-flex;
   }
+  .top {
+    flex: none;
+    padding: 0.2rem 0.5rem 0;
+  }
   .scroll {
     flex: 1;
     min-height: 0;
     overflow-y: auto;
-    padding: 0.2rem 0.5rem 1rem;
+    padding: 0 0.5rem 1rem;
   }
   ul {
     list-style: none;
