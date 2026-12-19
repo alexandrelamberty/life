@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { asBoardView, asView, doneSince, dueRel, inView, matches, priorityTone, repeatFreq, tagsOf, viewCounts } from './tasks'
+import { asBoardView, asView, doneSince, dueRel, firstOverdue, inView, matches, priorityTone, repeatFreq, tagsOf, viewCounts } from './tasks'
 
 const today = '2026-12-17'
 const task = (o: Partial<{ done: boolean; overdue: boolean; date: string; completed: string }> = {}) => ({
@@ -110,4 +110,18 @@ describe('repeatFreq', () => {
     expect(repeatFreq('FREQ=MONTHLY;INTERVAL=2')).toBe('custom')
   })
   it('none', () => expect(repeatFreq(' ')).toBe(''))
+})
+
+describe('firstOverdue', () => {
+  const t = (id: string, date: string, overdue = true) => ({ id, overdue, due: { date } })
+  it.each([
+    ['none late', [t('a', '2026-12-20', false)], undefined],
+    ['the only one', [t('a', '2026-12-01')], 'a'],
+    ['the oldest', [t('a', '2026-12-10'), t('b', '2026-12-02'), t('c', '2026-12-05')], 'b'],
+    ['first of a day', [t('a', '2026-12-02'), t('b', '2026-12-02')], 'a'],
+    ['not a task not late', [t('a', '2026-11-01', false), t('b', '2026-12-02')], 'b'],
+    ['empty', [], undefined],
+  ])('%s', (_, tasks, want) => {
+    expect(firstOverdue(tasks)?.id).toBe(want)
+  })
 })

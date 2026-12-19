@@ -112,6 +112,9 @@ in the desktop app, the Android app and the CLI.
   opens the shopping lists side by side, where an item is added, ticked or
   dragged to another list. A button in Today's Shopping panel opens it too;
   it is not in the menu (decision 0124).
+- Today's "n overdue" opens the Tasks screen on the Overdue tab with the
+  task due longest ago selected (it opened the Open tab, nothing selected).
+- The task drawer's title wraps onto more lines instead of being cut off.
 
 ### Upgrading
 

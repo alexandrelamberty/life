@@ -22,6 +22,7 @@
   import { addDays, isoDate } from '../lib/dates'
   import { href, itemHref } from '../lib/route'
   import { app, attempt, confirmDialog, draftHref, go } from '../lib/state.svelte'
+  import { firstOverdue } from '../lib/tasks'
   import { daysBetween, onDay } from '../lib/today'
 
   let events: Occurrence[] = $state([])
@@ -72,6 +73,9 @@
   })
 
   let overdue = $derived(tasks.filter((x) => x.overdue).length)
+  // The chip opens the Overdue tab with the most overdue task selected.
+  let late = $derived(firstOverdue(tasks))
+  let overdueHref = $derived(late ? href('task', late.id) + '?show=overdue' : href('tasks') + '?show=overdue')
   let lastEntry = $derived(journals[0]?.date ?? '')
   let journalAgo = $derived(lastEntry ? daysBetween(lastEntry, day) : -1)
 
@@ -105,7 +109,7 @@
     <span class="spacer"></span>
     <nav class="stats" aria-label={t('today.glance')}>
       {#if overdue}
-        <a class="stat danger" href={href('tasks')}><AlertTriangle size={15} />{t('today.stat.overdue', { n: overdue })}</a>
+        <a class="stat danger" href={overdueHref}><AlertTriangle size={15} />{t('today.stat.overdue', { n: overdue })}</a>
       {/if}
       <a class="stat" href={href('calendar', 'day', day)}><CalendarIcon size={15} />{events.length ? t('today.stat.events', { n: events.length }) : t('today.stat.no_events')}</a>
       {#if toBuy}

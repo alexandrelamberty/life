@@ -20,6 +20,7 @@
   import TaskCheck from './TaskCheck.svelte'
   import { TaskService, type Collection, type TaskDetail, type TaskInput } from '../../lib/api'
   import { addDays, isoDate, parseDate } from '../../lib/dates'
+  import { autosize, oneLine } from '../../lib/autosize'
   import { tagList } from '../../lib/fields'
   import { href } from '../../lib/route'
   import { app, attempt, openDraft } from '../../lib/state.svelte'
@@ -164,15 +165,18 @@
   <div class="title">
     <TaskCheck done={detail.done} tone={priorityTone(detail.priority)} size={24} label={t('tasks.done_label', { title: detail.summary })} onclick={() => ontoggle(detail)} />
     <div class="title-text">
-      <input
+      <textarea
         id="task-title"
         class="title-input"
         class:done={detail.done}
+        rows="1"
         bind:value={summary}
+        use:autosize={summary}
         aria-label={t('tasks.summary')}
+        oninput={() => (summary = oneLine(summary))}
         onblur={saveSummary}
         onkeydown={(e) => e.key === 'Enter' && (e.preventDefault(), e.currentTarget.blur())}
-      />
+      ></textarea>
       {#if !app.mobile}<p class="hint">{t('tasks.drawer.hint')}</p>{/if}
     </div>
   </div>
@@ -320,6 +324,10 @@
     background: transparent;
     font-size: var(--text-xl, 1.4rem);
     font-weight: 650;
+    line-height: 1.25;
+    resize: none;
+    overflow: hidden;
+    overflow-wrap: anywhere;
   }
   .title-input:hover {
     border-color: var(--border);

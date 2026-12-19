@@ -100,6 +100,14 @@ export function doneSince<T extends { done: boolean; completed?: string }>(tasks
   return tasks.filter((t) => t.done && !!t.completed && new Date(t.completed) >= since)
 }
 
+/** firstOverdue is the task Today's overdue chip opens: the one due the
+ *  longest ago, the first listed of a day; undefined when none is late. */
+export function firstOverdue<T extends { overdue: boolean; due: { date: string } }>(tasks: T[]): T | undefined {
+  let first: T | undefined
+  for (const t of tasks) if (t.overdue && (!first || t.due.date < first.due.date)) first = t
+  return first
+}
+
 /** The priorities the drawer offers (iCalendar 1 highest); a task may hold 6–9 from another app. */
 export const priorities = [1, 2, 3, 4, 5] as const
 
