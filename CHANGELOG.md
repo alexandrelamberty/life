@@ -78,6 +78,13 @@ in the desktop app, the Android app and the CLI.
   with its reading time, or the site's own page (*Original*, desktop). Keys
   J/K, M, S, L, V, O. *Read later* saves a bookmark to read; an entry can be
   saved as a note too. Three layouts; one pane at a time on the phone.
+- Videos and podcasts play in mpv, which reads YouTube through yt-dlp
+  (decision 0120). On the desktop, a video's picture, *Play*, the entry's
+  menu and P start it; Open in the browser stays. `life feed play <entry>`
+  does the same in the terminal (`--print` shows the command). `[player]` in
+  `config.toml` (Settings → Configuration → Video player) sets the player,
+  the quality, a yt-dlp format and program, and an mpv settings folder of
+  your own.
 - *Manage feeds*: which feeds are healthy, failing or silent, and a table to
   set how often each is read, hide rules (a new entry whose title has one of
   the words arrives read), mute, rename, move or unsubscribe, several at

@@ -351,3 +351,19 @@ export function sortFeedRows<R extends FeedRowLike>(rows: R[], col: FeedColumn, 
 
 /** refreshChoices are the fetch intervals offered, in minutes; 0 = the server's default. */
 export const refreshChoices = [0, 15, 30, 60, 180, 360, 720, 1440, 10080]
+
+/** plays reports whether an entry plays in the local player here (decision 0120): the player is on and found, and the entry has a video or audio to play. */
+export function plays(e: { play?: string } | null | undefined, playerOn: boolean | undefined): boolean {
+  return !!playerOn && !!e?.play
+}
+
+/** playerName is the player's program as buttons name it ("mpv", "vlc"): the base name of the command's first word, else of the default. */
+export function playerName(command: string[] | null | undefined, fallback: string[] | null | undefined): string {
+  const prog = (command?.length ? command : fallback)?.[0] ?? 'mpv'
+  return (
+    prog
+      .split(/[\\/]/)
+      .pop()
+      ?.replace(/\.(exe|com)$/i, '') || 'mpv'
+  )
+}

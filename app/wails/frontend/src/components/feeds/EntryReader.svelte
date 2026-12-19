@@ -6,6 +6,8 @@
   // with the feed, author, date and reading time; Original is the page
   // itself in a sandboxed frame (the desktop; many sites refuse frames, so
   // the browser is one click away). Next shows the entry that J opens.
+  // With the local player on (decision 0120), a video's picture and Play
+  // start it in mpv; Open in the browser stays.
   import BookmarkPlus from '@lucide/svelte/icons/bookmark-plus'
   import BookOpen from '@lucide/svelte/icons/book-open'
   import LayoutGrid from '@lucide/svelte/icons/layout-grid'
@@ -18,6 +20,7 @@
   import ExternalLink from '@lucide/svelte/icons/external-link'
   import FilePlus from '@lucide/svelte/icons/file-plus'
   import Paperclip from '@lucide/svelte/icons/paperclip'
+  import Play from '@lucide/svelte/icons/play'
   import Rss from '@lucide/svelte/icons/rss'
   import Star from '@lucide/svelte/icons/star'
   import IconButton from '../IconButton.svelte'
@@ -53,6 +56,8 @@
     onbookmark,
     onopen,
     onmore,
+    player = '',
+    onplay,
   }: {
     entry: EntryView | null
     error: string
@@ -75,7 +80,12 @@
     onbookmark: () => void
     onopen: (url: string) => void
     onmore: (anchor: HTMLElement) => void
+    /** the local player's name ("mpv") when entries play in it here; "" = they open in the browser (decision 0120) */
+    player?: string
+    onplay?: () => void
   } = $props()
+
+  const canPlay = $derived(!!player && !!entry?.play && !!onplay)
 
   let read = $state(0)
   let moreEl: HTMLElement | undefined = $state()
@@ -137,6 +147,7 @@
       {:else}
         <IconButton icon={FilePlus} label={t('feeds.save_note')} onclick={onnote} flat />
         {#if entry.url}<IconButton icon={BookmarkPlus} label={t('feeds.save_bookmark')} onclick={onbookmark} flat />{/if}
+        {#if canPlay}<IconButton icon={Play} label={t('feeds.play', { program: player })} onclick={() => onplay?.()} flat />{/if}
         <IconButton icon={ExternalLink} label={t('feeds.open')} disabled={!entry.url} onclick={() => entry && onopen(entry.url)} flat />
       {/if}
       <span class="anchor" bind:this={moreEl}><IconButton icon={Ellipsis} label={t('feeds.more')} onclick={() => moreEl && onmore(moreEl)} flat /></span>
@@ -164,7 +175,12 @@
           </p>
           <h1>{entry.title || t('feeds.untitled')}</h1>
           {#if youTubeID(entry.url)}
-            <button class="video" onclick={() => entry && onopen(entry.url)} aria-label={t('feeds.watch')}>
+            <button
+              class="video"
+              onclick={() => (canPlay ? onplay?.() : entry && onopen(entry.url))}
+              aria-label={canPlay ? t('feeds.play', { program: player }) : t('feeds.watch')}
+              title={canPlay ? t('feeds.play', { program: player }) : t('feeds.watch')}
+            >
               <img src={thumb(entry)} alt="" referrerpolicy="no-referrer" />
               <span class="play">▶</span>
             </button>
@@ -177,6 +193,9 @@
               <a href={entry.enclosure.url} onclick={(e) => (e.preventDefault(), entry?.enclosure && onopen(entry.enclosure.url))}>
                 {t('feeds.attached', { type: entry.enclosure.type || '?' })}{#if entry.enclosure.length}{' · ' + humanSize(entry.enclosure.length)}{/if}
               </a>
+              {#if canPlay && entry.play === entry.enclosure.url}
+                <button class="link play-file" onclick={() => onplay?.()}><Play size={14} />{t('feeds.play', { program: player })}</button>
+              {/if}
             </p>
           {/if}
           {#if entry.html}
@@ -330,6 +349,12 @@
     align-items: center;
     gap: 0.4rem;
     font-size: var(--text-sm);
+  }
+  .play-file {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    margin-left: 0.5rem;
   }
   .content {
     font-size: 1.15rem;

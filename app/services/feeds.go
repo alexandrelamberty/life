@@ -14,6 +14,7 @@ import (
 	"life/core/feeds"
 	"life/core/items"
 	"life/core/model"
+	"life/core/player"
 	"life/core/render"
 	"life/core/store"
 	lsync "life/core/sync"
@@ -24,7 +25,10 @@ import (
 // unread counts, their entries page by page, one entry's sanitised HTML,
 // and the read and starred state, which syncs. The server reads the feeds
 // (decision 0116); Refresh asks it to read now.
-type FeedService struct{ a *App }
+type FeedService struct {
+	a      *App
+	player player.Launcher // the zero value plays for real; tests replace it
+}
 
 // FeedsView is the feeds' list: every feed (archived ones too, marked), and
 // the counts of the views: the unread entries of the feeds not muted, those
@@ -36,6 +40,10 @@ type FeedsView struct {
 	Today   int                  `json:"today"`
 	Starred int                  `json:"starred"`
 	Later   int                  `json:"later"`
+	// Player: entries with a Play address play in the local player here,
+	// as [player] in config.toml sets it (decision 0120); false = they open
+	// in the browser.
+	Player bool `json:"player"`
 }
 
 // EntryQuery selects the entries shown: of a feed or a category (neither =
@@ -73,6 +81,9 @@ type EntryRow struct {
 	Excerpt   string `json:"excerpt"`
 	Image     string `json:"image"`
 	Later     bool   `json:"later"` // saved for later (decision 0118)
+	// Play is the address the local player plays: the video or audio
+	// attachment, else the YouTube video; "" = none (decision 0120).
+	Play string `json:"play"`
 }
 
 // EntryPage is a page of entries; Next pages on ("" = the last page).
@@ -119,7 +130,53 @@ func (s *FeedService) Feeds() (*FeedsView, error) {
 		return nil, err
 	}
 	out.Later = len(later)
+	out.Player = s.playerOn()
 	return out, nil
+}
+
+// playerOn reports whether entries play in the local player here: the
+// desktop, [player] on and its program found.
+func (s *FeedService) playerOn() bool {
+	_ = s.a.reloadConfig(false) // config.toml changed by hand; a broken file keeps the settings in use
+	return s.a.opts.Platform.Player && s.player.Available(s.a.c.Config().Config.Player)
+}
+
+// Play plays the entry id in the local player of [player], mpv by
+// default, and marks it read (decision 0120): its video or audio
+// attachment, else its YouTube video, which mpv reads through yt-dlp. The
+// player runs on its own; closing the app leaves it playing.
+func (s *FeedService) Play(id string) error {
+	if !s.a.opts.Platform.Player {
+		return ErrNotOnPlatform
+	}
+	ctx := context.Background()
+	e, err := s.a.c.DB.Entry(ctx, id)
+	if err != nil {
+		return err
+	}
+	u := player.EntryURL(e)
+	if u == "" {
+		return s.a.fail(player.ErrNotPlayable, "feeds.err.not_playable")
+	}
+	_ = s.a.reloadConfig(false)
+	p := s.a.c.Config().Config.Player
+	var nf *player.NotFoundError
+	switch err := s.player.Play(p, u); {
+	case errors.Is(err, player.ErrOff):
+		return s.a.fail(err, "feeds.err.player_off")
+	case errors.As(err, &nf):
+		return s.a.fail(err, "feeds.err.no_player", "program", nf.Program)
+	case err != nil:
+		return err
+	}
+	s.a.log.Info("feed entry playing", "entry", e.ID, "player", p.Program()[0])
+	if !e.Read {
+		yes := true
+		if _, err := s.MarkEntries([]string{e.ID}, feeds.Mark{Read: &yes}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // midnight is the start of today where the device is.
@@ -250,7 +307,7 @@ func (s *FeedService) filter(ctx context.Context, q EntryQuery) (store.EntryFilt
 func (s *FeedService) row(e *model.Entry, subs map[string]feeds.Subscription, later map[string]bool) EntryRow {
 	return EntryRow{ID: e.ID, FeedID: e.FeedID, Feed: subs[e.FeedID].Title, Title: e.Title, URL: e.URL, Author: e.Author,
 		Published: s.a.ts(e.Published.Time), Read: e.Read, Starred: e.Starred, Excerpt: feeds.Excerpt(e, 240), Image: e.Image,
-		Later: later[e.ID]}
+		Later: later[e.ID], Play: player.EntryURL(e)}
 }
 
 // Entries returns a page of the entries q selects, newest first.

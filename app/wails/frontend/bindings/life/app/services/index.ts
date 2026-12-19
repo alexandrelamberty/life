@@ -126,6 +126,7 @@ export type {
     Occurrence,
     PairCode,
     Platform,
+    PlayerConfig,
     Prefs,
     Progress,
     Rendered,

@@ -54,6 +54,8 @@ type ConfigView struct {
 	EnvEditor        string              `json:"env_editor"` // the editor when editor is empty
 	// Notify is [notify]: the reminders of this device (decision 0091).
 	Notify NotifyConfig `json:"notify"`
+	// Player is [player]: the local video player (decision 0120).
+	Player PlayerConfig `json:"player"`
 	// Set lists the dotted keys the file sets.
 	Set []string `json:"set"`
 	// Error: the file has an error since it was last read; the values are
@@ -70,6 +72,19 @@ type NotifyConfig struct {
 	Sync        bool   `json:"sync"`
 	EventBefore string `json:"event_before"` // "" = none
 	DayTime     string `json:"day_time"`     // "" = 09:00
+}
+
+// PlayerConfig is config.toml's [player] for the form. Command is empty
+// when the file sets none: DefaultCommand plays.
+type PlayerConfig struct {
+	Enabled        bool     `json:"enabled"`
+	Command        []string `json:"command"`
+	Quality        string   `json:"quality"` // "" = best
+	YtdlFormat     string   `json:"ytdl_format"`
+	YtdlPath       string   `json:"ytdl_path"`
+	ConfigDir      string   `json:"config_dir"`
+	DefaultCommand []string `json:"default_command"`
+	Qualities      []string `json:"qualities"`
 }
 
 // ConfigChange sets Key to Value: a string, a boolean, a list of strings
@@ -89,6 +104,8 @@ var configKeys = map[string]string{
 	"app.calendar.hours": "string", "app.spell.enabled": "bool", "app.vim": "bool", "app.palette_apps": "bool", "app.favicons": "bool", "app.link_checks": "bool", "app.spell.language": "string",
 	"notify.events": "bool", "notify.tasks": "bool", "notify.memos": "bool", "notify.overdue": "bool",
 	"notify.sync": "bool", "notify.event_before": "string", "notify.day_time": "string",
+	"player.enabled": "bool", "player.command": "list", "player.quality": "string", "player.ytdl_format": "string",
+	"player.ytdl_path": "string", "player.config_dir": "string",
 }
 
 const languagePrefix = "app.run.languages."
@@ -228,7 +245,10 @@ func configView(cfg *config.Loaded, getenv func(string) string) ConfigView {
 		Languages: map[string][]string{}, DefaultLanguages: maps.Clone(config.DefaultRunLanguages),
 		DefaultTimeout: fmt.Sprintf("%gs", config.DefaultRunTimeout.Seconds()), EnvEditor: firstSet(getenv("VISUAL"), getenv("EDITOR")),
 		Notify: NotifyConfig{Events: c.Notify.Events, Tasks: c.Notify.Tasks, Memos: c.Notify.Memos, Overdue: c.Notify.Overdue,
-			Sync: c.Notify.Sync, EventBefore: c.Notify.EventBefore, DayTime: c.Notify.DayTime}}
+			Sync: c.Notify.Sync, EventBefore: c.Notify.EventBefore, DayTime: c.Notify.DayTime},
+		Player: PlayerConfig{Enabled: c.Player.Enabled, Command: append([]string{}, c.Player.Command...), Quality: c.Player.Quality,
+			YtdlFormat: c.Player.YtdlFormat, YtdlPath: c.Player.YtdlPath, ConfigDir: c.Player.ConfigDir,
+			DefaultCommand: slices.Clone(config.DefaultPlayer), Qualities: slices.Clone(config.PlayerQualities)}}
 	for k, x := range map[string]string{"notebook": cfg.FileDefaults.Notebook, "calendar": cfg.FileDefaults.Calendar,
 		"task_list": cfg.FileDefaults.TaskList, "journal": cfg.FileDefaults.Journal, "addressbook": cfg.FileDefaults.Addressbook} {
 		if x != "" {

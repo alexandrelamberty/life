@@ -92,6 +92,14 @@ What Life Suite does today, part by part. Planned features are in the
   open it in the browser. Read later saves a bookmark marked unread; an entry can
   also be saved as a note or a bookmark. Three layouts: list and reader, cards, the
   reader alone. On the phone it shows one pane at a time.
+- Videos and podcasts play in a player on the computer (decision 0120): mpv by
+  default, which reads YouTube through yt-dlp. On the desktop, a video's picture,
+  Play in the reader's bar or next to an audio or video file, *Play in mpv* in the
+  entry's menu and P start it and mark it read; Open in the browser stays. `[player]`
+  in `config.toml` (Settings → Configuration → Video player) chooses the player, the
+  quality (up to 2160p … 360p, or sound only), a yt-dlp format and program, and an mpv
+  settings folder of your own. Off, or without the player installed, videos open in
+  the browser as before. The phone opens them in YouTube or the browser.
 - Manage feeds (decision 0118) shows which feeds are healthy, failing (from the
   server), silent for 60 days, and how many entries wait unread, then a table of the
   feeds with their folder, unread count, posts a week and last read. A feed's row
@@ -101,7 +109,8 @@ What Life Suite does today, part by part. Planned features are in the
   Add feed finds a site's feeds and shows how often each posts and its latest titles;
   on the desktop OPML is imported and exported.
 - `life feed entries` lists the entries (unread ones by default), `life feed read`
-  prints one as text and marks it read, `life feed mark` marks entries read, unread,
+  prints one as text and marks it read, `life feed play` plays one's video or audio
+  in the player of `[player]` (`--print` shows the command), `life feed mark` marks entries read, unread,
   starred or not (`--all` marks a feed's, a category's or older ones read); both
   leave muted feeds out unless one is named. MCP's
   `feeds` toolset lists, reads and marks entries too. Bookmarks and feeds are not

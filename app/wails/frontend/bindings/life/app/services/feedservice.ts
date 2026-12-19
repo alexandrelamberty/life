@@ -100,6 +100,16 @@ export function MarkEntries(ids: string[] | null, mark: feeds$0.Mark): $Cancella
 }
 
 /**
+ * Play plays the entry id in the local player of [player], mpv by
+ * default, and marks it read (decision 0120): its video or audio
+ * attachment, else its YouTube video, which mpv reads through yt-dlp. The
+ * player runs on its own; closing the app leaves it playing.
+ */
+export function Play(id: string): $CancellablePromise<void> {
+    return $Call.ByID(1849270911, id);
+}
+
+/**
  * Refresh asks the server to read a feed now, or every feed (id ""), then
  * syncs after a moment so the new entries arrive. A device without a
  * server gets "not paired": only the server reads feeds.

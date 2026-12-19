@@ -183,7 +183,7 @@ func TestEditTemplate(t *testing.T) {
 		Defaults: Defaults{Notebook: "inbox", Calendar: "work"},
 		App: App{Editor: "foot -e nvim", Favicons: true, LinkChecks: true, Run: Run{Enabled: true, Timeout: "5m",
 			Languages: map[string][]string{"node": {"node", "-e"}, "sh": {}}}, Spell: Default().App.Spell},
-		Notify: Default().Notify}
+		Notify: Default().Notify, Player: Default().Player}
 	if !reflect.DeepEqual(c, want) {
 		t.Errorf("got %+v\nwant %+v", c, want)
 	}

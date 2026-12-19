@@ -23,7 +23,7 @@ The parts do not depend on each other: use any of them, with or without a server
 - Bookmarks imported from Firefox and the Chromium browsers and kept in sync
   with them through an extension, in a library with triage and link checks.
 - Feeds (RSS, Atom, JSON Feed, YouTube) read by your server, with their read and
-  starred state on every device.
+  starred state on every device; videos and podcasts play in mpv.
 - Offline first: changes wait on the device and sync when the network is back.
   Merging works field by field and line by line, and keeps both sides of a real
   conflict.

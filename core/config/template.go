@@ -52,4 +52,12 @@ const Template = `# Life Suite client configuration. Every key is optional.
 
 [app.run.languages]    # a language's program; the code is its last argument; [] turns one off
 # node = ["node", "-e"]
+
+[player]               # play feed videos and podcasts in mpv (decision 0120); the address goes last
+# enabled     = true
+# command     = ["mpv"]                          # the program and its arguments, which win over the keys below
+# quality     = "1080"                           # mpv: best, 2160, 1440, 1080, 720, 480, 360 or audio
+# ytdl_format = "bestvideo[height<=?720]+bestaudio/best" # mpv: your own yt-dlp format; wins over quality
+# ytdl_path   = "~/.local/bin/yt-dlp"            # mpv: yt-dlp when it is not on PATH
+# config_dir  = "~/.config/mpv-feeds"            # mpv: a config folder of your own instead of ~/.config/mpv
 `

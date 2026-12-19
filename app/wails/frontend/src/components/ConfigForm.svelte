@@ -19,6 +19,7 @@
   let v = $derived(s.config)
   let desktop = $derived(!!s.platform?.external_editor)
   let runs = $derived(!!s.platform?.run_code)
+  let plays = $derived(!!s.platform?.player)
 
   let errors: Record<string, string> = $state({})
   let saved = $state('')
@@ -341,6 +342,91 @@
           <IconButton icon={Plus} size={14} label={t('config.add_lang')} onclick={() => {}} />
         </form>
         {#if langError}<p class="error small">{langError}</p>{/if}
+      </section>
+    {/if}
+
+    {#if plays && v.player}
+      {@const p = v.player}
+      <section>
+        <h3>{t('config.player')}</h3>
+        <div class="field">
+          <label class="check">
+            <input type="checkbox" checked={p.enabled} onchange={(e) => save('player.enabled', e.currentTarget.checked)} />
+            {t('config.player.on')}
+            {@render reset('player.enabled')}
+          </label>
+          <p class="hint">{t('config.player.on.hint')}</p>
+          {@render problem('player.enabled')}
+        </div>
+        <div class="field">
+          <label for="cfg-player">{t('config.player.command')}</label>
+          <div class="row">
+            <input
+              id="cfg-player"
+              value={joinCommand(p.command ?? [])}
+              placeholder={joinCommand(p.default_command ?? [])}
+              spellcheck="false"
+              onchange={(e) => {
+                const cmd = splitCommand(e.currentTarget.value)
+                save('player.command', cmd.length ? cmd : null)
+              }}
+            />
+            {@render reset('player.command')}
+          </div>
+          <p class="hint">{@html t('config.player.command.hint', { a: '<code>mpv --fs --profile=feeds</code>' })}</p>
+          {@render problem('player.command')}
+        </div>
+        <div class="field"><p class="hint">{t('config.player.mpv_only')}</p></div>
+        <div class="field">
+          <label for="cfg-quality">{t('config.player.quality')}</label>
+          <div class="row">
+            <select
+              id="cfg-quality"
+              value={p.quality || 'best'}
+              onchange={(e) => save('player.quality', e.currentTarget.value === 'best' ? null : e.currentTarget.value)}
+            >
+              {#each p.qualities ?? [] as q (q)}
+                <option value={q}>
+                  {q === 'best'
+                    ? t('config.player.quality.best')
+                    : q === 'audio'
+                      ? t('config.player.quality.audio')
+                      : t('config.player.quality.height', { h: q })}
+                </option>
+              {/each}
+            </select>
+            {@render reset('player.quality')}
+          </div>
+          <p class="hint">{t('config.player.quality.hint')}</p>
+          {@render problem('player.quality')}
+        </div>
+        <div class="field">
+          <label for="cfg-ytdl-format">{t('config.player.ytdl_format')}</label>
+          <div class="row">
+            <input id="cfg-ytdl-format" value={p.ytdl_format} spellcheck="false" onchange={text('player.ytdl_format')} />
+            {@render reset('player.ytdl_format')}
+          </div>
+          <p class="hint">{@html t('config.player.ytdl_format.hint', { a: '<code>bestvideo[height&lt;=?720]+bestaudio/best</code>' })}</p>
+          {@render problem('player.ytdl_format')}
+        </div>
+        <div class="field">
+          <label for="cfg-ytdl-path">{t('config.player.ytdl_path')}</label>
+          <div class="row">
+            <input id="cfg-ytdl-path" value={p.ytdl_path} placeholder="~/.local/bin/yt-dlp" spellcheck="false" onchange={text('player.ytdl_path')} />
+            {@render reset('player.ytdl_path')}
+          </div>
+          <p class="hint">{t('config.player.ytdl_path.hint')}</p>
+          {@render problem('player.ytdl_path')}
+        </div>
+        <div class="field">
+          <label for="cfg-mpv-dir">{t('config.player.config_dir')}</label>
+          <div class="row">
+            <input id="cfg-mpv-dir" value={p.config_dir} placeholder="~/.config/mpv-feeds" spellcheck="false" onchange={text('player.config_dir')} />
+            {@render reset('player.config_dir')}
+          </div>
+          <p class="hint">{t('config.player.config_dir.hint')}</p>
+          {@render problem('player.config_dir')}
+        </div>
       </section>
     {/if}
 

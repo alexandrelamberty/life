@@ -30,6 +30,7 @@ type Config struct {
 	App        App      `toml:"app"`
 	Notify     Notify   `toml:"notify"`
 	MCP        MCP      `toml:"mcp"`
+	Player     Player   `toml:"player"`
 }
 
 // MCP is the MCP server `life mcp` (decision 0044).
@@ -262,6 +263,7 @@ func Default() Config {
 		Defaults:   Defaults{Notebook: "inbox"},
 		App:        App{Spell: Spell{Enabled: true}, Favicons: true, LinkChecks: true},
 		Notify:     Notify{Events: true, Tasks: true, Memos: true, Overdue: true, Sync: true},
+		Player:     Player{Enabled: true},
 	}
 }
 
@@ -398,6 +400,9 @@ func (c *Config) Validate() error {
 		if len(cmd) > 0 && strings.TrimSpace(cmd[0]) == "" {
 			return &model.ValidationError{Field: "app.run.languages." + lang, Msg: "the program is empty; use [] to turn the language off"}
 		}
+	}
+	if err := c.Player.Validate(); err != nil {
+		return err
 	}
 	if !ValidSpellLanguage(c.App.Spell.Language) {
 		return &model.ValidationError{Field: "app.spell.language", Msg: fmt.Sprintf("%q is not a language: use en, fr, en_GB…", c.App.Spell.Language)}

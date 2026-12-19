@@ -155,6 +155,7 @@ editor = "foot -e nvim"
 		Defaults: Defaults{Notebook: "notes", Calendar: "personal", TaskList: "tasks", Journal: "journal", Addressbook: "contacts"},
 		App:      App{Editor: "foot -e nvim", Favicons: true, LinkChecks: true, Spell: Default().App.Spell},
 		Notify:   Default().Notify,
+		Player:   Default().Player,
 	}
 	if !reflect.DeepEqual(l.Config, want) {
 		t.Fatalf("got  %+v\nwant %+v", l.Config, want)

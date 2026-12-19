@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"life/core/player"
 	lsync "life/core/sync"
 )
 
@@ -67,7 +68,9 @@ type cli struct {
 
 	httpClient *http.Client // set by login tests: trusts the test server
 	tokens     lsync.Tokens
-	opened     []string // files `life attachment open` asked to open
+	opened     []string   // files `life attachment open` asked to open
+	played     [][]string // the command lines `life feed play` started
+	noPlayer   bool       // the player's program is not installed
 }
 
 func newCLI(t *testing.T) *cli {
@@ -93,7 +96,15 @@ func (c *cli) runIn(stdin string, args ...string) (string, string, int) {
 	var out, errb bytes.Buffer
 	e := &env{stdin: strings.NewReader(stdin), stdinPiped: stdin != "", stdout: &out, stderr: &errb,
 		getenv: func(k string) string { return c.vars[k] }, httpClient: c.httpClient, tokens: c.tokens,
-		opener: func(p string) error { c.opened = append(c.opened, p); return nil }}
+		opener: func(p string) error { c.opened = append(c.opened, p); return nil },
+		player: &player.Launcher{Home: c.home,
+			LookPath: func(name string) (string, error) {
+				if c.noPlayer {
+					return "", exec.ErrNotFound
+				}
+				return "/usr/bin/" + name, nil
+			},
+			Start: func(cmd *exec.Cmd) error { c.played = append(c.played, cmd.Args); return nil }}}
 	code := e.run(args)
 	return out.String(), errb.String(), code
 }

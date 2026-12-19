@@ -586,6 +586,11 @@ export interface ConfigView {
     "notify": NotifyConfig;
 
     /**
+     * Player is [player]: the local video player (decision 0120).
+     */
+    "player": PlayerConfig;
+
+    /**
      * Set lists the dotted keys the file sets.
      */
     "set": string[] | null;
@@ -901,6 +906,12 @@ export interface EntryRow {
      * saved for later (decision 0118)
      */
     "later": boolean;
+
+    /**
+     * Play is the address the local player plays: the video or audio
+     * attachment, else the YouTube video; "" = none (decision 0120).
+     */
+    "play": string;
 }
 
 /**
@@ -929,6 +940,12 @@ export interface EntryView {
      * saved for later (decision 0118)
      */
     "later": boolean;
+
+    /**
+     * Play is the address the local player plays: the video or audio
+     * attachment, else the YouTube video; "" = none (decision 0120).
+     */
+    "play": string;
     "html": string;
     "enclosure": model$0.EntryMedia | null;
     "minutes": number;
@@ -1080,6 +1097,13 @@ export interface FeedsView {
     "today": number;
     "starred": number;
     "later": number;
+
+    /**
+     * Player: entries with a Play address play in the local player here,
+     * as [player] in config.toml sets it (decision 0120); false = they open
+     * in the browser.
+     */
+    "player": boolean;
 }
 
 /**
@@ -1819,6 +1843,31 @@ export interface Platform {
      * app is open (decision 0119); the desktop only.
      */
     "link_checks": boolean;
+
+    /**
+     * Player: feed videos and podcasts play in a local player such as mpv
+     * (decision 0120); the desktop only.
+     */
+    "player": boolean;
+}
+
+/**
+ * PlayerConfig is config.toml's [player] for the form. Command is empty
+ * when the file sets none: DefaultCommand plays.
+ */
+export interface PlayerConfig {
+    "enabled": boolean;
+    "command": string[] | null;
+
+    /**
+     * "" = best
+     */
+    "quality": string;
+    "ytdl_format": string;
+    "ytdl_path": string;
+    "config_dir": string;
+    "default_command": string[] | null;
+    "qualities": string[] | null;
 }
 
 /**

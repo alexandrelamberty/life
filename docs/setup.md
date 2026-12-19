@@ -690,6 +690,7 @@ feeds have no `publish` (they are not put on the website).
 | `life feed refresh [ref]` | Ask the server to read a feed, or every feed, now; the new entries arrive with the next `life sync`. A feed not yet on the server is refused |
 | `life feed entries [feed]... [--all] [--starred] [--category c] [-n 50]` | The entries synced from the server, newest first: the unread ones of every feed (or of those named, or of a category and below it); `--all` adds the read ones, `--starred` lists only starred ones. Muted feeds are left out unless named. `•` marks unread, `★` starred. The first column is the entry's ref |
 | `life feed read <entry> [--keep-unread]` | Print an entry as text (title, feed, date, address, then its content or summary, links as `<url>`) and mark it read. `<entry>` is the ref `entries` shows, or 4 or more characters from the start or end of its ID |
+| `life feed play <entry> [--keep-unread] [--print]` | Play an entry's video or audio attachment, else its YouTube video, in the player of `[player]` in `config.toml` (mpv, which reads YouTube through yt-dlp), and mark it read. The player runs on its own and the command returns at once. `--print` prints the command line and starts nothing (`--json`: the entry, the address and the command). An entry with nothing to play, or the player turned off: exit code 5; the player not installed: exit code 1 |
 | `life feed mark read\|unread\|star\|unstar <entry>...` | Change entries' state; it syncs to your other devices |
 | `life feed mark read --all [--feed f]... [--category c] [--older-than 7d]` | Mark every entry read (muted feeds left out unless named), or those of some feeds, of a category, or older than a number of days |
 | `life bookmark browsers` | The browser profiles with bookmarks on this computer (Firefox, Chrome, Chromium, Brave, Edge, Vivaldi; Linux and Windows), each with its bookmark count; DEFAULT says which is the default browser and each browser's default profile |
@@ -1439,6 +1440,31 @@ $ life feed mark read --all --feed xkcd
 
 `life feed read` marks the entry read; `--keep-unread` does not. The app's Feeds
 screen does the same with the mouse or J, K, M, S and O (see *Desktop app*).
+
+Videos and podcasts play in [mpv](https://mpv.io), which reads YouTube through
+[yt-dlp](https://github.com/yt-dlp/yt-dlp); install both (`sudo apt install mpv`,
+and yt-dlp from its releases, as Debian's is often too old for YouTube). Choose the
+quality in `config.toml` (see [configuration.md](configuration.md), `[player]`), or in
+the app's Settings → Configuration → Video player:
+
+```toml
+[player]
+quality = "720"
+```
+
+```console
+$ life feed entries Blender -n 1
+REF            DATE        FEED     TITLE
+vmedtr78tp  •  2026-11-14  Blender  Grease Pencil + Performance | Blender Today LIVE #293
+$ life feed play vmedtr78tp
+Playing "Grease Pencil + Performance | Blender Today LIVE #293" in mpv
+$ life feed play --print vmedtr78tp
+mpv --force-window=immediate '--ytdl-format=bestvideo[height<=?720]+bestaudio/best[height<=?720]/best' 'https://www.youtube.com/watch?v=xJmovF_l1fY'
+```
+
+In the app, a video's picture, Play and P start it in mpv; Open in the browser is
+still there. A podcast plays its audio in a small mpv window, which you close to
+stop it.
 
 #### Website (Hugo)
 

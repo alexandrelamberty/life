@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -231,5 +232,64 @@ func TestFeedEntriesCLI(t *testing.T) {
 		if !e.Read {
 			t.Errorf("unread after mark --all: %+v", e)
 		}
+	}
+}
+
+// `life feed play` starts the player of [player] on an entry's video or
+// audio and marks it read (decision 0120).
+func TestFeedPlayCLI(t *testing.T) {
+	c := newCLI(t)
+	feed := id(c.ok("feed", "add", "--no-fetch", "https://www.youtube.com/feeds/videos.xml?channel_id=UCabcdefghijklmnopqrstuv", "--title", "Talks"))
+	day := model.Timestamp{Time: time.Date(2026, 12, 10, 9, 0, 0, 0, time.UTC)}
+	video := &model.Entry{ID: model.NewID(), Key: "v", Title: "A talk", URL: "https://www.youtube.com/watch?v=abc123", Published: day}
+	episode := &model.Entry{ID: model.NewID(), Key: "e", Title: "Episode 1", URL: "https://pod.example/1", Published: day,
+		Enclosure: &model.EntryMedia{URL: "https://cdn.example/1.mp3", Type: "audio/mpeg"}}
+	post := &model.Entry{ID: model.NewID(), Key: "p", Title: "A post", URL: "https://blog.example/p", Published: day}
+	addEntries(t, c, feed, video, episode, post)
+
+	dir := filepath.Join(c.vars["XDG_CONFIG_HOME"], "life")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "config.toml"), []byte("[player]\nquality = \"720\"\nconfig_dir = \"~/.config/mpv-feeds\"\ncommand = [\"mpv\", \"--fs\"]\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"mpv", "--force-window=immediate", "--ytdl-format=bestvideo[height<=?720]+bestaudio/best[height<=?720]/best",
+		"--config-dir=" + filepath.Join(c.home, ".config/mpv-feeds"), "--fs", "https://www.youtube.com/watch?v=abc123"}
+
+	out := c.ok("feed", "play", "--print", entryRef(video.ID))
+	if out != shellJoin(want)+"\n" || len(c.played) != 0 {
+		t.Errorf("--print = %q, started %q", out, c.played)
+	}
+	if strings.Contains(c.ok("feed", "entries", "--all", "--json"), `"read":true`) {
+		t.Error("--print marked the entry read")
+	}
+	c.ok("feed", "play", entryRef(video.ID))
+	if len(c.played) != 1 || !reflect.DeepEqual(c.played[0], want) {
+		t.Errorf("started %q, want %q", c.played, want)
+	}
+	if strings.Contains(c.ok("feed", "entries"), "A talk") {
+		t.Error("a played entry is still unread")
+	}
+	c.ok("feed", "play", "--keep-unread", episode.ID)
+	if got := c.played[len(c.played)-1]; got[len(got)-1] != "https://cdn.example/1.mp3" {
+		t.Errorf("episode played %q", got)
+	}
+	if !strings.Contains(c.ok("feed", "entries"), "Episode 1") {
+		t.Error("--keep-unread marked it read")
+	}
+	if errOut := c.fails(exitInvalid, "feed", "play", post.ID); !strings.Contains(errOut, "not a video") {
+		t.Errorf("a post: %s", errOut)
+	}
+	c.fails(exitNotFound, "feed", "play", "zzzzzzzz")
+	c.noPlayer = true
+	if errOut := c.fails(exitError, "feed", "play", episode.ID); !strings.Contains(errOut, `"mpv" is not installed`) {
+		t.Errorf("no mpv: %s", errOut)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "config.toml"), []byte("[player]\nenabled = false\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if errOut := c.fails(exitInvalid, "feed", "play", episode.ID); !strings.Contains(errOut, "player is off") {
+		t.Errorf("off: %s", errOut)
 	}
 }

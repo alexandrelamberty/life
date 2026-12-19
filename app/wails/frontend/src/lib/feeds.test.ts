@@ -12,6 +12,8 @@ import {
   paywalled,
   perWeek,
   phonePane,
+  playerName,
+  plays,
   progress,
   rowTime,
   sortFeedRows,
@@ -170,5 +172,20 @@ describe('step and youTubeID', () => {
     expect(youTubeID('https://youtube.com/shorts/s1')).toBe('s1')
     expect(youTubeID('https://example.org/watch?v=1')).toBe('')
     expect(youTubeID('nope')).toBe('')
+  })
+})
+
+describe('player', () => {
+  it('plays videos when the player is on', () => {
+    expect(plays({ play: 'https://youtu.be/x' }, true)).toBe(true)
+    expect(plays({ play: 'https://youtu.be/x' }, false)).toBe(false)
+    expect(plays({ play: '' }, true)).toBe(false)
+    expect(plays(null, true)).toBe(false)
+  })
+  it('names the player', () => {
+    expect(playerName([], ['mpv'])).toBe('mpv')
+    expect(playerName(['/usr/local/bin/vlc', '--fs'], ['mpv'])).toBe('vlc')
+    expect(playerName(['C:\\Tools\\mpv.exe'], ['mpv'])).toBe('mpv')
+    expect(playerName(undefined, undefined)).toBe('mpv')
   })
 })

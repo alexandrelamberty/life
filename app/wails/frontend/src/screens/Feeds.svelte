@@ -15,6 +15,7 @@
   import Clock from '@lucide/svelte/icons/clock'
   import ExternalLink from '@lucide/svelte/icons/external-link'
   import Pencil from '@lucide/svelte/icons/pencil'
+  import Play from '@lucide/svelte/icons/play'
   import RefreshCw from '@lucide/svelte/icons/refresh-cw'
   import Settings from '@lucide/svelte/icons/settings'
   import Star from '@lucide/svelte/icons/star'
@@ -40,7 +41,20 @@
   } from '../lib/api'
   import { showList } from '../lib/columns'
   import { debounce } from '../lib/debounce'
-  import { feedsHref, feedsPlace, groupFeeds, manageHref, phonePane, readLayout, step, writeLayout, type FeedsLayout, type FeedsPlace } from '../lib/feeds'
+  import {
+    feedsHref,
+    feedsPlace,
+    groupFeeds,
+    manageHref,
+    phonePane,
+    playerName,
+    plays,
+    readLayout,
+    step,
+    writeLayout,
+    type FeedsLayout,
+    type FeedsPlace,
+  } from '../lib/feeds'
   import { t } from '../lib/i18n.svelte'
   import { bytesBase64 } from '../lib/pdf'
   import { itemHref } from '../lib/route'
@@ -51,6 +65,10 @@
   let manage = $derived(params[0] === 'manage')
   let place = $derived(feedsPlace(manage ? {} : query))
   let view = $state<FeedsView | null>(null)
+  // The local player (decision 0120): its name when videos play in it here.
+  const player = $derived(
+    view?.player ? playerName(app.settings?.config?.player?.command, app.settings?.config?.player?.default_command) : '',
+  )
   let health = $state<FeedsHealth | null>(null)
   let emptyFolders: string[] = $state([])
   let rows: EntryRow[] = $state([])
@@ -284,6 +302,19 @@
     }
   }
 
+  /** play starts the entry's video or audio in the local player; the server marks it read. */
+  async function play(id: string) {
+    try {
+      await FeedService.Play(id)
+      patch(id, { read: true })
+      if (entry?.id === id) entry.read = true
+      app.notify(t('feeds.playing', { program: player }))
+      app.changed()
+    } catch (e) {
+      app.notify(message(e), true)
+    }
+  }
+
   async function saveNote(id: string) {
     const it = await attempt(FeedService.SaveNote(id))
     if (!it) return
@@ -440,7 +471,11 @@
   }
 
   function entryEntries(r: EntryRow): MenuEntry[] {
+    const playing: MenuEntry[] = plays(r, !!player)
+      ? [{ label: t('feeds.play', { program: player }), icon: Play, action: () => play(r.id), keys: 'P' }, null]
+      : []
     return [
+      ...playing,
       { label: r.read ? t('feeds.mark_unread') : t('feeds.mark_read'), icon: r.read ? CircleDot : Circle, action: () => setRead(r.id, !r.read), keys: 'M' },
       { label: r.starred ? t('feeds.unstar') : t('feeds.star'), icon: Star, action: () => setStarred(r.id, !r.starred), keys: 'S' },
       { label: r.later ? t('feeds.later.off') : t('feeds.later'), icon: Clock, action: () => setLater(r.id, !r.later), disabled: !r.url, keys: 'L' },
@@ -511,6 +546,10 @@
       case 'v':
         if (!r?.url) return
         mode = mode === 'original' ? 'reader' : 'original'
+        break
+      case 'p':
+        if (!r || !plays(r, !!player)) return
+        void play(r.id)
         break
       case 'o':
       case 'Enter':
@@ -612,6 +651,8 @@
       onbookmark={() => entry && saveBookmark(entry.id)}
       onopen={openURL}
       onmore={readerMore}
+      {player}
+      onplay={() => entry && play(entry.id)}
     />
   {/if}
 </div>

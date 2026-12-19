@@ -69,6 +69,8 @@ core/            shared library for every client and the server (no HTTP, no UI)
                  Discover (page links, YouTube, usual addresses), OPML, import as feed
                  items; entries.go: subscriptions with counts, marking, excerpts
                  (decision 0117); testdata/ has a feed of each kind
+  player/        feed videos and podcasts in a local player such as mpv (decision 0120):
+                 which entries play (EntryURL), the detached start (Launcher)
   browsersync/   two-way sync with browsers (decision 0115): the pure three-way Merge,
                  the native messaging Session the extension talks to (host.go), host
                  manifests and registry keys per browser (install.go), the synced

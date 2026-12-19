@@ -26,6 +26,7 @@ import (
 	"life/core/editflow"
 	"life/core/items"
 	"life/core/model"
+	"life/core/player"
 	"life/core/shares"
 	"life/core/store"
 	lsync "life/core/sync"
@@ -84,6 +85,7 @@ type env struct {
 	tokens     lsync.Tokens            // nil = OS keyring
 	synced     bool                    // a sync ran in this command; skip the automatic one
 	opener     func(path string) error // nil = the desktop's default program (attachment open)
+	player     *player.Launcher        // nil = the real one (feed play)
 
 	app *app // opened on first use
 }
@@ -164,7 +166,8 @@ func (e *env) run(args []string) int {
 	case errors.As(err, new(ambiguousError)), errors.Is(err, store.ErrAmbiguous):
 		return exitAmbiguous
 	case errors.As(err, &ve), errors.As(err, new(*items.TooLargeError)), errors.As(err, new(*items.DuplicateURLError)),
-		errors.Is(err, backups.ErrSettings), errors.Is(err, shares.ErrInvalid):
+		errors.Is(err, backups.ErrSettings), errors.Is(err, shares.ErrInvalid),
+		errors.Is(err, player.ErrOff), errors.Is(err, player.ErrNotPlayable):
 		return exitInvalid
 	case errors.Is(err, store.ErrNotFound), errors.Is(err, client.ErrNoShare):
 		return exitNotFound

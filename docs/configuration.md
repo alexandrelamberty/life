@@ -83,6 +83,14 @@ day_time     = "09:00" # when a day's reminders come
 [mcp]                  # `life mcp`, the MCP server for AI assistants
 toolsets  = []         # by name; empty = all
 read_only = false
+
+[player]               # feed videos and podcasts: `life feed play` and the desktop app
+enabled     = true
+command     = ["mpv"]  # the program and its arguments; the address goes last
+quality     = "1080"   # mpv: best, 2160, 1440, 1080, 720, 480, 360 or audio
+ytdl_format = ""       # mpv: a yt-dlp format of your own; wins over quality
+ytdl_path   = ""       # mpv: yt-dlp when it is not on PATH
+config_dir  = ""       # mpv: a settings folder of your own instead of ~/.config/mpv
 ```
 
 | Key | Default | Rules |
@@ -112,6 +120,12 @@ read_only = false
 | `notify.day_time` | `09:00` | `HH:MM`, 24-hour: when a memo's due date, a task due on a day and the overdue count remind |
 | `mcp.toolsets` | `[]` (all) | The toolsets `life mcp` offers, by name; an unknown name makes `life mcp` exit with code 2. `--toolsets` overrides it. Toolsets: `articles`, `bookmarks`, `calendar`, `contacts`, `feeds`, `ideas`, `journal`, `memos`, `notes`, `projects`, `tasks`; `life mcp tools` lists what is offered |
 | `mcp.read_only` | `false` | Offer only the tools that change nothing; `--read-only` turns it on for one run |
+| `player.enabled` | `true` | Feed entries with a video or audio play in the local player (decision 0120): `life feed play` and, in the desktop app, a video's picture, Play and the P key. The app plays only when the program is found; otherwise, or when off, videos open in the browser. `life feed play` exits with code 5 when it is off. The Android app has no player. Settings → Configuration → Video player changes the `player.*` keys |
+| `player.command` | `["mpv"]` | The program and its arguments; the address to play is appended last. The first word may not be empty. For mpv, `life` adds `--force-window=immediate` and the options of the keys below, before these arguments, so an argument here wins (`["mpv", "--fs", "--profile=feeds"]`). Another player (`["vlc", "--play-and-exit"]`) gets only this command |
+| `player.quality` | empty (`best`) | mpv only: the highest video yt-dlp picks, `--ytdl-format=bestvideo[height<=?N]+bestaudio/best[height<=?N]/best` for `2160`, `1440`, `1080`, `720`, `480` or `360`; `audio` is `bestaudio/best`; `best` or empty adds nothing (mpv's own choice) |
+| `player.ytdl_format` | empty | mpv only: a [yt-dlp format](https://github.com/yt-dlp/yt-dlp#format-selection) of your own, one line; it wins over `quality` |
+| `player.ytdl_path` | empty | mpv only: the yt-dlp program when it is not on PATH (`--script-opts=ytdl_hook-ytdl_path=`). An absolute path or one starting with `~/`; no comma |
+| `player.config_dir` | empty | mpv only: a folder with your own `mpv.conf`, `input.conf` and `scripts/` for feeds, in place of `~/.config/mpv` (`--config-dir=`). An absolute path or one starting with `~/`; no comma |
 | `defaults.calendar`, `task_list`, `journal`, `addressbook` | empty | A valid slug if set. The collection for new events, tasks, journal entries and contacts when the command names none; it wins over this device's defaults (see *Default collections*) |
 
 A valid slug is non-empty, at most 255 bytes, contains no `/` or control
