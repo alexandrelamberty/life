@@ -22,8 +22,10 @@
   import RefreshCw from '@lucide/svelte/icons/refresh-cw'
   import Settings from '@lucide/svelte/icons/settings'
   import Star from '@lucide/svelte/icons/star'
+  import Trash from '@lucide/svelte/icons/trash-2'
   import ContextMenu, { type MenuEntry } from '../components/ContextMenu.svelte'
   import PromptDialog from '../components/PromptDialog.svelte'
+  import RemoveCategoryDialog from '../components/RemoveCategoryDialog.svelte'
   import EntryList from '../components/feeds/EntryList.svelte'
   import EntryReader from '../components/feeds/EntryReader.svelte'
   import FeedsManage from '../components/feeds/FeedsManage.svelte'
@@ -59,7 +61,7 @@
     type FeedsLayout,
     type FeedsPlace,
   } from '../lib/feeds'
-  import { t } from '../lib/i18n.svelte'
+  import { t, tx } from '../lib/i18n.svelte'
   import { bytesBase64 } from '../lib/pdf'
   import { app, attempt, confirmDialog, go, goReplace } from '../lib/state.svelte'
 
@@ -84,6 +86,7 @@
   let now = $state(new Date())
   let menu: { x: number; y: number; entries: MenuEntry[] } | null = $state(null)
   let importing = $state(false)
+  let removing: { path: string; count: number } | null = $state(null)
   let refreshing = $state(false)
   let layout: FeedsLayout = $state(readLayout())
   let mode: 'reader' | 'original' = $state('reader')
@@ -466,6 +469,7 @@
         {
           label: t('feeds.folder.rename'),
           icon: Pencil,
+          disabled: !category,
           action: () =>
             (prompt = {
               title: t('feeds.folder.rename'),
@@ -479,8 +483,20 @@
               },
             }),
         },
+        null,
+        { label: t('feeds.folder.remove'), icon: Trash, action: () => (removing = { path: category, count: g?.feeds.length ?? 0 }), disabled: !category },
       ],
     }
+  }
+
+  /** removeFolder removes a folder; its feeds go to the folder above or none (no feed is deleted). */
+  async function removeFolder(path: string, dest: string) {
+    const n = await attempt(ItemService.RemoveCategory('feed', path, dest))
+    if (n === undefined) return
+    void loadFolders()
+    const count = tx('count.feed', { n })
+    app.notify(!n ? t('categories.removed', { path }) : dest ? t('categories.removed_into', { path, count, to: dest }) : t('categories.removed_none', { path, count }))
+    if (place.category === path) go(to({ category: dest, entry: '' }))
   }
 
   function entryMenu(e: MouseEvent, r: EntryRow) {
@@ -534,7 +550,7 @@
   }
 
   function onKey(e: KeyboardEvent) {
-    if (manage || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || app.mobile || menu || importing || prompt) return
+    if (manage || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || app.mobile || menu || importing || prompt || removing) return
     const el = e.target as HTMLElement
     if (el.closest('input, textarea, select, [contenteditable], [role=dialog]')) return
     const r = rows.find((x) => x.id === place.entry) ?? (entry?.id === place.entry ? entry : undefined)
@@ -679,6 +695,19 @@
 
 {#if menu}<ContextMenu x={menu.x} y={menu.y} entries={menu.entries} onclose={() => (menu = null)} />{/if}
 {#if importing}<ImportFeedsDialog onclose={() => (importing = false)} />{/if}
+{#if removing}
+  {@const r = removing}
+  <RemoveCategoryDialog
+    path={r.path}
+    count={r.count}
+    kind="feed"
+    onanswer={(dest) => {
+      const path = r.path // r follows removing: read it before closing
+      removing = null
+      if (dest !== null) void removeFolder(path, dest)
+    }}
+  />
+{/if}
 {#if prompt}
   {@const p = prompt}
   <PromptDialog

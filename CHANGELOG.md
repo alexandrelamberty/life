@@ -73,7 +73,8 @@ in the desktop app, the Android app and the CLI.
   status` shows how each feed was last read; `life feed refresh` reads them
   now. Without a server, feeds get no entries.
 - The Feeds screen, with the unread count in the menu (decisions 0117, 0118):
-  *Today*, *All unread*, *Starred*, *Read later*, then the feeds by folder.
+  *Today*, *All unread*, *Starred*, *Read later*, then the feeds by folder
+  (new, rename, remove: its feeds go to no folder).
   Entries grouped by day, search, the entry cleaned of scripts and styles
   with its reading time, or the site's own page (*Original*, desktop). Keys
   J/K, M, S, L, V, O. *Read later* saves a bookmark to read; an entry can be
