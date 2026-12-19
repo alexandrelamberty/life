@@ -92,10 +92,9 @@ What Life Suite does today, part by part. Planned features are in the
   read; J/K, M, S, L, V and O move, mark, star, read later, switch to Original and
   open it in the browser. Read later saves a bookmark marked unread; an entry can
   also be saved as a note or a bookmark. Three layouts: list and reader, cards, the
-  reader alone. In the list layout the reader hides (the button at the start of its bar,
-  or Ctrl+Alt+B) so the list takes the width, and the list's header shows it again;
-  opening an entry shows it too. With an entry open, the list's header hides the
-  feeds column (Ctrl+B). On the
+  reader alone. In the list and the cards the reader shows only once an entry is
+  clicked, and *Hide the reader* in its bar closes it; *Hide the list* in the
+  entries' header (or Ctrl+B) hides the feeds column. On the
   phone it shows one pane at a time.
 - Videos and podcasts play in a player on the computer (decision 0120): mpv by
   default, which reads YouTube through yt-dlp. On the desktop, a video's picture,

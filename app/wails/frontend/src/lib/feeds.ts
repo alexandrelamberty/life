@@ -230,14 +230,12 @@ export type FeedsLayout = 'list' | 'cards' | 'reader'
 
 /**
  * readerShown says whether the desktop shows the reader column: always
- * with the reader alone; with cards only while an entry is open; in the
- * list unless the user hid it (the details panel, Ctrl+Alt+B), and then
- * only while an entry is open, so the list takes the width.
+ * with the reader alone; in the list and the cards only while an entry is
+ * open (a click on one opens it, Hide the reader closes it), so the
+ * entries take the width otherwise.
  */
-export function readerShown(layout: FeedsLayout, open: boolean, hidden: boolean): boolean {
-  if (layout === 'reader') return true
-  if (layout === 'cards') return open
-  return open || !hidden
+export function readerShown(layout: FeedsLayout, open: boolean): boolean {
+  return layout === 'reader' || open
 }
 
 const layoutKey = 'life.feeds.layout'

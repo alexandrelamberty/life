@@ -14,7 +14,6 @@
   import Clock from '@lucide/svelte/icons/clock'
   import LayoutGrid from '@lucide/svelte/icons/layout-grid'
   import List from '@lucide/svelte/icons/list'
-  import PanelRightOpen from '@lucide/svelte/icons/panel-right-open'
   import Search from '@lucide/svelte/icons/search'
   import Star from '@lucide/svelte/icons/star'
   import X from '@lucide/svelte/icons/x'
@@ -40,7 +39,6 @@
     loadingMore,
     hasFeeds,
     now,
-    readerOpen = true,
     listEl = $bindable(),
     sentinel = $bindable(),
     onlayout,
@@ -50,7 +48,6 @@
     onstar,
     onlater,
     onmenu,
-    onreader = () => {},
   }: {
     rows: EntryRow[]
     total: number
@@ -62,8 +59,6 @@
     loadingMore: boolean
     hasFeeds: boolean
     now: Date
-    /** the reader column is on screen (else the list offers to show it) */
-    readerOpen?: boolean
     listEl?: HTMLElement
     sentinel?: HTMLElement
     onlayout: (l: FeedsLayout) => void
@@ -73,7 +68,6 @@
     onstar: (id: string, starred: boolean) => void
     onlater: (id: string, later: boolean) => void
     onmenu: (e: MouseEvent, r: EntryRow) => void
-    onreader?: () => void
   } = $props()
 
   // svelte-ignore state_referenced_locally
@@ -147,12 +141,8 @@
     <span class="spacer"></span>
     {#if !app.mobile}
       <Segmented options={layouts} value={layout} label={t('feeds.layout')} onchange={(id) => onlayout(id as FeedsLayout)} />
-      <!-- the feeds column hides only while an entry is open beside the list (decision 0060) -->
-      {#if place.entry}<PanelToggles panels={['list']} />{/if}
-      <!-- the reader hidden: its button is here, the reader's own bar being gone -->
-      {#if layout === 'list' && !readerOpen}
-        <IconButton icon={PanelRightOpen} label={t('feeds.reader.show')} onclick={onreader} />
-      {/if}
+      <!-- hides the feeds column (Ctrl+B); the entries stay -->
+      <PanelToggles panels={['list']} />
     {/if}
     {#if place.state !== 'starred' && place.view !== 'later'}
       <IconButton icon={CheckCheck} label={t('feeds.mark_all')} onclick={onmarkall} flat />

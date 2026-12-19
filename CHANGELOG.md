@@ -78,8 +78,9 @@ in the desktop app, the Android app and the CLI.
   Entries grouped by day, search, the entry cleaned of scripts and styles
   with its reading time, or the site's own page (*Original*, desktop). Keys
   J/K, M, S, L, V, O. *Read later* saves a bookmark to read; an entry can be
-  saved as a note too. Three layouts; in the list the reader hides (button or
-  Ctrl+Alt+B) to give the list the width. One pane at a time on the phone.
+  saved as a note too. Three layouts; in the list and the cards the reader
+  opens with a clicked entry and closes from its bar. One pane at a time on
+  the phone.
 - Videos and podcasts play in mpv, which reads YouTube through yt-dlp
   (decision 0120). On the desktop, a video's picture, *Play*, the entry's
   menu and P start it; Open in the browser stays. `life feed play <entry>`

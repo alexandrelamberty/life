@@ -8,10 +8,9 @@
   // changes the read, starred and read-later state, and the feed items.
   // Opening an entry marks it read; entries read here stay in the unread
   // list until another place is picked, so the list does not jump while
-  // reading. In the list the reader can be hidden (the details panel,
-  // Ctrl+Alt+B): the list takes the width until an entry is opened. The
-  // phone shows one pane at a time.
-  import { untrack } from 'svelte'
+  // reading. In the list and the cards the reader shows only while an entry
+  // is open: a click opens it, Hide the reader closes it. The phone shows
+  // one pane at a time.
   import CheckCheck from '@lucide/svelte/icons/check-check'
   import Circle from '@lucide/svelte/icons/circle'
   import CircleDot from '@lucide/svelte/icons/circle-dot'
@@ -102,7 +101,8 @@
   let folders = $derived(groups.map((g) => g.category).filter(Boolean))
   let feedOf = $derived(new Map<string, FeedSubscription>((view?.feeds ?? []).map((f) => [f.id, f])))
   let failing = $derived(new Set((health?.feeds ?? []).filter((h) => h.errors > 0 || h.gone).map((h) => h.feed_id)))
-  let sideShown = $derived(manage || showList(app.hiddenPanels.list, !!place.entry, app.mobile))
+  // The entries stay beside it, so the feeds column hides (Ctrl+B) with or without an entry open.
+  let sideShown = $derived(manage || showList(app.hiddenPanels.list, true, app.mobile))
   let sideWidth = $derived(app.columnWidths['feeds.side'])
   let listWidth = $derived(app.columnWidths['feeds.list'])
   let pane = $derived(app.mobile ? phonePane(query, manage) : '')
@@ -111,7 +111,7 @@
   let nextRow = $derived(index >= 0 ? (rows[index + 1] ?? null) : null)
   let scope = $derived(place.feed ? (feedOf.get(place.feed)?.title ?? '') : place.category || t('feeds.view.unread'))
   let showListPane = $derived(!manage && (app.mobile ? pane === 'entries' : layout !== 'reader'))
-  let showReader = $derived(!manage && (app.mobile ? pane === 'entry' : readerShown(layout, !!place.entry, app.hiddenPanels.details)))
+  let showReader = $derived(!manage && (app.mobile ? pane === 'entry' : readerShown(layout, !!place.entry)))
   let gridClass = $derived(manage ? 'g-manage' : layout === 'reader' ? 'g-reader' : showReader ? 'g-list' : 'g-cards')
 
   const to = (p: Partial<FeedsPlace>) => feedsHref({ ...place, ...p })
@@ -250,20 +250,9 @@
     void openEntry(id)
   })
 
-  // Hiding the reader in the list (its button or Ctrl+Alt+B) closes the open
-  // entry, so the list takes the width; opening one shows the reader again.
-  let readerWasHidden = app.hiddenPanels.details
-  $effect(() => {
-    const hidden = app.hiddenPanels.details
-    if (hidden && !readerWasHidden && untrack(() => !app.mobile && !manage && layout === 'list' && !!place.entry)) goReplace(untrack(() => to({ entry: '' })))
-    readerWasHidden = hidden
-  })
-
-  // The list's reader button: hides the reader (closing the entry open) or shows it again.
-  function toggleReader() {
-    if (!showReader) app.togglePanel('details', false)
-    else if (app.hiddenPanels.details) goReplace(to({ entry: '' }))
-    else app.togglePanel('details', true)
+  /** closeReader closes the entry open: the entries take the width again. */
+  function closeReader() {
+    go(to({ entry: '' }))
   }
 
   // Reader alone: the first entry opens by itself.
@@ -651,8 +640,6 @@
       {loadingMore}
       {now}
       hasFeeds={!!view?.feeds?.length}
-      readerOpen={showReader}
-      onreader={toggleReader}
       bind:listEl
       bind:sentinel
       onlayout={setLayout}
@@ -677,7 +664,7 @@
       next={nextRow}
       bind:mode
       bind:readerEl
-      onhide={layout === 'list' ? toggleReader : undefined}
+      onhide={layout === 'reader' ? undefined : closeReader}
       {layout}
       onlayout={setLayout}
       onmove={move}

@@ -1359,8 +1359,7 @@
     "other": "environ {n} articles par semaine"
   },
   "feeds.read_on_site": "Lire sur le site",
-  "feeds.reader.hide": "Masquer le panneau de lecture (Ctrl+Alt+B)",
-  "feeds.reader.show": "Afficher le panneau de lecture (Ctrl+Alt+B)",
+  "feeds.reader.hide": "Masquer le panneau de lecture",
   "feeds.refresh": "Demander au serveur de lire les flux maintenant",
   "feeds.refresh.all": "Le serveur lit tous les flux maintenant ; les nouveaux articles arrivent dans un instant",
   "feeds.refresh.one": "Le serveur lit le flux maintenant ; les nouveaux articles arrivent dans un instant",

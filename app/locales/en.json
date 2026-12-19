@@ -1359,8 +1359,7 @@
     "other": "about {n} posts a week"
   },
   "feeds.read_on_site": "Read on the site",
-  "feeds.reader.hide": "Hide the reader (Ctrl+Alt+B)",
-  "feeds.reader.show": "Show the reader (Ctrl+Alt+B)",
+  "feeds.reader.hide": "Hide the reader",
   "feeds.refresh": "Ask the server to read the feeds now",
   "feeds.refresh.all": "The server reads every feed now; new entries arrive in a moment",
   "feeds.refresh.one": "The server reads the feed now; new entries arrive in a moment",

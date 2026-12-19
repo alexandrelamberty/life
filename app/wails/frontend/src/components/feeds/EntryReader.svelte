@@ -69,7 +69,7 @@
     feedOf: Map<string, FeedSubscription>
     mode: 'reader' | 'original'
     readerEl?: HTMLElement
-    /** hides the reader (the list layout only); absent elsewhere */
+    /** closes the entry, hiding the reader (list and cards); absent with the reader alone */
     onhide?: () => void
     /** the reader alone: the layout switch is here, the list being hidden */
     layout?: FeedsLayout
@@ -221,9 +221,6 @@
   {:else if error}
     <p class="error">{error}</p>
   {:else if !app.mobile}
-    {#if onhide}
-      <header class="top empty"><IconButton icon={PanelRightClose} label={t('feeds.reader.hide')} onclick={onhide} /></header>
-    {/if}
     <div class="placeholder">
       <EmptyState title={t('feeds.pick')} hint={t('feeds.keys')} icon={Rss} />
     </div>
@@ -458,10 +455,6 @@
   .error {
     padding: 1rem 1.5rem;
     color: var(--danger);
-  }
-  .top.empty {
-    /* in line with the bar of an entry open: its progress line is 3px */
-    padding-top: calc(0.6rem + 3px);
   }
   .placeholder {
     display: flex;

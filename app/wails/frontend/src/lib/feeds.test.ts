@@ -193,13 +193,13 @@ describe('player', () => {
 
 describe('readerShown', () => {
   it.each([
-    ['reader', false, true, true],
-    ['cards', false, false, false],
-    ['cards', true, true, true],
-    ['list', false, false, true],
-    ['list', false, true, false],
-    ['list', true, true, true],
-  ] as const)('%s, open %s, hidden %s: %s', (layout, open, hidden, want) => {
-    expect(readerShown(layout, open, hidden)).toBe(want)
+    ['reader', false, true],
+    ['reader', true, true],
+    ['cards', false, false],
+    ['cards', true, true],
+    ['list', false, false],
+    ['list', true, true],
+  ] as const)('%s, open %s: %s', (layout, open, want) => {
+    expect(readerShown(layout, open)).toBe(want)
   })
 })
