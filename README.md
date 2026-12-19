@@ -17,6 +17,10 @@ you follow, in one app on the desktop, the phone and the command line. Every
 device keeps a full copy, works offline and syncs through a server you run
 yourself.
 
+**[Website and documentation](https://alexandrelamberty.github.io/life/)** ·
+[Download](https://github.com/alexandrelamberty/life/releases) ·
+[Changelog](CHANGELOG.md)
+
 | | |
 | --- | --- |
 | **Yours** | One server you run: one Go binary and one SQLite file. No account anywhere else. |
