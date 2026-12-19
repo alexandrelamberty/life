@@ -248,10 +248,12 @@ bookmarks into the scratch database first (`life bookmark import`).
 - [ ] With *Check bookmark links* on, a few minutes after start the header
       shows the checks; afterwards *Broken links* lists dead pages and cards
       show the pages' pictures. Turn it off: no checks after a restart.
-- [ ] The details column: on by default; a click shows the bookmark there
-      under its website, live for a site that allows frames, the picture for
-      one that does not (GitHub). The toolbar button hides it and a click
-      opens in place again; both stay after a restart. Resize it by its edge.
+- [ ] Bookmarks opens with no reader; a click shows the bookmark in the
+      reader column under its website, live for a site that allows frames,
+      the picture for one that does not (GitHub). *Hide the reader* in its bar
+      closes it; *Hide the list* in the library's header hides the folders
+      (also Ctrl+B). Resize the reader by its edge; the width stays after a
+      restart. The library's header has no *Add* (the folders column has it).
 - [ ] Triage's window button switches the preview between the live page and
       the picture, and stays after a restart.
 - [ ] Triage: 1–3, Enter, L, A, D, S and Ctrl+Z on real bookmarks; *File all*

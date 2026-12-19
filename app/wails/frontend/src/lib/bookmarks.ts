@@ -304,13 +304,12 @@ export function liftRoots<T extends { name: string; path: string; count: number;
 }
 
 /** Switches of the library kept on this device (decision 0119). */
-export type BookmarksSwitch = 'details' | 'live'
-const switchKeys: Record<BookmarksSwitch, string> = { details: 'life.bookmarks.details', live: 'life.bookmarks.live' }
+export type BookmarksSwitch = 'live'
+const switchKeys: Record<BookmarksSwitch, string> = { live: 'life.bookmarks.live' }
 
 /**
- * readSwitch reads a switch kept on this device: details, the library's
- * details column beside the list; live, the website shown live in the
- * preview. Both are on until turned off.
+ * readSwitch reads a switch kept on this device: live, the website shown
+ * live in the preview. It is on until turned off.
  */
 export function readSwitch(k: BookmarksSwitch, store: Pick<Storage, 'getItem'> | null = globalThis.localStorage ?? null): boolean {
   try {

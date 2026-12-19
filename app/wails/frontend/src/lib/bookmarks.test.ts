@@ -333,14 +333,13 @@ describe('readSwitch', () => {
     const m = new Map<string, string>()
     return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) }
   }
-  it('is on until turned off, each switch on its own', () => {
+  it('is on until turned off', () => {
     const s = store()
-    expect(readSwitch('details', s)).toBe(true)
-    writeSwitch('details', false, s)
-    expect(readSwitch('details', s)).toBe(false)
     expect(readSwitch('live', s)).toBe(true)
-    writeSwitch('details', true, s)
-    expect(readSwitch('details', s)).toBe(true)
+    writeSwitch('live', false, s)
+    expect(readSwitch('live', s)).toBe(false)
+    writeSwitch('live', true, s)
+    expect(readSwitch('live', s)).toBe(true)
   })
   it('is on without storage', () => expect(readSwitch('live', null)).toBe(true))
 })

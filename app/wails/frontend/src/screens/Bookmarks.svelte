@@ -24,7 +24,7 @@
   import LayoutGrid from '@lucide/svelte/icons/layout-grid'
   import List from '@lucide/svelte/icons/list'
   import Pencil from '@lucide/svelte/icons/pencil'
-  import PanelRight from '@lucide/svelte/icons/panel-right'
+  import PanelRightClose from '@lucide/svelte/icons/panel-right-close'
   import Plus from '@lucide/svelte/icons/plus'
   import RefreshCw from '@lucide/svelte/icons/refresh-cw'
   import Search from '@lucide/svelte/icons/search'
@@ -36,6 +36,7 @@
   import ContextMenu, { type MenuEntry } from '../components/ContextMenu.svelte'
   import IconButton from '../components/IconButton.svelte'
   import Splitter from '../components/Splitter.svelte'
+  import PanelToggles from '../components/PanelToggles.svelte'
   import WebPreview from '../components/bookmarks/WebPreview.svelte'
   import Favicon from '../components/ui/Favicon.svelte'
   import PromptDialog from '../components/PromptDialog.svelte'
@@ -80,7 +81,6 @@
     select,
     sharedURL,
     writeLayout,
-    writeSwitch,
     type BookmarkSort,
     type BookmarksLayout,
     type BookmarksPlace,
@@ -111,9 +111,10 @@
   let focus = $state('')
   let shownDetail = $state<Detail | null>(null)
   let layout: BookmarksLayout = $state(readLayout())
-  // The details column beside the list (desktop), kept on this device; its preview shows the site live unless turned off in triage.
-  let details = $state(readSwitch('details'))
-  const split = $derived(details && !app.mobile)
+  // The reader: a column of the screen beside the library (desktop) while a
+  // bookmark is open, as in Feeds; on the phone the details open under the
+  // row. Its preview shows the site live unless turned off in triage.
+  const split = $derived(!app.mobile)
   const live = readSwitch('live')
   let aside: HTMLElement | undefined = $state()
   let detailsWidth = $derived(app.columnWidths['bookmarks.details'])
@@ -130,7 +131,9 @@
   let searchEl: HTMLInputElement | undefined = $state()
   let bulkMoveEl: HTMLElement | undefined = $state()
 
-  let sideShown = $derived(showList(app.hiddenPanels.list, false, app.mobile))
+  // The library stays beside it, so the folders column hides (Ctrl+B) at any time.
+  let sideShown = $derived(showList(app.hiddenPanels.list, true, app.mobile))
+  let readerOpen = $derived(split && !triage && !!place.open)
   let sideWidth = $derived(app.columnWidths['bookmarks.side'])
   let pane = $derived(app.mobile ? bookmarksPane(params, query) : '')
   let ids = $derived(rows.map((r) => r.id))
@@ -739,7 +742,14 @@
 
 <svelte:window onkeydown={onKey} />
 
-<div class="bookmarks" class:noside={!sideShown} data-pane={pane} style:--side-w={sideWidth ? `${sideWidth}px` : null}>
+<div
+  class="bookmarks"
+  class:noside={!sideShown}
+  class:reading={readerOpen}
+  data-pane={pane}
+  style:--side-w={sideWidth ? `${sideWidth}px` : null}
+  style:--details-w={detailsWidth ? `${detailsWidth}px` : null}
+>
   {#if sideShown && (!app.mobile || pane === 'side')}
     <BookmarksSide
       {overview}
@@ -781,16 +791,8 @@
           <IconButton icon={LayoutGrid} label={t('bookmarks.layout.cards')} onclick={() => setLayout('cards')} pressed={layout === 'cards'} flat />
           <IconButton icon={Folder} label={t('bookmarks.layout.folders')} onclick={() => setLayout('folders')} pressed={layout === 'folders'} flat />
         </div>
-        {#if !app.mobile}
-          <IconButton
-            icon={PanelRight}
-            label={details ? t('bookmarks.details.hide') : t('bookmarks.details.show')}
-            pressed={details}
-            onclick={() => writeSwitch('details', (details = !details))}
-            flat
-          />
-        {/if}
-        <button class="primary add" onclick={() => (app.addBookmark = { category: place.folder, notebook: place.notebook })}><Plus size={16} />{t('bookmarks.add')}</button>
+        <!-- hides the folders column (Ctrl+B); the reader has its own button -->
+        <PanelToggles panels={['list']} />
       </header>
 
       <div class="filters">
@@ -827,7 +829,7 @@
         <button class="sort" onclick={sortMenu}><ArrowUpDown size={15} />{t(`bookmarks.sort.${place.sort}`)}{place.desc ? ' ↓' : ''}</button>
       </div>
 
-      <div class="body" class:split style:--details-w={detailsWidth ? `${detailsWidth}px` : null}>
+      <div class="body" class:narrow={readerOpen}>
       <div class="scroll" bind:this={listEl}>
         {#if error}<p class="error">{error}</p>{/if}
         {#if shownDetail && !openRow && !split}
@@ -880,25 +882,6 @@
         {/if}
         {#if rows.length < total}<div class="sentinel" bind:this={sentinel}>{loadingMore ? t('bookmarks.loading') : ''}</div>{/if}
       </div>
-      {#if split}
-        <!-- in the grid, not the column: the column scrolls -->
-        <Splitter column="bookmarks.details" label={t('bookmarks.details.resize')} gridColumn="2" target={aside} />
-        <aside class="details" bind:this={aside} aria-label={t('bookmarks.details')}>
-          {#if shownDetail}
-            {@const d = shownDetail}
-            <WebPreview id={d.row.id} url={d.row.url} host={d.row.host} picture={d.preview} description={d.description} {live} onopen={() => openURL(d.row)} />
-            <div class="dhead">
-              <Favicon url={d.row.url} size={20} />
-              <h2>{d.row.title}</h2>
-              <IconButton icon={X} label={t('common.close')} onclick={() => goReplace(to({ open: '' }))} size={16} flat />
-            </div>
-            <p class="dfolder">{shownFolder(d.row.category) || t('bookmarks.folder.none')}</p>
-            {@render detailOf(d, true)}
-          {:else}
-            <EmptyState title={t('bookmarks.details.none')} hint={t('bookmarks.details.none_hint')} />
-          {/if}
-        </aside>
-      {/if}
       {#if selected.length}
         <div class="bulk" role="toolbar" aria-label={t('bookmarks.selected', { n: selected.length })}>
           <strong>{t('bookmarks.selected', { n: selected.length })}</strong>
@@ -913,6 +896,28 @@
       {/if}
       </div>
     </section>
+  {/if}
+
+  {#if readerOpen}
+    <!-- The reader, a column of the screen: opened by a click on a bookmark, closed by its own button. -->
+    <aside class="reader" bind:this={aside} aria-label={t('bookmarks.details')}>
+      <Splitter column="bookmarks.details" label={t('bookmarks.details.resize')} />
+      <header class="rtop">
+        <IconButton icon={PanelRightClose} label={t('bookmarks.reader.hide')} onclick={() => goReplace(to({ open: '' }))} />
+      </header>
+      <div class="details">
+        {#if shownDetail}
+          {@const d = shownDetail}
+          <WebPreview id={d.row.id} url={d.row.url} host={d.row.host} picture={d.preview} description={d.description} {live} onopen={() => openURL(d.row)} />
+          <div class="dhead">
+            <Favicon url={d.row.url} size={20} />
+            <h2>{d.row.title}</h2>
+          </div>
+          <p class="dfolder">{shownFolder(d.row.category) || t('bookmarks.folder.none')}</p>
+          {@render detailOf(d, true)}
+        {/if}
+      </div>
+    </aside>
   {/if}
 </div>
 
@@ -963,6 +968,18 @@
     .bookmarks {
       --side: var(--side-w, 20rem);
     }
+  }
+  .bookmarks.reading {
+    --details: var(--details-w, 32rem);
+    grid-template-columns: var(--side) minmax(0, 1fr) var(--details);
+  }
+  @media (min-width: 1600px) {
+    .bookmarks.reading {
+      --details: var(--details-w, 38rem);
+    }
+  }
+  .bookmarks.noside.reading {
+    grid-template-columns: minmax(0, 1fr) var(--details);
   }
   .bookmarks.noside,
   :global(html.mobile) .bookmarks {
@@ -1026,11 +1043,6 @@
     padding: 0.15rem;
     border-radius: var(--radius);
     background: var(--control);
-  }
-  .add {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
   }
   .filters {
     display: flex;
@@ -1111,27 +1123,34 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr);
   }
-  .body.split {
-    grid-template-columns: minmax(0, 1fr) var(--details-w, 32rem);
-  }
-  @media (min-width: 1600px) {
-    .body.split {
-      grid-template-columns: minmax(0, 1fr) var(--details-w, 38rem);
-    }
-  }
   .scroll {
     min-height: 0;
     overflow-y: auto;
     padding: 0 1.5rem 6rem;
   }
+  .reader {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    background: var(--bg);
+    border-left: 1px solid var(--border);
+  }
+  .rtop {
+    display: flex;
+    align-items: center;
+    flex: none;
+    padding: 0.6rem 1.25rem 0;
+  }
   .details {
     display: flex;
     flex-direction: column;
     gap: 0.6rem;
+    flex: 1;
     min-height: 0;
     overflow-y: auto;
     padding: 0.25rem 1.25rem 2rem;
-    border-left: 1px solid var(--border);
   }
   .dhead {
     display: flex;
@@ -1185,9 +1204,6 @@
     margin-inline: auto;
     bottom: 1.25rem;
     z-index: 10;
-    /* Placed in the list column, so it centres over the list and not the details column. */
-    grid-column: 1 / 2;
-    grid-row: 1 / 2;
     flex-wrap: wrap;
     justify-content: center;
     max-width: calc(100% - 2rem);
@@ -1222,18 +1238,18 @@
     font-size: var(--text-xs);
     font-weight: 400;
   }
-  /* Beside the details column the list is narrower: the hints go (the keys still work) and the bar tightens. */
-  .split .bulk kbd {
+  /* Beside the reader the list is narrower: the hints go (the keys still work) and the bar tightens. */
+  .narrow .bulk kbd {
     display: none;
   }
-  .split .bulk {
+  .narrow .bulk {
     gap: 0;
     padding-left: 0.8rem;
   }
-  .split .bulk strong {
+  .narrow .bulk strong {
     margin-right: 0.4rem;
   }
-  .split .bulk button {
+  .narrow .bulk button {
     gap: 0.3rem;
     padding-inline: 0.5rem;
   }

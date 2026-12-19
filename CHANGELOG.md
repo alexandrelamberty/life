@@ -44,8 +44,8 @@ in the desktop app, the Android app and the CLI.
   several and move, tag, keep to read later, open, archive or delete them,
   with keys; drag rows onto a folder. A bookmark's details show the page's
   description, *Fix URL* for a page that moved and *Merge* for copies.
-- A details column beside the list (desktop, a toolbar button): the
-  bookmark you click, under a live preview of its website, scaled down,
+- A reader column beside the library (desktop) while a bookmark is open,
+  closed from its bar: the bookmark you click, under a live preview of its website, scaled down,
   when the site allows it, else the page's picture. Triage shows the same
   preview; a button in its toolbar switches to pictures only.
 - Triage files the unsorted ones, oldest first: three suggested folders

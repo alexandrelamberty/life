@@ -34,10 +34,11 @@ link health.
   tags, link or last opened. It pages 200 at a time as it scrolls. There
   are three layouts, kept per device: a table, cards (with the page's
   preview image, else the site icon) and folders (subfolder tiles over the
-  folder's own bookmarks). On the desktop a toolbar button (kept per
-  device, on by default) puts a **details column** beside the list: a click
-  shows the bookmark there, under a preview of the website; turned off, a
-  click opens the row's details in place:
+  folder's own bookmarks). On the desktop a click shows the bookmark in a
+  **reader column** of the screen beside the library, under a preview of the
+  website, until *Hide the reader* closes it (2026-12-19: it was a toggled
+  details column inside the library, with the details in place when off;
+  the phone keeps them in place):
   the page's picture and description, URL, read status, note, links, a moved or broken notice
   with *Fix URL*, copies with *Merge*, and *Open*, *Edit*, *Move*,
   *Delete*. Ctrl+click and Shift+click select, and a bar acts on the
