@@ -1,5 +1,5 @@
 # The website (decision 0126): website/ built with Astro Starlight from the
-# docs and published on GitHub Pages at alexandrelamberty.github.io/life.
+# docs and published on GitHub Pages at life.alexandrelamberty.com.
 # Pages must use "GitHub Actions" as its source (Settings → Pages).
 name: pages
 

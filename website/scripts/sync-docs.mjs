@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url'
 
 const site = join(dirname(fileURLToPath(import.meta.url)), '..')
 const repo = join(site, '..')
-const base = '/life'
+const base = ''
 const github = 'https://github.com/alexandrelamberty/life/blob/master'
 
 // Repository path → slug on the site, with its sidebar label and description.

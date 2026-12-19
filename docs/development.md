@@ -50,7 +50,7 @@ The website is a Node project of its own in `website/` (decision 0126):
 | Command, in `website` | Does |
 | --- | --- |
 | `npm ci` | Installs Astro and Starlight |
-| `npm run dev` | Copies the docs in (`npm run sync`) and serves the site at `http://localhost:4321/life/`, reloading on changes |
+| `npm run dev` | Copies the docs in (`npm run sync`) and serves the site at `http://localhost:4321/`, reloading on changes |
 | `npm run build` | The site in `dist/`, with its search index; what the Pages workflow publishes |
 
 ## Repository layout
@@ -462,7 +462,7 @@ To inspect a database, use any SQLite shell, for example
 | `.github/workflows/ci.yml` | On every push of a branch other than `master` to GitHub, and called by `release.yml` (so on `master` it runs once, inside the edge build, which waits for it): `go test -race` natively on linux/amd64, linux/arm64 and windows/amd64; `svelte-check`, Vitest and the browser extension's `node --test`; `release-tooling`: shellcheck of the release and install scripts, `scripts/release/version_test.sh`, `scripts/release/notes_test.sh`, `goreleaser check` |
 | `.github/workflows/release.yml` | A `v*.*.*` tag: the release (next section). By hand (Actions → release → Run workflow): a dry run whose files stay as workflow artifacts |
 | `.github/workflows/edge.yml` | Every push to `master` (not docs- or website-only): `release.yml` in edge mode, which replaces the `edge` pre-release and `ghcr.io/alexandrelamberty/lifed:edge` |
-| `.github/workflows/pages.yml` | A push to `master` that changes `website/`, `docs/` or `CHANGELOG.md`, or by hand: builds the website and publishes it on GitHub Pages (alexandrelamberty.github.io/life; Settings → Pages must use GitHub Actions) |
+| `.github/workflows/pages.yml` | A push to `master` that changes `website/`, `docs/` or `CHANGELOG.md`, or by hand: builds the website and publishes it on GitHub Pages (life.alexandrelamberty.com; Settings → Pages must use GitHub Actions) |
 | `.github/dependabot.yml` | Weekly updates of the pinned actions, the Go modules (both `go.mod`) and the npm packages of the app and the website, one grouped pull request each |
 | `.forgejo/workflows/nightly.yml` | Every night (and on demand): 10 minutes of fuzzing per fuzz target (`core/merge`, `core/ical`), and the sync simulation at 5 × 10,000 operations |
 

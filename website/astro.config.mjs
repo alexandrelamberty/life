@@ -1,13 +1,12 @@
 // Life Suite's website (decision 0126): a landing page and the docs, built
-// with Starlight and published on GitHub Pages under /life/.
+// with Starlight and published on GitHub Pages at life.alexandrelamberty.com.
 import starlight from '@astrojs/starlight'
 import { defineConfig } from 'astro/config'
 
 const repo = 'https://github.com/alexandrelamberty/life'
 
 export default defineConfig({
-  site: 'https://alexandrelamberty.github.io',
-  base: '/life',
+  site: 'https://life.alexandrelamberty.com',
   integrations: [
     starlight({
       title: 'Life Suite',
@@ -18,7 +17,7 @@ export default defineConfig({
       customCss: ['@fontsource-variable/inter', '@fontsource-variable/jetbrains-mono', './src/styles/custom.css'],
       components: { Hero: './src/components/Hero.astro' },
       head: [
-        { tag: 'meta', attrs: { property: 'og:image', content: 'https://alexandrelamberty.github.io/life/og.png' } },
+        { tag: 'meta', attrs: { property: 'og:image', content: 'https://life.alexandrelamberty.com/og.png' } },
         { tag: 'meta', attrs: { name: 'twitter:card', content: 'summary_large_image' } },
       ],
       lastUpdated: false,

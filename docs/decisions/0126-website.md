@@ -43,7 +43,11 @@ to the screens.
 - `.github/workflows/pages.yml` publishes the site on each push to
   `master` that changes `website/`, `docs/` or `CHANGELOG.md`; the edge
   build skips website-only pushes. Pages has to be switched to "GitHub
-  Actions" once in the repository's settings.
+  Actions" once in the repository's settings. The site is served at
+  `life.alexandrelamberty.com` (custom domain set in Settings → Pages, a
+  DNS-only CNAME to `alexandrelamberty.github.io` at Cloudflare), so it
+  builds with no base path; `alexandrelamberty.github.io/life/` redirects
+  there.
 
 ## Consequences
 

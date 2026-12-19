@@ -17,7 +17,7 @@ you follow, in one app on the desktop, the phone and the command line. Every
 device keeps a full copy, works offline and syncs through a server you run
 yourself.
 
-**[Website and documentation](https://alexandrelamberty.github.io/life/)** ·
+**[Website and documentation](https://life.alexandrelamberty.com/)** ·
 [Download](https://github.com/alexandrelamberty/life/releases) ·
 [Changelog](CHANGELOG.md)
 
