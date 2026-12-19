@@ -192,6 +192,8 @@ deploy/          systemd units, Dockerfile (from source), Dockerfile.release (Go
 docs/            spec, decisions, these docs
 docs/brand/      the identity (decision 0125): SVG sources, banners, social preview, and
                  build.py, which draws every icon the builds use (docs/brand/README.md)
+docs/screenshots/ the README's screenshots of the desktop app, light and dark, taken in an
+                 isolated profile with invented data (never a real database)
 CHANGELOG.md     what each release changed; its section is the release's text (decision 0069)
 ```
 

@@ -10,6 +10,11 @@ as Markdown, plus calendars, tasks, journal and contacts over CalDAV/CardDAV.
 Every device keeps a full local copy, works offline and syncs through your own
 server. Conflicts never overwrite data silently.
 
+<a href="docs/screenshots/today-light.png"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/today-dark.png">
+  <img alt="The desktop app's Today screen: overdue tasks, the day's agenda, shopping lists, the journal's week and pinned items" src="docs/screenshots/today-light.png">
+</picture></a>
+
 | Part | What it is |
 | --- | --- |
 | **`lifed`** | The server: one Go binary and one SQLite file. A sync API for the apps, and CalDAV/CardDAV for phones and other clients (a drop-in replacement for Radicale). |
@@ -40,6 +45,73 @@ The parts do not depend on each other: use any of them, with or without a server
   an importer for Radicale.
 
 Everything in detail: [docs/features.md](docs/features.md).
+
+## A look around
+
+The desktop app, in the light or dark theme to match yours (click a picture to see it full size).
+
+<table>
+<tr>
+<td width="50%">
+
+<a href="docs/screenshots/tasks-light.png"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/tasks-dark.png">
+  <img alt="Tasks: a board of task lists with due dates and priorities" src="docs/screenshots/tasks-light.png">
+</picture></a>
+
+<p align="center"><b>Tasks</b></p>
+</td>
+<td width="50%">
+
+<a href="docs/screenshots/calendar-light.png"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/calendar-dark.png">
+  <img alt="Calendar: the week, with the tasks still to schedule" src="docs/screenshots/calendar-light.png">
+</picture></a>
+
+<p align="center"><b>Calendar</b></p>
+</td>
+</tr>
+<tr>
+<td width="50%">
+
+<a href="docs/screenshots/notes-light.png"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/notes-dark.png">
+  <img alt="Notes: Markdown with live preview, links and backlinks" src="docs/screenshots/notes-light.png">
+</picture></a>
+
+<p align="center"><b>Notes</b></p>
+</td>
+<td width="50%">
+
+<a href="docs/screenshots/journal-light.png"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/journal-dark.png">
+  <img alt="Journal: a day's entry, its mood and what else happened that day" src="docs/screenshots/journal-light.png">
+</picture></a>
+
+<p align="center"><b>Journal</b></p>
+</td>
+</tr>
+<tr>
+<td width="50%">
+
+<a href="docs/screenshots/bookmarks-light.png"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/bookmarks-dark.png">
+  <img alt="Bookmarks: the library, in folders, with tags" src="docs/screenshots/bookmarks-light.png">
+</picture></a>
+
+<p align="center"><b>Bookmarks</b></p>
+</td>
+<td width="50%">
+
+<a href="docs/screenshots/feeds-light.png"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/feeds-dark.png">
+  <img alt="Feeds: the unread entries and the reader" src="docs/screenshots/feeds-light.png">
+</picture></a>
+
+<p align="center"><b>Feeds</b></p>
+</td>
+</tr>
+</table>
 
 ## Install
 
