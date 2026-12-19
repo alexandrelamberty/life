@@ -15,7 +15,7 @@ func TestManual(t *testing.T) {
 	if os.Getenv("XTRAY_MANUAL") == "" {
 		t.Skip("set XTRAY_MANUAL=1 to dock an icon in the real tray")
 	}
-	path := "../build/appicon.png"
+	path := "../build/trayicon.png"
 	if p := os.Getenv("XTRAY_ICON"); p != "" {
 		path = p
 	}

@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/banner-dark.png">
+  <img alt="Life Suite: notes, tasks, calendar, journal and contacts, offline on every device, synced through your own server" src="docs/brand/banner-light.png">
+</picture>
+
 # Life Suite
 
 A self-hosted suite for personal data: notes, memos, ideas, projects and articles

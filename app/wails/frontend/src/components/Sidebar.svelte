@@ -136,7 +136,7 @@
 <nav class:folded aria-label={t('nav.menu')}>
   <div class="top">
     {#if !folded}
-      <span class="brand"><span class="logo" aria-hidden="true">L</span><span class="app-name">Life</span></span>
+      <span class="brand"><svg class="logo" viewBox="11.5 11.5 77 77" aria-hidden="true"><path fill="currentColor" d="M30,29 A6.5,6.5 0 0 1 43,29 V64.5 H62.5 A6.5,6.5 0 0 1 62.5,77.5 H36.5 A6.5,6.5 0 0 1 30,71 Z M55,36 A7.5,7.5 0 1 0 70,36 A7.5,7.5 0 1 0 55,36 Z" /></svg><span class="app-name">Life</span></span>
     {/if}
     <button class="icon-btn" onclick={() => app.foldSidebar(!folded)} title={folded ? t('nav.show_menu') : t('nav.fold_menu')}>
       {#if folded}<PanelLeftOpen size={15} />{:else}<PanelLeftClose size={15} />{/if}
@@ -302,14 +302,12 @@
     gap: 0.55rem;
   }
   .logo {
-    display: grid;
-    place-items: center;
+    flex: none;
     width: 1.6rem;
     height: 1.6rem;
     border-radius: var(--radius-sm);
     background: var(--accent);
     color: var(--accent-fg);
-    font-weight: 700;
   }
   .app-name {
     font-size: 1.05rem;

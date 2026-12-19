@@ -190,6 +190,8 @@ deploy/          systemd units, Dockerfile (from source), Dockerfile.release (Go
                  (scripts of the lifed deb and rpm)
 .goreleaser.yaml life and lifed archives, lifed deb/rpm and image (decision 0050)
 docs/            spec, decisions, these docs
+docs/brand/      the identity (decision 0125): SVG sources, banners, social preview, and
+                 build.py, which draws every icon the builds use (docs/brand/README.md)
 CHANGELOG.md     what each release changed; its section is the release's text (decision 0069)
 ```
 

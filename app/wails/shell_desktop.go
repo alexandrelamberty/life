@@ -170,7 +170,10 @@ func (s *shell) saveServerBackup(name string) (bool, error) {
 	return true, s.svc.Server.SaveBackup(name, dest)
 }
 
-//go:embed build/appicon.png
+// The tray's icon: the app icon with a bigger mark, legible at 16–24 px
+// (docs/brand, decision 0125).
+//
+//go:embed build/trayicon.png
 var trayIcon []byte
 
 // tray adds the system tray menu (section 12, "Desktop specifics"): Wails'

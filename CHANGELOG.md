@@ -115,6 +115,10 @@ in the desktop app, the Android app and the CLI.
 - Today's "n overdue" opens the Tasks screen on the Overdue tab with the
   task due longest ago selected (it opened the Open tab, nothing selected).
 - The task drawer's title wraps onto more lines instead of being cut off.
+- A logo of its own: the desktop app, its tray, the Linux packages, the
+  Windows installer, the Android launcher (now an adaptive icon, themed on
+  Android 13) and the browser extension show the green "L." tile instead
+  of Wails' "W" (decision 0125).
 
 ### Upgrading
 
