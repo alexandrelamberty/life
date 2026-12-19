@@ -36,6 +36,7 @@
   import ContextMenu, { type MenuEntry } from '../components/ContextMenu.svelte'
   import IconButton from '../components/IconButton.svelte'
   import Splitter from '../components/Splitter.svelte'
+  import Segmented from '../components/ui/Segmented.svelte'
   import PanelToggles from '../components/PanelToggles.svelte'
   import WebPreview from '../components/bookmarks/WebPreview.svelte'
   import Favicon from '../components/ui/Favicon.svelte'
@@ -629,6 +630,12 @@
     }
   }
 
+  const layouts = $derived([
+    { id: 'list', label: t('bookmarks.layout.list'), icon: List, iconOnly: true },
+    { id: 'cards', label: t('bookmarks.layout.cards'), icon: LayoutGrid, iconOnly: true },
+    { id: 'folders', label: t('bookmarks.layout.folders'), icon: Folder, iconOnly: true },
+  ])
+
   function setLayout(l: BookmarksLayout) {
     layout = l
     writeLayout(l)
@@ -786,11 +793,10 @@
         <span class="countline">{countLine}</span>
         {#if checks?.running}<span class="checking"><RefreshCw size={14} />{t('bookmarks.checks.running', { done: checks.done, total: checks.total })}</span>{/if}
         <span class="spacer"></span>
-        <div class="layouts" role="group" aria-label={t('bookmarks.layout')}>
-          <IconButton icon={List} label={t('bookmarks.layout.list')} onclick={() => setLayout('list')} pressed={layout === 'list'} flat />
-          <IconButton icon={LayoutGrid} label={t('bookmarks.layout.cards')} onclick={() => setLayout('cards')} pressed={layout === 'cards'} flat />
-          <IconButton icon={Folder} label={t('bookmarks.layout.folders')} onclick={() => setLayout('folders')} pressed={layout === 'folders'} flat />
-        </div>
+        {#if !app.mobile}
+          <!-- the same switch as Feeds' layouts -->
+          <Segmented options={layouts} value={layout} label={t('bookmarks.layout')} onchange={(id) => setLayout(id as BookmarksLayout)} />
+        {/if}
         <!-- hides the folders column (Ctrl+B); the reader has its own button -->
         <PanelToggles panels={['list']} />
       </header>
@@ -1037,13 +1043,6 @@
   .spacer {
     flex: 1;
   }
-  .layouts {
-    display: inline-flex;
-    gap: 0.1rem;
-    padding: 0.15rem;
-    border-radius: var(--radius);
-    background: var(--control);
-  }
   .filters {
     display: flex;
     align-items: center;
@@ -1283,9 +1282,6 @@
   }
   :global(html.mobile) .crumbs a,
   :global(html.mobile) .crumbs :global(svg) {
-    display: none;
-  }
-  :global(html.mobile) .layouts {
     display: none;
   }
   :global(html.mobile) .filters {
