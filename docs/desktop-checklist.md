@@ -194,7 +194,8 @@ What the Xvfb checks of v0.9 could not do: dragging, and the real desktop at
 
 - [ ] Light and dark (Settings → Appearance): every screen below reads well
       in both, nothing in a colour of the old theme.
-- [ ] The menu: counts match the lists; a notebook click filters the list; a
+- [ ] The menu: counts match the lists; it lists no notebooks (the Notebook
+      chip of a list filters by one); a
       saved filter made from a list's filter button comes back after a
       restart, and its right-click menu renames and deletes it.
 - [ ] Today: *Move all to today* and a row's snooze move the tasks (and

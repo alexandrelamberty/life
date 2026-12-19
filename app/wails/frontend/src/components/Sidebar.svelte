@@ -1,6 +1,6 @@
 <script lang="ts">
   // The menu (decisions 0098, 0099): search, the screens, the item lists,
-  // the notebooks, the saved filters, each with its count; sync, conflicts
+  // the saved filters, each with its count; sync, conflicts
   // and settings at the bottom. Folded, it shows only the icons. The phone
   // has no menu: its tabs and More sheet stand for it.
   import { locale, t, typeName, typesName } from '../lib/i18n.svelte'
@@ -24,15 +24,14 @@
   import PromptDialog from './PromptDialog.svelte'
   import CountPill from './ui/CountPill.svelte'
   import { typeIcons } from './ui/TypeIcon.svelte'
-  import { CollectionService, ItemService, SyncService, message, type Collection, type Counts, type SavedFilter } from '../lib/api'
+  import { ItemService, SyncService, message, type Counts, type SavedFilter } from '../lib/api'
   import { href, type ItemType } from '../lib/route'
   import { newBoard } from '../lib/boards'
-  import { collectionColors } from '../lib/colors'
   import { dayLabel, timeOf, type WeekStart } from '../lib/dates'
   import { debounce } from '../lib/debounce'
-  import { filterOf, filterQuery, hasFilter, isSavedRoute, moved, removed, renamed, savedHref } from '../lib/itemquery'
+  import { filterOf, hasFilter, isSavedRoute, moved, removed, renamed, savedHref } from '../lib/itemquery'
   import { savedFilters, setSavedFilters } from '../lib/savedfilters.svelte'
-  import { app, attempt, go, openDraft } from '../lib/state.svelte'
+  import { app, openDraft } from '../lib/state.svelte'
   import { syncLabel } from '../lib/sync'
 
   const screens = [
@@ -56,20 +55,15 @@
   let filters = $derived(savedFilters())
   let weekStart = $derived((app.settings?.week_start || 'monday') as WeekStart)
 
-  let notebooks: Collection[] = $state([])
-  let colors = $derived(collectionColors(notebooks))
   let counts: Counts | null = $state(null)
 
-  // The notebooks and the counts follow the data; a burst of changes
+  // The counts follow the data; a burst of changes
   // (a sync) asks once.
   const load = debounce((fs: SavedFilter[], ws: WeekStart) => {
     const now = new Date()
     ItemService.Counts(fs.map((f) => filterOf(f.type, Object.fromEntries(new URLSearchParams(f.query)), now, ws)))
       .then((c) => (counts = c))
       .catch(() => {}) // the menu keeps the last counts
-    ItemService.Notebooks()
-      .then((v) => (notebooks = v ?? []))
-      .catch(() => {})
   }, 250)
   $effect(() => {
     void app.version
@@ -92,7 +86,6 @@
   // The saved filter whose list is shown: it, not its type, is marked.
   let savedOn = $derived(filters.find((f) => isSavedRoute(r.name, r.params, r.query, f))?.id ?? '')
   let onItems = $derived(r.name === 'items' && !savedOn)
-  let notebookOn = $derived(onItems && !r.params[0] && filterQuery(r.query).startsWith('notebook=') && !filterQuery(r.query).includes('&') ? r.query.notebook : '')
 
   /** Whiteboards have their own screen (decision 0108); the other types are lists of items. */
   const listOf = (ty: string) => (ty === 'board' ? href('boards') : href('items', ty))
@@ -109,21 +102,9 @@
     }
   }
 
-  // New notebook, and the saved filters' menu: one question at a time.
+  // The saved filters' menu: one question at a time.
   let asking: { title: string; value: string; action: string; answer: (v: string) => void } | null = $state(null)
   let menu: { x: number; y: number; entries: MenuEntry[] } | null = $state(null)
-
-  function newNotebook() {
-    asking = {
-      title: t('nav.new_notebook'),
-      value: '',
-      action: t('common.create'),
-      answer: async (name) => {
-        const c = await attempt(CollectionService.Create({ kind: 'notebook', name, description: '', color: '', holds: [] }), t('nav.notebook_created', { name }))
-        if (c) go(href('items') + '?notebook=' + encodeURIComponent(c.slug))
-      },
-    }
-  }
 
   function filterMenu(e: MouseEvent, f: SavedFilter) {
     e.preventDefault()
@@ -220,18 +201,6 @@
   {/each}
 
   {#if !folded}
-    <div class="section">
-      <h3 class="section-label">{t('nav.notebooks')}</h3>
-      <button class="add-section" title={t('nav.new_notebook')} aria-label={t('nav.new_notebook')} onclick={newNotebook}><Plus size={14} /></button>
-    </div>
-    {#each notebooks as nb (nb.id)}
-      <a class="item" href={href('items') + '?notebook=' + encodeURIComponent(nb.slug)} class:active={notebookOn === nb.slug}>
-        <span class="nb-dot" style:background={colors.get(nb.id)}></span>
-        <span class="label">{nb.name || nb.slug}</span>
-        {#if counts}<CountPill n={counts.notebooks?.[nb.slug] ?? 0} />{/if}
-      </a>
-    {/each}
-
     {#if filters.length}
       <h3 class="section-label">{t('nav.saved_filters')}</h3>
       {#each filters as f, i (f.id)}
@@ -391,27 +360,6 @@
   h3 {
     margin: 1rem 0.6rem 0.3rem;
   }
-  .section {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin: 1rem 0.2rem 0.3rem 0.6rem;
-  }
-  .section h3 {
-    margin: 0;
-  }
-  .add-section {
-    display: flex;
-    padding: 0.15rem;
-    border: none;
-    border-radius: var(--radius-sm);
-    background: none;
-    color: var(--fg-faint);
-  }
-  .add-section:hover:not(:disabled) {
-    background: var(--bg-hover);
-    color: var(--fg);
-  }
   hr {
     width: 100%;
     margin: 0.5rem 0;
@@ -460,13 +408,6 @@
   nav.folded .item {
     justify-content: center;
     padding: 0.45rem 0;
-  }
-  .nb-dot {
-    flex: none;
-    width: 0.55rem;
-    height: 0.55rem;
-    margin: 0 0.2rem;
-    border-radius: 50%;
   }
   .dot {
     position: absolute;

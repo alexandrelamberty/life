@@ -96,8 +96,11 @@ in the desktop app, the Android app and the CLI.
 - `life feed entries`, `life feed read` and `life feed mark` in the CLI; the
   MCP server lists, reads and marks entries too.
 
-### Files
+### Elsewhere in the desktop app
 
+- The menu no longer lists the notebooks: the Notebook chip of the item
+  lists picks one, and Settings → Collections makes, renames and colours
+  them.
 - A network share can be hidden from Files, such as the one the backups
   go to: *Hide in Files* in Settings → Network shares, or `life shares
   hide <name>` (`show` brings it back; `life shares` has a FILES column).
