@@ -52,28 +52,31 @@
     <h2>{t('files.locations')}</h2>
     <a class="add" href={href('settings', 'shares')} title={t('files.add_location')} aria-label={t('files.add_location')}><Plus size={17} /></a>
   </header>
-  <div class="tree">
-    <FileTree bind:this={tree} {shares} {share} {path} {dragging} {ondropto} {status} {showHidden} {onshowhidden} />
-  </div>
-  {#if pins.length}
-    <div class="group">
-      <Section title={t('files.pinned')}>
-        <ul class="pins">
-          {#each pins as p (p.share + '\0' + p.path)}
-            <li class:here={p.share === share && p.path === path}>
-              <a href={filesHref(p.share, p.path)} title={p.path ? `${p.share} / ${p.path}` : p.share}>
-                <Pin size={14} />
-                <span>{p.path ? baseName(p.path) : p.share}</span>
-              </a>
-              <button class="unpin" onclick={() => onunpin(p)} aria-label={t('files.unpin_name', { name: p.path ? baseName(p.path) : p.share })}><X size={13} /></button>
-            </li>
-          {/each}
-        </ul>
-      </Section>
+  <!-- Only the shares' tree (and the pins under it) scrolls: the header stays on top, Storage at the bottom. -->
+  <div class="scroll">
+    <div class="tree">
+      <FileTree bind:this={tree} {shares} {share} {path} {dragging} {ondropto} {status} {showHidden} {onshowhidden} />
     </div>
-  {/if}
+    {#if pins.length}
+      <div class="group">
+        <Section title={t('files.pinned')}>
+          <ul class="pins">
+            {#each pins as p (p.share + '\0' + p.path)}
+              <li class:here={p.share === share && p.path === path}>
+                <a href={filesHref(p.share, p.path)} title={p.path ? `${p.share} / ${p.path}` : p.share}>
+                  <Pin size={14} />
+                  <span>{p.path ? baseName(p.path) : p.share}</span>
+                </a>
+                <button class="unpin" onclick={() => onunpin(p)} aria-label={t('files.unpin_name', { name: p.path ? baseName(p.path) : p.share })}><X size={13} /></button>
+              </li>
+            {/each}
+          </ul>
+        </Section>
+      </div>
+    {/if}
+  </div>
   {#if used.length}
-    <div class="group">
+    <div class="group storage-group">
       <Section title={t('files.storage')}>
         <ul class="storage">
           {#each used as u (u.name)}
@@ -108,10 +111,21 @@
     flex-direction: column;
     min-height: 0;
     height: 100%;
+    padding: 0 0.75rem;
+  }
+  .scroll {
+    flex: 1;
+    min-height: 0;
     overflow-y: auto;
-    padding: 0 0.75rem 1rem;
+    padding-bottom: 0.75rem;
+  }
+  .storage-group {
+    flex: none;
+    margin-top: 0;
+    padding-bottom: 1rem;
   }
   header {
+    flex: none;
     display: flex;
     align-items: center;
     justify-content: space-between;
