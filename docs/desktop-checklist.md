@@ -288,6 +288,9 @@ a site that only has a page).
 - [ ] J/K, M, S, L, V and O; *Read later* makes a bookmark in *Read later*;
       *Original* shows the site when it allows frames, the browser link
       otherwise.
+- [ ] List layout: the reader button by the layouts (and Ctrl+Alt+B) hides
+      the reader and closes the entry; the list takes the width, opening an
+      entry shows the reader beside it, and the choice stays after a restart.
 - [ ] With mpv and yt-dlp installed: a YouTube entry's picture, *Play* and P
       open mpv at the quality of Settings → Configuration → Video player and
       mark the entry read; a podcast's *Play* plays its audio in a window;

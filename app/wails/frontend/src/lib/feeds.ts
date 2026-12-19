@@ -228,6 +228,18 @@ export function youTubeID(url: string): string {
 /** The reader's layouts: a list beside the entry, cards, or the entry alone. */
 export type FeedsLayout = 'list' | 'cards' | 'reader'
 
+/**
+ * readerShown says whether the desktop shows the reader column: always
+ * with the reader alone; with cards only while an entry is open; in the
+ * list unless the user hid it (the details panel, Ctrl+Alt+B), and then
+ * only while an entry is open, so the list takes the width.
+ */
+export function readerShown(layout: FeedsLayout, open: boolean, hidden: boolean): boolean {
+  if (layout === 'reader') return true
+  if (layout === 'cards') return open
+  return open || !hidden
+}
+
 const layoutKey = 'life.feeds.layout'
 
 export function readLayout(): FeedsLayout {

@@ -15,6 +15,7 @@ import {
   playerName,
   plays,
   progress,
+  readerShown,
   rowTime,
   sortFeedRows,
   sparkline,
@@ -187,5 +188,18 @@ describe('player', () => {
     expect(playerName(['/usr/local/bin/vlc', '--fs'], ['mpv'])).toBe('vlc')
     expect(playerName(['C:\\Tools\\mpv.exe'], ['mpv'])).toBe('mpv')
     expect(playerName(undefined, undefined)).toBe('mpv')
+  })
+})
+
+describe('readerShown', () => {
+  it.each([
+    ['reader', false, true, true],
+    ['cards', false, false, false],
+    ['cards', true, true, true],
+    ['list', false, false, true],
+    ['list', false, true, false],
+    ['list', true, true, true],
+  ] as const)('%s, open %s, hidden %s: %s', (layout, open, hidden, want) => {
+    expect(readerShown(layout, open, hidden)).toBe(want)
   })
 })

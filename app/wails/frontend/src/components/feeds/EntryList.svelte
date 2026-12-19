@@ -14,6 +14,8 @@
   import Clock from '@lucide/svelte/icons/clock'
   import LayoutGrid from '@lucide/svelte/icons/layout-grid'
   import List from '@lucide/svelte/icons/list'
+  import PanelRightClose from '@lucide/svelte/icons/panel-right-close'
+  import PanelRightOpen from '@lucide/svelte/icons/panel-right-open'
   import Search from '@lucide/svelte/icons/search'
   import Star from '@lucide/svelte/icons/star'
   import X from '@lucide/svelte/icons/x'
@@ -38,6 +40,7 @@
     loadingMore,
     hasFeeds,
     now,
+    readerOpen = true,
     listEl = $bindable(),
     sentinel = $bindable(),
     onlayout,
@@ -47,6 +50,7 @@
     onstar,
     onlater,
     onmenu,
+    onreader = () => {},
   }: {
     rows: EntryRow[]
     total: number
@@ -58,6 +62,8 @@
     loadingMore: boolean
     hasFeeds: boolean
     now: Date
+    /** the reader column is on screen (the list layout's hide button) */
+    readerOpen?: boolean
     listEl?: HTMLElement
     sentinel?: HTMLElement
     onlayout: (l: FeedsLayout) => void
@@ -67,6 +73,7 @@
     onstar: (id: string, starred: boolean) => void
     onlater: (id: string, later: boolean) => void
     onmenu: (e: MouseEvent, r: EntryRow) => void
+    onreader?: () => void
   } = $props()
 
   // svelte-ignore state_referenced_locally
@@ -140,6 +147,14 @@
     <span class="spacer"></span>
     {#if !app.mobile}
       <Segmented options={layouts} value={layout} label={t('feeds.layout')} onchange={(id) => onlayout(id as FeedsLayout)} />
+      {#if layout === 'list'}
+        <!-- hides the reader so the list takes the width; an entry opened shows it again -->
+        <IconButton
+          icon={readerOpen ? PanelRightClose : PanelRightOpen}
+          label={readerOpen ? t('feeds.reader.hide') : t('feeds.reader.show')}
+          onclick={onreader}
+        />
+      {/if}
     {/if}
     {#if place.state !== 'starred' && place.view !== 'later'}
       <IconButton icon={CheckCheck} label={t('feeds.mark_all')} onclick={onmarkall} flat />

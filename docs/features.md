@@ -91,7 +91,9 @@ What Life Suite does today, part by part. Planned features are in the
   read; J/K, M, S, L, V and O move, mark, star, read later, switch to Original and
   open it in the browser. Read later saves a bookmark marked unread; an entry can
   also be saved as a note or a bookmark. Three layouts: list and reader, cards, the
-  reader alone. On the phone it shows one pane at a time.
+  reader alone. In the list layout the reader hides (the button by the layouts, or
+  Ctrl+Alt+B) so the list takes the width; opening an entry shows it again. On the
+  phone it shows one pane at a time.
 - Videos and podcasts play in a player on the computer (decision 0120): mpv by
   default, which reads YouTube through yt-dlp. On the desktop, a video's picture,
   Play in the reader's bar or next to an audio or video file, *Play in mpv* in the
