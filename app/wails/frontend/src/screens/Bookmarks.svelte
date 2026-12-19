@@ -899,8 +899,6 @@
           {/if}
         </aside>
       {/if}
-      </div>
-
       {#if selected.length}
         <div class="bulk" role="toolbar" aria-label={t('bookmarks.selected', { n: selected.length })}>
           <strong>{t('bookmarks.selected', { n: selected.length })}</strong>
@@ -913,6 +911,7 @@
           <IconButton icon={X} label={t('bookmarks.select_none')} onclick={() => (selected = [])} flat />
         </div>
       {/if}
+      </div>
     </section>
   {/if}
 </div>
@@ -1179,9 +1178,18 @@
   }
   .bulk {
     position: absolute;
-    left: 50%;
+    left: 0;
+    right: 0;
+    width: fit-content;
+    margin-inline: auto;
     bottom: 1.25rem;
-    transform: translateX(-50%);
+    z-index: 10;
+    /* Placed in the list column, so it centres over the list and not the details column. */
+    grid-column: 1 / 2;
+    grid-row: 1 / 2;
+    flex-wrap: wrap;
+    justify-content: center;
+    max-width: calc(100% - 2rem);
     display: flex;
     align-items: center;
     gap: 0.3rem;
@@ -1212,6 +1220,21 @@
     font-family: var(--font);
     font-size: var(--text-xs);
     font-weight: 400;
+  }
+  /* Beside the details column the list is narrower: the hints go (the keys still work) and the bar tightens. */
+  .split .bulk kbd {
+    display: none;
+  }
+  .split .bulk {
+    gap: 0;
+    padding-left: 0.8rem;
+  }
+  .split .bulk strong {
+    margin-right: 0.4rem;
+  }
+  .split .bulk button {
+    gap: 0.3rem;
+    padding-inline: 0.5rem;
   }
   .bulk .danger {
     color: #ff8a80;
@@ -1262,8 +1285,8 @@
   :global(html.mobile) .bulk {
     left: 0.5rem;
     right: 0.5rem;
-    transform: none;
-    flex-wrap: wrap;
+    width: auto;
+    max-width: none;
     white-space: normal;
   }
   :global(html.mobile) .bulk kbd {
