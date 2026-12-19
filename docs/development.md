@@ -185,15 +185,17 @@ scripts/         dav-smoke.sh: DAV checks against a running server (docs/dav-com
                  run it after `npm install` changes either, and commit the result;
                  install.sh, install.ps1 (attached to every release);
                  release/: version.sh, notes.sh, stamp.sh, desktop.sh for the release builds
+                 screenshots/: run.sh takes the screenshots of docs/screenshots in a throwaway
+                 profile with invented data (seed.sh), desktop and phone layout, light and dark
 deploy/          systemd units, Dockerfile (from source), Dockerfile.release (GoReleaser),
                  compose.yaml, litestream.yml, nightly lifed-backup.sh, packaging/
                  (scripts of the lifed deb and rpm)
 .goreleaser.yaml life and lifed archives, lifed deb/rpm and image (decision 0050)
 docs/            spec, decisions, these docs
-docs/brand/      the identity (decision 0125): SVG sources, banners, social preview, and
-                 build.py, which draws every icon the builds use (docs/brand/README.md)
-docs/screenshots/ the README's screenshots of the desktop app, light and dark, taken in an
-                 isolated profile with invented data (never a real database)
+docs/brand/      the identity (decision 0125, docs/brand/README.md): build.py draws every icon
+                 the builds use, compose.py the banner, hero, diagrams and social preview
+docs/screenshots/ the screenshots of the desktop app and the phone layout, light and dark
+                 (scripts/screenshots/run.sh; never from a real database)
 CHANGELOG.md     what each release changed; its section is the release's text (decision 0069)
 ```
 
