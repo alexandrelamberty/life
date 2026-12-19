@@ -177,7 +177,7 @@ extension/       the Life bookmarks browser extension (decision 0115): src/ (bac
                  sync.js with what the tests check, popup), manifest.firefox.json and
                  manifest.chromium.json (its "key" fixes the unpacked extension's ID,
                  browsersync.ChromiumID), extension.go embeds it for `life` to write
-                 out; tests: `node --test extension/src`
+                 out; tests: `node --test extension/src/*.test.js`
 testdata/radicale/  a small Radicale storage folder for the importer tests
 scripts/         dav-smoke.sh: DAV checks against a running server (docs/dav-compat.md);
                  vendor-site-js.sh: copies mermaid and viz.js from the app's node_modules
@@ -356,7 +356,7 @@ To inspect a database, use any SQLite shell, for example
 - Golden files: `core/render/testdata/*.md` render to the `.html` next to them; after an
   intended change, rewrite them with `go test ./core/render -update` and review the diff.
 - The browser extension's pure parts (`extension/src/sync.js`) are tested with
-  `node --test extension/src` (`task test` and CI run it). The rest of browser sync
+  `node --test extension/src/*.test.js` (`task test` and CI run it; Node 22 no longer takes a folder). The rest of browser sync
   is tested in Go: `core/browsersync` runs whole syncs against a fake browser that
   applies the changes as the extension does. A real browser is checked by hand: a
   throwaway profile (`--user-data-dir` under a temporary `HOME`) with

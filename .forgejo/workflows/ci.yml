@@ -78,7 +78,7 @@ jobs:
         run: npm test
       - name: browser extension (decision 0115)
         working-directory: extension
-        run: node --test src
+        run: node --test src/*.test.js
       - name: build
         run: npm run build
 

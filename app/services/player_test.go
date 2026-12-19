@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os/exec"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -94,7 +95,8 @@ func TestFeedPlay(t *testing.T) {
 	if err := a.Feeds.Play(video.ID); err != nil {
 		t.Fatal(err)
 	}
-	want = []string{"mpv", "--force-window=immediate", "--ytdl-format=bestaudio/best", "--config-dir=/home/u/.config/mpv-feeds", "--fs", video.URL}
+	want = []string{"mpv", "--force-window=immediate", "--ytdl-format=bestaudio/best",
+		"--config-dir=" + filepath.Join("/home/u", ".config/mpv-feeds"), "--fs", video.URL}
 	if got := started[len(started)-1]; !reflect.DeepEqual(got, want) {
 		t.Errorf("started %q, want %q", got, want)
 	}

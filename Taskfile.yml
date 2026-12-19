@@ -6,7 +6,7 @@ tasks:
     cmds:
       - go vet ./...
       - go test -race ./...
-      - node --test extension/src
+      - node --test extension/src/*.test.js
 
   sim:
     desc: "Sync simulation at M2 acceptance size (5 clients × 10,000 operations; set LIFE_SIM_SEED to replay)"

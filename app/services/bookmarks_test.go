@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -95,6 +96,9 @@ func TestBookmarkImportExport(t *testing.T) {
 	e := newEnv(t)
 	a, _ := newApp(t, e, nil)
 	dir := filepath.Join(e.dir, "config", "chromium")
+	if runtime.GOOS == "windows" {
+		dir = filepath.Join(e.vars["LOCALAPPDATA"], "Chromium", "User Data")
+	}
 	if err := os.MkdirAll(filepath.Join(dir, "Default"), 0o755); err != nil {
 		t.Fatal(err)
 	}
