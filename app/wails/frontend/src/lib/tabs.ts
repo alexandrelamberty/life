@@ -19,6 +19,7 @@ export function tabFor(name: string, from = ''): Tab {
   switch (name) {
     case 'today':
     case 'capture':
+    case 'shopping': // reached from Today
       return 'today'
     case 'items':
     case 'item':

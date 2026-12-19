@@ -109,7 +109,7 @@
       {/if}
       <a class="stat" href={href('calendar', 'day', day)}><CalendarIcon size={15} />{events.length ? t('today.stat.events', { n: events.length }) : t('today.stat.no_events')}</a>
       {#if toBuy}
-        <a class="stat" href="#shopping"><ShoppingCart size={15} />{t('today.stat.to_buy', { n: toBuy })}</a>
+        <a class="stat" href={href('shopping')}><ShoppingCart size={15} />{t('today.stat.to_buy', { n: toBuy })}</a>
       {/if}
       <a class="stat" href={href('journal', lastEntry || day)}>
         <BookOpen size={15} />

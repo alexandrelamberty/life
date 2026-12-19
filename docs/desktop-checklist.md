@@ -200,6 +200,10 @@ What the Xvfb checks of v0.9 could not do: dragging, and the real desktop at
       restart, and its right-click menu renames and deletes it.
 - [ ] Today: *Move all to today* and a row's snooze move the tasks (and
       `life task list` agrees); the quick capture's Tab switches the type.
+- [ ] Shopping: Today's "to buy" chip and the Shopping panel's columns
+      button open the Shopping screen, a column per list; add an item, drag
+      one to another column (`life task list` shows the new list), tick it
+      and untick it under "bought this week"; the menu has no link to it.
 - [ ] Items: the filter field, chips and `#tag`; rows grouped by date; a
       row whose text starts with a `[[…]]` link shows the linked title.
 - [ ] Tasks board: drag a card to another column and between cards; the

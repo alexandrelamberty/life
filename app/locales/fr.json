@@ -2320,6 +2320,9 @@
   "shopping.new.first": "Créer une liste de courses : son nom",
   "shopping.new.label": "Nom de la nouvelle liste de courses",
   "shopping.new.name": "Nom de la nouvelle liste",
+  "shopping.none": "Aucune liste de courses",
+  "shopping.none_hint": "Créez-en une avec Nouvelle liste de courses, ou choisissez des listes de tâches à utiliser comme listes de courses dans",
+  "shopping.open": "Toutes les listes de courses, côte à côte",
   "shopping.settings": "Réglages → Tâches",
   "shopping.the_list": "la liste",
   "shopping.times": {

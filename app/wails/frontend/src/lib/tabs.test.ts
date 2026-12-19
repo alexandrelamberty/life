@@ -4,6 +4,7 @@ import { tabFor } from './tabs'
 describe('tabFor', () => {
   it.each([
     ['today', '', 'today'],
+    ['shopping', '', 'today'],
     ['items', '', 'items'],
     ['item', '', 'items'],
     ['calendar', '', 'calendar'],

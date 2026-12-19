@@ -7,6 +7,7 @@
   // reopens them) until Clear checked. Each entry is a task of its own, so
   // two devices adding and ticking at the same time never conflict.
   import { locale, t } from '../lib/i18n.svelte'
+  import Columns3 from '@lucide/svelte/icons/columns-3'
   import Plus from '@lucide/svelte/icons/plus'
   import ShoppingCart from '@lucide/svelte/icons/shopping-cart'
   import IconButton from './IconButton.svelte'
@@ -14,7 +15,7 @@
   import { startOfWeek, type WeekStart } from '../lib/dates'
   import { href } from '../lib/route'
   import { allLists, openTab, tabKey } from '../lib/shopping'
-  import { app, attempt } from '../lib/state.svelte'
+  import { app, attempt, go } from '../lib/state.svelte'
   import { boughtSince, mergeBuys, type Buy } from '../lib/today'
 
   let { count = $bindable(0) }: { count?: number } = $props()
@@ -137,6 +138,7 @@
       </select>
     {/if}
     <span class="spacer"></span>
+    {#if lists.length}<IconButton flat icon={Columns3} label={t('shopping.open')} onclick={() => go(href('shopping'))} />{/if}
     <IconButton flat icon={Plus} label={t('shopping.new')} onclick={() => (naming = !naming)} pressed={naming} />
   </header>
   {#if error}<p class="error">{error}</p>{/if}

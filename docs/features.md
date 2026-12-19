@@ -268,6 +268,9 @@ What Life Suite does today, part by part. Planned features are in the
 - Shopping lists on Today: task lists you add to at home and tick off in the
   shop, several of them shown together with duplicates merged, synced like
   any tasks.
+- A Shopping screen, opened from Today's "to buy" chip or the Shopping
+  panel: the shopping lists side by side, an item dragged from one list to
+  another, ticked off, or brought back from "bought this week".
 - The calendar's day and week views can show only your hours (`06:00-22:00`),
   fitted to the window, with the events outside counted at the edges.
 - The Calendar has a small month, calendars you hide or show on the device,

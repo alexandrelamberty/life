@@ -108,6 +108,10 @@ in the desktop app, the Android app and the CLI.
   go to: *Hide in Files* in Settings → Network shares, or `life shares
   hide <name>` (`show` brings it back; `life shares` has a FILES column).
   The backups and the CLI still use it (decision 0123).
+- A Shopping screen: Today's "to buy" chip led to an empty page; it now
+  opens the shopping lists side by side, where an item is added, ticked or
+  dragged to another list. A button in Today's Shopping panel opens it too;
+  it is not in the menu (decision 0124).
 
 ### Upgrading
 

@@ -2320,6 +2320,9 @@
   "shopping.new.first": "Make a shopping list: its name",
   "shopping.new.label": "Name of the new shopping list",
   "shopping.new.name": "Name of the new list",
+  "shopping.none": "No shopping lists",
+  "shopping.none_hint": "Make one with New shopping list, or choose task lists to use as shopping lists in",
+  "shopping.open": "All shopping lists, side by side",
   "shopping.settings": "Settings → Tasks",
   "shopping.the_list": "the list",
   "shopping.times": {

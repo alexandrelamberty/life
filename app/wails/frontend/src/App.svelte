@@ -32,6 +32,7 @@
   import Items from './screens/Items.svelte'
   import Journal from './screens/Journal.svelte'
   import Settings from './screens/Settings.svelte'
+  import Shopping from './screens/Shopping.svelte'
   import Tasks from './screens/Tasks.svelte'
   import Today from './screens/Today.svelte'
   import Whiteboards from './screens/Whiteboards.svelte'
@@ -246,6 +247,8 @@
       <Feeds params={s.params} query={s.query} />
     {:else if s.name === 'files'}
       <Files {...filesPlace(s.params, s.query)} />
+    {:else if s.name === 'shopping'}
+      <Shopping />
     {:else if s.name === 'conflicts'}
       <Conflicts />
     {:else if s.name === 'collections'}
