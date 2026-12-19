@@ -17,6 +17,16 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as $models from "./models.js";
 
 /**
+ * RetryRejected clears the rejected mark of the changes the server
+ * refused, as `life sync retry` does, and syncs now so they go again: for
+ * example once the server is updated (decision 0121). It returns how many;
+ * a change the server still refuses is rejected again.
+ */
+export function RetryRejected(): $CancellablePromise<number> {
+    return $Call.ByID(1343619286);
+}
+
+/**
  * Status reports the server, the outbox, open conflicts and the state.
  */
 export function Status(): $CancellablePromise<$models.SyncStatus | null> {

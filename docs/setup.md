@@ -1927,9 +1927,12 @@ Conflicts never overwrite your data silently:
   other device's whole entry is recorded in `life conflicts`.
 
 `life sync status` lists changes the server rejected (for example a body over
-the server's size limit). They stay on the device and are sent again once you
-edit the item, or after `life sync retry` (for example once the server is
-updated to a version that accepts them).
+the server's size limit, or a bookmark sent to a server older than v0.10). They
+stay on the device and are sent again once you edit the item, or after `life sync
+retry`. When the server's version changes (you updated it), each device sends its
+rejected changes again by itself at its next sync (decision 0121); a change still
+refused stays rejected until the next server version. In the app, Conflicts →
+*Rejected by the server* groups them by error and has **Send again**.
 
 `life doctor` checks that the server answers, that it accepts this device's
 token, and that the two clocks agree.
@@ -2820,7 +2823,7 @@ at one for its name, as used below):
   item's or the editor's toolbar do the same. Widths and hidden columns are
   kept on this computer.
 - **Conflicts**: field conflicts with both values, conflict copies, and changes
-  the server rejected.
+  the server rejected, grouped by error, with **Send again** (as `life sync retry`).
 - **The menu** on the left has an icon per screen and item type; its fold button
   (at its top) shrinks it to the icons. At its bottom: the sync state (click
   it to sync now; hover for the last sync and error), Conflicts and Settings.

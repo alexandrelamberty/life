@@ -97,7 +97,10 @@ in the desktop app, the Android app and the CLI.
 - **Update the server first, then every device.** The new item types need
   both: an older app stops syncing when it pulls a bookmark or a feed
   ("unknown item type") until it is updated, and an older server refuses
-  them.
+  them. Bookmarks or feeds a device made before its server was updated are
+  sent again by themselves once the server's version changes (decision
+  0121); Conflicts → *Rejected by the server* → **Send again**, or `life
+  sync retry`, does it at once.
 - Database migrations run by themselves at start: the server's `items`
   table is rebuilt once (well under a second for a few thousand items) and
   gets the feed entries; clients also get browser sync's state and the link
@@ -114,7 +117,7 @@ in the desktop app, the Android app and the CLI.
   extension.
 - A browser that syncs its own bookmarks between computers should be synced
   with Life on one computer only.
-- Left for later: podcasts, fetching an article's full text, notifications
+- Left for later: fetching an article's full text, notifications
   for new entries, and a Mozilla-signed Firefox extension.
 
 ## v0.9.0 — Redesign (2026-12-18)

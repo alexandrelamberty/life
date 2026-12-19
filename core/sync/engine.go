@@ -60,6 +60,35 @@ func (e *Engine) now() model.Timestamp {
 	return model.Now()
 }
 
+// retryAfterUpgrade sends the rejected changes again when the server's
+// version is not the one this device last saw with rejected changes: a
+// server updated since may accept them (a new item type, decision 0121).
+// It asks the server's version only while rejected changes wait, so a
+// normal sync makes no extra request. A change refused again stays
+// rejected until the next version.
+func (e *Engine) retryAfterUpgrade(ctx context.Context, r *Report) error {
+	st, err := e.DB.OutboxStats(ctx)
+	if err != nil || st.Rejected == 0 {
+		return err
+	}
+	h, err := e.T.Health(ctx)
+	if err != nil {
+		return err
+	}
+	seen, err := e.DB.SyncState(ctx, store.StateServerVersion)
+	if err != nil || seen == h.Version {
+		return err
+	}
+	n, err := e.DB.RetryRejected(ctx)
+	if err != nil {
+		return err
+	}
+	if seen != "" {
+		r.notice("the server was updated (%s): %d rejected change(s) sent again", h.Version, n)
+	}
+	return e.DB.SetSyncState(ctx, store.StateServerVersion, h.Version)
+}
+
 // maxPushRounds bounds the push loop: a round pushes at most one op per
 // object, so an object with an in-flight op and a newer one needs two, and a
 // stale result needs another (section 8: stop after 3 stale rounds).
@@ -120,8 +149,13 @@ func (e *Engine) sync(ctx context.Context, r *Report, full bool) error {
 		return err
 	}
 
-	// 3. Push. Some rejections are repaired by pulling again (a notebook
-	// deleted or created elsewhere meanwhile): one more round trip.
+	// 3. Push. Changes rejected by an older server go again first, once
+	// the server's version changed (decision 0121). Some rejections are
+	// repaired by pulling again (a notebook deleted or created elsewhere
+	// meanwhile): one more round trip.
+	if err := e.retryAfterUpgrade(ctx, r); err != nil {
+		return err
+	}
 	again, err := e.push(ctx, r, false)
 	if err != nil {
 		return err

@@ -21,6 +21,9 @@ const (
 	// StateDavSynced is "1" once a snapshot brought calendars and contacts:
 	// a client from before M4 resyncs once to receive them (decision 0025).
 	StateDavSynced = "dav_synced"
+	// StateServerVersion is the server's version when this device last had
+	// rejected changes: a newer server may accept them (decision 0121).
+	StateServerVersion = "server_version"
 )
 
 // SyncState returns a sync_state value ("" when unset).

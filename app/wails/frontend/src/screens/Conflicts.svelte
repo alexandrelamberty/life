@@ -2,7 +2,8 @@
   // Field conflicts (the other device's value was kept, yours is recorded),
   // conflict copies, and changes the server rejected (section 9).
   import { locale, t } from '../lib/i18n.svelte'
-  import { ConflictService, ItemService, message, type Conflict } from '../lib/api'
+  import { ConflictService, ItemService, SyncService, message, type Conflict } from '../lib/api'
+  import { groupRejected } from '../lib/rejected'
   import { routeFor } from '../lib/route'
   import { app, attempt, go } from '../lib/state.svelte'
 
@@ -34,6 +35,26 @@
     return typeof v === 'string' ? v : JSON.stringify(v)
   }
 
+  // The rejected changes by kind and error (decision 0121); a group shows
+  // its first objects, the rest as a count.
+  const shown = 20
+  let rejected = $derived(groupRejected(app.status?.rejected))
+  let retrying = $state(false)
+
+  /** retry sends the rejected changes again, as `life sync retry` does: once the server is updated, it may accept them. */
+  async function retry() {
+    retrying = true
+    try {
+      const n = await SyncService.RetryRejected()
+      app.notify(t('conflicts.retried', { n }))
+      app.changed()
+    } catch (e) {
+      app.notify(message(e), true)
+    } finally {
+      retrying = false
+    }
+  }
+
   let fields = $derived(list.filter((c) => c.kind !== 'copy'))
   let copies = $derived(list.filter((c) => c.kind === 'copy'))
 </script>
@@ -46,15 +67,25 @@
   </div>
   {#if error}<p class="error">{error}</p>{/if}
 
-  {#if app.status?.rejected?.length}
+  {#if rejected.length}
     <section>
-      <h2>{t('conflicts.rejected')}</h2>
+      <div class="row">
+        <h2>{t('conflicts.rejected')}</h2>
+        <span class="spacer"></span>
+        <button onclick={retry} disabled={retrying}>{t('conflicts.retry')}</button>
+      </div>
       <p class="muted">{t('conflicts.rejected.help')}</p>
-      <ul class="list">
-        {#each app.status.rejected as r (r.entity + r.id)}
-          <li><button class="entry" onclick={() => show(r.id)}><strong>{r.entity} {r.id}</strong> <span class="error">{r.error}</span></button></li>
-        {/each}
-      </ul>
+      {#each rejected as g (g.entity + g.error)}
+        <details class="group" open={rejected.length === 1 && g.ids.length <= shown}>
+          <summary><strong>{t('conflicts.rejected.count', { n: g.ids.length, entity: g.entity })}</strong> <span class="error">{g.error}</span></summary>
+          <ul class="list">
+            {#each g.ids.slice(0, shown) as id (id)}
+              <li><button class="entry" onclick={() => show(id)}>{g.entity} {id}</button></li>
+            {/each}
+          </ul>
+          {#if g.ids.length > shown}<p class="muted">{t('conflicts.rejected.more', { n: g.ids.length - shown })}</p>{/if}
+        </details>
+      {/each}
     </section>
   {/if}
 
@@ -151,6 +182,17 @@
     padding: 0.5rem;
     overflow: auto;
     font-size: 0.85em;
+  }
+  .group {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 0.5rem 0.75rem;
+    margin-bottom: 0.5rem;
+    background: var(--panel);
+  }
+  .group summary {
+    cursor: pointer;
+    overflow-wrap: anywhere;
   }
   label.check {
     display: flex;

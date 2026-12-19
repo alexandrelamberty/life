@@ -97,6 +97,20 @@ func (s *SyncService) SyncNow(full bool) (*SyncResult, error) {
 	return res, nil
 }
 
+// RetryRejected clears the rejected mark of the changes the server
+// refused, as `life sync retry` does, and syncs now so they go again: for
+// example once the server is updated (decision 0121). It returns how many;
+// a change the server still refuses is rejected again.
+func (s *SyncService) RetryRejected() (int, error) {
+	n, err := s.a.c.DB.RetryRejected(context.Background())
+	if err != nil || n == 0 {
+		return n, err
+	}
+	s.a.log.Info("rejected changes sent again", "changes", n)
+	s.localChange()
+	return n, nil
+}
+
 // foreground records that the app came back to the screen (true) or left
 // it (false), and wakes the loop so it plans again.
 func (s *SyncService) foreground(on bool) {

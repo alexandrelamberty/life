@@ -71,8 +71,10 @@ func (f *Faults) roll(p float64) bool {
 // ErrNetwork is the error of an injected failure.
 var ErrNetwork = errors.New("synctest: network failure")
 
+// roundTripper hands requests to the server's API as it is at each
+// request, so a test can replace s.API (a server update).
 type roundTripper struct {
-	h      http.Handler
+	srv    *Server
 	faults *Faults
 }
 
@@ -83,7 +85,7 @@ func (rt *roundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
 	}
 	req.RemoteAddr = "192.0.2.1:1234"
 	rec := httptest.NewRecorder()
-	rt.h.ServeHTTP(rec, req)
+	rt.srv.API.ServeHTTP(rec, req)
 	if f != nil && f.roll(f.DropResponse) {
 		return nil, ErrNetwork
 	}
@@ -121,7 +123,7 @@ func (s *Server) NewClient(t testing.TB, name string, faults *Faults) *Client {
 		t.Fatal(err)
 	}
 	tr := &lsync.HTTP{BaseURL: "http://lifed.test", Token: token,
-		Client: &http.Client{Transport: &roundTripper{h: s.API, faults: faults}}}
+		Client: &http.Client{Transport: &roundTripper{srv: s, faults: faults}}}
 	return &Client{
 		Name:   name,
 		DB:     db,

@@ -179,7 +179,9 @@ What Life Suite does today, part by part. Planned features are in the
   link.
 - `life login` pairs a device (token in the OS keyring); every change syncs right
   after, offline changes wait in the outbox, and `life sync` syncs on demand.
-  `life sync retry` sends changes the server rejected again, after a server update.
+  `life sync retry` sends changes the server rejected again, after a server update;
+  a device also does it by itself when the server's version changes (decision 0121),
+  and the app's Conflicts screen groups them by error with a Send again button.
 - Merging never loses data: different fields and different lines merge; the
   same field changed twice keeps the first and records the other
   (`life conflicts`); clashing lines go to a conflict copy; an edit beats a

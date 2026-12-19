@@ -854,8 +854,18 @@
   "conflicts.kept": "Gardé",
   "conflicts.marked": "Marqué comme résolu",
   "conflicts.rejected": "Refusés par le serveur",
-  "conflicts.rejected.help": "Ces changements ont été refusés et ne sont pas sur le serveur. Corrigez l’objet et il se synchronise à nouveau.",
+  "conflicts.rejected.count": {
+    "one": "{n} {entity}",
+    "other": "{n} {entity}"
+  },
+  "conflicts.rejected.help": "Ces modifications ont été refusées et ne sont pas sur le serveur. Corrigez l’objet et il se synchronise de nouveau ; si un serveur plus ancien les a refusées, mettez-le à jour et renvoyez-les (cela se fait aussi tout seul quand la version du serveur change).",
+  "conflicts.rejected.more": "et {n} de plus",
   "conflicts.resolved": "Résolu",
+  "conflicts.retried": {
+    "one": "{n} modification sera renvoyée",
+    "other": "{n} modifications seront renvoyées"
+  },
+  "conflicts.retry": "Renvoyer",
   "conflicts.show_resolved": "Afficher les résolus",
   "conflicts.show_yours": "Afficher votre version",
   "conflicts.title": "Conflits",

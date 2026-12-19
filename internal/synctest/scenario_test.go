@@ -422,6 +422,11 @@ func TestRejectedIsKeptAndReported(t *testing.T) {
 	if st, _ := a.DB.OutboxStats(ctx); st.Rejected != 1 {
 		t.Errorf("stats %+v", st)
 	}
+	// Sent once more while this device learns the server's version
+	// (decision 0121), then kept until the server changes.
+	if r := a.Sync(t); r.Rejected != 1 || r.Pending != 1 {
+		t.Errorf("retry on first sight: %+v", r)
+	}
 	if r := a.Sync(t); r.Rejected != 0 || r.Pending != 1 || r.Pushed != 0 {
 		t.Errorf("rejected row sent again: %+v", r)
 	}
@@ -431,6 +436,44 @@ func TestRejectedIsKeptAndReported(t *testing.T) {
 		t.Errorf("after fix: %+v", r)
 	}
 	requireConverged(t, s, a)
+}
+
+// A change an older server refused goes again once the server's version
+// changes, and only then (decision 0121): the bookmarks imported before
+// the server knew the type.
+func TestRejectedRetriedAfterServerUpdate(t *testing.T) {
+	s := NewServer(t)
+	s.API = api.New(s.DB, api.Options{Version: "v1", ItemBodyBytes: 100}) // the older server
+	a := s.NewClient(t, "a", nil)
+	it := a.NewItem(t, model.TypeNote, "Long", strings.Repeat("x", 200))
+	if r := a.Sync(t); r.Rejected != 1 || r.Pending != 1 {
+		t.Fatalf("first push %+v", r)
+	}
+	// The first sync with rejected changes learns the version and tries
+	// once more; then the same server is not asked again.
+	if r := a.Sync(t); r.Rejected != 1 || r.Pending != 1 {
+		t.Fatalf("retry on first sight %+v", r)
+	}
+	if v, _ := a.DB.SyncState(ctx, store.StateServerVersion); v != "v1" {
+		t.Errorf("server version %q", v)
+	}
+	if r := a.Sync(t); r.Rejected != 0 || r.Pushed != 0 || r.Pending != 1 {
+		t.Errorf("same server, sent again: %+v", r)
+	}
+
+	s.API = api.New(s.DB, api.Options{Version: "v2", Blobs: s.Blobs}) // updated: accepts it
+	r := a.Sync(t)
+	if r.Pushed != 1 || r.Pending != 0 || len(r.Notices) != 1 || !strings.Contains(r.Notices[0], "server was updated (v2): 1 rejected") {
+		t.Fatalf("after the update %+v", r)
+	}
+	requireConverged(t, s, a)
+	if _, err := s.DB.Item(ctx, it.ID); err != nil {
+		t.Errorf("item not on the server: %v", err)
+	}
+	// Nothing rejected: no version check, the state stays.
+	if r := a.Sync(t); r.Pushed != 0 || r.Pending != 0 {
+		t.Errorf("idle %+v", r)
+	}
 }
 
 func TestSyncLock(t *testing.T) {

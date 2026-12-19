@@ -854,8 +854,18 @@
   "conflicts.kept": "Kept",
   "conflicts.marked": "Marked resolved",
   "conflicts.rejected": "Rejected by the server",
-  "conflicts.rejected.help": "These changes were refused and are not on the server. Fix the object and it syncs again.",
+  "conflicts.rejected.count": {
+    "one": "{n} {entity}",
+    "other": "{n} {entity}s"
+  },
+  "conflicts.rejected.help": "These changes were refused and are not on the server. Fix the object and it syncs again; if an older server refused them, update it and send them again (this also happens by itself when the server’s version changes).",
+  "conflicts.rejected.more": "and {n} more",
   "conflicts.resolved": "Resolved",
+  "conflicts.retried": {
+    "one": "{n} change will be sent again",
+    "other": "{n} changes will be sent again"
+  },
+  "conflicts.retry": "Send again",
   "conflicts.show_resolved": "Show resolved",
   "conflicts.show_yours": "Show your version",
   "conflicts.title": "Conflicts",

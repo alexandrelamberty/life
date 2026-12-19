@@ -385,7 +385,7 @@ CREATE TABLE outbox (
   base_rev   INTEGER NOT NULL,         -- rev this change was made on top of
   payload    TEXT NOT NULL,            -- full object JSON; for DAV objects with raw, href and collection (decision 0025)
   created    TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, last_error TEXT,
-  rejected   INTEGER NOT NULL DEFAULT 0 -- rejected as invalid; not resent until the object changes (migration 0003)
+  rejected   INTEGER NOT NULL DEFAULT 0 -- rejected as invalid; not resent until the object changes, `life sync retry` or the server's version changes (migration 0003, decision 0121)
 );
 
 CREATE TABLE bases (                   -- last server version seen, for 3-way merge
@@ -395,7 +395,8 @@ CREATE TABLE bases (                   -- last server version seen, for 3-way me
 
 CREATE TABLE sync_state (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 -- keys: server_url, device_id, device_name, cursor, server_epoch, schema_version, last_sync_at,
---       last_error, last_error_at, dav_synced ("1" once a snapshot brought DAV objects; decision 0025)
+--       last_error, last_error_at, dav_synced ("1" once a snapshot brought DAV objects; decision 0025),
+--       server_version (the server's version when rejected changes last waited; decision 0121)
 -- schema_version is the item schema (model.SchemaVersion), not the DB schema (PRAGMA user_version)
 
 CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);  -- migration 0005, decision 0033
@@ -574,7 +575,7 @@ POST /api/v1/sync/push
 | `applied` | Written; new `rev` returned | Drop outbox entry; update base snapshot |
 | `stale` | `base_rev` ≠ current `rev`; current object returned | Merge (section 9), rewrite outbox entry with the new `base_rev`, push again |
 | `gone` | Object was deleted on the server | Apply the delete-vs-edit rule (section 9) |
-| `rejected` | Validation failed (bad schema, unknown collection); `code` says why | Keep entry, mark error, surface to the user (`life sync status`); some codes are repaired by pulling first (decision 0015) |
+| `rejected` | Validation failed (bad schema, unknown collection); `code` says why | Keep entry, mark error, surface to the user (`life sync status`); some codes are repaired by pulling first (decision 0015). While rejected rows wait, the client reads `GET /api/v1/health` before pushing: when the server's version differs from the one it last saw (sync state `server_version`), it clears the rejected marks once, so an updated server gets them again (decision 0121) |
 
 New objects are pushed with `base_rev: 0`. A `base_rev: 0` put on an ID that already exists is `stale`. A put whose `base_rev` is a tombstone's rev revives the object; any other op on a deleted or purged object is `gone` (decision 0013).
 
@@ -848,7 +849,7 @@ The same verbs apply to `memo`, `note`, `project`, `idea`, `article`, `bookmark`
 | `life tags` | Tag list with counts |
 | `life sync [--full]` | Run a sync now; `--full` = snapshot resync |
 | `life sync status` | Cursor, last sync, last error, outbox size, rejected ops, open conflicts |
-| `life sync retry` | Clear the rejected mark of outbox rows so the next sync sends them again (after a server update; decision 0041) |
+| `life sync retry` | Clear the rejected mark of outbox rows so the next sync sends them again (after a server update; decision 0041). The engine does it by itself when the server's version changes, and the app's Conflicts screen has Send again (`SyncService.RetryRejected`, decision 0121) |
 | `life conflicts [list\|show\|resolve <ref>]` | Field conflicts recorded by merges, and conflict copies |
 | `life recover [list\|apply\|resume\|discard <id>]` | Leftover edit buffers; without a subcommand, asks per buffer on a terminal |
 | `life export <dir> [--git]` / `life import <dir> [--dry-run]` / `life import --markdown <dir> [--type t] [--notebook n] [--dry-run]` | Section 10 |
