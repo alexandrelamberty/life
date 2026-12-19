@@ -1,0 +1,181 @@
+---
+title: Life Suite
+description: Notes, tasks, calendar, journal, contacts, bookmarks and feeds in one app on the desktop, the phone and the command line. Offline first, on your own server.
+template: splash
+hero:
+  title: Your life's data, on your own server
+  tagline: Notes, tasks, calendar, journal and contacts, your bookmarks and the feeds you follow, in one app on the desktop, the phone and the command line. Every device keeps a full copy, works offline and syncs through a server you run yourself.
+  actions:
+    - text: Get started
+      link: /life/docs/setup/
+      icon: right-arrow
+    - text: Download
+      link: https://github.com/alexandrelamberty/life/releases/latest
+      icon: external
+      variant: minimal
+    - text: GitHub
+      link: https://github.com/alexandrelamberty/life
+      icon: github
+      variant: minimal
+---
+
+import { Card, CardGrid, LinkCard, Tabs, TabItem } from '@astrojs/starlight/components'
+import { Image } from 'astro:assets'
+import ThemeImage from '../../components/ThemeImage.astro'
+import heroLight from '../../assets/generated/hero-light.png'
+import heroDark from '../../assets/generated/hero-dark.png'
+import ecoLight from '../../assets/generated/ecosystem-light.png'
+import ecoDark from '../../assets/generated/ecosystem-dark.png'
+import syncLight from '../../assets/generated/sync-light.png'
+import syncDark from '../../assets/generated/sync-dark.png'
+import todayL from '../../assets/generated/today-light.png'
+import todayD from '../../assets/generated/today-dark.png'
+import tasksL from '../../assets/generated/tasks-light.png'
+import tasksD from '../../assets/generated/tasks-dark.png'
+import calendarL from '../../assets/generated/calendar-light.png'
+import calendarD from '../../assets/generated/calendar-dark.png'
+import notesL from '../../assets/generated/notes-light.png'
+import notesD from '../../assets/generated/notes-dark.png'
+import journalL from '../../assets/generated/journal-light.png'
+import journalD from '../../assets/generated/journal-dark.png'
+import bookmarksL from '../../assets/generated/bookmarks-light.png'
+import bookmarksD from '../../assets/generated/bookmarks-dark.png'
+import feedsL from '../../assets/generated/feeds-light.png'
+import feedsD from '../../assets/generated/feeds-dark.png'
+import pTodayL from '../../assets/generated/phone-today-light.png'
+import pTodayD from '../../assets/generated/phone-today-dark.png'
+import pCalL from '../../assets/generated/phone-calendar-light.png'
+import pCalD from '../../assets/generated/phone-calendar-dark.png'
+import pItemsL from '../../assets/generated/phone-items-light.png'
+import pItemsD from '../../assets/generated/phone-items-dark.png'
+
+<ThemeImage light={heroLight} dark={heroDark} alt="The desktop app's Today screen, with the phone app's calendar in front of it" />
+
+## Why Life Suite
+
+<CardGrid>
+  <Card title="Yours" icon="laptop">
+    One server you run: one Go binary and one SQLite file. No account anywhere
+    else. Use the apps without a server at all if you like.
+  </Card>
+  <Card title="Offline first" icon="random">
+    Every device keeps all your data. Changes wait on the device and sync when
+    the network is back; edits from two devices merge field by field and line
+    by line.
+  </Card>
+  <Card title="Open standards" icon="puzzle">
+    Calendars and contacts over CalDAV and CardDAV, for DAVx⁵ and Thunderbird
+    too; notes as Markdown; feeds as OPML; an export to plain files and git.
+  </Card>
+  <Card title="All in one place" icon="list-format">
+    Links, backlinks, tags and one search across everything; a command palette,
+    quick capture and a tray icon on the desktop.
+  </Card>
+</CardGrid>
+
+## A look around
+
+<p class="landing-lead">The desktop app for Linux and Windows. Every screen comes in a light and a dark theme; this page follows yours.</p>
+
+<Tabs>
+  <TabItem label="Today">
+    The day at a glance: late tasks, the agenda, shopping lists, the journal's week and pinned items, with quick capture on top.
+    <ThemeImage light={todayL} dark={todayD} alt="Today" class="shot" />
+  </TabItem>
+  <TabItem label="Tasks">
+    A board of task lists with due dates and priorities, or the same tasks as a list with filters.
+    <ThemeImage light={tasksL} dark={tasksD} alt="Tasks" class="shot" />
+  </TabItem>
+  <TabItem label="Calendar">
+    Day, week, month and agenda, with the tasks still to schedule dragged onto the week.
+    <ThemeImage light={calendarL} dark={calendarD} alt="Calendar" class="shot" />
+  </TabItem>
+  <TabItem label="Notes">
+    Markdown with live preview, code, tables, links and backlinks; notes, memos, ideas, projects and articles share one editor.
+    <ThemeImage light={notesL} dark={notesD} alt="Notes" class="shot" />
+  </TabItem>
+  <TabItem label="Journal">
+    A day's entry with its mood and sections, and what else happened that day.
+    <ThemeImage light={journalL} dark={journalD} alt="Journal" class="shot" />
+  </TabItem>
+  <TabItem label="Bookmarks">
+    The bookmarks of your browsers in one library, in folders and tags, kept in sync with them by an extension.
+    <ThemeImage light={bookmarksL} dark={bookmarksD} alt="Bookmarks" class="shot" />
+  </TabItem>
+  <TabItem label="Feeds">
+    RSS, Atom, JSON Feed and YouTube, read by your server, with their read and starred state on every device.
+    <ThemeImage light={feedsL} dark={feedsD} alt="Feeds" class="shot" />
+  </TabItem>
+</Tabs>
+
+### On the phone
+
+<p class="landing-lead">The Android app is the same app with a touch layout, and syncs in the background.</p>
+
+<div class="phones not-content">
+  <figure><ThemeImage light={pTodayL} dark={pTodayD} alt="The phone app's Today" class="" widths={[412, 824]} sizes="18rem" /><figcaption>Today</figcaption></figure>
+  <figure><ThemeImage light={pCalL} dark={pCalD} alt="The phone app's calendar agenda" class="" widths={[412, 824]} sizes="18rem" /><figcaption>Calendar</figcaption></figure>
+  <figure><ThemeImage light={pItemsL} dark={pItemsD} alt="The phone app's items" class="" widths={[412, 824]} sizes="18rem" /><figcaption>Items</figcaption></figure>
+</div>
+
+## How it fits together
+
+Your own devices sync everything through `lifed`'s sync API; CalDAV and
+CardDAV are there for other apps. The browser extension, MCP tools for AI
+assistants, network shares, your Hugo website and the Markdown export work on
+each device, with or without a server.
+
+<ThemeImage light={ecoLight} dark={ecoDark} alt="Your devices sync with lifed through its sync API; DAVx⁵, Thunderbird and other CalDAV/CardDAV apps reach it over CalDAV and CardDAV; lifed reads web feeds." />
+
+A change made offline waits in the device's outbox; the server puts every
+change in one log; each device merges what it pulls. When two devices change
+the same line, one version stays and the other becomes a conflict copy you can
+compare: nothing is lost silently.
+
+<ThemeImage light={syncLight} dark={syncDark} alt="A phone pushes its offline changes, lifed logs them, the laptop pulls them; the same checklist edited on both devices ends up with both edits." />
+
+## Install
+
+<Tabs syncKey="os">
+  <TabItem label="Linux">
+    ```sh
+    # life, the CLI
+    curl -fsSL https://github.com/alexandrelamberty/life/releases/latest/download/install.sh | sh
+    # the desktop app
+    curl -fsSL https://github.com/alexandrelamberty/life/releases/latest/download/install.sh | sh -s -- desktop
+    # the server
+    curl -fsSL https://github.com/alexandrelamberty/life/releases/latest/download/install.sh | sh -s -- lifed
+    ```
+  </TabItem>
+  <TabItem label="Windows">
+    In PowerShell, for the CLI; set `$env:LIFE_COMPONENT = 'desktop'` first for the desktop app:
+
+    ```powershell
+    irm https://github.com/alexandrelamberty/life/releases/latest/download/install.ps1 | iex
+    ```
+  </TabItem>
+  <TabItem label="Android">
+    Download `life-android.apk` from the
+    [latest release](https://github.com/alexandrelamberty/life/releases/latest)
+    on the phone and open it.
+  </TabItem>
+  <TabItem label="Docker">
+    The server as an image:
+
+    ```sh
+    docker pull ghcr.io/alexandrelamberty/lifed:latest
+    ```
+  </TabItem>
+</Tabs>
+
+The scripts check every download against the release's `SHA256SUMS`. Then
+pair your devices with the server: [Setup](/life/docs/setup/) walks through it.
+
+## Read on
+
+<CardGrid>
+  <LinkCard title="Features" description="Everything Life Suite does today, part by part." href="/life/docs/features/" />
+  <LinkCard title="Setup" description="Install and use the server, the CLI, the desktop and Android apps." href="/life/docs/setup/" />
+  <LinkCard title="Configuration" description="Every setting, file location and environment variable." href="/life/docs/configuration/" />
+  <LinkCard title="Moving from Radicale" description="Bring every device over from Radicale to lifed." href="/life/docs/cutover/" />
+</CardGrid>

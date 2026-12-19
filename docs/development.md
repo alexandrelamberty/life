@@ -13,6 +13,9 @@ the day-to-day mechanics.
   (`go install github.com/wailsapp/wails/v3/cmd/wails3@v3.0.0`), and on Linux the
   GTK 4 and WebKitGTK 6 development packages (`wails3 doctor` lists what is missing).
   This one needs cgo; `core` and `app/services` still do not.
+- For the website and the pictures only: Node.js 20 or newer for `website/`; Inkscape 1.x,
+  ImageMagick 7 and the Liberation Sans font for `docs/brand`; Xvfb, xdotool, maim,
+  gnome-keyring and the Nimbus Sans font for `scripts/screenshots/run.sh`.
 
 ## Everyday commands
 
@@ -41,6 +44,14 @@ The desktop app is its own Go module in `app/wails` (outside `./...`):
 | `npm run build` (in `frontend/`) + `go build -tags production -o bin/life-desktop .` | A quicker rebuild when the bindings did not change |
 | `wails3 task phone`, `phone:install`, `phone:logs` | The Android app: build `bin/life-android.apk`, install it keeping its data, show its log (needs `ANDROID_HOME` and `JAVA_HOME`, see [setup.md](setup.md#android-app-life-android)) |
 | `GOOS=android GOARCH=arm64 CGO_ENABLED=0 go vet -tags android .` | Checks the Android files without the NDK |
+
+The website is a Node project of its own in `website/` (decision 0126):
+
+| Command, in `website` | Does |
+| --- | --- |
+| `npm ci` | Installs Astro and Starlight |
+| `npm run dev` | Copies the docs in (`npm run sync`) and serves the site at `http://localhost:4321/life/`, reloading on changes |
+| `npm run build` | The site in `dist/`, with its search index; what the Pages workflow publishes |
 
 ## Repository layout
 
@@ -173,6 +184,9 @@ internal/synctest/   real server + clients in one process: sync scenarios and th
 spikes/mobile/   M2 mobile spike (decision 0019): Go half, and in app/ the Wails app
                  (a separate Go module, outside `./...`; see its README)
 migrations/      SQL migrations per role + embed.go
+website/         the website (decision 0126): Astro Starlight, a landing page in
+                 src/content/docs/index.mdx; scripts/sync-docs.mjs copies docs/*.md and
+                 CHANGELOG.md in at each build (the docs stay the only copy)
 extension/       the Life bookmarks browser extension (decision 0115): src/ (background.js,
                  sync.js with what the tests check, popup), manifest.firefox.json and
                  manifest.chromium.json (its "key" fixes the unpacked extension's ID,
@@ -444,8 +458,9 @@ To inspect a database, use any SQLite shell, for example
 | `.forgejo/workflows/ci.yml` (main) | `test` on the `ci` runner: gofmt, tidy check, vet, `go test -race` on linux/amd64. `cross` on the `build` runner: vet, link all tests and build for linux/amd64, linux/arm64, darwin/arm64, windows/amd64 without cgo, and vet and link (no build) for android/arm64. `frontend` on the `ci` runner: `npm ci`, `svelte-check`, Vitest, `vite build` in `app/wails/frontend`, and `node --test` of the browser extension. `app` on the `ci` runner: installs gcc, pkg-config and the GTK 4 and WebKitGTK 6 dev packages with `apt-get` (the runner must allow it, as root or with sudo), checks that `frontend/bindings` match what `wails3 generate bindings` makes, builds the frontend, then `go vet`, `go test` and a production build of `app/wails` |
 | `.github/workflows/ci.yml` | On every push of a branch other than `master` to GitHub, and called by `release.yml` (so on `master` it runs once, inside the edge build, which waits for it): `go test -race` natively on linux/amd64, linux/arm64 and windows/amd64; `svelte-check`, Vitest and the browser extension's `node --test`; `release-tooling`: shellcheck of the release and install scripts, `scripts/release/version_test.sh`, `scripts/release/notes_test.sh`, `goreleaser check` |
 | `.github/workflows/release.yml` | A `v*.*.*` tag: the release (next section). By hand (Actions → release → Run workflow): a dry run whose files stay as workflow artifacts |
-| `.github/workflows/edge.yml` | Every push to `master` (not docs-only): `release.yml` in edge mode, which replaces the `edge` pre-release and `ghcr.io/alexandrelamberty/lifed:edge` |
-| `.github/dependabot.yml` | Weekly updates of the pinned actions, the Go modules (both `go.mod`) and the npm packages, one grouped pull request each |
+| `.github/workflows/edge.yml` | Every push to `master` (not docs- or website-only): `release.yml` in edge mode, which replaces the `edge` pre-release and `ghcr.io/alexandrelamberty/lifed:edge` |
+| `.github/workflows/pages.yml` | A push to `master` that changes `website/`, `docs/` or `CHANGELOG.md`, or by hand: builds the website and publishes it on GitHub Pages (alexandrelamberty.github.io/life; Settings → Pages must use GitHub Actions) |
+| `.github/dependabot.yml` | Weekly updates of the pinned actions, the Go modules (both `go.mod`) and the npm packages of the app and the website, one grouped pull request each |
 | `.forgejo/workflows/nightly.yml` | Every night (and on demand): 10 minutes of fuzzing per fuzz target (`core/merge`, `core/ical`), and the sync simulation at 5 × 10,000 operations |
 
 See [decision 0006](decisions/0006-ci.md). Actions in `.github/workflows` are

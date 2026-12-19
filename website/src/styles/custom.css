@@ -1,0 +1,87 @@
+/* Life Suite's colours (docs/brand/README.md) on Starlight's theme. */
+:root {
+  --sl-color-accent-low: #1f3229;
+  --sl-color-accent: #5db38c;
+  --sl-color-accent-high: #c6e6d5;
+  --sl-color-black: #17181a;
+}
+:root[data-theme='light'] {
+  --sl-color-accent-low: #e6efe9;
+  --sl-color-accent: #2e6b53;
+  --sl-color-accent-high: #1d4636;
+  --sl-color-black: #fcfbf8;
+}
+
+/* A picture in two versions, one per theme (components/ThemeImage.astro). */
+:root[data-theme='light'] .dark-only,
+:root[data-theme='dark'] .light-only {
+  display: none;
+}
+
+/* The landing page. */
+.landing-wide {
+  width: 100%;
+  height: auto;
+  border-radius: 1rem;
+}
+.landing-lead {
+  font-size: var(--sl-text-xl);
+  color: var(--sl-color-gray-2);
+  max-width: 48rem;
+}
+.phones {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.25rem;
+  max-width: 54rem;
+  margin-inline: auto;
+}
+.phones figure {
+  margin: 0;
+  text-align: center;
+}
+.phones img {
+  width: 100%;
+  height: auto;
+  border-radius: 1.25rem;
+  border: 1px solid var(--sl-color-gray-5);
+}
+.phones figcaption {
+  margin-top: 0.5rem;
+  font-weight: 600;
+}
+.shot {
+  width: 100%;
+  height: auto;
+}
+.sl-markdown-content .starlight-aside {
+  border-radius: 0.75rem;
+}
+
+/* Cards in the accent colour only (Starlight rotates its palette). */
+.card {
+  --sl-card-border: var(--sl-color-accent);
+  --sl-card-bg: var(--sl-color-accent-low);
+}
+
+/* The landing hero has no picture beside it (the picture is below): centre it. */
+.hero {
+  padding-bottom: 1rem;
+}
+.hero .copy {
+  align-items: center;
+  text-align: center;
+  margin-inline: auto;
+}
+.hero .copy {
+  max-width: 60rem;
+}
+.hero .copy h1 {
+  max-width: none;
+}
+.hero .tagline {
+  max-width: 46rem;
+}
+.hero .actions {
+  justify-content: center;
+}

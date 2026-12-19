@@ -1,0 +1,17 @@
+{
+  "name": "life-suite-website",
+  "private": true,
+  "type": "module",
+  "description": "Life Suite's website: a landing page and the docs from ../docs (decision 0126)",
+  "scripts": {
+    "sync": "node scripts/sync-docs.mjs",
+    "dev": "npm run sync && astro dev",
+    "build": "npm run sync && astro build",
+    "preview": "astro preview"
+  },
+  "dependencies": {
+    "@astrojs/starlight": "^0.37.7",
+    "astro": "^5.18.2",
+    "sharp": "^0.34.5"
+  }
+}
