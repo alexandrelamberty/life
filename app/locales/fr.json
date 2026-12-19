@@ -1210,7 +1210,6 @@
   "feeds.copy_link": "Copier le lien",
   "feeds.day.today": "Aujourd’hui",
   "feeds.day.yesterday": "Hier",
-  "feeds.edit": "Modifier le flux",
   "feeds.err.exists": "Ce flux est déjà enregistré : {title}",
   "feeds.err.no_feed": "Aucun flux trouvé à cette adresse",
   "feeds.err.no_player": "{program} n’est pas installé ou pas dans le PATH : installez-le, ou indiquez votre lecteur dans Réglages → Configuration",

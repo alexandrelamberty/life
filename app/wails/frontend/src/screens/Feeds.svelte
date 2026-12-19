@@ -61,7 +61,6 @@
   } from '../lib/feeds'
   import { t } from '../lib/i18n.svelte'
   import { bytesBase64 } from '../lib/pdf'
-  import { itemHref } from '../lib/route'
   import { app, attempt, confirmDialog, go, goReplace } from '../lib/state.svelte'
 
   let { params = [], query = {} }: { params?: string[]; query?: Record<string, string> } = $props()
@@ -452,7 +451,6 @@
         null,
         { label: t('feeds.open_site'), icon: ExternalLink, action: () => openURL(f.site || f.url) },
         { label: t('feeds.settings'), icon: Settings, action: () => go(manageHref({ feed: id })) },
-        { label: t('feeds.edit'), icon: Pencil, action: () => go(itemHref('feed', id)) },
       ],
     }
   }
@@ -689,8 +687,9 @@
     action={p.action}
     options={p.options ?? []}
     onanswer={(text) => {
+      const answer = p.answer // p follows prompt: read it before closing
       prompt = null
-      if (text) p.answer(text)
+      if (text) answer(text)
     }}
   />
 {/if}

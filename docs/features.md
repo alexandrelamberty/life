@@ -102,6 +102,8 @@ What Life Suite does today, part by part. Planned features are in the
   quality (up to 2160p … 360p, or sound only), a yt-dlp format and program, and an mpv
   settings folder of your own. Off, or without the player installed, videos open in
   the browser as before. The phone opens them in YouTube or the browser.
+- A feed is edited in *Manage feeds* (decision 0122): a feed opened from a notebook,
+  All, search or a link opens its settings there.
 - Manage feeds (decision 0118) shows which feeds are healthy, failing (from the
   server), silent for 60 days, and how many entries wait unread, then a table of the
   feeds with their folder, unread count, posts a week and last read. A feed's row

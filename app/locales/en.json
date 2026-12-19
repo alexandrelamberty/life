@@ -1210,7 +1210,6 @@
   "feeds.copy_link": "Copy link",
   "feeds.day.today": "Today",
   "feeds.day.yesterday": "Yesterday",
-  "feeds.edit": "Edit feed",
   "feeds.err.exists": "This feed is saved already: {title}",
   "feeds.err.no_feed": "No feed found at this address",
   "feeds.err.no_player": "{program} is not installed or not on PATH: install it, or name your player in Settings → Configuration",

@@ -37,6 +37,8 @@ export function href(name: string, ...params: (string | undefined)[]): string {
 export function itemHref(type: string, id: string, from = ''): string {
   // Whiteboards have their own screen (decision 0108).
   if (type === 'board') return href('boards', id)
+  // Feeds are edited in Manage feeds, on their own screen (decision 0122).
+  if (type === 'feed') return feedSettingsHref(id)
   return listHref(type, from, { id })
 }
 
@@ -76,6 +78,22 @@ export function boardsRedirect(r: Route): string | null {
   if (keys.length === 0) return href('boards')
   if (keys.length === 1 && r.query.id) return href('boards', r.query.id)
   return null
+}
+
+/** feedSettingsHref opens a feed's settings in Manage feeds (#/feeds/manage?feed=). */
+function feedSettingsHref(id: string): string {
+  return href('feeds', 'manage') + (id ? '?feed=' + encodeURIComponent(id) : '')
+}
+
+/**
+ * feedsRedirect is where the generic list of feeds goes (decision 0122):
+ * #/items/feed, with its filters, a feed open (?id=) or edited (?edit=),
+ * opens Manage feeds, at that feed's settings. Feeds have no editor of
+ * their own in the items list.
+ */
+export function feedsRedirect(r: Route): string | null {
+  if (r.name !== 'items' || r.params[0] !== 'feed') return null
+  return feedSettingsHref(r.query.id || r.query.edit || '')
 }
 
 /**

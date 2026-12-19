@@ -89,7 +89,8 @@ in the desktop app, the Android app and the CLI.
 - *Manage feeds*: which feeds are healthy, failing or silent, and a table to
   set how often each is read, hide rules (a new entry whose title has one of
   the words arrives read), mute, rename, move or unsubscribe, several at
-  once.
+  once. A feed opened anywhere else (a notebook, search) opens here
+  (decision 0122).
 - `life feed entries`, `life feed read` and `life feed mark` in the CLI; the
   MCP server lists, reads and marks entries too.
 

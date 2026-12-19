@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { boardsRedirect, href, itemEditHref, itemHref, parseRoute, routeFor } from './route'
+import { boardsRedirect, feedsRedirect, href, itemEditHref, itemHref, parseRoute, routeFor } from './route'
 
 describe('parseRoute', () => {
   it.each([
@@ -76,4 +76,20 @@ describe('whiteboards (decision 0108)', () => {
     ['other lists', '#/items/note', null],
   ]
   it.each(cases)('%s', (_, hash, want) => expect(boardsRedirect(parseRoute(hash))).toBe(want))
+})
+
+describe('feeds (decision 0122)', () => {
+  it('opens a feed in Manage feeds', () => {
+    expect(itemHref('feed', 'F')).toBe('#/feeds/manage?feed=F')
+    expect(routeFor('feed', 'F')).toBe('#/feeds/manage?feed=F')
+  })
+  const cases: [string, string, string | null][] = [
+    ['the old list', '#/items/feed', '#/feeds/manage'],
+    ['with filters', '#/items/feed?category=YouTube&view=tree', '#/feeds/manage'],
+    ['a feed in it', '#/items/feed?category=YouTube&id=F', '#/feeds/manage?feed=F'],
+    ['a feed edited', '#/items/feed?id=F&edit=F', '#/feeds/manage?feed=F'],
+    ['other lists', '#/items/note?id=F', null],
+    ['all items', '#/items?id=F', null],
+  ]
+  it.each(cases)('%s', (_, hash, want) => expect(feedsRedirect(parseRoute(hash))).toBe(want))
 })

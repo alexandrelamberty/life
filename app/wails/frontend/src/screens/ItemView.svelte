@@ -55,6 +55,8 @@
     Promise.all([ItemService.Get(want), ItemService.Render(want)])
       .then(([it, r]) => {
         if (want !== id) return
+        // A feed is edited in Manage feeds (decision 0122), also from a notebook's list.
+        if (it?.type === 'feed') return location.replace(itemHref('feed', want))
         item = it
         html = r?.html ?? ''
         error = ''

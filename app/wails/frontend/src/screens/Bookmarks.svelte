@@ -944,8 +944,9 @@
     options={p.options ?? []}
     requireChange={false}
     onanswer={(text) => {
+      const answer = p.answer // p follows prompt: read it before closing
       prompt = null
-      if (text) p.answer(text)
+      if (text) answer(text)
     }}
   />
 {/if}

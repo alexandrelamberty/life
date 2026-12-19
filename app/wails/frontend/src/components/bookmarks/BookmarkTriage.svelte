@@ -479,8 +479,9 @@
     options={shownFolders(folders)}
     value={shownFolder(groupFolder[g.folder] ?? g.folder)}
     onanswer={(text) => {
+      const folder = g.folder // g follows pickingGroup: read it before closing
       pickingGroup = null
-      if (text) groupFolder[g.folder] = folderPath(text, folders)
+      if (text) groupFolder[folder] = folderPath(text, folders)
     }}
   />
 {/if}

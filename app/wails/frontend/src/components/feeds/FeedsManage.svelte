@@ -437,8 +437,9 @@
     value={f.title}
     action={t('feeds.rename')}
     onanswer={(text) => {
+      const feed = f // f follows renaming: read it before closing
       renaming = null
-      if (text) void save(f, { title: text })
+      if (text) void save(feed, { title: text })
     }}
   />
 {/if}

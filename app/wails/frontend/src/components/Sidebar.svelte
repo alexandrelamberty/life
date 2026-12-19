@@ -303,8 +303,9 @@
     value={q.value}
     action={q.action}
     onanswer={(v) => {
+      const answer = q.answer // q follows asking: read it before closing
       asking = null
-      if (v !== null) q.answer(v)
+      if (v !== null) answer(v)
     }}
   />
 {/if}

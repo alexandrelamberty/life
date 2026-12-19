@@ -40,7 +40,7 @@
   import { app, go } from './lib/state.svelte'
   import { sketchpad } from './lib/sketchpad.svelte'
   import { capturepad } from './lib/capturepad.svelte'
-  import { boardsRedirect, href, itemHref, parseRoute, type Route } from './lib/route'
+  import { boardsRedirect, feedsRedirect, href, itemHref, parseRoute, type Route } from './lib/route'
   import { bookmarksRedirect } from './lib/bookmarks'
   import { filesPlace, quickShareFile as quickShareFileOf } from './lib/files'
   import { applyTheme } from './lib/theme'
@@ -76,6 +76,12 @@
   // #/items/bookmark (v0.10's first builds, Android's shared links): the Bookmarks screen (decision 0119).
   $effect(() => {
     const to = bookmarksRedirect(r)
+    if (to) location.replace(to)
+  })
+
+  // #/items/feed (the Edit of a feed before v0.10.0): Manage feeds, at the feed (decision 0122).
+  $effect(() => {
+    const to = feedsRedirect(r)
     if (to) location.replace(to)
   })
 
