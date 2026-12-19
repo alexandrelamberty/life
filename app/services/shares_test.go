@@ -33,6 +33,13 @@ func TestShareService(t *testing.T) {
 	if st := must[*BackupState](t)(app.Backup.State()); len(st.Shares) != 1 || st.Shares[0] != "disk" {
 		t.Errorf("state shares %+v", st.Shares)
 	}
+	// Hidden in Files: listed as such, still the backups' share.
+	if err := app.Shares.SetHidden("disk", true); err != nil {
+		t.Fatal(err)
+	}
+	if ls := must[[]ShareView](t)(app.Shares.List()); !ls[0].Hidden || !ls[0].Backups {
+		t.Errorf("hidden %+v", ls)
+	}
 
 	must[*Item](t)(app.Items.Create(NewItem{Type: "memo", Title: "kept"}))
 	info := must[*client.BackupInfo](t)(app.Backup.BackupNow())

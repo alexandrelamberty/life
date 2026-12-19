@@ -97,6 +97,16 @@ func (s *ShareService) Test(name string) (int, error) {
 	return len(ents), err
 }
 
+// SetHidden keeps a share out of Files (hidden) or shows it there again;
+// the backups and the CLI still use it.
+func (s *ShareService) SetHidden(name string, hidden bool) error {
+	if err := s.a.c.SetShareHidden(context.Background(), name, hidden); err != nil {
+		return err
+	}
+	s.a.log.Info("share hidden in Files", "name", name, "hidden", hidden)
+	return nil
+}
+
 // Remove forgets a share and its password.
 func (s *ShareService) Remove(name string) error {
 	err := s.a.c.RemoveShare(context.Background(), name)

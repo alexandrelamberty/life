@@ -33,9 +33,13 @@ func (e *env) sharesCommand() *cobra.Command {
 			fmt.Fprintln(e.stdout, "No shares. Add one with `life shares add <name> <url>`.")
 			return nil
 		}
-		tb := e.newTable("NAME", "KIND", "URL", "USER")
+		tb := e.newTable("NAME", "KIND", "URL", "USER", "FILES")
 		for _, s := range ls {
-			tb.row(s.Name, string(s.Kind()), s.URL, s.User)
+			files := "shown"
+			if s.Hidden {
+				files = "hidden"
+			}
+			tb.row(s.Name, string(s.Kind()), s.URL, s.User, files)
 		}
 		tb.flush()
 		return nil
@@ -190,6 +194,30 @@ func (e *env) sharesCommand() *cobra.Command {
 			return nil
 		},
 	})
+
+	for _, hide := range []bool{true, false} {
+		use, short, done := "show <name>", "Show a share in the app's Files again", "Share %s is shown in Files.\n"
+		if hide {
+			use, short, done = "hide <name>", "Keep a share out of the app's Files (backups and the CLI still use it)", "Share %s is hidden in Files.\n"
+		}
+		cmd.AddCommand(&cobra.Command{
+			Use:   use,
+			Short: short,
+			Args:  exactArgs(1, "<name>"),
+			RunE: func(cmd *cobra.Command, args []string) error {
+				ctx := cmd.Context()
+				a, err := e.open(ctx)
+				if err != nil {
+					return err
+				}
+				if err := a.c.SetShareHidden(ctx, args[0], hide); err != nil {
+					return err
+				}
+				fmt.Fprintf(e.stdout, done, args[0])
+				return nil
+			},
+		})
+	}
 
 	cmd.AddCommand(&cobra.Command{
 		Use:   "rm <name>",

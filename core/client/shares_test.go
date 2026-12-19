@@ -69,8 +69,27 @@ func TestShares(t *testing.T) {
 		t.Errorf("replace keeping the password: %v", err)
 	}
 	all, err := c.Shares(ctx)
-	if err != nil || len(all) != 2 || all[0].Name != "disk" || all[1].Name != "nas" || all[1].User != "me" {
+	if err != nil || len(all) != 2 || all[0].Name != "disk" || all[1].Name != "nas" || all[1].User != "me" || all[1].Hidden {
 		t.Fatalf("shares %+v %v", all, err)
+	}
+	// Hidden in Files: set apart, kept when the share is saved again.
+	if err := c.SetShareHidden(ctx, "nas", true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.SaveShare(ctx, shares.Share{Name: "nas", URL: url, User: "me"}, "", true); err != nil {
+		t.Fatal(err)
+	}
+	if sh, err := c.Share(ctx, "nas"); err != nil || !sh.Hidden || sh.User != "me" {
+		t.Errorf("hidden after saving again: %+v %v", sh, err)
+	}
+	if err := c.SetShareHidden(ctx, "nas", false); err != nil {
+		t.Fatal(err)
+	}
+	if sh, _ := c.Share(ctx, "nas"); sh.Hidden {
+		t.Errorf("still hidden: %+v", sh)
+	}
+	if err := c.SetShareHidden(ctx, "nobody", true); !errors.Is(err, ErrNoShare) {
+		t.Errorf("unknown share: %v", err)
 	}
 	f, err := c.OpenShare(ctx, "nas")
 	if err != nil {

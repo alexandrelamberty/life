@@ -46,6 +46,9 @@ type Share struct {
 	// HostKey is the SFTP server's public key (authorized_keys format),
 	// trusted when the share was added; another key is refused.
 	HostKey string `json:"host_key,omitempty"`
+	// Hidden keeps the share out of the app's Files (the one the backups
+	// go to, say); the CLI and the backups still use it.
+	Hidden bool `json:"hidden,omitempty"`
 }
 
 // Entry is a file or folder in a share.

@@ -218,7 +218,8 @@ What Life Suite does today, part by part. Planned features are in the
   Network shares); passwords stay in the keyring, SFTP host keys are trusted
   once and checked after. Each backup can be copied to a share, which keeps the
   same days, and restored from it (`life restore nas:<name>`), also on a new
-  device.
+  device. A share can be hidden from Files (the backups' one, say; `life shares
+  hide`, or *Hide in Files* in Settings); the backups still go there.
 - `lifed collections`, `lifed check` (integrity), `lifed backup` and
   `lifed restore` (new epoch; clients resend what the backup lacks),
   `lifed export --git`; a systemd unit, Dockerfile, Compose file, Litestream

@@ -81,7 +81,7 @@
   import { dragged, kept, moveData, moveType, mods, none, select, selecting, type Selection } from '../lib/move'
   import { href } from '../lib/route'
   import { kindLabel } from '../lib/shares'
-  import { app, confirmDialog, go } from '../lib/state.svelte'
+  import { app, confirmDialog, go, goReplace } from '../lib/state.svelte'
 
   let { share = '', path = '', file = '' }: { share?: string; path?: string; file?: string } = $props()
 
@@ -105,6 +105,7 @@
   }
 
   let shareList = $state<ShareView[] | null>(null)
+  let hiddenShares = $state(new Set<string>())
   let listing = $state<FileListing | null>(null)
   let error = $state('')
   let loading = $state(false)
@@ -158,8 +159,11 @@
   $effect(() => {
     ShareService.List()
       .then((v) => {
-        shareList = v ?? []
-        if (!share && shareList.length) go(filesHref(shareList[0].name))
+        // Shares hidden in Settings → Network shares (the backups' one, say) stay out of Files.
+        const all = v ?? []
+        hiddenShares = new Set(all.filter((s) => s.hidden).map((s) => s.name))
+        shareList = all.filter((s) => !s.hidden)
+        if ((!share || hiddenShares.has(share)) && shareList.length) goReplace(filesHref(shareList[0].name))
         checkShares()
       })
       .catch((e) => {
@@ -548,7 +552,7 @@
         {share}
         {path}
         {status}
-        {pins}
+        pins={pins.filter((p) => !hiddenShares.has(p.share))}
         {showHidden}
         {dragging}
         ondropto={(dir) => dragging && move(dragging, dir)}

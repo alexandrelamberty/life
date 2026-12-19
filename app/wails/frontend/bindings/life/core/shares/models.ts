@@ -20,4 +20,10 @@ export interface Share {
      * trusted when the share was added; another key is refused.
      */
     "host_key"?: string;
+
+    /**
+     * Hidden keeps the share out of the app's Files (the one the backups
+     * go to, say); the CLI and the backups still use it.
+     */
+    "hidden"?: boolean;
 }

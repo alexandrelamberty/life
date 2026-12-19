@@ -73,6 +73,9 @@ func (c *Client) SaveShare(ctx context.Context, s shares.Share, password string,
 	case err != nil && !errors.Is(err, ErrNoShare):
 		return nil, err
 	}
+	if old.Name != "" {
+		s.Hidden = old.Hidden // set apart, by SetShareHidden
+	}
 	if password == "" && s.NeedsPassword() && old.Name != "" {
 		password, _ = c.Secrets.Get(s.Name)
 	}
@@ -120,6 +123,19 @@ func (c *Client) RemoveShare(ctx context.Context, name string) error {
 		return err
 	}
 	return c.DB.SetSettings(ctx, map[string]string{settingSharePrefix + name: ""})
+}
+
+// SetShareHidden keeps the share name out of the app's Files (hidden) or
+// shows it there again, without connecting to it.
+func (c *Client) SetShareHidden(ctx context.Context, name string, hidden bool) error {
+	s, err := c.Share(ctx, name)
+	if err != nil {
+		return err
+	}
+	s.Hidden = hidden
+	s.Name = ""
+	b, _ := json.Marshal(s)
+	return c.DB.SetSettings(ctx, map[string]string{settingSharePrefix + name: string(b)})
 }
 
 // OpenShare connects to the share name.

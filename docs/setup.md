@@ -2048,11 +2048,13 @@ life shares add box sftp://box.local/home/me/life --user me
 # The SFTP server box.local:22 has the host key SHA256:3J0q….
 # Trust it? [y/N] y
 # Added share box (sftp): it answers, 0 entries in its folder.
+life shares hide nas
+# Share nas is hidden in Files.
 life shares
-# NAME   KIND    URL                                                    USER
-# box    sftp    sftp://box.local/home/me/life                          me
-# cloud  webdav  https://cloud.example.org/remote.php/dav/files/me/Life me
-# nas    smb     smb://nas.local/backup/life                            me
+# NAME   KIND    URL                                                     USER  FILES
+# box    sftp    sftp://box.local/home/me/life                           me    shown
+# cloud  webdav  https://cloud.example.org/remote.php/dav/files/me/Life  me    shown
+# nas    smb     smb://nas.local/backup/life                             me    hidden
 ```
 
 A share is saved only once it answers. The password goes to the OS keyring
@@ -2068,6 +2070,7 @@ not sync, and each device adds the ones it uses.
 | `life shares add <name> <url> [--user u] [--password-stdin] [--replace] [--trust-host-key SHA256:…]` | Add a share once it answers (`--replace` changes one; an empty password keeps the kept one). The URL is `smb://[domain;]host/share[/folder]`, `https://host/folder` (WebDAV; also `http://`, `davs://`), `sftp://host[:port]/folder` or a folder. Exit 5 for a bad name or URL |
 | `life shares test <name>` | Connect and count the entries in its folder |
 | `life shares ls <name>[:folder] [--json]` | List a folder of the share |
+| `life shares hide <name>` / `life shares show <name>` | Keep the share out of the apps' Files (the one the backups go to, say) or show it there again; the backups and the CLI still use it. Settings → Network shares has the same button |
 | `life shares rm <name>` | Forget the share and its password; its files stay. Refused while the backups are copied to it |
 
 SFTP logs in with a password; keys from `~/.ssh` and the SSH agent are

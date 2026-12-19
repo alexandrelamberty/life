@@ -43,6 +43,14 @@ export function Save(sh: shares$0.Share, password: string, replace: boolean): $C
 }
 
 /**
+ * SetHidden keeps a share out of Files (hidden) or shows it there again;
+ * the backups and the CLI still use it.
+ */
+export function SetHidden(name: string, hidden: boolean): $CancellablePromise<void> {
+    return $Call.ByID(489795102, name, hidden);
+}
+
+/**
  * Test connects to a share and returns the entries in its folder.
  */
 export function Test(name: string): $CancellablePromise<number> {

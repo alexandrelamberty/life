@@ -101,6 +101,16 @@
     }
   }
 
+  /** setHidden keeps a share out of Files, or shows it there again (the backups still use it). */
+  async function setHidden(s: ShareView, hidden: boolean) {
+    try {
+      await ShareService.SetHidden(s.name, hidden)
+      await load()
+    } catch (e) {
+      app.notify(message(e), true)
+    }
+  }
+
   async function remove(s: ShareView) {
     const ok = await confirmDialog({
       title: t('shares.forget.title', { name: s.name }),
@@ -146,7 +156,7 @@
           {#each list as s (s.name)}
             <tr>
               <td>
-                <b>{s.name}</b>{#if s.backups}<span class="muted">{t('shares.backups')}</span>{/if}
+                <b>{s.name}</b>{#if s.backups}<span class="muted">{t('shares.backups')}</span>{/if}{#if s.hidden}<span class="muted">{t('shares.hidden')}</span>{/if}
                 <div class="muted small">{kindLabel(s.kind)}</div>
               </td>
               <td class="url">
@@ -158,6 +168,7 @@
                 <div class="actions">
                   <button onclick={() => test(s)} disabled={!!testing}>{testing === s.name ? t('shares.testing') : t('shares.test')}</button>
                   <button onclick={() => startEdit(s)}>{t('common.edit')}</button>
+                  <button onclick={() => setHidden(s, !s.hidden)} title={t('shares.files.hint')}>{s.hidden ? t('shares.files.show') : t('shares.files.hide')}</button>
                   <button class="danger" onclick={() => remove(s)}>{t('shares.forget')}</button>
                 </div>
               </td>

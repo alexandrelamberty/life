@@ -70,6 +70,24 @@ func TestShares(t *testing.T) {
 	}
 	c.fails(exitError, "shares", "rm", "nas") // the backups go there
 
+	// Hidden in the app's Files; the backups and the CLI still use it.
+	if out := c.ok("shares", "hide", "nas"); !strings.Contains(out, "Share nas is hidden in Files.") {
+		t.Errorf("hide: %q", out)
+	}
+	if out := c.ok("shares", "list"); !strings.Contains(out, "FILES") || !strings.Contains(out, "hidden") {
+		t.Errorf("list hidden: %q", out)
+	}
+	if out := c.ok("shares", "ls", "nas:laptop"); !strings.Contains(out, name+"/") {
+		t.Errorf("ls hidden: %q", out)
+	}
+	c.fails(exitNotFound, "shares", "hide", "nobody")
+	if out := c.ok("shares", "show", "nas"); !strings.Contains(out, "Share nas is shown in Files.") {
+		t.Errorf("show: %q", out)
+	}
+	if out := c.ok("shares", "list"); strings.Contains(out, "hidden") {
+		t.Errorf("list shown: %q", out)
+	}
+
 	d := newCLI(t)
 	d.runIn("secret\n", "shares", "add", "nas", srv.URL+"/life", "--user", "me", "--password-stdin")
 	d.ok("backups", "schedule", "--share", "nas:laptop")
