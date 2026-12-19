@@ -98,6 +98,9 @@ in the desktop app, the Android app and the CLI.
 
 ### Elsewhere in the desktop app
 
+- The menu: the item types come under a line, without the *Items* heading
+  or *All*, in the order Ideas, Memos, Notes, Projects, Articles,
+  Whiteboards.
 - The menu no longer lists the notebooks: the Notebook chip of the item
   lists picks one, and Settings → Collections makes, renames and colours
   them.

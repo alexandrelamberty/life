@@ -1954,8 +1954,6 @@
   "movefolder.open": "Ouvrir {name}",
   "movefolder.reading": "Lecture…",
   "movefolder.title": "Déplacer {what} vers…",
-  "nav.all": "Tous",
-  "nav.all_items": "Tous les éléments",
   "nav.calendar": "Calendrier",
   "nav.conflicts": "Conflits",
   "nav.contacts": "Contacts",

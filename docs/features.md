@@ -311,7 +311,9 @@ What Life Suite does today, part by part. Planned features are in the
   column with the properties, an outline that follows your reading, links
   and backlinks in one list, and attachments you drop on it.
 - The menu counts what each entry holds (today's tasks, open tasks,
-  contacts, all items, each type). Notebooks are not in it: the lists'
+  contacts, each type). Under a line, the item types: Ideas, Memos, Notes,
+  Projects, Articles, Whiteboards; all items together are in search.
+  Notebooks are not in it: the lists'
   Notebook chip picks one, Settings → Collections makes one. *Save this filter in the menu* on a
   filtered list adds it under Saved filters, with its count; right-click one
   to rename, move or delete it. Saved filters stay on the device.

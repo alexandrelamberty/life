@@ -10,7 +10,6 @@
   import FolderOpen from '@lucide/svelte/icons/folder-open'
   import GitCompareArrows from '@lucide/svelte/icons/git-compare-arrows'
   import HardDrive from '@lucide/svelte/icons/hard-drive'
-  import Layers from '@lucide/svelte/icons/layers'
   import ListFilter from '@lucide/svelte/icons/list-filter'
   import CloudOff from '@lucide/svelte/icons/cloud-off'
   import PanelLeftClose from '@lucide/svelte/icons/panel-left-close'
@@ -29,7 +28,7 @@
   import { newBoard } from '../lib/boards'
   import { dayLabel, timeOf, type WeekStart } from '../lib/dates'
   import { debounce } from '../lib/debounce'
-  import { filterOf, hasFilter, isSavedRoute, moved, removed, renamed, savedHref } from '../lib/itemquery'
+  import { filterOf, isSavedRoute, moved, removed, renamed, savedHref } from '../lib/itemquery'
   import { savedFilters, setSavedFilters } from '../lib/savedfilters.svelte'
   import { app, openDraft } from '../lib/state.svelte'
   import { syncLabel } from '../lib/sync'
@@ -46,7 +45,7 @@
     { name: 'feeds', label: () => typesName('feed'), icon: typeIcons.feed, also: [] },
     { name: 'files', label: () => t('nav.files'), icon: FolderOpen, also: [] },
   ]
-  const types: (ItemType | 'board')[] = ['memo', 'note', 'project', 'idea', 'article', 'board']
+  const types: (ItemType | 'board')[] = ['idea', 'memo', 'note', 'project', 'article', 'board']
 
   let folded = $derived(app.sidebarFolded)
   let r = $derived(app.route)
@@ -176,14 +175,8 @@
     </a>
   {/each}
 
-  {#if folded}<hr />{:else}<h3 class="section-label">{t('nav.items')}</h3>{/if}
-  <a class="item" href={href('items')} class:active={onItems && !r.params[0] && !hasFilter(r.query)} title={folded ? t('nav.all_items') : undefined}>
-    <Layers size={16} />
-    {#if !folded}
-      <span class="label">{t('nav.all')}</span>
-      {#if counts}<CountPill n={counts.all} />{/if}
-    {/if}
-  </a>
+  <!-- the item types, after a line: no heading, no All (search and the lists' chips reach every item) -->
+  <hr />
   {#each types as ty (ty)}
     {@const Icon = typeIcons[ty]}
     <div class="with-add">
