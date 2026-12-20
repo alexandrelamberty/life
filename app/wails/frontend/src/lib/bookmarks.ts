@@ -235,6 +235,12 @@ export const isHidden = (category: string) => {
 /** isLiftedRoot says whether path is a lifted root itself (opened with exact: its own bookmarks only). */
 export const isLiftedRoot = (path: string) => levels(path).length === 1 && liftedRoots().includes(rootOf(path))
 
+/** isRoot says whether path is a browser root itself, which stays where it is. */
+export const isRoot = (path: string) => levels(path).length === 1 && rootOf(path) !== ''
+
+/** topFolder is the folder the top level shown is for a category: its root when that is lifted, else ''. */
+export const topFolder = (category: string) => (liftedRoots().includes(rootOf(category)) ? rootOf(category) : '')
+
 /** folderCrumbs splits a category into the levels shown, a lifted root left out ("Toolbar / AI" → ["AI"]; "Toolbar" alone stays). */
 export function folderCrumbs(category: string): string[] {
   const l = levels(category)

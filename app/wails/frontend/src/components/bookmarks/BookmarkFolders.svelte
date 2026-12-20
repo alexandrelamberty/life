@@ -1,18 +1,34 @@
 <script lang="ts">
   // The library as folders (decision 0119): the folders inside the one shown
-  // as tiles to go into (bookmarks dropped on one move there), then the
+  // as tiles to go into (bookmarks and other tiles dropped on one move there), then the
   // bookmarks directly in it, as the table shows them.
   import Folder from '@lucide/svelte/icons/folder'
   import { bookmarkDrag, bookmarkDragType } from './BookmarksSide.svelte'
   import type { CategoryNode } from '../../lib/api'
-  import { bookmarksHref, isLiftedRoot } from '../../lib/bookmarks'
+  import { bookmarksHref, isLiftedRoot, isRoot } from '../../lib/bookmarks'
+  import { droppedFolder, isFolder, overFolder, startFolder } from '../../lib/folderdrag'
   import { t } from '../../lib/i18n.svelte'
+  import { app } from '../../lib/state.svelte'
 
-  let { folders, onmove }: { folders: CategoryNode[]; onmove: (ids: string[], folder: string) => void } = $props()
+  let {
+    folders,
+    onmove,
+    onmovefolder,
+  }: {
+    folders: CategoryNode[]
+    onmove: (ids: string[], folder: string) => void
+    onmovefolder: (from: string, to: string) => void
+  } = $props()
 
   let dropOn = $state('')
+  let folderOver = $state(false)
 
   function dragOver(e: DragEvent, path: string) {
+    folderOver = isFolder(e, 'bookmark')
+    if (folderOver) {
+      dropOn = overFolder(e, 'bookmark', path) ? path : ''
+      return
+    }
     if (!e.dataTransfer?.types.includes(bookmarkDragType)) return
     e.preventDefault()
     dropOn = path
@@ -20,6 +36,8 @@
 
   function drop(e: DragEvent, path: string) {
     dropOn = ''
+    const m = droppedFolder(e, 'bookmark', path)
+    if (m) return onmovefolder(m.from, m.to)
     const raw = e.dataTransfer?.getData(bookmarkDragType)
     if (!raw) return
     e.preventDefault()
@@ -38,13 +56,15 @@
         class="tile"
         class:drop={dropOn === f.path}
         href={bookmarksHref({ folder: f.path, exact: isLiftedRoot(f.path) })}
+        draggable={!app.mobile && !isRoot(f.path)}
+        ondragstart={(e) => startFolder(e, 'bookmark', f.path)}
         ondragover={(e) => dragOver(e, f.path)}
         ondragleave={() => dropOn === f.path && (dropOn = '')}
         ondrop={(e) => drop(e, f.path)}
       >
         <Folder size={22} />
         <span class="name">{f.name}</span>
-        <span class="n">{dropOn === f.path ? t('bookmarks.move_here', { n: bookmarkDrag.n }) : t('bookmarks.count', { n: f.total })}</span>
+        <span class="n">{dropOn === f.path && !folderOver ? t('bookmarks.move_here', { n: bookmarkDrag.n }) : t('bookmarks.count', { n: f.total })}</span>
       </a>
     {/each}
   </div>

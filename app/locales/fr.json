@@ -574,6 +574,7 @@
   "categories.actions": "Actions pour {name}",
   "categories.collapse": "Tout replier",
   "categories.control": "Une catégorie sans caractères de contrôle.",
+  "categories.drop_merge": "Fusionner « {from} » dans « {to} » ? Tout son contenu rejoint ce qui s’y trouve.",
   "categories.empty_n.n": {
     "one": "{n} catégorie vide",
     "other": "{n} catégories vides"

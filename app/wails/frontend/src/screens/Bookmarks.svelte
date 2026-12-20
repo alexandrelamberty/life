@@ -89,6 +89,8 @@
   import { showList } from '../lib/columns'
   import { setLibraryView } from '../lib/libraryview.svelte'
   import { debounce } from '../lib/debounce'
+  import { movedPath } from '../lib/folderdrag'
+  import { mayMove } from '../lib/foldermerge'
   import { t } from '../lib/i18n.svelte'
   import { bytesBase64 } from '../lib/pdf'
   import { app, attempt, confirmDialog, go, goReplace, openDraft } from '../lib/state.svelte'
@@ -366,6 +368,20 @@
     void setMany(list, ['category=' + folder], folder ? t('bookmarks.moved', { n: list.length, folder: shownFolder(folder) }) : t('bookmarks.moved_out', { n: list.length }))
   }
 
+  /** moveFolder renames or moves a folder with those below it. */
+  async function moveFolder(from: string, dest: string): Promise<boolean> {
+    if ((await attempt(ItemService.MoveCategory('bookmark', from, dest))) === undefined) return false
+    app.changed()
+    const folder = movedPath(place.folder, from, dest)
+    if (folder !== place.folder) go(to({ folder }))
+    return true
+  }
+
+  async function dropFolder(from: string, dest: string) {
+    if (!(await mayMove(from, dest, allFolders, shownFolder)) || !(await moveFolder(from, dest))) return
+    app.notify(t('categories.moved', { from: shownFolder(from), to: shownFolder(dest) }))
+  }
+
   function askMove(list: string[]) {
     if (!list.length) return
     prompt = { title: t('bookmarks.move_to', { n: list.length }), value: '', action: t('bookmarks.move'), options: folderChoices, answer: (f) => moveTo(list, asFolder(f)) }
@@ -485,9 +501,7 @@
               answer: async (shown) => {
                 const name = asFolder(shown)
                 if (name.toLowerCase() === path.toLowerCase()) return
-                if ((await attempt(ItemService.MoveCategory('bookmark', path, name))) === undefined) return
-                app.changed()
-                if (place.folder.toLowerCase() === path.toLowerCase()) go(to({ folder: name }))
+                await moveFolder(path, name)
               },
             }),
         },
@@ -768,6 +782,7 @@
       onnewfolder={newFolder}
       onfoldermenu={folderMenu}
       onmove={moveTo}
+      onmovefolder={dropFolder}
     />
   {/if}
 
@@ -851,9 +866,9 @@
           </div>
         {/if}
         {#if layout === 'folders' && node?.children?.length}
-          <BookmarkFolders folders={node.children} onmove={moveTo} />
+          <BookmarkFolders folders={node.children} onmove={moveTo} onmovefolder={dropFolder} />
         {:else if layout === 'folders' && !place.folder && place.view === 'all'}
-          <BookmarkFolders folders={shownTree} onmove={moveTo} />
+          <BookmarkFolders folders={shownTree} onmove={moveTo} onmovefolder={dropFolder} />
         {/if}
         {#if loaded && !rows.length && !(layout === 'folders' && (node?.children?.length || (!place.folder && place.view === 'all')))}
           <EmptyState

@@ -262,7 +262,10 @@ Parts planned for later milestones are listed in spec section 4.
   row.
 - Dragging: a screen sets only the data of a drag. `lib/dragimage.ts` gives
   every drag its picture, at the pointer; in a wide row, mark the part to
-  show with `data-drag-image` (decision 0129).
+  show with `data-drag-image` (decision 0129). WebKitGTK sends a pointer move
+  with no button down just after every `dragstart`, and not always a
+  `dragend`: test a drag by its drop, in the real app. Folders of categories
+  use `lib/folderdrag.ts` (decision 0130).
 - The desktop frontend calls `app/services` only through the generated bindings
   (re-exported by `src/lib/api.ts`). Logic that can be a pure function (dates,
   calendar layout, routes, `[[` detection, the phone editor's toolbar, swipe

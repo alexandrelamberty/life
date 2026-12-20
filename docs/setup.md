@@ -2329,7 +2329,8 @@ at one for its name, as used below):
     that category), *Pin to sidebar* (a saved filter of that category in
     the menu) and *Delete…* (Del: its items go to the category above or to
     none; no item is deleted). Drag a category onto another to put it
-    inside, or onto the empty space to put it at the top. Drag an item onto
+    inside, or onto the empty space to put it at the top (where one of its name
+    is already, it asks before merging them). Drag an item onto
     a category (or onto an item in it) to file it there, or onto *No
     category* or the empty space to take it out of its own; with several
     selected (Ctrl or Shift+click), all of them go. Resting on a closed
@@ -2706,7 +2707,10 @@ at one for its name, as used below):
     - **Many at once**: Ctrl+click adds a row to the selection, Shift+click
       selects a range, Ctrl+A all. A bar then moves (M), tags (T), keeps to read
       later (L), opens (O), archives (A) or deletes (Del) them. Drag rows onto a
-      folder in the tree or onto a folder tile. J and K move, Space opens the
+      folder in the tree or onto a folder tile. Drag a folder (or a tile) onto
+      another to put it inside, or onto the tree's empty space to put it at the
+      top; it asks before merging into one of the same name. A browser's own
+      root folders stay where they are. J and K move, Space opens the
       details, X selects, E edits, / goes to the search, Escape clears.
     - **+** adds a bookmark: the URL (`go.dev/doc` gets `https://`), and if you
       like a title (else the page's own, fetched from it), a category and *Read
@@ -2813,7 +2817,8 @@ at one for its name, as used below):
   make one, *Move here* to move. On the desktop, rows drag, the selection
   with them, onto a folder of the list, a folder
   of the tree (a closed one opens when you hold the files over it) or a
-  folder in the path above the list. A folder moves with all it holds; a name
+  folder in the path above the list; the tree's own folders drag the same way.
+  A folder moves with all it holds; a name
   the folder already has is not moved (nothing is replaced), and the notice
   says so. Moving to another share is *later*.
 - **The palette**, Ctrl+K (there is no search button): commands and search in one

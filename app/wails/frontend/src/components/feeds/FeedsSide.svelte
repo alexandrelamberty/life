@@ -10,7 +10,9 @@
   // unread, Starred, Read later) with their counts, the folders (feed
   // categories, empty ones too) with their feeds, site icons and unread
   // counts, and Manage feeds at the bottom. Feeds dragged onto a folder move
-  // there (the desktop); a failing feed has a warning sign.
+  // there,
+  // folders onto another folder nest in it, onto No folder or the empty space
+  // go to the top (the desktop; decision 0130); a failing feed has a warning sign.
   import AlertTriangle from '@lucide/svelte/icons/triangle-alert'
   import ChevronDown from '@lucide/svelte/icons/chevron-down'
   import ChevronRight from '@lucide/svelte/icons/chevron-right'
@@ -30,6 +32,7 @@
   import type { FeedSubscription, FeedsView } from '../../lib/api'
   import { feedsHref, manageHref, type FeedGroup, type FeedsPlace } from '../../lib/feeds'
   import { t } from '../../lib/i18n.svelte'
+  import { droppedFolder, isFolder, overFolder, startFolder } from '../../lib/folderdrag'
   import { app } from '../../lib/state.svelte'
 
   let {
@@ -45,6 +48,7 @@
     onfeedmenu,
     onfoldermenu,
     onmove,
+    onmovefolder,
   }: {
     view: FeedsView | null
     groups: FeedGroup<FeedSubscription>[]
@@ -58,12 +62,14 @@
     onfeedmenu: (e: MouseEvent, id: string) => void
     onfoldermenu: (e: MouseEvent, category: string) => void
     onmove: (ids: string[], category: string) => void
+    onmovefolder: (from: string, to: string) => void
   } = $props()
 
   const foldKey = 'life.feeds.folded'
   let folded: Record<string, boolean> = $state(readFolded())
   let dropOn = $state<string | null>(null)
   let dragCount = $state(0)
+  const top = ' / ' // dropOn for the empty space; no folder is named so
 
   function readFolded(): Record<string, boolean> {
     try {
@@ -96,6 +102,12 @@
   }
 
   function dragOver(e: DragEvent, category: string) {
+    if (isFolder(e, 'feed')) {
+      e.stopPropagation() // a row that takes none is not the empty space
+      dropOn = overFolder(e, 'feed', category) ? category : null
+      dragCount = 0
+      return
+    }
     if (!e.dataTransfer?.types.includes(feedDragType)) return
     e.preventDefault()
     e.dataTransfer.dropEffect = 'move'
@@ -105,6 +117,12 @@
 
   function drop(e: DragEvent, category: string) {
     dropOn = null
+    if (isFolder(e, 'feed')) {
+      e.stopPropagation()
+      const m = droppedFolder(e, 'feed', category)
+      if (m) onmovefolder(m.from, m.to)
+      return
+    }
     const raw = e.dataTransfer?.getData(feedDragType)
     if (!raw) return
     e.preventDefault()
@@ -149,7 +167,14 @@
     </div>
   </div>
 
-  <div class="scroll">
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div
+    class="scroll"
+    class:droptop={dropOn === top}
+    ondragover={(e) => isFolder(e, 'feed') && (dropOn = overFolder(e, 'feed', '') ? top : null)}
+    ondragleave={() => dropOn === top && (dropOn = null)}
+    ondrop={(e) => isFolder(e, 'feed') && drop(e, '')}
+  >
     <ul class="folders">
       {#each groups as g (g.category)}
         {@const name = g.category || t('feeds.folder.none')}
@@ -167,14 +192,14 @@
               {#if open}<ChevronDown size={14} />{:else}<ChevronRight size={14} />{/if}
             </button>
             {#if g.category}
-              <a href={pick({ category: g.category })} oncontextmenu={(e) => onfoldermenu(e, g.category)}>
+              <a href={pick({ category: g.category })} oncontextmenu={(e) => onfoldermenu(e, g.category)} draggable={!app.mobile} ondragstart={(e) => startFolder(e, 'feed', g.category)}>
                 <Folder size={16} /><span class="name strong">{name}</span>
-                {#if dropOn === g.category}<span class="move-here">{t('feeds.move_here', { n: dragCount })}</span>{:else}<CountPill n={g.unread} hideZero />{/if}
+                {#if dropOn === g.category && dragCount}<span class="move-here">{t('feeds.move_here', { n: dragCount })}</span>{:else}<CountPill n={g.unread} hideZero />{/if}
               </a>
             {:else}
               <span class="nolink">
                 <Folder size={16} /><span class="name strong">{name}</span>
-                {#if dropOn === ''}<span class="move-here">{t('feeds.move_here', { n: dragCount })}</span>{:else}<CountPill n={g.unread} hideZero />{/if}
+                {#if dropOn === '' && dragCount}<span class="move-here">{t('feeds.move_here', { n: dragCount })}</span>{:else}<CountPill n={g.unread} hideZero />{/if}
               </span>
             {/if}
           </div>
@@ -332,6 +357,9 @@
     outline: 2px solid var(--accent);
     outline-offset: -2px;
     background: var(--accent-soft);
+  }
+  .scroll.droptop {
+    box-shadow: inset 0 0 0 2px var(--accent);
   }
   .move-here {
     flex: none;

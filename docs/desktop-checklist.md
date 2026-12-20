@@ -246,6 +246,11 @@ bookmarks into the scratch database first (`life bookmark import`).
       the menu's count follow at once and stay after a restart.
 - [ ] Drag a row (and a selection of several) onto a folder in the tree and
       onto a folder tile: they move, and the counts follow.
+- [ ] Drag a folder onto another and onto the empty space, in Bookmarks, in
+      Feeds (there also onto *No folder*) and in the Files tree (onto the share
+      for the top): it moves with all it holds; onto one of the same name it
+      asks first (Files: refuses). Press Escape in the middle of a drag, then
+      drag again: it still works.
 - [ ] The URL's copy button and *Copy link* put the address on the clipboard;
       paste a link into the search and *Add this link* adds it to the folder
       shown.

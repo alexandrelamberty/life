@@ -23,6 +23,8 @@
     showHidden,
     dragging = null,
     ondropto,
+    ondragfolder,
+    ondragend,
     onunpin,
     onshowhidden,
   }: {
@@ -32,8 +34,10 @@
     status: Record<string, ShareStatus | undefined>
     pins: PinnedFolder[]
     showHidden: boolean
-    dragging?: string[] | null
+    dragging?: { share: string; paths: string[] } | null
     ondropto?: (dir: string) => void
+    ondragfolder?: (e: DragEvent, share: string, path: string) => void
+    ondragend?: () => void
     onunpin: (p: PinnedFolder) => void
     onshowhidden: (show: boolean) => void
   } = $props()
@@ -55,7 +59,7 @@
   <!-- Only the shares' tree (and the pins under it) scrolls: the header stays on top, Storage at the bottom. -->
   <div class="scroll">
     <div class="tree">
-      <FileTree bind:this={tree} {shares} {share} {path} {dragging} {ondropto} {status} {showHidden} {onshowhidden} />
+      <FileTree bind:this={tree} {shares} {share} {path} {dragging} {ondropto} {ondragfolder} {ondragend} {status} {showHidden} {onshowhidden} />
     </div>
     {#if pins.length}
       <div class="group">

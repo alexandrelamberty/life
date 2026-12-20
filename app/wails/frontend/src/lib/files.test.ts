@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { attachable, baseName, canMoveInto, moveNotice, treeKey, countText, crumbs, fileEmbed, filesHref, filesPlace, joinPath, parentPath, quickShareFile, validFileName } from './files'
+import { attachable, baseName, canMoveInto, movedTo, moveNotice, treeKey, countText, crumbs, fileEmbed, filesHref, filesPlace, joinPath, parentPath, quickShareFile, validFileName } from './files'
 import { parseRoute } from './route'
 
 describe('files', () => {
@@ -90,4 +90,15 @@ describe('moving files (decision 0086)', () => {
     ['failed', { moved: 1, there: 0, exists: [], failed: [{ path: 'x/c.txt', error: 'denied' }] }, 'Moved 1 item to docs; c.txt was not moved: denied', false],
     ['failed two', { moved: 0, there: 0, exists: [], failed: [{ path: 'a', error: 'e' }, { path: 'b', error: 'f' }] }, '2 were not moved: e', true],
   ])('notice: %s', (_, r, text, error) => expect(moveNotice(r, 'docs')).toEqual({ text, error }))
+})
+
+describe('movedTo: the folder shown after a move', () => {
+  const moved = [{ path: 'new/a' }]
+  it.each([
+    ['the folder itself', 'old/a', 'new/a'],
+    ['one below it', 'old/a/b', 'new/a/b'],
+    ['another', 'old/ab', 'old/ab'],
+    ['the root', '', ''],
+  ])('%s', (_, path, want) => expect(movedTo(path, ['old/a'], 'new', moved)).toBe(want))
+  it('stays when nothing moved', () => expect(movedTo('old/a', ['old/a'], 'new', [])).toBe('old/a'))
 })

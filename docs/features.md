@@ -45,7 +45,7 @@ What Life Suite does today, part by part. Planned features are in the
   note, links, *Fix URL* for a moved page, *Merge* for copies of one address.
   Ctrl- or Shift-click to select, then move, tag, keep to read later, open,
   archive or delete them all at once, with keys (M, T, L, O, A, Del); drag rows
-  onto a folder. Each site's icon is shown (`app.favicons`). Add bookmark fetches
+  onto a folder, or a folder onto another. Each site's icon is shown (`app.favicons`). Add bookmark fetches
   the page's title and points out a URL saved already. On the desktop, the ⋯ menu
   imports from a browser profile or a file, exports an HTML file and sets up
   browser sync.
@@ -85,7 +85,8 @@ What Life Suite does today, part by part. Planned features are in the
   feeds get no entries.
 - The app's Feeds screen (decisions 0117, 0118, in the menu between Bookmarks and
   Files with the unread count) has Today, All unread, Starred and Read later, then the
-  feeds by folder (drag feeds onto a folder to move them; a folder's right-click menu
+  feeds by folder (drag feeds onto a folder to move them, a folder onto another to nest it or onto
+  *No folder* for the top; a folder's right-click menu
   renames or removes it, its feeds going to no folder). Entries are grouped by day,
   newest or oldest first, and can be searched; the entry shows with its reading time
   and progress, its HTML cleaned of scripts and styles, a YouTube video as its

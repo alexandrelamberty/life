@@ -3,8 +3,8 @@
   // folders are read when it is opened, a folder's when it is expanded, and
   // the way down to the folder shown is opened by itself. A click shows the
   // folder; the chevron opens or closes it without going there. While files
-  // of the share shown are dragged (decision 0086), its folders take the
-  // drop; one held over a while opens.
+  // or folders of a share are dragged (decisions 0086, 0130), its folders take
+  // the drop; one held over a while opens. The folders here drag too.
   //
   // The v0.9 redesign (decision 0104): each share shows its protocol and a
   // dot, green when it answers; system folders (#recycle, @eaDir, ._DAV,
@@ -27,6 +27,8 @@
     path,
     dragging = null,
     ondropto,
+    ondragfolder,
+    ondragend,
     status = {},
     showHidden = false,
     onshowhidden,
@@ -34,10 +36,13 @@
     shares: ShareView[]
     share: string
     path: string
-    /** the paths of share being dragged, or null */
-    dragging?: string[] | null
-    /** files dropped on a folder of share */
+    /** the paths being dragged and their share, or null */
+    dragging?: { share: string; paths: string[] } | null
+    /** what is dragged was dropped on a folder of its share */
     ondropto?: (dir: string) => void
+    /** a folder of the tree starts to be dragged; without it they do not drag */
+    ondragfolder?: (e: DragEvent, share: string, path: string) => void
+    ondragend?: () => void
     /** whether each share answers, by name (undefined while asking) */
     status?: Record<string, ShareStatus | undefined>
     /** system folders shown */
@@ -53,25 +58,25 @@
   })
 
   function takes(sh: string, dir: string): boolean {
-    return sh === share && !!dragging && !!ondropto && canMoveInto(dragging, dir)
+    return !!dragging && sh === dragging.share && !!ondropto && canMoveInto(dragging.paths, dir)
   }
 
   function over(e: DragEvent, sh: string, dir: string) {
     if (!takes(sh, dir)) return
     e.preventDefault()
     if (e.dataTransfer) e.dataTransfer.dropEffect = 'move'
-    if (dropAt !== dir) {
-      dropAt = dir
+    const key = treeKey(sh, dir)
+    if (dropAt !== key) {
+      dropAt = key
       clearTimeout(openTimer)
-      const key = treeKey(sh, dir)
-      if (!open.has(key)) openTimer = setTimeout(() => dropAt === dir && toggle(sh, dir), 700)
+      if (!open.has(key)) openTimer = setTimeout(() => dropAt === key && !open.has(key) && toggle(sh, dir), 700)
     }
   }
 
-  function leave(e: DragEvent, dir: string) {
+  function leave(e: DragEvent, sh: string, dir: string) {
     const to = e.relatedTarget as Element | null
     if (to && (e.currentTarget as Element).contains(to)) return
-    if (dropAt === dir) {
+    if (dropAt === treeKey(sh, dir)) {
       dropAt = null
       clearTimeout(openTimer)
     }
@@ -161,17 +166,17 @@
     <div
       class="row"
       class:here={sh === share && n.path === path}
-      class:drop={sh === share && dropAt === n.path}
+      class:drop={dropAt === key}
       style:--depth={depth}
       role="group"
       ondragover={(e) => over(e, sh, n.path)}
-      ondragleave={(e) => leave(e, n.path)}
+      ondragleave={(e) => leave(e, sh, n.path)}
       ondrop={(e) => drop(e, sh, n.path)}
     >
       <button class="twist" class:hidden={leaf} onclick={() => toggle(sh, n.path)} aria-label={expanded ? t('filetree.close', { name: n.name }) : t('movefolder.open', { name: n.name })} tabindex="-1">
         {#if expanded}<ChevronDown size={14} />{:else}<ChevronRight size={14} />{/if}
       </button>
-      <a href={filesHref(sh, n.path)} title={n.name}>
+      <a href={filesHref(sh, n.path)} title={n.name} draggable={!!ondragfolder} ondragstart={(e) => ondragfolder?.(e, sh, n.path)} {ondragend}>
         {#if expanded && !leaf}<FolderOpen size={15} />{:else}<Folder size={15} />{/if}
         <span>{n.name}</span>
       </a>
@@ -190,11 +195,11 @@
         <div
           class="row share"
           class:here={s.name === share && path === ''}
-          class:drop={s.name === share && dropAt === ''}
+          class:drop={dropAt === key}
           style:--depth={0}
           role="group"
           ondragover={(e) => over(e, s.name, '')}
-          ondragleave={(e) => leave(e, '')}
+          ondragleave={(e) => leave(e, s.name, '')}
           ondrop={(e) => drop(e, s.name, '')}
         >
           <button class="twist" onclick={() => toggle(s.name, '')} aria-label={expanded ? t('filetree.close', { name: s.name }) : t('movefolder.open', { name: s.name })} tabindex="-1">

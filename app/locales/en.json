@@ -574,6 +574,7 @@
   "categories.actions": "Actions for {name}",
   "categories.collapse": "Collapse all",
   "categories.control": "A category without control characters.",
+  "categories.drop_merge": "Merge “{from}” into “{to}”? Everything in it joins what is there.",
   "categories.empty_n.n": {
     "one": "{n} empty category",
     "other": "{n} empty categories"

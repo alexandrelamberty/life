@@ -9,7 +9,9 @@
   // The Bookmarks screen's left pane (decision 0119): the views that do the
   // chores (Unsorted opens triage) with their counts, the folders as a tree
   // with the bookmarks in and below each, and the most used tags. The tree
-  // holds folders only; bookmarks dragged onto a folder move there.
+  // holds folders only; bookmarks dragged onto a folder move there, and so do
+  // folders (onto the empty space: the top level; decision 0130).
+  import { onDestroy } from 'svelte'
   import ChevronDown from '@lucide/svelte/icons/chevron-down'
   import ChevronRight from '@lucide/svelte/icons/chevron-right'
   import Clock from '@lucide/svelte/icons/clock'
@@ -26,8 +28,9 @@
   import Splitter from '../Splitter.svelte'
   import CountPill from '../ui/CountPill.svelte'
   import type { BookmarksOverview, CategoryNode } from '../../lib/api'
-  import { bookmarksHref, isLiftedRoot, shownFolder, triageHref, type BookmarkView, type BookmarksPlace } from '../../lib/bookmarks'
+  import { bookmarksHref, isLiftedRoot, isRoot, shownFolder, topFolder, triageHref, type BookmarkView, type BookmarksPlace } from '../../lib/bookmarks'
   import { t } from '../../lib/i18n.svelte'
+  import { draggedFolder, droppedFolder, isFolder, overFolder, startFolder } from '../../lib/folderdrag'
   import { app } from '../../lib/state.svelte'
 
   let {
@@ -40,6 +43,7 @@
     onnewfolder,
     onfoldermenu,
     onmove,
+    onmovefolder,
   }: {
     overview: BookmarksOverview | null
     /** the tree as shown (liftRoots): from names the root of a top folder whose name another has too */
@@ -51,12 +55,14 @@
     onnewfolder: () => void
     onfoldermenu: (e: MouseEvent, path: string) => void
     onmove: (ids: string[], folder: string) => void
+    onmovefolder: (from: string, to: string) => void
   } = $props()
 
   const foldKey = 'life.bookmarks.folded'
   let folded: Record<string, boolean> = $state(readFolded())
   let dropOn = $state<string | null>(null)
   let dragCount = $state(0)
+  const top = ' / ' // dropOn for the empty space; no folder is named so
   let moreEl: HTMLElement | undefined = $state()
 
   function readFolded(): Record<string, boolean> {
@@ -91,19 +97,57 @@
   const viewHref = (v: BookmarkView) => (v === 'unsorted' ? triageHref() : bookmarksHref({ view: v, sort: place.sort === 'folder' ? undefined : place.sort }))
   const viewOn = (v: BookmarkView) => (v === 'unsorted' ? triage : !triage && !place.folder && place.view === v)
 
+  // A closed folder a drag rests on opens, to reach those in it. Leaving does
+  // not stop it: going from a row's icon to its name is a leave as well.
+  let hoverPath = ''
+  let hoverTimer: ReturnType<typeof setTimeout> | undefined
+  function hover(path: string) {
+    if (path === hoverPath) return
+    clearTimeout(hoverTimer)
+    hoverPath = path
+    if (path && isFolded(path)) hoverTimer = setTimeout(() => {
+        hoverPath = ''
+        if (isFolded(path)) fold(path)
+      }, 700)
+  }
+  onDestroy(() => clearTimeout(hoverTimer))
+
+  // A folder's row is inside the one above: each event is for the innermost.
   function dragOver(e: DragEvent, path: string) {
+    if (isFolder(e, 'bookmark')) {
+      e.stopPropagation()
+      dropOn = overFolder(e, 'bookmark', path) ? path : null
+      dragCount = 0
+      hover(dropOn ?? '')
+      return
+    }
     if (!e.dataTransfer?.types.includes(bookmarkDragType)) return
     e.preventDefault()
+    e.stopPropagation()
+    hover(path)
     e.dataTransfer.dropEffect = 'move'
     dropOn = path
     dragCount = bookmarkDrag.n
   }
 
-  function drop(e: DragEvent, path: string) {
+  function dropFolder(e: DragEvent, path: string) {
+    e.stopPropagation()
     dropOn = null
+    hover('')
+    const m = droppedFolder(e, 'bookmark', path)
+    if (!m) return
+    if (path && isFolded(path)) fold(path) // to show it there
+    onmovefolder(m.from, m.to)
+  }
+
+  function drop(e: DragEvent, path: string) {
+    if (isFolder(e, 'bookmark')) return dropFolder(e, path)
+    dropOn = null
+    hover('')
     const raw = e.dataTransfer?.getData(bookmarkDragType)
     if (!raw) return
     e.preventDefault()
+    e.stopPropagation()
     try {
       const ids = JSON.parse(raw) as string[]
       if (ids.length) onmove(ids, path)
@@ -144,7 +188,14 @@
     </div>
   </div>
 
-  <div class="scroll">
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div
+    class="scroll"
+    class:droptop={dropOn === top}
+    ondragover={(e) => isFolder(e, 'bookmark') && (dropOn = overFolder(e, 'bookmark', topFolder(draggedFolder())) ? top : null)}
+    ondragleave={() => dropOn === top && (dropOn = null)}
+    ondrop={(e) => isFolder(e, 'bookmark') && dropFolder(e, topFolder(draggedFolder()))}
+  >
     {#snippet branch(nodes: (CategoryNode & { from?: string })[], depth: number)}
       <ul class="tree">
         {#each nodes as n (n.path)}
@@ -166,10 +217,10 @@
               {:else}
                 <span class="twisty"></span>
               {/if}
-              <a href={bookmarksHref({ folder: n.path, exact: isLiftedRoot(n.path) })} oncontextmenu={(e) => onfoldermenu(e, n.path)} title={n.from ? n.path : shownFolder(n.path)}>
+              <a href={bookmarksHref({ folder: n.path, exact: isLiftedRoot(n.path) })} oncontextmenu={(e) => onfoldermenu(e, n.path)} title={n.from ? n.path : shownFolder(n.path)} draggable={!app.mobile && !isRoot(n.path)} ondragstart={(e) => startFolder(e, 'bookmark', n.path)}>
                 <Folder size={16} /><span class="name">{n.name}</span>
                 {#if n.from}<span class="from">{n.from}</span>{/if}
-                {#if dropOn === n.path}
+                {#if dropOn === n.path && dragCount}
                   <span class="move-here">{t('bookmarks.move_here', { n: dragCount })}</span>
                 {:else}
                   <CountPill n={n.total} hideZero />
@@ -340,6 +391,9 @@
     outline: 2px solid var(--accent);
     outline-offset: -2px;
     background: var(--accent-soft);
+  }
+  .scroll.droptop {
+    box-shadow: inset 0 0 0 2px var(--accent);
   }
   .move-here {
     flex: none;

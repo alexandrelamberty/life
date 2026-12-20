@@ -66,6 +66,8 @@
     isPinned,
     isSystemName,
     joinPath,
+    movedTo,
+    parentPath,
     kindText,
     matches,
     moveNotice,
@@ -127,7 +129,7 @@
   // Moving (decision 0086): the rows selected (their paths), the paths
   // being dragged and the folder under them, the paths Move to… is for.
   let sel: Selection = $state(none)
-  let dragging: string[] | null = $state(null)
+  let dragging: { share: string; paths: string[] } | null = $state(null)
   let dropAt: string | null = $state(null)
   let moving: string[] | null = $state(null)
   let preview: FilePreview | undefined = $state()
@@ -420,13 +422,14 @@
     sel = sel.ids.length === order.length ? none : { ids: [...order], anchor: order[0] ?? '' }
   }
 
-  function dragStart(ev: DragEvent, e: FileEntry) {
+  function dragPaths(ev: DragEvent, sh: string, paths: string[]) {
     if (!desktop || !ev.dataTransfer) return
-    const paths = dragged(sel, e.path)
     ev.dataTransfer.setData(moveType('file'), moveData('file', paths))
     ev.dataTransfer.effectAllowed = 'move'
-    dragging = paths
+    dragging = { share: sh, paths }
   }
+
+  const dragStart = (ev: DragEvent, e: FileEntry) => dragPaths(ev, share, dragged(sel, e.path))
 
   function dragEnd() {
     dragging = null
@@ -435,7 +438,7 @@
 
   // A folder of the list or of the path above, while rows are dragged.
   function dragOver(ev: DragEvent, dir: string) {
-    if (!dragging || !canMoveInto(dragging, dir)) return
+    if (dragging?.share !== share || !canMoveInto(dragging.paths, dir)) return
     ev.preventDefault()
     if (ev.dataTransfer) ev.dataTransfer.dropEffect = 'move'
     dropAt = dir
@@ -448,27 +451,29 @@
   }
 
   function dropOn(ev: DragEvent, dir: string) {
-    const paths = dragging
+    const d = dragging
     dragEnd()
-    if (!paths || !canMoveInto(paths, dir)) return
+    if (d?.share !== share || !canMoveInto(d.paths, dir)) return
     ev.preventDefault()
-    move(paths, dir)
+    move(share, d.paths, dir)
   }
 
-  async function move(paths: string[], dir: string) {
-    const r = await act('move', () => FileService.Move(share, paths, dir))
+  async function move(sh: string, paths: string[], dir: string) {
+    const r = await act('move', () => FileService.Move(sh, paths, dir))
     if (!r) return
-    const n = moveNotice(r, dir ? baseName(dir) : share)
+    const n = moveNotice(r, dir ? baseName(dir) : sh)
     if (n.text) app.notify(n.text, n.error)
     sel = none
-    await load()
+    // The folder shown may have moved, itself or with one above it.
+    const shown = sh === share ? movedTo(path, paths, dir, r.entries ?? []) : path
+    if (shown !== path) go(filesHref(share, shown, file))
+    else await load()
     // The tree and the pins: the folders moved from and to, when folders moved.
     if (r.entries?.some((e) => e.dir)) {
-      locations?.reload(share, path)
-      locations?.reload(share, dir)
+      for (const from of new Set([...paths.map(parentPath), dir])) locations?.reload(sh, from)
       pins = (await FileService.PinnedFolders().catch(() => pins)) ?? []
     }
-    if (file && paths.includes(joinPath(path, file)) && r.entries?.some((e) => e.name === file)) go(filesHref(share, path))
+    if (file && sh === share && paths.includes(joinPath(path, file)) && r.entries?.some((e) => e.name === file)) go(filesHref(share, path))
   }
 
   function onKey(ev: KeyboardEvent) {
@@ -555,7 +560,13 @@
         pins={pins.filter((p) => !hiddenShares.has(p.share))}
         {showHidden}
         {dragging}
-        ondropto={(dir) => dragging && move(dragging, dir)}
+        ondropto={(dir) => {
+          const d = dragging
+          dragEnd()
+          if (d) move(d.share, d.paths, dir)
+        }}
+        ondragfolder={desktop ? (ev, sh, p) => dragPaths(ev, sh, [p]) : undefined}
+        ondragend={dragEnd}
         onunpin={(p) => setPins(pins.filter((x) => !(x.share === p.share && x.path === p.path)))}
         onshowhidden={setHidden}
       />
@@ -811,7 +822,7 @@
     onanswer={(dir) => {
       const paths = moving
       moving = null
-      if (dir !== null && paths) move(paths, dir)
+      if (dir !== null && paths) move(share, paths, dir)
     }}
   />
 {/if}

@@ -42,6 +42,7 @@
   import ItemView from './ItemView.svelte'
   import { BookmarkService, ItemService, UI, message, type Category, type CategoryNode, type Collection, type ItemSummary, type Tag } from '../lib/api'
   import { categorized, categoryOptions, categoryProblem, normalizeCategory } from '../lib/categories'
+  import { mayMove } from '../lib/foldermerge'
   import { allPaths, joinPath, levelOf, mergeTargets, openTo, parentOf, renamed, treeKey, under } from '../lib/categorytree'
   import { kept, mods, none, select, selecting, type Mods, type Selection } from '../lib/move'
   import { showList } from '../lib/columns'
@@ -699,7 +700,7 @@
       onmerge={mergeCategory}
       onpin={pinCategory}
       ondelete={(path, count) => (removing = { path, count })}
-      ondropcategory={moveCategory}
+      ondropcategory={async (from, to) => (await mayMove(from, to, paths)) && moveCategory(from, to)}
       ondropitems={fileIn}
     />
     {:else}

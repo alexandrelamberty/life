@@ -26,5 +26,6 @@ alike.
 - A row without a background gets the panel's while the picture is taken,
   and square corners, so it can be read without a compositor.
 - WebKitGTK sends no `dragend` for some cancelled drags, which left the row
-  faded. The same file sends it when the pointer next moves with no button
-  down.
+  faded. The same file sends it at the next press of a button. (At first it
+  did so at the next pointer move with no button down; WebKitGTK sends one
+  right after every drag starts, so no category tree took a drop.)

@@ -14,16 +14,18 @@ export function seeThrough(color: string): boolean {
 /**
  * endLostDrags tells the element dragged that its drag ended when the engine
  * does not: WebKitGTK sends no dragend for some cancelled drags, which left
- * the row faded. The pointer moves with no button down only once it is over.
+ * the row faded. It waits for the next press, which no drag has: pointer
+ * moves say nothing, as WebKitGTK sends one with no button down just after
+ * every drag starts.
  */
 function endLostDrags() {
   let source: EventTarget | null = null
   window.addEventListener('dragstart', (e) => (source = e.target), true)
   window.addEventListener('dragend', () => (source = null), true)
   window.addEventListener(
-    'pointermove',
-    (e) => {
-      if (!source || e.buttons) return
+    'pointerdown',
+    () => {
+      if (!source) return
       const lost = source
       source = null
       lost.dispatchEvent(new DragEvent('dragend', { bubbles: true }))

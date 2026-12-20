@@ -60,6 +60,8 @@
     type FeedsLayout,
     type FeedsPlace,
   } from '../lib/feeds'
+  import { movedPath } from '../lib/folderdrag'
+  import { mayMove } from '../lib/foldermerge'
   import { t, tx } from '../lib/i18n.svelte'
   import { bytesBase64 } from '../lib/pdf'
   import { app, attempt, confirmDialog, go, goReplace } from '../lib/state.svelte'
@@ -404,6 +406,20 @@
     app.notify(category ? t('feeds.moved', { n: list.length, folder: category }) : t('feeds.moved_out', { n: list.length }))
   }
 
+  /** moveFolder renames or moves a folder with those below it. */
+  async function moveFolder(from: string, dest: string): Promise<boolean> {
+    if ((await attempt(ItemService.MoveCategory('feed', from, dest))) === undefined) return false
+    app.changed()
+    const category = movedPath(place.category, from, dest)
+    if (category !== place.category) go(to({ category, entry: '' }))
+    return true
+  }
+
+  async function dropFolder(from: string, dest: string) {
+    if (!(await mayMove(from, dest, folders)) || !(await moveFolder(from, dest))) return
+    app.notify(t('categories.moved', { from, to: dest }))
+  }
+
   function newFolder() {
     prompt = {
       title: t('feeds.folder.new'),
@@ -465,11 +481,7 @@
               value: category,
               action: t('feeds.rename'),
               options: folders,
-              answer: async (name) => {
-                if ((await attempt(ItemService.MoveCategory('feed', category, name))) === undefined) return
-                app.changed()
-                if (place.category === category) go(to({ category: name, entry: '' }))
-              },
+              answer: (name) => void moveFolder(category, name),
             }),
         },
         null,
@@ -621,6 +633,7 @@
       onfeedmenu={feedMenu}
       onfoldermenu={folderMenu}
       onmove={moveFeeds}
+      onmovefolder={dropFolder}
     />
   {/if}
 

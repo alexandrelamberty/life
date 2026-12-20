@@ -11,6 +11,7 @@ import {
   folderCrumbs,
   folderPath,
   isLiftedRoot,
+  isRoot,
   liftRoots,
   looksLikeURL,
   origin,
@@ -22,6 +23,7 @@ import {
   shownFolders,
   sharedURL,
   siteLabel,
+  topFolder,
   sortedToday,
   triageHref,
   undoExprs,
@@ -201,6 +203,23 @@ describe('folderCrumbs', () => {
     view(true, [])
     expect(folderCrumbs('Toolbar / AI')).toEqual(['Toolbar', 'AI'])
     expect(isLiftedRoot('Toolbar')).toBe(false)
+  })
+})
+
+describe('a folder dragged', () => {
+  it.each([
+    ['Toolbar', true, 'Toolbar'],
+    ['menu', true, 'Menu'],
+    ['Toolbar / AI', false, 'Toolbar'],
+    ['Recipes', false, ''],
+    ['Recipes / Cakes', false, ''],
+  ])('%s: a root %s, top level %s', (c, root, top) => {
+    expect(isRoot(c)).toBe(root)
+    expect(topFolder(c)).toBe(top)
+  })
+  it('has the real top level when the roots show as folders', () => {
+    view(true, [])
+    expect(topFolder('Toolbar / AI')).toBe('')
   })
 })
 
