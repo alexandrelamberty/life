@@ -5,16 +5,14 @@
 
 import { t } from './i18n.svelte'
 import type { CategoryNode, ItemSummary } from './api'
+import type { TreeRow as Row } from './tree'
 
 /** A row of the tree: a category, an item filed in the category above it, or No category. */
-export interface TreeRow {
-  key: string // 'c:<path, lower case>', 'i:<item id>', or 'none' for No category
+export interface TreeRow extends Row {
+  // key: 'c:<path, lower case>', 'i:<item id>', or 'none' for No category
+  // name: its level; in the empties' list, its whole path; '' for an item and No category
   path: string // the category's; an item's: its category ('' for none)
-  name: string // its level; in the empties' list, its whole path; '' for an item and No category
-  depth: number
   count: number // items in it and below, of those given
-  open: boolean
-  parent: boolean // has lower categories or items shown when open
   item?: ItemSummary // an item row
 }
 
@@ -135,41 +133,6 @@ export function treeShown(
   return { rows, empties, emptyCount, all }
 }
 
-/** What a key does in the tree: the row to focus, or a row to open or close. */
-export type TreeMove = { focus: string } | { toggle: string; open: boolean } | null
-
-/**
- * treeMove is what an arrow, Home or End does on row current (a key; ''
- * when none): up and down move, Right opens a closed category or goes into
- * an open one, Left closes an open one or goes to the one above.
- */
-export function treeMove(rows: TreeRow[], current: string, key: string): TreeMove {
-  if (!rows.length) return null
-  const i = rows.findIndex((r) => r.key === current)
-  const r = rows[i]
-  switch (key) {
-    case 'ArrowDown':
-      return { focus: rows[i < 0 ? 0 : Math.min(i + 1, rows.length - 1)].key }
-    case 'ArrowUp':
-      return { focus: rows[i < 0 ? 0 : Math.max(i - 1, 0)].key }
-    case 'Home':
-      return { focus: rows[0].key }
-    case 'End':
-      return { focus: rows[rows.length - 1].key }
-    case 'ArrowRight':
-      if (!r) return { focus: rows[0].key }
-      if (!r.parent) return null
-      if (!r.open) return { toggle: r.key, open: true }
-      return rows[i + 1] && rows[i + 1].depth > r.depth ? { focus: rows[i + 1].key } : null
-    case 'ArrowLeft':
-      if (!r) return { focus: rows[0].key }
-      if (r.open) return { toggle: r.key, open: false }
-      for (let j = i - 1; j >= 0; j--) if (rows[j].depth < r.depth) return { focus: rows[j].key }
-      return null
-  }
-  return null
-}
-
 /** allPaths are every category of the tree, parents first. */
 export function allPaths(nodes: CategoryNode[]): string[] {
   const out: string[] = []
@@ -218,14 +181,10 @@ export function dropTarget(from: string, onto: string): string | null {
   return joinPath(onto, levelOf(from))
 }
 
-/**
- * itemsToMove are the items a drop on category onto ('' = none) changes:
- * the selection when the dragged item is in it, else that item alone,
- * without those already filed there.
- */
-export function itemsToMove(items: ItemSummary[], dragged: string, picked: string[], onto: string): string[] {
-  const ids = new Set(picked.includes(dragged) ? picked : [dragged])
-  return items.filter((it) => ids.has(it.id) && (it.category ?? '').toLowerCase() !== onto.toLowerCase()).map((it) => it.id)
+/** itemsToMove are those of the items ids a drop on category onto ('' = none) changes: not the ones already filed there. */
+export function itemsToMove(items: ItemSummary[], ids: string[], onto: string): string[] {
+  const set = new Set(ids)
+  return items.filter((it) => set.has(it.id) && (it.category ?? '').toLowerCase() !== onto.toLowerCase()).map((it) => it.id)
 }
 
 /** openTo opens every level above a category, so it shows. */

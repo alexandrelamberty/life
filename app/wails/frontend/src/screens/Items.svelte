@@ -680,6 +680,7 @@
     {#if error}<p class="error">{error}</p>{/if}
     {#if treeView}
     <CategoryTree
+      kind={type}
       nodes={tree}
       {items}
       bind:open
