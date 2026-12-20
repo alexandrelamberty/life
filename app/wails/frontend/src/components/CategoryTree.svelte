@@ -5,11 +5,13 @@
   // levels below; empty categories are dimmed or folded into one line, and
   // left out while the list is filtered. On the desktop: + and ⋯ on hover, a
   // right-click menu with shortcuts, dragging a category onto another to
-  // nest it (onto the empty space: the top level), and the keyboard (arrows
+  // nest it (onto the empty space: the top level), dragging items (the
+  // selection, when the one dragged is in it) onto a category, an item in one
+  // or No category to file them there, and the keyboard (arrows
   // move and fold, Enter opens an item or folds a category, F2, N, M,
   // Delete). The phone browses: a tap folds a category or opens an item.
   import { t, tx } from '../lib/i18n.svelte'
-  import { tick } from 'svelte'
+  import { onDestroy, tick } from 'svelte'
   import ChevronRight from '@lucide/svelte/icons/chevron-right'
   import Ellipsis from '@lucide/svelte/icons/ellipsis'
   import Folder from '@lucide/svelte/icons/folder'
@@ -26,7 +28,7 @@
   import TypeIcon from './ui/TypeIcon.svelte'
   import type { CategoryNode, ItemSummary } from '../lib/api'
   import { statusName } from '../lib/fields'
-  import { allPaths, dropTarget, mergeTargets, treeKey, treeMove, treeShown, type TreeRow } from '../lib/categorytree'
+  import { allPaths, dropTarget, itemsToMove, mergeTargets, treeKey, treeMove, treeShown, type TreeRow } from '../lib/categorytree'
 
   let {
     nodes,
@@ -50,6 +52,7 @@
     onpin,
     ondelete,
     ondropcategory,
+    ondropitems,
   }: {
     nodes: CategoryNode[]
     /** The list's items, with its filters and order: shown under their categories. */
@@ -79,6 +82,8 @@
     onpin: (path: string) => void
     ondelete: (path: string, count: number) => void
     ondropcategory: (from: string, to: string) => void
+    /** Items dropped on a category; '' is none. */
+    ondropitems: (ids: string[], to: string) => void
   } = $props()
 
   let showEmpties = $state(false)
@@ -94,6 +99,8 @@
   let menu: { x: number; y: number; entries: MenuEntry[] } | null = $state(null)
 
   let dragFrom = $state('')
+  /** The item dragged; the selection goes with it when it is in it. */
+  let dragItem = $state('')
   let dropKey = $state('')
 
   /** tabKey is the row the Tab key lands on: the focused one, else the first. */
@@ -202,8 +209,35 @@
     e.dataTransfer.effectAllowed = 'move'
   }
 
+  const itemsDragged = 'application/x-life-items'
+
+  function startItem(e: DragEvent, id: string) {
+    if (!e.dataTransfer) return
+    dragItem = id
+    e.dataTransfer.setData(itemsDragged, (picked.includes(id) ? picked : [id]).join(' '))
+    e.dataTransfer.effectAllowed = 'move'
+  }
+
+  /** hover opens the closed category a drag rests on, to reach what is in it. */
+  let hoverKey = ''
+  let hoverTimer: ReturnType<typeof setTimeout> | undefined
+  function hover(key: string) {
+    if (key === hoverKey) return
+    clearTimeout(hoverTimer)
+    hoverKey = key
+    const r = rowOf(key)
+    if (r?.parent && !r.open) hoverTimer = setTimeout(() => setOpen(key, true), 700)
+  }
+  onDestroy(() => clearTimeout(hoverTimer))
+
   function over(e: DragEvent, key: string, onto: string) {
-    if (!manage || !dragFrom || dropTarget(dragFrom, onto) === null) return
+    if (!manage || !(dragFrom || dragItem)) return
+    if (dragItem) {
+      e.stopPropagation() // a drop on a row that takes none is not one on the space around it
+      hover(key)
+      if (!itemsToMove(items, dragItem, picked, onto).length) return
+    } else if (dropTarget(dragFrom, onto) === null) return
+    else hover(key)
     e.preventDefault()
     e.stopPropagation()
     if (e.dataTransfer) e.dataTransfer.dropEffect = 'move'
@@ -211,9 +245,15 @@
   }
 
   function drop(e: DragEvent, onto: string) {
-    if (!manage || !dragFrom) return
+    if (!manage || !(dragFrom || dragItem)) return
     e.preventDefault()
     e.stopPropagation()
+    if (dragItem) {
+      const ids = itemsToMove(items, dragItem, picked, onto)
+      end()
+      if (ids.length) ondropitems(ids, onto)
+      return
+    }
     const from = dragFrom
     const to = dropTarget(from, onto)
     end()
@@ -222,7 +262,9 @@
 
   function end() {
     dragFrom = ''
+    dragItem = ''
     dropKey = ''
+    hover('')
   }
 </script>
 
@@ -253,6 +295,13 @@
           class:picked={picked.includes(it.id)}
           href={hrefFor(it.id)}
           tabindex="-1"
+          class:dragging={dragItem !== '' && (dragItem === it.id || (picked.includes(dragItem) && picked.includes(it.id)))}
+          draggable={manage}
+          ondragstart={(e) => startItem(e, it.id)}
+          ondragend={end}
+          ondragover={(e) => dragItem && over(e, treeKey(r.path), r.path)}
+          ondragleave={() => dropKey === treeKey(r.path) && (dropKey = '')}
+          ondrop={(e) => dragItem && drop(e, r.path)}
           onclick={(e) => ((focusKey = r.key), onitem(e, it.id))}
           oncontextmenu={(e) => context(e, r)}
         >
@@ -278,9 +327,9 @@
           oncontextmenu={(e) => context(e, r)}
           ondragstart={(e) => start(e, r)}
           ondragend={end}
-          ondragover={(e) => isCategory(r) && over(e, r.key, r.path)}
+          ondragover={(e) => (isCategory(r) || dragItem) && over(e, r.key, r.path)}
           ondragleave={() => dropKey === r.key && (dropKey = '')}
-          ondrop={(e) => isCategory(r) && drop(e, r.path)}
+          ondrop={(e) => (isCategory(r) || dragItem) && drop(e, r.path)}
         >
           {#each { length: r.depth } as _, i (i)}<span class="guide"></span>{/each}
           <button

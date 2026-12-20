@@ -288,6 +288,12 @@
     app.notify(n === 0 ? t('items.nothing_to_change') : done(n))
   }
 
+  /** fileIn puts items in a category ('' takes them out of theirs) and opens it in the tree. */
+  function fileIn(ids: string[], c: string) {
+    if (treeView && c) open = openTo(open, joinPath(c, 'x'))
+    return setMany(ids, ['category=' + c], (n) => (c ? t('items.moved_to', { count: counted(n), to: c }) : t('items.without_category', { count: counted(n) })))
+  }
+
   /** act runs an action of the Actions menu on ids. */
   async function act(action: string, ids: string[]) {
     const which = ids.length === 1 ? tx(`this.${kind}`) : counted(ids.length)
@@ -304,12 +310,11 @@
           options: paths,
           category: true,
           answer: (c) => {
-            if (treeView) open = openTo(open, joinPath(c, 'x'))
-            setMany(ids, ['category=' + c], (n) => t('items.moved_to', { count: counted(n), to: c }))
+            fileIn(ids, c)
           },
         })
       case 'nocategory':
-        return setMany(ids, ['category='], (n) => t('items.without_category', { count: counted(n) }))
+        return fileIn(ids, '')
       case 'tag':
       case 'untag': {
         const add = action === 'tag'
@@ -695,6 +700,7 @@
       onpin={pinCategory}
       ondelete={(path, count) => (removing = { path, count })}
       ondropcategory={moveCategory}
+      ondropitems={fileIn}
     />
     {:else}
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->

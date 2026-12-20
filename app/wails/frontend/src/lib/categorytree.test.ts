@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CategoryNode, ItemSummary } from './api'
-import { allPaths, dropTarget, joinPath, levelOf, mergeTargets, openTo, parentOf, renamed, treeKey, treeMove, treeShown, under, type TreeRow } from './categorytree'
+import { allPaths, dropTarget, itemsToMove, joinPath, levelOf, mergeTargets, openTo, parentOf, renamed, treeKey, treeMove, treeShown, under, type TreeRow } from './categorytree'
 import { categoryProblem, normalizeCategory } from './categories'
 
 const node = (path: string, children: CategoryNode[] = [], empty = false): CategoryNode => ({
@@ -121,6 +121,21 @@ describe('paths', () => {
     expect([...renamed(new Set(['c:home', 'c:home / garden', 'c:work', 'none']), 'Home', 'Old / House')]).toEqual([
       'c:old / house', 'c:old / house / garden', 'c:work', 'none',
     ])
+  })
+})
+
+describe('itemsToMove', () => {
+  const items = [item('a', 'Home'), item('b', 'Work'), item('c'), item('lost', 'Gone')]
+  it.each([
+    ['one item', 'a', [], 'Work', ['a']],
+    ['where it is already, case ignored', 'a', [], 'HOME', []],
+    ['the selection it is in', 'a', ['a', 'b', 'c'], 'Work', ['a', 'c']],
+    ['not the selection it is not in', 'c', ['a', 'b'], 'Work', ['c']],
+    ['out of its category', 'a', [], '', ['a']],
+    ['none to none', 'c', [], '', []],
+    ['a category the tree lacks, to none', 'lost', [], '', ['lost']],
+  ])('%s', (_, dragged, picked, onto, want) => {
+    expect(itemsToMove(items, dragged, picked, onto)).toEqual(want)
   })
 })
 

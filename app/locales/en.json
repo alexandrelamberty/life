@@ -582,7 +582,7 @@
   "categories.expand": "Expand all",
   "categories.hide": "Hide",
   "categories.hide_empty": "Hide empty categories",
-  "categories.hint": "↑↓ move · ← → fold · Enter opens · F2 rename · drag to nest",
+  "categories.hint": "↑↓ move · ← → fold · Enter opens · F2 rename · drag to move",
   "categories.kept": "It is kept on this device until a {type} has it.",
   "categories.menu.delete": "Delete…",
   "categories.menu.merge": "Merge into…",

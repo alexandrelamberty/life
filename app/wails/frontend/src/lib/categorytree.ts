@@ -218,6 +218,16 @@ export function dropTarget(from: string, onto: string): string | null {
   return joinPath(onto, levelOf(from))
 }
 
+/**
+ * itemsToMove are the items a drop on category onto ('' = none) changes:
+ * the selection when the dragged item is in it, else that item alone,
+ * without those already filed there.
+ */
+export function itemsToMove(items: ItemSummary[], dragged: string, picked: string[], onto: string): string[] {
+  const ids = new Set(picked.includes(dragged) ? picked : [dragged])
+  return items.filter((it) => ids.has(it.id) && (it.category ?? '').toLowerCase() !== onto.toLowerCase()).map((it) => it.id)
+}
+
 /** openTo opens every level above a category, so it shows. */
 export function openTo(open: Set<string>, path: string): Set<string> {
   const out = new Set(open)

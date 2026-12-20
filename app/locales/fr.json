@@ -582,7 +582,7 @@
   "categories.expand": "Tout déplier",
   "categories.hide": "Masquer",
   "categories.hide_empty": "Masquer les catégories vides",
-  "categories.hint": "↑↓ déplacer · ← → replier · Entrée ouvre · F2 renommer · glisser pour imbriquer",
+  "categories.hint": "↑↓ déplacer · ← → replier · Entrée ouvre · F2 renommer · glisser pour déplacer",
   "categories.kept": "Elle est gardée sur cet appareil jusqu’à ce qu’un élément ({type}) l’ait.",
   "categories.menu.delete": "Supprimer…",
   "categories.menu.merge": "Fusionner dans…",

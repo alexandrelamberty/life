@@ -382,7 +382,7 @@ What Life Suite does today, part by part. Planned features are in the
   their categories, with the same header, filters and order: the items under
   their categories, counts that include the categories below, empties greyed
   or folded into one line, + and ⋯ on hover, drag a category onto another
-  to nest it, and a menu (new subcategory, rename, move, merge, show its
+  to nest it or items onto a category to file them there, and a menu (new subcategory, rename, move, merge, show its
   items, pin to the sidebar, delete) with keyboard shortcuts. In both
   views, Ctrl+click and Shift+click select items for *Actions…*: move to a
   category or notebook, add or remove a tag, pin, archive, delete. The phone

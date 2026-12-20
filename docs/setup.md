@@ -2329,7 +2329,11 @@ at one for its name, as used below):
     that category), *Pin to sidebar* (a saved filter of that category in
     the menu) and *Delete…* (Del: its items go to the category above or to
     none; no item is deleted). Drag a category onto another to put it
-    inside, or onto the empty space to put it at the top. ↑ ↓ move, → opens
+    inside, or onto the empty space to put it at the top. Drag an item onto
+    a category (or onto an item in it) to file it there, or onto *No
+    category* or the empty space to take it out of its own; with several
+    selected (Ctrl or Shift+click), all of them go. Resting on a closed
+    category opens it. ↑ ↓ move, → opens
     or goes in, ← closes or goes up, Enter opens an item or opens and closes
     a category, Home and End. The tree remembers what is open and whether
     empties are hidden, per type, on this device. On the phone, a tap opens
