@@ -36,25 +36,15 @@
   --lp-shadow: 0 30px 80px -20px rgb(0 0 0 / 0.65);
 
   /* The frame every page sits in, and the space on each side of it: the
-     whole window up to 96rem (1536px), then a frame that grows with the
-     screen (the breakpoints below). */
+     whole window up to 96rem (1536px), then a 2rem margin on each side, up
+     to a frame of 150rem (2400px). */
   --lp-frame: 100%;
   --lp-gutter: max(0px, (100% - var(--lp-frame)) / 2);
   --lp-pad: clamp(1.25rem, 4vw, 4rem);
 }
 @media (min-width: 96rem) {
   :root {
-    --lp-frame: 88rem; /* 1408px: 64px each side at 1536px */
-  }
-}
-@media (min-width: 112rem) {
-  :root {
-    --lp-frame: 100rem; /* 1600px: 160px each side at 1920px */
-  }
-}
-@media (min-width: 144rem) {
-  :root {
-    --lp-frame: 120rem; /* 1920px: 320px each side at 2560px */
+    --lp-frame: min(100% - 4rem, 150rem);
   }
 }
 :root[data-theme='light'] {
@@ -152,28 +142,22 @@ body::before {
 /* Starlight splits the room left over beside the text evenly between the
    text's left margin and "On this page", which suits a page as wide as the
    window but not a frame: the text drifts right and the list gets wide. In
-   the frame, the list keeps the sidebar's width and the text is centred in
-   what is left, a little wider on big screens. */
+   the frame, the list keeps the sidebar's width and the text takes what is
+   left, with a small margin, up to 72rem. */
 @media (min-width: 72rem) {
   :root[data-has-sidebar][data-has-toc] .main-pane {
-    --sl-content-margin-inline: auto;
     width: calc(100% - var(--sl-sidebar-width));
   }
-  .right-sidebar-container {
-    width: var(--sl-sidebar-width);
+  :root[data-has-sidebar][data-has-toc] .main-pane .content-panel {
+    padding-inline: clamp(1.5rem, 2.5vw, 3rem);
   }
+  :root[data-has-sidebar][data-has-toc] .main-pane .sl-container {
+    max-width: 72rem;
+    margin-inline: auto;
+  }
+  .right-sidebar-container,
   .right-sidebar {
     width: var(--sl-sidebar-width);
-  }
-}
-@media (min-width: 112rem) {
-  :root:not([data-has-hero]) {
-    --sl-content-width: 50rem;
-  }
-}
-@media (min-width: 144rem) {
-  :root:not([data-has-hero]) {
-    --sl-content-width: 56rem;
   }
 }
 
@@ -192,7 +176,7 @@ body::before {
 
 /* It uses the whole frame: each band pads itself. */
 :root[data-has-hero] {
-  --sl-content-width: var(--lp-frame);
+  --sl-content-width: 100%;
 }
 :root[data-has-hero] main .content-panel {
   padding: 0;
