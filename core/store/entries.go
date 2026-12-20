@@ -93,6 +93,13 @@ type EntryFilter struct {
 func (f EntryFilter) where(page bool) ([]string, []any) {
 	where := []string{"deleted = 0"}
 	var args []any
+	// Many feeds (every one but the muted ones) and unread entries only: the
+	// unread index, in the order of the list, beats looking into each feed
+	// (the + keeps SQLite from picking the feeds' index).
+	feed := "feed_id"
+	if f.Unread && len(f.FeedIDs) > 8 {
+		feed = "+feed_id"
+	}
 	in := func(col string, vals []string) {
 		where = append(where, col+" IN (?"+strings.Repeat(",?", len(vals)-1)+")")
 		for _, v := range vals {
@@ -100,7 +107,7 @@ func (f EntryFilter) where(page bool) ([]string, []any) {
 		}
 	}
 	if len(f.FeedIDs) > 0 {
-		in("feed_id", f.FeedIDs)
+		in(feed, f.FeedIDs)
 	}
 	if len(f.IDs) > 0 {
 		in("id", f.IDs)

@@ -93,6 +93,9 @@
   ])
   const days = $derived(dayGroups(rows, now, locale(), { today: t('feeds.day.today'), yesterday: t('feeds.day.yesterday') }))
   const to = (p: Partial<FeedsPlace>) => feedsHref({ ...place, ...p })
+  // The buttons over a row are made for the one the pointer or the focus is on:
+  // three for each of the rows made every list slow to open.
+  let over = $state('')
   const thumb = (r: EntryRow) => r.image || (youTubeID(r.url) ? `https://i.ytimg.com/vi/${youTubeID(r.url)}/mqdefault.jpg` : '')
 
   function search(v: string) {
@@ -199,7 +202,7 @@
       <ul>
         {#each d.rows as r (r.id)}
           {@const pic = thumb(r)}
-          <li class:selected={r.id === place.entry} class:read={r.read} data-id={r.id}>
+          <li class:selected={r.id === place.entry} class:read={r.read} data-id={r.id} onpointerenter={() => (over = r.id)} onfocusin={() => (over = r.id)}>
             <a href={to({ entry: r.id })} oncontextmenu={(e) => onmenu(e, r)}>
               {#if layout === 'cards' && pic}<img class="cover" src={pic} alt="" loading="lazy" referrerpolicy="no-referrer" />{/if}
               <span class="meta">
@@ -219,7 +222,7 @@
                 {#if pic && layout !== 'cards'}<img class="thumb" src={pic} alt="" loading="lazy" referrerpolicy="no-referrer" />{/if}
               </span>
             </a>
-            {#if !app.mobile}
+            {#if !app.mobile && over === r.id}
               <span class="hover">
                 <IconButton icon={Star} label={r.starred ? t('feeds.unstar') : t('feeds.star')} pressed={r.starred} onclick={() => onstar(r.id, !r.starred)} size={15} flat />
                 {#if r.url}

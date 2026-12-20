@@ -47,3 +47,26 @@ export function treeMove(all: TreeRow[], current: string, key: string): TreeMove
   }
   return null
 }
+
+/**
+ * keepRows returns rows with those equal to one of old (by key, field by
+ * field) replaced by it, so that only the rows that changed are drawn again:
+ * a screen makes all its rows anew for any change.
+ */
+export function keepRows<R extends TreeRow>(old: Map<string, R>, rows: R[]): R[] {
+  return rows.map((r) => {
+    const o = old.get(r.key)
+    if (!o) return r
+    const ks = Object.keys(r) as (keyof R)[]
+    return ks.length === Object.keys(o).length && ks.every((k) => o[k] === r[k]) ? o : r
+  })
+}
+
+/** keepSame returns next with each entry equal in content to the one of old with its id replaced by that one. */
+export function keepSame<T extends { id: string }>(old: T[], next: T[]): T[] {
+  const by = new Map(old.map((o) => [o.id, o]))
+  return next.map((n) => {
+    const o = by.get(n.id)
+    return o && JSON.stringify(o) === JSON.stringify(n) ? o : n
+  })
+}

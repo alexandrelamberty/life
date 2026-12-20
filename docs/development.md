@@ -269,7 +269,9 @@ Parts planned for later milestones are listed in spec section 4.
 - Trees: there is one, `components/Tree.svelte` (decision 0131). A screen turns
   its data into rows (`lib/tree.ts`, flat and in order) and says what they
   show and what a move does; folding, keys, the menu and dragging are the
-  component's. Never write another: add what is missing to it.
+  component's. Never write another: add what is missing to it. Rows are many:
+  keep `svelte:element`, `:has()` and gradients out of them, and pass data
+  loaded again through `keepSame`.
 - The desktop frontend calls `app/services` only through the generated bindings
   (re-exported by `src/lib/api.ts`). Logic that can be a pure function (dates,
   calendar layout, routes, `[[` detection, the phone editor's toolbar, swipe

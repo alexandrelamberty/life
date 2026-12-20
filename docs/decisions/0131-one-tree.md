@@ -30,3 +30,21 @@ forgotten in some.
 - All of them have the arrow keys, Enter and the same look.
 - The folder tiles of Bookmarks and the folder chooser of Files are no trees
   and stay apart; the tiles use the same drag.
+
+## Speed
+
+With 147 feeds the first version of this tree was slower than the one it
+replaced: each change drew every row again. So:
+
+- `keepRows` (`lib/tree.ts`) keeps the objects of rows that did not change,
+  and `keepSame` those of the feeds and entries loaded again.
+- A row is a plain `<a>`, without an address when it only opens
+  (`svelte:element` sets all attributes and handlers again at each change),
+  with no `:has()` rule and no gradients. `acts` says which rows have buttons.
+- Opening a feed no longer counts all feeds again, and the unread entries of
+  many feeds are read through the index of unread entries.
+
+Processor time with a real database (147 feeds, 5,656 entries), before this
+tree, with its first version, and now: opening a feed, page 0.70–0.92, 0.84–1.04
+and 0.46–0.55 s, Go side 1.26–1.65, 1.17–1.47 and 0.62–0.79 s; folding,
+0.19–0.22, 0.36–0.44 and 0.25–0.26 s (software rendering, two runs each).

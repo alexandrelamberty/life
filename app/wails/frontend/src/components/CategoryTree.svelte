@@ -175,6 +175,7 @@
   onpick={(e, r) => r.item && onitem(e, r.item.id)}
   onmenu={manage ? openMenu : undefined}
   onkey={key}
+  acts={(r) => manage && isCategory(r)}
   drag={manage ? drag : undefined}
   into={manage ? into : undefined}
   ondropped={dropped}
@@ -183,10 +184,8 @@
     {#if r.item}<TypeIcon type={r.item.board ? 'board' : r.item.type} size={15} />{:else}<Folder size={16} />{/if}
   {/snippet}
   {#snippet actions(r)}
-    {#if manage && isCategory(r)}
-      <button tabindex="-1" aria-label={t('categories.menu.new_sub')} title={t('categories.menu.new_sub')} onclick={(e) => (e.stopPropagation(), onnew(r.path))}><Plus size={15} /></button>
-      <button tabindex="-1" aria-label={t('categories.actions', { name: r.name })} title={t('categories.actions', { name: r.name })} onclick={(e) => menuAt(e, r)}><Ellipsis size={15} /></button>
-    {/if}
+    <button tabindex="-1" aria-label={t('categories.menu.new_sub')} title={t('categories.menu.new_sub')} onclick={(e) => (e.stopPropagation(), onnew(r.path))}><Plus size={15} /></button>
+    <button tabindex="-1" aria-label={t('categories.actions', { name: r.name })} title={t('categories.actions', { name: r.name })} onclick={(e) => menuAt(e, r)}><Ellipsis size={15} /></button>
   {/snippet}
   {#snippet trail(r)}
     {#if r.item}

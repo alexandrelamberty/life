@@ -79,7 +79,10 @@
   const reading = $derived(!manage)
   const isView = (v: '' | 'today' | 'later' | 'starred') =>
     reading && !place.feed && !place.category && (v === 'starred' ? place.state === 'starred' && !place.view : place.view === v && place.state !== 'starred')
-  const pick = (p: Partial<FeedsPlace>) => feedsHref({ state: place.state === 'starred' ? 'unread' : place.state, sort: place.sort, ...p })
+  // Values, not the place: a new place must not make every feed's address again.
+  const shown = $derived(place.state === 'starred' ? 'unread' : place.state)
+  const sort = $derived(place.sort)
+  const pick = (p: Partial<FeedsPlace>) => feedsHref({ state: shown, sort, ...p })
   const feeds = $derived((view?.feeds ?? []).filter((f) => !f.archived).length)
 
   type Row = FeedRow<FeedSubscription>

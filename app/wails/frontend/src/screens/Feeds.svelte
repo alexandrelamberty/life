@@ -61,6 +61,7 @@
     type FeedsPlace,
   } from '../lib/feeds'
   import { under } from '../lib/categorytree'
+  import { keepSame } from '../lib/tree'
   import { movedPath } from '../lib/treedrag'
   import { mayMove } from '../lib/foldermerge'
   import { t, tx } from '../lib/i18n.svelte'
@@ -134,7 +135,9 @@
 
   async function loadFeeds() {
     try {
-      view = await FeedService.Feeds()
+      const next = await FeedService.Feeds()
+      // The feeds that did not change stay the same, so the tree draws only the others.
+      view = next && { ...next, feeds: keepSame(view?.feeds ?? [], next.feeds ?? []) }
       error = ''
     } catch (e) {
       error = message(e)
@@ -179,7 +182,7 @@
         const dir = place.sort === 'oldest' ? -1 : 1
         got = [...got, ...kept].sort((a, b) => dir * (b.published.localeCompare(a.published) || b.id.localeCompare(a.id)))
       }
-      rows = got
+      rows = keepSame(rows, got)
       next = page?.next ?? ''
       total = page?.total ?? 0
       loaded = true
@@ -214,7 +217,6 @@
     next = ''
     loaded = false
     void loadEntries(false)
-    void loadFeeds()
     listEl?.scrollTo({ top: 0 })
   })
 

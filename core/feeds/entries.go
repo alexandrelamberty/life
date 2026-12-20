@@ -36,15 +36,29 @@ type Subscription struct {
 // Subscriptions lists the feed items, by category then title (case
 // ignored), with their counts; archived ones only when asked.
 func Subscriptions(ctx context.Context, db *store.DB, archived bool) ([]Subscription, error) {
+	out, err := List(ctx, db, archived)
+	if err != nil {
+		return nil, err
+	}
+	counts, err := db.EntryCounts(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for i := range out {
+		c := counts[out[i].ID]
+		out[i].Total, out[i].Unread = c.Total, c.Unread
+	}
+	return out, nil
+}
+
+// List is Subscriptions without the counts, which read every entry: for
+// what needs the feeds only.
+func List(ctx context.Context, db *store.DB, archived bool) ([]Subscription, error) {
 	f := store.ItemFilter{Type: model.TypeFeed}
 	if archived {
 		f.Archived = store.ArchivedInclude
 	}
 	list, err := db.Items(ctx, f)
-	if err != nil {
-		return nil, err
-	}
-	counts, err := db.EntryCounts(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -55,8 +69,6 @@ func Subscriptions(ctx context.Context, db *store.DB, archived bool) ([]Subscrip
 			s.URL, s.Kind, s.Site, s.Category = m.URL, string(m.Kind), m.Site, m.Category
 			s.Refresh, s.Open, s.Muted, s.Hide = m.Refresh, m.Open, m.IsMuted(), m.Hide
 		}
-		c := counts[it.ID]
-		s.Total, s.Unread = c.Total, c.Unread
 		out = append(out, s)
 	}
 	sort.SliceStable(out, func(i, j int) bool {

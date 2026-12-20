@@ -11,16 +11,17 @@
   import ChevronRight from '@lucide/svelte/icons/chevron-right'
   import { t } from '../lib/i18n.svelte'
   import { app } from '../lib/state.svelte'
-  import { treeMove, type TreeRow } from '../lib/tree'
+  import { keepRows, treeMove, type TreeRow } from '../lib/tree'
   import { draggedOver, startDrag, TOP, type TreeDrag } from '../lib/treedrag'
 
   let {
-    rows,
+    rows: given,
     label,
     active = '',
     icon,
     trail,
     actions,
+    acts,
     note,
     foot,
     hrefOf,
@@ -46,6 +47,8 @@
     trail?: Snippet<[R]>
     /** Buttons in place of trail while the pointer or the focus is on the row. */
     actions?: Snippet<[R]>
+    /** The rows that have actions. */
+    acts?: (r: R) => boolean
     /** Draws the rows that are notes. */
     note?: Snippet<[R]>
     /** Below the rows, in what scrolls. */
@@ -71,6 +74,14 @@
     /** What the row a drop goes to says in place of its trail. */
     dropLabel?: (d: TreeDrag) => string
   } = $props()
+
+  // The rows that did not change stay the same objects, so they are not drawn again.
+  let before = new Map<string, R>()
+  let rows = $derived.by(() => {
+    const kept = keepRows(before, given)
+    before = new Map(kept.map((r) => [r.key, r]))
+    return kept
+  })
 
   // svelte-ignore state_referenced_locally
   let focusKey = $state(active)
@@ -215,9 +226,10 @@
           tabindex={r.key === tabKey ? 0 : -1}
           onfocus={() => (focusKey = r.key)}
         >
-          <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions, a11y_no_noninteractive_tabindex -->
-          <svelte:element
-            this={href ? 'a' : 'div'}
+          <!-- Always an <a>, with no address for a row that only opens: a svelte:element
+               sets every attribute and handler again at each change, on every row. -->
+          <!-- svelte-ignore a11y_missing_attribute, a11y_click_events_have_key_events, a11y_no_static_element_interactions, a11y_no_noninteractive_tabindex -->
+          <a
             class="row"
             class:selected={r.key === active || (!href && r.key === focusKey)}
             class:dim={l.dim}
@@ -230,31 +242,33 @@
             tabindex={href ? -1 : undefined}
             title={titleOf?.(r)}
             draggable={!app.mobile && !!drag?.(r)}
-            onclick={(e: MouseEvent) => click(e, r)}
-            oncontextmenu={(e: MouseEvent) => context(e, r)}
-            ondragstart={(e: DragEvent) => start(e, r)}
+            onclick={(e) => click(e, r)}
+            oncontextmenu={(e) => context(e, r)}
+            ondragstart={(e) => start(e, r)}
             ondragend={end}
-            ondragover={(e: DragEvent) => over(e, r)}
-            ondrop={(e: DragEvent) => drop(e, r)}
+            ondragover={(e) => over(e, r)}
+            ondrop={(e) => drop(e, r)}
           >
             {#each { length: r.depth } as _, i (i)}<span class="guide"></span>{/each}
-            <button
-              class="chevron"
-              class:open={r.open}
-              class:none={!r.parent}
-              tabindex="-1"
-              aria-label={r.open ? t('filetree.close', { name: r.name }) : t('movefolder.open', { name: r.name })}
-              onclick={(e) => twist(e, r)}><ChevronRight size={14} /></button
-            >
+            {#if r.parent}
+              <button
+                class="chevron"
+                class:open={r.open}
+                tabindex="-1"
+                aria-label={r.open ? t('filetree.close', { name: r.name }) : t('movefolder.open', { name: r.name })}
+                onclick={(e) => twist(e, r)}><ChevronRight size={14} /></button
+              >
+            {:else}<span class="chevron"></span>{/if}
             <span class="icon">{@render icon(r)}</span>
             <span class="name">{r.name}</span>
             {#if dropKey === r.key && dropText}
               <span class="here">{dropText}</span>
             {:else}
-              {#if actions}<span class="actions">{@render actions(r)}</span>{/if}
-              {#if trail}<span class="trail">{@render trail(r)}</span>{/if}
+              {@const act = !!actions && !!acts?.(r)}
+              {#if act}<span class="actions">{@render actions!(r)}</span>{/if}
+              {#if trail}<span class="trail" class:swap={act}>{@render trail(r)}</span>{/if}
             {/if}
-          </svelte:element>
+          </a>
         </li>
       {/if}
     {/each}
@@ -298,7 +312,7 @@
     cursor: default;
     user-select: none;
   }
-  a.row {
+  .row[href] {
     cursor: pointer;
   }
   .row:hover,
@@ -333,12 +347,13 @@
   .row.dragging {
     opacity: 0.4;
   }
+  /* A border, not a gradient: a gradient per row made each repaint slow. */
   .guide {
     align-self: stretch;
     flex: none;
-    width: 1.15rem;
-    margin-right: -0.35rem;
-    background: linear-gradient(var(--border), var(--border)) no-repeat center / 1px 100%;
+    width: 0.575rem;
+    margin: 0 -0.35rem 0 0.575rem;
+    border-left: 1px solid var(--border);
   }
   /* A square box: the phone's min-height on buttons (app.css) made it tall,
      and rotating it to open swung the arrow into the icon. */
@@ -358,9 +373,6 @@
   }
   .chevron.open {
     transform: rotate(90deg);
-  }
-  .chevron.none {
-    visibility: hidden;
   }
   .icon {
     display: inline-flex;
@@ -413,12 +425,12 @@
     background: var(--control);
     color: var(--fg);
   }
-  .row:hover .actions:not(:empty),
-  li:focus-visible > .row .actions:not(:empty) {
+  .row:hover .actions,
+  li:focus-visible > .row .actions {
     display: inline-flex;
   }
-  .row:hover .actions:has(:global(button)) + .trail,
-  li:focus-visible > .row .actions:has(:global(button)) + .trail {
+  .row:hover .swap,
+  li:focus-visible > .row .swap {
     display: none;
   }
   /* The phone: taller rows for a finger. */

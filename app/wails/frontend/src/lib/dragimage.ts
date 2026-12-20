@@ -22,16 +22,15 @@ function endLostDrags() {
   let source: EventTarget | null = null
   window.addEventListener('dragstart', (e) => (source = e.target), true)
   window.addEventListener('dragend', () => (source = null), true)
-  window.addEventListener(
-    'pointerdown',
-    () => {
-      if (!source) return
-      const lost = source
-      source = null
-      lost.dispatchEvent(new DragEvent('dragend', { bubbles: true }))
-    },
-    true,
-  )
+  const ended = () => {
+    if (!source) return
+    const lost = source
+    source = null
+    lost.dispatchEvent(new DragEvent('dragend', { bubbles: true }))
+  }
+  // Both: after a drag no row took, WebKitGTK sends the first press as a mousedown only.
+  window.addEventListener('pointerdown', ended, true)
+  window.addEventListener('mousedown', ended, true)
 }
 
 /**
