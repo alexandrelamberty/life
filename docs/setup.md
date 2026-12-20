@@ -2337,19 +2337,21 @@ at one for its name, as used below):
 
   In the middle, the selected item; everything but its text stays at the top
   while the text scrolls:
-  - A breadcrumb: notebook › category. The notebook is a menu that
-    moves the item to another one; a category filters the list.
+  - A breadcrumb: notebook › category (notes, projects, articles, bookmarks
+    and feeds have one). Both are menus: another notebook moves the item;
+    the category's lists those its type uses, with a field to find one or
+    type a new one (`Home / Garden`), and "No category".
   - Read / Edit, pin, the globe (publish), the external editor, and ⋯.
   - The title, with the type (a menu: another type converts the item; on the
-    phone, the notebook's menu is beside it), *Archived* if it is, dates (hover one for its time),
+    phone, the notebook's and the category's menus are beside it), *Archived* if it is, dates (hover one for its time),
     word count and reading time under it.
   - The tags as chips: click one to filter by it, × removes it, *+ Tag* adds
     some.
 
   On the right, the Details column (× or Ctrl+Alt+B hides it):
-  - **Properties**: the type's fields. The type, notebook, dates, pin and
-    Archive are at the top of the item (a whiteboard's Details have them
-    here). A category suggests the ones its type uses as you type. A
+  - **Properties**: the type's fields. The type, notebook, category, dates,
+    pin and Archive are at the top of the item (a whiteboard's Details have
+    them here, its category suggesting the ones notes use as you type). A
     project's sources and websites are links, each with × to remove it, and a
     field to add one.
   - **Outline**: the text's headings. Click one to scroll to it; the one you

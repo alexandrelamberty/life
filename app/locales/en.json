@@ -1688,6 +1688,8 @@
   "import.type.project": "Projects",
   "item.archived": "Archived",
   "item.breadcrumb": "Where the item is",
+  "item.category.find": "Find, or type a new one (Home / Garden)",
+  "item.category.new": "New category: {name}",
   "item.continue_editing": "Continue editing",
   "item.delete.message": "It is deleted on every device at the next sync.",
   "item.delete.title": "Delete “{title}”?",

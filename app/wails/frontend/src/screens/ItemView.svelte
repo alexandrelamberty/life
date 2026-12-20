@@ -6,8 +6,8 @@
   // editor takes the text's place and the column stays (decision 0036).
   import { locale, t, typeName } from '../lib/i18n.svelte'
   import Attachments from '../components/Attachments.svelte'
+  import CategoryPick from '../components/CategoryPick.svelte'
   import Edit from './Edit.svelte'
-  import ChevronDown from '@lucide/svelte/icons/chevron-down'
   import Ellipsis from '@lucide/svelte/icons/ellipsis'
   import ExternalLink from '@lucide/svelte/icons/external-link'
   import Globe from '@lucide/svelte/icons/globe'
@@ -26,13 +26,15 @@
   import Sheet from '../components/Sheet.svelte'
   import Splitter from '../components/Splitter.svelte'
   import Section from '../components/ui/Section.svelte'
+  import PickButton from '../components/ui/PickButton.svelte'
   import Segmented from '../components/ui/Segmented.svelte'
   import TypeIcon, { typeIcons } from '../components/ui/TypeIcon.svelte'
   import Favicon from '../components/ui/Favicon.svelte'
   import { siteLabel } from '../lib/bookmarks'
   import { ItemService, UI, message, type Collection, type Item } from '../lib/api'
   import { setExpr } from '../lib/fields'
-  import { crumbs, currentHeading, outlineOf, readMinutes, wordCount, type Heading } from '../lib/itemview'
+  import { categorized } from '../lib/categories'
+  import { currentHeading, outlineOf, readMinutes, wordCount, type Heading } from '../lib/itemview'
   import { href, itemHref, itemTypes, publishableTypes } from '../lib/route'
   import { app, attempt, confirmDialog, go, openDraft } from '../lib/state.svelte'
   import { openBoard } from '../lib/boards'
@@ -73,7 +75,6 @@
     ItemService.Notebooks().then((n) => (notebooks = n ?? []))
   })
 
-  let list = $derived(item ? href('items', item.type) : '')
   let notebookName = $derived(notebooks.find((n) => n.slug === item?.notebook)?.name || item?.notebook || '')
   let category = $derived(item?.fields?.find((f) => f.name === 'category')?.value ?? '')
   // A bookmark's or feed's address, shown under its title (decision 0114).
@@ -196,12 +197,12 @@
   const notebookMenu = (e: MouseEvent) =>
     openMenu(
       e,
-      notebooks.map((n) => ({ label: n.name || n.slug, action: () => moveTo(n.slug), disabled: n.slug === item?.notebook })),
+      notebooks.map((n) => ({ label: n.name || n.slug, action: () => set('collection', n.slug), disabled: n.slug === item?.notebook })),
     )
 
-  async function moveTo(slug: string) {
+  async function set(field: string, value: string) {
     if (!item) return
-    const it = await attempt(ItemService.Set(item.id, [setExpr('collection', slug)]))
+    const it = await attempt(ItemService.Set(item.id, [setExpr(field, value)]))
     if (it) item = it
   }
 
@@ -235,13 +236,15 @@
 </script>
 
 {#snippet notebookPick()}
-  <button class="pick" onclick={notebookMenu} title={t('props.notebook')} aria-label="{t('props.notebook')}: {notebookName}" aria-haspopup="menu">
-    {notebookName}<ChevronDown size={13} />
-  </button>
+  <PickButton label={t('props.notebook')} value={notebookName} onclick={notebookMenu}>{notebookName}</PickButton>
+{/snippet}
+
+{#snippet categoryPick(it: Item)}
+  <CategoryPick type={it.type} value={category} onpick={(c) => set('category', c)} />
 {/snippet}
 
 {#snippet panel(it: Item)}
-  {#if it.fields?.length}
+  {#if it.fields?.some((f) => f.name !== 'category')}
     <Section title={t('item.details.properties')}>
       <Properties item={it} onchange={(x) => (item = x)} />
     </Section>
@@ -274,10 +277,10 @@
       <div class="toolbar">
         <nav class="crumbs" aria-label={t('item.breadcrumb')}>
           {@render notebookPick()}
-          {#each crumbs(category) as c (c.path)}
+          {#if categorized(item.type)}
             <span class="sep" aria-hidden="true">›</span>
-            <a href={`${list}?category=${encodeURIComponent(c.path)}`}>{c.label}</a>
-          {/each}
+            {@render categoryPick(item)}
+          {/if}
           {#if item.editing}<span class="state" title={t('item.edit_in_progress')}>{t('item.state.editing')}</span>{/if}
         </nav>
         <span class="spacer"></span>
@@ -320,11 +323,14 @@
         <h1>{item.title || t('items.untitled')}</h1>
         <p class="meta">
           <span>
-            <button class="pick" onclick={typeMenu} title={t('props.type')} aria-label="{t('props.type')}: {typeName(item.type)}" aria-haspopup="menu">
-              <TypeIcon type={item.type} size={13} />{typeName(item.type)}<ChevronDown size={13} />
-            </button>
+            <PickButton label={t('props.type')} value={typeName(item.type)} onclick={typeMenu}>
+              <TypeIcon type={item.type} size={13} />{typeName(item.type)}
+            </PickButton>
           </span>
-          {#if app.mobile}<span>{@render notebookPick()}</span>{/if}
+          {#if app.mobile}
+            <span>{@render notebookPick()}</span>
+            {#if categorized(item.type)}<span>{@render categoryPick(item)}</span>{/if}
+          {/if}
           {#if item.archived}<span>{t('item.archived')}</span>{/if}
           <span title={new Date(item.updated).toLocaleString(locale())}>{t('props.updated', { when: when(item.updated) })}</span>
           <span title={new Date(item.created).toLocaleString(locale())}>{t('props.created', { when: when(item.created) })}</span>
@@ -409,22 +415,11 @@
   .crumbs {
     display: flex;
     align-items: center;
-    gap: 0.4rem;
+    gap: 0.6rem;
     min-width: 0;
     font-size: var(--text-sm);
     color: var(--fg-muted);
     white-space: nowrap;
-  }
-  .crumbs a {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    color: var(--fg-muted);
-    text-decoration: none;
-  }
-  .crumbs a:hover {
-    color: var(--fg);
-    text-decoration: underline;
   }
   .crumbs .sep {
     color: var(--fg-faint);
@@ -466,26 +461,6 @@
     content: '·';
     margin: 0 0.5rem;
     color: var(--fg-faint);
-  }
-  /* The notebook and the type: text until pointed at, then a button with a menu. */
-  .pick {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
-    gap: 0.3rem;
-    margin: 0 -0.35rem;
-    padding: 0.1rem 0.35rem;
-    border: none;
-    border-radius: var(--radius-sm);
-    background: transparent;
-    color: var(--fg-muted);
-    font: inherit;
-    vertical-align: middle;
-  }
-  .pick:hover,
-  .pick:focus-visible {
-    background: var(--bg-hover);
-    color: var(--fg);
   }
   .outline {
     list-style: none;

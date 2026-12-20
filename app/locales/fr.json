@@ -1688,6 +1688,8 @@
   "import.type.project": "Projets",
   "item.archived": "Archivé",
   "item.breadcrumb": "Emplacement de l’élément",
+  "item.category.find": "Chercher, ou en saisir une nouvelle (Maison / Jardin)",
+  "item.category.new": "Nouvelle catégorie : {name}",
   "item.continue_editing": "Continuer la modification",
   "item.delete.message": "Supprimé sur tous les appareils à la prochaine synchronisation.",
   "item.delete.title": "Supprimer « {title} » ?",

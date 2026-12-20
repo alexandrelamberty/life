@@ -3,7 +3,7 @@
   // (ItemService.Set), so validation is the same: a label / value grid in
   // the Details panel (decision 0107). The tags are under the title
   // (ItemTags). An item's page shows its type (changing it converts the item),
-  // notebook, dates, pin and archive at its top; a whiteboard, which has no
+  // notebook, category, dates, pin and archive at its top; a whiteboard, which has no
   // such top, here (full).
   import { locale, t, typeName } from '../lib/i18n.svelte'
   import X from '@lucide/svelte/icons/x'
@@ -21,7 +21,7 @@
   let { item, onchange, full = false }: { item: Item; onchange: (it: Item) => void; full?: boolean } = $props()
 
   // Status first, as the list shows it; then the type's other fields.
-  let fields = $derived([...(item.fields ?? [])].sort((a, b) => Number(b.name === 'status') - Number(a.name === 'status')))
+  let fields = $derived((item.fields ?? []).filter((f) => full || f.name !== 'category').sort((a, b) => Number(b.name === 'status') - Number(a.name === 'status')))
 
   let notebooks: Collection[] = $state([])
   let categories: string[] = $state([])
@@ -32,7 +32,7 @@
     void app.version
     if (full) ItemService.Notebooks().then((n) => (notebooks = n ?? []))
     // Suggestions for a category: the ones other items of the type use.
-    if (categorized(item.type))
+    if (full && categorized(item.type))
       ItemService.Categories(item.type).then((c) => (categories = (c ?? []).map((x) => x.name)))
   })
 

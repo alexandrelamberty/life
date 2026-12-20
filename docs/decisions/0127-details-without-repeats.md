@@ -13,10 +13,10 @@ which then showed "Missing attachment" until it was removed by hand.
 
 - Properties holds the type's fields only. The dates and the pin are at the
   top of the item, and Archive / Unarchive is in ⋯ above Delete. The type
-  under the title and the notebook in the breadcrumb are menus that change
-  them (the notebook no longer filters the list: its Notebook chip does). The
+  under the title and the notebook and category in the breadcrumb are menus
+  that change them (they no longer filter the list: its chips do). The
   breadcrumb no longer ends with the title, which is right under it. The
-  phone has no breadcrumb: its notebook menu is beside the type. While the
+  phone has no breadcrumb: its notebook and category menus are beside the type. While the
   item is edited its top is not shown, so these change in reading mode. A
   whiteboard's page has no such top, so its Details keep them all.
 - While an item is edited, the outline lists the headings of the text being
