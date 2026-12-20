@@ -194,6 +194,15 @@ export function Get(id: string): $CancellablePromise<$models.Item | null> {
 }
 
 /**
+ * HeadingOffsets says where the headings of an editor's body are, by their
+ * id in the rendered HTML: the start of their line in UTF-16 code units, as
+ * the editor counts. The outline goes there while an item is edited.
+ */
+export function HeadingOffsets(body: string): $CancellablePromise<{ [_ in string]?: number } | null> {
+    return $Call.ByID(2719647336, body);
+}
+
+/**
  * Keep stores the editor's text in the buffer without saving it, so a crash
  * loses nothing. The editor calls it as the user types.
  */
@@ -314,8 +323,9 @@ export function Publish(id: string, on: boolean): $CancellablePromise<$models.It
 }
 
 /**
- * RemoveAttachment deletes an attachment. References in bodies stay and
- * show it as missing.
+ * RemoveAttachment deletes an attachment and takes its references out of its
+ * item's text (decision 0127). A page editing the item takes them out of the
+ * text being edited too, with WithoutAttachment.
  */
 export function RemoveAttachment(attID: string): $CancellablePromise<void> {
     return $Call.ByID(4261484095, attID);
@@ -428,4 +438,12 @@ export function Tags(): $CancellablePromise<$models.Tag[] | null> {
  */
 export function Unlink(id: string, ref: string): $CancellablePromise<$models.Item | null> {
     return $Call.ByID(1511324169, id, ref);
+}
+
+/**
+ * WithoutAttachment is an editor's text without its references to
+ * attachment attID, as RemoveAttachment changes the saved one.
+ */
+export function WithoutAttachment(text: string, attID: string): $CancellablePromise<string> {
+    return $Call.ByID(2143091635, text, attID);
 }

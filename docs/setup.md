@@ -1113,8 +1113,9 @@ attachment, so whatever another device lists, it can download.
 
 An attachment cannot be changed: attach the new file and delete the old one.
 Deleting an item keeps its attachments; `life doctor` lists those, and
-`life attachment rm` deletes them. Deleting an attachment leaves its shortcode
-or link in the text, where the note shows "Missing attachment"; `life doctor`
+`life attachment rm` deletes them. Deleting an attachment in the app takes its
+references out of its item's text; `life attachment rm` leaves its shortcode
+or link there, where the note shows "Missing attachment"; `life doctor`
 lists the items that name attachments that no longer exist.
 
 #### Notebooks, calendars and address books
@@ -2336,20 +2337,25 @@ at one for its name, as used below):
 
   In the middle, the selected item; everything but its text stays at the top
   while the text scrolls:
-  - A breadcrumb: notebook › category › title, each part filtering the list.
+  - A breadcrumb: notebook › category. The notebook is a menu that
+    moves the item to another one; a category filters the list.
   - Read / Edit, pin, the globe (publish), the external editor, and ⋯.
-  - The title, with type, dates, word count and reading time under it.
+  - The title, with the type (a menu: another type converts the item; on the
+    phone, the notebook's menu is beside it), *Archived* if it is, dates (hover one for its time),
+    word count and reading time under it.
   - The tags as chips: click one to filter by it, × removes it, *+ Tag* adds
     some.
 
   On the right, the Details column (× or Ctrl+Alt+B hides it):
-  - **Properties**: type (changing it converts the item), notebook, the
-    type's fields, created and updated, and Pinned and Archived switches. A
-    category suggests the ones its type uses as you type. A project's
-    sources and websites are links, each with × to remove it, and a field to
-    add one.
+  - **Properties**: the type's fields. The type, notebook, dates, pin and
+    Archive are at the top of the item (a whiteboard's Details have them
+    here). A category suggests the ones its type uses as you type. A
+    project's sources and websites are links, each with × to remove it, and a
+    field to add one.
   - **Outline**: the text's headings. Click one to scroll to it; the one you
-    are reading is marked.
+    are reading is marked. While the item is edited, it follows what you
+    type, marks the heading the cursor is under, and a click goes there in
+    the text and the preview.
   - **Links**: links and backlinks in one list, with an arrow for the
     direction (↔ both ways, → to it, ← from it). "Add a link…" (or +)
     searches everything (items, events, tasks, journal entries, contacts) and
@@ -2362,7 +2368,7 @@ at one for its name, as used below):
     the section, or browse.
 
   In ⋯, an idea has "Promote to project" (as `life idea promote`), then
-  "Open the project", and every item has Delete. The globe button publishes
+  "Open the project", and every item has Archive (or Unarchive) and Delete. The globe button publishes
   the item on the website and, pressed, takes it off (as
   `life <type> publish|unpublish`); a published item shows a globe in the
   list. Building the site stays `life site
@@ -2531,7 +2537,9 @@ at one for its name, as used below):
   events, tasks, journal entries and contacts take none. The item view's
   Attachments panel lists the files: click one to open it in its default
   program; per file, "Save a copy…" (download arrow) copies it elsewhere and
-  "Delete" (bin) removes it; the paper clip at the top adds files at the end of
+  "Delete" (bin) removes it and takes its references out of the item's text,
+  also out of the text being edited (a link inside a sentence leaves its words;
+  code is not touched); the paper clip at the top adds files at the end of
   the body. While the item is edited, the paper clip inserts the new files'
   references at the cursor instead, "Insert" (text cursor) puts a file's
   reference into the text at the cursor ("Insert all" at the top, every
@@ -2989,7 +2997,7 @@ The app uses a touch layout on Android (a tablet gets the same one):
 - **One pane at a time**: a list, then the item, task or contact full screen,
   with a link back to the list at the top. Android's Back button goes back too.
 - **Items**: *Details* opens a sheet with the properties, the outline, the
-  links and the attachments; Delete is in ⋯.
+  links and the attachments; Archive and Delete are in ⋯.
 - **Editor**: a plain text area with a toolbar above the keyboard: heading
   (each tap adds a level), bold, italic, list, task, link, `[[` (link to an
   item: a list of matching titles appears as you type) and code, plus 📎 to

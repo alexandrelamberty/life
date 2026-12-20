@@ -52,7 +52,7 @@ func TestAttach(t *testing.T) {
 	if err != nil || len(list) != 2 || list[0].ID != a.ID {
 		t.Fatalf("Attachments = %v, %v", list, err)
 	}
-	if err := s.RemoveAttachment(ctx, a.ID); err != nil {
+	if err := s.RemoveAttachment(ctx, a.ID, false); err != nil {
 		t.Fatal(err)
 	}
 	if list, _ := s.Attachments(ctx, it.ID); len(list) != 1 {
@@ -265,5 +265,32 @@ func TestReplaceAttachment(t *testing.T) {
 	}
 	if _, err := s.ReplaceAttachment(ctx, n.ID, " ", strings.NewReader("x")); err == nil {
 		t.Error("empty name accepted")
+	}
+}
+
+func TestRemoveAttachmentUnref(t *testing.T) {
+	s := withBlobs(t, newService(t), 0)
+	it := create(t, s, model.TypeNote, "Trip")
+	var ids []string
+	for _, name := range []string{"a.png", "b.png"} {
+		a, err := s.Attach(ctx, it.ID, name, strings.NewReader("\x89PNG\r\n\x1a\n "+name), true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, a.ID)
+	}
+	if err := s.RemoveAttachment(ctx, ids[0], true); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := s.Get(ctx, it.ID)
+	if want := "![b.png](attachment:" + ids[1] + ")"; got.Body != want {
+		t.Fatalf("body %q, want %q", got.Body, want)
+	}
+	// Without unref the reference stays, as life attachment rm leaves it.
+	if err := s.RemoveAttachment(ctx, ids[1], false); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := s.Get(ctx, it.ID); !strings.Contains(got.Body, ids[1]) {
+		t.Fatalf("body %q", got.Body)
 	}
 }

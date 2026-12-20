@@ -458,6 +458,14 @@ func TestItemSetTask(t *testing.T) {
 	}
 }
 
+func TestHeadingOffsets(t *testing.T) {
+	a, _ := newApp(t, newEnv(t), nil)
+	got := a.Items.HeadingOffsets("# é😀\n\n## Set up\n")
+	if got["h-set-up"] != 7 || len(got) != 2 { // # space é 😀(2) and two line ends
+		t.Fatalf("%v", got)
+	}
+}
+
 func TestItemPreviewTask(t *testing.T) {
 	a, _ := newApp(t, newEnv(t), nil)
 	s := a.Items

@@ -1,8 +1,10 @@
 <script lang="ts">
   // An item's properties, edited one at a time with the CLI's `set` rules
   // (ItemService.Set), so validation is the same: a label / value grid in
-  // the Details panel (decision 0107). Type converts the item; the tags are
-  // under the title (ItemTags).
+  // the Details panel (decision 0107). The tags are under the title
+  // (ItemTags). An item's page shows its type (changing it converts the item),
+  // notebook, dates, pin and archive at its top; a whiteboard, which has no
+  // such top, here (full).
   import { locale, t, typeName } from '../lib/i18n.svelte'
   import X from '@lucide/svelte/icons/x'
   import { ItemService, UI, message, type Item, type Collection } from '../lib/api'
@@ -16,7 +18,7 @@
   import PropertyGrid from './ui/PropertyGrid.svelte'
   import Toggle from './ui/Toggle.svelte'
 
-  let { item, onchange }: { item: Item; onchange: (it: Item) => void } = $props()
+  let { item, onchange, full = false }: { item: Item; onchange: (it: Item) => void; full?: boolean } = $props()
 
   // Status first, as the list shows it; then the type's other fields.
   let fields = $derived([...(item.fields ?? [])].sort((a, b) => Number(b.name === 'status') - Number(a.name === 'status')))
@@ -28,7 +30,7 @@
 
   $effect(() => {
     void app.version
-    ItemService.Notebooks().then((n) => (notebooks = n ?? []))
+    if (full) ItemService.Notebooks().then((n) => (notebooks = n ?? []))
     // Suggestions for a category: the ones other items of the type use.
     if (categorized(item.type))
       ItemService.Categories(item.type).then((c) => (categories = (c ?? []).map((x) => x.name)))
@@ -116,28 +118,32 @@
 {/snippet}
 
 <PropertyGrid labelWidth="6.5rem">
-  <Property label={t('props.type')}>
-    <select value={item.type} onchange={(e) => convert(e.currentTarget.value)} aria-label={t('props.type')}>
-      {#each itemTypes as ty (ty)}<option value={ty}>{typeName(ty)}</option>{/each}
-    </select>
-  </Property>
-  <Property label={t('props.notebook')}>
-    <select value={item.notebook} onchange={(e) => set(setExpr('notebook', e.currentTarget.value))} aria-label={t('props.notebook')}>
-      {#each notebooks as n (n.slug)}<option value={n.slug}>{n.name || n.slug}</option>{/each}
-      {#if !notebooks.some((n) => n.slug === item.notebook)}<option value={item.notebook}>{item.notebook}</option>{/if}
-    </select>
-  </Property>
+  {#if full}
+    <Property label={t('props.type')}>
+      <select value={item.type} onchange={(e) => convert(e.currentTarget.value)} aria-label={t('props.type')}>
+        {#each itemTypes as ty (ty)}<option value={ty}>{typeName(ty)}</option>{/each}
+      </select>
+    </Property>
+    <Property label={t('props.notebook')}>
+      <select value={item.notebook} onchange={(e) => set(setExpr('collection', e.currentTarget.value))} aria-label={t('props.notebook')}>
+        {#each notebooks as n (n.slug)}<option value={n.slug}>{n.name || n.slug}</option>{/each}
+        {#if !notebooks.some((n) => n.slug === item.notebook)}<option value={item.notebook}>{item.notebook}</option>{/if}
+      </select>
+    </Property>
+  {/if}
   {#each fields as f (f.name)}
     <Property label={fieldLabel(f.name)} wide={f.kind === 'list' && app.mobile}>{@render field(f)}</Property>
   {/each}
-  <Property label={t('props.created_label')}>{@render when(item.created)}</Property>
-  <Property label={t('props.updated_label')}>{@render when(item.updated)}</Property>
-  <Property label={t('props.pinned_label')}>
-    <Toggle checked={item.pinned} label={t('props.pinned_label')} onchange={(on) => set(`pinned=${on}`)} />
-  </Property>
-  <Property label={t('props.archived_label')}>
-    <Toggle checked={item.archived} label={t('props.archived_label')} onchange={(on) => set(`archived=${on}`)} />
-  </Property>
+  {#if full}
+    <Property label={t('props.created_label')}>{@render when(item.created)}</Property>
+    <Property label={t('props.updated_label')}>{@render when(item.updated)}</Property>
+    <Property label={t('props.pinned_label')}>
+      <Toggle checked={item.pinned} label={t('props.pinned_label')} onchange={(on) => set(`pinned=${on}`)} />
+    </Property>
+    <Property label={t('props.archived_label')}>
+      <Toggle checked={item.archived} label={t('props.archived_label')} onchange={(on) => set(`archived=${on}`)} />
+    </Property>
+  {/if}
 </PropertyGrid>
 
 <style>

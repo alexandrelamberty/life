@@ -25,10 +25,11 @@
   import PanelToggles from '../components/PanelToggles.svelte'
   import PlainEditor from '../components/PlainEditor.svelte'
   import { ItemService, UI, message, type Draft, type SubmitResult } from '../lib/api'
-  import { humanSize, MAX_ATTACHMENT, fileBase64, tooLarge } from '../lib/attach'
+  import { changedSpan, humanSize, MAX_ATTACHMENT, fileBase64, tooLarge } from '../lib/attach'
   import type { Panel } from '../lib/columns'
   import { debounce } from '../lib/debounce'
   import { join, langOf, setTitle, split, titleOf } from '../lib/frontmatter'
+  import { currentHeading, outlineOf, type Heading } from '../lib/itemview'
   import { itemHref, itemTypes, routeFor } from '../lib/route'
   import { app, confirmDialog, draftHref, go } from '../lib/state.svelte'
   import { sketchName } from '../lib/sketch'
@@ -36,7 +37,21 @@
   import { openCapture } from '../lib/capturepad.svelte'
   import type { CaptureKind } from '../lib/capture'
 
-  let { id, embedded = false, panels = [] }: { id: string; embedded?: boolean; panels?: Panel[] } = $props()
+  let {
+    id,
+    embedded = false,
+    panels = [],
+    outline = $bindable([]),
+    current = $bindable(-1),
+  }: {
+    id: string
+    embedded?: boolean
+    panels?: Panel[]
+    /** the headings of the text as it is typed, for the Details column (embedded only) */
+    outline?: Heading[]
+    /** the one the cursor is under */
+    current?: number
+  } = $props()
 
   let draft: Draft | null = $state(null)
   let loadError = $state('')
@@ -90,6 +105,7 @@
         set(text: string): void
         edit(from: number, to: number, text: string): void
         replaceText(from: string, to: string): void
+        reveal(pos: number): void
       }
     | undefined = $state()
   let metaEditor: { set(text: string): void } | undefined = $state()
@@ -99,6 +115,9 @@
     const want = id
     draft = null
     loadError = ''
+    outline = []
+    offsets = {}
+    cursor = 0
     ItemService.Draft(want)
       .then((d) => {
         if (want !== id || !d) return
@@ -125,11 +144,50 @@
 
   const renderPreview = debounce(async (t: string) => {
     try {
-      preview = (await ItemService.Preview(t))?.html ?? ''
+      const src = body
+      const [p, at] = await Promise.all([ItemService.Preview(t), embedded ? ItemService.HeadingOffsets(src) : null])
+      preview = p?.html ?? ''
+      if (!at) return
+      offsets = at
+      outline = outlineOf(preview)
+      mark()
     } catch {
       // a preview that fails keeps the last one
     }
   }, 250)
+
+  // The outline beside the editor (decision 0127): where each heading's
+  // line starts in the body, by its id, and the one the cursor is under.
+  let offsets: Record<string, number | undefined> = {}
+  let cursor = 0
+  let previewPane: HTMLElement | undefined = $state()
+
+  function mark() {
+    current = currentHeading(
+      outline.map((h) => offsets[h.id] ?? Infinity),
+      cursor,
+    )
+  }
+
+  /** jump goes to a heading of the outline, in the text and in the preview beside it. */
+  export function jump(hid: string) {
+    const at = offsets[hid]
+    if (at !== undefined) editor?.reveal(at)
+    previewPane?.querySelector(`[id="${CSS.escape(hid)}"]`)?.scrollIntoView({ block: 'start' })
+  }
+
+  /** unref takes a deleted attachment's references out of the text being edited. */
+  async function unref(attID: string) {
+    let before: string
+    let after: string
+    do {
+      before = body
+      after = await ItemService.WithoutAttachment(before, attID)
+    } while (before !== body) // typed meanwhile: again, with the new text
+    if (after === before) return
+    const s = changedSpan(before, after)
+    editor?.edit(s.from, s.to, s.insert)
+  }
 
   /** tick ticks or unticks box n of the preview in the text being edited (decision 0054). */
   async function tick(n: number, checked: boolean) {
@@ -143,7 +201,7 @@
     dirty = true
     invalid = null
     keep(text)
-    if (showPreview) renderPreview(text)
+    if (showPreview || embedded) renderPreview(text)
   }
 
   function change(t: string) {
@@ -371,6 +429,7 @@
       insertLink: (ref: string) => ed.insertLink(ref),
       sketch,
       replace: (from: string, to: string) => ed.replaceText(from, to),
+      unref,
     }
     app.editor = target
     return () => {
@@ -463,12 +522,13 @@
             spell={spellLang}
             vim={!!app.settings?.config?.vim}
             onquit={quit}
+            oncursor={(pos) => ((cursor = pos), mark())}
             attachments={draft.kind || draft.new ? undefined : () => ItemService.Attachments(draft!.id).then((v) => v ?? [])}
           />
         {/if}
       {/key}
       {#if showPreview}
-        <div class="preview"><Markdown html={preview} runPreview {tick} /></div>
+        <div class="preview" bind:this={previewPane}><Markdown html={preview} runPreview {tick} /></div>
       {/if}
     </div>
   {/if}

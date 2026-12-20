@@ -61,7 +61,7 @@
     "other": "Attached {n} files"
   },
   "attachments.browse": "browse",
-  "attachments.delete.message": "References to it in the text will show it as missing.",
+  "attachments.delete.message": "Its references in the text are removed too.",
   "attachments.delete.title": "Delete the attachment “{name}”?",
   "attachments.deleted": "Attachment deleted",
   "attachments.drag": "Drag onto the text to insert it there",
@@ -1726,6 +1726,7 @@
   "item.state.editing": "Editing",
   "item.tag.add": "Tag",
   "item.tag.filter": "Show the items tagged #{tag}",
+  "item.unarchived": "Unarchived",
   "item.unpin": "Pinned: click to unpin",
   "item.unpublished": "Taken off the website",
   "items.archived": "Archived {count}",

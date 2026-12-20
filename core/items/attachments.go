@@ -188,10 +188,32 @@ func (s *Service) ResolveAttachment(ctx context.Context, ref string) (*model.Att
 	return nil, &AmbiguousAttachmentError{Ref: ref, Matches: ms}
 }
 
-// RemoveAttachment deletes an attachment. References to it in bodies stay
-// and render as missing; the file stays in this device's cache.
-func (s *Service) RemoveAttachment(ctx context.Context, id string) error {
-	return s.DB.Update(ctx, func(tx *store.Tx) error { return tx.DeleteAttachment(id) })
+// RemoveAttachment deletes an attachment; the file stays in this device's
+// cache. With unref, its references are taken out of its item's body in the
+// same transaction (decision 0127); otherwise they stay and render as
+// missing, as references in other items' bodies always do.
+func (s *Service) RemoveAttachment(ctx context.Context, id string, unref bool) error {
+	return s.DB.Update(ctx, func(tx *store.Tx) error {
+		if unref {
+			a, err := tx.Attachment(id)
+			if err != nil {
+				return err
+			}
+			it, err := tx.Item(a.OwnerID)
+			if err != nil && !errors.Is(err, store.ErrNotFound) { // a deleted item has no text to change
+				return err
+			}
+			if err == nil && strings.Contains(it.Body, id) {
+				if body := render.New().RemoveAttachmentRefs(it.Body, id); body != it.Body {
+					it.Body = body
+					if err := s.save(tx, it, ""); err != nil {
+						return err
+					}
+				}
+			}
+		}
+		return tx.DeleteAttachment(id)
+	})
 }
 
 // Reference is the Markdown that shows an attachment in a body: an image

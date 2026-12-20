@@ -61,7 +61,7 @@
     "other": "{n} fichiers joints"
   },
   "attachments.browse": "parcourir",
-  "attachments.delete.message": "Les références dans le texte l’afficheront comme manquante.",
+  "attachments.delete.message": "Ses références dans le texte sont retirées aussi.",
   "attachments.delete.title": "Supprimer la pièce jointe « {name} » ?",
   "attachments.deleted": "Pièce jointe supprimée",
   "attachments.drag": "Glisser sur le texte pour l’y insérer",
@@ -1726,6 +1726,7 @@
   "item.state.editing": "En cours de modification",
   "item.tag.add": "Étiquette",
   "item.tag.filter": "Afficher les éléments avec l’étiquette #{tag}",
+  "item.unarchived": "Désarchivé",
   "item.unpin": "Épinglé : cliquer pour désépingler",
   "item.unpublished": "Retiré du site web",
   "items.archived": "Archivé : {count}",

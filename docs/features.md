@@ -311,8 +311,9 @@ What Life Suite does today, part by part. Planned features are in the
   the titles they point to), the category, status and tags.
 - An item reads like a page: a breadcrumb, Read / Edit, the word count and
   reading time, tags you add and remove under the title, and a Details
-  column with the properties, an outline that follows your reading, links
-  and backlinks in one list, and attachments you drop on it.
+  column with the properties, an outline that follows your reading and your
+  editing, links and backlinks in one list, and attachments you drop on it;
+  deleting one takes it out of the text too.
 - The menu counts what each entry holds (today's tasks, open tasks,
   contacts, each type). Under a line, the item types: Ideas, Memos, Notes,
   Projects, Articles, Whiteboards; all items together are in search.

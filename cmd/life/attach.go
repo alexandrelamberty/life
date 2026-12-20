@@ -241,7 +241,7 @@ A file that is not on this device yet is downloaded from the server first.`,
 					return nil
 				}
 			}
-			if err := a.items.RemoveAttachment(ctx, att.ID); err != nil {
+			if err := a.items.RemoveAttachment(ctx, att.ID, false); err != nil {
 				return err
 			}
 			fmt.Fprintf(e.stderr, "deleted attachment %q\n", att.Filename)

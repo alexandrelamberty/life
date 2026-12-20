@@ -28,6 +28,19 @@ export function placeRefs(doc: string, pos: number, refs: string[]): Insertion {
   return { from: pos, insert: before + body + after, cursor: pos + before.length + body.length }
 }
 
+/**
+ * changedSpan is the one replacement that turns a into b: what is between
+ * their common start and end, so an editor changes no more than that.
+ */
+export function changedSpan(a: string, b: string): { from: number; to: number; insert: string } {
+  const max = Math.min(a.length, b.length)
+  let from = 0
+  while (from < max && a[from] === b[from]) from++
+  let end = 0
+  while (end < max - from && a[a.length - 1 - end] === b[b.length - 1 - end]) end++
+  return { from, to: a.length - end, insert: b.slice(from, b.length - end) }
+}
+
 /** toBase64 encodes bytes for ItemService.AttachData, in chunks so large files fit. */
 export function toBase64(bytes: Uint8Array): string {
   let s = ''

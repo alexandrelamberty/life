@@ -158,14 +158,23 @@
     replace(ins.from, ins.from, ins.insert, ins.cursor)
   }
 
-  /** edit replaces from–to with text (a box ticked in the preview), the cursor left where it is. */
+  /** edit replaces from–to with text (a box ticked in the preview), the cursor left in its place in the text. */
   export function edit(from: number, to: number, text: string) {
     if (!area || to > area.value.length) return
-    const [s, e] = [area.selectionStart, area.selectionEnd]
+    const at = (p: number) => (p <= from ? p : p >= to ? p + text.length - (to - from) : from)
+    const [s, e] = [at(area.selectionStart), at(area.selectionEnd)]
     area.value = area.value.slice(0, from) + text + area.value.slice(to)
     area.setSelectionRange(s, e)
     onchange?.(area.value)
     grow()
+  }
+
+  /** reveal puts the cursor at pos; the web view scrolls to it. */
+  export function reveal(pos: number) {
+    if (!area) return
+    area.setSelectionRange(pos, pos)
+    area.blur() // focusing again scrolls to the cursor
+    area.focus()
   }
 
   /** replaceText replaces every from with to (an attachment ID, decision 0059). */
