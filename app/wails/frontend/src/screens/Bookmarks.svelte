@@ -89,7 +89,7 @@
   import { showList } from '../lib/columns'
   import { setLibraryView } from '../lib/libraryview.svelte'
   import { debounce } from '../lib/debounce'
-  import { movedPath } from '../lib/folderdrag'
+  import { movedPath } from '../lib/treedrag'
   import { mayMove } from '../lib/foldermerge'
   import { t } from '../lib/i18n.svelte'
   import { bytesBase64 } from '../lib/pdf'
@@ -482,11 +482,10 @@
     }
   }
 
-  function folderMenu(e: MouseEvent, path: string) {
-    e.preventDefault()
+  function folderMenu(x: number, y: number, path: string) {
     menu = {
-      x: e.clientX,
-      y: e.clientY,
+      x,
+      y,
       entries: [
         { label: t('bookmarks.folder.open'), icon: FolderOpen, action: () => go(bookmarksHref({ folder: path, exact: isLiftedRoot(path) })) },
         {

@@ -2743,9 +2743,13 @@ at one for its name, as used below):
     - On a phone: one pane at a time (the views and folders, then the library or
       triage) with a link back; triage's buttons stay at the bottom. A link shared
       from another app opens *Add bookmark* with it. Links are not checked there.
-- **Feeds** (decision 0117): three columns. On the left, *All feeds*, *Starred* and
-  the feeds by category, each with its unread entries (right-click a feed: *Mark all
-  read*, *Read now*, *Open the site*, *Edit feed*). In the middle, the entries of
+- **Feeds** (decision 0117): three columns. On the left, *Today*, *All unread*,
+  *Starred*, *Read later* and the feeds in their folders (their categories; one
+  inside another shows inside it), each with its unread entries, a folder's with
+  those of the folders below it. Right-click a feed or a folder for what it can
+  do. Drag a feed onto a folder, or a folder onto another, to put it inside; onto
+  *No folder* or the empty space to take it out. The keys are those of the tree
+  of notes (arrows, Enter). In the middle, the entries of
   what you picked, newest first, *Unread*, *All* or *Starred*, with the feed, the
   age, the start of the text and the picture; more load as you scroll. On the
   right, the entry: its title (a link to the page), the feed and author, the date,

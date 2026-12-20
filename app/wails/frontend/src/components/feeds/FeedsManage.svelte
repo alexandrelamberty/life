@@ -32,7 +32,7 @@
   import Favicon from '../ui/Favicon.svelte'
   import Segmented from '../ui/Segmented.svelte'
   import AddFeedPanel from './AddFeedPanel.svelte'
-  import { feedDrag, feedDragType } from './FeedsSide.svelte'
+  import { startDrag } from '../../lib/treedrag'
   import { FeedService, ItemService, message, type FeedStats, type FeedSubscription, type FeedsHealth, type FeedsView } from '../../lib/api'
   import {
     age,
@@ -254,13 +254,7 @@
     void save(f, { hide: [...(f.hide ?? []), r] })
   }
 
-  function dragStart(e: DragEvent, id: string) {
-    if (!e.dataTransfer) return
-    const ids = selected.includes(id) ? selected : [id]
-    e.dataTransfer.setData(feedDragType, JSON.stringify(ids))
-    e.dataTransfer.effectAllowed = 'move'
-    feedDrag.n = ids.length
-  }
+  const dragStart = (e: DragEvent, id: string) => startDrag(e, { kind: 'feed', ids: selected.includes(id) ? [...selected] : [id] })
 
   const refreshName = (m: number) =>
     m === 0 ? t('feeds.fetch.default') : m < 60 ? t('feeds.fetch.min', { n: m }) : m < 1440 ? t('feeds.fetch.h', { n: m / 60 }) : m < 10080 ? t('feeds.fetch.day') : t('feeds.fetch.week')

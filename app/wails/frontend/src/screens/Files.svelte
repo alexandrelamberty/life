@@ -80,7 +80,8 @@
     type Sort,
     type SortKey,
   } from '../lib/files'
-  import { dragged, kept, moveData, moveType, mods, none, select, selecting, type Selection } from '../lib/move'
+  import { dragged, kept, mods, none, select, selecting, type Selection } from '../lib/move'
+  import { draggedOver, startDrag } from '../lib/treedrag'
   import { href } from '../lib/route'
   import { kindLabel } from '../lib/shares'
   import { app, confirmDialog, go, goReplace } from '../lib/state.svelte'
@@ -129,7 +130,6 @@
   // Moving (decision 0086): the rows selected (their paths), the paths
   // being dragged and the folder under them, the paths Move to… is for.
   let sel: Selection = $state(none)
-  let dragging: { share: string; paths: string[] } | null = $state(null)
   let dropAt: string | null = $state(null)
   let moving: string[] | null = $state(null)
   let preview: FilePreview | undefined = $state()
@@ -422,23 +422,17 @@
     sel = sel.ids.length === order.length ? none : { ids: [...order], anchor: order[0] ?? '' }
   }
 
-  function dragPaths(ev: DragEvent, sh: string, paths: string[]) {
-    if (!desktop || !ev.dataTransfer) return
-    ev.dataTransfer.setData(moveType('file'), moveData('file', paths))
-    ev.dataTransfer.effectAllowed = 'move'
-    dragging = { share: sh, paths }
-  }
+  const dragStart = (ev: DragEvent, e: FileEntry) => desktop && startDrag(ev, { kind: 'file', share, ids: dragged(sel, e.path) })
 
-  const dragStart = (ev: DragEvent, e: FileEntry) => dragPaths(ev, share, dragged(sel, e.path))
-
-  function dragEnd() {
-    dragging = null
-    dropAt = null
+  /** taken are the paths dragged that folder dir of the share shown may take, or null. */
+  function taken(ev: DragEvent, dir: string): string[] | null {
+    const d = draggedOver(ev)
+    return d?.kind === 'file' && d.share === share && canMoveInto(d.ids, dir) ? d.ids : null
   }
 
   // A folder of the list or of the path above, while rows are dragged.
   function dragOver(ev: DragEvent, dir: string) {
-    if (dragging?.share !== share || !canMoveInto(dragging.paths, dir)) return
+    if (!taken(ev, dir)) return
     ev.preventDefault()
     if (ev.dataTransfer) ev.dataTransfer.dropEffect = 'move'
     dropAt = dir
@@ -451,11 +445,11 @@
   }
 
   function dropOn(ev: DragEvent, dir: string) {
-    const d = dragging
-    dragEnd()
-    if (d?.share !== share || !canMoveInto(d.paths, dir)) return
+    dropAt = null
+    const paths = taken(ev, dir)
+    if (!paths) return
     ev.preventDefault()
-    move(share, d.paths, dir)
+    move(share, paths, dir)
   }
 
   async function move(sh: string, paths: string[], dir: string) {
@@ -559,14 +553,7 @@
         {status}
         pins={pins.filter((p) => !hiddenShares.has(p.share))}
         {showHidden}
-        {dragging}
-        ondropto={(dir) => {
-          const d = dragging
-          dragEnd()
-          if (d) move(d.share, d.paths, dir)
-        }}
-        ondragfolder={desktop ? (ev, sh, p) => dragPaths(ev, sh, [p]) : undefined}
-        ondragend={dragEnd}
+        ondropto={desktop ? move : undefined}
         onunpin={(p) => setPins(pins.filter((x) => !(x.share === p.share && x.path === p.path)))}
         onshowhidden={setHidden}
       />
@@ -675,7 +662,7 @@
                 class:drop={e.dir && dropAt === e.path}
                 draggable={desktop}
                 ondragstart={(ev) => dragStart(ev, e)}
-                ondragend={dragEnd}
+                ondragend={() => (dropAt = null)}
                 ondragover={(ev) => e.dir && dragOver(ev, e.path)}
                 ondragleave={(ev) => dragLeave(ev, e.path)}
                 ondrop={(ev) => e.dir && dropOn(ev, e.path)}
@@ -712,7 +699,7 @@
                 class:drop={e.dir && dropAt === e.path}
                 draggable="true"
                 ondragstart={(ev) => dragStart(ev, e)}
-                ondragend={dragEnd}
+                ondragend={() => (dropAt = null)}
                 ondragover={(ev) => e.dir && dragOver(ev, e.path)}
                 ondragleave={(ev) => dragLeave(ev, e.path)}
                 ondrop={(ev) => e.dir && dropOn(ev, e.path)}

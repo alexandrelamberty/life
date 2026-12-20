@@ -60,7 +60,8 @@
     type FeedsLayout,
     type FeedsPlace,
   } from '../lib/feeds'
-  import { movedPath } from '../lib/folderdrag'
+  import { under } from '../lib/categorytree'
+  import { movedPath } from '../lib/treedrag'
   import { mayMove } from '../lib/foldermerge'
   import { t, tx } from '../lib/i18n.svelte'
   import { bytesBase64 } from '../lib/pdf'
@@ -446,13 +447,12 @@
     }
   }
 
-  function feedMenu(e: MouseEvent, id: string) {
-    e.preventDefault()
+  function feedMenu(x: number, y: number, id: string) {
     const f = feedOf.get(id)
     if (!f) return
     menu = {
-      x: e.clientX,
-      y: e.clientY,
+      x,
+      y,
       entries: [
         { label: t('feeds.mark_all'), icon: CheckCheck, action: () => markAll({ feed: id }, f.unread, f.title), disabled: !f.unread },
         { label: t('feeds.refresh_one'), icon: RefreshCw, action: () => refresh([id]) },
@@ -463,14 +463,14 @@
     }
   }
 
-  function folderMenu(e: MouseEvent, category: string) {
-    e.preventDefault()
-    const g = groups.find((x) => x.category === category)
+  function folderMenu(x: number, y: number, category: string) {
+    const inside = groups.filter((g) => under(g.category, category))
+    const unread = inside.reduce((n, g) => n + g.unread, 0)
     menu = {
-      x: e.clientX,
-      y: e.clientY,
+      x,
+      y,
       entries: [
-        { label: t('feeds.mark_all'), icon: CheckCheck, action: () => markAll({ category }, g?.unread ?? 0, category), disabled: !g?.unread },
+        { label: t('feeds.mark_all'), icon: CheckCheck, action: () => markAll({ category }, unread, category), disabled: !unread },
         {
           label: t('feeds.folder.rename'),
           icon: Pencil,
@@ -485,7 +485,7 @@
             }),
         },
         null,
-        { label: t('feeds.folder.remove'), icon: Trash, action: () => (removing = { path: category, count: g?.feeds.length ?? 0 }), disabled: !category },
+        { label: t('feeds.folder.remove'), icon: Trash, action: () => (removing = { path: category, count: inside.reduce((n, g) => n + g.feeds.length, 0) }), disabled: !category },
       ],
     }
   }

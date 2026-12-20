@@ -10,6 +10,7 @@ import {
   faviconHost,
   folderCrumbs,
   folderPath,
+  folderRows,
   isLiftedRoot,
   isRoot,
   liftRoots,
@@ -221,6 +222,14 @@ describe('a folder dragged', () => {
     view(true, [])
     expect(topFolder('Toolbar / AI')).toBe('')
   })
+})
+
+describe('folderRows', () => {
+  type Node = { name: string; path: string; total: number; children: Node[] | null }
+  const tree: Node[] = [{ name: 'AI', path: 'Toolbar / AI', total: 3, children: [{ name: 'Agents', path: 'Toolbar / AI / Agents', total: 1, children: null }] }, { name: 'Dev', path: 'Dev', total: 2, children: [] }]
+  const show = (folded: boolean) => folderRows(tree, () => folded).map((r) => [r.key, r.depth, r.parent, r.open, r.total])
+  it('open', () => expect(show(false)).toEqual([['c:toolbar / ai', 0, true, true, 3], ['c:toolbar / ai / agents', 1, false, false, 1], ['c:dev', 0, false, false, 2]]))
+  it('folded', () => expect(show(true)).toEqual([['c:toolbar / ai', 0, true, false, 3], ['c:dev', 0, false, false, 2]]))
 })
 
 describe('crumbPaths', () => {

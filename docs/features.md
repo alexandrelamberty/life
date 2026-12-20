@@ -85,7 +85,7 @@ What Life Suite does today, part by part. Planned features are in the
   feeds get no entries.
 - The app's Feeds screen (decisions 0117, 0118, in the menu between Bookmarks and
   Files with the unread count) has Today, All unread, Starred and Read later, then the
-  feeds by folder (drag feeds onto a folder to move them, a folder onto another to nest it or onto
+  feeds by folder, folders inside folders (drag feeds onto a folder to move them, a folder onto another to nest it or onto
   *No folder* for the top; a folder's right-click menu
   renames or removes it, its feeds going to no folder). Entries are grouped by day,
   newest or oldest first, and can be searched; the entry shows with its reading time

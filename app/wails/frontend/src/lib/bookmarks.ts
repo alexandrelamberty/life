@@ -1,6 +1,8 @@
 // Bookmarks in the app (decision 0114).
 
+import { treeKey } from './categorytree'
 import { libraryView, roots } from './libraryview.svelte'
+import type { TreeRow } from './tree'
 
 /** faviconHost is the host whose icon /favicon/<host> serves for a URL:
  *  lower-case, with its port; "" for a URL that is not http(s). */
@@ -307,6 +309,23 @@ export function liftRoots<T extends { name: string; path: string; count: number;
   up.sort((a, b) => lifted.indexOf(rootOf(a.path)) - lifted.indexOf(rootOf(b.path)))
   for (const r of up) if (r.count > 0 || !(r.children ?? []).length) out.push({ ...r, children: [], total: r.count })
   return out
+}
+
+/** A folder row of the Bookmarks tree; from: its root's name, beside another of its name. */
+export interface FolderRow extends TreeRow {
+  path: string
+  total: number
+  from?: string
+}
+
+/** folderRows flattens the tree as shown (liftRoots); folded says which folders are closed. */
+export function folderRows<T extends { name: string; path: string; total: number; children?: T[] | null; from?: string }>(tree: T[], folded: (path: string) => boolean, depth = 0): FolderRow[] {
+  return tree.flatMap((n) => {
+    const below = n.children ?? []
+    const open = below.length > 0 && !folded(n.path)
+    const row: FolderRow = { key: treeKey(n.path), name: n.name, path: n.path, depth, parent: below.length > 0, open, total: n.total, from: n.from }
+    return [row, ...(open ? folderRows(below, folded, depth + 1) : [])]
+  })
 }
 
 /** Switches of the library kept on this device (decision 0119). */
