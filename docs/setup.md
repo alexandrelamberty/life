@@ -2344,7 +2344,7 @@ at one for its name, as used below):
   while the text scrolls:
   - A breadcrumb: notebook › category (notes, projects, articles, bookmarks
     and feeds have one). Both are menus: another notebook moves the item;
-    the category's lists those its type uses, with a field to find one or
+    the category's lists those of its type, empty ones too, with a field to find one or
     type a new one (`Home / Garden`), and "No category".
   - Read / Edit, pin, the globe (publish), the external editor, and ⋯.
   - The title, with the type (a menu: another type converts the item; on the

@@ -11,6 +11,7 @@
   import { choices, fieldLabel, fieldName, listLabels, setExpr, shortURL, statusName } from '../lib/fields'
   import IconButton from './IconButton.svelte'
   import { categorized } from '../lib/categories'
+  import { allPaths } from '../lib/categorytree'
   import { itemTypes } from '../lib/route'
   import { app, attempt } from '../lib/state.svelte'
   import SuggestInput from './SuggestInput.svelte'
@@ -33,7 +34,7 @@
     if (full) ItemService.Notebooks().then((n) => (notebooks = n ?? []))
     // Suggestions for a category: the ones other items of the type use.
     if (full && categorized(item.type))
-      ItemService.Categories(item.type).then((c) => (categories = (c ?? []).map((x) => x.name)))
+      ItemService.CategoryTree(item.type).then((c) => (categories = allPaths(c ?? [])))
   })
 
   async function set(...exprs: string[]) {

@@ -1,10 +1,11 @@
 <script lang="ts">
   // An item's category in its breadcrumb (decision 0127): a click opens the
-  // categories its type uses, as a tree, with a field that narrows them or
+  // categories of its type, empty ones too, as a tree, with a field that narrows them or
   // takes a new one. Arrows move, Enter picks, Escape closes.
   import { t } from '../lib/i18n.svelte'
-  import { ItemService, message, type Category } from '../lib/api'
+  import { ItemService, message } from '../lib/api'
   import { categoryChoices, categoryOptions, categoryProblem } from '../lib/categories'
+  import { allPaths } from '../lib/categorytree'
   import { crumbs } from '../lib/itemview'
   import { app } from '../lib/state.svelte'
   import PickButton from './ui/PickButton.svelte'
@@ -16,7 +17,7 @@
   let open = $state(false)
   let typed = $state('')
   let at = $state(0)
-  let cats: Category[] = $state([])
+  let cats: string[] = $state([])
   let list: HTMLElement | undefined = $state()
 
   let shownValue = $derived(
@@ -24,7 +25,7 @@
       .map((c) => c.label)
       .join(' › '),
   )
-  let choices = $derived(categoryChoices(categoryOptions(cats), typed))
+  let choices = $derived(categoryChoices(categoryOptions(cats.map((name) => ({ name, count: 0 }))), typed))
   let problem = $derived(choices.create ? categoryProblem(choices.create) : '')
   // One list for the arrows: no category, those that exist, the new one.
   let rows = $derived([
@@ -36,7 +37,7 @@
   async function toggle() {
     if (open) return void (open = false)
     try {
-      cats = (await ItemService.Categories(type)) ?? []
+      cats = allPaths((await ItemService.CategoryTree(type)) ?? [])
     } catch (e) {
       return app.notify(message(e), true)
     }
