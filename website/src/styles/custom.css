@@ -149,6 +149,34 @@ body::before {
 
 /* ---------- Docs pages ---------- */
 
+/* Starlight splits the room left over beside the text evenly between the
+   text's left margin and "On this page", which suits a page as wide as the
+   window but not a frame: the text drifts right and the list gets wide. In
+   the frame, the list keeps the sidebar's width and the text is centred in
+   what is left, a little wider on big screens. */
+@media (min-width: 72rem) {
+  :root[data-has-sidebar][data-has-toc] .main-pane {
+    --sl-content-margin-inline: auto;
+    width: calc(100% - var(--sl-sidebar-width));
+  }
+  .right-sidebar-container {
+    width: var(--sl-sidebar-width);
+  }
+  .right-sidebar {
+    width: var(--sl-sidebar-width);
+  }
+}
+@media (min-width: 112rem) {
+  :root:not([data-has-hero]) {
+    --sl-content-width: 50rem;
+  }
+}
+@media (min-width: 144rem) {
+  :root:not([data-has-hero]) {
+    --sl-content-width: 56rem;
+  }
+}
+
 .sl-markdown-content .starlight-aside {
   border-radius: 0.75rem;
 }
