@@ -2,7 +2,7 @@
 // Markdown in ../docs stays the only copy. Each page loses its "# Title"
 // line to the front matter; links to another published page point at its
 // page on the site, links to anything else in the repository at GitHub.
-// Also copies the pictures of ../docs/brand and ../docs/screenshots the
+// Also writes the version the site shows and copies the pictures of ../docs/brand and ../docs/screenshots the
 // landing page uses, and the favicon.
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, normalize, relative } from 'node:path'
@@ -75,4 +75,10 @@ mkdirSync(join(site, 'public'), { recursive: true })
 copyFileSync(join(repo, 'docs/brand/icon-small.svg'), join(site, 'public/favicon.svg'))
 copyFileSync(join(repo, 'docs/brand/icon.svg'), join(assets, 'logo.svg'))
 copyFileSync(join(repo, 'docs/brand/social-preview.png'), join(site, 'public/og.png'))
+// The version the site shows (the hero's pill, the header): the newest
+// release in CHANGELOG.md, "preview" while it is unreleased.
+const head = readFileSync(join(repo, 'CHANGELOG.md'), 'utf8').match(/^## v(\d+)\.(\d+)\.\d+\b.*?(\(unreleased\))?$/m)
+if (!head) throw new Error('CHANGELOG.md: no "## vX.Y.Z" heading')
+const version = { label: `v${head[1]}.${head[2]}${head[3] ? ' preview' : ''}` }
+writeFileSync(join(assets, 'version.json'), JSON.stringify(version) + '\n')
 console.log(`synced ${pages.length} pages from ${relative(process.cwd(), repo) || '.'}`)

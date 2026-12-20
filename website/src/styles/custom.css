@@ -35,10 +35,27 @@
   --lp-glow: rgb(93 179 140 / 0.22);
   --lp-shadow: 0 30px 80px -20px rgb(0 0 0 / 0.65);
 
-  /* The frame every page sits in, and the space on each side of it. */
-  --lp-frame: 84rem;
+  /* The frame every page sits in, and the space on each side of it: the
+     whole window up to 96rem (1536px), then a frame that grows with the
+     screen (the breakpoints below). */
+  --lp-frame: 100%;
   --lp-gutter: max(0px, (100% - var(--lp-frame)) / 2);
   --lp-pad: clamp(1.25rem, 4vw, 4rem);
+}
+@media (min-width: 96rem) {
+  :root {
+    --lp-frame: 88rem; /* 1408px: 64px each side at 1536px */
+  }
+}
+@media (min-width: 112rem) {
+  :root {
+    --lp-frame: 100rem; /* 1600px: 160px each side at 1920px */
+  }
+}
+@media (min-width: 144rem) {
+  :root {
+    --lp-frame: 120rem; /* 1920px: 320px each side at 2560px */
+  }
 }
 :root[data-theme='light'] {
   --sl-color-accent-low: #e3efe8;
@@ -229,6 +246,14 @@ body::before {
     text-align: start;
   }
 }
+.lp-header-version {
+  margin-inline-end: 0.75rem;
+  text-decoration: none;
+}
+.lp-header-version:hover {
+  background: var(--sl-color-accent);
+  color: var(--sl-color-black);
+}
 :root[data-theme='dark'] .lp-pill-tag {
   color: var(--sl-color-accent-high);
 }
@@ -310,6 +335,16 @@ body::before {
   max-width: 76rem;
   margin-top: clamp(2.5rem, 6vw, 4.5rem);
 }
+@media (min-width: 112rem) {
+  .lp-hero-shot {
+    max-width: 86rem;
+  }
+}
+@media (min-width: 144rem) {
+  .lp-hero-shot {
+    max-width: 100rem;
+  }
+}
 .lp-hero-shot::before {
   content: '';
   position: absolute;
@@ -353,6 +388,16 @@ body::before {
 }
 .lp-cross-r {
   right: -6px;
+}
+/* Full width: the frame's lines and their crosses would sit on the window's
+   edges. */
+@media (max-width: 95.99rem) {
+  body::before {
+    border-inline: 0;
+  }
+  .lp-cross {
+    display: none;
+  }
 }
 .lp-head {
   max-width: 46rem;

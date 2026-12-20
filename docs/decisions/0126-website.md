@@ -32,8 +32,9 @@ to the screens.
   reasons, the screens in tabs, the phone, the diagrams, install tabs) and
   the user and development docs with search, light and dark themes. The
   spec and the decisions stay on GitHub, linked from the sidebar. Every
-  page sits in a centred frame (84rem, two lines from the top bar down,
-  a dotted background outside), the header's items included; the landing
+  page sits in a centred frame (the whole window up to 96rem, then 88rem,
+  100rem from 112rem and 120rem from 144rem; two lines from the top bar
+  down, a dotted background outside), the header's items included; the landing
   page has a hero of its own and bands that run across the frame. Text in
   Inter, code in JetBrains Mono, both self-hosted (fontsource).
 - **The docs keep one copy.** `website/scripts/sync-docs.mjs` copies

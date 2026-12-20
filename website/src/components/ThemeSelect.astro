@@ -1,0 +1,127 @@
+---
+// The theme picker, in place of Starlight's select (astro.config.mjs,
+// components.ThemeSelect): three buttons, light, dark and the system's, the
+// chosen one highlighted. Same storage as Starlight's ('starlight-theme' in
+// localStorage, empty for the system's), so its early script still sets the
+// theme before the page paints.
+import { Icon } from '@astrojs/starlight/components'
+
+const t = Astro.locals.t
+const options = [
+  { value: 'light', icon: 'sun', label: t('themeSelect.light') },
+  { value: 'dark', icon: 'moon', label: t('themeSelect.dark') },
+  { value: 'auto', icon: 'laptop', label: t('themeSelect.auto') },
+] as const
+---
+
+<lp-theme-toggle>
+  <div class="lp-theme" role="radiogroup" aria-label={t('themeSelect.accessibleLabel')}>
+    {
+      options.map((o) => (
+        <button type="button" role="radio" aria-checked="false" data-theme-value={o.value} title={o.label}>
+          <Icon name={o.icon} size="1rem" />
+          <span class="sr-only">{o.label}</span>
+        </button>
+      ))
+    }
+  </div>
+</lp-theme-toggle>
+
+{/* Inlined: marks the chosen button before the page paints. */}
+<script is:inline>
+  ;(() => {
+    const theme = localStorage.getItem('starlight-theme') || 'auto'
+    document.querySelectorAll('lp-theme-toggle [data-theme-value]').forEach((b) => {
+      b.setAttribute('aria-checked', String(b.dataset.themeValue === theme))
+      b.tabIndex = b.dataset.themeValue === theme ? 0 : -1
+    })
+  })()
+</script>
+
+<script>
+  type Theme = 'auto' | 'dark' | 'light'
+  const storageKey = 'starlight-theme'
+  const parse = (v: unknown): Theme => (v === 'dark' || v === 'light' ? v : 'auto')
+  const load = (): Theme => parse(localStorage.getItem(storageKey))
+  const system = (): 'light' | 'dark' => (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')
+
+  /** apply shows `theme` on the page and on every picker (header and mobile menu), and stores it. */
+  function apply(theme: Theme) {
+    document.documentElement.dataset.theme = theme === 'auto' ? system() : theme
+    localStorage.setItem(storageKey, theme === 'auto' ? '' : theme)
+    document.querySelectorAll<HTMLButtonElement>('lp-theme-toggle [data-theme-value]').forEach((b) => {
+      const on = b.dataset.themeValue === theme
+      b.setAttribute('aria-checked', String(on))
+      b.tabIndex = on ? 0 : -1
+    })
+  }
+
+  matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => {
+    if (load() === 'auto') apply('auto')
+  })
+
+  class ThemeToggle extends HTMLElement {
+    connectedCallback() {
+      apply(load())
+      const buttons = [...this.querySelectorAll<HTMLButtonElement>('[data-theme-value]')]
+      buttons.forEach((b, i) => {
+        b.addEventListener('click', () => apply(parse(b.dataset.themeValue)))
+        // Arrow keys move through the group, as in any radio group.
+        b.addEventListener('keydown', (e) => {
+          const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0
+          if (!step) return
+          e.preventDefault()
+          const next = buttons[(i + step + buttons.length) % buttons.length]
+          apply(parse(next.dataset.themeValue))
+          next.focus()
+        })
+      })
+    }
+  }
+  customElements.define('lp-theme-toggle', ThemeToggle)
+</script>
+
+<style>
+  .lp-theme {
+    display: inline-flex;
+    gap: 0.125rem;
+    padding: 0.1875rem;
+    border: 1px solid var(--lp-card-border);
+    border-radius: 999px;
+    background: var(--lp-card);
+  }
+  button {
+    display: grid;
+    place-items: center;
+    width: 1.875rem;
+    height: 1.625rem;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--sl-color-gray-3);
+    cursor: pointer;
+    transition:
+      background-color 0.15s,
+      color 0.15s;
+  }
+  button:hover {
+    color: var(--sl-color-white);
+  }
+  button[aria-checked='true'] {
+    background: var(--sl-color-accent-low);
+    color: var(--sl-color-accent);
+  }
+  :global(:root[data-theme='dark']) button[aria-checked='true'] {
+    color: var(--sl-color-accent-high);
+  }
+  button:focus-visible {
+    outline: 2px solid var(--sl-color-accent);
+    outline-offset: 1px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    button {
+      transition: none;
+    }
+  }
+</style>

@@ -6,6 +6,7 @@ import Icon from './landing/Icon.astro'
 import ThemeImage from './ThemeImage.astro'
 import heroLight from '../assets/generated/hero-light.png'
 import heroDark from '../assets/generated/hero-dark.png'
+import version from '../assets/generated/version.json'
 
 const base = import.meta.env.BASE_URL.replace(/\/$/, '')
 const repo = 'https://github.com/alexandrelamberty/life'
@@ -13,7 +14,7 @@ const repo = 'https://github.com/alexandrelamberty/life'
 
 <div class="lp-hero not-content">
   <a class="lp-pill" href={`${base}/docs/changelog/`}>
-    <span class="lp-pill-tag">v0.10 preview</span>
+    <span class="lp-pill-tag">{version.label}</span>
     <span>Bookmarks and feeds join your notes</span>
     <Icon name="arrow-right" size={14} />
   </a>
@@ -44,7 +45,7 @@ const repo = 'https://github.com/alexandrelamberty/life'
       dark={heroDark}
       alt="The desktop app's Today screen, with the phone app's calendar in front of it"
       class="lp-hero-img"
-      sizes="(min-width: 84rem) 76rem, 100vw"
+      sizes="(min-width: 144rem) 100rem, (min-width: 112rem) 86rem, (min-width: 84rem) 76rem, 100vw"
     />
   </div>
 </div>

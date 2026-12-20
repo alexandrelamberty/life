@@ -1,0 +1,11 @@
+---
+// The header's social links, in place of Starlight's (astro.config.mjs,
+// components.SocialIcons): the version, as on the hero's pill, then GitHub.
+import Default from '@astrojs/starlight/components/SocialIcons.astro'
+import version from '../assets/generated/version.json'
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, '')
+---
+
+<a class="lp-pill-tag lp-header-version" href={`${base}/docs/changelog/`} title="What changed in this version">{version.label}</a>
+<Default />
