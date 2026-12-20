@@ -8,7 +8,6 @@
   // in a drawer beside it. Subtasks show on their parent only. On the
   // phone, the list and the task, one at a time; a row swiped right is
   // completed (or reopened).
-  import { holdDragImage } from '../lib/dragimage'
   import { t, tx } from '../lib/i18n.svelte'
   import ChevronLeft from '@lucide/svelte/icons/chevron-left'
   import ChevronRight from '@lucide/svelte/icons/chevron-right'
@@ -170,7 +169,6 @@
   function dragStart(e: DragEvent, task: Task) {
     if (!e.dataTransfer) return
     const ids = dragged(sel, task.id)
-    holdDragImage(e)
     e.dataTransfer.setData(moveType('task'), moveData('task', ids))
     e.dataTransfer.effectAllowed = 'move'
     // Faded after the picture is taken, so the picture is the card as it was;

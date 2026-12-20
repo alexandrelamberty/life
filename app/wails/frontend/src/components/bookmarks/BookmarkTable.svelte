@@ -107,7 +107,7 @@
         <span class="c-sel">
           <input type="checkbox" checked={selected.includes(r.id)} onclick={(e) => (e.stopPropagation(), onclick(new MouseEvent('click', { ctrlKey: true }), r))} aria-label={r.title} />
         </span>
-        <span class="c-title">
+        <span class="c-title" data-drag-image>
           <Favicon url={r.url} size={20} />
           <span class="names">
             <strong>{r.title}</strong>

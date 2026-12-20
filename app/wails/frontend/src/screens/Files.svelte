@@ -676,7 +676,7 @@
                   {/if}
                 </span>
                 <span class="cell badge" role="cell"><TypeBadge name={e.name} mime={e.mime} dir={e.dir} /></span>
-                <span class="cell name" role="cell">
+                <span class="cell name" role="cell" data-drag-image>
                   <button class="open" onclick={(ev) => rowClick(ev, e)} ondblclick={() => !e.dir && canOpen && openFile(e)} title={e.tags?.length ? `${e.name} · ${e.tags.map((x) => '#' + x).join(' ')}` : e.name}>{e.name}</button>
                 </span>
                 <span class="cell kind muted" role="cell">{kindText(e)}</span>

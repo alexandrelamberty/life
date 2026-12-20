@@ -260,6 +260,9 @@ Parts planned for later milestones are listed in spec section 4.
   iCalendar text. Test them through an in-memory MCP client
   (`connect` in `core/mcp/mcp_test.go`), and check that writes leave an outbox
   row.
+- Dragging: a screen sets only the data of a drag. `lib/dragimage.ts` gives
+  every drag its picture, at the pointer; in a wide row, mark the part to
+  show with `data-drag-image` (decision 0129).
 - The desktop frontend calls `app/services` only through the generated bindings
   (re-exported by `src/lib/api.ts`). Logic that can be a pure function (dates,
   calendar layout, routes, `[[` detection, the phone editor's toolbar, swipe

@@ -337,7 +337,7 @@
             <!-- svelte-ignore a11y_click_events_have_key_events -->
             <div class="tr" role="row" tabindex="-1" draggable={!app.mobile} ondragstart={(e) => dragStart(e, f.id)} onclick={(e) => !(e.target as HTMLElement).closest('button, input, a') && openRow(f.id)}>
               <span class="c-sel"><input type="checkbox" checked={selected.includes(f.id)} onchange={() => toggle(f.id)} aria-label={f.title} /></span>
-              <span class="c-title">
+              <span class="c-title" data-drag-image>
                 <Favicon url={f.site || f.url} size={20} />
                 <span class="names">
                   <strong>{f.title}</strong>

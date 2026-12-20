@@ -15,7 +15,8 @@ Using v0.9.0-rc.3 on a wide screen, the user asked for these changes before the 
   schedule*) shows the card itself under the pointer, held where it was
   grabbed (`lib/dragimage.ts`, `holdDragImage`). WebKitGTK's own picture
   sat far from the pointer. The dragged card fades only on the next frame,
-  so the picture is the card as it was.
+  so the picture is the card as it was. (Replaced by 0129: the offset was
+  still wrong in WebKitGTK.)
 - **The Calendar's left column** is resized like the other side columns
   (decision 0060, column `calendar.side`, 220–520 px). Its content scrolls
   inside it, so the splitter stays on its edge.
