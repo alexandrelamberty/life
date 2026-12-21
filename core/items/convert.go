@@ -19,7 +19,9 @@ import (
 //   - An old field whose value was not taken, and is not its type's default,
 //     goes to extra: as `<field>`, or
 //     as `<oldtype>_<field>` when the new type has a field of that name (an
-//     idea status on a project becomes `idea_status`).
+//     idea status on a project becomes `idea_status`) or had one in an older
+//     schema, which a document would drop (a bookmark's read_status on an
+//     article becomes `bookmark_read_status`, decision 0127).
 //
 // So converting back restores the original fields. A memo without a title
 // takes its display title (or "Untitled"), since other types require one.
@@ -39,10 +41,8 @@ func Convert(it *model.Item, to model.ItemType) error {
 	}
 	// Old values still at their type's default (idea status seed) carry no
 	// information and are not kept, unless the new type has the field with
-	// another default: then the value is taken if valid there (an article's
-	// read_status unread on a bookmark, whose default is none), and an empty
-	// one goes to extra (a bookmark's empty read_status on an article
-	// becomes bookmark_read_status), so converting back restores either.
+	// another default: then the value is taken if valid there, and an empty
+	// one goes to extra, so converting back restores either.
 	defaults, _ := model.NewMeta(it.Type)
 	old := map[string]any{}
 	onlyTaken := map[string]bool{} // defaults kept only for the new field
@@ -88,7 +88,7 @@ func Convert(it *model.Item, to model.ItemType) error {
 		if taken[k] || onlyTaken[k] {
 			continue
 		}
-		if _, clash := model.MetaFieldByName(meta, k); clash {
+		if _, clash := model.MetaFieldByName(meta, k); clash || model.LegacyKey(to, k) {
 			k = string(it.Type) + "_" + k
 		}
 		it.Extra[k] = v

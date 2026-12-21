@@ -9,6 +9,7 @@
   import Edit from './Edit.svelte'
   import Ellipsis from '@lucide/svelte/icons/ellipsis'
   import ExternalLink from '@lucide/svelte/icons/external-link'
+  import CalendarClock from '@lucide/svelte/icons/calendar-clock'
   import Globe from '@lucide/svelte/icons/globe'
   import LoaderCircle from '@lucide/svelte/icons/loader-circle'
   import PanelRightOpen from '@lucide/svelte/icons/panel-right-open'
@@ -31,7 +32,8 @@
   import { siteLabel } from '../lib/bookmarks'
   import { ItemService, UI, message, type Collection, type Item } from '../lib/api'
   import { crumbs, currentHeading, outlineOf, readMinutes, wordCount } from '../lib/itemview'
-  import { href, itemHref, publishableTypes } from '../lib/route'
+  import { globeTypes, href, itemHref } from '../lib/route'
+  import { dayShort } from '../lib/dates'
   import { app, attempt, confirmDialog, go, openDraft } from '../lib/state.svelte'
   import { openBoard } from '../lib/boards'
 
@@ -147,13 +149,21 @@
     if (p) go(itemHref('project', p.id))
   }
 
-  /** Marks the item for the website, or takes the mark off (decision 0042). */
+  /**
+   * Marks the item for the website, or takes the mark off (decision 0042).
+   * A website item is published today (or on its date) or made a draft
+   * again (decision 0127).
+   */
   async function togglePublish() {
     if (!item) return
-    const on = !item.published
-    const it = await attempt(ItemService.Publish(item.id, on), on ? t('item.published') : t('item.unpublished'))
+    const on = !(item.published || item.scheduled)
+    const done = !item.web ? (on ? t('item.published') : t('item.unpublished')) : on ? t('item.web.published') : t('item.web.drafted')
+    const it = await attempt(ItemService.Publish(item.id, on), done)
     if (it) item = it
   }
+
+  /** The publish date of a website item. */
+  let webDay = $derived(item?.fields?.find((f) => f.name === 'published')?.value ?? '')
 
   async function togglePin() {
     if (!item) return
@@ -243,7 +253,18 @@
           />
         {/if}
         <IconButton icon={Pin} label={item.pinned ? t('item.unpin') : t('item.pin')} pressed={item.pinned} onclick={togglePin} />
-        {#if (publishableTypes as readonly string[]).includes(item.type)}
+        {#if item.web}
+          <IconButton
+            icon={item.scheduled ? CalendarClock : Globe}
+            label={item.scheduled
+              ? t('item.web.scheduled', { day: dayShort(webDay) })
+              : item.published
+                ? t('item.web.on')
+                : t('item.web.off')}
+            pressed={item.published || item.scheduled}
+            onclick={togglePublish}
+          />
+        {:else if (globeTypes as readonly string[]).includes(item.type)}
           <IconButton
             icon={Globe}
             label={item.published ? t('item.publish.on') : t('item.publish.off')}

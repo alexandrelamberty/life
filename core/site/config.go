@@ -18,6 +18,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/pelletier/go-toml/v2"
 
@@ -46,6 +47,11 @@ type Config struct {
 	// own config.yaml, for a (sub)domain each (decision 0042).
 	Layout   string    `toml:"layout,omitempty"`
 	Sections []Section `toml:"section"`
+
+	// Today is the day a build publishes for: a website item published on a
+	// later day is scheduled and left out (decision 0127). "" = today on
+	// this computer. Not in site.toml.
+	Today model.Date `toml:"-"`
 
 	// homeAdded: LoadConfig added the home section (layout domains), which
 	// the file lacked; the next build saves it (Targets).
@@ -125,9 +131,33 @@ func (s Section) DisplayTitle() string {
 
 // Matches reports whether the section takes an item of type t in the
 // notebook with this slug (archived items aside).
-func (s Section) Matches(t model.ItemType, notebook string) bool {
-	return !s.IsPage() && (len(s.Types) == 0 || slices.Contains(s.Types, string(t))) &&
-		(len(s.Notebooks) == 0 || slices.Contains(s.Notebooks, notebook))
+//
+// A whiteboard (a note with board: true, decision 0089) matches the
+// section type "whiteboard" and, as before, "note": a new site puts its
+// whiteboards section first, so boards go there and notes to the notes.
+func (s Section) Matches(t model.ItemType, board bool, notebook string) bool {
+	typeOK := len(s.Types) == 0 || slices.Contains(s.Types, string(t)) || board && slices.Contains(s.Types, SectionWhiteboard)
+	return !s.IsPage() && typeOK && (len(s.Notebooks) == 0 || slices.Contains(s.Notebooks, notebook))
+}
+
+// SectionWhiteboard is the section type of whiteboards: notes with
+// board: true, which have no item type of their own (decision 0132).
+const SectionWhiteboard = "whiteboard"
+
+// SectionTypes are the types a section can take: the publishable item
+// types and whiteboards, in the order a new site lists them.
+func SectionTypes() []string {
+	var out []string
+	for _, t := range model.ItemTypes {
+		if !model.Publishable(t) {
+			continue
+		}
+		if t == model.TypeNote {
+			out = append(out, SectionWhiteboard)
+		}
+		out = append(out, string(t))
+	}
+	return out
 }
 
 // TypeSections is the default of a new site: one section per item type,
@@ -136,12 +166,9 @@ func (s Section) Matches(t model.ItemType, notebook string) bool {
 // published item is left out of the site.
 func TypeSections() []Section {
 	var out []Section
-	for _, t := range model.ItemTypes {
-		if !model.Publishable(t) {
-			continue
-		}
-		name := string(t) + "s"
-		out = append(out, Section{Name: name, Title: strings.ToUpper(name[:1]) + name[1:], Types: []string{string(t)}})
+	for _, t := range SectionTypes() {
+		name := t + "s"
+		out = append(out, Section{Name: name, Title: strings.ToUpper(name[:1]) + name[1:], Types: []string{t}})
 	}
 	return out
 }
@@ -214,8 +241,8 @@ func (c *Config) Validate() error {
 			return &model.ValidationError{Field: field, Msg: fmt.Sprintf("%q: kind %q: want items or page", s.Name, s.Kind)}
 		}
 		for _, t := range s.Types {
-			if _, err := model.ParseItemType(t); err != nil {
-				return &model.ValidationError{Field: field, Msg: fmt.Sprintf("%q: type %q: want memo, note, idea, project or article", s.Name, t)}
+			if !slices.Contains(SectionTypes(), t) {
+				return &model.ValidationError{Field: field, Msg: fmt.Sprintf("%q: type %q: want %s", s.Name, t, strings.Join(SectionTypes(), ", "))}
 			}
 		}
 		if s.Port < 0 || s.Port > 65535 {
@@ -268,13 +295,33 @@ const (
 	CoverKey       = "cover"
 )
 
-// PublishKey is the extra key that marks an item for the website.
+// PublishKey is the extra key that marks an item for the website: the
+// globe of the user's own items. Website items have a status instead
+// (decision 0127), and the key means nothing on them.
 const PublishKey = "publish"
 
-// IsPublished reports whether it is marked for the website.
+// IsPublished reports whether it is marked for the website with the globe.
 func IsPublished(it *model.Item) bool {
 	v, ok := it.Extra[PublishKey].(bool)
 	return ok && v
+}
+
+// OnSite reports whether it goes on the site on day today: a website item
+// that is published and not scheduled, or one of the user's own items
+// marked with the globe. Personal types never do.
+func OnSite(it *model.Item, today model.Date) bool {
+	if w, ok := it.Meta.(model.WebMeta); ok {
+		return w.Web().IsLive(today)
+	}
+	return model.GlobeType(it.Type) && IsPublished(it)
+}
+
+// today is the day of c's build.
+func (c *Config) today() model.Date {
+	if c.Today != "" {
+		return c.Today
+	}
+	return model.DateOf(time.Now())
 }
 
 // SetPublished marks or unmarks it; false when nothing changed. Unmarking

@@ -40,6 +40,8 @@ func TestConfigValidate(t *testing.T) {
 		{"types", Config{Sections: []Section{{Name: "notes", Types: []string{"note", "idea"}}}}, true},
 		{"types and notebooks", Config{Sections: []Section{{Name: "n", Types: []string{"note"}, Notebooks: []string{"a"}}}}, true},
 		{"unknown type", Config{Sections: []Section{{Name: "n", Types: []string{"event"}}}}, false},
+		{"whiteboards", Config{Sections: []Section{{Name: "boards", Types: []string{"whiteboard"}}}}, true},
+		{"bookmarks are not published", Config{Sections: []Section{{Name: "links", Types: []string{"bookmark"}}}}, false},
 		{"default", Config{Sections: TypeSections()}, true},
 	}
 	for _, c := range cases {
@@ -335,16 +337,59 @@ func TestSectionMatches(t *testing.T) {
 		{"type only matches", Section{Types: []string{"note"}, Notebooks: []string{"garden"}}, model.TypeNote, "inbox", false},
 	}
 	for _, c := range cases {
-		if got := c.s.Matches(c.typ, c.nb); got != c.want {
+		if got := c.s.Matches(c.typ, false, c.nb); got != c.want {
 			t.Errorf("%s: %v, want %v", c.name, got, c.want)
 		}
+	}
+	// A whiteboard is a note: it matches whiteboard and note sections, a
+	// plain note only note sections (decision 0132).
+	boards := Section{Types: []string{SectionWhiteboard}}
+	if !boards.Matches(model.TypeNote, true, "x") || boards.Matches(model.TypeNote, false, "x") {
+		t.Error("whiteboard section")
+	}
+	if notes := (Section{Types: []string{"note"}}); !notes.Matches(model.TypeNote, true, "x") {
+		t.Error("a note section takes whiteboards, as before")
 	}
 	var names []string
 	for _, s := range TypeSections() {
 		names = append(names, s.Name+"="+s.Title)
 	}
-	if want := "memos=Memos notes=Notes projects=Projects ideas=Ideas articles=Articles"; strings.Join(names, " ") != want {
+	if want := "memos=Memos whiteboards=Whiteboards notes=Notes projects=Projects ideas=Ideas articles=Articles"; strings.Join(names, " ") != want {
 		t.Errorf("TypeSections = %v", names)
+	}
+}
+
+func TestOnSite(t *testing.T) {
+	const today = model.Date("2026-12-21")
+	web := func(st model.WebStatus, day model.Date, globe bool) *model.Item {
+		it := &model.Item{Type: model.TypeArticle, Meta: &model.ArticleMeta{WebFields: model.WebFields{Status: st, Published: day}}, Extra: map[string]any{}}
+		SetPublished(it, globe)
+		return it
+	}
+	own := func(ty model.ItemType, m model.Meta, globe bool) *model.Item {
+		it := &model.Item{Type: ty, Meta: m, Extra: map[string]any{}}
+		SetPublished(it, globe)
+		return it
+	}
+	cases := []struct {
+		name string
+		it   *model.Item
+		want bool
+	}{
+		{"published article", web(model.WebPublished, "2026-12-01", false), true},
+		{"published today", web(model.WebPublished, today, false), true},
+		{"published, no date", web(model.WebPublished, "", false), true},
+		{"scheduled", web(model.WebPublished, "2026-12-22", false), false},
+		{"draft", web(model.WebDraft, "", false), false},
+		{"draft with the old globe: the globe means nothing", web(model.WebDraft, "", true), false},
+		{"note with the globe", own(model.TypeNote, &model.NoteMeta{}, true), true},
+		{"note without", own(model.TypeNote, &model.NoteMeta{}, false), false},
+		{"bookmark with a stray globe", own(model.TypeBookmark, &model.BookmarkMeta{}, true), false},
+	}
+	for _, c := range cases {
+		if got := OnSite(c.it, today); got != c.want {
+			t.Errorf("%s: %v, want %v", c.name, got, c.want)
+		}
 	}
 }
 
@@ -364,12 +409,22 @@ func TestGenerateByType(t *testing.T) {
 	f.item(t, "private", "Note in private", "", true)
 	f.item(t, "inbox", "Note in inbox", "", true)
 	f.item(t, "private", "A project", "", true, typed(model.TypeProject))
-	f.item(t, "garden", "An article", "", true, typed(model.TypeArticle))
-	f.item(t, "garden", "Featured article", "", true, typed(model.TypeArticle))
+	status := func(st model.WebStatus, day model.Date) func(*model.Item) {
+		return func(it *model.Item) {
+			w := it.Meta.(model.WebMeta).Web()
+			w.Status, w.Published = st, day
+		}
+	}
+	// Articles go on the site by their status, not the globe (decision 0127).
+	f.item(t, "garden", "An article", "", false, typed(model.TypeArticle), status(model.WebPublished, "2026-12-01"))
+	f.item(t, "garden", "Featured article", "", false, typed(model.TypeArticle), status(model.WebPublished, ""))
+	f.item(t, "garden", "Draft with a globe", "", true, typed(model.TypeArticle))
+	soon := f.item(t, "inbox", "Soon", "", false, typed(model.TypeArticle), status(model.WebPublished, "2027-01-05"))
 	f.item(t, "garden", "Unpublished idea", "", false, typed(model.TypeIdea))
 	f.item(t, "garden", "Memo", "", true, typed(model.TypeMemo))
+	board := f.item(t, "inbox", "Board", "", true, func(it *model.Item) { it.Extra[items.BoardKey] = true })
 
-	cfg := &Config{Sections: append([]Section{{Name: "featured", Types: []string{"article"}, Notebooks: []string{"garden"}}},
+	cfg := &Config{Today: "2026-12-21", Sections: append([]Section{{Name: "featured", Types: []string{"article"}, Notebooks: []string{"garden"}}},
 		TypeSections()...)}
 	cfg.Sections = slices.DeleteFunc(cfg.Sections, func(s Section) bool { return s.Name == "memos" })
 	res, err := Generate(ctx, f.db, site, cfg, exportfmt.Files{}, false)
@@ -380,10 +435,28 @@ func TestGenerateByType(t *testing.T) {
 	for _, p := range res.Pages {
 		urls = append(urls, p.URL())
 	}
-	want := []string{"/featured/an-article/", "/featured/featured-article/",
+	want := []string{"/featured/an-article/", "/featured/featured-article/", "/whiteboards/board/",
 		"/notes/note-in-garden/", "/notes/note-in-private/", "/notes/note-in-inbox/", "/projects/a-project/"}
 	if !slices.Equal(urls, want) {
 		t.Errorf("pages\n got %v\nwant %v", urls, want)
+	}
+	if len(res.Scheduled) != 1 || res.Scheduled[0].ID != soon.ID {
+		t.Errorf("scheduled %v", res.Scheduled)
+	}
+	_ = board
+	// On its day, the scheduled article is on the site.
+	cfg.Today = "2027-01-05"
+	res, err = Generate(ctx, f.db, site, cfg, exportfmt.Files{}, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Scheduled) != 0 || !slices.ContainsFunc(res.Pages, func(p Page) bool { return p.URL() == "/articles/soon/" }) {
+		t.Errorf("on its day: scheduled %v, pages %v", res.Scheduled, res.Pages)
+	}
+	cfg.Today = "2026-12-21"
+	res, err = Generate(ctx, f.db, site, cfg, exportfmt.Files{}, false)
+	if err != nil {
+		t.Fatal(err)
 	}
 	if len(res.Elsewhere) != 1 || res.Elsewhere[0].DisplayTitle() != "Memo" {
 		t.Errorf("elsewhere %v", res.Elsewhere)

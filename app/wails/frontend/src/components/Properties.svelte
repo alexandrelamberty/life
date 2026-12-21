@@ -5,7 +5,7 @@
   // under the title (ItemTags).
   import { locale, t, typeName } from '../lib/i18n.svelte'
   import X from '@lucide/svelte/icons/x'
-  import { ItemService, UI, message, type Item, type Collection } from '../lib/api'
+  import { ItemService, UI, message, type Attachment, type Item, type Collection } from '../lib/api'
   import { choices, fieldLabel, fieldName, listLabels, setExpr, shortURL, statusName } from '../lib/fields'
   import IconButton from './IconButton.svelte'
   import { categorized } from '../lib/categories'
@@ -23,6 +23,8 @@
 
   let notebooks: Collection[] = $state([])
   let categories: string[] = $state([])
+  /** A website item's pictures, the choices of its cover (decision 0127). */
+  let pictures: Attachment[] = $state([])
   /** The URL being typed into each list field (sources, websites). */
   let newURL: Record<string, string> = $state({})
 
@@ -32,7 +34,18 @@
     // Suggestions for a category: the ones other items of the type use.
     if (categorized(item.type))
       ItemService.Categories(item.type).then((c) => (categories = (c ?? []).map((x) => x.name)))
+    if (item.web)
+      ItemService.Attachments(item.id).then((a) => (pictures = (a ?? []).filter((x) => x.mime.startsWith('image/'))))
   })
+
+  /**
+   * A website item's status goes through Publish's rule (decision 0127):
+   * published without a date takes today; a draft keeps its date.
+   */
+  async function setStatus(v: string) {
+    const it = await attempt(ItemService.SetWebStatus(item.id, v, ''))
+    if (it) onchange(it)
+  }
 
   async function set(...exprs: string[]) {
     const it = await attempt(ItemService.Set(item.id, exprs))
@@ -86,6 +99,26 @@
         spellcheck="false"
       />
     </form>
+  {:else if item.web && f.name === 'status'}
+    <select value={f.value} onchange={(e) => setStatus(e.currentTarget.value)} aria-label={fieldName('status')}>
+      {#each opts ?? [] as o (o)}<option value={o}>{statusName(o)}</option>{/each}
+    </select>
+    {#if item.scheduled}<span class="muted small">{t('props.scheduled')}</span>{/if}
+  {:else if item.web && f.name === 'cover'}
+    <select value={f.value} onchange={(e) => set(setExpr('cover', e.currentTarget.value))} aria-label={fieldName('cover')}>
+      <option value="">{t('props.cover.none')}</option>
+      {#each pictures as p (p.id)}<option value={p.id}>{p.filename}</option>{/each}
+      {#if f.value && !pictures.some((p) => p.id === f.value)}<option value={f.value}>{t('props.cover.missing')}</option>{/if}
+    </select>
+    {#if !pictures.length}<span class="muted small">{t('props.cover.hint')}</span>{/if}
+  {:else if item.web && f.name === 'summary'}
+    <textarea
+      rows="3"
+      value={f.value}
+      maxlength="1000"
+      aria-label={fieldName('summary')}
+      onchange={(e) => set(setExpr('summary', e.currentTarget.value))}
+    ></textarea>
   {:else if f.name === 'category'}
     <SuggestInput
       value={f.value}

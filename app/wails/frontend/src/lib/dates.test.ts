@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addDays, dayLabel, isoDate, monthGrid, parseDate, startOfWeek, timeOf, weekDays } from './dates'
+import { addDays, dayLabel, dayShort, isoDate, monthGrid, parseDate, startOfWeek, timeOf, weekDays } from './dates'
 
 describe('dates', () => {
   it('formats and parses local dates', () => {
@@ -46,4 +46,11 @@ describe('dates', () => {
     expect(dayLabel(parseDate('2026-12-08'), today)).toBe('Tomorrow')
     expect(dayLabel(parseDate('2026-12-06'), today)).toBe('Yesterday')
   })
+})
+
+describe('dayShort', () => {
+  const now = new Date(2026, 11, 21)
+  it('leaves out this year', () => expect(dayShort('2026-12-24', now, 'en')).toBe('Dec 24'))
+  it('writes another year', () => expect(dayShort('2027-01-05', now, 'en')).toBe('Jan 5, 2027'))
+  it('keeps what is no date', () => expect(dayShort('soon', now, 'en')).toBe('soon'))
 })

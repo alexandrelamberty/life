@@ -338,7 +338,8 @@ To change the schema:
 6. SQLite cannot change a `CHECK` constraint (a new item type) in place: rebuild
    the table. Create `<table>_new` with the same columns in the same order, copy
    the rows, drop the old table, rename the new one, and create its indexes again
-   (migration 0007, decision 0112). This works inside the runner's transaction
+   (migration 0007, decision 0112; again in client 0011 and server 0009 for the
+   website types, decision 0127). This works inside the runner's transaction
    with foreign keys on, as long as no table references the rebuilt one.
 7. A table one role has alone (client: `outbox`, `bases`, `sync_state`,
    `settings`, `browser_targets`, `browser_pairs`, `bookmark_state`; server: `feed_state`) is named in

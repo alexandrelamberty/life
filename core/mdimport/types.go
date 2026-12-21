@@ -31,6 +31,11 @@ func shape(t model.ItemType, n *source) (shaped, []string) {
 	sh := shaped{typ: t, title: n.title, tags: append([]string{}, n.tags...), meta: m, extra: map[string]any{}}
 	var problems []string
 	for k, v := range n.extra {
+		if model.LegacyKey(t, k) {
+			// A name the type's documents drop (an article's rating, decision
+			// 0127): kept under another name, so an edit does not lose it.
+			k = ExtraImportedPrefix + k
+		}
 		sh.extra[k] = v
 	}
 	if n.source != "" {

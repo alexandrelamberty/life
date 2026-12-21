@@ -45,14 +45,14 @@
   import { allPaths, joinPath, levelOf, mergeTargets, openTo, parentOf, renamed, treeKey, under } from '../lib/categorytree'
   import { kept, mods, none, select, selecting, type Mods, type Selection } from '../lib/move'
   import { showList } from '../lib/columns'
-  import { choices, statusName } from '../lib/fields'
+  import { filterStatuses, statusName } from '../lib/fields'
   import { orderOf, parseStored, sorts, storageKey, type Order } from '../lib/listsort'
   import { href } from '../lib/route'
   import { app, attempt, confirmDialog, go, openDraft } from '../lib/state.svelte'
   import { newBoard } from '../lib/boards'
   import { defaultName, filterOf, filterQuery, hasFilter, isSavedRoute, periods } from '../lib/itemquery'
   import { saveFilter, savedFilters } from '../lib/savedfilters.svelte'
-  import type { WeekStart } from '../lib/dates'
+  import { dayShort, type WeekStart } from '../lib/dates'
   import { debounce } from '../lib/debounce'
   import { crumbs, groupRows, parseFilter, shownTags, type DateGroup } from '../lib/itemview'
 
@@ -134,7 +134,7 @@
   })
   let sort = $derived(order.sort)
   let pinnedFirst = $derived(order.pinnedFirst)
-  let statusChoices = $derived(type ? choices(type, 'status') : null)
+  let statusChoices = $derived(type ? filterStatuses(type) : null)
 
   $effect(() => {
     void app.version
@@ -604,7 +604,7 @@
       {/if}
       {#if statusChoices}
         <ChipSelect
-          label={type === 'article' || type === 'bookmark' ? t('items.read_status') : t('items.status')}
+          label={type === 'bookmark' ? t('items.read_status') : t('items.status')}
           value={status}
           options={statusChoices.map((s) => ({ value: s, label: statusName(s) }))}
           onpick={(v) => go(withQuery('status', v))}
@@ -727,7 +727,7 @@
                   {#if it.category}
                     <span class="category">{#each crumbs(it.category) as c, i (c.path)}{#if i}<span class="sep">›</span>{/if}{c.label}{/each}</span>
                   {/if}
-                  {#if it.status}<span class="status">{statusName(it.status)}</span>{/if}
+                  {#if it.status}<span class="status">{statusName(it.status)}{#if it.status === 'scheduled' && it.date}{' · '}{dayShort(it.date)}{/if}</span>{/if}
                   {#each tg.shown as tag (tag)}<span class="tag">#{tag}</span>{/each}
                   {#if tg.more}<span class="more">+{tg.more}</span>{/if}
                 </span>

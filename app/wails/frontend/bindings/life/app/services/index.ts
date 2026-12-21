@@ -164,5 +164,7 @@ export type {
     TriageCard,
     TriageGroup,
     UpcomingReminder,
+    WebOverview,
+    WebTypeCount,
     When
 } from "./models.js";

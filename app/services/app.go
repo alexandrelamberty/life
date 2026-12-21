@@ -381,6 +381,9 @@ func (a *App) parseDay(s string) (time.Time, error) {
 	return d, nil
 }
 
+// day is the user's current day, as a website status reads it.
+func (a *App) day() model.Date { return model.DateOf(a.today()) }
+
 func (a *App) today() time.Time {
 	y, m, d := a.opts.Now().In(a.loc()).Date()
 	return time.Date(y, m, d, 0, 0, 0, 0, a.loc())

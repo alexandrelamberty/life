@@ -305,9 +305,11 @@ export function Promote(id: string): $CancellablePromise<$models.Item | null> {
 }
 
 /**
- * Publish marks an item for the website (on) or takes the mark off, as
- * `life <type> publish|unpublish` does: the extra key publish (decision
- * 0042). Nothing is saved when the mark is already as asked.
+ * Publish puts an item on the website (on) or takes it off, as `life
+ * <type> publish|unpublish` does: the user's own items with the globe, the
+ * extra key publish (decision 0042); a website item by its status, today
+ * or on the date it has (decision 0127). Nothing is saved when it is
+ * already as asked.
  */
 export function Publish(id: string, on: boolean): $CancellablePromise<$models.Item | null> {
     return $Call.ByID(541642869, id, on);
@@ -401,6 +403,15 @@ export function SetTask(id: string, updated: string, n: number, checked: boolean
 }
 
 /**
+ * SetWebStatus publishes a website item (status published) or makes it a
+ * draft, on day (YYYY-MM-DD; "" keeps its date, or today when it is
+ * published without one). A day after today schedules it (decision 0127).
+ */
+export function SetWebStatus(id: string, status: string, day: string): $CancellablePromise<$models.Item | null> {
+    return $Call.ByID(260021562, id, status, day);
+}
+
+/**
  * Sheet reads one sheet (name "" = the first) of a CSV, XLSX or ODS attachment,
  * at most 500 rows of 50 columns, downloading the file first when needed.
  */
@@ -428,4 +439,12 @@ export function Tags(): $CancellablePromise<$models.Tag[] | null> {
  */
 export function Unlink(id: string, ref: string): $CancellablePromise<$models.Item | null> {
     return $Call.ByID(1511324169, id, ref);
+}
+
+/**
+ * WebOverview counts the website items by status and lists the scheduled
+ * ones and the latest drafts; archived items are left out.
+ */
+export function WebOverview(): $CancellablePromise<$models.WebOverview | null> {
+    return $Call.ByID(3310983155);
 }

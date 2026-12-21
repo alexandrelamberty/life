@@ -52,7 +52,7 @@ func TestConfigValidateLayout(t *testing.T) {
 	if c.PreviewPort(0) != 8000 || c.PreviewPort(1) != 1314 {
 		t.Errorf("ports %d %d", c.PreviewPort(0), c.PreviewPort(1))
 	}
-	if !page("x").IsPage() || notes.IsPage() || notes.Matches("note", "") == false || page("x").Matches("note", "") {
+	if !page("x").IsPage() || notes.IsPage() || notes.Matches("note", false, "") == false || page("x").Matches("note", false, "") {
 		t.Error("IsPage / Matches")
 	}
 }

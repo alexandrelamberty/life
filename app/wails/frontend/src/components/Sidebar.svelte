@@ -8,6 +8,7 @@
   import CalendarDays from '@lucide/svelte/icons/calendar-days'
   import Contact from '@lucide/svelte/icons/contact'
   import FolderOpen from '@lucide/svelte/icons/folder-open'
+  import Globe from '@lucide/svelte/icons/globe'
   import GitCompareArrows from '@lucide/svelte/icons/git-compare-arrows'
   import HardDrive from '@lucide/svelte/icons/hard-drive'
   import ListFilter from '@lucide/svelte/icons/list-filter'
@@ -24,7 +25,7 @@
   import CountPill from './ui/CountPill.svelte'
   import { typeIcons } from './ui/TypeIcon.svelte'
   import { ItemService, SyncService, message, type Counts, type SavedFilter } from '../lib/api'
-  import { href, type ItemType } from '../lib/route'
+  import { href, webTypes, type ItemType } from '../lib/route'
   import { newBoard } from '../lib/boards'
   import { dayLabel, timeOf, type WeekStart } from '../lib/dates'
   import { debounce } from '../lib/debounce'
@@ -45,7 +46,8 @@
     { name: 'feeds', label: () => typesName('feed'), icon: typeIcons.feed, also: [] },
     { name: 'files', label: () => t('nav.files'), icon: FolderOpen, also: [] },
   ]
-  const types: (ItemType | 'board')[] = ['idea', 'memo', 'note', 'project', 'article', 'board']
+  const types: (ItemType | 'board')[] = ['idea', 'memo', 'note', 'project', 'board']
+  // The website family (decision 0128): its own group, under the overview.
 
   let folded = $derived(app.sidebarFolded)
   let r = $derived(app.route)
@@ -189,6 +191,28 @@
       </a>
       {#if !folded}
         <button class="add" title={t('nav.new', { type: typeName(ty) })} onclick={() => (ty === 'board' ? newBoard() : openDraft(ItemService.New(ty, '')))}><Plus size={14} /></button>
+      {/if}
+    </div>
+  {/each}
+
+  <!-- the website: its overview, then the website types (decision 0128) -->
+  {#if !folded}<h3 class="section-label">{t('nav.website')}</h3>{:else}<hr />{/if}
+  <a class="item" href={href('website')} class:active={r.name === 'website'} title={folded ? t('nav.website') : undefined}>
+    <Globe size={16} />
+    {#if !folded}<span class="label">{t('nav.website.overview')}</span>{/if}
+  </a>
+  {#each webTypes as ty (ty)}
+    {@const Icon = typeIcons[ty]}
+    <div class="with-add">
+      <a class="item" href={href('items', ty)} class:active={onItems && r.params[0] === ty} title={folded ? typesName(ty) : undefined}>
+        <Icon size={16} />
+        {#if !folded}
+          <span class="label">{typesName(ty)}</span>
+          {#if typeCount(ty) !== undefined}<span class="n"><CountPill n={typeCount(ty) ?? 0} /></span>{/if}
+        {/if}
+      </a>
+      {#if !folded}
+        <button class="add" title={t('nav.new', { type: typeName(ty) })} onclick={() => openDraft(ItemService.New(ty, ''))}><Plus size={14} /></button>
       {/if}
     </div>
   {/each}

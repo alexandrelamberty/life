@@ -371,6 +371,64 @@ func TestItemPublish(t *testing.T) {
 	}
 }
 
+// A website item is published by its status (decision 0127): Publish sets
+// it, today (the app's clock: 2026-12-07) when it has no date; a later day
+// schedules it; the Website overview counts and lists them.
+func TestItemPublishWeb(t *testing.T) {
+	a, _ := newApp(t, newEnv(t), nil)
+	art := must[*Item](t)(a.Items.Create(NewItem{Type: "article", Title: "Runners"}))
+	if art.Published || !art.Web || art.Scheduled {
+		t.Fatalf("new article %+v", art)
+	}
+	field := func(it *Item, name string) string {
+		for _, f := range it.Fields {
+			if f.Name == name {
+				return f.Value
+			}
+		}
+		return ""
+	}
+	it := must[*Item](t)(a.Items.Publish(art.ID, true))
+	if !it.Published || field(it, "status") != "published" || field(it, "published") != "2026-12-07" {
+		t.Errorf("published %+v", it)
+	}
+	if strings.Contains(must[*editflow.Draft](t)(a.Items.Edit(art.ID)).Content, "publish: true") {
+		t.Error("an article has no globe")
+	}
+	soon := must[*Item](t)(a.Items.Create(NewItem{Type: "article", Title: "Soon"}))
+	it = must[*Item](t)(a.Items.SetWebStatus(soon.ID, "published", "2026-12-20"))
+	if it.Published || !it.Scheduled {
+		t.Errorf("scheduled %+v", it)
+	}
+	must[*Item](t)(a.Items.Create(NewItem{Type: "article", Title: "Draft"}))
+	for st, want := range map[string]string{"draft": "Draft", "scheduled": "Soon", "published": "Runners"} {
+		list := must[[]ItemSummary](t)(a.Items.List(ItemFilter{Type: "article", Status: st}))
+		if len(list) != 1 || list[0].Title != want || list[0].Status != st {
+			t.Errorf("%s: %+v", st, list)
+		}
+	}
+	ov := must[*WebOverview](t)(a.Items.WebOverview())
+	if ov.Today != "2026-12-07" || len(ov.Types) != 1 || ov.Types[0] != (WebTypeCount{Type: "article", Draft: 1, Scheduled: 1, Published: 1}) {
+		t.Errorf("overview %+v", ov)
+	}
+	if len(ov.Scheduled) != 1 || ov.Scheduled[0].Date != "2026-12-20" || len(ov.Drafts) != 1 {
+		t.Errorf("overview lists %+v", ov)
+	}
+	// Articles are left out of All items, like bookmarks (decision 0128).
+	for _, s := range must[[]ItemSummary](t)(a.Items.List(ItemFilter{})) {
+		if s.Type == "article" {
+			t.Errorf("article in All items: %+v", s)
+		}
+	}
+	it = must[*Item](t)(a.Items.Publish(art.ID, false))
+	if it.Published || field(it, "status") != "draft" || field(it, "published") != "2026-12-07" {
+		t.Errorf("unpublished %+v", it)
+	}
+	if _, err := a.Items.SetWebStatus(art.ID, "unread", ""); err == nil {
+		t.Error("a reading state accepted")
+	}
+}
+
 // An edit buffer of a deleted item or task does not stay under "Edits in
 // progress": deleting in the app drops it, and Drafts drops an unchanged one
 // whose object was deleted elsewhere. One with changes stays, so typed text

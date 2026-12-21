@@ -37,7 +37,7 @@ The user's choices:
 - sync is two-way through the extension;
 - feeds are read on the server;
 - "save for later" makes a bookmark with `read_status: unread`, because
-  v0.11 turns articles into the user's own writing;
+  v0.11 turns articles into the user's own writing (done: decision 0127);
 - podcasts, full-text fetching and notifications for new entries are
   *later*.
 

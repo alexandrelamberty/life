@@ -51,6 +51,35 @@ func scanItem(row interface{ Scan(...any) error }) (*model.Item, error) {
 	return &it, nil
 }
 
+// StatusClause is the SQL condition for items in state status, its columns
+// prefixed with p ("i." or ""): an idea's or project's status, a bookmark's
+// read_status, or a website item's draft, scheduled or published
+// (decision 0127). A website item's status is read as a draft when its
+// meta has none (schema 1), and a published one with a date after today is
+// scheduled, not published. today "" is today on this computer.
+func StatusClause(p, status string, today model.Date) (string, []any) {
+	if today == "" {
+		today = model.DateOf(time.Now())
+	}
+	webTypes := strings.Repeat("?,", len(model.WebTypes)-1) + "?"
+	var args []any
+	for _, t := range model.WebTypes {
+		args = append(args, t)
+	}
+	web := p + "type IN (" + webTypes + ")"
+	pub := `coalesce(json_extract(` + p + `meta, '$.published'), '')`
+	switch status {
+	case string(model.WebDraft):
+		return web + ` AND coalesce(nullif(json_extract(` + p + `meta, '$.status'), ''), 'draft') = 'draft'`, args
+	case "scheduled":
+		return web + ` AND json_extract(` + p + `meta, '$.status') = 'published' AND ` + pub + ` > ?`, append(args, today)
+	case string(model.WebPublished):
+		return web + ` AND json_extract(` + p + `meta, '$.status') = 'published' AND ` + pub + ` <= ?`, append(args, today)
+	}
+	return `NOT ` + web + ` AND coalesce(json_extract(` + p + `meta, '$.status'), json_extract(` + p + `meta, '$.read_status')) = ?`,
+		append(args, status)
+}
+
 func getItem(ctx context.Context, q querier, id string) (*model.Item, error) {
 	it, err := scanItem(q.QueryRowContext(ctx, `SELECT `+itemCols+` FROM items WHERE id = ? AND deleted = 0`, id))
 	if errors.Is(err, sql.ErrNoRows) {
@@ -76,12 +105,15 @@ const (
 
 // ItemFilter selects items. Zero values mean "any".
 type ItemFilter struct {
-	Type         model.ItemType
-	NotTypes     []model.ItemType // leave these types out (an "all items" list without bookmarks and feeds, decision 0114)
-	Tags         []string         // every tag must match; a tag also matches its children (dev matches dev/go)
-	Status       string           // idea/project status, article read_status
-	Category     string           // a category; also matches its lower levels, case ignored (decisions 0041, 0080)
-	NoCategory   bool             // only items without a category (a saved filter, decision 0099)
+	Type     model.ItemType
+	NotTypes []model.ItemType // leave these types out (an "all items" list without bookmarks and feeds, decision 0114)
+	Tags     []string         // every tag must match; a tag also matches its children (dev matches dev/go)
+	Status   string           // idea/project status, website status (draft, scheduled, published), bookmark read_status
+	// Today is the day a website status is read on (scheduled = a publish
+	// date after it); "" = today on this computer.
+	Today        model.Date
+	Category     string // a category; also matches its lower levels, case ignored (decisions 0041, 0080)
+	NoCategory   bool   // only items without a category (a saved filter, decision 0099)
 	CollectionID string
 	Archived     Archived
 	IDPrefix     string // upper-cased before matching
@@ -246,8 +278,9 @@ func itemWhere(f ItemFilter) ([]string, []any) {
 		args = append(args, t, len(t)+1, t+"/")
 	}
 	if f.Status != "" {
-		where = append(where, `coalesce(json_extract(meta, '$.status'), json_extract(meta, '$.read_status')) = ?`)
-		args = append(args, f.Status)
+		w, a := StatusClause("", f.Status, f.Today)
+		where = append(where, w)
+		args = append(args, a...)
 	}
 	if c := strings.ToLower(model.NormalizeCategory(f.Category)); c != "" {
 		where = append(where, `(lower(json_extract(meta, '$.category')) = ? OR substr(lower(json_extract(meta, '$.category')), 1, ?) = ?)`)

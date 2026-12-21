@@ -217,3 +217,11 @@ now required: decision 0052.
 A site's layout is no longer fixed at creation: `life site layout` and the
 app switch it (decision 0053), and a site per section reads the folder's
 Hugo config whatever its name.
+
+## Update 2026-12-21: website types and the globe
+
+Website types (the article in v0.11.0) are on the site by their status and
+publish date, not by the globe, and a published item with a later date is
+scheduled (decision 0127). The globe stays for the own types. Sections can
+take whiteboards apart from notes; building and the preview moved to the
+Website area (decision 0128).

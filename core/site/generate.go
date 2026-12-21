@@ -99,6 +99,7 @@ type manifest struct {
 type Result struct {
 	Pages     []Page
 	Elsewhere []*model.Item // marked published, in no section's notebook
+	Scheduled []*model.Item // website items published on a later day (decision 0127)
 	Written   int           // files written (unchanged files are skipped)
 	Removed   int           // files of earlier builds no longer published
 	// MissingFiles are attachments not on this device and not
@@ -130,7 +131,7 @@ func Generate(ctx context.Context, db *store.DB, dir string, c *Config, files ex
 	if err != nil {
 		return nil, err
 	}
-	res := &Result{Pages: sel.Pages, Elsewhere: sel.Elsewhere}
+	res := &Result{Pages: sel.Pages, Elsewhere: sel.Elsewhere, Scheduled: sel.Scheduled}
 	byID := map[string]Page{}
 	for _, p := range sel.Pages {
 		byID[p.Item.ID] = p

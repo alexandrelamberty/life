@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -268,12 +269,18 @@ func TestMetaValidate(t *testing.T) {
 		{"project bad status", &ProjectMeta{Status: "seed"}, false},
 		{"project bad start", &ProjectMeta{Status: ProjectActive, Start: "soon"}, false},
 		{"project bad task list", &ProjectMeta{Status: ProjectActive, TaskList: "a/b"}, false},
-		{"article default", &ArticleMeta{ReadStatus: ReadUnread}, true},
-		{"article rated", &ArticleMeta{URL: "https://example.org/a", ReadStatus: ReadRead, Rating: 5, Published: "2025-03-01"}, true},
-		{"article rating 6", &ArticleMeta{ReadStatus: ReadRead, Rating: 6}, false},
-		{"article rating -1", &ArticleMeta{ReadStatus: ReadRead, Rating: -1}, false},
-		{"article no read status", &ArticleMeta{}, false},
-		{"article bad url", &ArticleMeta{URL: "::", ReadStatus: ReadUnread}, false},
+		{"article default", &ArticleMeta{WebFields: WebFields{Status: WebDraft}}, true},
+		{"article published", &ArticleMeta{WebFields: WebFields{Status: WebPublished, Published: "2025-03-01",
+			Summary: "Two lines\nof summary", Cover: id}, URL: "https://example.org/a", Author: "Ann", Category: "Go"}, true},
+		{"article no status", &ArticleMeta{}, false},
+		{"article read status", &ArticleMeta{WebFields: WebFields{Status: "unread"}}, false},
+		{"article bad date", &ArticleMeta{WebFields: WebFields{Status: WebDraft, Published: "soon"}}, false},
+		{"article long summary", &ArticleMeta{WebFields: WebFields{Status: WebDraft, Summary: strings.Repeat("é", MaxSummary+1)}}, false},
+		{"article longest summary", &ArticleMeta{WebFields: WebFields{Status: WebDraft, Summary: strings.Repeat("é", MaxSummary)}}, true},
+		{"article summary control", &ArticleMeta{WebFields: WebFields{Status: WebDraft, Summary: "a\tb"}}, false},
+		{"article bad cover", &ArticleMeta{WebFields: WebFields{Status: WebDraft, Cover: "cover.jpg"}}, false},
+		{"article bad url", &ArticleMeta{WebFields: WebFields{Status: WebDraft}, URL: "::"}, false},
+		{"article bad category", &ArticleMeta{WebFields: WebFields{Status: WebDraft}, Category: "a/b"}, false},
 		{"bookmark default", &BookmarkMeta{}, true},
 		{"bookmark full", &BookmarkMeta{URL: "https://go.dev/doc/", Site: "https://go.dev", Category: "Toolbar / Dev", ReadStatus: ReadUnread}, true},
 		{"bookmark bookmarklet", &BookmarkMeta{URL: "javascript:alert(document.title)"}, true},
@@ -341,7 +348,21 @@ func TestDecodeMeta(t *testing.T) {
 		{TypeMemo, `{"due":"2026-12-01"}`, &MemoMeta{Due: "2026-12-01"}, true},
 		{TypeIdea, `{}`, &IdeaMeta{Status: IdeaSeed}, true}, // defaults kept
 		{TypeProject, `{"status":"active","area":"home"}`, &ProjectMeta{Status: ProjectActive, Area: "home"}, true},
-		{TypeArticle, `{"read_status":"read","rating":4}`, &ArticleMeta{ReadStatus: ReadRead, Rating: 4}, true},
+		{TypeArticle, `{"status":"published","published":"2026-12-07","author":"Ann"}`,
+			&ArticleMeta{WebFields: WebFields{Status: WebPublished, Published: "2026-12-07"}, Author: "Ann"}, true},
+		// Schema 1 meta, as an older client pushes it (decision 0127): its
+		// read-later keys are dropped and it is a draft.
+		{TypeArticle, `{"read_status":"read","rating":4,"site":"Example","author":"Ann","published":"2026-12-07"}`,
+			&ArticleMeta{WebFields: WebFields{Status: WebDraft, Published: "2026-12-07"}, Author: "Ann"}, true},
+		{TypeArticle, `{"read_status":"unread"}`, &ArticleMeta{WebFields: WebFields{Status: WebDraft}}, true},
+		{TypeArticle, `{}`, &ArticleMeta{WebFields: WebFields{Status: WebDraft}}, true},
+		{TypeArticle, `{"status":""}`, &ArticleMeta{WebFields: WebFields{Status: WebDraft}}, true},
+		{TypeArticle, `{"status":"published","read_status":"read"}`, &ArticleMeta{WebFields: WebFields{Status: WebPublished}}, true},
+		{TypeArticle, `{"title_of_site":"x"}`, nil, false}, // other unknown keys still fail
+		{TypeArticle, `{"read_status":`, nil, false},
+		// The legacy keys belong to articles only: a bookmark keeps read_status.
+		{TypeBookmark, `{"url":"https://go.dev","read_status":"unread"}`, &BookmarkMeta{URL: "https://go.dev", ReadStatus: ReadUnread}, true},
+		{TypeNote, `{"rating":4}`, nil, false},
 		{TypeNote, `{"source":"https://x.org","new_field":1}`, nil, false}, // unknown key
 		{TypeNote, `{} {}`, nil, false},
 		{TypeNote, `[]`, nil, false},
@@ -357,6 +378,77 @@ func TestDecodeMeta(t *testing.T) {
 			t.Errorf("DecodeMeta(%s, %s) = %+v, want %+v", c.typ, c.in, got, c.want)
 		}
 	}
+}
+
+func TestLegacyKey(t *testing.T) {
+	for _, k := range []string{"read_status", "rating", "site"} {
+		if !LegacyKey(TypeArticle, k) {
+			t.Errorf("LegacyKey(article, %s) = false", k)
+		}
+		if LegacyKey(TypeBookmark, k) {
+			t.Errorf("LegacyKey(bookmark, %s) = true", k)
+		}
+	}
+	if LegacyKey(TypeArticle, "status") {
+		t.Error("status is no legacy key")
+	}
+}
+
+func TestWebFieldsSchedule(t *testing.T) {
+	const today = Date("2026-12-21")
+	cases := []struct {
+		w               WebFields
+		scheduled, live bool
+	}{
+		{WebFields{Status: WebDraft}, false, false},
+		{WebFields{Status: WebDraft, Published: "2027-01-01"}, false, false},
+		{WebFields{Status: WebPublished}, false, true},
+		{WebFields{Status: WebPublished, Published: "2026-12-20"}, false, true},
+		{WebFields{Status: WebPublished, Published: today}, false, true},
+		{WebFields{Status: WebPublished, Published: "2026-12-22"}, true, false},
+	}
+	for _, c := range cases {
+		if got := c.w.IsScheduled(today); got != c.scheduled {
+			t.Errorf("%+v: IsScheduled = %v", c.w, got)
+		}
+		if got := c.w.IsLive(today); got != c.live {
+			t.Errorf("%+v: IsLive = %v", c.w, got)
+		}
+	}
+}
+
+func TestWebTypes(t *testing.T) {
+	for _, ty := range ItemTypes {
+		web := WebType(ty)
+		if _, ok := mustMeta(t, ty).(WebMeta); ok != web {
+			t.Errorf("%s: WebMeta %v, WebType %v", ty, ok, web)
+		}
+		if web && GlobeType(ty) {
+			t.Errorf("%s: a website type has no globe", ty)
+		}
+		if web && !slices.Contains(SeparateTypes, ty) {
+			t.Errorf("%s: a website type is a separate type", ty)
+		}
+	}
+	for _, ty := range []ItemType{TypeMemo, TypeNote, TypeIdea, TypeProject} {
+		if !GlobeType(ty) {
+			t.Errorf("%s: GlobeType = false", ty)
+		}
+	}
+	for _, ty := range []ItemType{TypeBookmark, TypeFeed} {
+		if GlobeType(ty) || WebType(ty) {
+			t.Errorf("%s is not published", ty)
+		}
+	}
+}
+
+func mustMeta(t *testing.T, ty ItemType) Meta {
+	t.Helper()
+	m, err := NewMeta(ty)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return m
 }
 
 func validItem(typ ItemType) *Item {

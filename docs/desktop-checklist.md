@@ -307,3 +307,24 @@ a site that only has a page).
 - [ ] Manage feeds: a failing feed shows the server's error; a hide rule
       makes a new matching entry arrive read; mute leaves a feed out of the
       unread count; OPML export and import give the same feeds back.
+
+## Website (v0.11)
+
+- [ ] The menu's Website group: Overview and Articles; Articles is no longer
+      among the item types. The overview's cards count drafts, scheduled and
+      published; New makes a draft.
+- [ ] An article saved before v0.11 opens as a draft, without reading state
+      or rating, and syncs to the phone and the CLI unchanged until edited.
+- [ ] The publish button publishes today; the Status field with a later
+      date schedules it (the button shows the day, the list row too); `life
+      article list --status scheduled` lists it.
+- [ ] Summary and cover in Details: the cover lists the article's pictures;
+      a build gives the page that cover, the summary as description and
+      the publish date.
+- [ ] The site panel builds, previews, updates and stops; the scheduled list
+      matches the overview.
+- [ ] Settings → Website: the Sections table moves a section up and down
+      (saved at once), the dialog edits and adds one (whiteboards among the
+      types), remove asks first; the introduction and a page section's files
+      open below the row. Advanced edits the Hugo config and switches the
+      layout.

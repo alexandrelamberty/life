@@ -662,12 +662,14 @@ The grammar is `life <noun> <verb> [args] [flags]`. Run `life --help`, or
 
 There are seven item types: `memo`, `note`, `project`, `idea`, `article`,
 `bookmark` and `feed`. Every type has the same verbs, except that bookmarks and
-feeds have no `publish` (they are not put on the website).
+feeds have no `publish` (they are not put on the website). Articles are your
+own writing for the website: they are published by their status, not marked
+(see *Website* below).
 
 | Command | Does |
 | --- | --- |
 | `life <type> new [title] [--tag t]… [--collection c] [--no-edit]` | Create an item. Opens the editor, unless `--no-edit` is given or text is piped on stdin (it becomes the body) |
-| `life <type> list [--tag t]… [--status s] [--archived\|--all] [--sort order] [--pinned-first] [--limit n] [--collection c]` | List items, newest change first. `--sort` takes `updated` or `created` (newest first), `title` (A to Z), or `updated-asc`, `created-asc`, `title-desc` the other way round; `--pinned-first` lists pinned items before the others. Pinned items are marked `*`. Archived items are hidden unless `--archived` (only archived) or `--all`. For notes, `--category c` lists that category and those under it (case ignored), and the fourth column is the category. For bookmarks, `--view` lists one of the app's views: `unsorted` (no folder, or directly in `Other` or `Mobile`), `later`, `week` (added in the last 7 days), `duplicates`, `broken` (as checked on this computer) or `archived` |
+| `life <type> list [--tag t]… [--status s] [--archived\|--all] [--sort order] [--pinned-first] [--limit n] [--collection c]` | List items, newest change first. `--sort` takes `updated` or `created` (newest first), `title` (A to Z), or `updated-asc`, `created-asc`, `title-desc` the other way round; `--pinned-first` lists pinned items before the others. Pinned items are marked `*`. Archived items are hidden unless `--archived` (only archived) or `--all`. For notes, `--category c` lists that category and those under it (case ignored), and the fourth column is the category. For articles, `--status` takes `draft`, `scheduled` (published with a later date) or `published`. For bookmarks, `--view` lists one of the app's views: `unsorted` (no folder, or directly in `Other` or `Mobile`), `later`, `week` (added in the last 7 days), `duplicates`, `broken` (as checked on this computer) or `archived` |
 | `life note\|project\|article\|bookmark\|feed categories` | The categories of that type, with how many items each has |
 | `life note\|project\|article\|bookmark\|feed categories tree` | The same as a tree; each count includes the levels below |
 | `life note\|project\|article\|bookmark\|feed categories add <category>` | Make an empty category, to fill later. It is kept on this device only, until an item has it |
@@ -681,7 +683,9 @@ feeds have no `publish` (they are not put on the website).
 | `life <type> convert <ref> <new-type>` | Change the type. Fields the new type lacks move to extra fields, so converting back restores them |
 | `life memo "text"` | Capture a memo in one line |
 | `life idea promote <ref>` | Create a project from an idea; both are linked and the idea's `promoted_to` is set |
-| `life article\|bookmark\|feed add <url> [--title t] [--tag t]… [--collection c]` | Save an article, a bookmark or a feed by URL; the title is the URL unless `--title`. A bookmark or feed whose URL is already saved (`http`/`https`, `www.`, a trailing slash and tracking parameters do not count) is refused with exit code 5. A bookmark goes to the notebook `bookmarks`, a feed to `feeds` (made when missing) unless `--collection` names one. Fetching an article's content and a page's title are *later* |
+| `life bookmark\|feed add <url> [--title t] [--tag t]… [--collection c]` | Save a bookmark or a feed by URL; the title is the URL unless `--title`. A URL already saved (`http`/`https`, `www.`, a trailing slash and tracking parameters do not count) is refused with exit code 5. A bookmark goes to the notebook `bookmarks`, a feed to `feeds` (made when missing) unless `--collection` names one. Fetching a page's title is *later* |
+| `life bookmark add --later <url>` | The same, on the read-later list (`read_status: unread`). `life article add` is gone since v0.11: it says to use this (exit code 2) |
+| `life article publish <ref> [--on day]` / `unpublish <ref>` | Publish an article: today, or on `--on` (`YYYY-MM-DD` or words: `fri`, `+3d`); without `--on` it keeps the date it has. A later day schedules it: it goes on the site with the first build on that day. `unpublish` makes it a draft again and keeps the date |
 | `life feed add <url> [--no-fetch]` | For a feed, `<url>` may be the feed or its site (`https://` is added when missing): `life` finds the feed as `life feed discover` does, adds the first one with its title, kind and site, and lists the others it found. A page with no feed is refused (exit code 5); when the site cannot be reached, the URL is added as given with a warning. `--no-fetch` adds it as given without reading anything |
 | `life feed discover <url>` | List the feeds of a page or site, the best first, each read once to check it (URL, kind, entries, title): the page's feed links, a YouTube channel's or playlist's videos (an `@name` page too), or else the usual feed addresses (`/feed`, `/rss.xml`, `/atom.xml`…). Exit code 3 when there is none |
 | `life feed import <file.opml> [--notebook n] [--dry-run]` | Import the feeds of an OPML file, as feed readers export them: folders become categories, a URL a feed already has is skipped, new feeds go to the notebook `feeds` (made when missing). Nothing is fetched |
@@ -769,7 +773,7 @@ Fields per type:
 | note | `source` (URL); `category` (levels joined by ` / `) |
 | idea | `status`: seed, growing, ready, done, dropped; `promoted_to` (project ID) |
 | project | `status`: planned, active, paused, done, cancelled; `start`, `due` (dates); `area`; `category`; `sources`, `websites` (lists of `http(s)://` URLs: where its source code is, its sites; at most 20 each) |
-| article | `url`, `author`, `site`, `category`, `published` (date), `read_status`: unread, reading, read; `rating` (1–5) |
+| article | `status`: draft, published; `published` (the publish date); `summary` (at most 1000 characters); `cover` (the ID of one of its attachments); `url` (where it first appeared, when that is elsewhere); `author`; `category`. Articles saved before v0.11 read as drafts, without their old `read_status`, `rating` and `site`; `set` refuses those keys |
 | bookmark | `url` (any absolute URL: `https://…`, `file://…`, a `javascript:` bookmarklet); `site` (`http(s)://`); `category` (the folder); `read_status`: empty, or unread (on the read-later list), reading, read |
 | feed | `url` (the feed, `http(s)://`); `kind`: rss, atom, json, youtube; `site` (`http(s)://`); `category`; `refresh` (minutes between reads, 15 to 10080; empty = the server's default); `open`: reader, original (the view its entries open in, in the app); `muted`: true, false (left out of the unread lists and counts); `hide` (words: a new entry whose title contains one, case ignored, arrives read; `life feed set` splits on spaces, the app's Manage feeds keeps phrases whole) |
 
@@ -1235,7 +1239,8 @@ Every `.md` file becomes a note, or an item of the `--type` given (`.git`,
   import again adds only files not imported before; it never changes a note.
 - **Other types** (`--type`, decision 0084). Frontmatter keys named as a field
   of the type fill it: a project's `status`, `start`, `due`, `area`; an
-  article's `url`, `author`, `site`, `published`, `read_status`, `rating`; an
+  article's `url`, `author`, `status`, `published`, `summary` (an old file's
+  `read_status`, `rating` and `site` become `imported_read_status` and so on); an
   idea's `status`; a memo's `due`; a bookmark's `url`, `site`, `read_status`; a
   feed's `url`, `kind`, `site`, `refresh`, `open`, `muted`, `hide`. A value the field refuses (`status: someday`
   on a project) stays a field of the item and the line says why, ending in
@@ -1496,12 +1501,20 @@ life site build ~/sites/garden                # content/ and then hugo → ~/sit
 life site serve ~/sites/garden                # preview on http://localhost:1313/ (Ctrl-C stops)
 ```
 
-- **What goes on the site.** An item is published when its frontmatter has
-  `publish: true`: `life <type> publish <ref>` adds it, `unpublish` removes it;
-  the globe button in the app's item view does the same, and `life <type> set
-  <ref> publish=true` or the editor work too. The mark
-  syncs like any other field. The site groups them by type: published notes
-  go to `/notes/`, projects to `/projects/`, articles to `/articles/`, whatever
+- **What goes on the site.** An article is on the site when its status is
+  `published` and its publish date is today or earlier: `life article publish
+  <ref> [--on day]` publishes it, `unpublish` makes it a draft; a later date
+  schedules it, and the first build on that day puts it on the site (each
+  build lists what is scheduled). Its page has the publish date, the summary
+  as its description, the cover attachment as its cover and its `url` as the
+  canonical address. Memos, notes, ideas, projects and whiteboards are
+  published when their frontmatter has `publish: true`: `life <type> publish
+  <ref>` adds it, `unpublish` removes it; the globe button in the app's item
+  view does the same, and `life <type> set <ref> publish=true` or the editor
+  work too. Tasks, events, journal entries, contacts, bookmarks and feeds
+  never go on the site. Both sync like any other field. The site groups them by type: published notes
+  go to `/notes/`, projects to `/projects/`, articles to `/articles/`,
+  whiteboards to `/whiteboards/`, whatever
   notebook they are in, and a type with nothing published has no section. To
   group by notebook instead, give `--notebook <slug>` (repeatable) to `init`;
   a section can also take only some types of some notebooks (see
@@ -1511,7 +1524,7 @@ life site serve ~/sites/garden                # preview on http://localhost:1313
 - **Pages.** Each item becomes `content/<section>/<slug>/index.md`, with the
   attachments its text uses next to it. The slug comes from the title (set the
   field `slug` to choose it). Two more fields of your own go on the page:
-  `description` (`life article set <ref> "description=…"`), which themes show
+  `description` (`life note set <ref> "description=…"`), which themes show
   as its summary, and `cover` (`true` for the first image the text uses, or
   that image's file name), for themes that show a cover. No other field you
   add is published. Links to other published items become links to
@@ -1644,7 +1657,7 @@ articles   article_get          read    Read an article
 articles   article_categories   read    List article categories
 articles   article_create       write   Create an article
 articles   article_update       write   Change an article
-articles   article_set_status   write   Mark an article read
+articles   article_set_status   write   Publish or unpublish an article
 articles   article_archive      write   Archive an article
 articles   notebooks_list       read    List notebooks
 articles   tags_list            read    List tags
@@ -1723,9 +1736,9 @@ tasks      task_done            write   Complete a task
 | `note_update` | Changes title, notebook, tags, pinned, `source`, `category` and the body (the whole body, exact replacements, or text appended). It takes the `updated` value the assistant read and is refused if the note changed since, so nothing written elsewhere is overwritten |
 | `note_archive` | Archives a note, or takes it out of the archive |
 | `notebooks_list`, `tags_list` | Notebooks (and the default one) and tags with counts; offered once, by every item toolset |
-| `articles_list`, `articles_search`, `article_get`, `article_categories`, `article_update`, `article_archive` | The same for articles; `articles_list` also filters by `read_status` (`unread`, `reading`, `read`) |
-| `article_create` | A new article: title, body (the content or your notes), notebook, tags, `url`, `author`, `site`, `category`, `published` (YYYY-MM-DD), `read_status` (default `unread`), `rating` (1–5). Refused when an article with the same URL is already saved (archived ones too; a trailing slash does not count): the message names it |
-| `article_set_status` | Sets `read_status` and optionally `rating` (0 takes it away) without an `updated` value |
+| `articles_list`, `articles_search`, `article_get`, `article_categories`, `article_update`, `article_archive` | The same for articles; `articles_list` also filters by `status` (`draft`, `scheduled`, `published`) |
+| `article_create` | A new article, a draft unless `status` says published: title, body, notebook, tags, `status`, `published` (YYYY-MM-DD), `summary`, `cover` (an attachment ID), `url`, `author`, `category`. Refused when an article with the same URL is already saved (archived ones too; a trailing slash does not count): the message names it |
+| `article_set_status` | Publishes an article (`published`, today or on the day given; a later day schedules it) or makes it a draft again, without an `updated` value |
 | `memos_…`, `memo_…` | The same tools for memos: no title needed (the first line is the title), field `due` |
 | `ideas_…`, `idea_…` | The same for ideas; `ideas_list` filters by `status` (`seed`, `growing`, `ready`, `done`, `dropped`) |
 | `idea_promote` | Makes a project from an idea, linked both ways, as `life idea promote` |

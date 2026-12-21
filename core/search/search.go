@@ -267,8 +267,9 @@ func (q Query) itemPart(ctx context.Context, db *store.DB, text bool, now string
 		args = append(args, t, len(t)+1, t+"/")
 	}
 	if q.Status != "" {
-		where = append(where, `coalesce(json_extract(i.meta, '$.status'), json_extract(i.meta, '$.read_status')) = ?`)
-		args = append(args, q.Status)
+		w, a := store.StatusClause("i.", q.Status, "")
+		where = append(where, w)
+		args = append(args, a...)
 	}
 	switch q.Archived {
 	case store.ArchivedExclude:

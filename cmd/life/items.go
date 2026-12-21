@@ -24,7 +24,7 @@ var typeHelp = map[model.ItemType]string{
 	model.TypeNote:     "Long-lived reference notes",
 	model.TypeProject:  "Projects that group notes and ideas",
 	model.TypeIdea:     "Ideas with a lifecycle (seed → growing → ready → done)",
-	model.TypeArticle:  "Saved or written articles",
+	model.TypeArticle:  "Articles: your own writing for the website, published by their status",
 	model.TypeBookmark: "Bookmarks: web links, kept in folders (categories), with a read-later list",
 	model.TypeFeed:     "Feeds (RSS, Atom, JSON Feed, YouTube) the server reads",
 }
@@ -58,8 +58,10 @@ func (e *env) itemCommand(t model.ItemType) *cobra.Command {
 	case model.TypeNote:
 	case model.TypeIdea:
 		cmd.AddCommand(e.promoteCmd())
-	case model.TypeArticle, model.TypeBookmark, model.TypeFeed:
+	case model.TypeBookmark, model.TypeFeed:
 		cmd.AddCommand(e.urlAddCmd(t))
+	case model.TypeArticle:
+		cmd.AddCommand(articleAddGone())
 	}
 	if t == model.TypeBookmark {
 		cmd.AddCommand(e.bookmarkCommands()...)
@@ -76,6 +78,7 @@ type newOpts struct {
 	noEdit     bool
 	title      string // add <url>
 	noFetch    bool   // feed add <url>
+	later      bool   // bookmark add <url>: on the read-later list
 }
 
 func (e *env) newCmd(t model.ItemType) *cobra.Command {
@@ -190,7 +193,14 @@ func (e *env) listCmd(t model.ItemType) *cobra.Command {
 	}
 	f := cmd.Flags()
 	f.StringArrayVar(&o.tags, "tag", nil, "only items with this tag or a child of it (repeatable)")
-	f.StringVar(&o.status, "status", "", "only this status (ideas, projects) or read status (articles)")
+	statusHelp := "only this status (ideas, projects)"
+	switch {
+	case model.WebType(t):
+		statusHelp = "only articles in this state: draft, scheduled (published on a later day) or published"
+	case t == model.TypeBookmark:
+		statusHelp = "only this reading state: unread, reading or read"
+	}
+	f.StringVar(&o.status, "status", "", statusHelp)
 	f.BoolVar(&o.archived, "archived", false, "list archived items instead of active ones")
 	f.BoolVar(&o.all, "all", false, "list active and archived items")
 	f.StringVar(&o.sort, "sort", "updated", "updated or created (newest first), title (A to Z); updated-asc, created-asc or title-desc the other way round")
@@ -548,15 +558,31 @@ func (e *env) promoteCmd() *cobra.Command {
 	}
 }
 
+// articleAddGone is `life article add`, which saved a web page to read
+// later until articles became your own writing (decision 0127): it says
+// where that went.
+func articleAddGone() *cobra.Command {
+	return &cobra.Command{
+		Use:    "add <url>",
+		Short:  "Gone: save a page to read later with life bookmark add --later",
+		Hidden: true,
+		Args:   cobra.ArbitraryArgs,
+		// Any flag of the old command still reaches the hint.
+		DisableFlagParsing: true,
+		RunE: func(*cobra.Command, []string) error {
+			return usagef("articles are your own writing now: save a page to read later with life bookmark add --later <url>, or write one with life article new")
+		},
+	}
+}
+
 var addHelp = map[model.ItemType]string{
-	model.TypeArticle:  "Save an article by URL (fetching its content is a later feature)",
 	model.TypeBookmark: "Bookmark a URL; a URL already bookmarked is refused",
 	model.TypeFeed:     "Add a feed by its address or its site's; a feed already added is refused",
 }
 
-// urlAddCmd is `life article|bookmark|feed add <url>`: a new item of type t
-// with its url field set (decision 0112). Bookmarks and feeds refuse a URL
-// one of their type already has; articles do not, as before.
+// urlAddCmd is `life bookmark|feed add <url>`: a new item of type t with
+// its url field set (decision 0112), refused when one of its type has the
+// URL already.
 func (e *env) urlAddCmd(t model.ItemType) *cobra.Command {
 	var o newOpts
 	cmd := &cobra.Command{
@@ -584,10 +610,8 @@ func (e *env) urlAddCmd(t model.ItemType) *cobra.Command {
 					return err
 				}
 			}
-			if t != model.TypeArticle {
-				if err := a.items.NoDuplicateURL(ctx, it); err != nil {
-					return err
-				}
+			if err := a.items.NoDuplicateURL(ctx, it); err != nil {
+				return err
 			}
 			if o.title != "" {
 				it.Title = o.title
@@ -600,6 +624,9 @@ func (e *env) urlAddCmd(t model.ItemType) *cobra.Command {
 			switch t {
 			case model.TypeBookmark: // in the notebook bookmarks by default (decision 0114)
 				it.Meta.(*model.BookmarkMeta).AddedVia = model.ViaCLI // decision 0119
+				if o.later {
+					it.Meta.(*model.BookmarkMeta).ReadStatus = model.ReadUnread
+				}
 				save = func(ctx context.Context, it *model.Item, slug string) error {
 					return bookmarks.Save(ctx, a.items, it, slug)
 				}
@@ -617,6 +644,9 @@ func (e *env) urlAddCmd(t model.ItemType) *cobra.Command {
 	cmd.Flags().StringVar(&o.title, "title", "", "title (default: the URL; a feed's own title for feeds)")
 	if t == model.TypeFeed {
 		cmd.Flags().BoolVar(&o.noFetch, "no-fetch", false, "add the URL as given, without finding the feed or its title")
+	}
+	if t == model.TypeBookmark {
+		cmd.Flags().BoolVar(&o.later, "later", false, "put it on the read-later list (read_status unread)")
 	}
 	cmd.Flags().StringArrayVar(&o.tags, "tag", nil, "add a tag (repeatable)")
 	cmd.Flags().StringVar(&o.collection, "collection", "", "notebook slug")

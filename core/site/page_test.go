@@ -194,7 +194,7 @@ params:
 # Buy milk
 soon
 `},
-		{"site keys only", &model.Item{ID: idA, Type: model.TypeArticle, Title: "Read", Meta: &model.ArticleMeta{ReadStatus: "read"},
+		{"site keys only", &model.Item{ID: idA, Type: model.TypeNote, Title: "Read", Meta: &model.NoteMeta{},
 			Extra:   map[string]any{"description": " Why it matters. ", "cover": "cover.png", "publish": true, "secret": "keep me off the web"},
 			Created: ts("2026-01-02T03:04:05Z"), Updated: ts("2026-01-02T03:04:05Z")},
 			`---
@@ -205,12 +205,11 @@ lastmod: "2026-01-02T03:04:05Z"
 params:
     cover: cover.png
     life_id: 01JD8K2Q7XG4M9T3V5W8Y0ZB1A
-    life_type: article
-    read_status: read
+    life_type: note
 ---
 
 `},
-		{"cover true, blank description", &model.Item{ID: idA, Type: model.TypeArticle, Title: "Read", Meta: &model.ArticleMeta{ReadStatus: "unread"},
+		{"cover true, blank description", &model.Item{ID: idA, Type: model.TypeNote, Title: "Read", Meta: &model.NoteMeta{},
 			Extra:   map[string]any{"description": 5, "cover": true},
 			Created: ts("2026-01-02T03:04:05Z"), Updated: ts("2026-01-02T03:04:05Z")},
 			`---
@@ -220,8 +219,47 @@ lastmod: "2026-01-02T03:04:05Z"
 params:
     cover: true
     life_id: 01JD8K2Q7XG4M9T3V5W8Y0ZB1A
+    life_type: note
+---
+
+`},
+		// A website item (decision 0127): dated on its publish day; its
+		// summary and cover win over the extra keys; its status, summary
+		// and cover ID are no params; its URL is the canonical one.
+		{"published article", &model.Item{ID: idA, Type: model.TypeArticle, Title: "Runners",
+			Meta: &model.ArticleMeta{WebFields: model.WebFields{Status: model.WebPublished, Published: "2026-12-07",
+				Summary: " Build on every system. ", Cover: attI}, URL: "https://dev.example.org/runners", Author: "Ann", Category: "Dev"},
+			Extra:   map[string]any{"description": "old", "cover": "old.png", "publish": true},
+			Created: ts("2026-01-02T03:04:05Z"), Updated: ts("2026-12-08T03:04:05Z")},
+			`---
+title: Runners
+description: Build on every system.
+date: "2026-12-07"
+lastmod: "2026-12-08T03:04:05Z"
+categories:
+    - Dev
+params:
+    author: Ann
+    canonical: https://dev.example.org/runners
+    category: Dev
+    cover: Photo-1.png
+    life_id: 01JD8K2Q7XG4M9T3V5W8Y0ZB1A
     life_type: article
-    read_status: unread
+    url: https://dev.example.org/runners
+---
+
+`},
+		{"article without a date or cover", &model.Item{ID: idA, Type: model.TypeArticle, Title: "Plain",
+			Meta:    &model.ArticleMeta{WebFields: model.WebFields{Status: model.WebPublished, Cover: "01JD8K2Q7XG4M9T3V5W8Y0ZB9Z"}},
+			Extra:   map[string]any{},
+			Created: ts("2026-01-02T03:04:05Z"), Updated: ts("2026-01-02T03:04:05Z")},
+			`---
+title: Plain
+date: "2026-01-02T03:04:05Z"
+lastmod: "2026-01-02T03:04:05Z"
+params:
+    life_id: 01JD8K2Q7XG4M9T3V5W8Y0ZB1A
+    life_type: article
 ---
 
 `},
@@ -276,5 +314,21 @@ func TestHasDiagrams(t *testing.T) {
 		if got := HasDiagrams(body); got != want {
 			t.Errorf("%q: %v, want %v", body, got, want)
 		}
+	}
+}
+
+// A website item's cover is copied into its bundle, as an attachment its
+// body uses would be (decision 0127).
+func TestRenderPageCoverFile(t *testing.T) {
+	ts := func(s string) model.Timestamp { tt, _ := time.Parse(time.RFC3339, s); return model.Timestamp{Time: tt} }
+	it := &model.Item{ID: idA, Type: model.TypeArticle, Title: "C", Body: "![x](attachment:" + attI + ")",
+		Meta:    &model.ArticleMeta{WebFields: model.WebFields{Status: model.WebPublished, Cover: attI}},
+		Created: ts("2026-01-02T03:04:05Z"), Updated: ts("2026-01-02T03:04:05Z")}
+	_, files, err := RenderPage(Page{Item: it, Section: "articles", Slug: "c"}, testLookup())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(files) != 1 || files[0].Name != "Photo-1.png" || files[0].SHA256 != "aa" {
+		t.Errorf("files %+v: the cover and the body's image are one file", files)
 	}
 }

@@ -42,8 +42,14 @@ type Item struct {
 	Links    []string `json:"links"`
 	Pinned   bool     `json:"pinned"`
 	Archived bool     `json:"archived"`
-	// Published: marked for the website (extra key publish, decision 0042).
+	// Published: on the website: marked with the globe (extra key publish,
+	// decision 0042), or for a website item, published and not scheduled
+	// (decision 0127).
 	Published bool `json:"published"`
+	// Web: a website item, published by its status, not the globe.
+	Web bool `json:"web"`
+	// Scheduled: a website item published on a later day.
+	Scheduled bool `json:"scheduled"`
 	// Board: a whiteboard, a note marked board: true (decision 0089).
 	Board   bool    `json:"board"`
 	Fields  []Field `json:"fields"`
@@ -66,8 +72,9 @@ type ItemSummary struct {
 	Published bool     `json:"published"`
 	Board     bool     `json:"board"`              // a whiteboard (decision 0089)
 	Picture   string   `json:"picture,omitempty"`  // a whiteboard's picture (board.svg) for its thumbnail; "" before its first save (decision 0108)
-	Status    string   `json:"status,omitempty"`   // idea/project status, article read_status
+	Status    string   `json:"status,omitempty"`   // idea/project status; a website item's draft, scheduled or published; a bookmark's read_status
 	Due       string   `json:"due,omitempty"`      // memo/project due date
+	Date      string   `json:"date,omitempty"`     // a website item's publish date (decision 0127)
 	Category  string   `json:"category,omitempty"` // notes, projects, articles, bookmarks, feeds (decisions 0041, 0080)
 	URL       string   `json:"url,omitempty"`      // an article's, bookmark's or feed's (decision 0114)
 	Created   string   `json:"created"`
@@ -141,7 +148,7 @@ func (s *ItemService) List(f ItemFilter) ([]ItemSummary, error) {
 
 // storeFilter is the store's filter for f.
 func (s *ItemService) storeFilter(ctx context.Context, f ItemFilter) (store.ItemFilter, error) {
-	sf := store.ItemFilter{Tags: f.Tags, Status: f.Status, Category: f.Category, NoCategory: f.NoCategory, Pinned: f.Pinned, Text: f.Text,
+	sf := store.ItemFilter{Tags: f.Tags, Status: f.Status, Today: s.a.day(), Category: f.Category, NoCategory: f.NoCategory, Pinned: f.Pinned, Text: f.Text,
 		PinnedFirst: f.PinnedFirst, Sort: f.Sort, Limit: f.Limit}
 	if f.Type != "" {
 		t, err := model.ParseItemType(f.Type)
@@ -190,11 +197,17 @@ func (s *ItemService) storeFilter(ctx context.Context, f ItemFilter) (store.Item
 
 func (s *ItemService) summary(it *model.Item, nb map[string]string, title func(string) string) ItemSummary {
 	sum := ItemSummary{ID: it.ID, Type: string(it.Type), Title: it.DisplayTitle(), Notebook: nb[it.CollectionID],
-		Tags: nonNil(it.Tags), Pinned: it.Pinned, Archived: it.Archived, Published: site.IsPublished(it),
+		Tags: nonNil(it.Tags), Pinned: it.Pinned, Archived: it.Archived, Published: site.OnSite(it, s.a.day()),
 		Board: items.IsBoard(it), Created: s.a.ts(it.Created.Time), Updated: s.a.ts(it.Updated.Time), Excerpt: excerpt(it, title)}
 	for _, name := range []string{"status", "read_status"} {
 		if f, ok := model.MetaFieldByName(it.Meta, name); ok {
 			sum.Status = f.String()
+		}
+	}
+	if w, ok := it.Meta.(model.WebMeta); ok {
+		sum.Date = string(w.Web().Published)
+		if w.Web().IsScheduled(s.a.day()) {
+			sum.Status = "scheduled"
 		}
 	}
 	if f, ok := model.MetaFieldByName(it.Meta, "due"); ok {
@@ -297,9 +310,13 @@ func (s *ItemService) Get(id string) (*Item, error) {
 func (s *ItemService) item(ctx context.Context, it *model.Item) *Item {
 	slug, _ := s.a.c.Items.CollectionSlug(ctx, it.CollectionID)
 	out := &Item{ID: it.ID, Type: string(it.Type), Title: it.DisplayTitle(), RawTitle: it.Title, Notebook: slug,
-		Tags: nonNil(it.Tags), Links: []string{}, Pinned: it.Pinned, Archived: it.Archived, Published: site.IsPublished(it), Board: items.IsBoard(it), Fields: []Field{},
+		Tags: nonNil(it.Tags), Links: []string{}, Pinned: it.Pinned, Archived: it.Archived, Published: site.OnSite(it, s.a.day()),
+		Web: model.WebType(it.Type), Board: items.IsBoard(it), Fields: []Field{},
 		Body: it.Body, Created: s.a.ts(it.Created.Time), Updated: s.a.ts(it.Updated.Time), Rev: it.Rev,
 		Editing: s.a.c.Flow.HasBuffer(it.ID)}
+	if w, ok := it.Meta.(model.WebMeta); ok {
+		out.Scheduled = w.Web().IsScheduled(s.a.day())
+	}
 	for _, l := range it.Links {
 		out.Links = append(out.Links, l.String())
 	}
@@ -382,19 +399,50 @@ func (s *ItemService) Set(id string, exprs []string) (*Item, error) {
 	return s.item(ctx, it), nil
 }
 
-// Publish marks an item for the website (on) or takes the mark off, as
-// `life <type> publish|unpublish` does: the extra key publish (decision
-// 0042). Nothing is saved when the mark is already as asked.
+// Publish puts an item on the website (on) or takes it off, as `life
+// <type> publish|unpublish` does: the user's own items with the globe, the
+// extra key publish (decision 0042); a website item by its status, today
+// or on the date it has (decision 0127). Nothing is saved when it is
+// already as asked.
 func (s *ItemService) Publish(id string, on bool) (*Item, error) {
 	ctx := s.ctx()
 	it, err := s.a.c.Items.Get(ctx, id)
 	if err != nil {
 		return nil, err
 	}
-	if on && !model.Publishable(it.Type) {
+	if model.WebType(it.Type) {
+		st := model.WebDraft
+		if on {
+			st = model.WebPublished
+		}
+		return s.SetWebStatus(id, string(st), "")
+	}
+	if on && !model.GlobeType(it.Type) {
 		return nil, &model.ValidationError{Field: "publish", Msg: fmt.Sprintf("%ss are not published on the website", it.Type)}
 	}
 	if site.SetPublished(it, on) {
+		if err := s.a.c.Items.Save(ctx, it, ""); err != nil {
+			return nil, err
+		}
+		s.a.changed()
+	}
+	return s.item(ctx, it), nil
+}
+
+// SetWebStatus publishes a website item (status published) or makes it a
+// draft, on day (YYYY-MM-DD; "" keeps its date, or today when it is
+// published without one). A day after today schedules it (decision 0127).
+func (s *ItemService) SetWebStatus(id, status, day string) (*Item, error) {
+	ctx := s.ctx()
+	it, err := s.a.c.Items.Get(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	changed, err := items.SetWebStatus(it, model.WebStatus(status), model.Date(day), s.a.day())
+	if err != nil {
+		return nil, err
+	}
+	if changed {
 		if err := s.a.c.Items.Save(ctx, it, ""); err != nil {
 			return nil, err
 		}

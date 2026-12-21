@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"life/core/exportfmt"
+	"life/core/model"
 	"life/core/site"
 )
 
@@ -57,6 +58,8 @@ type SitePage struct {
 	Title   string `json:"title"`
 	Section string `json:"section,omitempty"`
 	URL     string `json:"url,omitempty"`
+	// Published is a scheduled item's day.
+	Published string `json:"published,omitempty"`
 }
 
 // SiteState is what the Website page shows.
@@ -72,6 +75,7 @@ type SiteState struct {
 	Sections    []SiteSection `json:"sections"`
 	Pages       []SitePage    `json:"pages"`     // what a build publishes
 	Elsewhere   []SitePage    `json:"elsewhere"` // marked, but no section takes them
+	Scheduled   []SitePage    `json:"scheduled"` // website items published on a later day, soonest first (decision 0127)
 	Serving     string        `json:"serving"`   // the first preview server's URL, "" = stopped
 	Previews    []SitePreview `json:"previews"`  // every preview server
 }
@@ -131,7 +135,7 @@ func (s *SiteService) State() (*SiteState, error) {
 	if err != nil {
 		return nil, err
 	}
-	st := &SiteState{Dir: dir, Layout: site.LayoutSingle, Sections: []SiteSection{}, Pages: []SitePage{}, Elsewhere: []SitePage{},
+	st := &SiteState{Dir: dir, Layout: site.LayoutSingle, Sections: []SiteSection{}, Pages: []SitePage{}, Elsewhere: []SitePage{}, Scheduled: []SitePage{},
 		Warnings: []string{}, Previews: []SitePreview{}}
 	s.mu.Lock()
 	st.Previews = append(st.Previews, s.previews...)
@@ -151,6 +155,7 @@ func (s *SiteService) State() (*SiteState, error) {
 		st.Error = err.Error()
 		return st, nil
 	}
+	c.Today = s.a.day()
 	if err != nil {
 		st.Error = err.Error()
 	}
@@ -196,6 +201,10 @@ func (s *SiteService) State() (*SiteState, error) {
 	}
 	for _, it := range res.Elsewhere {
 		st.Elsewhere = append(st.Elsewhere, SitePage{ID: it.ID, Type: string(it.Type), Title: it.DisplayTitle()})
+	}
+	for _, it := range res.Scheduled {
+		st.Scheduled = append(st.Scheduled, SitePage{ID: it.ID, Type: string(it.Type), Title: it.DisplayTitle(),
+			Published: string(it.Meta.(model.WebMeta).Web().Published)})
 	}
 	return st, nil
 }
@@ -372,6 +381,7 @@ func (s *SiteService) config() (string, *site.Config, error) {
 	if c == nil {
 		return "", nil, err
 	}
+	c.Today = s.a.day() // scheduled items wait for their day (decision 0127)
 	return dir, c, nil
 }
 

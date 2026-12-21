@@ -25,6 +25,10 @@ import (
 // recorded is not imported again.
 const ExtraImportedFrom = "imported_from"
 
+// ExtraImportedPrefix goes before a frontmatter key the item's type drops
+// from its documents (an article's rating, decision 0127): imported_rating.
+const ExtraImportedPrefix = "imported_"
+
 // Options of an import.
 type Options struct {
 	Dir      string // the folder to read

@@ -15,7 +15,7 @@ func TestMetaFieldNames(t *testing.T) {
 		TypeNote:     {"source", "category"},
 		TypeIdea:     {"status", "promoted_to"},
 		TypeProject:  {"status", "start", "due", "area", "category", "sources", "websites"},
-		TypeArticle:  {"url", "author", "site", "category", "published", "read_status", "rating"},
+		TypeArticle:  {"status", "published", "summary", "cover", "url", "author", "category"},
 		TypeBookmark: {"url", "site", "category", "read_status", "added_via"},
 	}
 	for typ, names := range want {
@@ -26,21 +26,24 @@ func TestMetaFieldNames(t *testing.T) {
 }
 
 func TestMetaFieldSet(t *testing.T) {
-	m := &ArticleMeta{}
 	cases := []struct {
+		m         Meta
 		field, in string
 		want      any
 		ok        bool
 	}{
-		{"rating", "4", 4, true},
-		{"rating", "", nil, true},
-		{"rating", "x", nil, false},
-		{"published", "2026-01-02", "2026-01-02", true},
-		{"author", "Ann", "Ann", true},
-		{"author", "", nil, true},
+		{&FeedMeta{}, "refresh", "60", 60, true},
+		{&FeedMeta{}, "refresh", "", nil, true},
+		{&FeedMeta{}, "refresh", "x", nil, false},
+		{&ArticleMeta{}, "published", "2026-01-02", "2026-01-02", true},
+		{&ArticleMeta{}, "author", "Ann", "Ann", true},
+		{&ArticleMeta{}, "author", "", nil, true},
+		// The website fields are reached through the embedded WebFields.
+		{&ArticleMeta{}, "status", "published", "published", true},
+		{&ArticleMeta{}, "summary", "Short", "Short", true},
 	}
 	for _, c := range cases {
-		f, ok := MetaFieldByName(m, c.field)
+		f, ok := MetaFieldByName(c.m, c.field)
 		if !ok {
 			t.Fatalf("no field %s", c.field)
 		}
@@ -53,7 +56,12 @@ func TestMetaFieldSet(t *testing.T) {
 			t.Errorf("Set(%s, %q): value %v, want %v", c.field, c.in, f.Value(), c.want)
 		}
 	}
-	f, _ := MetaFieldByName(m, "rating")
+	a := &ArticleMeta{}
+	f, _ := MetaFieldByName(a, "status")
+	if err := f.Set("published"); err != nil || a.Status != WebPublished {
+		t.Errorf("status writes through: %v, %q", err, a.Status)
+	}
+	f, _ = MetaFieldByName(&FeedMeta{}, "refresh")
 	for _, v := range []any{json.Number("3"), int64(2), 5.0, "1"} {
 		if err := f.SetValue(v); err != nil {
 			t.Errorf("SetValue(%#v): %v", v, err)
@@ -62,8 +70,10 @@ func TestMetaFieldSet(t *testing.T) {
 	if err := f.SetValue(true); err == nil {
 		t.Error("SetValue(true) on an int field: no error")
 	}
-	if _, ok := MetaFieldByName(m, "status"); ok {
-		t.Error("article has no status field")
+	for _, k := range []string{"read_status", "rating", "site"} {
+		if _, ok := MetaFieldByName(a, k); ok {
+			t.Errorf("article has no %s field", k)
+		}
 	}
 }
 

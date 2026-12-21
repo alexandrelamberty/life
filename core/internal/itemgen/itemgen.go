@@ -98,6 +98,12 @@ func optText() *rapid.Generator[string] {
 	return rapid.OneOf(rapid.Just(""), Text(20))
 }
 
+// summary generates a website item's summary: text with line breaks but
+// no other control characters.
+func summary() *rapid.Generator[string] {
+	return rapid.OneOf(rapid.Just(""), rapid.StringMatching(`[a-zA-Z0-9 .,:'"#é€-]{1,30}(\n[a-zA-Z0-9 .,:é-]{0,20}){0,2}`))
+}
+
 // Meta generates valid type-specific fields for t.
 func Meta(t model.ItemType) *rapid.Generator[model.Meta] {
 	return rapid.Custom(func(rt *rapid.T) model.Meta {
@@ -136,10 +142,12 @@ func Meta(t model.ItemType) *rapid.Generator[model.Meta] {
 			}
 		default:
 			return &model.ArticleMeta{
-				URL: optURL().Draw(rt, "url"), Author: optText().Draw(rt, "author"), Site: optText().Draw(rt, "site"),
-				Published:  date().Draw(rt, "published"),
-				ReadStatus: rapid.SampledFrom([]model.ReadStatus{model.ReadUnread, model.ReadReading, model.ReadRead}).Draw(rt, "read_status"),
-				Rating:     rapid.IntRange(0, 5).Draw(rt, "rating"),
+				WebFields: model.WebFields{
+					Status:    rapid.SampledFrom([]model.WebStatus{model.WebDraft, model.WebPublished}).Draw(rt, "status"),
+					Published: date().Draw(rt, "published"), Summary: summary().Draw(rt, "summary"),
+					Cover: rapid.SampledFrom([]string{"", ID().Draw(rt, "cover")}).Draw(rt, "has cover"),
+				},
+				URL: optURL().Draw(rt, "url"), Author: optText().Draw(rt, "author"), Category: category().Draw(rt, "category"),
 			}
 		}
 	})

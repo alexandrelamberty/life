@@ -103,6 +103,24 @@ func RenderPage(p Page, l Lookup) ([]byte, []File, error) {
 			f.Params[CoverKey] = c
 		}
 	}
+	bf := bundleFiles{lookup: l}
+	web, isWeb := it.Meta.(model.WebMeta)
+	if isWeb {
+		// A website item (decision 0127): dated on its publish day, its
+		// summary the description and its cover one of its attachments.
+		w := web.Web()
+		if w.Published != "" {
+			f.Date = string(w.Published)
+		}
+		if s := strings.TrimSpace(w.Summary); s != "" {
+			f.Description = s
+		}
+		if w.Cover != "" {
+			if name, _, ok := bf.add(w.Cover); ok {
+				f.Params[CoverKey] = name
+			}
+		}
+	}
 	if it.Meta != nil {
 		b, err := json.Marshal(it.Meta)
 		if err != nil {
@@ -113,6 +131,9 @@ func RenderPage(p Page, l Lookup) ([]byte, []File, error) {
 			return nil, nil, err
 		}
 		for k, v := range m {
+			if isWeb && webOnly[k] {
+				continue
+			}
 			if v != nil && v != "" {
 				f.Params[k] = v
 			}
@@ -120,12 +141,14 @@ func RenderPage(p Page, l Lookup) ([]byte, []File, error) {
 		if cat, _ := m["category"].(string); cat != "" {
 			f.Categories = []string{cat}
 		}
+		if u, _ := m["url"].(string); isWeb && u != "" {
+			f.Params["canonical"] = u // where it first appeared
+		}
 	}
 	fm, err := yaml.Marshal(f)
 	if err != nil {
 		return nil, nil, err
 	}
-	bf := bundleFiles{lookup: l}
 	body := transformBody(it.Body, p, l, &bf)
 	var b bytes.Buffer
 	b.WriteString("---\n")
@@ -137,6 +160,10 @@ func RenderPage(p Page, l Lookup) ([]byte, []File, error) {
 	}
 	return b.Bytes(), bf.files, nil
 }
+
+// webOnly are the website fields that are the page's date, description
+// and cover rather than params; status is always published on the site.
+var webOnly = map[string]bool{"status": true, "published": true, "summary": true, "cover": true}
 
 // bundleFiles names the attachments of one page, each once.
 type bundleFiles struct {

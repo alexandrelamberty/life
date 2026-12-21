@@ -9,10 +9,12 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/spf13/cobra"
 
 	"life/core/doc"
+	"life/core/items"
 	"life/core/model"
 	"life/core/site"
 )
@@ -310,6 +312,7 @@ func (e *env) generate(ctx context.Context, dir string, dry bool) (*site.Config,
 	if err != nil {
 		return nil, nil, err
 	}
+	c.Today = model.DateOf(a.dav.Now().In(a.dav.Location())) // scheduled items wait for their day
 	res, err := site.Generate(ctx, a.db, dir, c, e.files(a), dry)
 	if err == nil {
 		if w := site.CheckTheme(ctx, c, dir, site.CurrentTheme(dir)); w != "" {
@@ -329,6 +332,12 @@ func (e *env) reportBuild(res *site.Result, dry bool) {
 		fmt.Fprintf(e.stderr, "note: %d published items match no section, so they are not on the site:\n", n)
 		for _, it := range res.Elsewhere {
 			fmt.Fprintf(e.stderr, "  %s  %-7s  %s\n", it.ID, it.Type, it.DisplayTitle())
+		}
+	}
+	if n := len(res.Scheduled); n > 0 {
+		fmt.Fprintf(e.stderr, "note: %d scheduled, on the site from the first build on or after their day:\n", n)
+		for _, it := range res.Scheduled {
+			fmt.Fprintf(e.stderr, "  %s  %s  %s\n", it.ID, it.Meta.(model.WebMeta).Web().Published, it.DisplayTitle())
 		}
 	}
 	if n := len(res.MissingFiles); n > 0 {
@@ -353,21 +362,44 @@ func buildJSON(res *site.Result) any {
 	for _, it := range res.Elsewhere {
 		elsewhere = append(elsewhere, it.ID)
 	}
+	scheduled := []map[string]string{}
+	for _, it := range res.Scheduled {
+		scheduled = append(scheduled, map[string]string{"id": it.ID, "title": it.DisplayTitle(), "published": string(it.Meta.(model.WebMeta).Web().Published)})
+	}
 	missing := res.MissingFiles
 	if missing == nil {
 		missing = []string{}
 	}
-	return map[string]any{"pages": pages, "elsewhere": elsewhere, "written": res.Written, "removed": res.Removed, "missing_files": missing}
+	return map[string]any{"pages": pages, "elsewhere": elsewhere, "scheduled": scheduled, "written": res.Written, "removed": res.Removed, "missing_files": missing}
 }
 
-// publishCmd is `life <type> publish|unpublish <ref>`: the mark that puts
-// an item on the website (extra key publish).
-func (e *env) publishCmd(t model.ItemType, on bool) *cobra.Command {
-	use, short := "publish <ref>", fmt.Sprintf("Mark a %s for the website (life site build)", t)
-	if !on {
-		use, short = "unpublish <ref>", fmt.Sprintf("Take a %s off the website", t)
+// aType is the type with its article: "a note", "an idea".
+func aType(t model.ItemType) string {
+	if strings.ContainsRune("aeiou", rune(t[0])) {
+		return "an " + string(t)
 	}
-	return &cobra.Command{
+	return "a " + string(t)
+}
+
+// publishCmd is `life <type> publish|unpublish <ref>`. A website type
+// (decision 0127) is published by its status: publish sets it, on --on's
+// day, else the date it has, else today; a later day schedules it.
+// unpublish makes it a draft again. The user's own types are put on the
+// website with the globe, the extra key publish.
+func (e *env) publishCmd(t model.ItemType, on bool) *cobra.Command {
+	use, short := "publish <ref>", fmt.Sprintf("Mark %s for the website (life site build)", aType(t))
+	if !on {
+		use, short = "unpublish <ref>", fmt.Sprintf("Take %s off the website", aType(t))
+	}
+	web := model.WebType(t)
+	if web {
+		short = fmt.Sprintf("Publish %s on the website: today, or on a day (--on)", aType(t))
+		if !on {
+			short = fmt.Sprintf("Make %s a draft again, off the website", aType(t))
+		}
+	}
+	var day string
+	cmd := &cobra.Command{
 		Use:               use,
 		Short:             short,
 		Args:              exactArgs(1, "<ref>"),
@@ -382,16 +414,48 @@ func (e *env) publishCmd(t model.ItemType, on bool) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if !site.SetPublished(it, on) {
-				fmt.Fprintf(e.stderr, "%s %q is already %s\n", it.Type, it.DisplayTitle(), map[bool]string{true: "published", false: "not published"}[on])
+			var changed bool
+			if web {
+				var at model.Date
+				if day != "" {
+					w, err := e.parseWhen(a, "on", day)
+					if err != nil {
+						return err
+					}
+					at = model.Date(fmt.Sprintf("%04d-%02d-%02d", w.Year, w.Month, w.Day))
+				}
+				st := model.WebDraft
+				if on {
+					st = model.WebPublished
+				}
+				if changed, err = items.SetWebStatus(it, st, at, model.DateOf(a.dav.Now().In(a.dav.Location()))); err != nil {
+					return err
+				}
+			} else {
+				changed = site.SetPublished(it, on)
+			}
+			if !changed {
+				state := map[bool]string{true: "published", false: "not published"}[on]
+				if web && !on {
+					state = "a draft"
+				}
+				fmt.Fprintf(e.stderr, "%s %q is already %s\n", it.Type, it.DisplayTitle(), state)
 				return nil
 			}
 			if err := a.items.Save(ctx, it, ""); err != nil {
 				return err
 			}
-			return e.reportItem(ctx, a, use[:len(use)-len(" <ref>")]+"ed", it)
+			verb := use[:len(use)-len(" <ref>")] + "ed"
+			if w, ok := it.Meta.(model.WebMeta); ok && w.Web().IsScheduled(model.DateOf(a.dav.Now().In(a.dav.Location()))) {
+				verb = "scheduled for " + string(w.Web().Published) + ":"
+			}
+			return e.reportItem(ctx, a, verb, it)
 		},
 	}
+	if web {
+		cmd.Flags().StringVar(&day, "on", "", "the publish date: YYYY-MM-DD or words (fri, +3d); a later day schedules it")
+	}
+	return cmd
 }
 
 // reportNotes prints what a build changed in the user's files.

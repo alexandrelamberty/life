@@ -216,6 +216,7 @@ func listTool[In listInput](k itemKind, desc string, more func(In, *store.ItemFi
 			if err != nil {
 				return listOutput{}, err
 			}
+			f.Today = env.today() // scheduled is read on the user's day
 			if more != nil {
 				if err := more(in, &f); err != nil {
 					return listOutput{}, err

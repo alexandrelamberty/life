@@ -4,9 +4,12 @@ import { t, tx } from './i18n.svelte'
 const status: Record<string, string[]> = {
   project: ['planned', 'active', 'paused', 'done', 'cancelled'],
   idea: ['seed', 'growing', 'ready', 'done', 'dropped'],
-  article: ['unread', 'reading', 'read'],
+  article: ['draft', 'published'], // a later publish date schedules it (decision 0127)
   bookmark: ['unread', 'reading', 'read'], // the list's filter: read_status (decision 0112)
 }
+
+/** webStatuses are a website item's states as the lists filter them (decision 0127). */
+export const webStatuses = ['draft', 'scheduled', 'published']
 
 // Fields with fixed values besides status. "" is a value the user can pick:
 // a plain bookmark has no reading state.
@@ -18,6 +21,15 @@ const fixed: Record<string, Record<string, string[]>> = {
 // i18n: status.*
 /** statusName is a status value as the lists and the properties panel show it. */
 export const statusName = (v: string) => tx(`status.${v}`, undefined, v)
+
+/**
+ * filterStatuses are the states a type's list filters by: a website type's
+ * draft, scheduled and published; else the status field's values.
+ */
+export function filterStatuses(type: string): string[] | null {
+  if (type === 'article') return webStatuses
+  return status[type] ?? null
+}
 
 /** choices lists the values of a field of an item type, or null for free text. */
 export function choices(type: string, field: string): string[] | null {

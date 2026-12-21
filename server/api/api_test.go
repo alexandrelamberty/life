@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"reflect"
 	"strconv"
 	"strings"
 	"testing"
@@ -510,5 +511,47 @@ func TestSnapshot(t *testing.T) {
 	epoch, _ := e.db.Epoch(ctx)
 	if end.Epoch != epoch || end.Cursor != 4 {
 		t.Errorf("trailer %q", lines[3])
+	}
+}
+
+// TestPushSchema1Article: a client of before v0.11 pushes an article with
+// read_status, rating and site and no status (decision 0127). The server
+// applies it, stores it as a draft without those keys, and serves that
+// form to the other clients.
+func TestPushSchema1Article(t *testing.T) {
+	e := newEnv(t)
+	nb := notebook("inbox")
+	id := model.NewID()
+	old := json.RawMessage(`{"id":"` + id + `","type":"article","title":"Forgejo runners","collection_id":"` + nb.ID + `",
+		"tags":[],"links":[],"pinned":false,"archived":false,
+		"meta":{"author":"Ann","published":"2026-12-07","read_status":"unread","rating":4,"site":"Example"},
+		"extra":{},"body":"text","schema_ver":1,"created":"2026-12-01T10:00:00.000Z","updated":"2026-12-01T10:00:00.000Z","rev":0}`)
+	op := syncapi.PushOp{OpID: model.NewID(), Entity: model.EntityItem, ID: id, Op: model.OpPut, Object: old}
+	r := e.push(putOp(model.EntityCollection, nb.ID, 0, nb), op)
+	if r[1].Status != syncapi.Applied {
+		t.Fatalf("push: %+v", r[1])
+	}
+	got, err := e.db.Item(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := &model.ArticleMeta{WebFields: model.WebFields{Status: model.WebDraft, Published: "2026-12-07"}, Author: "Ann"}
+	if !reflect.DeepEqual(got.Meta, want) || len(got.Extra) != 0 {
+		t.Errorf("stored meta %+v extra %v", got.Meta, got.Extra)
+	}
+	var p syncapi.PullResponse
+	if code := e.do("GET", syncapi.PathPull+"?since=0", nil, &p); code != 200 || len(p.Changes) != 2 {
+		t.Fatalf("pull: HTTP %d %+v", code, p)
+	}
+	var meta map[string]any
+	var obj struct {
+		Meta json.RawMessage `json:"meta"`
+	}
+	if err := json.Unmarshal(p.Changes[1].Object, &obj); err != nil {
+		t.Fatal(err)
+	}
+	json.Unmarshal(obj.Meta, &meta)
+	if meta["status"] != "draft" || meta["read_status"] != nil || meta["rating"] != nil || meta["site"] != nil {
+		t.Errorf("served meta %s", obj.Meta)
 	}
 }

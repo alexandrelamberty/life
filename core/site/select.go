@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"life/core/doc"
+	"life/core/items"
 	"life/core/model"
 	"life/core/store"
 )
@@ -27,9 +28,13 @@ type Selection struct {
 	// Elsewhere are items marked published that no section takes:
 	// reported, never published.
 	Elsewhere []*model.Item
+	// Scheduled are website items published on a later day: left out
+	// until the first build on or after that day (decision 0127), soonest
+	// first.
+	Scheduled []*model.Item
 }
 
-// Select finds the pages of the site: items marked published, live, in the
+// Select finds the pages of the site: items on the site (OnSite), live, in the
 // first section whose types and notebooks match (archived items only where
 // that section allows). The order is stable: by section (config order),
 // then created, then ID.
@@ -57,11 +62,15 @@ func Select(ctx context.Context, db *store.DB, c *Config) (*Selection, error) {
 	}
 	sel := &Selection{}
 	bySection := map[string][]*model.Item{}
+	today := c.today()
 	for _, it := range all {
-		if !IsPublished(it) {
+		if w, ok := it.Meta.(model.WebMeta); ok && w.Web().IsScheduled(today) && !it.Archived {
+			sel.Scheduled = append(sel.Scheduled, it)
+		}
+		if !OnSite(it, today) {
 			continue
 		}
-		i := slices.IndexFunc(c.Sections, func(s Section) bool { return s.Matches(it.Type, slugs[it.CollectionID]) })
+		i := slices.IndexFunc(c.Sections, func(s Section) bool { return s.Matches(it.Type, items.IsBoard(it), slugs[it.CollectionID]) })
 		if i < 0 {
 			sel.Elsewhere = append(sel.Elsewhere, it)
 			continue
@@ -72,6 +81,9 @@ func Select(ctx context.Context, db *store.DB, c *Config) (*Selection, error) {
 		}
 		bySection[s.Name] = append(bySection[s.Name], it)
 	}
+	slices.SortStableFunc(sel.Scheduled, func(a, b *model.Item) int {
+		return strings.Compare(string(a.Meta.(model.WebMeta).Web().Published), string(b.Meta.(model.WebMeta).Web().Published))
+	})
 	for _, s := range c.Sections {
 		its := bySection[s.Name]
 		slices.SortFunc(its, func(a, b *model.Item) int {

@@ -325,7 +325,7 @@ layout       = "single"                # single (default): one Hugo site; domain
 name      = "notes"        # lower-case letters, digits, - and _
 title     = "Notes"        # the section page's title and menu entry; default the name
 kind      = "items"        # items (default): published items; page: no items, you write its content
-types     = ["note"]       # memo, note, idea, project, article; empty or missing = every type
+types     = ["note"]       # memo, note, idea, project, article, whiteboard; empty or missing = every type
 notebooks = []             # notebook slugs; empty or missing = every notebook
 include_archived = false   # publish archived items too
 port      = 1314           # layout domains: its preview port; default 1313 + its place in the list
@@ -339,9 +339,13 @@ from then on (a build never changes it again, nor removes it once you edited
 it). With `layout = "domains"` no two sections may share a preview port. An item goes to the first section
 whose types and notebooks both match, so put a narrow section before a broad
 one; a published item that matches none is listed by each build and left out.
+`whiteboard` takes whiteboards (notes drawn as a board); `note` takes them too
+when no earlier section did, so a `whiteboards` section goes before `notes`.
+An article is published by its status and date, a scheduled one (published with
+a later date) waits for the first build on its day.
 A section with no published item is left out of the site (no page, no folder).
-`life site init` writes one section per type (`memos`, `notes`, `projects`,
-`ideas`, `articles`); with `--notebook` it writes one per notebook instead;
+`life site init` writes one section per type (`memos`, `whiteboards`, `notes`,
+`projects`, `ideas`, `articles`); with `--notebook` it writes one per notebook instead;
 each `--page <name>` adds a page section, and `--domains` sets
 `layout = "domains"` with a page section `home` first. With `layout =
 "domains"` the page section `home` is the site of the main domain (decision

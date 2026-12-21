@@ -1,6 +1,8 @@
 package mcp
 
 import (
+	"fmt"
+
 	"life/core/model"
 	"life/core/store"
 )
@@ -28,6 +30,15 @@ type bookmarksListInput struct {
 type feedsListInput struct {
 	listCommon
 	categoryFilter
+}
+
+// readStatus checks a bookmark's reading state filter.
+func readStatus(s string) error {
+	switch model.ReadStatus(s) {
+	case model.ReadUnread, model.ReadReading, model.ReadRead:
+		return nil
+	}
+	return &model.ValidationError{Field: "read_status", Msg: fmt.Sprintf("%q: want unread, reading or read", s)}
 }
 
 func init() {

@@ -12,6 +12,11 @@ What Life Suite does today, part by part. Planned features are in the
 - Lists sort by change, creation or title, either way round (`--sort title-desc`),
   with pinned items first if asked (`--pinned-first`).
 - Full-text search with filters, tags, links and backlinks.
+- Articles are your own writing for the website: a draft until you publish
+  it, with a publish date (a later one schedules it), a summary, a cover
+  picture and, for a piece first published elsewhere, its address. Articles
+  saved before v0.11 are drafts. `life bookmark add --later <url>` saves a
+  page to read later (`life article add` is gone).
 - Projects list where their source code is and their websites
   (`sources`, `websites`), shown as links in the app and on the website.
 - Bookmarks are web links with the folder they are kept in (`category`) and a
@@ -305,7 +310,7 @@ What Life Suite does today, part by part. Planned features are in the
 - Item lists sorted by change, creation or title, either way round, with
   pinned items on top if you like, and filtered as you type (words in the
   title or text, `#tag`) and with chips: notebook, tag, category (or none),
-  status for ideas, projects and articles, archived state, when they changed
+  status for ideas, projects and articles (draft, scheduled, published), archived state, when they changed
   (today, this week, month or year) and pinned only; each type remembers its
   order. Rows are grouped by date and show the start of the text (links as
   the titles they point to), the category, status and tags.
@@ -315,7 +320,8 @@ What Life Suite does today, part by part. Planned features are in the
   and backlinks in one list, and attachments you drop on it.
 - The menu counts what each entry holds (today's tasks, open tasks,
   contacts, each type). Under a line, the item types: Ideas, Memos, Notes,
-  Projects, Articles, Whiteboards; all items together are in search.
+  Projects, Whiteboards; then Website: its overview and Articles. All items
+  together are in search.
   Notebooks are not in it: the lists'
   Notebook chip picks one, Settings → Collections makes one. *Save this filter in the menu* on a
   filtered list adds it under Saved filters, with its count; right-click one
@@ -406,16 +412,28 @@ What Life Suite does today, part by part. Planned features are in the
 
 ## Website
 
-- `life <type> publish <ref>` (or the globe button in the app) marks items for a
-  website; `life site init|theme|build|serve|layout` makes a Hugo site of them, one
-  section per type (or per notebook), with a theme from git, an archive or a
+- Articles go on the website by their status: `life article publish <ref>
+  [--on day]` (or the app's publish button or Status field) publishes one
+  today or on a later day, which schedules it until the first build on that
+  day; `unpublish` makes it a draft. Its page gets the publish date, the
+  summary as description, the cover and the canonical address.
+- `life <type> publish <ref>` (or the globe button in the app) marks memos,
+  notes, ideas, projects and whiteboards for a website. Tasks, events, the
+  journal, contacts, bookmarks and feeds never go on it.
+- `life site init|theme|build|serve|layout` makes a Hugo site of them, one
+  section per type, whiteboards apart from notes (or per notebook), with a theme from git, an archive or a
   folder (Hugo required), page sections you write yourself, a generated menu,
   the site's name, slogan and license in the Hugo config, where themes read
   them (`init --title --description --license`), and optionally a Hugo site per
   section for (sub)domains (`init --domains`, or `life site layout` to switch
-  an existing site).
-- The desktop app does the same from Settings → Website, with a preview in the
-  browser.
+  an existing site). Each build lists what is scheduled.
+- The app's Website area: an overview with drafts, scheduled and published
+  counts per type, what is scheduled, the latest drafts and, on the desktop,
+  the site panel (build, preview in the browser, update, stop, the pages a
+  build publishes). Settings → Website sets the site up in three tabs: Site
+  (folder, new site, Hugo, theme), Sections (a table: move, edit, remove, the
+  introduction or a page section's files) and Advanced (Hugo configs, the
+  layout).
 
 ## AI assistants (MCP)
 
@@ -424,7 +442,7 @@ What Life Suite does today, part by part. Planned features are in the
   `[mcp]` in `config.toml` picks the toolsets and read-only mode, and
   `life mcp tools` lists them.
 - Toolsets for notes, articles, memos, ideas, projects, bookmarks and feeds list,
-  search, read, create, change and archive them (mark an article read, promote an
+  search, read, create, change and archive them (publish or schedule an article, promote an
   idea, list the read-later bookmarks).
 - Tasks, calendar, journal and contacts are listed (open or overdue tasks, the
   agenda, entries by day, contacts by name or phone), read, created and changed

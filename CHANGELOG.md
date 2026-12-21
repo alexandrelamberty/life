@@ -5,6 +5,51 @@ version covers the whole suite: `lifed`, `life`, the desktop app and the
 Android app. The section of a version is the text of its GitHub release
 (decision 0069); its pre-releases (`-rc.1`, …) use the same section.
 
+## v0.11.0 — Website (unreleased)
+
+Write for your website in Life: articles are now your own writing, with
+drafts, publish dates and scheduling, and the website has an area of its
+own in the app.
+
+### Articles
+
+- An article is something you write for your site (decision 0127): a draft
+  until you publish it, with a publish date, a summary (its description on
+  the site), a cover picture from its attachments and, for a piece first
+  published elsewhere, that address (the page's canonical address).
+- Publish with the app's publish button or Status field, `life article
+  publish <ref> [--on day]` or the MCP tool `article_set_status`. A later
+  date schedules it: the first site build on that day puts it online, and
+  every build lists what is scheduled. `unpublish` makes it a draft again.
+- Lists filter articles by draft, scheduled or published (`--status`, the
+  app's chip, MCP `articles_list`).
+- Saved pages to read later are bookmarks: `life bookmark add --later
+  <url>`. `life article add` is gone and says so.
+
+### The Website area
+
+- A Website group in the menu: an overview with a card per website type
+  (drafts, scheduled, published), what is scheduled, the latest drafts and,
+  on the desktop, the site panel: build, preview, update, the pages a build
+  publishes (decision 0128). Articles moved there from the item types.
+- Settings → Website in three tabs: Site, Sections and Advanced. Sections
+  are a table you reorder, edit in a dialog and remove; each change is saved
+  at once, so the page files and introductions are never locked.
+- Sections can take whiteboards apart from notes; a new site lists
+  `/whiteboards/` before `/notes/`.
+
+### Upgrading
+
+- **Update the server first, then every device.** An older app cannot read
+  an article saved by v0.11 and stops syncing until it is updated; nothing
+  is lost.
+- Your existing articles become drafts. Their old reading state, rating and
+  site are no longer shown; they stay in the database until the article is
+  next saved. Database migrations run by themselves at start and rebuild the
+  `items` table once.
+- Articles you had published with the globe are drafts now: publish them
+  again from the article.
+
 ## v0.10.0 — Bookmarks and feeds (unreleased)
 
 Your browser's bookmarks and the feeds you follow now live in Life, next
