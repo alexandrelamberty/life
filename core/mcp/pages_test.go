@@ -57,3 +57,23 @@ func TestNewsToolset(t *testing.T) {
 		t.Errorf("bad url: %q", got)
 	}
 }
+
+// The work toolset (decision 0131): from a project, linked, checked.
+func TestWorkToolset(t *testing.T) {
+	c := openClient(t)
+	cs := connect(t, c, Options{Toolsets: []string{"work", "projects"}})
+	var proj, made itemSummary
+	decode(t, cs, "project_create", map[string]any{"title": "Sea", "fields": map[string]any{"category": "Software"}}, &proj)
+	decode(t, cs, "work_from_project", map[string]any{"ref": proj.ID}, &made)
+	if made.Fields["project"] != proj.ID || made.Fields["status"] != "draft" || made.Title != "Sea" {
+		t.Errorf("made %+v", made)
+	}
+	var list listOutput
+	decode(t, cs, "work_list", map[string]any{"category": "Software"}, &list)
+	if len(list.Items) != 1 {
+		t.Errorf("by category %+v", list.Items)
+	}
+	if got := fails(t, cs, "work_create", map[string]any{"title": "Bad", "fields": map[string]any{"project": made.ID}}); !strings.Contains(got, "project") {
+		t.Errorf("a work as project: %q", got)
+	}
+}

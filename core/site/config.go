@@ -174,10 +174,10 @@ func TypeSections() []Section {
 }
 
 // sectionPlural is the name of a new site's section of type t: notes,
-// news, galleries.
+// news, work (a portfolio), galleries.
 func sectionPlural(t string) string {
 	switch t {
-	case string(model.TypeNews):
+	case string(model.TypeNews), string(model.TypeWork):
 		return t
 	case "gallery":
 		return "galleries"

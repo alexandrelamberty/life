@@ -42,6 +42,11 @@ export enum ItemType {
      * TypeNews is a short announcement on the website (decision 0130).
      */
     TypeNews = "news",
+
+    /**
+     * TypeWork is a piece of the website's portfolio (decision 0131).
+     */
+    TypeWork = "work",
 };
 
 /**

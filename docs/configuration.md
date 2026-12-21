@@ -118,7 +118,7 @@ config_dir  = ""       # mpv: a settings folder of your own instead of ~/.config
 | `notify.sync` | `true` | The desktop and Android apps notify new conflicts, a sync failing for an hour (once, until it works again) and a failed scheduled backup (once a day) (decisions 0092, 0093) |
 | `notify.event_before` | empty (none) | A reminder this long before events that have no alarm, as a Go duration (`15m`, `1h30m`), more than 0 and at most `168h`; an all-day event gets it at `day_time` on its day. It is not written into the event |
 | `notify.day_time` | `09:00` | `HH:MM`, 24-hour: when a memo's due date, a task due on a day and the overdue count remind |
-| `mcp.toolsets` | `[]` (all) | The toolsets `life mcp` offers, by name; an unknown name makes `life mcp` exit with code 2. `--toolsets` overrides it. Toolsets: `articles`, `bookmarks`, `calendar`, `contacts`, `feeds`, `ideas`, `journal`, `memos`, `notes`, `projects`, `tasks`; `life mcp tools` lists what is offered |
+| `mcp.toolsets` | `[]` (all) | The toolsets `life mcp` offers, by name; an unknown name makes `life mcp` exit with code 2. `--toolsets` overrides it. Toolsets: `articles`, `bookmarks`, `calendar`, `contacts`, `feeds`, `ideas`, `journal`, `memos`, `news`, `notes`, `pages`, `projects`, `tasks`, `work`; `life mcp tools` lists what is offered |
 | `mcp.read_only` | `false` | Offer only the tools that change nothing; `--read-only` turns it on for one run |
 | `player.enabled` | `true` | Feed entries with a video or audio play in the local player (decision 0120): `life feed play` and, in the desktop app, a video's picture, Play and the P key. The app plays only when the program is found; otherwise, or when off, videos open in the browser. `life feed play` exits with code 5 when it is off. The Android app has no player. Settings → Configuration → Video player changes the `player.*` keys |
 | `player.command` | `["mpv"]` | The program and its arguments; the address to play is appended last. The first word may not be empty. For mpv, `life` adds `--force-window=immediate` and the options of the keys below, before these arguments, so an argument here wins (`["mpv", "--fs", "--profile=feeds"]`). Another player (`["vlc", "--play-and-exit"]`) gets only this command |
@@ -325,7 +325,7 @@ layout       = "single"                # single (default): one Hugo site; domain
 name      = "notes"        # lower-case letters, digits, - and _
 title     = "Notes"        # the section page's title and menu entry; default the name
 kind      = "items"        # items (default): published items; page: no items, you write its content
-types     = ["note"]       # memo, note, idea, project, article, news, whiteboard; empty or missing = every type
+types     = ["note"]       # memo, note, idea, project, article, news, work, whiteboard; empty or missing = every type
 notebooks = []             # notebook slugs; empty or missing = every notebook
 include_archived = false   # publish archived items too
 port      = 1314           # layout domains: its preview port; default 1313 + its place in the list
@@ -345,7 +345,7 @@ An article is published by its status and date, a scheduled one (published with
 a later date) waits for the first build on its day.
 A section with no published item is left out of the site (no page, no folder).
 `life site init` writes one section per type (`memos`, `whiteboards`, `notes`,
-`projects`, `ideas`, `articles`, `news`); with `--notebook` it writes one per notebook instead;
+`projects`, `ideas`, `articles`, `news`, `work`); with `--notebook` it writes one per notebook instead;
 each `--page <name>` adds a page section, and `--domains` sets
 `layout = "domains"` with a page section `home` first. With `layout =
 "domains"` the page section `home` is the site of the main domain (decision

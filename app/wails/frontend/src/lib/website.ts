@@ -80,9 +80,9 @@ export function newSection(secs: SiteSection[]): SiteSection {
   return { name, title: name[0].toUpperCase() + name.slice(1), kind: 'items', port: 0, types: [t], notebooks: [], include_archived: false }
 }
 
-/** sectionPlural is a new section's name for type t, as core/site names it: notes, news, galleries. */
+/** sectionPlural is a new section's name for type t, as core/site names it: notes, news, work, galleries. */
 export function sectionPlural(t: string): string {
-  if (t === 'news') return t
+  if (t === 'news' || t === 'work') return t
   if (t === 'gallery') return 'galleries'
   return `${t}s`
 }

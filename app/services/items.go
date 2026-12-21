@@ -505,6 +505,22 @@ func (s *ItemService) Promote(id string) (*Item, error) {
 	return s.item(ctx, p), nil
 }
 
+// MakeWork creates a draft work item from a project, linked to it, as
+// life project make-work does (decision 0131); it returns the work.
+func (s *ItemService) MakeWork(id string) (*Item, error) {
+	ctx := s.ctx()
+	p, err := s.a.c.Items.Get(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	w, err := s.a.c.Items.MakeWork(ctx, p)
+	if err != nil {
+		return nil, err
+	}
+	s.a.changed()
+	return s.item(ctx, w), nil
+}
+
 // Delete deletes an item (it syncs as a delete; an edit elsewhere wins).
 func (s *ItemService) Delete(id string) error {
 	if err := s.a.c.Items.Delete(s.ctx(), id); err != nil {

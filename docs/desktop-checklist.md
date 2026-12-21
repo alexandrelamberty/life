@@ -336,3 +336,7 @@ a site that only has a page).
       no section takes.
 - [ ] News: a news item with a link, published, shows at `/news/<slug>/`
       on a new site; the overview counts it.
+- [ ] Work: ⋯ → *Make a work item for the website* on a project opens a
+      draft work with the project's title and links; its Project field
+      opens the project; published with the project, `/work/<slug>/` has
+      `params.project` with the project's link.

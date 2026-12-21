@@ -152,6 +152,16 @@ func RenderPage(p Page, l Lookup) ([]byte, []File, error) {
 		if cat, _ := m["category"].(string); cat != "" {
 			f.Categories = []string{cat}
 		}
+		if wm, ok := it.Meta.(*model.WorkMeta); ok && wm.Project != "" {
+			// A work's project (decision 0131) is a link when the project is
+			// published, else nothing: its ID tells a visitor nothing.
+			delete(f.Params, "project")
+			if l.Page != nil {
+				if t, ok := l.Page(wm.Project); ok {
+					f.Params["project"] = map[string]any{"title": t.Item.DisplayTitle(), "url": relURL(p, t, l.Base)}
+				}
+			}
+		}
 		if u, _ := m["url"].(string); it.Type == model.TypeArticle && u != "" {
 			f.Params["canonical"] = u // where it first appeared; a news item's url stays params.url, where to read more
 		}

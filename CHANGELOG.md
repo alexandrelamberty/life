@@ -57,6 +57,14 @@ own in the app.
   new site (add one to an existing site in Settings → Website → Sections).
   `life news …` and the MCP `news` toolset.
 
+### Work
+
+- A new item type, `work`: your portfolio on the site, in `/work/`, with
+  role, client, dates, links, a category and the project it shows (a link
+  to the project's page when that is published; decision 0131).
+  `life project make-work <ref>` (or ⋯ → Make a work item in the app) makes
+  a draft from a project. `life work …` and the MCP `work` toolset.
+
 ### Upgrading
 
 - **Update the server first, then every device.** An older app cannot read

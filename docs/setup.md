@@ -660,21 +660,21 @@ The grammar is `life <noun> <verb> [args] [flags]`. Run `life --help`, or
 
 #### Items
 
-There are nine item types: `memo`, `note`, `project`, `idea`, `article`,
-`page`, `news`, `bookmark` and `feed`. Every type has the same verbs, except
+There are ten item types: `memo`, `note`, `project`, `idea`, `article`,
+`page`, `news`, `work`, `bookmark` and `feed`. Every type has the same verbs, except
 that bookmarks and feeds have no `publish` (they are not put on the website).
-Articles, pages and news are written for the website: they are published by their
+Articles, pages, news and work are written for the website: they are published by their
 status, not marked (see *Website* below).
 
 | Command | Does |
 | --- | --- |
 | `life <type> new [title] [--tag t]… [--collection c] [--no-edit]` | Create an item. Opens the editor, unless `--no-edit` is given or text is piped on stdin (it becomes the body) |
 | `life <type> list [--tag t]… [--status s] [--archived\|--all] [--sort order] [--pinned-first] [--limit n] [--collection c]` | List items, newest change first. `--sort` takes `updated` or `created` (newest first), `title` (A to Z), or `updated-asc`, `created-asc`, `title-desc` the other way round; `--pinned-first` lists pinned items before the others. Pinned items are marked `*`. Archived items are hidden unless `--archived` (only archived) or `--all`. For notes, `--category c` lists that category and those under it (case ignored), and the fourth column is the category. For articles, `--status` takes `draft`, `scheduled` (published with a later date) or `published`. For bookmarks, `--view` lists one of the app's views: `unsorted` (no folder, or directly in `Other` or `Mobile`), `later`, `week` (added in the last 7 days), `duplicates`, `broken` (as checked on this computer) or `archived` |
-| `life note\|project\|article\|bookmark\|feed categories` | The categories of that type, with how many items each has |
-| `life note\|project\|article\|bookmark\|feed categories tree` | The same as a tree; each count includes the levels below |
-| `life note\|project\|article\|bookmark\|feed categories add <category>` | Make an empty category, to fill later. It is kept on this device only, until an item has it |
-| `life note\|project\|article\|bookmark\|feed categories mv <category> <new>` | Rename or move a category with everything below it. Into an existing category, the two merge |
-| `life note\|project\|article\|bookmark\|feed categories rm <category> [--to c\|--none]` | Remove a category. Its items go to the category above it, to `--to`, or to no category with `--none`; the levels below move up with them. No item is deleted |
+| `life note\|project\|article\|work\|bookmark\|feed categories` | The categories of that type, with how many items each has |
+| `life note\|project\|article\|work\|bookmark\|feed categories tree` | The same as a tree; each count includes the levels below |
+| `life note\|project\|article\|work\|bookmark\|feed categories add <category>` | Make an empty category, to fill later. It is kept on this device only, until an item has it |
+| `life note\|project\|article\|work\|bookmark\|feed categories mv <category> <new>` | Rename or move a category with everything below it. Into an existing category, the two merge |
+| `life note\|project\|article\|work\|bookmark\|feed categories rm <category> [--to c\|--none]` | Remove a category. Its items go to the category above it, to `--to`, or to no category with `--none`; the levels below move up with them. No item is deleted |
 | `life <type> show <ref> [--raw\|--render]` | Print the item as Life Markdown. `--raw` prints only the body; `--render` formats it for the terminal |
 | `life <type> edit <ref>` | Edit the item in your editor (see below) |
 | `life <type> set <ref> key=value…` | Change fields without the editor |
@@ -683,6 +683,7 @@ status, not marked (see *Website* below).
 | `life <type> convert <ref> <new-type>` | Change the type. Fields the new type lacks move to extra fields, so converting back restores them |
 | `life memo "text"` | Capture a memo in one line |
 | `life idea promote <ref>` | Create a project from an idea; both are linked and the idea's `promoted_to` is set |
+| `life project make-work <ref>` | Create a draft work item for the website from a project: its title, tags, notebook, category, start (and end, when the project is done), first website as `url` and sources; the work's `project` is set and links to it. The project is not changed |
 | `life bookmark\|feed add <url> [--title t] [--tag t]… [--collection c]` | Save a bookmark or a feed by URL; the title is the URL unless `--title`. A URL already saved (`http`/`https`, `www.`, a trailing slash and tracking parameters do not count) is refused with exit code 5. A bookmark goes to the notebook `bookmarks`, a feed to `feeds` (made when missing) unless `--collection` names one. Fetching a page's title is *later* |
 | `life bookmark add --later <url>` | The same, on the read-later list (`read_status: unread`). `life article add` is gone since v0.11: it says to use this (exit code 2) |
 | `life article publish <ref> [--on day]` / `unpublish <ref>` | Publish an article: today, or on `--on` (`YYYY-MM-DD` or words: `fri`, `+3d`); without `--on` it keeps the date it has. A later day schedules it: it goes on the site with the first build on that day. `unpublish` makes it a draft again and keeps the date |
@@ -773,6 +774,7 @@ Fields per type:
 | note | `source` (URL); `category` (levels joined by ` / `) |
 | idea | `status`: seed, growing, ready, done, dropped; `promoted_to` (project ID) |
 | project | `status`: planned, active, paused, done, cancelled; `start`, `due` (dates); `area`; `category`; `sources`, `websites` (lists of `http(s)://` URLs: where its source code is, its sites; at most 20 each) |
+| work | The website fields as an article's (`status`, `published`, `summary`, `cover`); `project` (a project's ID: the work links to it, and on the site the project's title and link when the project is published); `role`, `client` (at most 200 characters); `start`, `end` (dates; end not before start); `url` (`http(s)://`: the work online); `sources` (`http(s)://` URLs, at most 20); `category` |
 | news | The website fields as an article's (`status`, `published`, `summary`, `cover`); `url` (`http(s)://`: where to read more; on the site `params.url`) |
 | page | The website fields as an article's (`status`, `published`, `summary`, `cover`); `section` (the site section it belongs to; empty = the site's home); `path` (its place in that section: empty = the section's own page, else up to four levels such as `about` or `work/cv`, of lower-case letters, digits, `-` and `_`); `menu`: true, false (in the site's main menu); `weight` (its order there, −10000 to 10000) |
 | article | `status`: draft, published; `published` (the publish date); `summary` (at most 1000 characters); `cover` (the ID of one of its attachments); `url` (where it first appeared, when that is elsewhere); `author`; `category`. Articles saved before v0.11 read as drafts, without their old `read_status`, `rating` and `site`; `set` refuses those keys |
@@ -1503,21 +1505,21 @@ life site build ~/sites/garden                # content/ and then hugo → ~/sit
 life site serve ~/sites/garden                # preview on http://localhost:1313/ (Ctrl-C stops)
 ```
 
-- **What goes on the site.** An article, a page or a news item is on the
+- **What goes on the site.** An article, a page, a news item or a work item is on the
   site when its status is `published` and its publish date is today or
-  earlier: `life article publish <ref> [--on day]` (or `life page|news
+  earlier: `life article publish <ref> [--on day]` (or `life page|news|work
   publish …`) publishes it, `unpublish` makes it a draft; a later date
   schedules it, and the first build on that day puts it on the site (each
   build lists what is scheduled). Its page has the publish date, the summary
   as its description and the cover attachment as its cover; an article's
-  `url` is the canonical address, a news item's the link to read more. Memos, notes, ideas, projects and whiteboards are
+  `url` is the canonical address, a news item's the link to read more, a work's the work online. Memos, notes, ideas, projects and whiteboards are
   published when their frontmatter has `publish: true`: `life <type> publish
   <ref>` adds it, `unpublish` removes it; the globe button in the app's item
   view does the same, and `life <type> set <ref> publish=true` or the editor
   work too. Tasks, events, journal entries, contacts, bookmarks and feeds
   never go on the site. Both sync like any other field. The site groups them by type: published notes
   go to `/notes/`, projects to `/projects/`, articles to `/articles/`,
-  news to `/news/`, whiteboards to `/whiteboards/`, whatever
+  news to `/news/`, work to `/work/`, whiteboards to `/whiteboards/`, whatever
   notebook they are in, and a type with nothing published has no section. To
   group by notebook instead, give `--notebook <slug>` (repeatable) to `init`;
   a section can also take only some types of some notebooks (see
@@ -1771,6 +1773,15 @@ tasks      task_get             read    Read a task
 tasks      task_create          write   Create a task
 tasks      task_update          write   Change a task
 tasks      task_done            write   Complete a task
+work       work_list            read    List work
+work       work_search          read    Search work
+work       work_get             read    Read a work
+work       work_categories      read    List work categories
+work       work_create          write   Create a work
+work       work_update          write   Change a work
+work       work_set_status      write   Publish or unpublish a work
+work       work_from_project    write   Make a work item from a project
+work       work_archive         write   Archive a work
 ```
 
 | Tool | What it does |
@@ -1788,6 +1799,8 @@ tasks      task_done            write   Complete a task
 | `article_set_status` | Publishes an article (`published`, today or on the day given; a later day schedules it) or makes it a draft again, without an `updated` value |
 | `pages_list`, `pages_search`, `page_get`, `page_create`, `page_update`, `page_set_status`, `page_archive` | The same for pages (decision 0129); their fields add `section`, `path`, `menu` and `weight`, and `pages_list` filters by `status` |
 | `news_list`, `news_search`, `news_get`, `news_create`, `news_update`, `news_set_status`, `news_archive` | The same for news (decision 0130); their field `url` is where to read more |
+| `work_list`, `work_search`, `work_get`, `work_categories`, `work_create`, `work_update`, `work_set_status`, `work_archive` | The same for work (decision 0131); fields add `project`, `role`, `client`, `start`, `end`, `url`, `sources` and `category`, and `work_list` filters by `status` and `category`. A `project` must be a project's ID |
+| `work_from_project` | Makes a draft work item from a project, as `life project make-work` |
 | `memos_…`, `memo_…` | The same tools for memos: no title needed (the first line is the title), field `due` |
 | `ideas_…`, `idea_…` | The same for ideas; `ideas_list` filters by `status` (`seed`, `growing`, `ready`, `done`, `dropped`) |
 | `idea_promote` | Makes a project from an idea, linked both ways, as `life idea promote` |
@@ -2424,7 +2437,9 @@ at one for its name, as used below):
     the section, or browse.
 
   In ⋯, an idea has "Promote to project" (as `life idea promote`), then
-  "Open the project", and every item has Delete. The globe button publishes
+  "Open the project"; a project has "Make a work item for the website" (as
+  `life project make-work`); a work item's Project field picks one of your
+  projects and opens it. Every item has Delete. The globe button publishes
   the item on the website and, pressed, takes it off (as
   `life <type> publish|unpublish`); a published item shows a globe in the
   list. Building the site stays `life site

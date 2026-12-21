@@ -265,6 +265,43 @@ params:
 ---
 
 `},
+		// A work links to its project when the project is published (decision 0131).
+		{"work with a published project", &model.Item{ID: idA, Type: model.TypeWork, Title: "Sea site",
+			Meta: &model.WorkMeta{WebFields: model.WebFields{Status: model.WebPublished, Published: "2026-12-20"}, Project: idC,
+				Role: "Design", Start: "2026-03-01", End: "2026-06-30"},
+			Extra:   map[string]any{},
+			Created: ts("2026-01-02T03:04:05Z"), Updated: ts("2026-01-02T03:04:05Z")},
+			`---
+title: Sea site
+date: "2026-12-20"
+lastmod: "2026-01-02T03:04:05Z"
+params:
+    end: "2026-06-30"
+    life_id: 01JD8K2Q7XG4M9T3V5W8Y0ZB1A
+    life_type: work
+    project:
+        title: Sea
+        url: ../../ideas/sea/
+    role: Design
+    start: "2026-03-01"
+---
+
+`},
+		{"work with an unpublished project", &model.Item{ID: idA, Type: model.TypeWork, Title: "Hidden",
+			Meta:    &model.WorkMeta{WebFields: model.WebFields{Status: model.WebPublished}, Project: "01JD8K2Q7XG4M9T3V5W8Y0ZB9Y", Client: "ACME"},
+			Extra:   map[string]any{},
+			Created: ts("2026-01-02T03:04:05Z"), Updated: ts("2026-01-02T03:04:05Z")},
+			`---
+title: Hidden
+date: "2026-01-02T03:04:05Z"
+lastmod: "2026-01-02T03:04:05Z"
+params:
+    client: ACME
+    life_id: 01JD8K2Q7XG4M9T3V5W8Y0ZB1A
+    life_type: work
+---
+
+`},
 		{"article without a date or cover", &model.Item{ID: idA, Type: model.TypeArticle, Title: "Plain",
 			Meta:    &model.ArticleMeta{WebFields: model.WebFields{Status: model.WebPublished, Cover: "01JD8K2Q7XG4M9T3V5W8Y0ZB9Z"}},
 			Extra:   map[string]any{},

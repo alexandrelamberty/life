@@ -27,8 +27,19 @@ var typeHelp = map[model.ItemType]string{
 	model.TypeArticle:  "Articles: your own writing for the website, published by their status",
 	model.TypePage:     "Pages of the website: the home page, about, a CV; each in its section, at its path",
 	model.TypeNews:     "News for the website: short announcements, published by their status",
+	model.TypeWork:     "Work for the website's portfolio: what you made, which may show one of your projects",
 	model.TypeBookmark: "Bookmarks: web links, kept in folders (categories), with a read-later list",
 	model.TypeFeed:     "Feeds (RSS, Atom, JSON Feed, YouTube) the server reads",
+}
+
+// many is a type's plural in messages: news and work are their own
+// plurals, "news items" and "work items" reading better than "news".
+func many(t model.ItemType) string {
+	switch t {
+	case model.TypeNews, model.TypeWork:
+		return string(t) + " items"
+	}
+	return string(t) + "s"
 }
 
 func (e *env) itemCommand(t model.ItemType) *cobra.Command {
@@ -60,6 +71,8 @@ func (e *env) itemCommand(t model.ItemType) *cobra.Command {
 	case model.TypeNote:
 	case model.TypeIdea:
 		cmd.AddCommand(e.promoteCmd())
+	case model.TypeProject:
+		cmd.AddCommand(e.makeWorkCmd())
 	case model.TypeBookmark, model.TypeFeed:
 		cmd.AddCommand(e.urlAddCmd(t))
 	case model.TypeArticle:
@@ -187,7 +200,7 @@ func (e *env) listCmd(t model.ItemType) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:     "list",
 		Aliases: []string{"ls"},
-		Short:   fmt.Sprintf("List %ss", t),
+		Short:   fmt.Sprintf("List %s", many(t)),
 		Args:    noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return e.listItems(cmd.Context(), t, o)
@@ -210,7 +223,7 @@ func (e *env) listCmd(t model.ItemType) *cobra.Command {
 	f.IntVar(&o.limit, "limit", 0, "show at most n items")
 	f.StringVar(&o.collection, "collection", "", "only items in this notebook")
 	if model.Categorized(t) {
-		f.StringVar(&o.category, "category", "", fmt.Sprintf(`only %ss in this category or a lower level of it ("Software" includes "Software / Tools")`, t))
+		f.StringVar(&o.category, "category", "", fmt.Sprintf(`only %s in this category or a lower level of it ("Software" includes "Software / Tools")`, many(t)))
 		cmd.RegisterFlagCompletionFunc("category", e.completeCategories(t))
 	}
 	if t == model.TypeBookmark {
@@ -560,6 +573,31 @@ func (e *env) promoteCmd() *cobra.Command {
 	}
 }
 
+func (e *env) makeWorkCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:               "make-work <ref>",
+		Short:             "Create a draft work item for the website from a project, linked to it",
+		Args:              exactArgs(1, "<ref>"),
+		ValidArgsFunction: e.completeRefs(model.TypeProject),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			ctx := cmd.Context()
+			a, err := e.open(ctx)
+			if err != nil {
+				return err
+			}
+			p, err := e.resolve(ctx, a, model.TypeProject, args[0])
+			if err != nil {
+				return err
+			}
+			w, err := a.items.MakeWork(ctx, p)
+			if err != nil {
+				return err
+			}
+			return e.reportItem(ctx, a, "created", w)
+		},
+	}
+}
+
 // articleAddGone is `life article add`, which saved a web page to read
 // later until articles became your own writing (decision 0127): it says
 // where that went.
@@ -662,7 +700,7 @@ func (e *env) urlAddCmd(t model.ItemType) *cobra.Command {
 func (e *env) categoriesCmd(t model.ItemType) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "categories",
-		Short: fmt.Sprintf("List the categories of %ss, with how many %ss each has; manage them", t, t),
+		Short: fmt.Sprintf("List the categories of %s, with how many each has; manage them", many(t)),
 		Args:  noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			a, err := e.open(cmd.Context())
@@ -692,7 +730,7 @@ func (e *env) categoriesCmd(t model.ItemType) *cobra.Command {
 func (e *env) categoryTreeCmd(t model.ItemType) *cobra.Command {
 	return &cobra.Command{
 		Use:   "tree",
-		Short: fmt.Sprintf("Show the categories of %ss as a tree, with how many %ss each holds, lower levels included", t, t),
+		Short: fmt.Sprintf("Show the categories of %s as a tree, with how many each holds, lower levels included", many(t)),
 		Args:  noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			a, err := e.open(cmd.Context())
@@ -762,7 +800,7 @@ func (e *env) categoryDone(verb string, t model.ItemType, r categoryResult) erro
 	if e.format == "json" {
 		return writeJSON(e.stdout, r)
 	}
-	noun := string(t) + "s"
+	noun := many(t)
 	if r.Items == 1 {
 		noun = string(t)
 	}
@@ -804,7 +842,7 @@ func (e *env) categoryRmCmd(t model.ItemType) *cobra.Command {
 	var none bool
 	cmd := &cobra.Command{
 		Use:   "rm <category>",
-		Short: fmt.Sprintf("Remove a %s category: its %ss go to the category above (or --to, --none)", t, t),
+		Short: fmt.Sprintf("Remove a %s category: its %s go to the category above (or --to, --none)", t, many(t)),
 		Long: fmt.Sprintf(`Remove a %[1]s category. No %[1]s is deleted: the %[1]ss in it go to the category
 above it, to the category given with --to, or to no category with --none, and its lower levels
 move up with them:

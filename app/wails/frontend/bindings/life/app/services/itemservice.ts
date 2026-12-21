@@ -226,6 +226,14 @@ export function Locate(ref: string): $CancellablePromise<$models.LinkedObject | 
 }
 
 /**
+ * MakeWork creates a draft work item from a project, linked to it, as
+ * life project make-work does (decision 0131); it returns the work.
+ */
+export function MakeWork(id: string): $CancellablePromise<$models.Item | null> {
+    return $Call.ByID(3246572345, id);
+}
+
+/**
  * MoveCategory renames or moves a category with its lower levels, as
  * `life <type> categories mv` does; it returns how many items changed.
  */

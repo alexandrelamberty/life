@@ -98,6 +98,11 @@ func optText() *rapid.Generator[string] {
 	return rapid.OneOf(rapid.Just(""), Text(20))
 }
 
+// plain generates a short line of text without control characters, or "".
+func plain() *rapid.Generator[string] {
+	return rapid.OneOf(rapid.Just(""), rapid.StringMatching(`[a-zA-Z0-9 .,&'é-]{1,20}`))
+}
+
 // summary generates a website item's summary: text with line breaks but
 // no other control characters.
 func summary() *rapid.Generator[string] {
@@ -140,6 +145,19 @@ func Meta(t model.ItemType) *rapid.Generator[model.Meta] {
 				Kind:    rapid.SampledFrom([]model.FeedKind{"", model.FeedRSS, model.FeedAtom, model.FeedJSON, model.FeedYouTube}).Draw(rt, "kind"),
 				Refresh: refresh,
 			}
+		case model.TypeWork:
+			m := &model.WorkMeta{WebFields: webFields(rt), Role: plain().Draw(rt, "role"), Client: plain().Draw(rt, "client"),
+				URL: optURL().Draw(rt, "url"), Category: category().Draw(rt, "category")}
+			if rapid.Bool().Draw(rt, "has project") {
+				m.Project = ID().Draw(rt, "project")
+			}
+			if rapid.Bool().Draw(rt, "dated") {
+				m.Start, m.End = "2025-01-10", rapid.SampledFrom([]model.Date{"", "2025-01-10", "2026-06-30"}).Draw(rt, "end")
+			}
+			if u := optURL().Draw(rt, "source"); u != "" {
+				m.Sources = []string{u}
+			}
+			return m
 		case model.TypeNews:
 			return &model.NewsMeta{WebFields: webFields(rt), URL: optURL().Draw(rt, "url")}
 		case model.TypePage:

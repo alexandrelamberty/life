@@ -40,9 +40,9 @@ export function categoryOptions(cats: Category[]): CategoryOption[] {
 
 /** categorized says whether items of a type have a category: notes
  *  (decision 0041), projects and articles (decision 0080), bookmarks and
- *  feeds (decision 0112). */
+ *  feeds (decision 0112), work (decision 0131). */
 export function categorized(type: string): boolean {
-  return ['note', 'project', 'article', 'bookmark', 'feed'].includes(type)
+  return ['note', 'project', 'article', 'work', 'bookmark', 'feed'].includes(type)
 }
 
 /** normalizeCategory writes a category as the server stores it: levels

@@ -149,6 +149,13 @@
     if (p) go(itemHref('project', p.id))
   }
 
+  /** A draft work item for the website from this project (decision 0131). */
+  async function makeWork() {
+    if (!item) return
+    const w = await attempt(ItemService.MakeWork(item.id), t('item.work_made'))
+    if (w) go(itemHref('work', w.id))
+  }
+
   /**
    * Marks the item for the website, or takes the mark off (decision 0042).
    * A website item is published today (or on its date) or made a draft
@@ -192,6 +199,7 @@
           ? { label: t('item.menu.open_project'), action: () => go(itemHref('project', promotedTo)) }
           : { label: t('item.menu.promote'), action: promote },
       )
+    if (item.type === 'project') entries.push({ label: t('item.menu.make_work'), action: makeWork })
     if (entries.length) entries.push(null)
     entries.push({ label: t('common.delete'), action: remove, danger: true })
     menu = { x: r.left, y: r.bottom + 4, entries }

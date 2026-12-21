@@ -5,11 +5,11 @@
   // under the title (ItemTags).
   import { locale, t, typeName } from '../lib/i18n.svelte'
   import X from '@lucide/svelte/icons/x'
-  import { ItemService, UI, message, type Attachment, type Item, type Collection } from '../lib/api'
+  import { ItemService, UI, message, type Attachment, type Item, type ItemSummary, type Collection } from '../lib/api'
   import { choices, fieldLabel, fieldName, listLabels, setExpr, shortURL, statusName } from '../lib/fields'
   import IconButton from './IconButton.svelte'
   import { categorized } from '../lib/categories'
-  import { itemTypes } from '../lib/route'
+  import { itemHref, itemTypes } from '../lib/route'
   import { app, attempt } from '../lib/state.svelte'
   import SuggestInput from './SuggestInput.svelte'
   import Property from './ui/Property.svelte'
@@ -25,6 +25,8 @@
   let categories: string[] = $state([])
   /** A website item's pictures, the choices of its cover (decision 0127). */
   let pictures: Attachment[] = $state([])
+  /** A work item's choices of project (decision 0131). */
+  let projects: ItemSummary[] = $state([])
   /** The URL being typed into each list field (sources, websites). */
   let newURL: Record<string, string> = $state({})
 
@@ -34,6 +36,20 @@
     // Suggestions for a category: the ones other items of the type use.
     if (categorized(item.type))
       ItemService.Categories(item.type).then((c) => (categories = (c ?? []).map((x) => x.name)))
+    if (item.type === 'work')
+      ItemService.List({
+        type: 'project',
+        tags: [],
+        status: '',
+        category: '',
+        notebook: '',
+        archived: '',
+        pinned: false,
+        boards: '',
+        pinned_first: false,
+        sort: 'title',
+        limit: 500,
+      }).then((p) => (projects = p ?? []))
     if (item.web)
       ItemService.Attachments(item.id).then((a) => (pictures = (a ?? []).filter((x) => x.mime.startsWith('image/'))))
   })
@@ -111,6 +127,13 @@
       {#if f.value && !pictures.some((p) => p.id === f.value)}<option value={f.value}>{t('props.cover.missing')}</option>{/if}
     </select>
     {#if !pictures.length}<span class="muted small">{t('props.cover.hint')}</span>{/if}
+  {:else if item.type === 'work' && f.name === 'project'}
+    <select value={f.value} onchange={(e) => set(setExpr('project', e.currentTarget.value))} aria-label={fieldName('project')}>
+      <option value="">—</option>
+      {#each projects as p (p.id)}<option value={p.id}>{p.title}</option>{/each}
+      {#if f.value && !projects.some((p) => p.id === f.value)}<option value={f.value}>{t('props.project.other')}</option>{/if}
+    </select>
+    {#if f.value}<a class="small" href={itemHref('project', f.value)}>{t('item.menu.open_project')}</a>{/if}
   {:else if item.web && f.name === 'summary'}
     <textarea
       rows="3"

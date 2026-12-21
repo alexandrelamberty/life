@@ -321,6 +321,11 @@ func TestSetConvertPromote(t *testing.T) {
 	if !strings.Contains(c.ok("project", "show", p), "title: Read-later app") {
 		t.Error("project not created")
 	}
+	w := id(c.ok("project", "make-work", p))
+	if show := c.ok("work", "show", w); !strings.Contains(show, "project: "+p) || !strings.Contains(show, "status: draft") {
+		t.Errorf("work from the project:\n%s", show)
+	}
+	c.fails(exitInvalid, "work", "set", w, "project="+i)
 
 	n := id(c.ok("note", "new", "Convert me", "--no-edit"))
 	c.ok("note", "set", n, "source=https://example.com")

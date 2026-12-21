@@ -269,6 +269,13 @@ func TestItemConvertDelete(t *testing.T) {
 	if _, err := s.Promote(p.ID); err == nil {
 		t.Error("promoted a project")
 	}
+	w := must[*Item](t)(s.MakeWork(p.ID))
+	if w.Type != "work" || fieldValue(w, "project") != p.ID {
+		t.Errorf("make work %+v", w)
+	}
+	if _, err := s.MakeWork(idea.ID); err == nil {
+		t.Error("made work from an idea")
+	}
 	if err := s.Delete(m.ID); err != nil {
 		t.Fatal(err)
 	}

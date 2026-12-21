@@ -168,6 +168,64 @@ type ArticleMeta struct {
 	Category string `json:"category,omitempty"` // as a note's (decision 0080)
 }
 
+// WorkMeta is a piece of the website's portfolio (decision 0131): what you
+// made, your role, for whom, when; project is the ID of the personal
+// project it shows, if any (a link both ways in the app; on the site only
+// when that project is published). url is where to see it, sources where
+// its source code is.
+type WorkMeta struct {
+	WebFields
+	Project  string   `json:"project,omitempty"`
+	Role     string   `json:"role,omitempty"`
+	Client   string   `json:"client,omitempty"`
+	Start    Date     `json:"start,omitempty"`
+	End      Date     `json:"end,omitempty"`
+	URL      string   `json:"url,omitempty"`
+	Sources  []string `json:"sources,omitempty"`
+	Category string   `json:"category,omitempty"` // as a note's (decision 0080)
+}
+
+// MaxWorkText bounds a work's role and client.
+const MaxWorkText = 200
+
+func (m *WorkMeta) Validate() error {
+	if err := m.WebFields.Validate(); err != nil {
+		return err
+	}
+	if m.Project != "" && !IsID(m.Project) {
+		return invalid("project", "%q is not a project ID", m.Project)
+	}
+	for name, v := range map[string]string{"role": m.Role, "client": m.Client} {
+		if len(v) > MaxWorkText {
+			return invalid(name, "longer than %d bytes", MaxWorkText)
+		}
+		if strings.ContainsFunc(v, unicode.IsControl) {
+			return invalid(name, "contains a control character")
+		}
+	}
+	if err := dateField("start", m.Start); err != nil {
+		return err
+	}
+	if err := dateField("end", m.End); err != nil {
+		return err
+	}
+	if m.Start != "" && m.End != "" && m.End < m.Start {
+		return invalid("end", "%s is before the start, %s", m.End, m.Start)
+	}
+	if err := optWebURL("url", m.URL); err != nil {
+		return err
+	}
+	if len(m.Sources) > MaxURLs {
+		return invalid("sources", "%d URLs: at most %d", len(m.Sources), MaxURLs)
+	}
+	for _, u := range m.Sources {
+		if err := webURL("sources", u); err != nil {
+			return err
+		}
+	}
+	return ValidateCategory(m.Category)
+}
+
 // NewsMeta is a short announcement on the website (decision 0130): a
 // release, an event, a change. url is where to read more, when that is
 // elsewhere.
@@ -326,6 +384,7 @@ func (*ProjectMeta) ItemType() ItemType  { return TypeProject }
 func (*ArticleMeta) ItemType() ItemType  { return TypeArticle }
 func (*PageMeta) ItemType() ItemType     { return TypePage }
 func (*NewsMeta) ItemType() ItemType     { return TypeNews }
+func (*WorkMeta) ItemType() ItemType     { return TypeWork }
 func (*BookmarkMeta) ItemType() ItemType { return TypeBookmark }
 func (*FeedMeta) ItemType() ItemType     { return TypeFeed }
 
@@ -346,7 +405,7 @@ func Categorized(t ItemType) bool {
 }
 
 // CategorizedTypes are the item types with a category, in schema order.
-var CategorizedTypes = []ItemType{TypeNote, TypeProject, TypeArticle, TypeBookmark, TypeFeed}
+var CategorizedTypes = []ItemType{TypeNote, TypeProject, TypeArticle, TypeWork, TypeBookmark, TypeFeed}
 
 // CategoryOf returns the category of a categorized item's meta ("" for
 // other types).
@@ -357,6 +416,8 @@ func CategoryOf(m Meta) string {
 	case *ProjectMeta:
 		return m.Category
 	case *ArticleMeta:
+		return m.Category
+	case *WorkMeta:
 		return m.Category
 	case *BookmarkMeta:
 		return m.Category
@@ -375,6 +436,8 @@ func SetCategory(m Meta, c string) bool {
 	case *ProjectMeta:
 		m.Category = c
 	case *ArticleMeta:
+		m.Category = c
+	case *WorkMeta:
 		m.Category = c
 	case *BookmarkMeta:
 		m.Category = c
@@ -649,6 +712,8 @@ func NewMeta(t ItemType) (Meta, error) {
 		return &PageMeta{WebFields: WebFields{Status: WebDraft}}, nil
 	case TypeNews:
 		return &NewsMeta{WebFields: WebFields{Status: WebDraft}}, nil
+	case TypeWork:
+		return &WorkMeta{WebFields: WebFields{Status: WebDraft}}, nil
 	case TypeBookmark:
 		return &BookmarkMeta{}, nil
 	case TypeFeed:

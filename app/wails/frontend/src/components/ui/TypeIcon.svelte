@@ -5,6 +5,7 @@
   import CalendarDays from '@lucide/svelte/icons/calendar-days'
   import Contact from '@lucide/svelte/icons/contact'
   import File from '@lucide/svelte/icons/file'
+  import BriefcaseBusiness from '@lucide/svelte/icons/briefcase-business'
   import FileText from '@lucide/svelte/icons/file-text'
   import FolderKanban from '@lucide/svelte/icons/folder-kanban'
   import Lightbulb from '@lucide/svelte/icons/lightbulb'
@@ -24,6 +25,7 @@
     article: Newspaper,
     page: PanelsTopLeft,
     news: Megaphone,
+    work: BriefcaseBusiness,
     bookmark: Bookmark,
     feed: Rss,
     board: Presentation,

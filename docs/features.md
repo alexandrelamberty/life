@@ -3,9 +3,9 @@
 What Life Suite does today, part by part. Planned features are in the
 [specification](SPEC.md); how to use each one is in [setup.md](setup.md).
 
-## Items: notes, memos, ideas, projects, articles, pages, news, bookmarks, feeds
+## Items: notes, memos, ideas, projects, articles, pages, news, work, bookmarks, feeds
 
-- `life` manages memos, notes, ideas, projects, articles, pages, news, bookmarks and feeds in a local SQLite
+- `life` manages memos, notes, ideas, projects, articles, pages, news, work, bookmarks and feeds in a local SQLite
   database: create, list, show, edit in `$EDITOR`, change fields with `set`,
   archive, delete, convert between types, promote an idea to a project.
 - Editing is crash-safe: `life recover` finishes edits left behind.
@@ -22,6 +22,10 @@ What Life Suite does today, part by part. Planned features are in the
   `life site import-pages` moves the pages you wrote in the site folder in.
 - News are short announcements for the website, with a link to read more,
   in a `/news/` section of their own.
+- Work items are the website's portfolio, in `/work/`: role, client, dates,
+  links, and the project a work shows (a link to it when the project is
+  published). `life project make-work` or the project's ⋯ menu makes one
+  from a project.
 - Projects list where their source code is and their websites
   (`sources`, `websites`), shown as links in the app and on the website.
 - Bookmarks are web links with the folder they are kept in (`category`) and a
@@ -325,7 +329,7 @@ What Life Suite does today, part by part. Planned features are in the
   and backlinks in one list, and attachments you drop on it.
 - The menu counts what each entry holds (today's tasks, open tasks,
   contacts, each type). Under a line, the item types: Ideas, Memos, Notes,
-  Projects, Whiteboards; then Website: its overview, Articles, Pages and News. All items
+  Projects, Whiteboards; then Website: its overview, Articles, Pages, News and Work. All items
   together are in search.
   Notebooks are not in it: the lists'
   Notebook chip picks one, Settings → Collections makes one. *Save this filter in the menu* on a
