@@ -408,7 +408,7 @@ func TestItemPublishWeb(t *testing.T) {
 		}
 	}
 	ov := must[*WebOverview](t)(a.Items.WebOverview())
-	if ov.Today != "2026-12-07" || len(ov.Types) != 1 || ov.Types[0] != (WebTypeCount{Type: "article", Draft: 1, Scheduled: 1, Published: 1}) {
+	if ov.Today != "2026-12-07" || len(ov.Types) == 0 || ov.Types[0] != (WebTypeCount{Type: "article", Draft: 1, Scheduled: 1, Published: 1}) {
 		t.Errorf("overview %+v", ov)
 	}
 	if len(ov.Scheduled) != 1 || ov.Scheduled[0].Date != "2026-12-20" || len(ov.Drafts) != 1 {

@@ -34,6 +34,8 @@
   p {
     margin: 0.25rem 0 0;
     line-height: 1.4;
+    white-space: pre-line; /* a message in paragraphs */
+    overflow-wrap: anywhere;
   }
   .destroy {
     background: var(--danger);

@@ -9,6 +9,7 @@
   import FolderKanban from '@lucide/svelte/icons/folder-kanban'
   import Lightbulb from '@lucide/svelte/icons/lightbulb'
   import Newspaper from '@lucide/svelte/icons/newspaper'
+  import PanelsTopLeft from '@lucide/svelte/icons/panels-top-left'
   import Presentation from '@lucide/svelte/icons/presentation'
   import SquareCheck from '@lucide/svelte/icons/square-check'
   import StickyNote from '@lucide/svelte/icons/sticky-note'
@@ -20,6 +21,7 @@
     project: FolderKanban,
     idea: Lightbulb,
     article: Newspaper,
+    page: PanelsTopLeft,
     bookmark: Bookmark,
     feed: Rss,
     board: Presentation,

@@ -1,12 +1,14 @@
 // Choices the properties panel offers (core/model; the service validates).
 import { t, tx } from './i18n.svelte'
+import { isWebType, webTypes } from './route'
 
 const status: Record<string, string[]> = {
   project: ['planned', 'active', 'paused', 'done', 'cancelled'],
   idea: ['seed', 'growing', 'ready', 'done', 'dropped'],
-  article: ['draft', 'published'], // a later publish date schedules it (decision 0127)
   bookmark: ['unread', 'reading', 'read'], // the list's filter: read_status (decision 0112)
 }
+// A website item is a draft or published; a later publish date schedules it (decision 0127).
+for (const ty of webTypes) status[ty] = ['draft', 'published']
 
 /** webStatuses are a website item's states as the lists filter them (decision 0127). */
 export const webStatuses = ['draft', 'scheduled', 'published']
@@ -16,6 +18,7 @@ export const webStatuses = ['draft', 'scheduled', 'published']
 const fixed: Record<string, Record<string, string[]>> = {
   bookmark: { read_status: ['', 'unread', 'reading', 'read'] },
   feed: { kind: ['rss', 'atom', 'json', 'youtube'] },
+  page: { menu: ['', 'true', 'false'] }, // in the site's main menu (decision 0129)
 }
 
 // i18n: status.*
@@ -27,7 +30,7 @@ export const statusName = (v: string) => tx(`status.${v}`, undefined, v)
  * draft, scheduled and published; else the status field's values.
  */
 export function filterStatuses(type: string): string[] | null {
-  if (type === 'article') return webStatuses
+  if (isWebType(type)) return webStatuses
   return status[type] ?? null
 }
 

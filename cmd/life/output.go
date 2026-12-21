@@ -130,6 +130,8 @@ func statusOf(it *model.Item) string {
 		return string(m.Status)
 	case *model.ArticleMeta:
 		return webStatus(&m.WebFields)
+	case *model.PageMeta:
+		return webStatus(&m.WebFields)
 	case *model.NoteMeta:
 		return m.Category
 	case *model.MemoMeta:

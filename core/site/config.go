@@ -149,8 +149,8 @@ const SectionWhiteboard = "whiteboard"
 func SectionTypes() []string {
 	var out []string
 	for _, t := range model.ItemTypes {
-		if !model.Publishable(t) {
-			continue
+		if !model.Publishable(t) || t == model.TypePage {
+			continue // pages say where they go (decision 0129)
 		}
 		if t == model.TypeNote {
 			out = append(out, SectionWhiteboard)

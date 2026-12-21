@@ -318,6 +318,32 @@ func (s *SiteService) SaveSections(secs []SiteSection) (*SiteState, error) {
 	return s.State()
 }
 
+// ImportPages moves the pages you wrote in the site folder into Life as
+// page items (life site import-pages, decision 0129); dry lists them only.
+// The items go to the default notebook.
+func (s *SiteService) ImportPages(dry bool) (*site.PageImport, error) {
+	end, err := s.begin()
+	if err != nil {
+		return nil, err
+	}
+	defer end()
+	dir, c, err := s.config()
+	if err != nil {
+		return nil, err
+	}
+	res, err := site.ImportPages(context.Background(), s.a.c.Items, dir, c, "", dry)
+	if err != nil {
+		return nil, err
+	}
+	if !dry && len(res.Pages) > 0 {
+		s.a.changed()
+	}
+	if res.Pages == nil {
+		res.Pages = []site.ImportedPage{}
+	}
+	return res, nil
+}
+
 // SiteLayoutPlan is what changing the site's layout moves (site.PlanLayout).
 type SiteLayoutPlan struct {
 	To        string      `json:"to"` // "single" or "domains"

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"regexp"
 	"slices"
 	"strings"
 	"unicode"
@@ -167,6 +168,61 @@ type ArticleMeta struct {
 	Category string `json:"category,omitempty"` // as a note's (decision 0080)
 }
 
+// PageMeta is a page of the website (decision 0129): the home page, about,
+// a CV. section is the site section it belongs to ("" = the site's root, or
+// the home section with a site per section); path is its place in that
+// section ("" = the section's own page, else "about" or "work/cv"). menu
+// "true" puts it in the site's main menu, at weight.
+type PageMeta struct {
+	WebFields
+	Section string `json:"section,omitempty"`
+	Path    string `json:"path,omitempty"`
+	Menu    string `json:"menu,omitempty"`
+	Weight  int    `json:"weight,omitempty"`
+}
+
+// InMenu reports whether the page is in the site's main menu.
+func (m *PageMeta) InMenu() bool { return m.Menu == "true" }
+
+// MaxPageWeight bounds a page's menu weight.
+const MaxPageWeight = 10000
+
+// pageSegment is one level of a page path or a section name: a URL path
+// segment, as site.toml's section names.
+var pageSegment = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
+
+// MaxPageDepth is the most levels a page path has.
+const MaxPageDepth = 4
+
+func (m *PageMeta) Validate() error {
+	if err := m.WebFields.Validate(); err != nil {
+		return err
+	}
+	if m.Section != "" && !pageSegment.MatchString(m.Section) {
+		return invalid("section", "%q: lower-case letters, digits, - and _", m.Section)
+	}
+	if m.Path != "" {
+		segs := strings.Split(m.Path, "/")
+		if len(segs) > MaxPageDepth {
+			return invalid("path", "%q: at most %d levels", m.Path, MaxPageDepth)
+		}
+		for _, sg := range segs {
+			if !pageSegment.MatchString(sg) {
+				return invalid("path", "%q: levels of lower-case letters, digits, - and _, joined with /", m.Path)
+			}
+		}
+	}
+	switch m.Menu {
+	case "", "true", "false":
+	default:
+		return invalid("menu", "%q: want true or false", m.Menu)
+	}
+	if m.Weight < -MaxPageWeight || m.Weight > MaxPageWeight {
+		return invalid("weight", "%d: want %d to %d", m.Weight, -MaxPageWeight, MaxPageWeight)
+	}
+	return nil
+}
+
 // BookmarkMeta is a web link (decision 0112). The category holds the folder
 // the browser keeps it in ("Toolbar / Dev / Go"); read_status is empty for a
 // plain bookmark and unread while it is on the read-later list.
@@ -253,6 +309,7 @@ func (*NoteMeta) ItemType() ItemType     { return TypeNote }
 func (*IdeaMeta) ItemType() ItemType     { return TypeIdea }
 func (*ProjectMeta) ItemType() ItemType  { return TypeProject }
 func (*ArticleMeta) ItemType() ItemType  { return TypeArticle }
+func (*PageMeta) ItemType() ItemType     { return TypePage }
 func (*BookmarkMeta) ItemType() ItemType { return TypeBookmark }
 func (*FeedMeta) ItemType() ItemType     { return TypeFeed }
 
@@ -572,6 +629,8 @@ func NewMeta(t ItemType) (Meta, error) {
 		return &ProjectMeta{Status: ProjectPlanned}, nil
 	case TypeArticle:
 		return &ArticleMeta{WebFields: WebFields{Status: WebDraft}}, nil
+	case TypePage:
+		return &PageMeta{WebFields: WebFields{Status: WebDraft}}, nil
 	case TypeBookmark:
 		return &BookmarkMeta{}, nil
 	case TypeFeed:

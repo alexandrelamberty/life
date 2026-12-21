@@ -328,3 +328,9 @@ a site that only has a page).
       types), remove asks first; the introduction and a page section's files
       open below the row. Advanced edits the Hugo config and switches the
       layout.
+- [ ] Settings → Website → *Move pages into Life…* lists the pages you
+      wrote, moves them (with their pictures) and the next build writes the
+      same pages; the files are gone from the site folder.
+- [ ] A page item with `menu: true` shows in the theme's menu at its weight;
+      a page with a section that does not exist is listed among the items
+      no section takes.

@@ -12,6 +12,7 @@
   import ArrowUp from '@lucide/svelte/icons/arrow-up'
   import FileArchive from '@lucide/svelte/icons/file-archive'
   import FileCog from '@lucide/svelte/icons/file-cog'
+  import FileInput from '@lucide/svelte/icons/file-input'
   import FilePen from '@lucide/svelte/icons/file-pen'
   import FolderOpen from '@lucide/svelte/icons/folder-open'
   import Globe from '@lucide/svelte/icons/globe'
@@ -135,6 +136,29 @@
       st = s
       themeSrc = ''
       app.notify(t('site.theme_installed', { name: s.theme }))
+    }
+  }
+
+  /** importPages moves the pages you wrote into Life as page items (decision 0129), after a look at the list. */
+  async function importPages() {
+    const dry = await act('import', () => SiteService.ImportPages(true))
+    if (!dry) return
+    const pages = dry.pages ?? []
+    const skipped = (dry.skipped ?? []).map((s) => `${s.file}: ${s.reason}`)
+    if (!pages.length) {
+      app.notify(skipped.length ? t('site.import.none_skipped', { n: skipped.length }) : t('site.import.none'))
+      return
+    }
+    const ok = await confirmDialog({
+      title: t('site.import.q', { n: pages.length }),
+      message: [pages.map((p) => p.file).join(', '), t('site.import.hint'), ...skipped].join('\n\n'),
+      confirm: t('site.import.do'),
+    })
+    if (!ok) return
+    const res = await act('import', () => SiteService.ImportPages(false))
+    if (res) {
+      app.notify(t('site.import.done', { n: res.pages?.length ?? 0 }))
+      load()
     }
   }
 
@@ -401,6 +425,9 @@
         {#if st.error}<p class="error">{st.error}</p>{/if}
         <div class="row">
           <button onclick={() => act('', () => SiteService.OpenFolder())} disabled={!!busy}><FolderOpen size={14} /> {t('site.show_files')}</button>
+          <button onclick={importPages} disabled={!!busy} title={t('site.import.title')}>
+            <FileInput size={14} /> {busy === 'import' ? t('site.import.busy') : t('site.import')}
+          </button>
         </div>
       </section>
 

@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"life/core/site"
 )
 
 // siteApp is an app with a notebook "garden" holding a published note and
@@ -336,5 +338,34 @@ func TestSiteSwitchLayout(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(filepath.Join(dir, "content", "_index.md")); string(b) != "home" {
 		t.Errorf("home page back: %q", b)
+	}
+}
+
+// Settings → Website → Move pages into Life (decision 0129).
+func TestSiteImportPages(t *testing.T) {
+	a, _ := siteApp(t, nil)
+	dir := filepath.Join(t.TempDir(), "site")
+	must[*SiteState](t)(a.Site.SetDir(dir))
+	must[*SiteState](t)(a.Site.Create("Garden", "", nil, ""))
+	if err := os.MkdirAll(filepath.Join(dir, "content"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "content", "about.md"), []byte("---\ntitle: About\n---\nMe.\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	dry := must[*site.PageImport](t)(a.Site.ImportPages(true))
+	if len(dry.Pages) != 1 || dry.Pages[0].Path != "about" || dry.Pages[0].ID != "" {
+		t.Fatalf("dry %+v", dry)
+	}
+	res := must[*site.PageImport](t)(a.Site.ImportPages(false))
+	if len(res.Pages) != 1 || res.Pages[0].ID == "" {
+		t.Fatalf("import %+v", res)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "content", "about.md")); !os.IsNotExist(err) {
+		t.Errorf("about.md still there: %v", err)
+	}
+	st := must[*SiteState](t)(a.Site.State())
+	if !slices.ContainsFunc(st.Pages, func(p SitePage) bool { return p.URL == "/about/" && p.Type == "page" }) {
+		t.Errorf("pages %+v", st.Pages)
 	}
 }

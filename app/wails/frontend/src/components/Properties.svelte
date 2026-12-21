@@ -130,7 +130,7 @@
   {:else if opts}
     <select value={f.value} onchange={(e) => set(setExpr(f.name, e.currentTarget.value))} aria-label={fieldName(f.name)}>
       {#if !f.value && !opts.includes('')}<option value="">—</option>{/if}
-      {#each opts as o (o)}<option value={o}>{o === '' ? '—' : f.name === 'status' || f.name === 'read_status' ? statusName(o) : o}</option>{/each}
+      {#each opts as o (o)}<option value={o}>{o === '' ? '—' : f.name === 'status' || f.name === 'read_status' ? statusName(o) : f.name === 'menu' ? t(o === 'true' ? 'props.menu.in' : 'props.menu.out') : o}</option>{/each}
     </select>
   {:else}
     <input

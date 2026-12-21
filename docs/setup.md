@@ -660,11 +660,11 @@ The grammar is `life <noun> <verb> [args] [flags]`. Run `life --help`, or
 
 #### Items
 
-There are seven item types: `memo`, `note`, `project`, `idea`, `article`,
-`bookmark` and `feed`. Every type has the same verbs, except that bookmarks and
-feeds have no `publish` (they are not put on the website). Articles are your
-own writing for the website: they are published by their status, not marked
-(see *Website* below).
+There are eight item types: `memo`, `note`, `project`, `idea`, `article`,
+`page`, `bookmark` and `feed`. Every type has the same verbs, except that
+bookmarks and feeds have no `publish` (they are not put on the website).
+Articles and pages are written for the website: they are published by their
+status, not marked (see *Website* below).
 
 | Command | Does |
 | --- | --- |
@@ -773,6 +773,7 @@ Fields per type:
 | note | `source` (URL); `category` (levels joined by ` / `) |
 | idea | `status`: seed, growing, ready, done, dropped; `promoted_to` (project ID) |
 | project | `status`: planned, active, paused, done, cancelled; `start`, `due` (dates); `area`; `category`; `sources`, `websites` (lists of `http(s)://` URLs: where its source code is, its sites; at most 20 each) |
+| page | The website fields as an article's (`status`, `published`, `summary`, `cover`); `section` (the site section it belongs to; empty = the site's home); `path` (its place in that section: empty = the section's own page, else up to four levels such as `about` or `work/cv`, of lower-case letters, digits, `-` and `_`); `menu`: true, false (in the site's main menu); `weight` (its order there, −10000 to 10000) |
 | article | `status`: draft, published; `published` (the publish date); `summary` (at most 1000 characters); `cover` (the ID of one of its attachments); `url` (where it first appeared, when that is elsewhere); `author`; `category`. Articles saved before v0.11 read as drafts, without their old `read_status`, `rating` and `site`; `set` refuses those keys |
 | bookmark | `url` (any absolute URL: `https://…`, `file://…`, a `javascript:` bookmarklet); `site` (`http(s)://`); `category` (the folder); `read_status`: empty, or unread (on the read-later list), reading, read |
 | feed | `url` (the feed, `http(s)://`); `kind`: rss, atom, json, youtube; `site` (`http(s)://`); `category`; `refresh` (minutes between reads, 15 to 10080; empty = the server's default); `open`: reader, original (the view its entries open in, in the app); `muted`: true, false (left out of the unread lists and counts); `hide` (words: a new entry whose title contains one, case ignored, arrives read; `life feed set` splits on spaces, the app's Manage feeds keeps phrases whole) |
@@ -1574,7 +1575,37 @@ life site serve ~/sites/garden                # preview on http://localhost:1313
   page you write, such as a home or an about page, and the menu links to it.
   `init --page about` adds one, as does *Add page section* in the app. The
   first build writes `content/about/_index.md` with its title; then it is
-  yours to edit, and builds never touch it again.
+  yours to edit, and builds never touch it again, unless a page item takes
+  its place (below).
+- **Pages as items.** A page item (`life page new "About"`) is a page of the
+  site you write in Life, synced and searched like your other items. Its
+  `section` and `path` say where it goes: no section and no path is the
+  site's home page (`content/_index.md`; with a site per section the `home`
+  section's), a section and no path that section's own page
+  (`content/<section>/_index.md`), and a path a page under it
+  (`content/<section>/<path>/index.md`, at `/<section>/<path>/`). `menu=true`
+  puts it in the main menu at its `weight`. Publish it as an article (`life
+  page publish <ref>`). A page whose section is not in `site.toml`, or whose
+  place an older page has, is listed with the items no section takes. When a
+  page item would replace a section page you wrote or changed, the build
+  stops and says to move it in first:
+
+  ```sh
+  life site import-pages ~/sites/garden --dry-run   # what would move
+  life site import-pages ~/sites/garden             # move them: page items, files removed
+  ```
+
+  Every page you wrote (a page section's pages, an items section's
+  introduction, and with one site the pages in `content/` outside the
+  sections) becomes a published page item at its place, with its title,
+  description (as the summary), date, draft state, weight, menu and tags; other
+  frontmatter keys become extra keys, which the site does not publish. The
+  files of its page bundle become attachments, and the links to them
+  (`](photo.jpg)`, `{{< image src="photo.jpg" >}}`) point at them. The file is
+  then removed; the next build writes the place from the item. Pages a build
+  wrote and nobody changed, names Life cannot hold (capitals, spaces) and
+  places a page item already has are left where they are. Settings → Website
+  → *Move pages into Life…* does the same.
 - **A site per (sub)domain.** `init --domains` makes every section a Hugo site
   of its own, for themes that serve each part of a site on its own domain
   (`notes.example.org`, `projects.example.org`): the page section `home` is
@@ -1712,6 +1743,13 @@ notes      note_categories      read    List note categories
 notes      note_create          write   Create a note
 notes      note_update          write   Change a note
 notes      note_archive         write   Archive a note
+pages      pages_list           read    List pages
+pages      pages_search         read    Search pages
+pages      page_get             read    Read a page
+pages      page_create          write   Create a page
+pages      page_update          write   Change a page
+pages      page_set_status      write   Publish or unpublish a page
+pages      page_archive         write   Archive a page
 projects   projects_list        read    List projects
 projects   projects_search      read    Search projects
 projects   project_get          read    Read a project
@@ -1739,6 +1777,7 @@ tasks      task_done            write   Complete a task
 | `articles_list`, `articles_search`, `article_get`, `article_categories`, `article_update`, `article_archive` | The same for articles; `articles_list` also filters by `status` (`draft`, `scheduled`, `published`) |
 | `article_create` | A new article, a draft unless `status` says published: title, body, notebook, tags, `status`, `published` (YYYY-MM-DD), `summary`, `cover` (an attachment ID), `url`, `author`, `category`. Refused when an article with the same URL is already saved (archived ones too; a trailing slash does not count): the message names it |
 | `article_set_status` | Publishes an article (`published`, today or on the day given; a later day schedules it) or makes it a draft again, without an `updated` value |
+| `pages_list`, `pages_search`, `page_get`, `page_create`, `page_update`, `page_set_status`, `page_archive` | The same for pages (decision 0129); their fields add `section`, `path`, `menu` and `weight`, and `pages_list` filters by `status` |
 | `memos_…`, `memo_…` | The same tools for memos: no title needed (the first line is the title), field `due` |
 | `ideas_…`, `idea_…` | The same for ideas; `ideas_list` filters by `status` (`seed`, `growing`, `ready`, `done`, `dropped`) |
 | `idea_promote` | Makes a project from an idea, linked both ways, as `life idea promote` |

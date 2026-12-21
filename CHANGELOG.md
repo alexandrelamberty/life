@@ -38,6 +38,18 @@ own in the app.
 - Sections can take whiteboards apart from notes; a new site lists
   `/whiteboards/` before `/notes/`.
 
+### Pages
+
+- A new item type, `page`: the site's own pages written in Life (home,
+  about, a CV), synced, searched and linked like your notes (decision 0129).
+  Its section and path say where it goes; `menu` and `weight` put it in the
+  main menu. Published by its status, as articles.
+- `life site import-pages <dir>` (or Settings → Website → *Move pages into
+  Life…*) moves the pages you wrote in the site folder into Life, with
+  their files as attachments, and removes the files: the next build writes
+  them from the items. `--dry-run` lists them first.
+- MCP: a `pages` toolset.
+
 ### Upgrading
 
 - **Update the server first, then every device.** An older app cannot read
@@ -49,6 +61,8 @@ own in the app.
   `items` table once.
 - Articles you had published with the globe are drafts now: publish them
   again from the article.
+- A build stops when a page item would replace a section page you wrote:
+  move your pages in with `life site import-pages` first.
 
 ## v0.10.0 — Bookmarks and feeds (unreleased)
 

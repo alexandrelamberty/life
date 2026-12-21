@@ -67,7 +67,8 @@ type front struct {
 	Description string         `yaml:"description,omitempty"`
 	Date        string         `yaml:"date"`
 	Lastmod     string         `yaml:"lastmod"`
-	Weight      int            `yaml:"weight,omitempty"` // pinned items first
+	Weight      int            `yaml:"weight,omitempty"` // pinned items first; a page's own
+	Menu        map[string]any `yaml:"menu,omitempty"`   // a page in the main menu (decision 0129)
 	Tags        []string       `yaml:"tags,omitempty"`
 	Categories  []string       `yaml:"categories,omitempty"`
 	Params      map[string]any `yaml:"params"`
@@ -121,6 +122,16 @@ func RenderPage(p Page, l Lookup) ([]byte, []File, error) {
 			}
 		}
 	}
+	if pm, ok := it.Meta.(*model.PageMeta); ok {
+		f.Weight = pm.Weight
+		if pm.InMenu() {
+			entry := map[string]any{"name": f.Title}
+			if pm.Weight != 0 {
+				entry["weight"] = pm.Weight
+			}
+			f.Menu = map[string]any{"main": entry}
+		}
+	}
 	if it.Meta != nil {
 		b, err := json.Marshal(it.Meta)
 		if err != nil {
@@ -131,7 +142,7 @@ func RenderPage(p Page, l Lookup) ([]byte, []File, error) {
 			return nil, nil, err
 		}
 		for k, v := range m {
-			if isWeb && webOnly[k] {
+			if isWeb && webOnly[k] || it.Type == model.TypePage && pageOnly[k] {
 				continue
 			}
 			if v != nil && v != "" {
@@ -164,6 +175,10 @@ func RenderPage(p Page, l Lookup) ([]byte, []File, error) {
 // webOnly are the website fields that are the page's date, description
 // and cover rather than params; status is always published on the site.
 var webOnly = map[string]bool{"status": true, "published": true, "summary": true, "cover": true}
+
+// pageOnly are a page's fields that say where it goes and its menu entry,
+// not params (decision 0129).
+var pageOnly = map[string]bool{"section": true, "path": true, "menu": true, "weight": true}
 
 // bundleFiles names the attachments of one page, each once.
 type bundleFiles struct {
@@ -437,18 +452,39 @@ func transformInline(line string, p Page, l Lookup, bf *bundleFiles) string {
 }
 
 // relURL is the link from page p to page t, relative so the site works
-// under any base URL: every page is /<section>/<slug>/. Between sections
-// that are sites of their own (base set), the link is absolute.
+// under any base URL: from p's folder (Dir) up to where the two paths part,
+// then down to t's. Between sections that are sites of their own (base
+// set), the link is absolute.
 func relURL(p, t Page, base func(string) string) string {
-	if p.Section == t.Section {
-		return "../" + t.Slug + "/"
-	}
-	if base != nil {
+	if base != nil && p.Section != t.Section {
 		if b := base(t.Section); b != "" {
-			return strings.TrimSuffix(b, "/") + "/" + t.Section + "/" + t.Slug + "/"
+			return strings.TrimSuffix(b, "/") + t.URL()
 		}
 	}
-	return "../../" + t.Section + "/" + t.Slug + "/"
+	from, to := levels(p.dir()), levels(t.dir())
+	n := 0
+	for n < len(from) && n < len(to) && from[n] == to[n] {
+		n++
+	}
+	if n == len(from) && n == len(to) {
+		return "./"
+	}
+	if n == len(to) && n > 0 && len(from) > n { // t is above p: say its name
+		n--
+	}
+	rel := strings.Repeat("../", len(from)-n) + strings.Join(to[n:], "/")
+	if len(to) > n {
+		rel += "/"
+	}
+	return rel
+}
+
+// levels splits a page folder into its path levels ("" has none).
+func levels(dir string) []string {
+	if dir == "" {
+		return nil
+	}
+	return strings.Split(dir, "/")
 }
 
 func escapeLabel(s string) string {

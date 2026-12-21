@@ -37,7 +37,7 @@ built into public/<name>/ to publish at a (sub)domain.`,
 		Args: noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
 	}
-	cmd.AddCommand(e.siteInitCmd(), e.siteThemeCmd(), e.siteBuildCmd(), e.siteServeCmd(), e.siteLayoutCmd())
+	cmd.AddCommand(e.siteInitCmd(), e.siteThemeCmd(), e.siteBuildCmd(), e.siteServeCmd(), e.siteLayoutCmd(), e.siteImportPagesCmd())
 	return cmd
 }
 
@@ -463,6 +463,72 @@ func (e *env) reportNotes(res *site.Result) {
 	for _, n := range res.Notes {
 		fmt.Fprintln(e.stderr, n)
 	}
+}
+
+// siteImportPagesCmd is `life site import-pages <dir>`: the pages you
+// wrote in the site folder become page items (decision 0129).
+func (e *env) siteImportPagesCmd() *cobra.Command {
+	var dryRun bool
+	var notebook string
+	cmd := &cobra.Command{
+		Use:   "import-pages <dir>",
+		Short: "Move the pages you wrote in the site folder into Life, as page items",
+		Long: `Make a page item of every page you wrote in the site folder: a page
+section's pages, an items section's introduction and, with one site, the
+pages in content/ outside the sections. A page keeps its place (its section
+and path), its title, description (the summary), date, draft state, weight,
+menu and tags; other frontmatter keys become extra keys. The files of its
+bundle become attachments, and its links to them point at them. The file is
+removed once its item is saved: the next build writes that place from the
+item. A page a build wrote and nobody changed stays. --dry-run lists what
+would move.`,
+		Args: exactArgs(1, "<dir>"),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			ctx := cmd.Context()
+			dir := args[0]
+			c, err := site.LoadConfig(dir)
+			if err != nil {
+				return err
+			}
+			a, err := e.open(ctx)
+			if err != nil {
+				return err
+			}
+			res, err := site.ImportPages(ctx, a.items, dir, c, notebook, dryRun)
+			if err != nil {
+				return err
+			}
+			if e.format == "json" {
+				return writeJSON(e.stdout, res)
+			}
+			for _, p := range res.Pages {
+				place := "/" + strings.TrimPrefix(p.Section+"/"+p.Path, "/")
+				fmt.Fprintf(e.stdout, "%-40s  %-24s  %s\n", p.File, place, p.Title)
+				if len(p.Files) > 0 {
+					fmt.Fprintf(e.stdout, "  %d files attached\n", len(p.Files))
+				}
+				if len(p.Extra) > 0 {
+					fmt.Fprintf(e.stdout, "  kept as extra keys: %s\n", strings.Join(p.Extra, ", "))
+				}
+			}
+			for _, s := range res.Skipped {
+				fmt.Fprintf(e.stderr, "skipped %s: %s\n", s.File, s.Reason)
+			}
+			switch {
+			case dryRun:
+				fmt.Fprintf(e.stderr, "%d pages would move into Life\n", len(res.Pages))
+			case len(res.Pages) > 0:
+				fmt.Fprintf(e.stderr, "%d pages moved into Life; build the site to write them\n", len(res.Pages))
+			default:
+				fmt.Fprintln(e.stderr, "no page to move")
+			}
+			return nil
+		},
+	}
+	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "list the pages and change nothing")
+	cmd.Flags().StringVar(&notebook, "notebook", "", "notebook for the page items (default: the default notebook)")
+	e.completeNotebooks(cmd, "notebook")
+	return cmd
 }
 
 func (e *env) siteLayoutCmd() *cobra.Command {

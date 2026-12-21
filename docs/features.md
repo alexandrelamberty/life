@@ -3,9 +3,9 @@
 What Life Suite does today, part by part. Planned features are in the
 [specification](SPEC.md); how to use each one is in [setup.md](setup.md).
 
-## Items: notes, memos, ideas, projects, articles, bookmarks, feeds
+## Items: notes, memos, ideas, projects, articles, pages, bookmarks, feeds
 
-- `life` manages memos, notes, ideas, projects, articles, bookmarks and feeds in a local SQLite
+- `life` manages memos, notes, ideas, projects, articles, pages, bookmarks and feeds in a local SQLite
   database: create, list, show, edit in `$EDITOR`, change fields with `set`,
   archive, delete, convert between types, promote an idea to a project.
 - Editing is crash-safe: `life recover` finishes edits left behind.
@@ -17,6 +17,9 @@ What Life Suite does today, part by part. Planned features are in the
   picture and, for a piece first published elsewhere, its address. Articles
   saved before v0.11 are drafts. `life bookmark add --later <url>` saves a
   page to read later (`life article add` is gone).
+- Pages are the website's own pages written in Life (home, about, a CV): a
+  section and a path say where each goes, `menu` puts it in the main menu.
+  `life site import-pages` moves the pages you wrote in the site folder in.
 - Projects list where their source code is and their websites
   (`sources`, `websites`), shown as links in the app and on the website.
 - Bookmarks are web links with the folder they are kept in (`category`) and a
@@ -320,7 +323,7 @@ What Life Suite does today, part by part. Planned features are in the
   and backlinks in one list, and attachments you drop on it.
 - The menu counts what each entry holds (today's tasks, open tasks,
   contacts, each type). Under a line, the item types: Ideas, Memos, Notes,
-  Projects, Whiteboards; then Website: its overview and Articles. All items
+  Projects, Whiteboards; then Website: its overview, Articles and Pages. All items
   together are in search.
   Notebooks are not in it: the lists'
   Notebook chip picks one, Settings → Collections makes one. *Save this filter in the menu* on a
@@ -421,7 +424,8 @@ What Life Suite does today, part by part. Planned features are in the
   notes, ideas, projects and whiteboards for a website. Tasks, events, the
   journal, contacts, bookmarks and feeds never go on it.
 - `life site init|theme|build|serve|layout` makes a Hugo site of them, one
-  section per type, whiteboards apart from notes (or per notebook), with a theme from git, an archive or a
+  section per type, whiteboards apart from notes (or per notebook), pages
+  at the places they name (the home page, `/about/`, `/notes/cv/`), with a theme from git, an archive or a
   folder (Hugo required), page sections you write yourself, a generated menu,
   the site's name, slogan and license in the Hugo config, where themes read
   them (`init --title --description --license`), and optionally a Hugo site per
@@ -431,7 +435,7 @@ What Life Suite does today, part by part. Planned features are in the
   counts per type, what is scheduled, the latest drafts and, on the desktop,
   the site panel (build, preview in the browser, update, stop, the pages a
   build publishes). Settings → Website sets the site up in three tabs: Site
-  (folder, new site, Hugo, theme), Sections (a table: move, edit, remove, the
+  (folder, new site, Hugo, theme, *Move pages into Life…*), Sections (a table: move, edit, remove, the
   introduction or a page section's files) and Advanced (Hugo configs, the
   layout).
 

@@ -113,6 +113,10 @@ type Result struct {
 // ErrNotOwned means a page would overwrite a file the generator did not write.
 var ErrNotOwned = errors.New("file exists and was not written by life site build; rename the page (extra key slug) or move the file")
 
+// ErrPageFile means a page item would replace a section page you wrote:
+// move it into Life first (life site import-pages, decision 0129).
+var ErrPageFile = errors.New("a page item takes this section page, which is yours: move it into Life with life site import-pages, or remove it")
+
 // output is one file to write: data, or an attachment to copy.
 type output struct {
 	data []byte
@@ -151,6 +155,7 @@ func Generate(ctx context.Context, db *store.DB, dir string, c *Config, files ex
 	outs := map[string]output{}
 	used := map[string]bool{}
 	diagrams := map[string]bool{} // content roots with a diagram
+	claimed := map[string]bool{}  // section pages a page item writes (decision 0129)
 	for _, p := range sel.Pages {
 		used[p.Section] = true
 		if HasDiagrams(p.Item.Body) {
@@ -192,8 +197,11 @@ func Generate(ctx context.Context, db *store.DB, dir string, c *Config, files ex
 		if err != nil {
 			return nil, fmt.Errorf("%s %s: %w", p.Item.Type, p.Item.ID, err)
 		}
-		base := path.Join(contentRoot(c, p.Section), "content", p.Section, p.Slug)
-		outs[path.Join(base, "index.md")] = output{data: b}
+		base := path.Join(contentRoot(c, p.Section), "content", p.dir())
+		outs[path.Join(base, p.file())] = output{data: b}
+		if p.Index {
+			claimed[path.Join(base, p.file())] = true
+		}
 		for _, f := range fs {
 			if f.Sheet != nil {
 				// The table, read now; a file not on this device has none,
@@ -225,6 +233,15 @@ func Generate(ctx context.Context, db *store.DB, dir string, c *Config, files ex
 
 	// Check before writing anything: a build either runs or changes nothing.
 	for _, p := range paths {
+		if claimed[p] {
+			// A page item takes a section's own page: one you wrote, or
+			// changed since the build wrote it, stays yours.
+			sum, ours := old.Files[p]
+			if dst := filepath.Join(dir, filepath.FromSlash(p)); (!ours || !fileHasSum(dst, sum)) && exists(dst) {
+				return nil, fmt.Errorf("%s: %w", p, ErrPageFile)
+			}
+			continue
+		}
 		if _, ours := old.Files[p]; ours || outs[p].keep {
 			continue
 		}

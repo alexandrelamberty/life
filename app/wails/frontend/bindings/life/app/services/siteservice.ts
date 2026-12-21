@@ -12,6 +12,10 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as site$0 from "../../core/site/models.js";
+
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as $models from "./models.js";
 
 /**
@@ -45,6 +49,15 @@ export function ConfigFile(section: string): $CancellablePromise<$models.SiteCon
  */
 export function Create(title: string, baseURL: string, notebooks: string[] | null, layout: string): $CancellablePromise<$models.SiteState | null> {
     return $Call.ByID(2091572546, title, baseURL, notebooks, layout);
+}
+
+/**
+ * ImportPages moves the pages you wrote in the site folder into Life as
+ * page items (life site import-pages, decision 0129); dry lists them only.
+ * The items go to the default notebook.
+ */
+export function ImportPages(dry: boolean): $CancellablePromise<site$0.PageImport | null> {
+    return $Call.ByID(373743689, dry);
 }
 
 /**

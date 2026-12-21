@@ -13,7 +13,6 @@
   import FolderKanban from '@lucide/svelte/icons/folder-kanban'
   import GitCompareArrows from '@lucide/svelte/icons/git-compare-arrows'
   import Lightbulb from '@lucide/svelte/icons/lightbulb'
-  import Newspaper from '@lucide/svelte/icons/newspaper'
   import Plus from '@lucide/svelte/icons/plus'
   import RefreshCw from '@lucide/svelte/icons/refresh-cw'
   import Settings from '@lucide/svelte/icons/settings'
@@ -23,7 +22,8 @@
   import Globe from '@lucide/svelte/icons/globe'
   import Sheet from './Sheet.svelte'
   import { ItemService, SyncService, message } from '../lib/api'
-  import { href, type ItemType } from '../lib/route'
+  import { href, webTypes as webTypeList, type ItemType } from '../lib/route'
+  import { typeIcons } from './ui/TypeIcon.svelte'
   import Presentation from '@lucide/svelte/icons/presentation'
   import { newBoard } from '../lib/boards'
   import { app, openDraft } from '../lib/state.svelte'
@@ -37,7 +37,7 @@
     { type: 'board', icon: Presentation },
   ]
   // The website types (decision 0128), under Website.
-  const webTypes: { type: ItemType; icon: typeof Cloud }[] = [{ type: 'article', icon: Newspaper }]
+  const webTypes: { type: ItemType; icon: typeof Cloud }[] = webTypeList.map((type) => ({ type, icon: typeIcons[type] }))
 
   let s = $derived(app.status)
   let last = $derived(s?.last_sync ? new Date(s.last_sync).toLocaleString(locale()) : '')

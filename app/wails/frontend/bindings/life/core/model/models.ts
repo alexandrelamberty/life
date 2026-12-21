@@ -31,6 +31,12 @@ export enum ItemType {
      */
     TypeBookmark = "bookmark",
     TypeFeed = "feed",
+
+    /**
+     * TypePage is a page of the website you write in Life: the home page,
+     * about, a CV (decision 0129).
+     */
+    TypePage = "page",
 };
 
 /**

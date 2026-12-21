@@ -140,17 +140,30 @@ func Meta(t model.ItemType) *rapid.Generator[model.Meta] {
 				Kind:    rapid.SampledFrom([]model.FeedKind{"", model.FeedRSS, model.FeedAtom, model.FeedJSON, model.FeedYouTube}).Draw(rt, "kind"),
 				Refresh: refresh,
 			}
+		case model.TypePage:
+			return &model.PageMeta{
+				WebFields: webFields(rt),
+				Section:   rapid.SampledFrom([]string{"", "about", "home"}).Draw(rt, "section"),
+				Path:      rapid.SampledFrom([]string{"", "cv", "work/cv"}).Draw(rt, "path"),
+				Menu:      rapid.SampledFrom([]string{"", "true", "false"}).Draw(rt, "menu"),
+				Weight:    rapid.IntRange(-model.MaxPageWeight, model.MaxPageWeight).Draw(rt, "weight"),
+			}
 		default:
 			return &model.ArticleMeta{
-				WebFields: model.WebFields{
-					Status:    rapid.SampledFrom([]model.WebStatus{model.WebDraft, model.WebPublished}).Draw(rt, "status"),
-					Published: date().Draw(rt, "published"), Summary: summary().Draw(rt, "summary"),
-					Cover: rapid.SampledFrom([]string{"", ID().Draw(rt, "cover")}).Draw(rt, "has cover"),
-				},
-				URL: optURL().Draw(rt, "url"), Author: optText().Draw(rt, "author"), Category: category().Draw(rt, "category"),
+				WebFields: webFields(rt),
+				URL:       optURL().Draw(rt, "url"), Author: optText().Draw(rt, "author"), Category: category().Draw(rt, "category"),
 			}
 		}
 	})
+}
+
+// webFields generates a website item's shared fields (decision 0127).
+func webFields(rt *rapid.T) model.WebFields {
+	return model.WebFields{
+		Status:    rapid.SampledFrom([]model.WebStatus{model.WebDraft, model.WebPublished}).Draw(rt, "status"),
+		Published: date().Draw(rt, "published"), Summary: summary().Draw(rt, "summary"),
+		Cover: rapid.SampledFrom([]string{"", ID().Draw(rt, "cover")}).Draw(rt, "has cover"),
+	}
 }
 
 // Value generates a JSON-compatible extra value in normalized form.

@@ -225,3 +225,6 @@ publish date, not by the globe, and a published item with a later date is
 scheduled (decision 0127). The globe stays for the own types. Sections can
 take whiteboards apart from notes; building and the preview moved to the
 Website area (decision 0128).
+
+Pages you wrote can be page items since v0.11 (decision 0129): `life site
+import-pages` moves the files into Life.
