@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"life/core/editflow"
+	"life/core/model"
 	"life/core/render"
 )
 
@@ -624,5 +625,14 @@ func TestListExcerptLinks(t *testing.T) {
 	got := must[[]ItemSummary](t)(s.List(ItemFilter{Type: "idea"}))
 	if len(got) != 1 || got[0].Excerpt != "Read Sync design and the memo." {
 		t.Errorf("excerpt %+v", got)
+	}
+}
+
+// A gallery's row shows its text and captions, not its photo lines (decision 0132).
+func TestGalleryExcerpt(t *testing.T) {
+	it := &model.Item{Type: model.TypeGallery, Title: "Summer",
+		Body: "By the lake.\n\n![](attachment:01JD8K2Q7XG4M9T3V5W8Y0ZB1A)\n![At dusk](attachment:01JD8K2Q7XG4M9T3V5W8Y0ZB1B)"}
+	if got := excerpt(it, nil); got != "By the lake. At dusk" {
+		t.Errorf("excerpt %q", got)
 	}
 }

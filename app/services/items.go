@@ -263,10 +263,15 @@ func (a *App) linkTitles(ctx context.Context) func(string) string {
 // excerpt is the start of the body as plain-ish text, for list rows;
 // wikilinks show as their label or their target's title (title, may be nil).
 func excerpt(it *model.Item, title func(ref string) string) string {
-	board := items.IsBoard(it)
+	board, gallery := items.IsBoard(it), it.Type == model.TypeGallery
 	var parts []string
 	n := 0
 	for _, line := range strings.Split(it.Body, "\n") {
+		if gallery { // a photo line shows as its caption (decision 0132)
+			if caption, _, ok := items.PhotoLine(line); ok {
+				line = caption
+			}
+		}
 		line = strings.TrimSpace(strings.TrimLeft(strings.TrimSpace(line), "#>-*"))
 		// A whiteboard's picture (decision 0089) is no text to show.
 		if line == "" || (it.Title == "" && n == 0 && line == it.DisplayTitle()) || (board && strings.HasPrefix(line, "{{<")) {
