@@ -113,9 +113,25 @@ type Section struct {
 	Types           []string `toml:"types,omitempty"`     // memo, note, idea, project, article
 	Notebooks       []string `toml:"notebooks,omitempty"` // notebook slugs
 	IncludeArchived bool     `toml:"include_archived,omitempty"`
+	// Menu false leaves the section out of the generated menu (decision
+	// 0133): it is still built and published. nil = in the menu.
+	Menu *bool `toml:"menu,omitempty"`
 	// Port is the preview port of the section's own site (layout
 	// domains); 0 = 1313 + its position.
 	Port int `toml:"port,omitempty"`
+}
+
+// InMenu reports whether the generated menu links to the section.
+func (s Section) InMenu() bool { return s.Menu == nil || *s.Menu }
+
+// SetInMenu sets Menu: nil when in the menu, as site.toml leaves it out.
+func (s *Section) SetInMenu(on bool) {
+	if on {
+		s.Menu = nil
+	} else {
+		off := false
+		s.Menu = &off
+	}
 }
 
 // IsPage reports whether the section takes no items.
@@ -289,12 +305,13 @@ func SaveConfig(dir string, c *Config) error {
 	}
 	head := "# Life site settings (life site build). Hugo's own settings, the site's title, slogan\n" +
 		"# (params.description) and license (params.license) among them, are in hugo.toml.\n" +
-		"# Each [[section]] publishes at /<name>/ the marked items (life <type> publish) of its types\n" +
-		"# (memo, note, idea, project, article) and notebooks; an empty list takes all. An item goes to\n" +
-		"# the first section it matches; a section with no published item is left out. A section with\n" +
-		"# kind = \"page\" takes no items: you write its pages. layout = \"domains\" makes each section a\n" +
-		"# Hugo site of its own, in sections/<name>/ with its own config.yaml; the page section \"home\",\n" +
-		"# always first, is then the site of the main domain.\n\n"
+		"# Each [[section]] publishes at /<name>/ the published items of its types (memo, note, idea,\n" +
+		"# project, article, news, work, gallery, whiteboard) and notebooks; an empty list takes all. An\n" +
+		"# item goes to the first section it matches; a section with no published item is left out. A\n" +
+		"# section with kind = \"page\" takes no items: you write its pages. menu = false leaves a section\n" +
+		"# out of the menu. layout = \"domains\" makes each section a Hugo site of its own, in\n" +
+		"# sections/<name>/ with its own config.yaml; the page section \"home\", always first, is then the\n" +
+		"# site of the main domain.\n\n"
 	return os.WriteFile(filepath.Join(dir, ConfigName), append([]byte(head), b...), 0o644)
 }
 

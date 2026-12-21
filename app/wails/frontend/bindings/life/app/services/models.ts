@@ -2350,6 +2350,12 @@ export interface SiteSection {
      */
     "notebooks": string[] | null;
     "include_archived": boolean;
+
+    /**
+     * NoMenu leaves the section out of the site's menu; it is still built
+     * (site.toml menu = false, decision 0133).
+     */
+    "no_menu": boolean;
 }
 
 /**

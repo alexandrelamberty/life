@@ -65,6 +65,16 @@ own in the app.
   `life project make-work <ref>` (or ⋯ → Make a work item in the app) makes
   a draft from a project. `life work …` and the MCP `work` toolset.
 
+### Menu and theme templates
+
+- `menu = false` on a section of `site.toml` (Settings → Website →
+  Sections → *In the site's menu*) leaves it out of the site's menu; it is
+  still built. With a site per section, builds give the theme
+  `params.mainURL`, the home section's address, so lunar's title still
+  leads home without a Home link (decision 0133).
+- A page item keeps the theme template its page file named (`layout`,
+  `type`) on the site.
+
 ### Galleries and whiteboards on the site
 
 - A new item type, `gallery`: photos for your site, in `/galleries/`

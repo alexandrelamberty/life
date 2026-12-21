@@ -49,6 +49,9 @@ type SiteSection struct {
 	Types           []string `json:"types"`     // empty = every type
 	Notebooks       []string `json:"notebooks"` // empty = every notebook
 	IncludeArchived bool     `json:"include_archived"`
+	// NoMenu leaves the section out of the site's menu; it is still built
+	// (site.toml menu = false, decision 0133).
+	NoMenu bool `json:"no_menu"`
 }
 
 // SitePage is an item on the site, or marked published but left out.
@@ -170,7 +173,7 @@ func (s *SiteService) State() (*SiteState, error) {
 			kind = site.KindPage
 		}
 		st.Sections = append(st.Sections, SiteSection{Name: sec.Name, Title: sec.Title, Kind: kind, Port: sec.Port,
-			Types: nonNil(sec.Types), Notebooks: nonNil(sec.Notebooks), IncludeArchived: sec.IncludeArchived})
+			Types: nonNil(sec.Types), Notebooks: nonNil(sec.Notebooks), IncludeArchived: sec.IncludeArchived, NoMenu: !sec.InMenu()})
 	}
 	ctx := context.Background()
 	if v, ext, herr := site.HugoVersion(ctx, c); herr != nil {
@@ -305,6 +308,7 @@ func (s *SiteService) SaveSections(secs []SiteSection) (*SiteState, error) {
 		if sec.Kind == site.KindPage {
 			ns.Kind, ns.Types, ns.Notebooks, ns.IncludeArchived = site.KindPage, nil, nil, false
 		}
+		ns.SetInMenu(!sec.NoMenu)
 		c.Sections = append(c.Sections, ns)
 	}
 	err = site.SaveConfig(dir, c)

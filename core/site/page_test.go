@@ -265,6 +265,22 @@ params:
 ---
 
 `},
+		// A page keeps the theme template its file named (decision 0133); other extra keys stay off.
+		{"page with a layout", &model.Item{ID: idA, Type: model.TypePage, Title: "About",
+			Meta:    &model.PageMeta{WebFields: model.WebFields{Status: model.WebPublished, Published: "2026-12-20"}, Section: "about"},
+			Extra:   map[string]any{"layout": "about", "type": "../../etc", "theme_color": "red"},
+			Created: ts("2026-01-02T03:04:05Z"), Updated: ts("2026-01-02T03:04:05Z")},
+			`---
+title: About
+date: "2026-12-20"
+lastmod: "2026-01-02T03:04:05Z"
+layout: about
+params:
+    life_id: 01JD8K2Q7XG4M9T3V5W8Y0ZB1A
+    life_type: page
+---
+
+`},
 		// A work links to its project when the project is published (decision 0131).
 		{"work with a published project", &model.Item{ID: idA, Type: model.TypeWork, Title: "Sea site",
 			Meta: &model.WorkMeta{WebFields: model.WebFields{Status: model.WebPublished, Published: "2026-12-20"}, Project: idC,

@@ -68,7 +68,9 @@ type front struct {
 	Date        string         `yaml:"date"`
 	Lastmod     string         `yaml:"lastmod"`
 	Weight      int            `yaml:"weight,omitempty"` // pinned items first; a page's own
-	Menu        map[string]any `yaml:"menu,omitempty"`   // a page in the main menu (decision 0129)
+	Type        string         `yaml:"type,omitempty"`   // a page item's theme template (decision 0133)
+	Layout      string         `yaml:"layout,omitempty"`
+	Menu        map[string]any `yaml:"menu,omitempty"` // a page in the main menu (decision 0129)
 	Tags        []string       `yaml:"tags,omitempty"`
 	Categories  []string       `yaml:"categories,omitempty"`
 	Params      map[string]any `yaml:"params"`
@@ -124,6 +126,13 @@ func RenderPage(p Page, l Lookup) ([]byte, []File, error) {
 	}
 	if pm, ok := it.Meta.(*model.PageMeta); ok {
 		f.Weight = pm.Weight
+		// The theme's template for the page, as a page file says it
+		// (layout: about): kept by the import as extra keys (decision 0133).
+		for key, dst := range map[string]*string{"layout": &f.Layout, "type": &f.Type} {
+			if v, ok := it.Extra[key].(string); ok && templateName.MatchString(strings.TrimSpace(v)) {
+				*dst = strings.TrimSpace(v)
+			}
+		}
 		if pm.InMenu() {
 			entry := map[string]any{"name": f.Title}
 			if pm.Weight != 0 {
@@ -187,6 +196,10 @@ func RenderPage(p Page, l Lookup) ([]byte, []File, error) {
 	}
 	return b.Bytes(), bf.files, nil
 }
+
+// templateName is a Hugo layout or content type a page may name: a name
+// and path segments, nothing that leaves the layouts folder.
+var templateName = regexp.MustCompile(`^[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)*$`)
 
 // webOnly are the website fields that are the page's date, description
 // and cover rather than params; status is always published on the site.

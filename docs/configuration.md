@@ -328,6 +328,7 @@ kind      = "items"        # items (default): published items; page: no items, y
 types     = ["note"]       # memo, note, idea, project, article, news, work, gallery, whiteboard; empty or missing = every type
 notebooks = []             # notebook slugs; empty or missing = every notebook
 include_archived = false   # publish archived items too
+menu      = false          # leave it out of the menu (still built and published); default: in the menu
 port      = 1314           # layout domains: its preview port; default 1313 + its place in the list
 ```
 
@@ -365,7 +366,10 @@ keeps its value there.
 Each build writes a Hugo config, `.life-site/hugo.yaml`, with the menu:
 `params.navigation` (a list of `name`, `identifier`,
 `url`, as the lunar theme reads it) and `menus.main`, from the sections it
-builds in `site.toml` order, and `params.build`: `type` (`dev` for a
+builds in `site.toml` order (a section with `menu = false` is left out of
+both), with `layout = "domains"` `params.mainURL`, the address of the `home`
+section's site (its preview server's in a preview), which lunar links the
+site's title to (decision 0133), and `params.build`: `type` (`dev` for a
 preview, `release` for a build), `number` (counts the builds, in
 `.life-site/build-number`; a preview shows the last one's) and `commit` (the
 site folder's short git commit, when the folder is a git repository), which

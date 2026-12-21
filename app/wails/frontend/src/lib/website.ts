@@ -16,6 +16,7 @@ export function sameSections(a: SiteSection[], b: SiteSection[]): boolean {
         [...(x.types ?? [])].sort(),
         [...(x.notebooks ?? [])].sort(),
         !!x.include_archived,
+        !!x.no_menu,
         isPage(x) ? 'page' : 'items',
         x.port || 0,
       ]),
@@ -75,9 +76,9 @@ export function toggle(list: string[] | null | undefined, v: string, on: boolean
 /** newSection is a section for the first type no section names yet. */
 export function newSection(secs: SiteSection[]): SiteSection {
   const t = sectionTypes.find((t) => !secs.some((s) => s.types?.includes(t)))
-  if (!t) return { name: `section-${secs.length + 1}`, title: '', kind: 'items', port: 0, types: [], notebooks: [], include_archived: false }
+  if (!t) return { name: `section-${secs.length + 1}`, title: '', kind: 'items', port: 0, types: [], notebooks: [], include_archived: false, no_menu: false }
   const name = sectionPlural(t)
-  return { name, title: name[0].toUpperCase() + name.slice(1), kind: 'items', port: 0, types: [t], notebooks: [], include_archived: false }
+  return { name, title: name[0].toUpperCase() + name.slice(1), kind: 'items', port: 0, types: [t], notebooks: [], include_archived: false, no_menu: false }
 }
 
 /** sectionPlural is a new section's name for type t, as core/site names it: notes, news, work, galleries. */
@@ -122,7 +123,7 @@ export function takes(s: SiteSection, typeLabel: (t: string) => string, notebook
 export function newPageSection(secs: SiteSection[]): SiteSection {
   const free = (n: string) => !secs.some((s) => s.name.trim() === n)
   const name = ['home', 'about', 'contact'].find(free) ?? `page-${secs.length + 1}`
-  return { name, title: name[0].toUpperCase() + name.slice(1), kind: 'page', port: 0, types: [], notebooks: [], include_archived: false }
+  return { name, title: name[0].toUpperCase() + name.slice(1), kind: 'page', port: 0, types: [], notebooks: [], include_archived: false, no_menu: false }
 }
 
 /** A page section's file, as SiteService.PageFiles lists it. */

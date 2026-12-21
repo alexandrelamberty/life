@@ -10,6 +10,7 @@ const sec = (name: string, notebooks: string[], title = '', include_archived = f
   types,
   notebooks,
   include_archived,
+  no_menu: false,
 })
 
 it('sameSections ignores notebook order and spaces', () => {
@@ -18,6 +19,7 @@ it('sameSections ignores notebook order and spaces', () => {
   expect(sameSections([sec('a', ['x'], '', true)], [sec('a', ['x'])])).toBe(false)
   expect(sameSections([], [sec('a', ['x'])])).toBe(false)
   expect(sameSections([], [])).toBe(true)
+  expect(sameSections([{ ...sec('a', ['x']), no_menu: true }], [sec('a', ['x'])])).toBe(false)
   expect(sameSections([sec('a', [], '', false, ['note', 'idea'])], [sec('a', [], '', false, ['idea', 'note'])])).toBe(true)
   expect(sameSections([sec('a', [], '', false, ['note'])], [sec('a', [])])).toBe(false)
 })
@@ -50,7 +52,7 @@ it('sameSections sees kind and port', () => {
 it('newPageSection takes a free name', () => {
   expect(newPageSection([]).name).toBe('home')
   expect(newPageSection([sec('home', [], '', false, [], 'page')])).toEqual({
-    name: 'about', title: 'About', kind: 'page', port: 0, types: [], notebooks: [], include_archived: false,
+    name: 'about', title: 'About', kind: 'page', port: 0, types: [], notebooks: [], include_archived: false, no_menu: false,
   })
 })
 
@@ -61,7 +63,7 @@ it('toggle adds and removes, also on null', () => {
 })
 
 it('newSection takes the first type without a section', () => {
-  expect(newSection([])).toEqual({ name: 'memos', title: 'Memos', kind: 'items', port: 0, types: ['memo'], notebooks: [], include_archived: false })
+  expect(newSection([])).toEqual({ name: 'memos', title: 'Memos', kind: 'items', port: 0, types: ['memo'], notebooks: [], include_archived: false, no_menu: false })
   // Whiteboards come before notes (decision 0132).
   expect(newSection([sec('m', [], '', false, ['memo'])]).name).toBe('whiteboards')
   expect(newSection([sec('m', [], '', false, ['memo']), sec('w', [], '', false, ['whiteboard']), sec('n', [], '', false, ['note'])]).name).toBe('projects')

@@ -476,7 +476,7 @@
                 <span class="muted small"><code>{where(s, i)}</code></span>
               </div>
             </td>
-            <td class="takes">{takes(s, typeLabel, nbLabel)}{#if s.include_archived}<span class="muted small"> · {t('site.with_archived')}</span>{/if}</td>
+            <td class="takes">{takes(s, typeLabel, nbLabel)}{#if s.include_archived}<span class="muted small"> · {t('site.with_archived')}</span>{/if}{#if s.no_menu}<span class="muted small"> · {t('site.not_in_menu')}</span>{/if}</td>
             <td class="n">{isPage(s) ? '' : (counts.get(s.name) ?? 0)}</td>
             <td class="acts">
               <IconButton icon={ArrowUp} label={t('site.move_up')} disabled={!!busy || !canMove(sections, i, -1, domains)} onclick={() => move(i, -1)} />

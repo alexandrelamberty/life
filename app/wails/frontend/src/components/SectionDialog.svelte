@@ -92,6 +92,12 @@
       <label class="check"><input type="checkbox" bind:checked={s.include_archived} /> {t('site.archived')}</label>
       <p class="muted small">{t('site.sections.rule')}</p>
     {/if}
+    <!-- Built and published either way; the title still leads home (decision 0133). -->
+    <label class="check">
+      <input type="checkbox" checked={!s.no_menu} onchange={(e) => (s.no_menu = !e.currentTarget.checked)} />
+      {t('site.in_menu')}
+    </label>
+    {#if s.no_menu}<p class="muted small">{t(home ? 'site.not_in_menu_home' : 'site.not_in_menu_hint')}</p>{/if}
     {#each problems as p (p)}<p class="error small">{p}</p>{/each}
     <div class="buttons">
       <button type="button" onclick={onclose} disabled={busy}>{t('common.cancel')}</button>

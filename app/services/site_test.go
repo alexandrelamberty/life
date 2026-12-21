@@ -369,3 +369,21 @@ func TestSiteImportPages(t *testing.T) {
 		t.Errorf("pages %+v", st.Pages)
 	}
 }
+
+// A section out of the menu round-trips through site.toml (decision 0133).
+func TestSiteSectionMenu(t *testing.T) {
+	a, _ := newApp(t, newEnv(t), nil)
+	dir := filepath.Join(t.TempDir(), "site")
+	must[*SiteState](t)(a.Site.SetDir(dir))
+	st := must[*SiteState](t)(a.Site.Create("Garden", "", nil, ""))
+	secs := st.Sections
+	secs[0].NoMenu = true
+	st = must[*SiteState](t)(a.Site.SaveSections(secs))
+	if !st.Sections[0].NoMenu || st.Sections[1].NoMenu {
+		t.Errorf("sections %+v", st.Sections)
+	}
+	b, _ := os.ReadFile(filepath.Join(dir, "site.toml"))
+	if !strings.Contains(string(b), "\nmenu = false\n") {
+		t.Errorf("site.toml:\n%s", b)
+	}
+}

@@ -515,3 +515,49 @@ func TestIntroFilePath(t *testing.T) {
 		t.Error("an unknown section has an introduction")
 	}
 }
+
+// A section with menu = false is built but not in the generated menu, and
+// params.mainURL keeps the home section's address (decision 0133).
+func TestMenuAndMainURL(t *testing.T) {
+	dir := t.TempDir()
+	home := Section{Name: "home", Kind: KindPage}
+	home.SetInMenu(false)
+	c := &Config{Layout: LayoutDomains, Sections: []Section{home, {Name: "notes", Types: []string{"note"}}}}
+	if err := SaveConfig(dir, c); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(filepath.Join(dir, ConfigName))
+	if strings.Count(string(b), "\nmenu = false\n") != 1 {
+		t.Errorf("site.toml:\n%s", b)
+	}
+	read, err := LoadConfig(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if read.Sections[0].InMenu() || !read.Sections[1].InMenu() {
+		t.Errorf("read back %+v", read.Sections)
+	}
+	p, err := writeGenerated(dir, read, read.Sections, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m struct {
+		Params struct {
+			MainURL    string              `yaml:"mainURL"`
+			Navigation []map[string]string `yaml:"navigation"`
+		}
+		Menus struct{ Main []navEntry }
+	}
+	g, _ := os.ReadFile(p)
+	if err := yaml.Unmarshal(g, &m); err != nil {
+		t.Fatal(err)
+	}
+	if m.Params.MainURL != "http://localhost:1313/" || len(m.Params.Navigation) != 1 || m.Params.Navigation[0]["identifier"] != "notes" ||
+		len(m.Menus.Main) != 1 {
+		t.Errorf("generated:\n%s", g)
+	}
+	// One site: no main URL to give.
+	if u := mainURL(dir, &Config{Sections: c.Sections}, false); u != "" {
+		t.Errorf("single layout mainURL %q", u)
+	}
+}

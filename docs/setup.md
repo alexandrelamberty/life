@@ -1593,7 +1593,12 @@ life site serve ~/sites/garden                # preview on http://localhost:1313
   Themes that work only as Hugo modules are not supported.
 - **Menu.** Each build gives the theme a menu of the sections it builds, in
   `site.toml` order: `params.navigation` and `menus.main`. A menu you set in
-  your Hugo config replaces it.
+  your Hugo config replaces it. `menu = false` on a section (or Settings →
+  Website → Sections → edit → *In the site's menu*) leaves it out of the
+  menu; it is still built and published. With a site per section the build
+  also gives `params.mainURL`, the `home` section's address, so a theme
+  that links its title there (lunar) still leads home when `home` is out of
+  the menu.
 - **Page sections.** A section with `kind = "page"` takes no items: it is a
   page you write, such as a home or an about page, and the menu links to it.
   `init --page about` adds one, as does *Add page section* in the app. The
@@ -1621,8 +1626,10 @@ life site serve ~/sites/garden                # preview on http://localhost:1313
   Every page you wrote (a page section's pages, an items section's
   introduction, and with one site the pages in `content/` outside the
   sections) becomes a published page item at its place, with its title,
-  description (as the summary), date, draft state, weight, menu and tags; other
-  frontmatter keys become extra keys, which the site does not publish. The
+  description (as the summary), date, draft state, weight, menu and tags;
+  `layout` and `type`, the theme's template for the page (`layout: about`),
+  stay on the page; other frontmatter keys become extra keys, which the
+  site does not publish. The
   files of its page bundle become attachments, and the links to them
   (`](photo.jpg)`, `{{< image src="photo.jpg" >}}`) point at them. The file is
   then removed; the next build writes the place from the item. Pages a build

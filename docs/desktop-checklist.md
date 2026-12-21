@@ -346,3 +346,6 @@ a site that only has a page).
       photo's copy on the site has no GPS (its attachment still has).
 - [ ] Whiteboard on the site: drag, wheel, pinch, + −, Fit and full screen
       work; `/whiteboards/` shows thumbnails above the theme's list.
+- [ ] Settings → Website → Sections: *In the site's menu* off on `home`
+      (domains layout, lunar): no Home link, the title still opens the home
+      page; an imported About page with `layout: about` keeps its layout.

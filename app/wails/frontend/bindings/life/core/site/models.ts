@@ -24,8 +24,8 @@ export interface ImportedPage {
     "id"?: string;
 
     /**
-     * Extra are frontmatter keys kept as the item's extra keys: not on
-     * the site any more unless the theme reads Life's (description, cover).
+     * Extra are frontmatter keys kept as the item's extra keys that are
+     * not on the site any more (layout and type are, decision 0133).
      */
     "extra"?: string[] | null;
 }
