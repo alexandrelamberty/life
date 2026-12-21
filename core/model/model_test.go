@@ -282,6 +282,8 @@ func TestMetaValidate(t *testing.T) {
 		{"news default", &NewsMeta{WebFields: WebFields{Status: WebDraft}}, true},
 		{"news link", &NewsMeta{WebFields: WebFields{Status: WebPublished, Published: "2026-12-20"}, URL: "https://example.org/v1"}, true},
 		{"news bad link", &NewsMeta{WebFields: WebFields{Status: WebDraft}, URL: "ftp://x"}, false},
+		{"gallery default", &GalleryMeta{WebFields: WebFields{Status: WebDraft}}, true},
+		{"gallery no status", &GalleryMeta{}, false},
 		{"work default", &WorkMeta{WebFields: WebFields{Status: WebDraft}}, true},
 		{"work full", &WorkMeta{WebFields: WebFields{Status: WebPublished, Published: "2026-12-20"}, Project: id, Role: "Design",
 			Client: "ACME", Start: "2026-01-01", End: "2026-06-30", URL: "https://sea.example.org",

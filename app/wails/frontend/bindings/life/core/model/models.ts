@@ -47,6 +47,12 @@ export enum ItemType {
      * TypeWork is a piece of the website's portfolio (decision 0131).
      */
     TypeWork = "work",
+
+    /**
+     * TypeGallery is photos on the website: its body is the photo list
+     * (decision 0132).
+     */
+    TypeGallery = "gallery",
 };
 
 /**

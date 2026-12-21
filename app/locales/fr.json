@@ -967,6 +967,10 @@
     "one": "{n} flux",
     "other": "{n} flux"
   },
+  "count.gallery": {
+    "one": "{n} galerie",
+    "other": "{n} galeries"
+  },
   "count.idea": {
     "one": "{n} idée",
     "other": "{n} idées"
@@ -1720,6 +1724,7 @@
   "item.edit_in_progress": "Une modification de cet élément est en cours ; son texte est gardé jusqu’à ce qu’il soit enregistré ou abandonné.",
   "item.external.edit": "Modifier dans l’éditeur externe (app.editor)",
   "item.external.editing": "Modification dans l’éditeur externe…",
+  "item.gallery.empty": "Pas encore de photos : déposez des photos ici pour les ajouter.",
   "item.invalid": "invalide",
   "item.menu.make_work": "Créer une réalisation pour le site",
   "item.menu.open_project": "Ouvrir le projet",
@@ -2678,6 +2683,7 @@
   "this.board": "ce tableau blanc",
   "this.bookmark": "ce favori",
   "this.feed": "ce flux",
+  "this.gallery": "cette galerie",
   "this.idea": "cette idée",
   "this.item": "cet élément",
   "this.memo": "ce mémo",
@@ -2808,6 +2814,7 @@
   "type.contact": "Contact",
   "type.event": "Événement",
   "type.feed": "Flux",
+  "type.gallery": "Galerie",
   "type.idea": "Idée",
   "type.item": "Élément",
   "type.journal": "Entrée de journal",
@@ -2824,6 +2831,7 @@
   "types.contact": "Contacts",
   "types.event": "Événements",
   "types.feed": "Flux",
+  "types.gallery": "Galeries",
   "types.idea": "Idées",
   "types.item": "Éléments",
   "types.journal": "Journal",

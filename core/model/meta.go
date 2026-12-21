@@ -241,6 +241,16 @@ func (m *NewsMeta) Validate() error {
 	return optWebURL("url", m.URL)
 }
 
+// GalleryMeta is photos on the website (decision 0132): the website fields
+// only. Its body is the photo list, one image line each
+// (![caption](attachment:id)), with any text between them, so photos are
+// added, captioned, ordered and merged as text is.
+type GalleryMeta struct {
+	WebFields
+}
+
+func (m *GalleryMeta) Validate() error { return m.WebFields.Validate() }
+
 // PageMeta is a page of the website (decision 0129): the home page, about,
 // a CV. section is the site section it belongs to ("" = the site's root, or
 // the home section with a site per section); path is its place in that
@@ -385,6 +395,7 @@ func (*ArticleMeta) ItemType() ItemType  { return TypeArticle }
 func (*PageMeta) ItemType() ItemType     { return TypePage }
 func (*NewsMeta) ItemType() ItemType     { return TypeNews }
 func (*WorkMeta) ItemType() ItemType     { return TypeWork }
+func (*GalleryMeta) ItemType() ItemType  { return TypeGallery }
 func (*BookmarkMeta) ItemType() ItemType { return TypeBookmark }
 func (*FeedMeta) ItemType() ItemType     { return TypeFeed }
 
@@ -714,6 +725,8 @@ func NewMeta(t ItemType) (Meta, error) {
 		return &NewsMeta{WebFields: WebFields{Status: WebDraft}}, nil
 	case TypeWork:
 		return &WorkMeta{WebFields: WebFields{Status: WebDraft}}, nil
+	case TypeGallery:
+		return &GalleryMeta{WebFields: WebFields{Status: WebDraft}}, nil
 	case TypeBookmark:
 		return &BookmarkMeta{}, nil
 	case TypeFeed:

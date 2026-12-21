@@ -319,7 +319,10 @@
         <ItemTags {item} onchange={(x) => (item = x)} />
       </header>
       </div>
-      {#if html.trim()}<Markdown {html} runItem={item.id} {tick} />{:else if !linkURL}<p class="muted">{t('item.no_text')}</p>{/if}
+      {#if html.trim()}
+        <!-- A gallery's photos as a grid (decision 0132). -->
+        <div class:gallery={item.type === 'gallery'}><Markdown {html} runItem={item.id} {tick} /></div>
+      {:else if !linkURL}<p class="muted">{t(item.type === 'gallery' ? 'item.gallery.empty' : 'item.no_text')}</p>{/if}
     </article>
     {/if}
     {#if detailsShown}
@@ -343,6 +346,22 @@
 {/if}
 
 <style>
+  /* A gallery's photo lines: each paragraph of images a wrapping row. */
+  .gallery :global(p:has(> img)) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .gallery :global(p:has(> img) > img) {
+    height: 11rem;
+    width: auto;
+    max-width: 100%;
+    object-fit: cover;
+    border-radius: var(--radius-sm, 4px);
+  }
+  .gallery :global(p:has(> img) > br) {
+    display: none;
+  }
   .view {
     position: relative;
     display: grid;

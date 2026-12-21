@@ -16,6 +16,8 @@ import (
 
 	"github.com/pelletier/go-toml/v2"
 	"go.yaml.in/yaml/v3"
+
+	"life/core/model"
 )
 
 // Layout domains (decision 0042): every section is a Hugo site of its own
@@ -131,7 +133,25 @@ func IntroFilePath(dir string, c *Config, section string) (string, error) {
 // as the first build writes it.
 func PageStarter(s Section) string {
 	fm, _ := json.Marshal(s.DisplayTitle()) // a JSON string is a valid YAML scalar
-	return "---\ntitle: " + string(fm) + "\n---\n"
+	page := "---\ntitle: " + string(fm) + "\n---\n"
+	if s.pictures() {
+		page += "\n{{< life-thumbs >}}\n" // its pages as thumbnails (decision 0132)
+	}
+	return page
+}
+
+// pictures reports whether an items section takes only galleries and
+// whiteboards, whose page shows them as thumbnails.
+func (s Section) pictures() bool {
+	if s.IsPage() || len(s.Types) == 0 {
+		return false
+	}
+	for _, t := range s.Types {
+		if t != string(model.TypeGallery) && t != SectionWhiteboard {
+			return false
+		}
+	}
+	return true
 }
 
 func slicesContainsSection(c *Config, name string) bool {

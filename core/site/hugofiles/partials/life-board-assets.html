@@ -1,0 +1,101 @@
+{{- /* Written by life site build: the styles and script of life-board, once per page (decision 0132). Rebuilds replace this file. */ -}}
+<style>
+.life-board{position:relative;margin:1.5rem 0;border:1px solid rgba(127,127,127,.3);border-radius:.375rem;background:#fff;overflow:hidden}
+.life-board__view{height:min(70vh,40rem);overflow:hidden;cursor:grab;touch-action:none;outline:none}
+.life-board__view:focus-visible{box-shadow:inset 0 0 0 2px #4a7bd0}
+.life-board__view.is-dragging{cursor:grabbing}
+.life-board__view img{display:block;transform-origin:0 0;max-width:none;user-select:none;-webkit-user-select:none}
+.life-board__tools{position:absolute;right:.5rem;bottom:.5rem;display:flex;gap:.25rem}
+.life-board__tools button,.life-board__tools a{font:inherit;font-size:.85rem;line-height:1;padding:.4rem .6rem;border:1px solid rgba(0,0,0,.2);border-radius:.25rem;background:rgba(255,255,255,.92);color:#222;cursor:pointer;text-decoration:none}
+.life-board:fullscreen{border:0;border-radius:0}
+.life-board:fullscreen .life-board__view{height:100vh}
+</style>
+<script>
+(() => {
+  const ready = (f) => (document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', f) : f())
+  const board = (fig) => {
+    const view = fig.querySelector('.life-board__view'), img = view.querySelector('img'), tools = fig.querySelector('.life-board__tools')
+    let s = 1, x = 0, y = 0, fitted = true
+    const draw = () => { img.style.transform = `translate(${x}px, ${y}px) scale(${s})` }
+    const size = () => [img.naturalWidth || img.width || 1, img.naturalHeight || img.height || 1]
+    const fit = () => {
+      const [w, h] = size(), r = view.getBoundingClientRect()
+      s = Math.min(r.width / w, r.height / h) * 0.95 || 1
+      x = (r.width - w * s) / 2
+      y = (r.height - h * s) / 2
+      fitted = true
+      draw()
+    }
+    const zoom = (k, cx, cy) => {
+      const r = view.getBoundingClientRect()
+      cx ??= r.width / 2
+      cy ??= r.height / 2
+      const n = Math.min(Math.max(s * k, 0.05), 20)
+      x = cx - (cx - x) * (n / s)
+      y = cy - (cy - y) * (n / s)
+      s = n
+      fitted = false
+      draw()
+    }
+    if (img.complete) fit(); else img.addEventListener('load', fit)
+    new ResizeObserver(() => { if (fitted) fit() }).observe(view)
+    tools.hidden = false
+    view.addEventListener('wheel', (e) => {
+      e.preventDefault()
+      const r = view.getBoundingClientRect()
+      zoom(Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.002)), e.clientX - r.left, e.clientY - r.top)
+    }, { passive: false })
+    const pts = new Map()
+    let last = null
+    view.addEventListener('pointerdown', (e) => {
+      view.setPointerCapture(e.pointerId)
+      pts.set(e.pointerId, [e.clientX, e.clientY])
+      view.classList.add('is-dragging')
+    })
+    view.addEventListener('pointermove', (e) => {
+      if (!pts.has(e.pointerId)) return
+      const [px, py] = pts.get(e.pointerId)
+      pts.set(e.pointerId, [e.clientX, e.clientY])
+      if (pts.size === 2) { // pinch
+        const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), r = view.getBoundingClientRect()
+        if (last) zoom(d / last, (a[0] + b[0]) / 2 - r.left, (a[1] + b[1]) / 2 - r.top)
+        last = d
+        return
+      }
+      x += e.clientX - px
+      y += e.clientY - py
+      fitted = false
+      draw()
+    })
+    const up = (e) => {
+      pts.delete(e.pointerId)
+      last = null
+      if (!pts.size) view.classList.remove('is-dragging')
+    }
+    view.addEventListener('pointerup', up)
+    view.addEventListener('pointercancel', up)
+    view.addEventListener('dblclick', (e) => { const r = view.getBoundingClientRect(); zoom(2, e.clientX - r.left, e.clientY - r.top) })
+    view.addEventListener('keydown', (e) => {
+      const step = 40, keys = { ArrowLeft: [step, 0], ArrowRight: [-step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] }
+      if (e.key === '+' || e.key === '=') zoom(1.25)
+      else if (e.key === '-') zoom(0.8)
+      else if (e.key === '0') fit()
+      else if (keys[e.key]) { x += keys[e.key][0]; y += keys[e.key][1]; fitted = false; draw() }
+      else return
+      e.preventDefault()
+    })
+    tools.addEventListener('click', (e) => {
+      const b = e.target.closest('button')
+      if (!b) return
+      if (b.dataset.zoom === 'in') zoom(1.25)
+      else if (b.dataset.zoom === 'out') zoom(0.8)
+      else if (b.dataset.zoom === 'fit') fit()
+      else if ('full' in b.dataset) document.fullscreenElement ? document.exitFullscreen() : fig.requestFullscreen?.()
+    })
+    const full = fig.querySelector('[data-full]')
+    if (!fig.requestFullscreen) full.remove()
+    document.addEventListener('fullscreenchange', () => setTimeout(fit, 50))
+  }
+  ready(() => document.querySelectorAll('[data-life-board]').forEach(board))
+})()
+</script>

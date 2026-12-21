@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"net/http"
 	"os"
 	"path"
 	"path/filepath"
@@ -117,6 +118,9 @@ var ErrNotOwned = errors.New("file exists and was not written by life site build
 // move it into Life first (life site import-pages, decision 0129).
 var ErrPageFile = errors.New("a page item takes this section page, which is yours: move it into Life with life site import-pages, or remove it")
 
+// photoExt are the pictures whose copies lose their GPS data (stripGPS).
+var photoExt = map[string]bool{".jpg": true, ".jpeg": true, ".png": true, ".webp": true}
+
 // output is one file to write: data, or an attachment to copy.
 type output struct {
 	data []byte
@@ -216,6 +220,15 @@ func Generate(ctx context.Context, db *store.DB, dir string, c *Config, files ex
 					outs[path.Join(base, f.Name)] = output{data: b}
 				}
 				continue
+			}
+			if !dry && photoExt[strings.ToLower(path.Ext(f.Name))] {
+				// A picture's copy without where it was taken (decision 0132).
+				if data := blob(ctx, files, f.SHA256, dry); data != nil {
+					if clean, changed := stripGPS(data, http.DetectContentType(data)); changed {
+						outs[path.Join(base, f.Name)] = output{data: clean}
+						continue
+					}
+				}
 			}
 			outs[path.Join(base, f.Name)] = output{sum: f.SHA256}
 		}

@@ -28,19 +28,22 @@ const (
 	TypeNews ItemType = "news"
 	// TypeWork is a piece of the website's portfolio (decision 0131).
 	TypeWork ItemType = "work"
+	// TypeGallery is photos on the website: its body is the photo list
+	// (decision 0132).
+	TypeGallery ItemType = "gallery"
 )
 
 // ItemTypes lists all item types in display order.
-var ItemTypes = []ItemType{TypeMemo, TypeNote, TypeProject, TypeIdea, TypeArticle, TypePage, TypeNews, TypeWork, TypeBookmark, TypeFeed}
+var ItemTypes = []ItemType{TypeMemo, TypeNote, TypeProject, TypeIdea, TypeArticle, TypePage, TypeNews, TypeWork, TypeGallery, TypeBookmark, TypeFeed}
 
 // SeparateTypes have screens of their own and are left out of the list of
 // all items (decision 0114); search and notebooks still show them. The
 // website types are in the app's Website area (decision 0128).
-var SeparateTypes = []ItemType{TypeArticle, TypePage, TypeNews, TypeWork, TypeBookmark, TypeFeed}
+var SeparateTypes = []ItemType{TypeArticle, TypePage, TypeNews, TypeWork, TypeGallery, TypeBookmark, TypeFeed}
 
 // WebTypes are the website family (decision 0127): written for the site
 // and published by their status, not by the globe.
-var WebTypes = []ItemType{TypeArticle, TypePage, TypeNews, TypeWork}
+var WebTypes = []ItemType{TypeArticle, TypePage, TypeNews, TypeWork, TypeGallery}
 
 // WebType reports whether t is a website type.
 func WebType(t ItemType) bool { return slices.Contains(WebTypes, t) }

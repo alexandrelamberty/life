@@ -158,6 +158,8 @@ func Meta(t model.ItemType) *rapid.Generator[model.Meta] {
 				m.Sources = []string{u}
 			}
 			return m
+		case model.TypeGallery:
+			return &model.GalleryMeta{WebFields: webFields(rt)}
 		case model.TypeNews:
 			return &model.NewsMeta{WebFields: webFields(rt), URL: optURL().Draw(rt, "url")}
 		case model.TypePage:

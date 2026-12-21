@@ -65,6 +65,18 @@ own in the app.
   `life project make-work <ref>` (or ⋯ → Make a work item in the app) makes
   a draft from a project. `life work …` and the MCP `work` toolset.
 
+### Galleries and whiteboards on the site
+
+- A new item type, `gallery`: photos for your site, in `/galleries/`
+  (decision 0132). Its text is the photo list, one image line each:
+  photos you attach join it, captions and order are text. On the site the
+  photos are a grid of thumbnails with a lightbox. `life gallery …` and
+  the MCP `galleries` toolset.
+- Whiteboards on the site can be moved, zoomed and seen full screen; the
+  whiteboards and galleries sections start with thumbnails of their pages.
+- The pictures a build copies to the site (JPEG, PNG, WebP) lose their GPS
+  location; your attachments keep it.
+
 ### Upgrading
 
 - **Update the server first, then every device.** An older app cannot read

@@ -327,6 +327,16 @@ func TestSetConvertPromote(t *testing.T) {
 	}
 	c.fails(exitInvalid, "work", "set", w, "project="+i)
 
+	g := id(c.ok("gallery", "new", "Summer", "--no-edit"))
+	pic := filepath.Join(t.TempDir(), "lake.png")
+	if err := os.WriteFile(pic, []byte("\x89PNG\r\n\x1a\n rest"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	c.ok("gallery", "attach", g, pic)
+	if body := c.ok("gallery", "show", g, "--raw"); !strings.HasPrefix(body, "![](attachment:") {
+		t.Errorf("gallery body %q", body)
+	}
+
 	n := id(c.ok("note", "new", "Convert me", "--no-edit"))
 	c.ok("note", "set", n, "source=https://example.com")
 	c.ok("note", "convert", n, "article")

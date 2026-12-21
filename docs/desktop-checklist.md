@@ -340,3 +340,9 @@ a site that only has a page).
       draft work with the project's title and links; its Project field
       opens the project; published with the project, `/work/<slug>/` has
       `params.project` with the project's link.
+- [ ] Gallery: photos dropped on a new gallery line up in its text and show
+      in rows; published, `/galleries/<slug>/` is a grid, a click opens the
+      lightbox (‹ ›, arrow keys, Esc, a swipe on the phone), and a phone
+      photo's copy on the site has no GPS (its attachment still has).
+- [ ] Whiteboard on the site: drag, wheel, pinch, + −, Fit and full screen
+      work; `/whiteboards/` shows thumbnails above the theme's list.

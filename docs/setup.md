@@ -660,10 +660,10 @@ The grammar is `life <noun> <verb> [args] [flags]`. Run `life --help`, or
 
 #### Items
 
-There are ten item types: `memo`, `note`, `project`, `idea`, `article`,
-`page`, `news`, `work`, `bookmark` and `feed`. Every type has the same verbs, except
+There are eleven item types: `memo`, `note`, `project`, `idea`, `article`,
+`page`, `news`, `work`, `gallery`, `bookmark` and `feed`. Every type has the same verbs, except
 that bookmarks and feeds have no `publish` (they are not put on the website).
-Articles, pages, news and work are written for the website: they are published by their
+Articles, pages, news, work and galleries are written for the website: they are published by their
 status, not marked (see *Website* below).
 
 | Command | Does |
@@ -775,6 +775,7 @@ Fields per type:
 | idea | `status`: seed, growing, ready, done, dropped; `promoted_to` (project ID) |
 | project | `status`: planned, active, paused, done, cancelled; `start`, `due` (dates); `area`; `category`; `sources`, `websites` (lists of `http(s)://` URLs: where its source code is, its sites; at most 20 each) |
 | work | The website fields as an article's (`status`, `published`, `summary`, `cover`); `project` (a project's ID: the work links to it, and on the site the project's title and link when the project is published); `role`, `client` (at most 200 characters); `start`, `end` (dates; end not before start); `url` (`http(s)://`: the work online); `sources` (`http(s)://` URLs, at most 20); `category` |
+| gallery | The website fields as an article's (`status`, `published`, `summary`, `cover`). The body is the photo list: one line `![caption](attachment:<id>)` per photo, in the order shown; write a caption between the brackets, move a line to reorder. `life gallery attach <ref> <photo>…` adds each picture's line at the end |
 | news | The website fields as an article's (`status`, `published`, `summary`, `cover`); `url` (`http(s)://`: where to read more; on the site `params.url`) |
 | page | The website fields as an article's (`status`, `published`, `summary`, `cover`); `section` (the site section it belongs to; empty = the site's home); `path` (its place in that section: empty = the section's own page, else up to four levels such as `about` or `work/cv`, of lower-case letters, digits, `-` and `_`); `menu`: true, false (in the site's main menu); `weight` (its order there, −10000 to 10000) |
 | article | `status`: draft, published; `published` (the publish date); `summary` (at most 1000 characters); `cover` (the ID of one of its attachments); `url` (where it first appeared, when that is elsewhere); `author`; `category`. Articles saved before v0.11 read as drafts, without their old `read_status`, `rating` and `site`; `set` refuses those keys |
@@ -1060,7 +1061,7 @@ life attachment rm 01M96CZ5KY --yes
 
 | Command | Does |
 | --- | --- |
-| `life <type> attach <ref> <file>… [--insert]` | Attach files. Prints a reference per file, or with `--insert` adds them to the end of the body |
+| `life <type> attach <ref> <file>… [--insert]` | Attach files. Prints a reference per file, or with `--insert` adds them to the end of the body. A picture attached to a gallery always gets its photo line at the end of the list |
 | `life <type> attachments <ref>` | List the item's attachments. `HERE` says whether the file is on this device |
 | `life attachment get <id> [-o path] [--force]` | Save the file, under its own name unless `-o` says otherwise. Refuses to replace a file without `--force` |
 | `life attachment open <id>` | Open a copy (in `~/.local/state/life/open/`) in the desktop's default program |
@@ -1505,9 +1506,9 @@ life site build ~/sites/garden                # content/ and then hugo → ~/sit
 life site serve ~/sites/garden                # preview on http://localhost:1313/ (Ctrl-C stops)
 ```
 
-- **What goes on the site.** An article, a page, a news item or a work item is on the
+- **What goes on the site.** An article, a page, a news item, a work item or a gallery is on the
   site when its status is `published` and its publish date is today or
-  earlier: `life article publish <ref> [--on day]` (or `life page|news|work
+  earlier: `life article publish <ref> [--on day]` (or `life page|news|work|gallery
   publish …`) publishes it, `unpublish` makes it a draft; a later date
   schedules it, and the first build on that day puts it on the site (each
   build lists what is scheduled). Its page has the publish date, the summary
@@ -1519,7 +1520,7 @@ life site serve ~/sites/garden                # preview on http://localhost:1313
   work too. Tasks, events, journal entries, contacts, bookmarks and feeds
   never go on the site. Both sync like any other field. The site groups them by type: published notes
   go to `/notes/`, projects to `/projects/`, articles to `/articles/`,
-  news to `/news/`, work to `/work/`, whiteboards to `/whiteboards/`, whatever
+  news to `/news/`, work to `/work/`, galleries to `/galleries/`, whiteboards to `/whiteboards/`, whatever
   notebook they are in, and a type with nothing published has no section. To
   group by notebook instead, give `--notebook <slug>` (repeatable) to `init`;
   a section can also take only some types of some notebooks (see
@@ -1551,6 +1552,24 @@ life site serve ~/sites/garden                # preview on http://localhost:1313
   a section with one gets `static/life/diagrams.js`, `mermaid.min.js` and
   `viz-global.js` (about 7 MB, served from the site itself); a page loads
   them only when it has a diagram, and shows the source without script.
+- **Galleries and whiteboards.** A gallery's photos are a grid of
+  thumbnails (Hugo makes them, turned upright as the camera says); a click
+  opens the photo in a lightbox with its caption, ‹ › and the arrow keys
+  go through them, a swipe on a phone too. Text between photos stays text
+  and splits the grid. A whiteboard's page shows the board in a frame you
+  drag to move and zoom with the wheel, a pinch, + and − or double-click,
+  with Fit, full screen and the SVG itself; without script it is the
+  picture. A gallery's first photo and a whiteboard's picture are their
+  cover unless you choose one. A section that takes only galleries and
+  whiteboards (as `galleries` and `whiteboards` on a new site) starts
+  its page with `{{< life-thumbs >}}`: its pages as thumbnails of their
+  covers, above the theme's own list (take the line out of
+  `content/<section>/_index.md` to keep only the theme's).
+- **Where a photo was taken stays private.** The copies of JPEG, PNG and
+  WebP pictures the build puts on the site have their GPS location
+  removed, on every page: the rest of the EXIF data (camera, date,
+  orientation) stays, an XMP packet that names GPS is left out. The
+  attachments in Life keep everything.
 - **Your files are safe.** The build records what it writes in
   `.life-site/generated.json`. It removes pages you unpublished, and never
   overwrites a file it did not write (nor one it wrote that you changed since): a page that would stops the build with an
@@ -1723,6 +1742,13 @@ feeds      feed_archive         write   Archive a feed
 feeds      feed_entries_list    read    List feed entries
 feeds      feed_entry_get       read    Read a feed entry
 feeds      feed_entries_mark    write   Mark feed entries
+galleries  galleries_list       read    List galleries
+galleries  galleries_search     read    Search galleries
+galleries  gallery_get          read    Read a gallery
+galleries  gallery_create       write   Create a gallery
+galleries  gallery_update       write   Change a gallery
+galleries  gallery_set_status   write   Publish or unpublish a gallery
+galleries  gallery_archive      write   Archive a gallery
 ideas      ideas_list           read    List ideas
 ideas      ideas_search         read    Search ideas
 ideas      idea_get             read    Read an idea
@@ -1801,6 +1827,7 @@ work       work_archive         write   Archive a work
 | `news_list`, `news_search`, `news_get`, `news_create`, `news_update`, `news_set_status`, `news_archive` | The same for news (decision 0130); their field `url` is where to read more |
 | `work_list`, `work_search`, `work_get`, `work_categories`, `work_create`, `work_update`, `work_set_status`, `work_archive` | The same for work (decision 0131); fields add `project`, `role`, `client`, `start`, `end`, `url`, `sources` and `category`, and `work_list` filters by `status` and `category`. A `project` must be a project's ID |
 | `work_from_project` | Makes a draft work item from a project, as `life project make-work` |
+| `galleries_list`, `galleries_search`, `gallery_get`, `gallery_create`, `gallery_update`, `gallery_set_status`, `gallery_archive` | The same for galleries (decision 0132); the body is the photo list, so captions and order change with `gallery_update`; photos are added in the app or with `life gallery attach` |
 | `memos_…`, `memo_…` | The same tools for memos: no title needed (the first line is the title), field `due` |
 | `ideas_…`, `idea_…` | The same for ideas; `ideas_list` filters by `status` (`seed`, `growing`, `ready`, `done`, `dropped`) |
 | `idea_promote` | Makes a project from an idea, linked both ways, as `life idea promote` |
@@ -2434,7 +2461,9 @@ at one for its name, as used below):
     it into the text at the cursor, inside the line. Dragging a link onto
     the text puts it where it is dropped.
   - **Attachments**: the item's files. Drop files from the file manager on
-    the section, or browse.
+    the section, or browse. Photos dropped on a gallery join its photo
+    list, one line each at the end; the gallery shows them in rows, and
+    you caption and reorder them in its text.
 
   In ⋯, an idea has "Promote to project" (as `life idea promote`), then
   "Open the project"; a project has "Make a work item for the website" (as

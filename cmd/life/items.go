@@ -28,6 +28,7 @@ var typeHelp = map[model.ItemType]string{
 	model.TypePage:     "Pages of the website: the home page, about, a CV; each in its section, at its path",
 	model.TypeNews:     "News for the website: short announcements, published by their status",
 	model.TypeWork:     "Work for the website's portfolio: what you made, which may show one of your projects",
+	model.TypeGallery:  "Galleries of photos for the website: the body is the photo list; attach photos to add them",
 	model.TypeBookmark: "Bookmarks: web links, kept in folders (categories), with a read-later list",
 	model.TypeFeed:     "Feeds (RSS, Atom, JSON Feed, YouTube) the server reads",
 }

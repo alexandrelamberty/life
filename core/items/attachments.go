@@ -47,7 +47,8 @@ func (e *TooLargeError) Error() string {
 // Attach stores the bytes read from r as a new attachment of the live item
 // itemID, named name. With insert, a reference to it (![name](attachment:<id>)
 // for images, [name](attachment:<id>) otherwise) is added at the end of the
-// item's body, in the same transaction.
+// item's body, in the same transaction. An image attached to a gallery
+// always gets a photo line in its list (AppendPhoto, decision 0132).
 func (s *Service) Attach(ctx context.Context, itemID, name string, r io.Reader, insert bool) (*model.Attachment, error) {
 	if s.Blobs == nil {
 		return nil, ErrNoBlobStore
@@ -56,7 +57,8 @@ func (s *Service) Attach(ctx context.Context, itemID, name string, r io.Reader, 
 	if err := model.ValidateFilename(name); err != nil {
 		return nil, err
 	}
-	if _, err := s.DB.Item(ctx, itemID); err != nil {
+	owner, err := s.DB.Item(ctx, itemID)
+	if err != nil {
 		return nil, err
 	}
 	head := &headBuffer{max: 512}
@@ -69,18 +71,24 @@ func (s *Service) Attach(ctx context.Context, itemID, name string, r io.Reader, 
 	}
 	a := &model.Attachment{ID: model.NewID(), OwnerID: itemID, Filename: name, MIME: DetectMIME(name, head.Bytes()),
 		Size: size, SHA256: sum, Created: s.now()}
+	// A photo added to a gallery joins its photo list (decision 0132).
+	photo := owner.Type == model.TypeGallery && IsPhoto(a)
 	err = s.DB.Update(ctx, func(tx *store.Tx) error {
 		if err := tx.PutAttachment(a); err != nil {
 			return err
 		}
-		if !insert {
+		if !insert && !photo {
 			return nil
 		}
 		it, err := tx.Item(itemID)
 		if err != nil {
 			return err
 		}
-		it.Body = AppendReference(it.Body, a)
+		if photo {
+			it.Body = AppendPhoto(it.Body, a)
+		} else {
+			it.Body = AppendReference(it.Body, a)
+		}
 		return s.save(tx, it, "")
 	})
 	if err != nil {

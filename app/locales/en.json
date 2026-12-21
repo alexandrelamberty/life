@@ -967,6 +967,10 @@
     "one": "{n} feed",
     "other": "{n} feeds"
   },
+  "count.gallery": {
+    "one": "{n} gallery",
+    "other": "{n} galleries"
+  },
   "count.idea": {
     "one": "{n} idea",
     "other": "{n} ideas"
@@ -1720,6 +1724,7 @@
   "item.edit_in_progress": "An edit of this item is in progress; its text is kept until it is saved or discarded.",
   "item.external.edit": "Edit in the external editor (app.editor)",
   "item.external.editing": "Editing in the external editor…",
+  "item.gallery.empty": "No photos yet: drop photos here to add them.",
   "item.invalid": "invalid",
   "item.menu.make_work": "Make a work item for the website",
   "item.menu.open_project": "Open the project",
@@ -2678,6 +2683,7 @@
   "this.board": "this whiteboard",
   "this.bookmark": "this bookmark",
   "this.feed": "this feed",
+  "this.gallery": "this gallery",
   "this.idea": "this idea",
   "this.item": "this item",
   "this.memo": "this memo",
@@ -2808,6 +2814,7 @@
   "type.contact": "Contact",
   "type.event": "Event",
   "type.feed": "Feed",
+  "type.gallery": "Gallery",
   "type.idea": "Idea",
   "type.item": "Item",
   "type.journal": "Journal entry",
@@ -2824,6 +2831,7 @@
   "types.contact": "Contacts",
   "types.event": "Events",
   "types.feed": "Feeds",
+  "types.gallery": "Galleries",
   "types.idea": "Ideas",
   "types.item": "Items",
   "types.journal": "Journal",

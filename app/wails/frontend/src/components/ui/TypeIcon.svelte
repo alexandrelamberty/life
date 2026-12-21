@@ -7,6 +7,7 @@
   import File from '@lucide/svelte/icons/file'
   import BriefcaseBusiness from '@lucide/svelte/icons/briefcase-business'
   import FileText from '@lucide/svelte/icons/file-text'
+  import Images from '@lucide/svelte/icons/images'
   import FolderKanban from '@lucide/svelte/icons/folder-kanban'
   import Lightbulb from '@lucide/svelte/icons/lightbulb'
   import Megaphone from '@lucide/svelte/icons/megaphone'
@@ -26,6 +27,7 @@
     page: PanelsTopLeft,
     news: Megaphone,
     work: BriefcaseBusiness,
+    gallery: Images,
     bookmark: Bookmark,
     feed: Rss,
     board: Presentation,

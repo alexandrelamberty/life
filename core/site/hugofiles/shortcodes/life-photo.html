@@ -1,0 +1,12 @@
+{{- /* Written by life site build: one photo of a gallery (decision 0132), a thumbnail linking to the picture. Rebuilds replace this file. */ -}}
+{{- $src := .Get "src" -}}
+{{- $caption := .Get "caption" -}}
+{{- with .Page.Resources.Get $src -}}
+  {{- $thumb := . -}}
+  {{- $raster := in (slice "jpeg" "png" "gif" "bmp" "tiff") .MediaType.SubType -}}
+  {{- if $raster }}{{ $thumb = (.Filter images.AutoOrient).Fit "800x800 q82" }}{{ end -}}
+<figure class="life-gallery__photo">
+  <a href="{{ .RelPermalink }}" data-life-photo{{ with $caption }} data-caption="{{ . }}"{{ end }}><img src="{{ $thumb.RelPermalink }}"{{ if $raster }} width="{{ $thumb.Width }}" height="{{ $thumb.Height }}"{{ end }} alt="{{ $caption }}" loading="lazy" decoding="async"></a>
+  {{- with $caption }}<figcaption>{{ . }}</figcaption>{{ end }}
+</figure>
+{{- end -}}

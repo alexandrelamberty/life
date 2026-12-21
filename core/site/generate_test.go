@@ -354,7 +354,7 @@ func TestSectionMatches(t *testing.T) {
 	for _, s := range TypeSections() {
 		names = append(names, s.Name+"="+s.Title)
 	}
-	if want := "memos=Memos whiteboards=Whiteboards notes=Notes projects=Projects ideas=Ideas articles=Articles news=News work=Work"; strings.Join(names, " ") != want {
+	if want := "memos=Memos whiteboards=Whiteboards notes=Notes projects=Projects ideas=Ideas articles=Articles news=News work=Work galleries=Galleries"; strings.Join(names, " ") != want {
 		t.Errorf("TypeSections = %v", names)
 	}
 }

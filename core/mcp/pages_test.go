@@ -77,3 +77,20 @@ func TestWorkToolset(t *testing.T) {
 		t.Errorf("a work as project: %q", got)
 	}
 }
+
+// The galleries toolset (decision 0132): create, publish, list by status.
+func TestGalleriesToolset(t *testing.T) {
+	c := openClient(t)
+	cs := connect(t, c, Options{Toolsets: []string{"galleries"}})
+	var made itemSummary
+	decode(t, cs, "gallery_create", map[string]any{"title": "Summer"}, &made)
+	if made.Fields["status"] != "draft" {
+		t.Errorf("made %+v", made)
+	}
+	decode(t, cs, "gallery_set_status", map[string]any{"ref": made.ID, "status": "published"}, &made)
+	var list listOutput
+	decode(t, cs, "galleries_list", map[string]any{"status": "published"}, &list)
+	if len(list.Items) != 1 || list.Items[0].ID != made.ID {
+		t.Errorf("published %+v", list.Items)
+	}
+}

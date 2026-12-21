@@ -166,11 +166,17 @@ func RenderPage(p Page, l Lookup) ([]byte, []File, error) {
 			f.Params["canonical"] = u // where it first appeared; a news item's url stays params.url, where to read more
 		}
 	}
+	// A gallery's photos and a whiteboard's picture (decision 0132); the
+	// first is the cover when none is chosen.
+	src, pictures := pictureBody(it, &bf)
+	if _, set := f.Params[CoverKey]; !set && pictures.first != "" {
+		f.Params[CoverKey] = pictures.first
+	}
 	fm, err := yaml.Marshal(f)
 	if err != nil {
 		return nil, nil, err
 	}
-	body := transformBody(it.Body, p, l, &bf)
+	body := pictures.restore(transformBody(src, p, l, &bf))
 	var b bytes.Buffer
 	b.WriteString("---\n")
 	b.Write(fm)
