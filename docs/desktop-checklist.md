@@ -334,3 +334,5 @@ a site that only has a page).
 - [ ] A page item with `menu: true` shows in the theme's menu at its weight;
       a page with a section that does not exist is listed among the items
       no section takes.
+- [ ] News: a news item with a link, published, shows at `/news/<slug>/`
+      on a new site; the overview counts it.

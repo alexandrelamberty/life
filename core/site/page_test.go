@@ -249,6 +249,22 @@ params:
 ---
 
 `},
+		// A news item's url is where to read more, not its canonical address (decision 0130).
+		{"news", &model.Item{ID: idA, Type: model.TypeNews, Title: "v1 is out",
+			Meta:    &model.NewsMeta{WebFields: model.WebFields{Status: model.WebPublished, Published: "2026-12-20"}, URL: "https://example.org/v1"},
+			Extra:   map[string]any{},
+			Created: ts("2026-01-02T03:04:05Z"), Updated: ts("2026-01-02T03:04:05Z")},
+			`---
+title: v1 is out
+date: "2026-12-20"
+lastmod: "2026-01-02T03:04:05Z"
+params:
+    life_id: 01JD8K2Q7XG4M9T3V5W8Y0ZB1A
+    life_type: news
+    url: https://example.org/v1
+---
+
+`},
 		{"article without a date or cover", &model.Item{ID: idA, Type: model.TypeArticle, Title: "Plain",
 			Meta:    &model.ArticleMeta{WebFields: model.WebFields{Status: model.WebPublished, Cover: "01JD8K2Q7XG4M9T3V5W8Y0ZB9Z"}},
 			Extra:   map[string]any{},

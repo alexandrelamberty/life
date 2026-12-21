@@ -168,6 +168,21 @@ type ArticleMeta struct {
 	Category string `json:"category,omitempty"` // as a note's (decision 0080)
 }
 
+// NewsMeta is a short announcement on the website (decision 0130): a
+// release, an event, a change. url is where to read more, when that is
+// elsewhere.
+type NewsMeta struct {
+	WebFields
+	URL string `json:"url,omitempty"`
+}
+
+func (m *NewsMeta) Validate() error {
+	if err := m.WebFields.Validate(); err != nil {
+		return err
+	}
+	return optWebURL("url", m.URL)
+}
+
 // PageMeta is a page of the website (decision 0129): the home page, about,
 // a CV. section is the site section it belongs to ("" = the site's root, or
 // the home section with a site per section); path is its place in that
@@ -310,6 +325,7 @@ func (*IdeaMeta) ItemType() ItemType     { return TypeIdea }
 func (*ProjectMeta) ItemType() ItemType  { return TypeProject }
 func (*ArticleMeta) ItemType() ItemType  { return TypeArticle }
 func (*PageMeta) ItemType() ItemType     { return TypePage }
+func (*NewsMeta) ItemType() ItemType     { return TypeNews }
 func (*BookmarkMeta) ItemType() ItemType { return TypeBookmark }
 func (*FeedMeta) ItemType() ItemType     { return TypeFeed }
 
@@ -631,6 +647,8 @@ func NewMeta(t ItemType) (Meta, error) {
 		return &ArticleMeta{WebFields: WebFields{Status: WebDraft}}, nil
 	case TypePage:
 		return &PageMeta{WebFields: WebFields{Status: WebDraft}}, nil
+	case TypeNews:
+		return &NewsMeta{WebFields: WebFields{Status: WebDraft}}, nil
 	case TypeBookmark:
 		return &BookmarkMeta{}, nil
 	case TypeFeed:

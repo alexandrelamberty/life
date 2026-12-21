@@ -167,10 +167,22 @@ func SectionTypes() []string {
 func TypeSections() []Section {
 	var out []Section
 	for _, t := range SectionTypes() {
-		name := t + "s"
+		name := sectionPlural(t)
 		out = append(out, Section{Name: name, Title: strings.ToUpper(name[:1]) + name[1:], Types: []string{t}})
 	}
 	return out
+}
+
+// sectionPlural is the name of a new site's section of type t: notes,
+// news, galleries.
+func sectionPlural(t string) string {
+	switch t {
+	case string(model.TypeNews):
+		return t
+	case "gallery":
+		return "galleries"
+	}
+	return t + "s"
 }
 
 // sectionName is a URL path segment.

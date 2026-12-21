@@ -8,6 +8,7 @@
   import FileText from '@lucide/svelte/icons/file-text'
   import FolderKanban from '@lucide/svelte/icons/folder-kanban'
   import Lightbulb from '@lucide/svelte/icons/lightbulb'
+  import Megaphone from '@lucide/svelte/icons/megaphone'
   import Newspaper from '@lucide/svelte/icons/newspaper'
   import PanelsTopLeft from '@lucide/svelte/icons/panels-top-left'
   import Presentation from '@lucide/svelte/icons/presentation'
@@ -22,6 +23,7 @@
     idea: Lightbulb,
     article: Newspaper,
     page: PanelsTopLeft,
+    news: Megaphone,
     bookmark: Bookmark,
     feed: Rss,
     board: Presentation,

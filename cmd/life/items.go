@@ -26,6 +26,7 @@ var typeHelp = map[model.ItemType]string{
 	model.TypeIdea:     "Ideas with a lifecycle (seed → growing → ready → done)",
 	model.TypeArticle:  "Articles: your own writing for the website, published by their status",
 	model.TypePage:     "Pages of the website: the home page, about, a CV; each in its section, at its path",
+	model.TypeNews:     "News for the website: short announcements, published by their status",
 	model.TypeBookmark: "Bookmarks: web links, kept in folders (categories), with a read-later list",
 	model.TypeFeed:     "Feeds (RSS, Atom, JSON Feed, YouTube) the server reads",
 }
@@ -197,7 +198,7 @@ func (e *env) listCmd(t model.ItemType) *cobra.Command {
 	statusHelp := "only this status (ideas, projects)"
 	switch {
 	case model.WebType(t):
-		statusHelp = "only " + string(t) + "s in this state: draft, scheduled (published on a later day) or published"
+		statusHelp = "only " + string(t) + " items in this state: draft, scheduled (published on a later day) or published"
 	case t == model.TypeBookmark:
 		statusHelp = "only this reading state: unread, reading or read"
 	}

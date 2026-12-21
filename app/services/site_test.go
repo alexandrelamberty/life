@@ -57,7 +57,7 @@ func TestSiteSetup(t *testing.T) {
 	must[*SiteState](t)(a.Site.SetDir(byType))
 	st = must[*SiteState](t)(a.Site.Create("", "", nil, ""))
 	// Whiteboards come before notes, so boards go to their own section (decision 0132).
-	if len(st.Sections) != 6 || st.Sections[1].Name != "whiteboards" || st.Sections[2].Name != "notes" || strings.Join(st.Sections[2].Types, ",") != "note" {
+	if len(st.Sections) != len(site.TypeSections()) || st.Sections[1].Name != "whiteboards" || st.Sections[2].Name != "notes" || strings.Join(st.Sections[2].Types, ",") != "note" {
 		t.Errorf("type sections %+v", st.Sections)
 	}
 	if len(st.Pages) != 2 || len(st.Elsewhere) != 0 {
@@ -201,7 +201,7 @@ func TestSiteDomains(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "site")
 	must[*SiteState](t)(a.Site.SetDir(dir))
 	st := must[*SiteState](t)(a.Site.Create("Me", "", nil, "domains"))
-	if st.Layout != "domains" || len(st.Sections) != 7 || st.Sections[0].Name != "home" || st.Sections[0].Kind != "page" || st.Sections[1].Kind != "items" {
+	if st.Layout != "domains" || len(st.Sections) != len(site.TypeSections())+1 || st.Sections[0].Name != "home" || st.Sections[0].Kind != "page" || st.Sections[1].Kind != "items" {
 		t.Fatalf("domains site %+v", st)
 	}
 

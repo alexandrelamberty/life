@@ -76,8 +76,15 @@ export function toggle(list: string[] | null | undefined, v: string, on: boolean
 export function newSection(secs: SiteSection[]): SiteSection {
   const t = sectionTypes.find((t) => !secs.some((s) => s.types?.includes(t)))
   if (!t) return { name: `section-${secs.length + 1}`, title: '', kind: 'items', port: 0, types: [], notebooks: [], include_archived: false }
-  const name = `${t}s`
+  const name = sectionPlural(t)
   return { name, title: name[0].toUpperCase() + name.slice(1), kind: 'items', port: 0, types: [t], notebooks: [], include_archived: false }
+}
+
+/** sectionPlural is a new section's name for type t, as core/site names it: notes, news, galleries. */
+export function sectionPlural(t: string): string {
+  if (t === 'news') return t
+  if (t === 'gallery') return 'galleries'
+  return `${t}s`
 }
 
 /**

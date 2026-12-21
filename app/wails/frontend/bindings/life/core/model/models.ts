@@ -37,6 +37,11 @@ export enum ItemType {
      * about, a CV (decision 0129).
      */
     TypePage = "page",
+
+    /**
+     * TypeNews is a short announcement on the website (decision 0130).
+     */
+    TypeNews = "news",
 };
 
 /**

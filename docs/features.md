@@ -3,9 +3,9 @@
 What Life Suite does today, part by part. Planned features are in the
 [specification](SPEC.md); how to use each one is in [setup.md](setup.md).
 
-## Items: notes, memos, ideas, projects, articles, pages, bookmarks, feeds
+## Items: notes, memos, ideas, projects, articles, pages, news, bookmarks, feeds
 
-- `life` manages memos, notes, ideas, projects, articles, pages, bookmarks and feeds in a local SQLite
+- `life` manages memos, notes, ideas, projects, articles, pages, news, bookmarks and feeds in a local SQLite
   database: create, list, show, edit in `$EDITOR`, change fields with `set`,
   archive, delete, convert between types, promote an idea to a project.
 - Editing is crash-safe: `life recover` finishes edits left behind.
@@ -20,6 +20,8 @@ What Life Suite does today, part by part. Planned features are in the
 - Pages are the website's own pages written in Life (home, about, a CV): a
   section and a path say where each goes, `menu` puts it in the main menu.
   `life site import-pages` moves the pages you wrote in the site folder in.
+- News are short announcements for the website, with a link to read more,
+  in a `/news/` section of their own.
 - Projects list where their source code is and their websites
   (`sources`, `websites`), shown as links in the app and on the website.
 - Bookmarks are web links with the folder they are kept in (`category`) and a
@@ -323,7 +325,7 @@ What Life Suite does today, part by part. Planned features are in the
   and backlinks in one list, and attachments you drop on it.
 - The menu counts what each entry holds (today's tasks, open tasks,
   contacts, each type). Under a line, the item types: Ideas, Memos, Notes,
-  Projects, Whiteboards; then Website: its overview, Articles and Pages. All items
+  Projects, Whiteboards; then Website: its overview, Articles, Pages and News. All items
   together are in search.
   Notebooks are not in it: the lists'
   Notebook chip picks one, Settings → Collections makes one. *Save this filter in the menu* on a

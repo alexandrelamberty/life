@@ -979,6 +979,10 @@
     "one": "{n} memo",
     "other": "{n} memos"
   },
+  "count.news": {
+    "one": "{n} news item",
+    "other": "{n} news items"
+  },
   "count.note": {
     "one": "{n} note",
     "other": "{n} notes"
@@ -2666,6 +2670,7 @@
   "this.idea": "this idea",
   "this.item": "this item",
   "this.memo": "this memo",
+  "this.news": "this news item",
   "this.note": "this note",
   "this.page": "this page",
   "this.project": "this project",
@@ -2795,6 +2800,7 @@
   "type.item": "Item",
   "type.journal": "Journal entry",
   "type.memo": "Memo",
+  "type.news": "News item",
   "type.note": "Note",
   "type.page": "Page",
   "type.project": "Project",
@@ -2809,6 +2815,7 @@
   "types.item": "Items",
   "types.journal": "Journal",
   "types.memo": "Memos",
+  "types.news": "News",
   "types.note": "Notes",
   "types.page": "Pages",
   "types.project": "Projects",

@@ -325,7 +325,7 @@ layout       = "single"                # single (default): one Hugo site; domain
 name      = "notes"        # lower-case letters, digits, - and _
 title     = "Notes"        # the section page's title and menu entry; default the name
 kind      = "items"        # items (default): published items; page: no items, you write its content
-types     = ["note"]       # memo, note, idea, project, article, whiteboard; empty or missing = every type
+types     = ["note"]       # memo, note, idea, project, article, news, whiteboard; empty or missing = every type
 notebooks = []             # notebook slugs; empty or missing = every notebook
 include_archived = false   # publish archived items too
 port      = 1314           # layout domains: its preview port; default 1313 + its place in the list
@@ -345,7 +345,7 @@ An article is published by its status and date, a scheduled one (published with
 a later date) waits for the first build on its day.
 A section with no published item is left out of the site (no page, no folder).
 `life site init` writes one section per type (`memos`, `whiteboards`, `notes`,
-`projects`, `ideas`, `articles`); with `--notebook` it writes one per notebook instead;
+`projects`, `ideas`, `articles`, `news`); with `--notebook` it writes one per notebook instead;
 each `--page <name>` adds a page section, and `--domains` sets
 `layout = "domains"` with a page section `home` first. With `layout =
 "domains"` the page section `home` is the site of the main domain (decision

@@ -50,6 +50,13 @@ own in the app.
   them from the items. `--dry-run` lists them first.
 - MCP: a `pages` toolset.
 
+### News
+
+- A new item type, `news`: short announcements for your site, with an
+  optional link to read more (decision 0130), in a `/news/` section on a
+  new site (add one to an existing site in Settings → Website → Sections).
+  `life news …` and the MCP `news` toolset.
+
 ### Upgrading
 
 - **Update the server first, then every device.** An older app cannot read

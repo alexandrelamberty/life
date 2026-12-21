@@ -40,3 +40,20 @@ func TestPagesToolset(t *testing.T) {
 		t.Errorf("bad path: %q", got)
 	}
 }
+
+// The news toolset (decision 0130): create with a link, schedule, filter.
+func TestNewsToolset(t *testing.T) {
+	c := openClient(t)
+	cs := connect(t, c, Options{Toolsets: []string{"news"}})
+	var made itemSummary
+	decode(t, cs, "news_create", map[string]any{"title": "v1 is out", "fields": map[string]any{"url": "https://example.org/v1"}}, &made)
+	decode(t, cs, "news_set_status", map[string]any{"ref": made.ID, "status": "published", "published": "2099-01-01"}, &made)
+	var list listOutput
+	decode(t, cs, "news_list", map[string]any{"status": "scheduled"}, &list)
+	if len(list.Items) != 1 || list.Items[0].Fields["url"] != "https://example.org/v1" {
+		t.Errorf("scheduled %+v", list.Items)
+	}
+	if got := fails(t, cs, "news_create", map[string]any{"title": "Bad", "fields": map[string]any{"url": "nope"}}); !strings.Contains(got, "url") {
+		t.Errorf("bad url: %q", got)
+	}
+}

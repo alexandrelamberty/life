@@ -660,10 +660,10 @@ The grammar is `life <noun> <verb> [args] [flags]`. Run `life --help`, or
 
 #### Items
 
-There are eight item types: `memo`, `note`, `project`, `idea`, `article`,
-`page`, `bookmark` and `feed`. Every type has the same verbs, except that
-bookmarks and feeds have no `publish` (they are not put on the website).
-Articles and pages are written for the website: they are published by their
+There are nine item types: `memo`, `note`, `project`, `idea`, `article`,
+`page`, `news`, `bookmark` and `feed`. Every type has the same verbs, except
+that bookmarks and feeds have no `publish` (they are not put on the website).
+Articles, pages and news are written for the website: they are published by their
 status, not marked (see *Website* below).
 
 | Command | Does |
@@ -773,6 +773,7 @@ Fields per type:
 | note | `source` (URL); `category` (levels joined by ` / `) |
 | idea | `status`: seed, growing, ready, done, dropped; `promoted_to` (project ID) |
 | project | `status`: planned, active, paused, done, cancelled; `start`, `due` (dates); `area`; `category`; `sources`, `websites` (lists of `http(s)://` URLs: where its source code is, its sites; at most 20 each) |
+| news | The website fields as an article's (`status`, `published`, `summary`, `cover`); `url` (`http(s)://`: where to read more; on the site `params.url`) |
 | page | The website fields as an article's (`status`, `published`, `summary`, `cover`); `section` (the site section it belongs to; empty = the site's home); `path` (its place in that section: empty = the section's own page, else up to four levels such as `about` or `work/cv`, of lower-case letters, digits, `-` and `_`); `menu`: true, false (in the site's main menu); `weight` (its order there, −10000 to 10000) |
 | article | `status`: draft, published; `published` (the publish date); `summary` (at most 1000 characters); `cover` (the ID of one of its attachments); `url` (where it first appeared, when that is elsewhere); `author`; `category`. Articles saved before v0.11 read as drafts, without their old `read_status`, `rating` and `site`; `set` refuses those keys |
 | bookmark | `url` (any absolute URL: `https://…`, `file://…`, a `javascript:` bookmarklet); `site` (`http(s)://`); `category` (the folder); `read_status`: empty, or unread (on the read-later list), reading, read |
@@ -1502,20 +1503,21 @@ life site build ~/sites/garden                # content/ and then hugo → ~/sit
 life site serve ~/sites/garden                # preview on http://localhost:1313/ (Ctrl-C stops)
 ```
 
-- **What goes on the site.** An article is on the site when its status is
-  `published` and its publish date is today or earlier: `life article publish
-  <ref> [--on day]` publishes it, `unpublish` makes it a draft; a later date
+- **What goes on the site.** An article, a page or a news item is on the
+  site when its status is `published` and its publish date is today or
+  earlier: `life article publish <ref> [--on day]` (or `life page|news
+  publish …`) publishes it, `unpublish` makes it a draft; a later date
   schedules it, and the first build on that day puts it on the site (each
   build lists what is scheduled). Its page has the publish date, the summary
-  as its description, the cover attachment as its cover and its `url` as the
-  canonical address. Memos, notes, ideas, projects and whiteboards are
+  as its description and the cover attachment as its cover; an article's
+  `url` is the canonical address, a news item's the link to read more. Memos, notes, ideas, projects and whiteboards are
   published when their frontmatter has `publish: true`: `life <type> publish
   <ref>` adds it, `unpublish` removes it; the globe button in the app's item
   view does the same, and `life <type> set <ref> publish=true` or the editor
   work too. Tasks, events, journal entries, contacts, bookmarks and feeds
   never go on the site. Both sync like any other field. The site groups them by type: published notes
   go to `/notes/`, projects to `/projects/`, articles to `/articles/`,
-  whiteboards to `/whiteboards/`, whatever
+  news to `/news/`, whiteboards to `/whiteboards/`, whatever
   notebook they are in, and a type with nothing published has no section. To
   group by notebook instead, give `--notebook <slug>` (repeatable) to `init`;
   a section can also take only some types of some notebooks (see
@@ -1736,6 +1738,13 @@ memos      memo_get             read    Read a memo
 memos      memo_create          write   Create a memo
 memos      memo_update          write   Change a memo
 memos      memo_archive         write   Archive a memo
+news       news_list            read    List news
+news       news_search          read    Search news
+news       news_get             read    Read a news
+news       news_create          write   Create a news
+news       news_update          write   Change a news
+news       news_set_status      write   Publish or unpublish a news
+news       news_archive         write   Archive a news
 notes      notes_list           read    List notes
 notes      notes_search         read    Search notes
 notes      note_get             read    Read a note
@@ -1778,6 +1787,7 @@ tasks      task_done            write   Complete a task
 | `article_create` | A new article, a draft unless `status` says published: title, body, notebook, tags, `status`, `published` (YYYY-MM-DD), `summary`, `cover` (an attachment ID), `url`, `author`, `category`. Refused when an article with the same URL is already saved (archived ones too; a trailing slash does not count): the message names it |
 | `article_set_status` | Publishes an article (`published`, today or on the day given; a later day schedules it) or makes it a draft again, without an `updated` value |
 | `pages_list`, `pages_search`, `page_get`, `page_create`, `page_update`, `page_set_status`, `page_archive` | The same for pages (decision 0129); their fields add `section`, `path`, `menu` and `weight`, and `pages_list` filters by `status` |
+| `news_list`, `news_search`, `news_get`, `news_create`, `news_update`, `news_set_status`, `news_archive` | The same for news (decision 0130); their field `url` is where to read more |
 | `memos_…`, `memo_…` | The same tools for memos: no title needed (the first line is the title), field `due` |
 | `ideas_…`, `idea_…` | The same for ideas; `ideas_list` filters by `status` (`seed`, `growing`, `ready`, `done`, `dropped`) |
 | `idea_promote` | Makes a project from an idea, linked both ways, as `life idea promote` |

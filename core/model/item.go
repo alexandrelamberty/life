@@ -24,19 +24,21 @@ const (
 	// TypePage is a page of the website you write in Life: the home page,
 	// about, a CV (decision 0129).
 	TypePage ItemType = "page"
+	// TypeNews is a short announcement on the website (decision 0130).
+	TypeNews ItemType = "news"
 )
 
 // ItemTypes lists all item types in display order.
-var ItemTypes = []ItemType{TypeMemo, TypeNote, TypeProject, TypeIdea, TypeArticle, TypePage, TypeBookmark, TypeFeed}
+var ItemTypes = []ItemType{TypeMemo, TypeNote, TypeProject, TypeIdea, TypeArticle, TypePage, TypeNews, TypeBookmark, TypeFeed}
 
 // SeparateTypes have screens of their own and are left out of the list of
 // all items (decision 0114); search and notebooks still show them. The
 // website types are in the app's Website area (decision 0128).
-var SeparateTypes = []ItemType{TypeArticle, TypePage, TypeBookmark, TypeFeed}
+var SeparateTypes = []ItemType{TypeArticle, TypePage, TypeNews, TypeBookmark, TypeFeed}
 
 // WebTypes are the website family (decision 0127): written for the site
 // and published by their status, not by the globe.
-var WebTypes = []ItemType{TypeArticle, TypePage}
+var WebTypes = []ItemType{TypeArticle, TypePage, TypeNews}
 
 // WebType reports whether t is a website type.
 func WebType(t ItemType) bool { return slices.Contains(WebTypes, t) }

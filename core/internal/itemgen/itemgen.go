@@ -140,6 +140,8 @@ func Meta(t model.ItemType) *rapid.Generator[model.Meta] {
 				Kind:    rapid.SampledFrom([]model.FeedKind{"", model.FeedRSS, model.FeedAtom, model.FeedJSON, model.FeedYouTube}).Draw(rt, "kind"),
 				Refresh: refresh,
 			}
+		case model.TypeNews:
+			return &model.NewsMeta{WebFields: webFields(rt), URL: optURL().Draw(rt, "url")}
 		case model.TypePage:
 			return &model.PageMeta{
 				WebFields: webFields(rt),

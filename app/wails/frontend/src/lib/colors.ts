@@ -33,6 +33,7 @@ const typeColors: Record<string, PaletteName> = {
   idea: 'orange',
   article: 'teal',
   page: 'blue',
+  news: 'yellow',
   bookmark: 'red',
   feed: 'orange',
   board: 'pink',

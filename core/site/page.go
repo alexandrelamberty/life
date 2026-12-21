@@ -152,8 +152,8 @@ func RenderPage(p Page, l Lookup) ([]byte, []File, error) {
 		if cat, _ := m["category"].(string); cat != "" {
 			f.Categories = []string{cat}
 		}
-		if u, _ := m["url"].(string); isWeb && u != "" {
-			f.Params["canonical"] = u // where it first appeared
+		if u, _ := m["url"].(string); it.Type == model.TypeArticle && u != "" {
+			f.Params["canonical"] = u // where it first appeared; a news item's url stays params.url, where to read more
 		}
 	}
 	fm, err := yaml.Marshal(f)

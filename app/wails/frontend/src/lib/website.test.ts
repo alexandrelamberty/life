@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
-import { canMove, isHome, moveSection, newPageSection, newSection, takes, pageFolders, pageURL, previewPort, sameSections, sectionProblems, shortcodeFor, toggle } from './website'
+import { canMove, isHome, moveSection, newPageSection, newSection, takes, pageFolders, pageURL, previewPort, sameSections, sectionPlural, sectionProblems, shortcodeFor, toggle } from './website'
+import { sectionTypes } from './route'
 
 const sec = (name: string, notebooks: string[], title = '', include_archived = false, types: string[] = [], kind = 'items', port = 0) => ({
   name,
@@ -64,8 +65,10 @@ it('newSection takes the first type without a section', () => {
   // Whiteboards come before notes (decision 0132).
   expect(newSection([sec('m', [], '', false, ['memo'])]).name).toBe('whiteboards')
   expect(newSection([sec('m', [], '', false, ['memo']), sec('w', [], '', false, ['whiteboard']), sec('n', [], '', false, ['note'])]).name).toBe('projects')
-  const all = ['memo', 'whiteboard', 'note', 'project', 'idea', 'article'].map((t) => sec(t, [], '', false, [t]))
-  expect(newSection(all).name).toBe('section-7')
+  expect(newSection(['memo', 'whiteboard', 'note', 'project', 'idea', 'article'].map((t) => sec(t, [], '', false, [t]))).name).toBe('news')
+  const all = sectionTypes.map((t) => sec(t, [], '', false, [t]))
+  expect(newSection(all).name).toBe(`section-${sectionTypes.length + 1}`)
+  expect(sectionPlural('gallery')).toBe('galleries')
 })
 
 it('pageURL serves a page section and the pages under it', () => {
