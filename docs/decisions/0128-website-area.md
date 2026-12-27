@@ -13,7 +13,8 @@ first"). The things one writes for the site had no place in the menu.
 
 ## Decision
 
-- **A Website area** in the menu, below the main screens: its overview
+- **A Website area** in the menu, at its bottom above sync and settings,
+  under a heading that opens and closes it (2026-12-22): its overview
   (`#/website`) and the website types (`SeparateTypes`: articles in v0.11.0,
   then pages, news, works and galleries), each with its own list. The
   overview shows a card per type (drafts, scheduled, published), what is

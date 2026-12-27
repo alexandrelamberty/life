@@ -336,7 +336,10 @@ What Life Suite does today, part by part. Planned features are in the
   and backlinks in one list, and attachments you drop on it.
 - The menu counts what each entry holds (today's tasks, open tasks,
   contacts, each type). Under a line, the item types: Ideas, Memos, Notes,
-  Projects, Whiteboards; then Website: its overview, Articles, Pages, News, Work and Galleries. All items
+  Projects, Whiteboards. At the bottom, above sync and settings, Website:
+  its overview, Articles, Pages, News, Work and Galleries; its heading
+  opens and closes it (kept on the device; closed, the heading is marked
+  while a website list is shown). All items
   together are in search.
   Notebooks are not in it: the lists'
   Notebook chip picks one, Settings → Collections makes one. *Save this filter in the menu* on a

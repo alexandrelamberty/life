@@ -28,10 +28,11 @@ own in the app.
 
 ### The Website area
 
-- A Website group in the menu: an overview with a card per website type
-  (drafts, scheduled, published), what is scheduled, the latest drafts and,
-  on the desktop, the site panel: build, preview, update, the pages a build
-  publishes (decision 0128). Articles moved there from the item types.
+- A Website group at the bottom of the menu, under a heading that opens and
+  closes it: an overview with a card per website type (drafts, scheduled,
+  published), what is scheduled, the latest drafts and, on the desktop, the
+  site panel: build, preview, update, the pages a build publishes (decision
+  0128). Articles moved there from the item types.
 - Settings → Website in three tabs: Site, Sections and Advanced. Sections
   are a table you reorder, edit in a dialog and remove; each change is saved
   at once, so the page files and introductions are never locked.
