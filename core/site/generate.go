@@ -196,10 +196,22 @@ func Generate(ctx context.Context, db *store.DB, dir string, c *Config, files ex
 		}
 		// An items section without published items gets no pages at all.
 	}
+	// The feed of the whole site, for the home site (feed.go).
+	feed := c.Domains() && slices.ContainsFunc(c.Sections, func(s Section) bool { return s.Name == HomeSection })
+	var entries []feedEntry
+	var md *render.Renderer
+	if feed {
+		md = render.New()
+	}
 	for _, p := range sel.Pages {
-		b, fs, err := RenderPage(p, lookup)
+		b, fs, fm, err := renderPage(p, lookup)
 		if err != nil {
 			return nil, fmt.Errorf("%s %s: %w", p.Item.Type, p.Item.ID, err)
+		}
+		if feed {
+			if e, ok := feedItem(p, fm, fs, feedBase(dir, c, p.Section), md); ok {
+				entries = append(entries, e)
+			}
 		}
 		base := path.Join(contentRoot(c, p.Section), "content", p.dir())
 		outs[path.Join(base, p.file())] = output{data: b}
@@ -232,6 +244,14 @@ func Generate(ctx context.Context, db *store.DB, dir string, c *Config, files ex
 			}
 			outs[path.Join(base, f.Name)] = output{sum: f.SHA256}
 		}
+	}
+
+	if feed {
+		b, err := feedYAML(entries)
+		if err != nil {
+			return nil, err
+		}
+		outs[path.Join(contentRoot(c, HomeSection), FeedDataPath)] = output{data: b}
 	}
 
 	old, err := readManifest(dir)
@@ -342,6 +362,22 @@ func Generate(ctx context.Context, db *store.DB, dir string, c *Config, files ex
 		removeEmptyParents(dir, filepath.Dir(dst))
 	}
 	return res, writeManifest(dir, next)
+}
+
+// feedBase is the address of a section's site for the feed: its
+// config.yaml's baseURL, or the one EnsureSectionSites gives a new section.
+func feedBase(dir string, c *Config, section string) string {
+	if u := SectionBaseURL(dir, section); u != "" {
+		return u
+	}
+	for i, s := range c.Sections {
+		if s.Name == section {
+			if _, err := os.Stat(filepath.Join(SectionDir(dir, section), SectionConfigName)); errors.Is(err, fs.ErrNotExist) {
+				return fmt.Sprintf("http://localhost:%d/", c.PreviewPort(i))
+			}
+		}
+	}
+	return ""
 }
 
 // sheetJSON reads a spreadsheet attachment as the app shows it (core/sheet,

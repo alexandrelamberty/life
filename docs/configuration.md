@@ -418,6 +418,7 @@ layouts (decision 0053).
 | `sections/<name>/config.yaml` | The section's own Hugo settings, made when the section is new: `baseURL` (default `http://localhost:<port>/`) and `params.content: <name>`, which themes such as lunar use to show a site by kind (`home` shows its home page). The menu links to each section's `baseURL`; a section without one is left out of the built menu |
 | `sections/<name>/content/` | The section's content: `_index.md` is its home page (written once for a page section); items go to `content/<name>/<slug>/`. A page section's pages under it are `content/<page>/index.md`, at `/<page>/`, with their files next to them |
 | `sections/<name>/data/` | A page section's data files (JSON, YAML, TOML), `hugo.Data.<file>` in templates: `data/movies.json` feeds lunar's `{{< favorites type="movies" >}}` |
+| `sections/home/data/feed.yaml` | Every published item of all sections, newest first, for the home site's feed; themes such as lunar read it as `hugo.Data.feed` (decision 0139). Rewritten by each build |
 | `sections/<name>/layouts/shortcodes/<kind>.html`, `sections/<name>/layouts/partials/life-embed.html` | The attachment shortcodes of an items section. Rewritten by each build |
 | `public/<name>/` | The section's built site (`life site build`). Each build removes everything else in `public/` (dot files stay), as Hugo cleans `public/` of a single site |
 

@@ -80,6 +80,13 @@ type front struct {
 // files the body uses, which go next to it. Pure: the same page and lookup
 // give the same bytes.
 func RenderPage(p Page, l Lookup) ([]byte, []File, error) {
+	b, fs, _, err := renderPage(p, l)
+	return b, fs, err
+}
+
+// renderPage is RenderPage that also returns the page's frontmatter, which
+// the build's feed of the whole site reads (feed.go).
+func renderPage(p Page, l Lookup) ([]byte, []File, front, error) {
 	it := p.Item
 	f := front{
 		Title:   it.DisplayTitle(),
@@ -95,6 +102,9 @@ func RenderPage(p Page, l Lookup) ([]byte, []File, error) {
 	// may hold anything, and the site shows what it is given.
 	if d, ok := it.Extra[DescriptionKey].(string); ok {
 		f.Description = strings.TrimSpace(d)
+	}
+	if a, ok := it.Extra[AnnounceKey].(bool); ok && a {
+		f.Params[AnnounceKey] = true
 	}
 	switch c := it.Extra[CoverKey].(type) {
 	case bool:
@@ -144,11 +154,11 @@ func RenderPage(p Page, l Lookup) ([]byte, []File, error) {
 	if it.Meta != nil {
 		b, err := json.Marshal(it.Meta)
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, front{}, err
 		}
 		var m map[string]any
 		if err := json.Unmarshal(b, &m); err != nil {
-			return nil, nil, err
+			return nil, nil, front{}, err
 		}
 		for k, v := range m {
 			if isWeb && webOnly[k] || it.Type == model.TypePage && pageOnly[k] {
@@ -183,7 +193,7 @@ func RenderPage(p Page, l Lookup) ([]byte, []File, error) {
 	}
 	fm, err := yaml.Marshal(f)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, front{}, err
 	}
 	body := pictures.restore(transformBody(src, p, l, &bf))
 	var b bytes.Buffer
@@ -194,7 +204,7 @@ func RenderPage(p Page, l Lookup) ([]byte, []File, error) {
 	if !strings.HasSuffix(body, "\n") {
 		b.WriteByte('\n')
 	}
-	return b.Bytes(), bf.files, nil
+	return b.Bytes(), bf.files, f, nil
 }
 
 // templateName is a Hugo layout or content type a page may name: a name

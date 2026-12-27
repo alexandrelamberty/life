@@ -318,10 +318,13 @@ func SaveConfig(dir string, c *Config) error {
 // Extra keys a page takes over: DescriptionKey becomes the page's
 // description (themes show it as its summary), CoverKey its params.cover
 // (true or the file name of an image the page uses, for themes that show a
-// cover). No other extra key goes on the site.
+// cover), AnnounceKey (true) its params.announce: feeds then date the item
+// from its last change, to announce a rewrite. No other extra key goes on
+// the site.
 const (
 	DescriptionKey = "description"
 	CoverKey       = "cover"
+	AnnounceKey    = "announce"
 )
 
 // PublishKey is the extra key that marks an item for the website: the

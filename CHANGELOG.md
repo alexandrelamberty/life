@@ -75,6 +75,10 @@ own in the app.
   leads home without a Home link (decision 0133).
 - A page item keeps the theme template its page file named (`layout`,
   `type`) on the site.
+- With a site per section, builds give the home site every published item
+  of all sections (`data/feed.yaml`), so its feed covers the whole site;
+  `announce: true` on an item lets the theme's feed announce a rewrite
+  (decision 0139).
 
 ### Galleries and whiteboards on the site
 

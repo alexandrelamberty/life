@@ -446,7 +446,8 @@ What Life Suite does today, part by part. Planned features are in the
   the site's name, slogan and license in the Hugo config, where themes read
   them (`init --title --description --license`), and optionally a Hugo site per
   section for (sub)domains (`init --domains`, or `life site layout` to switch
-  an existing site). Each build lists what is scheduled.
+  an existing site). Each build lists what is scheduled. With a site per
+  section, the home site's feed can list the items of all of them.
 - The app's Website area: an overview with drafts, scheduled and published
   counts per type, what is scheduled, the latest drafts and, on the desktop,
   the site panel (build, preview in the browser, update, stop, the pages a

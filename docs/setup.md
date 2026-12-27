@@ -1529,11 +1529,12 @@ life site serve ~/sites/garden                # preview on http://localhost:1313
   section sets `include_archived = true`.
 - **Pages.** Each item becomes `content/<section>/<slug>/index.md`, with the
   attachments its text uses next to it. The slug comes from the title (set the
-  field `slug` to choose it). Two more fields of your own go on the page:
+  field `slug` to choose it). Three more fields of your own go on the page:
   `description` (`life note set <ref> "description=…"`), which themes show
-  as its summary, and `cover` (`true` for the first image the text uses, or
-  that image's file name), for themes that show a cover. No other field you
-  add is published. Links to other published items become links to
+  as its summary, `cover` (`true` for the first image the text uses, or
+  that image's file name), for themes that show a cover, and `announce`
+  (`true`), for themes whose feed then dates the item from its last change,
+  to announce a rewrite. No other field you add is published. Links to other published items become links to
   their pages; a link to an item that is not published shows only its label,
   never the item's title. Images, files and shortcodes (`{{< video … >}}`)
   work on the site as in the app, with the same shortcode names: image,
