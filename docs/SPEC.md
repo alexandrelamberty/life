@@ -112,7 +112,7 @@ One Go module in a monorepo, three binaries (`life`, `lifed`, desktop app) plus 
 | QR codes | `rsc.io/qr` (make), `makiuchi-d/gozxing` (read) | Pairing links (decision 0071); pure Go, so the same on Android |
 | Desktop / mobile | Wails v3 | Shared frontend in `app/wails/frontend` |
 | Frontend | TypeScript + Svelte 5, CodeMirror 6; Vite, Vitest | Decision 0028 |
-| Build and release | `Taskfile` (as Wails uses), `goreleaser` for CLI/server; desktop and Android apps on native GitHub Actions runners | One GitHub release per version with every part, install scripts and `SHA256SUMS`; `lifed` also as deb/rpm and an image on ghcr.io (decision 0050); versions follow the roadmap, the release text is the version's section of `CHANGELOG.md` (decision 0069) |
+| Build and release | `Taskfile` (as Wails uses), `goreleaser` for CLI/server; desktop and Android apps on native GitHub Actions runners | One GitHub release per version with every part, install scripts and `SHA256SUMS`; `lifed` also as deb/rpm and an image on ghcr.io (decision 0050); versions follow the roadmap, the release text is the version's section of `CHANGELOG.md` (decision 0069), and `scripts/release/release.sh` checks and tags each one (decision 0140) |
 
 ### Repository layout
 

@@ -39,6 +39,9 @@ M3 and M2 are done. M1 is built and in its two-week daily-use check.
   and the status table in `docs/development.md` (Milestones).
 - If an implementation choice changes the spec, update `docs/SPEC.md` in the same change and add a note in
   `docs/decisions/`. The repository copy of the spec is the master from now on.
+- Work for version X.Y goes on branches named `vX.Y-name`, each merged into `master` once and then deleted.
+- Tag a version only with `scripts/release/release.sh` (`docs/development.md`, Releases), and only when asked:
+  it starts a public build. Never move or reuse a published tag.
 
 ## Documentation
 

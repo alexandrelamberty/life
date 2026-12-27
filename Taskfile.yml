@@ -52,3 +52,14 @@ tasks:
           go vet ./... && go test -count=1 -exec true ./... && go build -trimpath -o bin/$GOOS-$GOARCH/ ./cmd/life ./cmd/lifed
       # Android: core and app/services only go into the app (decision 0034).
       - cmd: GOOS=android GOARCH=arm64 go vet ./... && GOOS=android GOARCH=arm64 go test -count=1 -exec true ./...
+
+  release:check:
+    desc: "Whether master may be tagged as a version: task release:check -- v0.12.0-rc.1"
+    cmds:
+      - scripts/release/release.sh --check {{.CLI_ARGS}}
+
+  release:
+    desc: "Tag master and push it, which builds the release: task release -- v0.12.0-rc.1"
+    interactive: true
+    cmds:
+      - scripts/release/release.sh {{.CLI_ARGS}}

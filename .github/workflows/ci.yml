@@ -89,6 +89,13 @@ jobs:
         run: scripts/release/version_test.sh
       - name: notes.sh
         run: scripts/release/notes_test.sh
+      - name: check.sh and release.sh
+        run: scripts/release/check_test.sh
+      # Two branches that each took the next number clash once merged.
+      - name: decision numbers are unique
+        run: |
+          twice=$(git ls-files docs/decisions | cut -d/ -f3 | cut -c1-4 | sort | uniq -d)
+          [ -z "$twice" ] || { echo "::error::Two decisions share a number: $twice"; exit 1; }
       - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
           version: "~> v2"
