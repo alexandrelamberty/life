@@ -1,6 +1,6 @@
 <script lang="ts">
   // Settings → Logs (decision 0067): the app's log, app.log in the state
-  // directory, newest first: what the tray and windows report, sync runs
+  // directory, newest first: what the windows report, sync runs
   // that changed something or failed, errors. A level filter, Copy (the
   // lines shown, as text, for a bug report) and, on the desktop, the file
   // in the system's text program. It reads again after each sync.

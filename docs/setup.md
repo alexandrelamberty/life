@@ -2258,8 +2258,9 @@ life-desktop --db /path/to/life.db    # another database (as life --db)
 
 The app runs once per user: a second `life-desktop` hands its request to the
 running app and exits. The main window opens where the system places it, as
-any other window. Closing the main window hides it; the app keeps syncing
-from its tray icon (Search…, New memo…, Memos, Notes, Open Life, Sync now, Quit).
+any other window. Closing the main window hides it: the app keeps
+syncing and reminding, and starting `life-desktop` again shows it. *Quit Life* in
+the palette (Ctrl+K), or Ctrl+Q, ends it. There is no tray icon (decision 0142).
 
 **Notifications** (decisions 0091, 0092). While the app runs, it reminds
 you: an event's alarms, a task's alarms or due time, a memo's due date, each
@@ -2303,15 +2304,6 @@ package and the like) are found too. An item with `lang: fr` in its
 frontmatter is checked in French. See `[app.spell]` in
 [configuration](configuration.md).
 
-**The tray icon on i3, polybar, tint2…** Desktops with a StatusNotifierItem host
-(KDE, GNOME with the AppIndicator extension, waybar, xfce4-panel) show the
-app's icon and native menu. Panels with only the older XEmbed tray (polybar's
-`tray` module, i3bar, tint2, stalonetray) have no such host; there the app docks
-its own icon (decision 0046): a left click opens Life, a middle click quick
-capture, and a right click opens the menu in a small window under the pointer
-(Escape or a click elsewhere closes it). The app looks for a host when it
-starts: restart it after changing panels.
-
 **Quick capture from a key.** The app does not grab keys itself. Bind the command
 `life-desktop --capture` to a key in your desktop's keyboard shortcut settings
 (GNOME: Settings → Keyboard → Custom Shortcuts; KDE: Shortcuts → Custom
@@ -2324,7 +2316,7 @@ dialog, so tiling window managers such as i3 float it; on sway, make the window
 titled "Quick capture" float.
 
 **Quick list and quick viewer.** `life-desktop --list memo` (or `note`,
-`project`, `idea`, `article`; the tray has Memos and Notes) opens a small
+`project`, `idea`, `article`) opens a small
 window with the items of that type, most recently changed first, without the
 main window. Type to filter: every word must be in the title, the excerpt, a
 tag (`#go`) or the category; accents and case do not matter. ↑/↓ and
@@ -2336,15 +2328,14 @@ window. The quick viewer shows the item's text read only: Escape closes it
 Life's editor, Ctrl+Enter opens it in Life; a wikilink to an item shows that
 item in a viewer. The pin (or P) keeps viewers open, in every viewer at once
 (decision 0068): while it is on, an item never replaces the one a viewer shows,
-it opens in a viewer of its own, a little below and to the right of the last,
-so you can read several notes side by side; opening an item already shown
+it opens in a viewer of its own, so you can read several notes side by side; opening an item already shown
 brings its viewer to the front. Off, the next item replaces the viewer's again;
 Settings → Appearance → "Keep quick viewers open" is the same switch.
 `life-desktop --view <id>` opens the viewer directly. Their window titles say
 what they show ("Memos — Life", or the item's title then "— Life"), for the
 window manager's bar and Alt+Tab; i3 rules can match them, for example
 `[class="life-desktop" title="^Memos"]`. Like
-quick capture they open on the screen of the focused window and float on i3.
+quick capture they float on i3; where they open is up to your window manager.
 The app makes these small windows (and the palette's) hidden a moment after it
 starts and keeps them, so they show at once; closing one hides it.
 Bind them to keys the same way, for example in i3:
@@ -2354,7 +2345,7 @@ bindsym $mod+m exec life-desktop --list memo
 bindsym $mod+Shift+n exec life-desktop --list note
 ```
 
-**The command palette window.** `life-desktop --palette` (or tray → Search…)
+**The command palette window.** `life-desktop --palette`
 opens the palette of Ctrl+K in a window of its own, without the main window,
 like a launcher: a command runs and the window closes; it also closes when it
 loses the focus. Go to → Memos, Notes, Projects, Ideas or Articles opens the

@@ -1,7 +1,7 @@
 // Command life-desktop is the Life Suite app (section 12): a Wails v3
 // window over app/services, which wraps core. All logic lives there; this
-// program only wires Wails to it: services, events and windows, plus the
-// tray and quick capture on the desktop (main_desktop.go) and the phone's
+// program only wires Wails to it: services, events and windows, plus
+// quick capture on the desktop (main_desktop.go) and the phone's
 // lifecycle on Android (main_android.go, decision 0034).
 package main
 

@@ -1,8 +1,8 @@
-// Hash routes. The app is one page; the hash names the screen so the tray,
+// Hash routes. The app is one page; the hash names the screen so the palette,
 // the capture window and wikilinks can open any of them.
 
 export interface Route {
-  name: string // today, website, items, boards, item (old links: redirects to items), edit, tasks, task, calendar, event, journal, entry, contacts, bookmarks, feeds, files, shopping (from Today only), conflicts, collections, settings, capture, tray-menu, quick-list, quick-view, quick-file, quick-sharefile, quick-palette
+  name: string // today, website, items, boards, item (old links: redirects to items), edit, tasks, task, calendar, event, journal, entry, contacts, bookmarks, feeds, files, shopping (from Today only), conflicts, collections, settings, capture, quick-list, quick-view, quick-file, quick-sharefile, quick-palette
   params: string[]
   query: Record<string, string>
 }

@@ -94,3 +94,7 @@ tiles it and ignores its position) and is not what a normal window does.
 The main window now opens where the system places it, like any other
 window; only the small windows (quick capture, list, viewer, palette) are
 still centred on the working screen.
+
+## Update 2026-12-27: the small windows too
+
+The app no longer places any window (decision 0141).

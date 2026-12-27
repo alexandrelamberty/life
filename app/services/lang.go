@@ -50,7 +50,7 @@ func (a *App) t(key string, args ...any) string {
 }
 
 // T translates key into the apps' language for the program around the
-// services: the tray menu, window titles, the notifications' buttons.
+// services: window titles, the notifications' buttons.
 func (a *App) T(key string, args ...any) string { return a.t(key, args...) }
 
 // userError is an error the apps show in their language; errors.Is still

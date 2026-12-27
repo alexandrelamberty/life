@@ -15,7 +15,6 @@
   import TabBar from './components/TabBar.svelte'
   import Calendar from './screens/Calendar.svelte'
   import Capture from './screens/Capture.svelte'
-  import TrayMenu from './screens/TrayMenu.svelte'
   import QuickList from './screens/QuickList.svelte'
   import QuickView from './screens/QuickView.svelte'
   import QuickFile from './screens/QuickFile.svelte'
@@ -105,8 +104,6 @@
     (s.name === 'task' ? 'tasks' : s.name) + '/' + (followsSelection.includes(s.name) ? '' : s.params.join('/')),
   )
   let capture = $derived(r.name === 'capture')
-  // The XEmbed tray's menu window (decision 0046): like capture, a window of its own.
-  let trayMenu = $derived(r.name === 'tray-menu')
   // The quick list and viewer (decision 0047): windows of their own too.
   let quickList = $derived(r.name === 'quick-list')
   let quickView = $derived(r.name === 'quick-view')
@@ -116,7 +113,7 @@
   let quickShareFile = $derived(r.name === 'quick-sharefile')
   // The command palette window (decision 0048).
   let quickPalette = $derived(r.name === 'quick-palette')
-  let bare = $derived(capture || trayMenu || quickList || quickView || quickFile || quickShareFile || quickPalette)
+  let bare = $derived(capture || quickList || quickView || quickFile || quickShareFile || quickPalette)
   let mobile = $derived(app.mobile)
 
   // The phone layout: html.mobile for the shared styles, and the room the
@@ -208,6 +205,11 @@
       e.preventDefault()
       app.searchOpen = !app.searchOpen
     }
+    // Ctrl+Q quits; closing the window only hides it (decision 0142).
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'q' && !app.mobile) {
+      e.preventDefault()
+      void UI.Quit()
+    }
     // Ctrl+B: the list column, Ctrl+Alt+B: the details column (decision 0060).
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'b' && !app.mobile) {
       e.preventDefault()
@@ -268,9 +270,7 @@
   {/key}
 {/snippet}
 
-{#if trayMenu}
-  <TrayMenu />
-{:else if capture}
+{#if capture}
   <Capture />
 {:else if quickList}
   <QuickList type={r.params[0] ?? 'memo'} />

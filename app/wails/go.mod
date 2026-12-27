@@ -65,7 +65,6 @@ require (
 
 require (
 	github.com/godbus/dbus/v5 v5.2.2
-	github.com/jezek/xgb v1.3.1
 	life v0.0.0
 )
 
