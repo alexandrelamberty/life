@@ -1,4 +1,4 @@
-# 0129 — What is dragged sits at the pointer
+# 0136 — What is dragged sits at the pointer
 
 2026-12-20 · Spec section 12 · Replaces the dragging point of 0111
 

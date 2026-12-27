@@ -1,4 +1,4 @@
-// The picture that follows the pointer while dragging (decision 0129), for
+// The picture that follows the pointer while dragging (decision 0136), for
 // every drag of the app: rows, cards, events, images (the engine's
 // own pictures of selected text and plain links are at the pointer already).
 // WebKitGTK turns the picture's offset around: one grabbed 200 px from its

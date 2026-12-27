@@ -1,4 +1,4 @@
-// What is dragged onto a tree (decision 0131), from the tree itself or from
+// What is dragged onto a tree (decision 0138), from the tree itself or from
 // a list beside it: items of a kind, or one folder with all below it. The
 // kind is in the drag's type. What is dragged is kept here, as its data can
 // only be read on drop; a drag from another window is not taken.

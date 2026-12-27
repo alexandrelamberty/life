@@ -190,7 +190,7 @@ func (s *Service) ResolveAttachment(ctx context.Context, ref string) (*model.Att
 
 // RemoveAttachment deletes an attachment; the file stays in this device's
 // cache. With unref, its references are taken out of its item's body in the
-// same transaction (decision 0127); otherwise they stay and render as
+// same transaction (decision 0134); otherwise they stay and render as
 // missing, as references in other items' bodies always do.
 func (s *Service) RemoveAttachment(ctx context.Context, id string, unref bool) error {
 	return s.DB.Update(ctx, func(tx *store.Tx) error {

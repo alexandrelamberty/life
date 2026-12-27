@@ -1,5 +1,5 @@
 // The question before a dropped folder or category merges into one of the same
-// name (decision 0130).
+// name (decision 0137).
 import { t } from './i18n.svelte'
 import { confirmDialog } from './state.svelte'
 

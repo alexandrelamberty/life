@@ -156,7 +156,7 @@
     }
   }, 250)
 
-  // The outline beside the editor (decision 0127): where each heading's
+  // The outline beside the editor (decision 0134): where each heading's
   // line starts in the body, by its id, and the one the cursor is under.
   let offsets: Record<string, number | undefined> = {}
   let cursor = 0

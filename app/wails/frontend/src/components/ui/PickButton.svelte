@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A value in an item's header that a click changes (decision 0127): plain
+  // A value in an item's header that a click changes (decision 0134): plain
   // text with a ▾ until pointed at, then a button with a menu.
   import type { Snippet } from 'svelte'
   import ChevronDown from '@lucide/svelte/icons/chevron-down'

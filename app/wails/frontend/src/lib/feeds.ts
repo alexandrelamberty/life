@@ -54,7 +54,7 @@ export interface FeedRow<F> extends TreeRow {
 }
 
 /**
- * feedRows nests the folders by their levels (decision 0131): each with the
+ * feedRows nests the folders by their levels (decision 0138): each with the
  * folders below it, then its feeds; a level no feed is in directly shows
  * too. No folder comes last, named none. folded says which folders are closed.
  */

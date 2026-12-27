@@ -136,7 +136,7 @@ func extFor(mt string) string {
 }
 
 // RemoveAttachment deletes an attachment and takes its references out of its
-// item's text (decision 0127). A page editing the item takes them out of the
+// item's text (decision 0134). A page editing the item takes them out of the
 // text being edited too, with WithoutAttachment.
 func (s *ItemService) RemoveAttachment(attID string) error {
 	if err := s.a.c.Items.RemoveAttachment(s.ctx(), attID, true); err != nil {

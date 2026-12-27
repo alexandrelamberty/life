@@ -1,4 +1,4 @@
-# 0128 — Items are dragged to a category in the tree
+# 0135 — Items are dragged to a category in the tree
 
 2026-12-20 · Spec section 12 · Builds on 0082, 0110
 

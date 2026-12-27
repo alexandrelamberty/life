@@ -78,7 +78,7 @@ class AppState {
     sketch(): void
     /** replaces text, such as an attachment ID after a sketch was edited */
     replace(from: string, to: string): void
-    /** takes an attachment's references out of the text (it was deleted, decision 0127) */
+    /** takes an attachment's references out of the text (it was deleted, decision 0134) */
     unref(attID: string): Promise<void>
   } | null = $state.raw(null)
 

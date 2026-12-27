@@ -1,6 +1,6 @@
-# 0130 — Folders are dragged in every tree
+# 0137 — Folders are dragged in every tree
 
-2026-12-20 · Spec section 12 · Builds on 0086, 0118, 0119, 0128
+2026-12-20 · Spec section 12 · Builds on 0086, 0118, 0119, 0135
 
 ## Context
 

@@ -1,4 +1,4 @@
-# 0127 — Details without repeats, an outline while editing, deleted attachments leave the text
+# 0134 — Details without repeats, an outline while editing, deleted attachments leave the text
 
 2026-12-20 · after v0.10.0-rc.4 · Spec sections 12, 13 · Changes 0032, 0107
 

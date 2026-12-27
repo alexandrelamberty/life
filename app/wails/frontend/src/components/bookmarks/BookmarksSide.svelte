@@ -3,7 +3,7 @@
   // chores (Unsorted opens triage) with their counts, the folders as a tree
   // with the bookmarks in and below each, and the most used tags. The tree
   // holds folders only; bookmarks dragged onto a folder move there, and so do
-  // folders (onto the empty space: the top level; decisions 0130, 0131).
+  // folders (onto the empty space: the top level; decisions 0137, 0138).
   import Clock from '@lucide/svelte/icons/clock'
   import Copy from '@lucide/svelte/icons/copy'
   import Ellipsis from '@lucide/svelte/icons/ellipsis'

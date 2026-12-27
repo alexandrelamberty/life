@@ -2,9 +2,9 @@
   // The folders of every share as a tree (Files, decision 0076): a share's
   // folders are read when it is opened, a folder's when it is expanded, and
   // the way down to the folder shown is opened by itself. Drawn by Tree.svelte
-  // (decision 0131): a click shows the folder; the chevron opens or closes it
+  // (decision 0138): a click shows the folder; the chevron opens or closes it
   // without going there; files and folders of a share drop on its folders
-  // (decisions 0086, 0130).
+  // (decisions 0086, 0137).
   //
   // The v0.9 redesign (decision 0104): each share shows its protocol and a
   // dot, green when it answers; system folders (#recycle, @eaDir, ._DAV,

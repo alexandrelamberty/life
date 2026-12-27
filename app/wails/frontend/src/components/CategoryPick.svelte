@@ -1,5 +1,5 @@
 <script lang="ts">
-  // An item's category in its breadcrumb (decision 0127): a click opens the
+  // An item's category in its breadcrumb (decision 0134): a click opens the
   // categories of its type, empty ones too, as a tree, with a field that narrows them or
   // takes a new one. Arrows move, Enter picks, Escape closes.
   import { t } from '../lib/i18n.svelte'

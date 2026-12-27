@@ -12,7 +12,7 @@ import (
 	"life/core/model"
 )
 
-// Taking an attachment's references out of a body (decision 0127). The
+// Taking an attachment's references out of a body (decision 0134). The
 // candidates are found by pattern and each is checked with the parser, so
 // what only looks like a reference (in code, escaped) stays.
 

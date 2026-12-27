@@ -1,10 +1,10 @@
 <script lang="ts" generics="R extends TreeRow">
-  // The one tree of the app (decision 0131): notes, projects and articles
+  // The one tree of the app (decision 0138): notes, projects and articles
   // under their categories, the folders of Feeds, of Bookmarks and of the
   // shares in Files. It draws the rows it is given (lib/tree.ts) and does
   // what is the same everywhere: indentation, folding, the row selected, the
   // keyboard (arrows move and fold, Enter opens), the right-click menu and
-  // dragging (decisions 0128, 0130): a row onto another or onto the empty
+  // dragging (decisions 0135, 0137): a row onto another or onto the empty
   // space; a closed row a drag rests on opens. A screen gives the rows, what
   // they show and what a move does. On the phone nothing drags.
   import { onDestroy, tick, type Snippet } from 'svelte'

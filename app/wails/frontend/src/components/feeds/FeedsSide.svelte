@@ -4,7 +4,7 @@
   // categories, empty ones too, nested by their levels) with their feeds, site
   // icons and unread counts, and Manage feeds at the bottom. On the desktop
   // feeds and folders drag onto a folder, onto No folder or the empty space
-  // for none (decisions 0130, 0131); a failing feed has a warning sign.
+  // for none (decisions 0137, 0138); a failing feed has a warning sign.
   import AlertTriangle from '@lucide/svelte/icons/triangle-alert'
   import Clock from '@lucide/svelte/icons/clock'
   import Folder from '@lucide/svelte/icons/folder'

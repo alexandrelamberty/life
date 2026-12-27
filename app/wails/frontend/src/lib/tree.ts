@@ -1,4 +1,4 @@
-// What every tree of the app shares (decision 0131): the rows Tree.svelte
+// What every tree of the app shares (decision 0138): the rows Tree.svelte
 // draws, flat and in order, and the arrow keys. Each screen turns its own
 // data into rows. Pure, tested.
 

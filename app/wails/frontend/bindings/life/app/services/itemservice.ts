@@ -324,7 +324,7 @@ export function Publish(id: string, on: boolean): $CancellablePromise<$models.It
 
 /**
  * RemoveAttachment deletes an attachment and takes its references out of its
- * item's text (decision 0127). A page editing the item takes them out of the
+ * item's text (decision 0134). A page editing the item takes them out of the
  * text being edited too, with WithoutAttachment.
  */
 export function RemoveAttachment(attID: string): $CancellablePromise<void> {

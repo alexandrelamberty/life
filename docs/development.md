@@ -262,11 +262,11 @@ Parts planned for later milestones are listed in spec section 4.
   row.
 - Dragging: a screen sets only the data of a drag. `lib/dragimage.ts` gives
   every drag its picture, at the pointer; in a wide row, mark the part to
-  show with `data-drag-image` (decision 0129). WebKitGTK sends a pointer move
+  show with `data-drag-image` (decision 0136). WebKitGTK sends a pointer move
   with no button down just after every `dragstart`, and not always a
   `dragend`: test a drag by its drop, in the real app. What
   drops on a tree starts with `startDrag` (`lib/treedrag.ts`).
-- Trees: there is one, `components/Tree.svelte` (decision 0131). A screen turns
+- Trees: there is one, `components/Tree.svelte` (decision 0138). A screen turns
   its data into rows (`lib/tree.ts`, flat and in order) and says what they
   show and what a move does; folding, keys, the menu and dragging are the
   component's. Never write another: add what is missing to it. Rows are many:
