@@ -3,31 +3,22 @@ package mcp
 import (
 	"context"
 	"fmt"
-	"strconv"
 
-	"life/core/items"
 	"life/core/model"
 	"life/core/store"
 )
 
-// The articles toolset: articles saved or written, with their URL, author,
-// site, category, publication date, reading state and rating.
+// The articles toolset: the user's own writing for their website
+// (decision 0127), with its status, publish date, summary, cover, author,
+// category and, when it first appeared elsewhere, its URL.
 
 var articleKind = itemKind{Type: model.TypeArticle, One: "article", Many: "articles",
-	Fields: "url (absolute), author, site, " + categoryField + ", published (YYYY-MM-DD), read_status (unread, reading or read; new articles are unread), rating (1 to 5; empty = unrated)"}
+	Fields: webFields + ", url (absolute: where it first appeared, when that is elsewhere), author, " + categoryField}
 
 type articlesListInput struct {
 	listCommon
 	categoryFilter
-	ReadStatus string `json:"read_status,omitempty" jsonschema:"only articles in this state: unread, reading or read"`
-}
-
-func readStatus(s string) error {
-	switch model.ReadStatus(s) {
-	case model.ReadUnread, model.ReadReading, model.ReadRead:
-		return nil
-	}
-	return &model.ValidationError{Field: "read_status", Msg: fmt.Sprintf("%q: want unread, reading or read", s)}
+	Status string `json:"status,omitempty" jsonschema:"only articles in this state: draft, scheduled (published with a later date) or published (on the site)"`
 }
 
 // noDuplicateURL refuses a second article, bookmark or feed with the same
@@ -39,55 +30,17 @@ func noDuplicateURL(ctx context.Context, env *Env, it *model.Item) error {
 	return nil
 }
 
-type setStatusInput struct {
-	Ref        string `json:"ref" jsonschema:"the full ID, as the tools return it; a title also works"`
-	ReadStatus string `json:"read_status" jsonschema:"unread, reading or read"`
-	Rating     *int   `json:"rating,omitempty" jsonschema:"1 to 5; 0 takes the rating away; leave out to keep it"`
-}
-
-var articleSetStatusTool = NewTool(Tool{Name: "article_set_status", Title: "Mark an article read", Access: Write, Idempotent: true,
-	Description: "Set an article's reading state (unread, reading, read) and, optionally, its rating. Needs no updated value: it changes only these fields."},
-	func(ctx context.Context, env *Env, in setStatusInput) (itemSummary, error) {
-		if err := readStatus(in.ReadStatus); err != nil {
-			return itemSummary{}, err
-		}
-		exprs := []string{"read_status=" + in.ReadStatus}
-		if in.Rating != nil {
-			if *in.Rating < 0 || *in.Rating > 5 {
-				return itemSummary{}, &model.ValidationError{Field: "rating", Msg: fmt.Sprintf("%d: want 1 to 5, or 0 for none", *in.Rating)}
-			}
-			exprs = append(exprs, "rating="+strconv.Itoa(*in.Rating))
-		}
-		it, err := env.C.Items.Resolve(ctx, model.TypeArticle, in.Ref)
-		if err != nil {
-			return itemSummary{}, err
-		}
-		if _, err := items.Apply(it, exprs); err != nil {
-			return itemSummary{}, err
-		}
-		if err := env.C.Items.Save(ctx, it, ""); err != nil {
-			return itemSummary{}, err
-		}
-		nb, err := notebooks(ctx, env)
-		if err != nil {
-			return itemSummary{}, err
-		}
-		return summary(it, nb), nil
-	})
-
 func init() {
 	register(Toolset{
 		Name:        "articles",
-		Description: "Articles: saved or written articles with URL, author, site, category, date, reading state and rating.",
+		Description: "Articles: the user's own writing for their website, with status (draft, scheduled, published), publish date, summary, cover, author and category.",
 		Tools: []Tool{
-			listTool(articleKind, "Filter by notebook, tags, title, reading state, category or archive state.",
+			listTool(articleKind, "Filter by notebook, tags, title, status, category or archive state.",
 				func(in articlesListInput, f *store.ItemFilter) error {
-					if in.ReadStatus != "" {
-						if err := readStatus(in.ReadStatus); err != nil {
-							return err
-						}
+					if err := webStatusFilter(in.Status); err != nil {
+						return err
 					}
-					f.Status = in.ReadStatus
+					f.Status = in.Status
 					f.Category = in.Category
 					return nil
 				}),
@@ -96,7 +49,7 @@ func init() {
 			categoriesTool(articleKind),
 			createTool(articleKind, noDuplicateURL),
 			updateTool(articleKind),
-			articleSetStatusTool,
+			webSetStatusTool(articleKind),
 			archiveTool(articleKind),
 			notebooksTool,
 			tagsTool,

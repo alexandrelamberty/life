@@ -24,6 +24,7 @@
   import Conflicts from './screens/Conflicts.svelte'
   import Contacts from './screens/Contacts.svelte'
   import Bookmarks from './screens/Bookmarks.svelte'
+  import Website from './screens/Website.svelte'
   import Feeds from './screens/Feeds.svelte'
   import Files from './screens/Files.svelte'
   import Edit from './screens/Edit.svelte'
@@ -241,6 +242,8 @@
       <Entry id={s.params[0]} />
     {:else if s.name === 'contacts'}
       <Contacts id={s.params[0]} />
+    {:else if s.name === 'website'}
+      <Website />
     {:else if s.name === 'bookmarks'}
       <Bookmarks params={s.params} query={s.query} />
     {:else if s.name === 'feeds'}

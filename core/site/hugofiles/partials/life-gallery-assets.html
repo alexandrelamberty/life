@@ -1,0 +1,67 @@
+{{- /* Written by life site build: the styles and script of life-gallery, once per page (decision 0132). Rebuilds replace this file. */ -}}
+<style>
+.life-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(14rem,1fr));gap:.5rem;margin:1.5rem 0}
+.life-gallery__photo{margin:0}
+.life-gallery__photo a{display:block;aspect-ratio:4/3;overflow:hidden;border-radius:.25rem;background:rgba(127,127,127,.12)}
+.life-gallery__photo img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .2s}
+.life-gallery__photo a:hover img,.life-gallery__photo a:focus-visible img{transform:scale(1.03)}
+.life-gallery__photo figcaption{font-size:.85em;opacity:.8;margin-top:.25rem}
+.life-lightbox{border:0;padding:0;margin:0;width:100vw;height:100vh;max-width:none;max-height:none;background:rgba(0,0,0,.92);color:#fff}
+.life-lightbox::backdrop{background:rgba(0,0,0,.92)}
+.life-lightbox__frame{position:absolute;inset:3rem 4rem;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.75rem}
+.life-lightbox__frame img{max-width:100%;max-height:calc(100% - 2.5rem);object-fit:contain}
+.life-lightbox__caption{text-align:center;font-size:.95rem;min-height:1.2em}
+.life-lightbox button{position:absolute;background:none;border:0;color:#fff;font-size:2rem;line-height:1;padding:.5rem .75rem;cursor:pointer;opacity:.8}
+.life-lightbox button:hover,.life-lightbox button:focus-visible{opacity:1}
+.life-lightbox__close{top:.5rem;right:.5rem}
+.life-lightbox__prev{left:.25rem;top:50%;transform:translateY(-50%)}
+.life-lightbox__next{right:.25rem;top:50%;transform:translateY(-50%)}
+.life-lightbox__count{position:absolute;top:1rem;left:1rem;font-size:.85rem;opacity:.7}
+</style>
+<script>
+(() => {
+  const ready = (f) => (document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', f) : f())
+  ready(() => {
+    const links = [...document.querySelectorAll('.life-gallery a[data-life-photo]')]
+    if (!links.length || !window.HTMLDialogElement) return
+    const box = document.createElement('dialog')
+    box.className = 'life-lightbox'
+    box.setAttribute('aria-label', 'Photo')
+    box.innerHTML = '<div class="life-lightbox__frame"><img alt=""><p class="life-lightbox__caption"></p></div>' +
+      '<span class="life-lightbox__count"></span>' +
+      '<button class="life-lightbox__prev" aria-label="Previous">‹</button>' +
+      '<button class="life-lightbox__next" aria-label="Next">›</button>' +
+      '<button class="life-lightbox__close" aria-label="Close">×</button>'
+    document.body.append(box)
+    const img = box.querySelector('img'), caption = box.querySelector('.life-lightbox__caption'), count = box.querySelector('.life-lightbox__count')
+    let at = 0
+    const show = (i) => {
+      at = (i + links.length) % links.length
+      const a = links[at]
+      img.src = a.href
+      img.alt = a.dataset.caption || ''
+      caption.textContent = a.dataset.caption || ''
+      count.textContent = links.length > 1 ? `${at + 1} / ${links.length}` : ''
+      if (!box.open) box.showModal()
+    }
+    links.forEach((a, i) => a.addEventListener('click', (e) => { e.preventDefault(); show(i) }))
+    box.querySelector('.life-lightbox__prev').onclick = () => show(at - 1)
+    box.querySelector('.life-lightbox__next').onclick = () => show(at + 1)
+    box.querySelector('.life-lightbox__close').onclick = () => box.close()
+    box.addEventListener('click', (e) => { if (e.target === box || e.target.classList.contains('life-lightbox__frame')) box.close() })
+    box.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowLeft') show(at - 1)
+      else if (e.key === 'ArrowRight') show(at + 1)
+    })
+    let x0 = null
+    box.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX }, { passive: true })
+    box.addEventListener('touchend', (e) => {
+      if (x0 === null) return
+      const dx = e.changedTouches[0].clientX - x0
+      if (Math.abs(dx) > 50) show(at + (dx < 0 ? 1 : -1))
+      x0 = null
+    })
+    box.addEventListener('close', () => { img.removeAttribute('src'); links[at].focus() })
+  })
+})()
+</script>

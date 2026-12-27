@@ -2,6 +2,7 @@ package mdimport
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -353,8 +354,13 @@ func TestImportTypes(t *testing.T) {
 		}},
 		{model.TypeArticle, func(t *testing.T, shed, pond *model.Item) {
 			m := pond.Meta.(*model.ArticleMeta)
-			if m.URL != "https://example.org/pond" || m.Rating != 4 || m.Category != "Home / Garden" || m.ReadStatus != model.ReadUnread {
+			if m.URL != "https://example.org/pond" || m.Category != "Home / Garden" || m.Status != model.WebDraft {
 				t.Errorf("article meta %+v", m)
+			}
+			// rating was an article field in schema 1, which documents drop: it
+			// is kept under another name (decision 0127).
+			if fmt.Sprint(pond.Extra["imported_rating"]) != "4" || pond.Extra["rating"] != nil || pond.Extra["status"] != "someday" {
+				t.Errorf("article extra %#v", pond.Extra)
 			}
 		}},
 		{model.TypeIdea, func(t *testing.T, shed, pond *model.Item) {

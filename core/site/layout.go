@@ -16,6 +16,8 @@ import (
 
 	"github.com/pelletier/go-toml/v2"
 	"go.yaml.in/yaml/v3"
+
+	"life/core/model"
 )
 
 // Layout domains (decision 0042): every section is a Hugo site of its own
@@ -131,7 +133,25 @@ func IntroFilePath(dir string, c *Config, section string) (string, error) {
 // as the first build writes it.
 func PageStarter(s Section) string {
 	fm, _ := json.Marshal(s.DisplayTitle()) // a JSON string is a valid YAML scalar
-	return "---\ntitle: " + string(fm) + "\n---\n"
+	page := "---\ntitle: " + string(fm) + "\n---\n"
+	if s.pictures() {
+		page += "\n{{< life-thumbs >}}\n" // its pages as thumbnails (decision 0132)
+	}
+	return page
+}
+
+// pictures reports whether an items section takes only galleries and
+// whiteboards, whose page shows them as thumbnails.
+func (s Section) pictures() bool {
+	if s.IsPage() || len(s.Types) == 0 {
+		return false
+	}
+	for _, t := range s.Types {
+		if t != string(model.TypeGallery) && t != SectionWhiteboard {
+			return false
+		}
+	}
+	return true
 }
 
 func slicesContainsSection(c *Config, name string) bool {
@@ -258,17 +278,42 @@ func navigation(dir string, c *Config, built []Section, preview bool) []navEntry
 	}
 	var out []navEntry
 	for i, s := range built {
-		url := "/" + s.Name + "/"
-		if c.Domains() {
-			if preview {
-				url = fmt.Sprintf("http://localhost:%d/", c.PreviewPort(index[s.Name]))
-			} else if url = SectionBaseURL(dir, s.Name); url == "" {
-				continue // no address: nowhere to link to
-			}
+		if !s.InMenu() {
+			continue // built, not linked (decision 0133)
 		}
-		out = append(out, navEntry{Name: s.DisplayTitle(), Identifier: s.Name, URL: url, Weight: i + 1})
+		if url := sectionURL(dir, c, index[s.Name], s.Name, preview); url != "" {
+			out = append(out, navEntry{Name: s.DisplayTitle(), Identifier: s.Name, URL: url, Weight: i + 1})
+		}
 	}
 	return out
+}
+
+// sectionURL is where a section is: /<name>/, or with layout domains its
+// site's address (its preview server's in a preview); "" when it has none.
+func sectionURL(dir string, c *Config, place int, name string, preview bool) string {
+	if !c.Domains() {
+		return "/" + name + "/"
+	}
+	if preview {
+		return fmt.Sprintf("http://localhost:%d/", c.PreviewPort(place))
+	}
+	return SectionBaseURL(dir, name)
+}
+
+// mainURL is the address of the main domain's site with layout domains:
+// the home section's (decision 0133), "" otherwise. Themes such as lunar
+// link the site's title to params.mainURL, so the title still leads home
+// when the home section is not in the menu.
+func mainURL(dir string, c *Config, preview bool) string {
+	if !c.Domains() {
+		return ""
+	}
+	for i, s := range c.Sections {
+		if s.Name == HomeSection {
+			return sectionURL(dir, c, i, s.Name, preview)
+		}
+	}
+	return ""
 }
 
 // writeGenerated writes the Hugo config Life generates: the menu and the
@@ -280,6 +325,9 @@ func writeGenerated(dir string, c *Config, built []Section, preview bool) (strin
 		navParams = append(navParams, map[string]string{"name": n.Name, "identifier": n.Identifier, "url": n.URL})
 	}
 	params := map[string]any{"navigation": navParams, "build": buildInfo(dir, preview)}
+	if u := mainURL(dir, c, preview); u != "" {
+		params["mainURL"] = u
+	}
 	doc := map[string]any{"params": params, "menus": map[string]any{"main": nav}}
 	b, err := yaml.Marshal(doc)
 	if err != nil {

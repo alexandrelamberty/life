@@ -1,17 +1,15 @@
 <script lang="ts">
   // The folders of every share as a tree (Files, decision 0076): a share's
   // folders are read when it is opened, a folder's when it is expanded, and
-  // the way down to the folder shown is opened by itself. A click shows the
-  // folder; the chevron opens or closes it without going there. While files
-  // of the share shown are dragged (decision 0086), its folders take the
-  // drop; one held over a while opens.
+  // the way down to the folder shown is opened by itself. Drawn by Tree.svelte
+  // (decision 0138): a click shows the folder; the chevron opens or closes it
+  // without going there; files and folders of a share drop on its folders
+  // (decisions 0086, 0137).
   //
   // The v0.9 redesign (decision 0104): each share shows its protocol and a
   // dot, green when it answers; system folders (#recycle, @eaDir, ._DAV,
   // dot folders) are hidden behind "N hidden folders · Show".
   import { t } from '../lib/i18n.svelte'
-  import ChevronDown from '@lucide/svelte/icons/chevron-down'
-  import ChevronRight from '@lucide/svelte/icons/chevron-right'
   import Folder from '@lucide/svelte/icons/folder'
   import FolderOpen from '@lucide/svelte/icons/folder-open'
   import HardDrive from '@lucide/svelte/icons/hard-drive'
@@ -20,12 +18,14 @@
   import { FileService, message, type ShareStatus, type ShareView } from '../lib/api'
   import { canMoveInto, crumbs, filesHref, isSystemName, treeKey } from '../lib/files'
   import { kindLabel } from '../lib/shares'
+  import type { TreeRow } from '../lib/tree'
+  import type { TreeDrag } from '../lib/treedrag'
+  import Tree from './Tree.svelte'
 
   let {
     shares,
     share,
     path,
-    dragging = null,
     ondropto,
     status = {},
     showHidden = false,
@@ -34,56 +34,14 @@
     shares: ShareView[]
     share: string
     path: string
-    /** the paths of share being dragged, or null */
-    dragging?: string[] | null
-    /** files dropped on a folder of share */
-    ondropto?: (dir: string) => void
+    /** files and folders of a share dropped on a folder of it; without it nothing drags */
+    ondropto?: (share: string, paths: string[], dir: string) => void
     /** whether each share answers, by name (undefined while asking) */
     status?: Record<string, ShareStatus | undefined>
     /** system folders shown */
     showHidden?: boolean
     onshowhidden?: (show: boolean) => void
   } = $props()
-
-  let dropAt: string | null = $state(null)
-  let openTimer: ReturnType<typeof setTimeout> | undefined
-
-  $effect(() => {
-    if (!dragging) dropAt = null
-  })
-
-  function takes(sh: string, dir: string): boolean {
-    return sh === share && !!dragging && !!ondropto && canMoveInto(dragging, dir)
-  }
-
-  function over(e: DragEvent, sh: string, dir: string) {
-    if (!takes(sh, dir)) return
-    e.preventDefault()
-    if (e.dataTransfer) e.dataTransfer.dropEffect = 'move'
-    if (dropAt !== dir) {
-      dropAt = dir
-      clearTimeout(openTimer)
-      const key = treeKey(sh, dir)
-      if (!open.has(key)) openTimer = setTimeout(() => dropAt === dir && toggle(sh, dir), 700)
-    }
-  }
-
-  function leave(e: DragEvent, dir: string) {
-    const to = e.relatedTarget as Element | null
-    if (to && (e.currentTarget as Element).contains(to)) return
-    if (dropAt === dir) {
-      dropAt = null
-      clearTimeout(openTimer)
-    }
-  }
-
-  function drop(e: DragEvent, sh: string, dir: string) {
-    if (!takes(sh, dir)) return
-    e.preventDefault()
-    clearTimeout(openTimer)
-    dropAt = null
-    ondropto?.(dir)
-  }
 
   type Node = { name: string; path: string }
   type Listing = { nodes: Node[] } | { error: string } | 'loading'
@@ -116,181 +74,106 @@
     }
   })
 
-  function toggle(sh: string, p: string) {
-    const key = treeKey(sh, p)
-    if (open.has(key)) open.delete(key)
-    else {
-      open.add(key)
-      load(sh, p)
-    }
+  interface Row extends TreeRow {
+    share: string
+    path: string
+    of?: ShareView // a share's own row
+    says?: 'loading' | 'error' | 'hidden' // a note
+    error?: string
+    n?: number
   }
+
+  const visible = (sh: string, n: Node) => showHidden || !isSystemName(n.name) || (sh === share && (path === n.path || path.startsWith(n.path + '/')))
+
+  function below(sh: string, p: string, depth: number): Row[] {
+    const f = folders.get(treeKey(sh, p))
+    const note = (says: Row['says'], more: Partial<Row> = {}): Row => ({ key: treeKey(sh, p) + '\0' + says, name: '', share: sh, path: p, depth, parent: false, open: false, note: true, says, ...more })
+    if (!f) return []
+    if (f === 'loading') return [note('loading')]
+    if ('error' in f) return [note('error', { error: f.error })]
+    const hidden = f.nodes.filter((n) => isSystemName(n.name)).length
+    return [
+      ...f.nodes.filter((n) => visible(sh, n)).flatMap((n) => {
+        const key = treeKey(sh, n.path)
+        const sub = folders.get(key)
+        const leaf = !!sub && sub !== 'loading' && 'nodes' in sub && !sub.nodes.some((x) => showHidden || !isSystemName(x.name))
+        const row: Row = { key, name: n.name, share: sh, path: n.path, depth, parent: !leaf, open: open.has(key) }
+        return [row, ...(open.has(key) ? below(sh, n.path, depth + 1) : [])]
+      }),
+      ...(hidden ? [note('hidden', { n: hidden })] : []),
+    ]
+  }
+
+  const rows = $derived(
+    shares.flatMap((s): Row[] => {
+      const key = treeKey(s.name, '')
+      const row: Row = { key, name: s.name, share: s.name, path: '', depth: 0, parent: true, open: open.has(key), of: s }
+      return [row, ...(open.has(key) ? below(s.name, '', 1) : [])]
+    }),
+  )
+
+  function setOpen(r: Row, value: boolean) {
+    if (!value) return open.delete(r.key)
+    open.add(r.key)
+    load(r.share, r.path)
+  }
+
+  function title(r: Row): string {
+    const st = status[r.share]
+    return r.of ? `${r.name} · ${kindLabel(r.of.kind)} · ${r.of.url}${st && !st.online ? ' · ' + st.error : ''}` : r.name
+  }
+
+  const into = (d: TreeDrag, r: Row | null) => (r && d.kind === 'file' && d.share === r.share && canMoveInto(d.ids, r.path) ? r.key : null)
 </script>
 
-{#snippet children(sh: string, p: string, depth: number)}
-  {@const f = folders.get(treeKey(sh, p))}
-  {#if f === 'loading'}
-    <li class="note muted" style:--depth={depth}>{t('movefolder.reading')}</li>
-  {:else if f && 'error' in f}
-    <li class="note error" style:--depth={depth} title={f.error}>{t('filetree.cannot_read')}</li>
-  {:else if f}
-    {@const hidden = f.nodes.filter((n) => isSystemName(n.name)).length}
-    {#each f.nodes as n (n.path)}
-      {#if showHidden || !isSystemName(n.name) || (sh === share && (path === n.path || path.startsWith(n.path + '/')))}
-        {@render folder(sh, n, depth)}
-      {/if}
-    {/each}
-    {#if hidden}
-      <li class="note hidden-note" style:--depth={depth}>
-        {#if showHidden}
-          <button class="link" onclick={() => onshowhidden?.(false)}>{t('filetree.hide_system')}</button>
-        {:else}
-          <span class="muted">{t('filetree.hidden', { n: hidden })}</span> ·
-          <button class="link" onclick={() => onshowhidden?.(true)}>{t('filetree.show')}</button>
-        {/if}
-      </li>
+<Tree
+  {rows}
+  inline
+  label={t('filetree.folders')}
+  active={share ? treeKey(share, path) : ''}
+  hrefOf={(r) => filesHref(r.share, r.path)}
+  titleOf={title}
+  look={(r) => ({ strong: !!r.of })}
+  onopen={setOpen}
+  drag={ondropto ? (r) => (r.path ? { kind: 'file', share: r.share, ids: [r.path] } : null) : undefined}
+  into={ondropto ? into : undefined}
+  ondropped={(d, r) => r && ondropto?.(r.share, d.ids, r.path)}
+>
+  {#snippet icon(r)}
+    {#if r.of}
+      {#if r.of.kind === 'local'}<HardDrive size={16} />{:else}<Server size={16} />{/if}
+    {:else if r.open && r.parent}<FolderOpen size={16} />{:else}<Folder size={16} />{/if}
+  {/snippet}
+  {#snippet trail(r)}
+    {#if r.of}
+      {@const st = status[r.share]}
+      <span
+        class="dot"
+        class:on={st?.online}
+        class:off={st && !st.online}
+        role="img"
+        aria-label={!st ? t('filetree.checking') : st.online ? t('filetree.online') : t('filetree.offline')}
+      ></span>
+      <span class="kind">{r.of.kind === 'local' ? t('filetree.local') : kindLabel(r.of.kind)}</span>
     {/if}
-  {/if}
-{/snippet}
-
-{#snippet folder(sh: string, n: Node, depth: number)}
-  {@const key = treeKey(sh, n.path)}
-  {@const expanded = open.has(key)}
-  {@const sub = folders.get(key)}
-  {@const leaf = !!sub && sub !== 'loading' && 'nodes' in sub && !sub.nodes.some((x) => showHidden || !isSystemName(x.name))}
-  <li>
-    <div
-      class="row"
-      class:here={sh === share && n.path === path}
-      class:drop={sh === share && dropAt === n.path}
-      style:--depth={depth}
-      role="group"
-      ondragover={(e) => over(e, sh, n.path)}
-      ondragleave={(e) => leave(e, n.path)}
-      ondrop={(e) => drop(e, sh, n.path)}
-    >
-      <button class="twist" class:hidden={leaf} onclick={() => toggle(sh, n.path)} aria-label={expanded ? t('filetree.close', { name: n.name }) : t('movefolder.open', { name: n.name })} tabindex="-1">
-        {#if expanded}<ChevronDown size={14} />{:else}<ChevronRight size={14} />{/if}
-      </button>
-      <a href={filesHref(sh, n.path)} title={n.name}>
-        {#if expanded && !leaf}<FolderOpen size={15} />{:else}<Folder size={15} />{/if}
-        <span>{n.name}</span>
-      </a>
-    </div>
-    {#if expanded}<ul>{@render children(sh, n.path, depth + 1)}</ul>{/if}
-  </li>
-{/snippet}
-
-<nav class="tree" aria-label={t('filetree.folders')}>
-  <ul>
-    {#each shares as s (s.name)}
-      {@const key = treeKey(s.name, '')}
-      {@const expanded = open.has(key)}
-      {@const st = status[s.name]}
-      <li>
-        <div
-          class="row share"
-          class:here={s.name === share && path === ''}
-          class:drop={s.name === share && dropAt === ''}
-          style:--depth={0}
-          role="group"
-          ondragover={(e) => over(e, s.name, '')}
-          ondragleave={(e) => leave(e, '')}
-          ondrop={(e) => drop(e, s.name, '')}
-        >
-          <button class="twist" onclick={() => toggle(s.name, '')} aria-label={expanded ? t('filetree.close', { name: s.name }) : t('movefolder.open', { name: s.name })} tabindex="-1">
-            {#if expanded}<ChevronDown size={14} />{:else}<ChevronRight size={14} />{/if}
-          </button>
-          <a href={filesHref(s.name)} title="{s.name} · {kindLabel(s.kind)} · {s.url}{st && !st.online ? ' · ' + st.error : ''}">
-            {#if s.kind === 'local'}<HardDrive size={16} />{:else}<Server size={16} />{/if}
-            <span class="share-name">{s.name}</span>
-            <span
-              class="dot"
-              class:on={st?.online}
-              class:off={st && !st.online}
-              role="img"
-              aria-label={!st ? t('filetree.checking') : st.online ? t('filetree.online') : t('filetree.offline')}
-            ></span>
-            <span class="kind">{s.kind === 'local' ? t('filetree.local') : kindLabel(s.kind)}</span>
-          </a>
-        </div>
-        {#if expanded}<ul>{@render children(s.name, '', 1)}</ul>{/if}
-      </li>
-    {/each}
-  </ul>
-</nav>
+  {/snippet}
+  {#snippet note(r)}
+    {#if r.says === 'loading'}
+      <p class="muted">{t('movefolder.reading')}</p>
+    {:else if r.says === 'error'}
+      <p class="error" title={r.error}>{t('filetree.cannot_read')}</p>
+    {:else if showHidden}
+      <p><button class="link" onclick={() => onshowhidden?.(false)}>{t('filetree.hide_system')}</button></p>
+    {:else}
+      <p>
+        <span class="muted">{t('filetree.hidden', { n: r.n ?? 0 })}</span> ·
+        <button class="link" onclick={() => onshowhidden?.(true)}>{t('filetree.show')}</button>
+      </p>
+    {/if}
+  {/snippet}
+</Tree>
 
 <style>
-  .tree {
-    overflow: auto;
-    padding: 0.5rem 0.4rem;
-    font-size: 0.92em;
-  }
-  ul {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-  }
-  .row {
-    display: flex;
-    align-items: center;
-    gap: 0.1rem;
-    padding-left: calc(var(--depth) * 0.9rem);
-    border-radius: 5px;
-  }
-  .row:hover {
-    background: var(--bg-hover);
-  }
-  .row.here {
-    background: var(--accent-soft);
-    color: var(--accent);
-    font-weight: 600;
-  }
-  .row.here a :global(svg) {
-    color: var(--accent);
-  }
-  .row.drop {
-    box-shadow: inset 0 0 0 2px var(--accent);
-  }
-  .twist {
-    flex: none;
-    display: inline-flex;
-    border: none;
-    background: none;
-    padding: 0.2rem;
-    color: var(--fg-muted);
-    cursor: pointer;
-  }
-  .twist.hidden {
-    visibility: hidden;
-  }
-  a {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-    padding: 0.25rem 0.3rem 0.25rem 0;
-    color: inherit;
-    text-decoration: none;
-  }
-  a :global(svg) {
-    flex: none;
-    color: var(--fg-muted);
-  }
-  a span {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .share a {
-    font-weight: 600;
-    padding-top: 0.35rem;
-    padding-bottom: 0.35rem;
-  }
-  .share-name {
-    flex: 1;
-  }
   .dot {
     flex: none;
     width: 0.45rem;
@@ -305,7 +188,6 @@
     background: var(--danger);
   }
   .kind {
-    flex: none;
     min-width: 2.2rem;
     text-align: right;
     font-size: var(--text-xs);
@@ -314,7 +196,9 @@
     color: var(--fg-faint);
     text-transform: uppercase;
   }
-  .hidden-note {
+  p {
+    margin: 0;
+    padding: 0.2rem 0 0.2rem calc(var(--depth) * 1.15rem + 1.6rem);
     font-size: var(--text-sm);
   }
   .link {
@@ -328,9 +212,5 @@
   .link:hover {
     color: var(--link);
     text-decoration: underline;
-  }
-  .note {
-    padding: 0.2rem 0 0.2rem calc(var(--depth) * 0.9rem + 1.6rem);
-    font-size: 0.85em;
   }
 </style>

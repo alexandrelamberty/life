@@ -135,14 +135,21 @@ func extFor(mt string) string {
 	return ".bin"
 }
 
-// RemoveAttachment deletes an attachment. References in bodies stay and
-// show it as missing.
+// RemoveAttachment deletes an attachment and takes its references out of its
+// item's text (decision 0134). A page editing the item takes them out of the
+// text being edited too, with WithoutAttachment.
 func (s *ItemService) RemoveAttachment(attID string) error {
-	if err := s.a.c.Items.RemoveAttachment(s.ctx(), attID); err != nil {
+	if err := s.a.c.Items.RemoveAttachment(s.ctx(), attID, true); err != nil {
 		return err
 	}
 	s.a.changed()
 	return nil
+}
+
+// WithoutAttachment is an editor's text without its references to
+// attachment attID, as RemoveAttachment changes the saved one.
+func (s *ItemService) WithoutAttachment(text, attID string) string {
+	return s.a.render.RemoveAttachmentRefs(text, attID)
 }
 
 // FileView is one attachment shown on its own, in the window an attachment

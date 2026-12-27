@@ -5,9 +5,11 @@
   // has no menu: its tabs and More sheet stand for it.
   import { locale, t, typeName, typesName } from '../lib/i18n.svelte'
   import BookOpen from '@lucide/svelte/icons/book-open'
+  import ChevronRight from '@lucide/svelte/icons/chevron-right'
   import CalendarDays from '@lucide/svelte/icons/calendar-days'
   import Contact from '@lucide/svelte/icons/contact'
   import FolderOpen from '@lucide/svelte/icons/folder-open'
+  import Globe from '@lucide/svelte/icons/globe'
   import GitCompareArrows from '@lucide/svelte/icons/git-compare-arrows'
   import HardDrive from '@lucide/svelte/icons/hard-drive'
   import ListFilter from '@lucide/svelte/icons/list-filter'
@@ -24,7 +26,7 @@
   import CountPill from './ui/CountPill.svelte'
   import { typeIcons } from './ui/TypeIcon.svelte'
   import { ItemService, SyncService, message, type Counts, type SavedFilter } from '../lib/api'
-  import { href, type ItemType } from '../lib/route'
+  import { href, webTypes, type ItemType } from '../lib/route'
   import { newBoard } from '../lib/boards'
   import { dayLabel, timeOf, type WeekStart } from '../lib/dates'
   import { debounce } from '../lib/debounce'
@@ -45,7 +47,26 @@
     { name: 'feeds', label: () => typesName('feed'), icon: typeIcons.feed, also: [] },
     { name: 'files', label: () => t('nav.files'), icon: FolderOpen, also: [] },
   ]
-  const types: (ItemType | 'board')[] = ['idea', 'memo', 'note', 'project', 'article', 'board']
+  const types: (ItemType | 'board')[] = ['idea', 'memo', 'note', 'project', 'board']
+  // The website family (decision 0128): its own group at the bottom of the menu,
+  // which opens and closes; kept in the web view's storage.
+  const webKey = 'life.sidebar.website'
+  let webOpen = $state(readWebOpen())
+  function readWebOpen(): boolean {
+    try {
+      return localStorage.getItem(webKey) !== '0'
+    } catch {
+      return true
+    }
+  }
+  function setWebOpen(open: boolean) {
+    webOpen = open
+    try {
+      localStorage.setItem(webKey, open ? '1' : '0')
+    } catch {
+      // storage unavailable: the choice lasts until the app closes
+    }
+  }
 
   let folded = $derived(app.sidebarFolded)
   let r = $derived(app.route)
@@ -85,6 +106,8 @@
   // The saved filter whose list is shown: it, not its type, is marked.
   let savedOn = $derived(filters.find((f) => isSavedRoute(r.name, r.params, r.query, f))?.id ?? '')
   let onItems = $derived(r.name === 'items' && !savedOn)
+  /** A website screen is shown: the closed group's heading is marked. */
+  let onWeb = $derived(r.name === 'website' || (onItems && (webTypes as string[]).includes(r.params[0])))
 
   /** Whiteboards have their own screen (decision 0108); the other types are lists of items. */
   const listOf = (ty: string) => (ty === 'board' ? href('boards') : href('items', ty))
@@ -207,6 +230,40 @@
   {/if}
 
   <span class="spacer"></span>
+
+  <!-- the website, at the bottom: its overview, then the website types (decision 0128);
+       the heading opens and closes it, and the choice is kept on this device -->
+  <div class="website">
+    {#if !folded}
+      <button class="section-label group-toggle" class:has-active={!webOpen && onWeb} aria-expanded={webOpen} onclick={() => setWebOpen(!webOpen)}>
+        <span class="chevron" class:open={webOpen}><ChevronRight size={13} /></span>
+        <span class="label">{t('nav.website')}</span>
+      </button>
+    {:else}<hr />{/if}
+    {#if webOpen || folded}
+      <a class="item" href={href('website')} class:active={r.name === 'website'} title={folded ? t('nav.website') : undefined}>
+        <Globe size={16} />
+        {#if !folded}<span class="label">{t('nav.website.overview')}</span>{/if}
+      </a>
+    {/if}
+    {#if webOpen}
+      {#each webTypes as ty (ty)}
+        {@const Icon = typeIcons[ty]}
+        <div class="with-add">
+          <a class="item" href={href('items', ty)} class:active={onItems && r.params[0] === ty} title={folded ? typesName(ty) : undefined}>
+            <Icon size={16} />
+            {#if !folded}
+              <span class="label">{typesName(ty)}</span>
+              {#if typeCount(ty) !== undefined}<span class="n"><CountPill n={typeCount(ty) ?? 0} /></span>{/if}
+            {/if}
+          </a>
+          {#if !folded}
+            <button class="add" title={t('nav.new', { type: typeName(ty) })} onclick={() => openDraft(ItemService.New(ty, ''))}><Plus size={14} /></button>
+          {/if}
+        </div>
+      {/each}
+    {/if}
+  </div>
 
   <div class="bottom">
     {#if s?.rejected?.length && !folded}
@@ -444,6 +501,42 @@
   .with-add:hover .n,
   .with-add:has(.add:focus-visible) .n {
     visibility: hidden;
+  }
+  /* The website group: its heading opens and closes it. */
+  .website {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+  .group-toggle {
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+    width: auto;
+    margin: 1rem 0 0.3rem;
+    padding: 0.1rem 0.6rem 0.1rem 0.35rem;
+    border: none;
+    border-radius: var(--radius-sm);
+    background: none;
+    text-align: left;
+  }
+  .group-toggle:hover:not(:disabled) {
+    background: var(--bg-hover);
+  }
+  .group-toggle.has-active {
+    color: var(--accent);
+  }
+  .chevron {
+    display: flex;
+    transition: transform 0.12s ease;
+  }
+  .chevron.open {
+    transform: rotate(90deg);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .chevron {
+      transition: none;
+    }
   }
   /* Sync, conflicts and settings: one row under a line. */
   .bottom {

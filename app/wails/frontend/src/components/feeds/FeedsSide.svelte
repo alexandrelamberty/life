@@ -1,19 +1,11 @@
-<script lang="ts" module>
-  /** The drag type of feeds moved to a folder (decision 0118): the feed IDs as JSON. */
-  export const feedDragType = 'application/x-life-feeds'
-  /** How many feeds the drag under way carries (the data is only readable on drop). */
-  export const feedDrag = { n: 1 }
-</script>
-
 <script lang="ts">
   // The Feeds screen's left pane (decision 0118): the views (Today, All
   // unread, Starred, Read later) with their counts, the folders (feed
-  // categories, empty ones too) with their feeds, site icons and unread
-  // counts, and Manage feeds at the bottom. Feeds dragged onto a folder move
-  // there (the desktop); a failing feed has a warning sign.
+  // categories, empty ones too, nested by their levels) with their feeds, site
+  // icons and unread counts, and Manage feeds at the bottom. On the desktop
+  // feeds and folders drag onto a folder, onto No folder or the empty space
+  // for none (decisions 0137, 0138); a failing feed has a warning sign.
   import AlertTriangle from '@lucide/svelte/icons/triangle-alert'
-  import ChevronDown from '@lucide/svelte/icons/chevron-down'
-  import ChevronRight from '@lucide/svelte/icons/chevron-right'
   import Clock from '@lucide/svelte/icons/clock'
   import Folder from '@lucide/svelte/icons/folder'
   import FolderPlus from '@lucide/svelte/icons/folder-plus'
@@ -25,12 +17,15 @@
   import Sun from '@lucide/svelte/icons/sun'
   import IconButton from '../IconButton.svelte'
   import Splitter from '../Splitter.svelte'
+  import Tree from '../Tree.svelte'
   import CountPill from '../ui/CountPill.svelte'
   import Favicon from '../ui/Favicon.svelte'
   import type { FeedSubscription, FeedsView } from '../../lib/api'
-  import { feedsHref, manageHref, type FeedGroup, type FeedsPlace } from '../../lib/feeds'
+  import { treeKey } from '../../lib/categorytree'
+  import { feedRows, feedsHref, manageHref, type FeedGroup, type FeedRow, type FeedsPlace } from '../../lib/feeds'
   import { t } from '../../lib/i18n.svelte'
   import { app } from '../../lib/state.svelte'
+  import { folderMove, TOP, type TreeDrag } from '../../lib/treedrag'
 
   let {
     view,
@@ -45,6 +40,7 @@
     onfeedmenu,
     onfoldermenu,
     onmove,
+    onmovefolder,
   }: {
     view: FeedsView | null
     groups: FeedGroup<FeedSubscription>[]
@@ -55,16 +51,14 @@
     onrefresh: () => void
     onadd: () => void
     onnewfolder: () => void
-    onfeedmenu: (e: MouseEvent, id: string) => void
-    onfoldermenu: (e: MouseEvent, category: string) => void
+    onfeedmenu: (x: number, y: number, id: string) => void
+    onfoldermenu: (x: number, y: number, category: string) => void
     onmove: (ids: string[], category: string) => void
+    onmovefolder: (from: string, to: string) => void
   } = $props()
 
   const foldKey = 'life.feeds.folded'
   let folded: Record<string, boolean> = $state(readFolded())
-  let dropOn = $state<string | null>(null)
-  let dragCount = $state(0)
-
   function readFolded(): Record<string, boolean> {
     try {
       return JSON.parse(localStorage.getItem(foldKey) ?? '{}') ?? {}
@@ -85,35 +79,29 @@
   const reading = $derived(!manage)
   const isView = (v: '' | 'today' | 'later' | 'starred') =>
     reading && !place.feed && !place.category && (v === 'starred' ? place.state === 'starred' && !place.view : place.view === v && place.state !== 'starred')
-  const pick = (p: Partial<FeedsPlace>) => feedsHref({ state: place.state === 'starred' ? 'unread' : place.state, sort: place.sort, ...p })
+  // Values, not the place: a new place must not make every feed's address again.
+  const shown = $derived(place.state === 'starred' ? 'unread' : place.state)
+  const sort = $derived(place.sort)
+  const pick = (p: Partial<FeedsPlace>) => feedsHref({ state: shown, sort, ...p })
   const feeds = $derived((view?.feeds ?? []).filter((f) => !f.archived).length)
 
-  function dragStart(e: DragEvent, id: string) {
-    if (!e.dataTransfer) return
-    e.dataTransfer.setData(feedDragType, JSON.stringify([id]))
-    feedDrag.n = 1
-    e.dataTransfer.effectAllowed = 'move'
+  type Row = FeedRow<FeedSubscription>
+  const rows = $derived(feedRows(groups, (c) => !!folded[c], t('feeds.folder.none')))
+  const active = $derived(!reading ? '' : place.feed ? 'f:' + place.feed : place.category ? treeKey(place.category) : '')
+
+  // A drop on a feed goes to its folder.
+  function into(d: TreeDrag, r: Row | null): string | null {
+    const onto = r?.path ?? ''
+    if (d.kind !== 'feed') return null
+    const changes = d.folder ? folderMove(d, onto) : (view?.feeds ?? []).some((f) => d.ids.includes(f.id) && f.category.toLowerCase() !== onto.toLowerCase())
+    return changes ? (r ? treeKey(onto) : TOP) : null
   }
 
-  function dragOver(e: DragEvent, category: string) {
-    if (!e.dataTransfer?.types.includes(feedDragType)) return
-    e.preventDefault()
-    e.dataTransfer.dropEffect = 'move'
-    dropOn = category
-    dragCount = feedDrag.n
-  }
-
-  function drop(e: DragEvent, category: string) {
-    dropOn = null
-    const raw = e.dataTransfer?.getData(feedDragType)
-    if (!raw) return
-    e.preventDefault()
-    try {
-      const ids = JSON.parse(raw) as string[]
-      if (ids.length) onmove(ids, category)
-    } catch {
-      // not ours
-    }
+  function dropped(d: TreeDrag, r: Row | null) {
+    const onto = r?.path ?? ''
+    const m = folderMove(d, onto)
+    if (m) onmovefolder(m.from, m.to)
+    else onmove(d.ids, onto)
   }
 </script>
 
@@ -149,59 +137,28 @@
     </div>
   </div>
 
-  <div class="scroll">
-    <ul class="folders">
-      {#each groups as g (g.category)}
-        {@const name = g.category || t('feeds.folder.none')}
-        {@const open = !folded[g.category]}
-        <li
-          class="folder"
-          class:selected={reading && place.category === g.category && g.category !== ''}
-          class:drop={dropOn === g.category}
-          ondragover={(e) => dragOver(e, g.category)}
-          ondragleave={() => dropOn === g.category && (dropOn = null)}
-          ondrop={(e) => drop(e, g.category)}
-        >
-          <div class="row">
-            <button class="twisty" onclick={() => fold(g.category)} aria-expanded={open} aria-label={name}>
-              {#if open}<ChevronDown size={14} />{:else}<ChevronRight size={14} />{/if}
-            </button>
-            {#if g.category}
-              <a href={pick({ category: g.category })} oncontextmenu={(e) => onfoldermenu(e, g.category)}>
-                <Folder size={16} /><span class="name strong">{name}</span>
-                {#if dropOn === g.category}<span class="move-here">{t('feeds.move_here', { n: dragCount })}</span>{:else}<CountPill n={g.unread} hideZero />{/if}
-              </a>
-            {:else}
-              <span class="nolink">
-                <Folder size={16} /><span class="name strong">{name}</span>
-                {#if dropOn === ''}<span class="move-here">{t('feeds.move_here', { n: dragCount })}</span>{:else}<CountPill n={g.unread} hideZero />{/if}
-              </span>
-            {/if}
-          </div>
-          {#if open && g.feeds.length}
-            <ul>
-              {#each g.feeds as f (f.id)}
-                <li class="feed" class:selected={reading && place.feed === f.id} class:muted={f.muted} class:failing={failing.has(f.id)}>
-                  <a
-                    href={pick({ feed: f.id })}
-                    oncontextmenu={(e) => onfeedmenu(e, f.id)}
-                    title={f.url}
-                    draggable={!app.mobile}
-                    ondragstart={(e) => dragStart(e, f.id)}
-                  >
-                    <Favicon url={f.site || f.url} />
-                    <span class="name">{f.title}</span>
-                    {#if failing.has(f.id)}<span class="warn" title={t('feeds.health.failing_one')}><AlertTriangle size={14} /></span>{/if}
-                    <CountPill n={f.muted ? 0 : f.unread} hideZero />
-                  </a>
-                </li>
-              {/each}
-            </ul>
-          {/if}
-        </li>
-      {/each}
-    </ul>
-  </div>
+  <Tree
+    {rows}
+    label={t('feeds.folders')}
+    {active}
+    hrefOf={(r) => (r.feed ? pick({ feed: r.feed.id }) : r.path ? pick({ category: r.path }) : '')}
+    titleOf={(r) => r.feed?.url ?? r.path}
+    look={(r) => ({ strong: !r.feed, dim: !!r.feed && (r.feed.muted || failing.has(r.feed.id)), faint: r.key === 'none' })}
+    onopen={(r) => fold(r.path)}
+    onmenu={(r, x, y) => (r?.feed ? onfeedmenu(x, y, r.feed.id) : r?.path && onfoldermenu(x, y, r.path))}
+    drag={(r) => (r.feed ? { kind: 'feed', ids: [r.feed.id] } : r.path ? { kind: 'feed', ids: [], folder: r.path } : null)}
+    {into}
+    ondropped={dropped}
+    dropLabel={(d) => (d.folder ? '' : t('feeds.move_here', { n: d.ids.length }))}
+  >
+    {#snippet icon(r)}
+      {#if r.feed}<Favicon url={r.feed.site || r.feed.url} />{:else}<Folder size={16} />{/if}
+    {/snippet}
+    {#snippet trail(r)}
+      {#if r.feed && failing.has(r.feed.id)}<span class="warn" title={t('feeds.health.failing_one')}><AlertTriangle size={14} /></span>{/if}
+      <CountPill n={r.unread} hideZero />
+    {/snippet}
+  </Tree>
 
   <a class="manage" class:active={manage} href={manageHref()}>
     <Settings size={16} /><span class="name">{t('feeds.manage')}</span><span class="n">{t('feeds.manage.count', { n: feeds })}</span>
@@ -241,12 +198,6 @@
     flex: none;
     padding: 0.2rem 0.5rem 0;
   }
-  .scroll {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-    padding: 0 0.5rem 1rem;
-  }
   ul {
     list-style: none;
     margin: 0;
@@ -257,8 +208,7 @@
     margin-bottom: 0.6rem;
     border-bottom: 1px solid var(--border);
   }
-  a,
-  .nolink {
+  a {
     display: flex;
     align-items: center;
     gap: 0.55rem;
@@ -272,15 +222,13 @@
   a:hover {
     background: var(--bg-hover);
   }
-  li.selected > a,
-  li.selected > .row > a {
+  li.selected > a {
     background: var(--accent-soft);
     box-shadow: inset 3px 0 0 var(--accent);
     color: var(--accent);
     font-weight: 600;
   }
-  .views :global(svg),
-  .folder :global(svg) {
+  .views :global(svg) {
     flex: none;
     color: var(--fg-muted);
   }
@@ -290,9 +238,6 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-  .strong {
-    font-weight: 600;
   }
   .label {
     display: flex;
@@ -304,49 +249,6 @@
     font-weight: 600;
     letter-spacing: 0.06em;
     text-transform: uppercase;
-  }
-  .row {
-    display: flex;
-    align-items: center;
-    min-width: 0;
-  }
-  .twisty {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
-    justify-content: center;
-    width: 1.3rem;
-    height: 1.6rem;
-    padding: 0;
-    border: none;
-    background: none;
-    color: var(--fg-faint);
-    cursor: pointer;
-  }
-  .row a,
-  .row .nolink {
-    padding-left: 0.2rem;
-  }
-  .folder.drop > .row > a,
-  .folder.drop > .row > .nolink {
-    outline: 2px solid var(--accent);
-    outline-offset: -2px;
-    background: var(--accent-soft);
-  }
-  .move-here {
-    flex: none;
-    color: var(--accent);
-    font-size: var(--text-sm);
-    font-weight: 600;
-  }
-  .feed a {
-    padding-left: 1.75rem;
-  }
-  .feed.muted .name {
-    color: var(--fg-faint);
-  }
-  .feed.failing .name {
-    color: var(--fg-faint);
   }
   .warn {
     display: inline-flex;

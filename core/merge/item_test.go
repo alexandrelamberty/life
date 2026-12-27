@@ -361,3 +361,85 @@ func TestConflictCopy(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+// TestItemMergeArticle: articles of schema 2 against schema 1 versions (a
+// base snapshot from before the upgrade, a push from an older client).
+// Schema 1 meta decodes as a draft without read_status, rating and site
+// (decision 0127), so those keys never take part in the merge.
+func TestItemMergeArticle(t *testing.T) {
+	item := func(ver int, meta string) *model.Item {
+		b := `{"id":"01JD8K2Q7XG4M9T3V5W8Y0ZB1C","type":"article","title":"A","collection_id":"01JD8K2Q7XG4M9T3V5W8Y0ZB1D",
+			"tags":[],"links":[],"pinned":false,"archived":false,"meta":` + meta + `,"extra":{},"body":"text",
+			"schema_ver":` + string(rune('0'+ver)) + `,"created":"2026-11-23T10:00:00.000Z","updated":"2026-11-23T10:01:00.000Z","rev":10}`
+		var it model.Item
+		if err := json.Unmarshal([]byte(b), &it); err != nil {
+			t.Fatal(err)
+		}
+		return &it
+	}
+	const legacy = `{"author":"Ann","published":"2026-12-07","read_status":"unread"}`
+	cases := []struct {
+		name                string
+		base, local, remote *model.Item
+		want                model.ArticleMeta
+		conflicts           []string
+	}{
+		{"published here, author changed by an older client",
+			item(1, legacy),
+			item(2, `{"status":"published","author":"Ann","published":"2026-12-07"}`),
+			item(1, `{"author":"Ann B.","published":"2026-12-07","read_status":"unread"}`),
+			model.ArticleMeta{WebFields: model.WebFields{Status: model.WebPublished, Published: "2026-12-07"}, Author: "Ann B."}, nil},
+		{"an older client's read_status change is no change",
+			item(1, legacy),
+			item(2, `{"status":"published","author":"Ann","published":"2026-12-07"}`),
+			item(1, `{"author":"Ann","published":"2026-12-07","read_status":"read","rating":5}`),
+			model.ArticleMeta{WebFields: model.WebFields{Status: model.WebPublished, Published: "2026-12-07"}, Author: "Ann"}, nil},
+		{"published on both sides on different days: remote wins",
+			item(2, `{"status":"draft"}`),
+			item(2, `{"status":"published","published":"2027-01-01"}`),
+			item(2, `{"status":"published","published":"2027-02-01"}`),
+			model.ArticleMeta{WebFields: model.WebFields{Status: model.WebPublished, Published: "2027-02-01"}}, []string{"meta.published"}},
+		{"status on one side, summary on the other",
+			item(2, `{"status":"draft","published":"2027-01-01"}`),
+			item(2, `{"status":"published","published":"2027-01-01"}`),
+			item(2, `{"status":"draft","published":"2027-01-01","summary":"Short"}`),
+			model.ArticleMeta{WebFields: model.WebFields{Status: model.WebPublished, Published: "2027-01-01", Summary: "Short"}}, nil},
+		{"unpublished here, cover set there",
+			item(2, `{"status":"published"}`),
+			item(2, `{"status":"draft"}`),
+			item(2, `{"status":"published","cover":"01JD8K2Q7XG4M9T3V5W8Y0ZB1E"}`),
+			model.ArticleMeta{WebFields: model.WebFields{Status: model.WebDraft, Cover: "01JD8K2Q7XG4M9T3V5W8Y0ZB1E"}}, nil},
+		{"no base: a schema 1 remote against a new local",
+			nil,
+			item(2, `{"status":"draft","author":"Ann","published":"2026-12-07"}`),
+			item(1, legacy),
+			model.ArticleMeta{WebFields: model.WebFields{Status: model.WebDraft, Published: "2026-12-07"}, Author: "Ann"}, nil},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			c.remote.Rev = 11
+			res := Item(c.base, c.local, c.remote)
+			if got := res.Item.Meta.(*model.ArticleMeta); !reflect.DeepEqual(*got, c.want) {
+				t.Errorf("meta %+v, want %+v", *got, c.want)
+			}
+			var fields []string
+			for _, fc := range res.Conflicts {
+				fields = append(fields, fc.Field)
+			}
+			if !slices.Equal(fields, c.conflicts) {
+				t.Errorf("conflicts %v, want %v", fields, c.conflicts)
+			}
+			if res.Item.SchemaVer != max(c.local.SchemaVer, c.remote.SchemaVer) {
+				t.Errorf("schema_ver %d", res.Item.SchemaVer)
+			}
+			if err := res.Item.Validate(); err != nil {
+				t.Errorf("merged item invalid: %v", err)
+			}
+			// Deterministic: the same inputs give the same result.
+			again := Item(c.base, c.local, c.remote)
+			if !SameContent(again.Item, res.Item) {
+				t.Error("merge is not deterministic")
+			}
+		})
+	}
+}

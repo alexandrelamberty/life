@@ -166,6 +166,9 @@ func Parse(src []byte, defaultType model.ItemType) (*Parsed, error) {
 				err = setMeta(f, v, ln)
 				break
 			}
+			if model.LegacyKey(it.Type, k) {
+				break // a field of an older schema, such as an article's read_status (decision 0127)
+			}
 			var val any
 			if val, err = nodeValue(v); err != nil {
 				err = invalid(k, ln, "%v", err)
@@ -175,6 +178,9 @@ func Parse(src []byte, defaultType model.ItemType) (*Parsed, error) {
 		if err != nil {
 			return nil, err
 		}
+	}
+	if w, ok := meta.(model.WebMeta); ok && w.Web().Status == "" {
+		w.Web().Status = model.WebDraft // as DecodeMeta reads it
 	}
 	it.Links = dedupeRefs(it.Links)
 	return p, nil

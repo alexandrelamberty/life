@@ -5,7 +5,124 @@ version covers the whole suite: `lifed`, `life`, the desktop app and the
 Android app. The section of a version is the text of its GitHub release
 (decision 0069); its pre-releases (`-rc.1`, …) use the same section.
 
-## v0.10.0 — Bookmarks and feeds (unreleased)
+## v0.11.0 — Website (unreleased)
+
+Write for your website in Life: articles are now your own writing, with
+drafts, publish dates and scheduling, and the website has an area of its
+own in the app. This release also holds v0.10.0 (bookmarks and feeds),
+which came out only as pre-releases: see its section in
+[CHANGELOG.md](https://github.com/alexandrelamberty/life/blob/master/CHANGELOG.md#v0100--bookmarks-and-feeds).
+
+### Articles
+
+- An article is something you write for your site (decision 0127): a draft
+  until you publish it, with a publish date, a summary (its description on
+  the site), a cover picture from its attachments and, for a piece first
+  published elsewhere, that address (the page's canonical address).
+- Publish with the app's publish button or Status field, `life article
+  publish <ref> [--on day]` or the MCP tool `article_set_status`. A later
+  date schedules it: the first site build on that day puts it online, and
+  every build lists what is scheduled. `unpublish` makes it a draft again.
+- Lists filter articles by draft, scheduled or published (`--status`, the
+  app's chip, MCP `articles_list`).
+- Saved pages to read later are bookmarks: `life bookmark add --later
+  <url>`. `life article add` is gone and says so.
+
+### The Website area
+
+- A Website group at the bottom of the menu, under a heading that opens and
+  closes it: an overview with a card per website type (drafts, scheduled,
+  published), what is scheduled, the latest drafts and, on the desktop, the
+  site panel: build, preview, update, the pages a build publishes (decision
+  0128). Articles moved there from the item types.
+- Settings → Website in three tabs: Site, Sections and Advanced. Sections
+  are a table you reorder, edit in a dialog and remove; each change is saved
+  at once, so the page files and introductions are never locked.
+- Sections can take whiteboards apart from notes; a new site lists
+  `/whiteboards/` before `/notes/`.
+
+### Pages
+
+- A new item type, `page`: the site's own pages written in Life (home,
+  about, a CV), synced, searched and linked like your notes (decision 0129).
+  Its section and path say where it goes; `menu` and `weight` put it in the
+  main menu. Published by its status, as articles.
+- `life site import-pages <dir>` (or Settings → Website → *Move pages into
+  Life…*) moves the pages you wrote in the site folder into Life, with
+  their files as attachments, and removes the files: the next build writes
+  them from the items. `--dry-run` lists them first.
+- MCP: a `pages` toolset.
+
+### News
+
+- A new item type, `news`: short announcements for your site, with an
+  optional link to read more (decision 0130), in a `/news/` section on a
+  new site (add one to an existing site in Settings → Website → Sections).
+  `life news …` and the MCP `news` toolset.
+
+### Work
+
+- A new item type, `work`: your portfolio on the site, in `/work/`, with
+  role, client, dates, links, a category and the project it shows (a link
+  to the project's page when that is published; decision 0131).
+  `life project make-work <ref>` (or ⋯ → Make a work item in the app) makes
+  a draft from a project. `life work …` and the MCP `work` toolset.
+
+### Menu and theme templates
+
+- `menu = false` on a section of `site.toml` (Settings → Website →
+  Sections → *In the site's menu*) leaves it out of the site's menu; it is
+  still built. With a site per section, builds give the theme
+  `params.mainURL`, the home section's address, so lunar's title still
+  leads home without a Home link (decision 0133).
+- A page item keeps the theme template its page file named (`layout`,
+  `type`) on the site.
+- With a site per section, builds give the home site every published item
+  of all sections (`data/feed.yaml`), so its feed covers the whole site;
+  `announce: true` on an item lets the theme's feed announce a rewrite
+  (decision 0139).
+
+### Galleries and whiteboards on the site
+
+- A new item type, `gallery`: photos for your site, in `/galleries/`
+  (decision 0132). Its text is the photo list, one image line each:
+  photos you attach join it, captions and order are text. On the site the
+  photos are a grid of thumbnails with a lightbox. `life gallery …` and
+  the MCP `galleries` toolset.
+- Whiteboards on the site can be moved, zoomed and seen full screen; the
+  whiteboards and galleries sections start with thumbnails of their pages.
+- The pictures a build copies to the site (JPEG, PNG, WebP) lose their GPS
+  location; your attachments keep it.
+
+### Elsewhere in the desktop app
+
+- Categories, Feeds, Bookmarks and Files now share one tree: the same look,
+  arrow keys, menu and dragging (decision 0138). Feeds nests its folders.
+- Drag items onto a category in the tree, and folders onto each other in
+  every tree; what you drag sits at the pointer (decisions 0135–0137).
+- An item's notebook and category are menus in its breadcrumb, and its type
+  one under the title; Details no longer repeats them. The outline stays
+  beside the text while you edit (decision 0134).
+- Deleting an attachment also takes it out of the item's text.
+- Feeds opens faster with many feeds.
+
+### Upgrading
+
+- **Update the server first, then every device.** An older app cannot read
+  an article saved by v0.11, or a page, news, work or gallery item, and
+  stops syncing until it is updated; nothing is lost.
+- Coming from v0.9.0, read the *Upgrading* notes of v0.10.0 too: the same
+  order, and the server starts to read your feeds.
+- Your existing articles become drafts. Their old reading state, rating and
+  site are no longer shown; they stay in the database until the article is
+  next saved. Database migrations run by themselves at start and rebuild the
+  `items` table once.
+- Articles you had published with the globe are drafts now: publish them
+  again from the article.
+- A build stops when a page item would replace a section page you wrote:
+  move your pages in with `life site import-pages` first.
+
+## v0.10.0 — Bookmarks and feeds
 
 Your browser's bookmarks and the feeds you follow now live in Life, next
 to your notes: two new item types, a Bookmarks library and a feed reader,

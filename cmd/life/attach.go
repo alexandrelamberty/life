@@ -64,14 +64,20 @@ func (e *env) attachCmd(t model.ItemType) *cobra.Command {
 			if e.format == "json" {
 				return writeJSON(e.stdout, done)
 			}
-			if !insert {
-				for _, d := range done {
+			// A photo attached to a gallery is in its list already (decision 0132).
+			gallery, pending := it.Type == model.TypeGallery, 0
+			for _, d := range done {
+				if !insert && !(gallery && items.IsPhoto(d.Attachment)) {
 					fmt.Fprintln(e.stdout, d.Reference)
+					pending++
 				}
 			}
 			what := "added to the body"
-			if !insert {
+			switch {
+			case pending > 0:
 				what = "paste the lines above into the body to show them"
+			case gallery && !insert:
+				what = "added to the gallery's photos"
 			}
 			files := "files"
 			if len(done) == 1 {
@@ -241,7 +247,7 @@ A file that is not on this device yet is downloaded from the server first.`,
 					return nil
 				}
 			}
-			if err := a.items.RemoveAttachment(ctx, att.ID); err != nil {
+			if err := a.items.RemoveAttachment(ctx, att.ID, false); err != nil {
 				return err
 			}
 			fmt.Fprintf(e.stderr, "deleted attachment %q\n", att.Filename)

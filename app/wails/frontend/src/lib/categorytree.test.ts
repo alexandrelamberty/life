@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CategoryNode, ItemSummary } from './api'
-import { allPaths, dropTarget, joinPath, levelOf, mergeTargets, openTo, parentOf, renamed, treeKey, treeMove, treeShown, under, type TreeRow } from './categorytree'
+import { allPaths, dropTarget, itemsToMove, joinPath, levelOf, mergeTargets, openTo, parentOf, renamed, treeKey, treeShown, under, type TreeRow } from './categorytree'
 import { categoryProblem, normalizeCategory } from './categories'
 
 const node = (path: string, children: CategoryNode[] = [], empty = false): CategoryNode => ({
@@ -58,29 +58,6 @@ describe('treeShown', () => {
   })
 })
 
-describe('treeMove', () => {
-  const nodes = [node('A', [node('A / B', [node('A / B / C')])]), node('D')]
-  const rows = treeShown(nodes, [], new Set(['c:a'])).rows // A open, B closed, D
-  it.each([
-    ['', 'ArrowDown', { focus: 'c:a' }],
-    ['c:a', 'ArrowDown', { focus: 'c:a / b' }],
-    ['c:d', 'ArrowDown', { focus: 'c:d' }],
-    ['c:a / b', 'ArrowUp', { focus: 'c:a' }],
-    ['c:a / b', 'Home', { focus: 'c:a' }],
-    ['c:a', 'End', { focus: 'c:d' }],
-    ['c:a / b', 'ArrowRight', { toggle: 'c:a / b', open: true }],
-    ['c:a', 'ArrowRight', { focus: 'c:a / b' }],
-    ['c:d', 'ArrowRight', null],
-    ['c:a', 'ArrowLeft', { toggle: 'c:a', open: false }],
-    ['c:a / b', 'ArrowLeft', { focus: 'c:a' }],
-    ['c:d', 'ArrowLeft', null],
-    ['c:a', 'x', null],
-  ])('%s %s', (current, key, want) => {
-    expect(treeMove(rows, current, key)).toEqual(want)
-  })
-  it('nothing to move in', () => expect(treeMove([], '', 'ArrowDown')).toBe(null))
-})
-
 describe('allPaths and mergeTargets', () => {
   it('lists every path and what a category can merge into', () => {
     const paths = allPaths([node('A', [node('A / B')]), node('C')])
@@ -121,6 +98,20 @@ describe('paths', () => {
     expect([...renamed(new Set(['c:home', 'c:home / garden', 'c:work', 'none']), 'Home', 'Old / House')]).toEqual([
       'c:old / house', 'c:old / house / garden', 'c:work', 'none',
     ])
+  })
+})
+
+describe('itemsToMove', () => {
+  const items = [item('a', 'Home'), item('b', 'Work'), item('c'), item('lost', 'Gone')]
+  it.each([
+    ['one item', ['a'], 'Work', ['a']],
+    ['where it is already, case ignored', ['a'], 'HOME', []],
+    ['several, without those already there', ['a', 'b', 'c'], 'Work', ['a', 'c']],
+    ['out of its category', ['a'], '', ['a']],
+    ['none to none', ['c'], '', []],
+    ['a category the tree lacks, to none', ['lost'], '', ['lost']],
+  ])('%s', (_, ids, onto, want) => {
+    expect(itemsToMove(items, ids, onto)).toEqual(want)
   })
 })
 

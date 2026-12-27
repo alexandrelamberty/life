@@ -506,7 +506,7 @@
         <IconButton flat size={15} icon={X} label={t('panels.details.hide')} onclick={() => (details = false)} />
       </header>
       <Section title={t('item.details.properties')}>
-        <Properties {item} onchange={(x) => (item = x)} />
+        <Properties {item} full onchange={(x) => (item = x)} />
       </Section>
       <Links refId={item.id} outgoing editable />
       <Attachments itemId={item.id} />

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { choices, fieldLabel, setExpr, shortURL, tagList } from './fields'
+import { choices, fieldLabel, filterStatuses, setExpr, shortURL, tagList } from './fields'
 
 describe('fields', () => {
   it('offers statuses by type', () => {
@@ -12,6 +12,13 @@ describe('fields', () => {
     expect(choices('bookmark', 'read_status')).toEqual(['', 'unread', 'reading', 'read'])
     expect(choices('feed', 'kind')).toEqual(['rss', 'atom', 'json', 'youtube'])
     expect(choices('feed', 'url')).toBeNull()
+  })
+  it('gives a website type a status, and its list a scheduled state (decision 0127)', () => {
+    expect(choices('article', 'status')).toEqual(['draft', 'published'])
+    expect(choices('article', 'read_status')).toBeNull()
+    expect(filterStatuses('article')).toEqual(['draft', 'scheduled', 'published'])
+    expect(filterStatuses('idea')).toEqual(choices('idea', 'status'))
+    expect(filterStatuses('note')).toBeNull()
   })
   it('builds set expressions', () => {
     expect(setExpr('due', ' 2027-03-31 ')).toBe('due=2027-03-31')

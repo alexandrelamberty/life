@@ -1,6 +1,9 @@
 // The Feeds screen (decisions 0117, 0118): which feeds, entries and pane to
 // show, the entries by day, and the figures of Manage feeds.
 
+import { joinPath, levelOf, parentOf, treeKey } from './categorytree'
+import type { TreeRow } from './tree'
+
 /** The part of a feed the menu of feeds needs (feeds.Subscription). */
 export interface FeedLike {
   id: string
@@ -41,6 +44,66 @@ export function groupFeeds<F extends FeedLike>(feeds: F[], empty: string[] = [])
   return out.sort((a, b) =>
     a.category === '' ? 1 : b.category === '' ? -1 : a.category.toLowerCase().localeCompare(b.category.toLowerCase()),
   )
+}
+
+/** A row of the Feeds tree: a folder, a feed in it, or No folder. */
+export interface FeedRow<F> extends TreeRow {
+  path: string // the folder's; a feed's: its folder ('' for none)
+  unread: number // a folder's: in it and below
+  feed?: F
+}
+
+/**
+ * feedRows nests the folders by their levels (decision 0138): each with the
+ * folders below it, then its feeds; a level no feed is in directly shows
+ * too. No folder comes last, named none. folded says which folders are closed.
+ */
+export function feedRows<F extends FeedLike>(groups: FeedGroup<F>[], folded: (path: string) => boolean, none: string): FeedRow<F>[] {
+  interface Node {
+    path: string
+    feeds: F[]
+    own: number
+    below: Node[]
+  }
+  const top: Node[] = []
+  const known = new Map<string, Node>()
+  const nodeOf = (path: string): Node => {
+    const old = known.get(path.toLowerCase())
+    if (old) return old
+    const up = parentOf(path)
+    const above = up ? nodeOf(up) : null
+    const n: Node = { path: joinPath(above?.path ?? '', levelOf(path)), feeds: [], own: 0, below: [] }
+    known.set(path.toLowerCase(), n)
+    ;(above?.below ?? top).push(n)
+    return n
+  }
+  const out: FeedRow<F>[] = []
+  const feeds = (g: { feeds: F[] }, path: string, depth: number) =>
+    out.push(...g.feeds.map((f) => ({ key: 'f:' + f.id, name: f.title, path, depth, parent: false, open: false, unread: f.muted ? 0 : f.unread, feed: f })))
+  for (const g of groups) {
+    if (!g.category) continue
+    const n = nodeOf(g.category)
+    n.feeds = g.feeds
+    n.own = g.unread
+  }
+  const total = (n: Node): number => n.own + n.below.reduce((s, c) => s + total(c), 0)
+  const add = (n: Node, depth: number) => {
+    const parent = n.below.length > 0 || n.feeds.length > 0
+    const open = parent && !folded(n.path)
+    out.push({ key: treeKey(n.path), name: levelOf(n.path), path: n.path, depth, parent, open, unread: total(n) })
+    if (!open) return
+    byName(n.below).forEach((c) => add(c, depth + 1))
+    feeds(n, n.path, depth + 1)
+  }
+  const byName = (ns: Node[]) => [...ns].sort((a, b) => a.path.toLowerCase().localeCompare(b.path.toLowerCase()))
+  byName(top).forEach((n) => add(n, 0))
+  const loose = groups.find((g) => !g.category)
+  if (loose) {
+    const open = loose.feeds.length > 0 && !folded('')
+    out.push({ key: treeKey(''), name: none, path: '', depth: 0, parent: loose.feeds.length > 0, open, unread: loose.unread })
+    if (open) feeds(loose, '', 1)
+  }
+  return out
 }
 
 export type EntryState = 'unread' | 'all' | 'starred'

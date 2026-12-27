@@ -1,0 +1,26 @@
+{{- /* Written by life site build: the section's pages as thumbnails of their covers, for galleries and whiteboards (decision 0132). Rebuilds replace this file. Styles: the classes life-thumbs*. */ -}}
+{{- if not (.Page.Store.Get "life-thumbs") }}{{ .Page.Store.Set "life-thumbs" true -}}
+<style>
+.life-thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(15rem,1fr));gap:1rem;margin:1.5rem 0}
+.life-thumbs__item{display:block;text-decoration:none;color:inherit}
+.life-thumbs__picture{display:block;aspect-ratio:4/3;border-radius:.375rem;overflow:hidden;background:rgba(127,127,127,.12);border:1px solid rgba(127,127,127,.2)}
+.life-thumbs__picture img{width:100%;height:100%;display:block;object-fit:cover}
+.life-thumbs__picture img.is-drawing{object-fit:contain;background:#fff}
+.life-thumbs__title{display:block;margin-top:.4rem;font-weight:600}
+</style>
+{{- end }}
+<div class="life-thumbs">
+{{- range .Page.Pages }}
+  {{- $p := . }}{{ $img := false }}
+  {{- with $p.Params.cover }}{{ with $p.Resources.Get . }}{{ $img = . }}{{ end }}{{ end }}
+  <a class="life-thumbs__item" href="{{ $p.RelPermalink }}">
+    <span class="life-thumbs__picture">
+    {{- with $img }}
+      {{- if in (slice "jpeg" "png" "gif" "bmp" "tiff") .MediaType.SubType }}{{ $t := (.Filter images.AutoOrient).Fill "480x360 q80" }}<img src="{{ $t.RelPermalink }}" width="{{ $t.Width }}" height="{{ $t.Height }}" alt="" loading="lazy">
+      {{- else }}<img class="is-drawing" src="{{ .RelPermalink }}" alt="" loading="lazy">{{ end }}
+    {{- end -}}
+    </span>
+    <span class="life-thumbs__title">{{ $p.LinkTitle }}</span>
+  </a>
+{{- end }}
+</div>

@@ -77,6 +77,18 @@ export function canMoveInto(paths: string[], toDir: string): boolean {
   return paths.some((p) => parentPath(p) !== toDir)
 }
 
+/**
+ * movedTo is where the folder path is after paths moved into dir: below the
+ * one of them that held it, when that one is in entries (what moved), else
+ * where it was.
+ */
+export function movedTo(path: string, paths: string[], dir: string, entries: { path: string }[]): string {
+  const p = paths.find((x) => path === x || path.startsWith(x + '/'))
+  if (!p) return path
+  const to = joinPath(dir, baseName(p))
+  return entries.some((e) => e.path === to) ? to + path.slice(p.length) : path
+}
+
 /** MoveOutcome is what FileService.Move answers, as the notice reads it. */
 export interface MoveOutcome {
   moved: number

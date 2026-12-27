@@ -129,6 +129,11 @@ func apply(it *model.Item, key, op, val string, res *SetResult) error {
 			delete(it.Extra, key)
 			return nil
 		}
+		if model.LegacyKey(it.Type, key) {
+			// A field the type had in an older schema: a document drops it,
+			// so it cannot be an extra key either (decision 0127).
+			return usage(expr, fmt.Sprintf("%s is no longer a field of %ss", key, it.Type))
+		}
 		v, err := doc.ParseValue(val)
 		if err != nil {
 			return usage(expr, err.Error())

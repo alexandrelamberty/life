@@ -227,7 +227,8 @@ What the Xvfb checks of v0.9 could not do: dragging, and the real desktop at
 - [ ] Notes tree: the header, filter and chips stay when switching from the
       list; items show under their categories and open on a click; a text
       filter opens the matching categories; drag a category onto another and
-      onto the empty space; merge, pin to the menu, and the keyboard keys.
+      onto the empty space; drag an item, then a selection, onto a category
+      and onto No category; merge, pin to the menu, and the keyboard keys.
 
 ## Bookmarks (v0.10)
 
@@ -245,6 +246,11 @@ bookmarks into the scratch database first (`life bookmark import`).
       the menu's count follow at once and stay after a restart.
 - [ ] Drag a row (and a selection of several) onto a folder in the tree and
       onto a folder tile: they move, and the counts follow.
+- [ ] Drag a folder onto another and onto the empty space, in Bookmarks, in
+      Feeds (there also onto *No folder*) and in the Files tree (onto the share
+      for the top): it moves with all it holds; onto one of the same name it
+      asks first (Files: refuses). Press Escape in the middle of a drag, then
+      drag again: it still works.
 - [ ] The URL's copy button and *Copy link* put the address on the clipboard;
       paste a link into the search and *Add this link* adds it to the folder
       shown.
@@ -307,3 +313,45 @@ a site that only has a page).
 - [ ] Manage feeds: a failing feed shows the server's error; a hide rule
       makes a new matching entry arrive read; mute leaves a feed out of the
       unread count; OPML export and import give the same feeds back.
+
+## Website (v0.11)
+
+- [ ] The menu's Website group: Overview and Articles; Articles is no longer
+      among the item types. The overview's cards count drafts, scheduled and
+      published; New makes a draft.
+- [ ] An article saved before v0.11 opens as a draft, without reading state
+      or rating, and syncs to the phone and the CLI unchanged until edited.
+- [ ] The publish button publishes today; the Status field with a later
+      date schedules it (the button shows the day, the list row too); `life
+      article list --status scheduled` lists it.
+- [ ] Summary and cover in Details: the cover lists the article's pictures;
+      a build gives the page that cover, the summary as description and
+      the publish date.
+- [ ] The site panel builds, previews, updates and stops; the scheduled list
+      matches the overview.
+- [ ] Settings → Website: the Sections table moves a section up and down
+      (saved at once), the dialog edits and adds one (whiteboards among the
+      types), remove asks first; the introduction and a page section's files
+      open below the row. Advanced edits the Hugo config and switches the
+      layout.
+- [ ] Settings → Website → *Move pages into Life…* lists the pages you
+      wrote, moves them (with their pictures) and the next build writes the
+      same pages; the files are gone from the site folder.
+- [ ] A page item with `menu: true` shows in the theme's menu at its weight;
+      a page with a section that does not exist is listed among the items
+      no section takes.
+- [ ] News: a news item with a link, published, shows at `/news/<slug>/`
+      on a new site; the overview counts it.
+- [ ] Work: ⋯ → *Make a work item for the website* on a project opens a
+      draft work with the project's title and links; its Project field
+      opens the project; published with the project, `/work/<slug>/` has
+      `params.project` with the project's link.
+- [ ] Gallery: photos dropped on a new gallery line up in its text and show
+      in rows; published, `/galleries/<slug>/` is a grid, a click opens the
+      lightbox (‹ ›, arrow keys, Esc, a swipe on the phone), and a phone
+      photo's copy on the site has no GPS (its attachment still has).
+- [ ] Whiteboard on the site: drag, wheel, pinch, + −, Fit and full screen
+      work; `/whiteboards/` shows thumbnails above the theme's list.
+- [ ] Settings → Website → Sections: *In the site's menu* off on `home`
+      (domains layout, lunar): no Home link, the title still opens the home
+      page; an imported About page with `layout: about` keeps its layout.

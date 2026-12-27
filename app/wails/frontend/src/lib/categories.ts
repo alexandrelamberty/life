@@ -40,9 +40,9 @@ export function categoryOptions(cats: Category[]): CategoryOption[] {
 
 /** categorized says whether items of a type have a category: notes
  *  (decision 0041), projects and articles (decision 0080), bookmarks and
- *  feeds (decision 0112). */
+ *  feeds (decision 0112), work (decision 0131). */
 export function categorized(type: string): boolean {
-  return ['note', 'project', 'article', 'bookmark', 'feed'].includes(type)
+  return ['note', 'project', 'article', 'work', 'bookmark', 'feed'].includes(type)
 }
 
 /** normalizeCategory writes a category as the server stores it: levels
@@ -63,4 +63,17 @@ export function categoryProblem(s: string): string {
   if (/[\u0000-\u001f\u007f-\u009f]/.test(c)) return t('categories.control')
   if (new TextEncoder().encode(c).length > 200) return t('categories.too_long')
   return ''
+}
+
+/** categoryChoices are the categories that hold what is typed (case
+ *  ignored; all when nothing is), and the new one it would make: '' when
+ *  it exists already. */
+export function categoryChoices(options: CategoryOption[], typed: string): { shown: CategoryOption[]; create: string } {
+  const want = normalizeCategory(typed)
+  const q = want.toLowerCase()
+  if (!q) return { shown: options, create: '' }
+  return {
+    shown: options.filter((o) => o.name.toLowerCase().includes(q)),
+    create: options.some((o) => o.name.toLowerCase() === q) ? '' : want,
+  }
 }

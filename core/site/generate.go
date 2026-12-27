@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"net/http"
 	"os"
 	"path"
 	"path/filepath"
@@ -99,6 +100,7 @@ type manifest struct {
 type Result struct {
 	Pages     []Page
 	Elsewhere []*model.Item // marked published, in no section's notebook
+	Scheduled []*model.Item // website items published on a later day (decision 0127)
 	Written   int           // files written (unchanged files are skipped)
 	Removed   int           // files of earlier builds no longer published
 	// MissingFiles are attachments not on this device and not
@@ -111,6 +113,13 @@ type Result struct {
 
 // ErrNotOwned means a page would overwrite a file the generator did not write.
 var ErrNotOwned = errors.New("file exists and was not written by life site build; rename the page (extra key slug) or move the file")
+
+// ErrPageFile means a page item would replace a section page you wrote:
+// move it into Life first (life site import-pages, decision 0129).
+var ErrPageFile = errors.New("a page item takes this section page, which is yours: move it into Life with life site import-pages, or remove it")
+
+// photoExt are the pictures whose copies lose their GPS data (stripGPS).
+var photoExt = map[string]bool{".jpg": true, ".jpeg": true, ".png": true, ".webp": true}
 
 // output is one file to write: data, or an attachment to copy.
 type output struct {
@@ -130,7 +139,7 @@ func Generate(ctx context.Context, db *store.DB, dir string, c *Config, files ex
 	if err != nil {
 		return nil, err
 	}
-	res := &Result{Pages: sel.Pages, Elsewhere: sel.Elsewhere}
+	res := &Result{Pages: sel.Pages, Elsewhere: sel.Elsewhere, Scheduled: sel.Scheduled}
 	byID := map[string]Page{}
 	for _, p := range sel.Pages {
 		byID[p.Item.ID] = p
@@ -150,6 +159,7 @@ func Generate(ctx context.Context, db *store.DB, dir string, c *Config, files ex
 	outs := map[string]output{}
 	used := map[string]bool{}
 	diagrams := map[string]bool{} // content roots with a diagram
+	claimed := map[string]bool{}  // section pages a page item writes (decision 0129)
 	for _, p := range sel.Pages {
 		used[p.Section] = true
 		if HasDiagrams(p.Item.Body) {
@@ -186,13 +196,28 @@ func Generate(ctx context.Context, db *store.DB, dir string, c *Config, files ex
 		}
 		// An items section without published items gets no pages at all.
 	}
+	// The feed of the whole site, for the home site (feed.go).
+	feed := c.Domains() && slices.ContainsFunc(c.Sections, func(s Section) bool { return s.Name == HomeSection })
+	var entries []feedEntry
+	var md *render.Renderer
+	if feed {
+		md = render.New()
+	}
 	for _, p := range sel.Pages {
-		b, fs, err := RenderPage(p, lookup)
+		b, fs, fm, err := renderPage(p, lookup)
 		if err != nil {
 			return nil, fmt.Errorf("%s %s: %w", p.Item.Type, p.Item.ID, err)
 		}
-		base := path.Join(contentRoot(c, p.Section), "content", p.Section, p.Slug)
-		outs[path.Join(base, "index.md")] = output{data: b}
+		if feed {
+			if e, ok := feedItem(p, fm, fs, feedBase(dir, c, p.Section), md); ok {
+				entries = append(entries, e)
+			}
+		}
+		base := path.Join(contentRoot(c, p.Section), "content", p.dir())
+		outs[path.Join(base, p.file())] = output{data: b}
+		if p.Index {
+			claimed[path.Join(base, p.file())] = true
+		}
 		for _, f := range fs {
 			if f.Sheet != nil {
 				// The table, read now; a file not on this device has none,
@@ -208,8 +233,25 @@ func Generate(ctx context.Context, db *store.DB, dir string, c *Config, files ex
 				}
 				continue
 			}
+			if !dry && photoExt[strings.ToLower(path.Ext(f.Name))] {
+				// A picture's copy without where it was taken (decision 0132).
+				if data := blob(ctx, files, f.SHA256, dry); data != nil {
+					if clean, changed := stripGPS(data, http.DetectContentType(data)); changed {
+						outs[path.Join(base, f.Name)] = output{data: clean}
+						continue
+					}
+				}
+			}
 			outs[path.Join(base, f.Name)] = output{sum: f.SHA256}
 		}
+	}
+
+	if feed {
+		b, err := feedYAML(entries)
+		if err != nil {
+			return nil, err
+		}
+		outs[path.Join(contentRoot(c, HomeSection), FeedDataPath)] = output{data: b}
 	}
 
 	old, err := readManifest(dir)
@@ -224,6 +266,15 @@ func Generate(ctx context.Context, db *store.DB, dir string, c *Config, files ex
 
 	// Check before writing anything: a build either runs or changes nothing.
 	for _, p := range paths {
+		if claimed[p] {
+			// A page item takes a section's own page: one you wrote, or
+			// changed since the build wrote it, stays yours.
+			sum, ours := old.Files[p]
+			if dst := filepath.Join(dir, filepath.FromSlash(p)); (!ours || !fileHasSum(dst, sum)) && exists(dst) {
+				return nil, fmt.Errorf("%s: %w", p, ErrPageFile)
+			}
+			continue
+		}
 		if _, ours := old.Files[p]; ours || outs[p].keep {
 			continue
 		}
@@ -311,6 +362,22 @@ func Generate(ctx context.Context, db *store.DB, dir string, c *Config, files ex
 		removeEmptyParents(dir, filepath.Dir(dst))
 	}
 	return res, writeManifest(dir, next)
+}
+
+// feedBase is the address of a section's site for the feed: its
+// config.yaml's baseURL, or the one EnsureSectionSites gives a new section.
+func feedBase(dir string, c *Config, section string) string {
+	if u := SectionBaseURL(dir, section); u != "" {
+		return u
+	}
+	for i, s := range c.Sections {
+		if s.Name == section {
+			if _, err := os.Stat(filepath.Join(SectionDir(dir, section), SectionConfigName)); errors.Is(err, fs.ErrNotExist) {
+				return fmt.Sprintf("http://localhost:%d/", c.PreviewPort(i))
+			}
+		}
+	}
+	return ""
 }
 
 // sheetJSON reads a spreadsheet attachment as the app shows it (core/sheet,

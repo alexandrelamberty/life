@@ -47,7 +47,8 @@ func (e *TooLargeError) Error() string {
 // Attach stores the bytes read from r as a new attachment of the live item
 // itemID, named name. With insert, a reference to it (![name](attachment:<id>)
 // for images, [name](attachment:<id>) otherwise) is added at the end of the
-// item's body, in the same transaction.
+// item's body, in the same transaction. An image attached to a gallery
+// always gets a photo line in its list (AppendPhoto, decision 0132).
 func (s *Service) Attach(ctx context.Context, itemID, name string, r io.Reader, insert bool) (*model.Attachment, error) {
 	if s.Blobs == nil {
 		return nil, ErrNoBlobStore
@@ -56,7 +57,8 @@ func (s *Service) Attach(ctx context.Context, itemID, name string, r io.Reader, 
 	if err := model.ValidateFilename(name); err != nil {
 		return nil, err
 	}
-	if _, err := s.DB.Item(ctx, itemID); err != nil {
+	owner, err := s.DB.Item(ctx, itemID)
+	if err != nil {
 		return nil, err
 	}
 	head := &headBuffer{max: 512}
@@ -69,18 +71,24 @@ func (s *Service) Attach(ctx context.Context, itemID, name string, r io.Reader, 
 	}
 	a := &model.Attachment{ID: model.NewID(), OwnerID: itemID, Filename: name, MIME: DetectMIME(name, head.Bytes()),
 		Size: size, SHA256: sum, Created: s.now()}
+	// A photo added to a gallery joins its photo list (decision 0132).
+	photo := owner.Type == model.TypeGallery && IsPhoto(a)
 	err = s.DB.Update(ctx, func(tx *store.Tx) error {
 		if err := tx.PutAttachment(a); err != nil {
 			return err
 		}
-		if !insert {
+		if !insert && !photo {
 			return nil
 		}
 		it, err := tx.Item(itemID)
 		if err != nil {
 			return err
 		}
-		it.Body = AppendReference(it.Body, a)
+		if photo {
+			it.Body = AppendPhoto(it.Body, a)
+		} else {
+			it.Body = AppendReference(it.Body, a)
+		}
 		return s.save(tx, it, "")
 	})
 	if err != nil {
@@ -188,10 +196,32 @@ func (s *Service) ResolveAttachment(ctx context.Context, ref string) (*model.Att
 	return nil, &AmbiguousAttachmentError{Ref: ref, Matches: ms}
 }
 
-// RemoveAttachment deletes an attachment. References to it in bodies stay
-// and render as missing; the file stays in this device's cache.
-func (s *Service) RemoveAttachment(ctx context.Context, id string) error {
-	return s.DB.Update(ctx, func(tx *store.Tx) error { return tx.DeleteAttachment(id) })
+// RemoveAttachment deletes an attachment; the file stays in this device's
+// cache. With unref, its references are taken out of its item's body in the
+// same transaction (decision 0134); otherwise they stay and render as
+// missing, as references in other items' bodies always do.
+func (s *Service) RemoveAttachment(ctx context.Context, id string, unref bool) error {
+	return s.DB.Update(ctx, func(tx *store.Tx) error {
+		if unref {
+			a, err := tx.Attachment(id)
+			if err != nil {
+				return err
+			}
+			it, err := tx.Item(a.OwnerID)
+			if err != nil && !errors.Is(err, store.ErrNotFound) { // a deleted item has no text to change
+				return err
+			}
+			if err == nil && strings.Contains(it.Body, id) {
+				if body := render.New().RemoveAttachmentRefs(it.Body, id); body != it.Body {
+					it.Body = body
+					if err := s.save(tx, it, ""); err != nil {
+						return err
+					}
+				}
+			}
+		}
+		return tx.DeleteAttachment(id)
+	})
 }
 
 // Reference is the Markdown that shows an attachment in a body: an image

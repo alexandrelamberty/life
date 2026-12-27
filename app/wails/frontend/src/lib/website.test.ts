@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
-import { isHome, newPageSection, newSection, pageFolders, pageURL, previewPort, sameSections, sectionProblems, shortcodeFor, toggle } from './website'
+import { canMove, isHome, moveSection, newPageSection, newSection, takes, pageFolders, pageURL, previewPort, sameSections, sectionPlural, sectionProblems, shortcodeFor, toggle } from './website'
+import { sectionTypes } from './route'
 
 const sec = (name: string, notebooks: string[], title = '', include_archived = false, types: string[] = [], kind = 'items', port = 0) => ({
   name,
@@ -9,6 +10,7 @@ const sec = (name: string, notebooks: string[], title = '', include_archived = f
   types,
   notebooks,
   include_archived,
+  no_menu: false,
 })
 
 it('sameSections ignores notebook order and spaces', () => {
@@ -17,6 +19,7 @@ it('sameSections ignores notebook order and spaces', () => {
   expect(sameSections([sec('a', ['x'], '', true)], [sec('a', ['x'])])).toBe(false)
   expect(sameSections([], [sec('a', ['x'])])).toBe(false)
   expect(sameSections([], [])).toBe(true)
+  expect(sameSections([{ ...sec('a', ['x']), no_menu: true }], [sec('a', ['x'])])).toBe(false)
   expect(sameSections([sec('a', [], '', false, ['note', 'idea'])], [sec('a', [], '', false, ['idea', 'note'])])).toBe(true)
   expect(sameSections([sec('a', [], '', false, ['note'])], [sec('a', [])])).toBe(false)
 })
@@ -49,7 +52,7 @@ it('sameSections sees kind and port', () => {
 it('newPageSection takes a free name', () => {
   expect(newPageSection([]).name).toBe('home')
   expect(newPageSection([sec('home', [], '', false, [], 'page')])).toEqual({
-    name: 'about', title: 'About', kind: 'page', port: 0, types: [], notebooks: [], include_archived: false,
+    name: 'about', title: 'About', kind: 'page', port: 0, types: [], notebooks: [], include_archived: false, no_menu: false,
   })
 })
 
@@ -60,10 +63,14 @@ it('toggle adds and removes, also on null', () => {
 })
 
 it('newSection takes the first type without a section', () => {
-  expect(newSection([])).toEqual({ name: 'memos', title: 'Memos', kind: 'items', port: 0, types: ['memo'], notebooks: [], include_archived: false })
-  expect(newSection([sec('m', [], '', false, ['memo']), sec('n', [], '', false, ['note'])]).name).toBe('projects')
-  const all = ['memo', 'note', 'project', 'idea', 'article'].map((t) => sec(t, [], '', false, [t]))
-  expect(newSection(all).name).toBe('section-6')
+  expect(newSection([])).toEqual({ name: 'memos', title: 'Memos', kind: 'items', port: 0, types: ['memo'], notebooks: [], include_archived: false, no_menu: false })
+  // Whiteboards come before notes (decision 0132).
+  expect(newSection([sec('m', [], '', false, ['memo'])]).name).toBe('whiteboards')
+  expect(newSection([sec('m', [], '', false, ['memo']), sec('w', [], '', false, ['whiteboard']), sec('n', [], '', false, ['note'])]).name).toBe('projects')
+  expect(newSection(['memo', 'whiteboard', 'note', 'project', 'idea', 'article'].map((t) => sec(t, [], '', false, [t]))).name).toBe('news')
+  const all = sectionTypes.map((t) => sec(t, [], '', false, [t]))
+  expect(newSection(all).name).toBe(`section-${sectionTypes.length + 1}`)
+  expect(sectionPlural('gallery')).toBe('galleries')
 })
 
 it('pageURL serves a page section and the pages under it', () => {
@@ -105,4 +112,21 @@ it('isHome: the first page section home of a site per section', () => {
   expect(isHome(home, 0, false)).toBe(false) // one site: home is a section like any other
   expect(isHome(home, 1, true)).toBe(false)
   expect(isHome(sec('about', [], '', false, [], 'page'), 0, true)).toBe(false)
+})
+
+it('moves sections, home staying first with a site per section', () => {
+  const secs = [sec('home', [], '', false, [], 'page'), sec('a', ['x']), sec('b', ['y'])]
+  expect(moveSection(secs, 2, -1, true).map((s) => s.name)).toEqual(['home', 'b', 'a'])
+  expect(canMove(secs, 1, -1, true)).toBe(false) // would pass home
+  expect(canMove(secs, 0, 1, true)).toBe(false) // home itself
+  expect(canMove(secs, 1, -1, false)).toBe(true) // one site: home is a name like any
+  expect(canMove(secs, 2, 1, false)).toBe(false) // already last
+  expect(moveSection(secs, 2, 1, false)).toBe(secs)
+})
+
+it('takes says what a section takes', () => {
+  const up = (s: string) => s.toUpperCase()
+  expect(takes(sec('n', ['garden'], '', false, ['note', 'idea']), up, up)).toBe('NOTE, IDEA · GARDEN')
+  expect(takes(sec('n', [], '', false, ['note']), up, up)).toBe('NOTE · every notebook')
+  expect(takes(sec('p', [], '', false, [], 'page'), up, up)).toBe('pages you write')
 })

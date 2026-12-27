@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"life/core/exportfmt"
+	"life/core/model"
 	"life/core/site"
 )
 
@@ -48,6 +49,9 @@ type SiteSection struct {
 	Types           []string `json:"types"`     // empty = every type
 	Notebooks       []string `json:"notebooks"` // empty = every notebook
 	IncludeArchived bool     `json:"include_archived"`
+	// NoMenu leaves the section out of the site's menu; it is still built
+	// (site.toml menu = false, decision 0133).
+	NoMenu bool `json:"no_menu"`
 }
 
 // SitePage is an item on the site, or marked published but left out.
@@ -57,6 +61,8 @@ type SitePage struct {
 	Title   string `json:"title"`
 	Section string `json:"section,omitempty"`
 	URL     string `json:"url,omitempty"`
+	// Published is a scheduled item's day.
+	Published string `json:"published,omitempty"`
 }
 
 // SiteState is what the Website page shows.
@@ -72,6 +78,7 @@ type SiteState struct {
 	Sections    []SiteSection `json:"sections"`
 	Pages       []SitePage    `json:"pages"`     // what a build publishes
 	Elsewhere   []SitePage    `json:"elsewhere"` // marked, but no section takes them
+	Scheduled   []SitePage    `json:"scheduled"` // website items published on a later day, soonest first (decision 0127)
 	Serving     string        `json:"serving"`   // the first preview server's URL, "" = stopped
 	Previews    []SitePreview `json:"previews"`  // every preview server
 }
@@ -131,7 +138,7 @@ func (s *SiteService) State() (*SiteState, error) {
 	if err != nil {
 		return nil, err
 	}
-	st := &SiteState{Dir: dir, Layout: site.LayoutSingle, Sections: []SiteSection{}, Pages: []SitePage{}, Elsewhere: []SitePage{},
+	st := &SiteState{Dir: dir, Layout: site.LayoutSingle, Sections: []SiteSection{}, Pages: []SitePage{}, Elsewhere: []SitePage{}, Scheduled: []SitePage{},
 		Warnings: []string{}, Previews: []SitePreview{}}
 	s.mu.Lock()
 	st.Previews = append(st.Previews, s.previews...)
@@ -151,6 +158,7 @@ func (s *SiteService) State() (*SiteState, error) {
 		st.Error = err.Error()
 		return st, nil
 	}
+	c.Today = s.a.day()
 	if err != nil {
 		st.Error = err.Error()
 	}
@@ -165,7 +173,7 @@ func (s *SiteService) State() (*SiteState, error) {
 			kind = site.KindPage
 		}
 		st.Sections = append(st.Sections, SiteSection{Name: sec.Name, Title: sec.Title, Kind: kind, Port: sec.Port,
-			Types: nonNil(sec.Types), Notebooks: nonNil(sec.Notebooks), IncludeArchived: sec.IncludeArchived})
+			Types: nonNil(sec.Types), Notebooks: nonNil(sec.Notebooks), IncludeArchived: sec.IncludeArchived, NoMenu: !sec.InMenu()})
 	}
 	ctx := context.Background()
 	if v, ext, herr := site.HugoVersion(ctx, c); herr != nil {
@@ -196,6 +204,10 @@ func (s *SiteService) State() (*SiteState, error) {
 	}
 	for _, it := range res.Elsewhere {
 		st.Elsewhere = append(st.Elsewhere, SitePage{ID: it.ID, Type: string(it.Type), Title: it.DisplayTitle()})
+	}
+	for _, it := range res.Scheduled {
+		st.Scheduled = append(st.Scheduled, SitePage{ID: it.ID, Type: string(it.Type), Title: it.DisplayTitle(),
+			Published: string(it.Meta.(model.WebMeta).Web().Published)})
 	}
 	return st, nil
 }
@@ -296,6 +308,7 @@ func (s *SiteService) SaveSections(secs []SiteSection) (*SiteState, error) {
 		if sec.Kind == site.KindPage {
 			ns.Kind, ns.Types, ns.Notebooks, ns.IncludeArchived = site.KindPage, nil, nil, false
 		}
+		ns.SetInMenu(!sec.NoMenu)
 		c.Sections = append(c.Sections, ns)
 	}
 	err = site.SaveConfig(dir, c)
@@ -307,6 +320,32 @@ func (s *SiteService) SaveSections(secs []SiteSection) (*SiteState, error) {
 		return nil, err
 	}
 	return s.State()
+}
+
+// ImportPages moves the pages you wrote in the site folder into Life as
+// page items (life site import-pages, decision 0129); dry lists them only.
+// The items go to the default notebook.
+func (s *SiteService) ImportPages(dry bool) (*site.PageImport, error) {
+	end, err := s.begin()
+	if err != nil {
+		return nil, err
+	}
+	defer end()
+	dir, c, err := s.config()
+	if err != nil {
+		return nil, err
+	}
+	res, err := site.ImportPages(context.Background(), s.a.c.Items, dir, c, "", dry)
+	if err != nil {
+		return nil, err
+	}
+	if !dry && len(res.Pages) > 0 {
+		s.a.changed()
+	}
+	if res.Pages == nil {
+		res.Pages = []site.ImportedPage{}
+	}
+	return res, nil
 }
 
 // SiteLayoutPlan is what changing the site's layout moves (site.PlanLayout).
@@ -372,6 +411,7 @@ func (s *SiteService) config() (string, *site.Config, error) {
 	if c == nil {
 		return "", nil, err
 	}
+	c.Today = s.a.day() // scheduled items wait for their day (decision 0127)
 	return dir, c, nil
 }
 

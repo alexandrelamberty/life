@@ -10,6 +10,7 @@
   import SuggestInput from '../SuggestInput.svelte'
   import Favicon from '../ui/Favicon.svelte'
   import { BookmarkService, ItemService, message, type ItemSummary } from '../../lib/api'
+  import { allPaths } from '../../lib/categorytree'
   import { debounce } from '../../lib/debounce'
   import { bookmarksHref } from '../../lib/bookmarks'
   import { app, go } from '../../lib/state.svelte'
@@ -36,8 +37,8 @@
 
   onMount(() => {
     input?.focus()
-    ItemService.Categories('bookmark')
-      .then((c) => (categories = (c ?? []).map((x) => x.name)))
+    ItemService.CategoryTree('bookmark')
+      .then((c) => (categories = allPaths(c ?? [])))
       .catch(() => {})
     if (start) check(start)
   })

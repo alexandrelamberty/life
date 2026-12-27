@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -223,6 +224,66 @@ func TestLinksRebuiltOnUpdate(t *testing.T) {
 	}
 }
 
+// TestItemsWebStatus: the status filter reads a website item's draft,
+// scheduled or published, an article of schema 1 (no status, a
+// read_status) as a draft, and keeps read_status for bookmarks
+// (decision 0127).
+func TestItemsWebStatus(t *testing.T) {
+	db := mustOpen(t, tempPath(t), RoleClient)
+	nb := newNotebook(t, db, "inbox")
+	web := func(title string, st model.WebStatus, day model.Date) *model.Item {
+		it := newItem(nb.ID, model.TypeArticle, title)
+		it.Meta = &model.ArticleMeta{WebFields: model.WebFields{Status: st, Published: day}}
+		return it
+	}
+	draft := web("Draft", model.WebDraft, "2026-12-01")
+	live := web("Live", model.WebPublished, "2026-12-21")
+	undated := web("Undated", model.WebPublished, "")
+	soon := web("Soon", model.WebPublished, "2026-12-22")
+	old := web("Schema 1", model.WebDraft, "")
+	mark := newItem(nb.ID, model.TypeBookmark, "Later")
+	mark.Meta = &model.BookmarkMeta{URL: "https://go.dev", ReadStatus: model.ReadUnread}
+	idea := newItem(nb.ID, model.TypeIdea, "Idea")
+	put(t, db, draft, live, undated, soon, old, mark, idea)
+	// A row pushed by an older client before it was normalised: no status.
+	if _, err := db.Exec(`UPDATE items SET meta = '{"read_status":"unread"}', schema_ver = 1 WHERE id = ?`, old.ID); err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		status string
+		want   []string
+	}{
+		{"draft", []string{draft.ID, old.ID}},
+		{"published", []string{live.ID, undated.ID}},
+		{"scheduled", []string{soon.ID}},
+		{"unread", []string{mark.ID}}, // not the schema 1 article
+		{"seed", []string{idea.ID}},
+	}
+	for _, c := range cases {
+		got, err := db.Items(ctx, ItemFilter{Status: c.status, Today: "2026-12-21", Sort: "title"})
+		if err != nil {
+			t.Fatalf("%s: %v", c.status, err)
+		}
+		var ids []string
+		for _, it := range got {
+			ids = append(ids, it.ID)
+		}
+		slices.Sort(ids)
+		want := slices.Sorted(slices.Values(c.want))
+		if !reflect.DeepEqual(ids, want) {
+			t.Errorf("%s: got %v, want %v", c.status, ids, want)
+		}
+	}
+	// The schema 1 row reads as a new draft.
+	got, err := db.Item(ctx, old.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m := got.Meta.(*model.ArticleMeta); m.Status != model.WebDraft {
+		t.Errorf("schema 1 row: %+v", m)
+	}
+}
+
 func TestItemsFilter(t *testing.T) {
 	db := mustOpen(t, tempPath(t), RoleClient)
 	nb := newNotebook(t, db, "inbox")
@@ -244,7 +305,7 @@ func TestItemsFilter(t *testing.T) {
 	idea := mk(model.TypeIdea, "Idea", 4)
 	idea.Meta = &model.IdeaMeta{Status: model.IdeaGrowing}
 	art := mk(model.TypeArticle, "Read me", 5)
-	art.Meta = &model.ArticleMeta{ReadStatus: model.ReadReading, Category: "Software / Rust"}
+	art.Meta = &model.ArticleMeta{WebFields: model.WebFields{Status: model.WebDraft}, Category: "Software / Rust"}
 	memo := mk(model.TypeMemo, "", 6)
 	memo.Body = "Buy MILK"
 	memo.CollectionID = other.ID
@@ -270,7 +331,7 @@ func TestItemsFilter(t *testing.T) {
 		{"archived only", ItemFilter{Archived: ArchivedOnly}, []*model.Item{archived}},
 		{"archived included", ItemFilter{Type: model.TypeNote, Archived: ArchivedInclude, Sort: "created"}, []*model.Item{archived, devNote, goNote}},
 		{"idea status", ItemFilter{Status: "growing"}, []*model.Item{idea}},
-		{"article read status", ItemFilter{Status: "reading"}, []*model.Item{art}},
+		{"article status", ItemFilter{Status: "draft"}, []*model.Item{art}},
 		{"collection", ItemFilter{CollectionID: other.ID}, []*model.Item{memo}},
 		{"title from memo body", ItemFilter{TitleLike: "milk"}, []*model.Item{memo}},
 		{"id prefix lower case", ItemFilter{IDPrefix: strings.ToLower(uniquePrefix(goNote.ID,

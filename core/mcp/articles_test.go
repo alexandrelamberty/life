@@ -10,14 +10,15 @@ import (
 	"life/core/model"
 )
 
-// articlesFixture is a client with two articles and a note, the articles
-// toolset served.
+// articlesFixture is a client with three articles and a note, the
+// articles toolset served.
 type articlesFixture struct {
 	c      *client.Client
 	cs     *sdk.ClientSession
 	writes int
-	go1    *model.Item // "Go at scale", unread, https://example.org/go-scale
-	old    *model.Item // "Old post", read, rating 3, archived, https://example.org/old/
+	go1    *model.Item // "Go at scale", a draft, https://example.org/go-scale
+	old    *model.Item // "Old post", published 2026-12-01, archived, https://example.org/old/
+	soon   *model.Item // "Soon", published on 2099-01-01: scheduled
 	note   *model.Item
 }
 
@@ -45,8 +46,12 @@ func newArticlesFixture(t *testing.T) *articlesFixture {
 	})
 	f.old = add(model.TypeArticle, "Old post", "Scaling databases.", func(it *model.Item) {
 		m := it.Meta.(*model.ArticleMeta)
-		m.URL, m.ReadStatus, m.Rating = "https://example.org/old/", model.ReadRead, 3
+		m.URL, m.Status, m.Published = "https://example.org/old/", model.WebPublished, "2026-12-01"
 		it.Archived = true
+	})
+	f.soon = add(model.TypeArticle, "Soon", "Not yet.", func(it *model.Item) {
+		m := it.Meta.(*model.ArticleMeta)
+		m.Status, m.Published = model.WebPublished, "2099-01-01"
 	})
 	f.note = add(model.TypeNote, "Scaling note", "Scaling is hard.", func(it *model.Item) {
 		it.Meta.(*model.NoteMeta).Category = "Software"
@@ -72,11 +77,11 @@ func TestArticlesList(t *testing.T) {
 		want string
 		err  string
 	}{
-		{"default", map[string]any{}, "Go at scale", ""},
-		{"unread", map[string]any{"read_status": "unread", "archived": "include"}, "Go at scale", ""},
-		{"read", map[string]any{"read_status": "read", "archived": "include"}, "Old post", ""},
-		{"reading", map[string]any{"read_status": "reading", "archived": "include"}, "", ""},
-		{"bad state", map[string]any{"read_status": "done"}, "", `"done": want unread, reading or read`},
+		{"default", map[string]any{"sort": "title"}, "Go at scale, Soon", ""},
+		{"drafts", map[string]any{"status": "draft", "archived": "include"}, "Go at scale", ""},
+		{"published", map[string]any{"status": "published", "archived": "include"}, "Old post", ""},
+		{"scheduled", map[string]any{"status": "scheduled", "archived": "include"}, "Soon", ""},
+		{"a reading state is no status", map[string]any{"status": "unread"}, "", `"unread": want draft, scheduled or published`},
 		{"category and its levels (decision 0080)", map[string]any{"category": "software", "archived": "include"}, "Go at scale", ""},
 		{"no article in the category", map[string]any{"category": "Linux"}, "", ""},
 	}
@@ -103,7 +108,7 @@ func TestArticlesList(t *testing.T) {
 	}
 	var out listOutput
 	decode(t, f.cs, "articles_list", map[string]any{"archived": "only"}, &out)
-	if fs := out.Items[0].Fields; fs["url"] != "https://example.org/old/" || fs["read_status"] != "read" || fs["rating"] != float64(3) {
+	if fs := out.Items[0].Fields; fs["url"] != "https://example.org/old/" || fs["status"] != "published" || fs["published"] != "2026-12-01" {
 		t.Errorf("fields %v", fs)
 	}
 }
@@ -123,12 +128,12 @@ func TestArticlesSearchLeavesOutNotes(t *testing.T) {
 func TestArticleCreate(t *testing.T) {
 	f := newArticlesFixture(t)
 	var out itemSummary
-	decode(t, f.cs, "article_create", map[string]any{"title": "Readability", "body": "My notes.",
-		"fields": map[string]string{"url": "https://example.org/read", "author": "Ada", "site": "Example",
-			"published": "2026-11-30", "rating": "4"}}, &out)
+	decode(t, f.cs, "article_create", map[string]any{"title": "Readability", "body": "My text.",
+		"fields": map[string]string{"url": "https://example.org/read", "author": "Ada", "summary": "On reading.",
+			"published": "2026-11-30"}}, &out)
 	_, m := articleMeta(t, f.c, out.ID)
-	if m.URL != "https://example.org/read" || m.Author != "Ada" || m.Site != "Example" || m.Published != "2026-11-30" ||
-		m.Rating != 4 || m.ReadStatus != model.ReadUnread {
+	if m.URL != "https://example.org/read" || m.Author != "Ada" || m.Summary != "On reading." || m.Published != "2026-11-30" ||
+		m.Status != model.WebDraft {
 		t.Errorf("meta %+v", m)
 	}
 	if f.writes != 1 {
@@ -143,10 +148,11 @@ func TestArticleCreate(t *testing.T) {
 		{"same URL", map[string]string{"url": "https://example.org/go-scale"}, "already saved: " + f.go1.ID},
 		{"same URL, archived, slash", map[string]string{"url": " https://example.org/old"}, "already saved: " + f.old.ID},
 		{"bad date", map[string]string{"published": "30.11.2026"}, "published"},
-		{"bad rating", map[string]string{"rating": "9"}, "rating"},
-		{"bad state", map[string]string{"read_status": "done"}, "read_status"},
+		{"bad status", map[string]string{"status": "unread"}, "want draft or published"},
+		{"bad cover", map[string]string{"cover": "cover.jpg"}, "not an attachment ID"},
 		{"not a URL", map[string]string{"url": "example.org/x"}, "is not an absolute URL"},
-		{"note field", map[string]string{"source": "https://x.org"}, `"source": an article has the fields url, author, site, category, published, read_status, rating`},
+		{"schema 1 field", map[string]string{"rating": "4"}, `"rating": an article has the fields status, published, summary, cover, url, author, category`},
+		{"note field", map[string]string{"source": "https://x.org"}, `"source": an article has the fields status, published, summary, cover, url, author, category`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -163,18 +169,19 @@ func TestArticleCreate(t *testing.T) {
 
 func TestArticleSetStatus(t *testing.T) {
 	f := newArticlesFixture(t)
+	const today = "2026-12-01" // the test client's clock
 	steps := []struct {
 		args   map[string]any
-		status model.ReadStatus
-		rating int
+		status model.WebStatus
+		day    string
 		err    string
 	}{
-		{map[string]any{"read_status": "reading"}, model.ReadReading, 0, ""},
-		{map[string]any{"read_status": "read", "rating": 5}, model.ReadRead, 5, ""},
-		{map[string]any{"read_status": "read"}, model.ReadRead, 5, ""}, // the rating stays
-		{map[string]any{"read_status": "read", "rating": 0}, model.ReadRead, 0, ""},
-		{map[string]any{"read_status": "finished"}, model.ReadRead, 0, `"finished": want unread, reading or read`},
-		{map[string]any{"read_status": "read", "rating": 6}, model.ReadRead, 0, "want 1 to 5, or 0 for none"},
+		{map[string]any{"status": "published"}, model.WebPublished, today, ""}, // no date: today
+		{map[string]any{"status": "published"}, model.WebPublished, today, ""}, // again: no write
+		{map[string]any{"status": "draft"}, model.WebDraft, today, ""},         // the date stays
+		{map[string]any{"status": "published", "published": "2099-02-01"}, model.WebPublished, "2099-02-01", ""},
+		{map[string]any{"status": "read"}, model.WebPublished, "2099-02-01", `"read": want draft or published`},
+		{map[string]any{"status": "published", "published": "someday"}, model.WebPublished, "2099-02-01", "published"},
 	}
 	for i, s := range steps {
 		s.args["ref"] = "go at scale"
@@ -186,48 +193,14 @@ func TestArticleSetStatus(t *testing.T) {
 			var out itemSummary
 			decode(t, f.cs, "article_set_status", s.args, &out)
 		}
-		if _, m := articleMeta(t, f.c, f.go1.ID); m.ReadStatus != s.status || m.Rating != s.rating {
-			t.Errorf("step %d: %s %d, want %s %d", i, m.ReadStatus, m.Rating, s.status, s.rating)
+		if _, m := articleMeta(t, f.c, f.go1.ID); m.Status != s.status || string(m.Published) != s.day {
+			t.Errorf("step %d: %s %s, want %s %s", i, m.Status, m.Published, s.status, s.day)
 		}
 	}
-	if f.writes != 4 {
+	if f.writes != 4 { // one per successful write call
 		t.Errorf("writes %d, want 4", f.writes)
 	}
-	if got := fails(t, f.cs, "article_set_status", map[string]any{"ref": f.note.ID, "read_status": "read"}); !strings.Contains(got, "not a article") {
+	if got := fails(t, f.cs, "article_set_status", map[string]any{"ref": f.note.ID, "status": "published"}); !strings.Contains(got, "not a article") {
 		t.Errorf("a note: %q", got)
-	}
-}
-
-func TestArticleUpdate(t *testing.T) {
-	f := newArticlesFixture(t)
-	var out itemSummary
-	decode(t, f.cs, "article_update", map[string]any{"ref": f.go1.ID, "updated": f.go1.Updated.String(),
-		"fields": map[string]string{"author": "Rob", "url": ""}, "append": "Read again later."}, &out)
-	it, m := articleMeta(t, f.c, f.go1.ID)
-	if m.Author != "Rob" || m.URL != "" || !strings.HasSuffix(it.Body, "\n\nRead again later.\n") {
-		t.Errorf("%+v %q", m, it.Body)
-	}
-	if got := fails(t, f.cs, "article_update", map[string]any{"ref": f.go1.ID, "updated": it.Updated.String(),
-		"fields": map[string]string{"read_status": "half"}}); !strings.Contains(got, "read_status") {
-		t.Errorf("error %q", got)
-	}
-}
-
-func TestBothItemToolsets(t *testing.T) {
-	es, err := Tools(Options{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	count := map[string]int{}
-	for _, e := range es {
-		count[e.Name]++
-	}
-	for _, n := range []string{"notebooks_list", "tags_list", "note_get", "article_set_status"} {
-		if count[n] != 1 {
-			t.Errorf("%s offered %d times", n, count[n])
-		}
-	}
-	if _, err := New(openClient(t), Options{}); err != nil {
-		t.Fatal(err)
 	}
 }

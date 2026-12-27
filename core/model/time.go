@@ -66,6 +66,9 @@ func (t *Timestamp) Scan(src any) error {
 // Date is a calendar date in DateLayout. The zero value "" means unset.
 type Date string
 
+// DateOf is the calendar date of t in its location.
+func DateOf(t time.Time) Date { return Date(t.Format(DateLayout)) }
+
 // Validate reports whether d is empty or a valid DateLayout date.
 func (d Date) Validate() error {
 	if d == "" {

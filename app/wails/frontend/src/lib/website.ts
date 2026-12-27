@@ -2,7 +2,7 @@
 // checks, as site.toml's rules (core/site Config.Validate) say.
 import { t } from './i18n.svelte'
 import type { SiteSection } from './api'
-import { publishableTypes } from './route'
+import { sectionTypes } from './route'
 
 const sectionName = /^[a-z0-9][a-z0-9_-]{0,63}$/
 
@@ -16,6 +16,7 @@ export function sameSections(a: SiteSection[], b: SiteSection[]): boolean {
         [...(x.types ?? [])].sort(),
         [...(x.notebooks ?? [])].sort(),
         !!x.include_archived,
+        !!x.no_menu,
         isPage(x) ? 'page' : 'items',
         x.port || 0,
       ]),
@@ -74,17 +75,55 @@ export function toggle(list: string[] | null | undefined, v: string, on: boolean
 
 /** newSection is a section for the first type no section names yet. */
 export function newSection(secs: SiteSection[]): SiteSection {
-  const t = publishableTypes.find((t) => !secs.some((s) => s.types?.includes(t)))
-  if (!t) return { name: `section-${secs.length + 1}`, title: '', kind: 'items', port: 0, types: [], notebooks: [], include_archived: false }
-  const name = `${t}s`
-  return { name, title: name[0].toUpperCase() + name.slice(1), kind: 'items', port: 0, types: [t], notebooks: [], include_archived: false }
+  const t = sectionTypes.find((t) => !secs.some((s) => s.types?.includes(t)))
+  if (!t) return { name: `section-${secs.length + 1}`, title: '', kind: 'items', port: 0, types: [], notebooks: [], include_archived: false, no_menu: false }
+  const name = sectionPlural(t)
+  return { name, title: name[0].toUpperCase() + name.slice(1), kind: 'items', port: 0, types: [t], notebooks: [], include_archived: false, no_menu: false }
+}
+
+/** sectionPlural is a new section's name for type t, as core/site names it: notes, news, work, galleries. */
+export function sectionPlural(t: string): string {
+  if (t === 'news' || t === 'work') return t
+  if (t === 'gallery') return 'galleries'
+  return `${t}s`
+}
+
+/**
+ * canMove reports whether section i can move by d (-1 up, +1 down): the
+ * first section matches first, so the order matters (decision 0042); with
+ * a site per section home stays first (decision 0052).
+ */
+export function canMove(secs: SiteSection[], i: number, d: -1 | 1, domains: boolean): boolean {
+  const j = i + d
+  if (j < 0 || j >= secs.length) return false
+  return !isHome(secs[i], i, domains) && !isHome(secs[j], j, domains)
+}
+
+/** moveSection returns the sections with section i moved by d, when it can move. */
+export function moveSection(secs: SiteSection[], i: number, d: -1 | 1, domains: boolean): SiteSection[] {
+  if (!canMove(secs, i, d, domains)) return secs
+  const out = [...secs]
+  ;[out[i], out[i + d]] = [out[i + d], out[i]]
+  return out
+}
+
+/**
+ * takes says in words what a section takes: its types and notebooks, by
+ * the names given, "every type" or "every notebook" when one list is empty
+ * (decision 0128: the sections table).
+ */
+export function takes(s: SiteSection, typeLabel: (t: string) => string, notebookLabel: (slug: string) => string): string {
+  if (isPage(s)) return t('site.takes.pages')
+  const types = (s.types ?? []).map(typeLabel).join(', ') || t('site.takes.every_type')
+  const nbs = (s.notebooks ?? []).map(notebookLabel).join(', ') || t('site.takes.every_notebook')
+  return `${types} · ${nbs}`
 }
 
 /** newPageSection is a page section with a free name. */
 export function newPageSection(secs: SiteSection[]): SiteSection {
   const free = (n: string) => !secs.some((s) => s.name.trim() === n)
   const name = ['home', 'about', 'contact'].find(free) ?? `page-${secs.length + 1}`
-  return { name, title: name[0].toUpperCase() + name.slice(1), kind: 'page', port: 0, types: [], notebooks: [], include_archived: false }
+  return { name, title: name[0].toUpperCase() + name.slice(1), kind: 'page', port: 0, types: [], notebooks: [], include_archived: false, no_menu: false }
 }
 
 /** A page section's file, as SiteService.PageFiles lists it. */

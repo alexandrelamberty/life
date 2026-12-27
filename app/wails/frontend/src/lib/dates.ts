@@ -19,6 +19,15 @@ export function parseDate(s: string): Date {
   return new Date(y, m - 1, d)
 }
 
+/** dayShort writes a YYYY-MM-DD day short: "Jan 5", with the year when it is not this one. */
+export function dayShort(s: string, now = new Date(), locale = appLocale()): string {
+  const d = parseDate(s)
+  if (isNaN(d.getTime())) return s
+  const opts: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric' }
+  if (d.getFullYear() !== now.getFullYear()) opts.year = 'numeric'
+  return d.toLocaleDateString(locale, opts)
+}
+
 /** addDays moves by calendar days (keeps the wall-clock time across DST). */
 export function addDays(d: Date, n: number): Date {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, d.getHours(), d.getMinutes())

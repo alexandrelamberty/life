@@ -99,9 +99,13 @@ func (s *Service) save(tx *store.Tx, it *model.Item, slug string) error {
 		}
 		it.CollectionID = id
 	}
-	if old, err := tx.Item(it.ID); err == nil {
+	old, err := tx.Item(it.ID)
+	if err == nil {
 		it.Created = old.Created // read-only
 	} else if !errors.Is(err, store.ErrNotFound) {
+		return err
+	}
+	if err := workProject(tx, it, old); err != nil {
 		return err
 	}
 	if it.Created.IsZero() {

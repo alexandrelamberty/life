@@ -64,7 +64,8 @@ func goldenCases() map[string]struct {
 
 	article := baseItem(model.TypeArticle)
 	article.Title = "yes"
-	article.Meta = &model.ArticleMeta{URL: "https://example.com/a?b=c#d", Author: "Ann: B", Site: "Example", Published: "2026-01-02", ReadStatus: model.ReadReading, Rating: 4}
+	article.Meta = &model.ArticleMeta{WebFields: model.WebFields{Status: model.WebPublished, Published: "2026-01-02",
+		Summary: "Notes: on breaks", Cover: id2}, URL: "https://example.com/a?b=c#d", Author: "Ann: B"}
 	article.Archived = true
 	article.Body = "# Notes\n\n---\n\nA thematic break above."
 
@@ -234,6 +235,25 @@ func TestParse(t *testing.T) {
 				t.Errorf("extra %v", p.Item.Extra)
 			}
 		}},
+		{"schema 1 article", doc("type: article\ntitle: A\nauthor: Ann\nsite: Example\npublished: 2026-12-07\nread_status: unread\nrating: 4\n", ""), func(t *testing.T, p *Parsed) {
+			// An article written before decision 0127: its read-later fields are
+			// dropped, not kept as extra keys, and it is a draft.
+			m := p.Item.Meta.(*model.ArticleMeta)
+			want := &model.ArticleMeta{WebFields: model.WebFields{Status: model.WebDraft, Published: "2026-12-07"}, Author: "Ann"}
+			if !reflect.DeepEqual(m, want) || len(p.Item.Extra) != 0 {
+				t.Errorf("meta %+v extra %v", m, p.Item.Extra)
+			}
+		}},
+		{"article null status is a draft", doc("type: article\ntitle: A\nstatus: null\n", ""), func(t *testing.T, p *Parsed) {
+			if s := p.Item.Meta.(*model.ArticleMeta).Status; s != model.WebDraft {
+				t.Errorf("status %q", s)
+			}
+		}},
+		{"legacy keys only for their type", doc("type: note\nread_status: unread\n", ""), func(t *testing.T, p *Parsed) {
+			if p.Item.Extra["read_status"] != "unread" {
+				t.Errorf("extra %v", p.Item.Extra)
+			}
+		}},
 		{"offset converted to UTC", doc("type: note\ncreated: 2026-11-23T19:20:00.5+01:00\n", ""), func(t *testing.T, p *Parsed) {
 			if got := p.Item.Created.String(); got != "2026-11-23T18:20:00.500Z" {
 				t.Errorf("created %s", got)
@@ -283,7 +303,7 @@ func TestParseErrors(t *testing.T) {
 		{"duplicate key", "---\ntype: note\ntitle: a\ntitle: b\n---\n", "title", "line 4: duplicate"},
 		{"bool", "---\ntype: note\npinned: maybe\n---\n", "pinned", "line 3: want true or false"},
 		{"rev", "---\ntype: note\nrev: x\n---\n", "rev", "whole number"},
-		{"rating", "---\ntype: article\nrating: good\n---\n", "rating", "whole number"},
+		{"refresh", "---\ntype: feed\nrefresh: often\n---\n", "refresh", "whole number"},
 		{"time", "---\ntype: note\ncreated: yesterday\n---\n", "created", "want a time"},
 		{"bad link", "---\ntype: note\nlinks: [nope]\n---\n", "links", "line 3:"},
 		{"list of maps", "---\ntype: note\ntags:\n  - a: b\n---\n", "tags", "line 4:"},

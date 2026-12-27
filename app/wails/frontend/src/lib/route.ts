@@ -2,16 +2,32 @@
 // the capture window and wikilinks can open any of them.
 
 export interface Route {
-  name: string // today, items, boards, item (old links: redirects to items), edit, tasks, task, calendar, event, journal, entry, contacts, bookmarks, feeds, files, shopping (from Today only), conflicts, collections, settings, capture, tray-menu, quick-list, quick-view, quick-file, quick-sharefile, quick-palette
+  name: string // today, website, items, boards, item (old links: redirects to items), edit, tasks, task, calendar, event, journal, entry, contacts, bookmarks, feeds, files, shopping (from Today only), conflicts, collections, settings, capture, tray-menu, quick-list, quick-view, quick-file, quick-sharefile, quick-palette
   params: string[]
   query: Record<string, string>
 }
 
-export const itemTypes = ['memo', 'note', 'project', 'idea', 'article', 'bookmark', 'feed'] as const
+export const itemTypes = ['memo', 'note', 'project', 'idea', 'article', 'page', 'news', 'work', 'gallery', 'bookmark', 'feed'] as const
 export type ItemType = (typeof itemTypes)[number]
 
 /** publishableTypes go on the website: documents, not bookmarks and feeds (decision 0112). */
 export const publishableTypes: readonly ItemType[] = itemTypes.filter((t) => t !== 'bookmark' && t !== 'feed')
+
+/**
+ * webTypes are the website family (decision 0127): written for the site,
+ * published by their status (draft, published; a later date schedules),
+ * shown in the Website area and not in All items (decision 0128).
+ */
+export const webTypes: readonly ItemType[] = ['article', 'page', 'news', 'work', 'gallery']
+
+/** isWebType: a website type, published by its status rather than the globe. */
+export const isWebType = (t: string) => (webTypes as readonly string[]).includes(t)
+
+/** globeTypes are the user's own items, put on the website with the globe. */
+export const globeTypes: readonly ItemType[] = publishableTypes.filter((t) => !isWebType(t))
+
+/** sectionTypes are the types a site section can take, as a new site lists them (core/site SectionTypes). */
+export const sectionTypes = ['memo', 'whiteboard', 'note', 'project', 'idea', 'article', 'news', 'work', 'gallery'] as const
 
 /** parseRoute reads a location hash such as "#/items/note?tag=go". */
 export function parseRoute(hash: string): Route {

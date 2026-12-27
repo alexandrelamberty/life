@@ -194,6 +194,15 @@ export function Get(id: string): $CancellablePromise<$models.Item | null> {
 }
 
 /**
+ * HeadingOffsets says where the headings of an editor's body are, by their
+ * id in the rendered HTML: the start of their line in UTF-16 code units, as
+ * the editor counts. The outline goes there while an item is edited.
+ */
+export function HeadingOffsets(body: string): $CancellablePromise<{ [_ in string]?: number } | null> {
+    return $Call.ByID(2719647336, body);
+}
+
+/**
  * Keep stores the editor's text in the buffer without saving it, so a crash
  * loses nothing. The editor calls it as the user types.
  */
@@ -223,6 +232,14 @@ export function List(f: $models.ItemFilter): $CancellablePromise<$models.ItemSum
  */
 export function Locate(ref: string): $CancellablePromise<$models.LinkedObject | null> {
     return $Call.ByID(806805984, ref);
+}
+
+/**
+ * MakeWork creates a draft work item from a project, linked to it, as
+ * life project make-work does (decision 0131); it returns the work.
+ */
+export function MakeWork(id: string): $CancellablePromise<$models.Item | null> {
+    return $Call.ByID(3246572345, id);
 }
 
 /**
@@ -305,17 +322,20 @@ export function Promote(id: string): $CancellablePromise<$models.Item | null> {
 }
 
 /**
- * Publish marks an item for the website (on) or takes the mark off, as
- * `life <type> publish|unpublish` does: the extra key publish (decision
- * 0042). Nothing is saved when the mark is already as asked.
+ * Publish puts an item on the website (on) or takes it off, as `life
+ * <type> publish|unpublish` does: the user's own items with the globe, the
+ * extra key publish (decision 0042); a website item by its status, today
+ * or on the date it has (decision 0127). Nothing is saved when it is
+ * already as asked.
  */
 export function Publish(id: string, on: boolean): $CancellablePromise<$models.Item | null> {
     return $Call.ByID(541642869, id, on);
 }
 
 /**
- * RemoveAttachment deletes an attachment. References in bodies stay and
- * show it as missing.
+ * RemoveAttachment deletes an attachment and takes its references out of its
+ * item's text (decision 0134). A page editing the item takes them out of the
+ * text being edited too, with WithoutAttachment.
  */
 export function RemoveAttachment(attID: string): $CancellablePromise<void> {
     return $Call.ByID(4261484095, attID);
@@ -401,6 +421,15 @@ export function SetTask(id: string, updated: string, n: number, checked: boolean
 }
 
 /**
+ * SetWebStatus publishes a website item (status published) or makes it a
+ * draft, on day (YYYY-MM-DD; "" keeps its date, or today when it is
+ * published without one). A day after today schedules it (decision 0127).
+ */
+export function SetWebStatus(id: string, status: string, day: string): $CancellablePromise<$models.Item | null> {
+    return $Call.ByID(260021562, id, status, day);
+}
+
+/**
  * Sheet reads one sheet (name "" = the first) of a CSV, XLSX or ODS attachment,
  * at most 500 rows of 50 columns, downloading the file first when needed.
  */
@@ -428,4 +457,20 @@ export function Tags(): $CancellablePromise<$models.Tag[] | null> {
  */
 export function Unlink(id: string, ref: string): $CancellablePromise<$models.Item | null> {
     return $Call.ByID(1511324169, id, ref);
+}
+
+/**
+ * WebOverview counts the website items by status and lists the scheduled
+ * ones and the latest drafts; archived items are left out.
+ */
+export function WebOverview(): $CancellablePromise<$models.WebOverview | null> {
+    return $Call.ByID(3310983155);
+}
+
+/**
+ * WithoutAttachment is an editor's text without its references to
+ * attachment attID, as RemoveAttachment changes the saved one.
+ */
+export function WithoutAttachment(text: string, attID: string): $CancellablePromise<string> {
+    return $Call.ByID(2143091635, text, attID);
 }

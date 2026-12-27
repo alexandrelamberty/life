@@ -1274,9 +1274,21 @@ export interface Item {
     "archived": boolean;
 
     /**
-     * Published: marked for the website (extra key publish, decision 0042).
+     * Published: on the website: marked with the globe (extra key publish,
+     * decision 0042), or for a website item, published and not scheduled
+     * (decision 0127).
      */
     "published": boolean;
+
+    /**
+     * Web: a website item, published by its status, not the globe.
+     */
+    "web": boolean;
+
+    /**
+     * Scheduled: a website item published on a later day.
+     */
+    "scheduled": boolean;
 
     /**
      * Board: a whiteboard, a note marked board: true (decision 0089).
@@ -1381,7 +1393,7 @@ export interface ItemSummary {
     "picture"?: string;
 
     /**
-     * idea/project status, article read_status
+     * idea/project status; a website item's draft, scheduled or published; a bookmark's read_status
      */
     "status"?: string;
 
@@ -1389,6 +1401,11 @@ export interface ItemSummary {
      * memo/project due date
      */
     "due"?: string;
+
+    /**
+     * a website item's publish date (decision 0127)
+     */
+    "date"?: string;
 
     /**
      * notes, projects, articles, bookmarks, feeds (decisions 0041, 0080)
@@ -2247,6 +2264,11 @@ export interface SitePage {
     "title": string;
     "section"?: string;
     "url"?: string;
+
+    /**
+     * Published is a scheduled item's day.
+     */
+    "published"?: string;
 }
 
 /**
@@ -2328,6 +2350,12 @@ export interface SiteSection {
      */
     "notebooks": string[] | null;
     "include_archived": boolean;
+
+    /**
+     * NoMenu leaves the section out of the site's menu; it is still built
+     * (site.toml menu = false, decision 0133).
+     */
+    "no_menu": boolean;
 }
 
 /**
@@ -2372,6 +2400,11 @@ export interface SiteState {
      * marked, but no section takes them
      */
     "elsewhere": SitePage[] | null;
+
+    /**
+     * website items published on a later day, soonest first (decision 0127)
+     */
+    "scheduled": SitePage[] | null;
 
     /**
      * the first preview server's URL, "" = stopped
@@ -2695,6 +2728,33 @@ export interface UpcomingReminder {
     "route": string;
     "count"?: number;
     "all_day"?: boolean;
+}
+
+/**
+ * WebOverview is what the Website area shows on every device (decision
+ * 0128): the website types with their counts, and what is scheduled,
+ * soonest first. Building and previewing are SiteService's, on the
+ * desktop.
+ */
+export interface WebOverview {
+    "types": WebTypeCount[] | null;
+    "scheduled": ItemSummary[] | null;
+
+    /**
+     * the latest changed drafts, at most 10
+     */
+    "drafts": ItemSummary[] | null;
+    "today": string;
+}
+
+/**
+ * WebTypeCount is how many items of a website type are in each state.
+ */
+export interface WebTypeCount {
+    "type": string;
+    "draft": number;
+    "scheduled": number;
+    "published": number;
 }
 
 /**

@@ -6,6 +6,7 @@ import (
 	"io"
 	"strings"
 	"text/tabwriter"
+	"time"
 	"unicode/utf8"
 
 	"life/core/model"
@@ -111,6 +112,15 @@ func shortID(id string) string {
 	return id
 }
 
+// webStatus is a website item's status for tables: draft, published, or
+// scheduled while its date is still to come (decision 0127).
+func webStatus(w *model.WebFields) string {
+	if w.IsScheduled(model.DateOf(time.Now())) {
+		return "scheduled"
+	}
+	return string(w.Status)
+}
+
 // statusOf returns the status-like field of an item for tables.
 func statusOf(it *model.Item) string {
 	switch m := it.Meta.(type) {
@@ -119,7 +129,15 @@ func statusOf(it *model.Item) string {
 	case *model.ProjectMeta:
 		return string(m.Status)
 	case *model.ArticleMeta:
-		return string(m.ReadStatus)
+		return webStatus(&m.WebFields)
+	case *model.PageMeta:
+		return webStatus(&m.WebFields)
+	case *model.NewsMeta:
+		return webStatus(&m.WebFields)
+	case *model.WorkMeta:
+		return webStatus(&m.WebFields)
+	case *model.GalleryMeta:
+		return webStatus(&m.WebFields)
 	case *model.NoteMeta:
 		return m.Category
 	case *model.MemoMeta:

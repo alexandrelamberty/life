@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { categorized, categoryOptions } from './categories'
+import { categoryChoices, categorized, categoryOptions } from './categories'
 
 it('categoryOptions builds the tree with counts', () => {
   const got = categoryOptions([
@@ -31,5 +31,23 @@ describe('categorized', () => {
     ['', false],
   ])('%s: %s', (t, want) => {
     expect(categorized(t)).toBe(want)
+  })
+})
+
+describe('categoryChoices', () => {
+  const options = categoryOptions([
+    { name: 'Software / Go', count: 2 },
+    { name: 'Home', count: 1 },
+  ])
+  it.each([
+    ['', ['Home', 'Software', 'Software / Go'], ''],
+    [' / ', ['Home', 'Software', 'Software / Go'], ''],
+    ['go', ['Software / Go'], 'go'],
+    ['software/go', ['Software / Go'], ''],
+    ['Home / Garden', [], 'Home / Garden'],
+  ])('%j', (typed, shown, create) => {
+    const c = categoryChoices(options, typed)
+    expect(c.shown.map((o) => o.name)).toEqual(shown)
+    expect(c.create).toBe(create)
   })
 })

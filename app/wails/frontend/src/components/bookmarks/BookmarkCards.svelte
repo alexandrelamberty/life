@@ -5,7 +5,7 @@
   // place as in the table; Ctrl and Shift select.
   import Folder from '@lucide/svelte/icons/folder'
   import Favicon from '../ui/Favicon.svelte'
-  import { bookmarkDrag, bookmarkDragType } from './BookmarksSide.svelte'
+  import { startDrag } from '../../lib/treedrag'
   import type { BookmarkRow } from '../../lib/api'
   import { t } from '../../lib/i18n.svelte'
   import { app } from '../../lib/state.svelte'
@@ -26,13 +26,7 @@
 
   let failed: Record<string, boolean> = $state({})
 
-  function dragStart(e: DragEvent, r: BookmarkRow) {
-    if (!e.dataTransfer) return
-    const ids = selected.includes(r.id) ? selected : [r.id]
-    e.dataTransfer.setData(bookmarkDragType, JSON.stringify(ids))
-    e.dataTransfer.effectAllowed = 'move'
-    bookmarkDrag.n = ids.length
-  }
+  const dragStart = (e: DragEvent, r: BookmarkRow) => startDrag(e, { kind: 'bookmark', ids: selected.includes(r.id) ? [...selected] : [r.id] })
 </script>
 
 <div class="cards">

@@ -243,6 +243,34 @@ func TestApply(t *testing.T) {
 	}
 }
 
+// TestApplyArticle: an article's website fields are set like any field;
+// its fields of schema 1 are refused, not kept as extra keys a document
+// would drop (decision 0127).
+func TestApplyArticle(t *testing.T) {
+	art := func() *model.Item {
+		m, _ := model.NewMeta(model.TypeArticle)
+		return &model.Item{Type: model.TypeArticle, Title: "A", Meta: m, Extra: map[string]any{}}
+	}
+	it := art()
+	if _, err := Apply(it, []string{"status=published", "published=2026-12-21", "summary=Short"}); err != nil {
+		t.Fatal(err)
+	}
+	if m := it.Meta.(*model.ArticleMeta); m.Status != model.WebPublished || m.Published != "2026-12-21" || m.Summary != "Short" {
+		t.Errorf("meta %+v", m)
+	}
+	for _, e := range []string{"read_status=unread", "rating=4", "site=Example"} {
+		it := art()
+		var ve *model.ValidationError
+		if _, err := Apply(it, []string{e}); !errors.As(err, &ve) || len(it.Extra) != 0 {
+			t.Errorf("%s: err %v, extra %v", e, err, it.Extra)
+		}
+	}
+	// Clearing one is fine: there is nothing to clear.
+	if _, err := Apply(art(), []string{"rating="}); err != nil {
+		t.Errorf("rating=: %v", err)
+	}
+}
+
 func TestConvert(t *testing.T) {
 	idea := &model.Item{Type: model.TypeIdea, Title: "I", Meta: &model.IdeaMeta{Status: model.IdeaGrowing}, Extra: map[string]any{"due": "2026-12-01"}}
 	if err := Convert(idea, model.TypeProject); err != nil {
@@ -260,15 +288,20 @@ func TestConvert(t *testing.T) {
 		t.Errorf("back to idea: meta %+v extra %v", im, idea.Extra)
 	}
 
-	// An article's read_status unread is its default but not a bookmark's
-	// (none); a bookmark's none is not valid on an article. Both come back.
+	// A bookmark's read_status is no article field, and was one in schema 1,
+	// which a document drops: it is kept as bookmark_read_status, so it
+	// survives an edit and comes back (decision 0127).
 	for _, rs := range []model.ReadStatus{model.ReadUnread, ""} {
 		bm := &model.Item{Type: model.TypeBookmark, Title: "B", Meta: &model.BookmarkMeta{URL: "https://go.dev", ReadStatus: rs}, Extra: map[string]any{}}
 		if err := Convert(bm, model.TypeArticle); err != nil {
 			t.Fatal(err)
 		}
-		if am := bm.Meta.(*model.ArticleMeta); am.ReadStatus != model.ReadUnread {
+		am := bm.Meta.(*model.ArticleMeta)
+		if am.Status != model.WebDraft || am.URL != "https://go.dev" || bm.Extra["read_status"] != nil {
 			t.Errorf("bookmark %q → article: meta %+v extra %v", rs, am, bm.Extra)
+		}
+		if want := string(rs); rs != "" && bm.Extra["bookmark_read_status"] != want {
+			t.Errorf("bookmark %q → article: extra %v", rs, bm.Extra)
 		}
 		if err := Convert(bm, model.TypeBookmark); err != nil {
 			t.Fatal(err)
@@ -276,6 +309,20 @@ func TestConvert(t *testing.T) {
 		if m := bm.Meta.(*model.BookmarkMeta); m.ReadStatus != rs || len(bm.Extra) != 0 {
 			t.Errorf("bookmark %q back: meta %+v extra %v", rs, m, bm.Extra)
 		}
+	}
+	// A published article's status is no project status: it waits in extra.
+	art := &model.Item{Type: model.TypeArticle, Title: "A", Meta: &model.ArticleMeta{WebFields: model.WebFields{Status: model.WebPublished, Published: "2026-12-07"}}, Extra: map[string]any{}}
+	if err := Convert(art, model.TypeProject); err != nil {
+		t.Fatal(err)
+	}
+	if art.Extra["article_status"] != "published" || art.Extra["published"] != "2026-12-07" {
+		t.Errorf("article → project: extra %v", art.Extra)
+	}
+	if err := Convert(art, model.TypeArticle); err != nil {
+		t.Fatal(err)
+	}
+	if am := art.Meta.(*model.ArticleMeta); am.Status != model.WebPublished || am.Published != "2026-12-07" || len(art.Extra) != 0 {
+		t.Errorf("article back: meta %+v extra %v", am, art.Extra)
 	}
 
 	memo := &model.Item{Type: model.TypeMemo, Body: "Call Bob\nabout it", Meta: &model.MemoMeta{}, Extra: map[string]any{}}

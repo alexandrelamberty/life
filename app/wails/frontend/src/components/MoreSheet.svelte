@@ -13,16 +13,17 @@
   import FolderKanban from '@lucide/svelte/icons/folder-kanban'
   import GitCompareArrows from '@lucide/svelte/icons/git-compare-arrows'
   import Lightbulb from '@lucide/svelte/icons/lightbulb'
-  import Newspaper from '@lucide/svelte/icons/newspaper'
   import Plus from '@lucide/svelte/icons/plus'
   import RefreshCw from '@lucide/svelte/icons/refresh-cw'
   import Settings from '@lucide/svelte/icons/settings'
   import StickyNote from '@lucide/svelte/icons/sticky-note'
   import Bookmark from '@lucide/svelte/icons/bookmark'
   import Rss from '@lucide/svelte/icons/rss'
+  import Globe from '@lucide/svelte/icons/globe'
   import Sheet from './Sheet.svelte'
   import { ItemService, SyncService, message } from '../lib/api'
-  import { href, type ItemType } from '../lib/route'
+  import { href, webTypes as webTypeList, type ItemType } from '../lib/route'
+  import { typeIcons } from './ui/TypeIcon.svelte'
   import Presentation from '@lucide/svelte/icons/presentation'
   import { newBoard } from '../lib/boards'
   import { app, openDraft } from '../lib/state.svelte'
@@ -33,9 +34,10 @@
     { type: 'note', icon: FileText },
     { type: 'project', icon: FolderKanban },
     { type: 'idea', icon: Lightbulb },
-    { type: 'article', icon: Newspaper },
     { type: 'board', icon: Presentation },
   ]
+  // The website types (decision 0128), under Website.
+  const webTypes: { type: ItemType; icon: typeof Cloud }[] = webTypeList.map((type) => ({ type, icon: typeIcons[type] }))
 
   let s = $derived(app.status)
   let last = $derived(s?.last_sync ? new Date(s.last_sync).toLocaleString(locale()) : '')
@@ -74,6 +76,16 @@
       <li>
         <a href={ty.type === 'board' ? href('boards') : href('items', ty.type)}><ty.icon size={18} />{typesName(ty.type)}</a>
         <button aria-label={t('nav.new', { type: typeName(ty.type) })} onclick={() => (close(), ty.type === 'board' ? newBoard() : openDraft(ItemService.New(ty.type, '')))}><Plus size={18} /></button>
+      </li>
+    {/each}
+  </ul>
+
+  <h3><a href={href('website')} class="head-link"><Globe size={16} />{t('nav.website')}</a></h3>
+  <ul class="types">
+    {#each webTypes as ty (ty.type)}
+      <li>
+        <a href={href('items', ty.type)}><ty.icon size={18} />{typesName(ty.type)}</a>
+        <button aria-label={t('nav.new', { type: typeName(ty.type) })} onclick={() => (close(), openDraft(ItemService.New(ty.type, '')))}><Plus size={18} /></button>
       </li>
     {/each}
   </ul>
@@ -141,6 +153,13 @@
     font-size: 0.85rem;
     text-transform: uppercase;
     letter-spacing: 0.04em;
+  }
+  .head-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    color: inherit;
+    text-decoration: none;
   }
   .types {
     list-style: none;

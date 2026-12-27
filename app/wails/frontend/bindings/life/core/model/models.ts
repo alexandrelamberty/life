@@ -31,6 +31,28 @@ export enum ItemType {
      */
     TypeBookmark = "bookmark",
     TypeFeed = "feed",
+
+    /**
+     * TypePage is a page of the website you write in Life: the home page,
+     * about, a CV (decision 0129).
+     */
+    TypePage = "page",
+
+    /**
+     * TypeNews is a short announcement on the website (decision 0130).
+     */
+    TypeNews = "news",
+
+    /**
+     * TypeWork is a piece of the website's portfolio (decision 0131).
+     */
+    TypeWork = "work",
+
+    /**
+     * TypeGallery is photos on the website: its body is the photo list
+     * (decision 0132).
+     */
+    TypeGallery = "gallery",
 };
 
 /**

@@ -73,6 +73,8 @@
     position: fixed;
     z-index: 30;
     min-width: 12rem;
+    max-height: calc(100vh - 8px);
+    overflow-y: auto;
     padding: 0.25rem 0;
     background: var(--panel);
     border: 1px solid var(--border);

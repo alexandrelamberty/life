@@ -24,9 +24,23 @@ var typeHelp = map[model.ItemType]string{
 	model.TypeNote:     "Long-lived reference notes",
 	model.TypeProject:  "Projects that group notes and ideas",
 	model.TypeIdea:     "Ideas with a lifecycle (seed → growing → ready → done)",
-	model.TypeArticle:  "Saved or written articles",
+	model.TypeArticle:  "Articles: your own writing for the website, published by their status",
+	model.TypePage:     "Pages of the website: the home page, about, a CV; each in its section, at its path",
+	model.TypeNews:     "News for the website: short announcements, published by their status",
+	model.TypeWork:     "Work for the website's portfolio: what you made, which may show one of your projects",
+	model.TypeGallery:  "Galleries of photos for the website: the body is the photo list; attach photos to add them",
 	model.TypeBookmark: "Bookmarks: web links, kept in folders (categories), with a read-later list",
 	model.TypeFeed:     "Feeds (RSS, Atom, JSON Feed, YouTube) the server reads",
+}
+
+// many is a type's plural in messages: news and work are their own
+// plurals, "news items" and "work items" reading better than "news".
+func many(t model.ItemType) string {
+	switch t {
+	case model.TypeNews, model.TypeWork:
+		return string(t) + " items"
+	}
+	return string(t) + "s"
 }
 
 func (e *env) itemCommand(t model.ItemType) *cobra.Command {
@@ -58,8 +72,12 @@ func (e *env) itemCommand(t model.ItemType) *cobra.Command {
 	case model.TypeNote:
 	case model.TypeIdea:
 		cmd.AddCommand(e.promoteCmd())
-	case model.TypeArticle, model.TypeBookmark, model.TypeFeed:
+	case model.TypeProject:
+		cmd.AddCommand(e.makeWorkCmd())
+	case model.TypeBookmark, model.TypeFeed:
 		cmd.AddCommand(e.urlAddCmd(t))
+	case model.TypeArticle:
+		cmd.AddCommand(articleAddGone())
 	}
 	if t == model.TypeBookmark {
 		cmd.AddCommand(e.bookmarkCommands()...)
@@ -76,6 +94,7 @@ type newOpts struct {
 	noEdit     bool
 	title      string // add <url>
 	noFetch    bool   // feed add <url>
+	later      bool   // bookmark add <url>: on the read-later list
 }
 
 func (e *env) newCmd(t model.ItemType) *cobra.Command {
@@ -182,7 +201,7 @@ func (e *env) listCmd(t model.ItemType) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:     "list",
 		Aliases: []string{"ls"},
-		Short:   fmt.Sprintf("List %ss", t),
+		Short:   fmt.Sprintf("List %s", many(t)),
 		Args:    noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return e.listItems(cmd.Context(), t, o)
@@ -190,7 +209,14 @@ func (e *env) listCmd(t model.ItemType) *cobra.Command {
 	}
 	f := cmd.Flags()
 	f.StringArrayVar(&o.tags, "tag", nil, "only items with this tag or a child of it (repeatable)")
-	f.StringVar(&o.status, "status", "", "only this status (ideas, projects) or read status (articles)")
+	statusHelp := "only this status (ideas, projects)"
+	switch {
+	case model.WebType(t):
+		statusHelp = "only " + string(t) + " items in this state: draft, scheduled (published on a later day) or published"
+	case t == model.TypeBookmark:
+		statusHelp = "only this reading state: unread, reading or read"
+	}
+	f.StringVar(&o.status, "status", "", statusHelp)
 	f.BoolVar(&o.archived, "archived", false, "list archived items instead of active ones")
 	f.BoolVar(&o.all, "all", false, "list active and archived items")
 	f.StringVar(&o.sort, "sort", "updated", "updated or created (newest first), title (A to Z); updated-asc, created-asc or title-desc the other way round")
@@ -198,7 +224,7 @@ func (e *env) listCmd(t model.ItemType) *cobra.Command {
 	f.IntVar(&o.limit, "limit", 0, "show at most n items")
 	f.StringVar(&o.collection, "collection", "", "only items in this notebook")
 	if model.Categorized(t) {
-		f.StringVar(&o.category, "category", "", fmt.Sprintf(`only %ss in this category or a lower level of it ("Software" includes "Software / Tools")`, t))
+		f.StringVar(&o.category, "category", "", fmt.Sprintf(`only %s in this category or a lower level of it ("Software" includes "Software / Tools")`, many(t)))
 		cmd.RegisterFlagCompletionFunc("category", e.completeCategories(t))
 	}
 	if t == model.TypeBookmark {
@@ -548,15 +574,56 @@ func (e *env) promoteCmd() *cobra.Command {
 	}
 }
 
+func (e *env) makeWorkCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:               "make-work <ref>",
+		Short:             "Create a draft work item for the website from a project, linked to it",
+		Args:              exactArgs(1, "<ref>"),
+		ValidArgsFunction: e.completeRefs(model.TypeProject),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			ctx := cmd.Context()
+			a, err := e.open(ctx)
+			if err != nil {
+				return err
+			}
+			p, err := e.resolve(ctx, a, model.TypeProject, args[0])
+			if err != nil {
+				return err
+			}
+			w, err := a.items.MakeWork(ctx, p)
+			if err != nil {
+				return err
+			}
+			return e.reportItem(ctx, a, "created", w)
+		},
+	}
+}
+
+// articleAddGone is `life article add`, which saved a web page to read
+// later until articles became your own writing (decision 0127): it says
+// where that went.
+func articleAddGone() *cobra.Command {
+	return &cobra.Command{
+		Use:    "add <url>",
+		Short:  "Gone: save a page to read later with life bookmark add --later",
+		Hidden: true,
+		Args:   cobra.ArbitraryArgs,
+		// Any flag of the old command still reaches the hint.
+		DisableFlagParsing: true,
+		RunE: func(*cobra.Command, []string) error {
+			return usagef("articles are your own writing now: save a page to read later with life bookmark add --later <url>, or write one with life article new")
+		},
+	}
+}
+
 var addHelp = map[model.ItemType]string{
-	model.TypeArticle:  "Save an article by URL (fetching its content is a later feature)",
 	model.TypeBookmark: "Bookmark a URL; a URL already bookmarked is refused",
 	model.TypeFeed:     "Add a feed by its address or its site's; a feed already added is refused",
 }
 
-// urlAddCmd is `life article|bookmark|feed add <url>`: a new item of type t
-// with its url field set (decision 0112). Bookmarks and feeds refuse a URL
-// one of their type already has; articles do not, as before.
+// urlAddCmd is `life bookmark|feed add <url>`: a new item of type t with
+// its url field set (decision 0112), refused when one of its type has the
+// URL already.
 func (e *env) urlAddCmd(t model.ItemType) *cobra.Command {
 	var o newOpts
 	cmd := &cobra.Command{
@@ -584,10 +651,8 @@ func (e *env) urlAddCmd(t model.ItemType) *cobra.Command {
 					return err
 				}
 			}
-			if t != model.TypeArticle {
-				if err := a.items.NoDuplicateURL(ctx, it); err != nil {
-					return err
-				}
+			if err := a.items.NoDuplicateURL(ctx, it); err != nil {
+				return err
 			}
 			if o.title != "" {
 				it.Title = o.title
@@ -600,6 +665,9 @@ func (e *env) urlAddCmd(t model.ItemType) *cobra.Command {
 			switch t {
 			case model.TypeBookmark: // in the notebook bookmarks by default (decision 0114)
 				it.Meta.(*model.BookmarkMeta).AddedVia = model.ViaCLI // decision 0119
+				if o.later {
+					it.Meta.(*model.BookmarkMeta).ReadStatus = model.ReadUnread
+				}
 				save = func(ctx context.Context, it *model.Item, slug string) error {
 					return bookmarks.Save(ctx, a.items, it, slug)
 				}
@@ -618,6 +686,9 @@ func (e *env) urlAddCmd(t model.ItemType) *cobra.Command {
 	if t == model.TypeFeed {
 		cmd.Flags().BoolVar(&o.noFetch, "no-fetch", false, "add the URL as given, without finding the feed or its title")
 	}
+	if t == model.TypeBookmark {
+		cmd.Flags().BoolVar(&o.later, "later", false, "put it on the read-later list (read_status unread)")
+	}
 	cmd.Flags().StringArrayVar(&o.tags, "tag", nil, "add a tag (repeatable)")
 	cmd.Flags().StringVar(&o.collection, "collection", "", "notebook slug")
 	e.completeTags(cmd)
@@ -630,7 +701,7 @@ func (e *env) urlAddCmd(t model.ItemType) *cobra.Command {
 func (e *env) categoriesCmd(t model.ItemType) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "categories",
-		Short: fmt.Sprintf("List the categories of %ss, with how many %ss each has; manage them", t, t),
+		Short: fmt.Sprintf("List the categories of %s, with how many each has; manage them", many(t)),
 		Args:  noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			a, err := e.open(cmd.Context())
@@ -660,7 +731,7 @@ func (e *env) categoriesCmd(t model.ItemType) *cobra.Command {
 func (e *env) categoryTreeCmd(t model.ItemType) *cobra.Command {
 	return &cobra.Command{
 		Use:   "tree",
-		Short: fmt.Sprintf("Show the categories of %ss as a tree, with how many %ss each holds, lower levels included", t, t),
+		Short: fmt.Sprintf("Show the categories of %s as a tree, with how many each holds, lower levels included", many(t)),
 		Args:  noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			a, err := e.open(cmd.Context())
@@ -730,7 +801,7 @@ func (e *env) categoryDone(verb string, t model.ItemType, r categoryResult) erro
 	if e.format == "json" {
 		return writeJSON(e.stdout, r)
 	}
-	noun := string(t) + "s"
+	noun := many(t)
 	if r.Items == 1 {
 		noun = string(t)
 	}
@@ -772,7 +843,7 @@ func (e *env) categoryRmCmd(t model.ItemType) *cobra.Command {
 	var none bool
 	cmd := &cobra.Command{
 		Use:   "rm <category>",
-		Short: fmt.Sprintf("Remove a %s category: its %ss go to the category above (or --to, --none)", t, t),
+		Short: fmt.Sprintf("Remove a %s category: its %s go to the category above (or --to, --none)", t, many(t)),
 		Long: fmt.Sprintf(`Remove a %[1]s category. No %[1]s is deleted: the %[1]ss in it go to the category
 above it, to the category given with --to, or to no category with --none, and its lower levels
 move up with them:

@@ -1,0 +1,3 @@
+{{- /* Written by life site build: a gallery's photos as a grid with a lightbox (decision 0132). Rebuilds replace this file. Styles: the classes life-gallery*. */ -}}
+{{- if not (.Page.Store.Get "life-gallery") }}{{ .Page.Store.Set "life-gallery" true }}{{ partial "life-gallery-assets.html" . }}{{ end -}}
+<div class="life-gallery">{{ .Inner }}</div>

@@ -3,6 +3,7 @@ package model
 import (
 	"bytes"
 	"encoding/json"
+	"slices"
 	"strings"
 	"unicode"
 )
@@ -20,20 +21,43 @@ const (
 	// (decision 0112).
 	TypeBookmark ItemType = "bookmark"
 	TypeFeed     ItemType = "feed"
+	// TypePage is a page of the website you write in Life: the home page,
+	// about, a CV (decision 0129).
+	TypePage ItemType = "page"
+	// TypeNews is a short announcement on the website (decision 0130).
+	TypeNews ItemType = "news"
+	// TypeWork is a piece of the website's portfolio (decision 0131).
+	TypeWork ItemType = "work"
+	// TypeGallery is photos on the website: its body is the photo list
+	// (decision 0132).
+	TypeGallery ItemType = "gallery"
 )
 
 // ItemTypes lists all item types in display order.
-var ItemTypes = []ItemType{TypeMemo, TypeNote, TypeProject, TypeIdea, TypeArticle, TypeBookmark, TypeFeed}
+var ItemTypes = []ItemType{TypeMemo, TypeNote, TypeProject, TypeIdea, TypeArticle, TypePage, TypeNews, TypeWork, TypeGallery, TypeBookmark, TypeFeed}
 
 // SeparateTypes have screens of their own and are left out of the list of
-// all items (decision 0114); search and notebooks still show them.
-var SeparateTypes = []ItemType{TypeBookmark, TypeFeed}
+// all items (decision 0114); search and notebooks still show them. The
+// website types are in the app's Website area (decision 0128).
+var SeparateTypes = []ItemType{TypeArticle, TypePage, TypeNews, TypeWork, TypeGallery, TypeBookmark, TypeFeed}
+
+// WebTypes are the website family (decision 0127): written for the site
+// and published by their status, not by the globe.
+var WebTypes = []ItemType{TypeArticle, TypePage, TypeNews, TypeWork, TypeGallery}
+
+// WebType reports whether t is a website type.
+func WebType(t ItemType) bool { return slices.Contains(WebTypes, t) }
 
 // Publishable reports whether items of type t can go on the website:
 // documents, not bookmarks and feeds (decision 0112).
 func Publishable(t ItemType) bool {
 	return t.Valid() && t != TypeBookmark && t != TypeFeed
 }
+
+// GlobeType reports whether items of type t are put on the website with
+// the globe (the extra key publish): the user's own items, not the website
+// types, which have a status (decision 0127).
+func GlobeType(t ItemType) bool { return Publishable(t) && !WebType(t) }
 
 func (t ItemType) Valid() bool {
 	for _, v := range ItemTypes {

@@ -32,7 +32,7 @@
   import Favicon from '../ui/Favicon.svelte'
   import Segmented from '../ui/Segmented.svelte'
   import AddFeedPanel from './AddFeedPanel.svelte'
-  import { feedDrag, feedDragType } from './FeedsSide.svelte'
+  import { startDrag } from '../../lib/treedrag'
   import { FeedService, ItemService, message, type FeedStats, type FeedSubscription, type FeedsHealth, type FeedsView } from '../../lib/api'
   import {
     age,
@@ -254,13 +254,7 @@
     void save(f, { hide: [...(f.hide ?? []), r] })
   }
 
-  function dragStart(e: DragEvent, id: string) {
-    if (!e.dataTransfer) return
-    const ids = selected.includes(id) ? selected : [id]
-    e.dataTransfer.setData(feedDragType, JSON.stringify(ids))
-    e.dataTransfer.effectAllowed = 'move'
-    feedDrag.n = ids.length
-  }
+  const dragStart = (e: DragEvent, id: string) => startDrag(e, { kind: 'feed', ids: selected.includes(id) ? [...selected] : [id] })
 
   const refreshName = (m: number) =>
     m === 0 ? t('feeds.fetch.default') : m < 60 ? t('feeds.fetch.min', { n: m }) : m < 1440 ? t('feeds.fetch.h', { n: m / 60 }) : m < 10080 ? t('feeds.fetch.day') : t('feeds.fetch.week')
@@ -337,7 +331,7 @@
             <!-- svelte-ignore a11y_click_events_have_key_events -->
             <div class="tr" role="row" tabindex="-1" draggable={!app.mobile} ondragstart={(e) => dragStart(e, f.id)} onclick={(e) => !(e.target as HTMLElement).closest('button, input, a') && openRow(f.id)}>
               <span class="c-sel"><input type="checkbox" checked={selected.includes(f.id)} onchange={() => toggle(f.id)} aria-label={f.title} /></span>
-              <span class="c-title">
+              <span class="c-title" data-drag-image>
                 <Favicon url={f.site || f.url} size={20} />
                 <span class="names">
                   <strong>{f.title}</strong>

@@ -1,17 +1,9 @@
-<script lang="ts" module>
-  /** The drag type of bookmarks moved to a folder (decision 0119): their IDs as JSON. */
-  export const bookmarkDragType = 'application/x-life-bookmarks'
-  /** How many bookmarks the drag under way carries (the data is only readable on drop). */
-  export const bookmarkDrag = { n: 1, title: '' }
-</script>
-
 <script lang="ts">
   // The Bookmarks screen's left pane (decision 0119): the views that do the
   // chores (Unsorted opens triage) with their counts, the folders as a tree
   // with the bookmarks in and below each, and the most used tags. The tree
-  // holds folders only; bookmarks dragged onto a folder move there.
-  import ChevronDown from '@lucide/svelte/icons/chevron-down'
-  import ChevronRight from '@lucide/svelte/icons/chevron-right'
+  // holds folders only; bookmarks dragged onto a folder move there, and so do
+  // folders (onto the empty space: the top level; decisions 0137, 0138).
   import Clock from '@lucide/svelte/icons/clock'
   import Copy from '@lucide/svelte/icons/copy'
   import Ellipsis from '@lucide/svelte/icons/ellipsis'
@@ -24,11 +16,14 @@
   import Sparkles from '@lucide/svelte/icons/sparkles'
   import IconButton from '../IconButton.svelte'
   import Splitter from '../Splitter.svelte'
+  import Tree from '../Tree.svelte'
   import CountPill from '../ui/CountPill.svelte'
   import type { BookmarksOverview, CategoryNode } from '../../lib/api'
-  import { bookmarksHref, isLiftedRoot, shownFolder, triageHref, type BookmarkView, type BookmarksPlace } from '../../lib/bookmarks'
+  import { treeKey } from '../../lib/categorytree'
+  import { bookmarksHref, folderRows, isLiftedRoot, isRoot, shownFolder, topFolder, triageHref, type BookmarkView, type BookmarksPlace, type FolderRow } from '../../lib/bookmarks'
   import { t } from '../../lib/i18n.svelte'
   import { app } from '../../lib/state.svelte'
+  import { folderMove, TOP, type TreeDrag } from '../../lib/treedrag'
 
   let {
     overview,
@@ -40,6 +35,7 @@
     onnewfolder,
     onfoldermenu,
     onmove,
+    onmovefolder,
   }: {
     overview: BookmarksOverview | null
     /** the tree as shown (liftRoots): from names the root of a top folder whose name another has too */
@@ -49,14 +45,13 @@
     onadd: () => void
     onmore: (anchor: HTMLElement) => void
     onnewfolder: () => void
-    onfoldermenu: (e: MouseEvent, path: string) => void
+    onfoldermenu: (x: number, y: number, path: string) => void
     onmove: (ids: string[], folder: string) => void
+    onmovefolder: (from: string, to: string) => void
   } = $props()
 
   const foldKey = 'life.bookmarks.folded'
   let folded: Record<string, boolean> = $state(readFolded())
-  let dropOn = $state<string | null>(null)
-  let dragCount = $state(0)
   let moreEl: HTMLElement | undefined = $state()
 
   function readFolded(): Record<string, boolean> {
@@ -91,25 +86,22 @@
   const viewHref = (v: BookmarkView) => (v === 'unsorted' ? triageHref() : bookmarksHref({ view: v, sort: place.sort === 'folder' ? undefined : place.sort }))
   const viewOn = (v: BookmarkView) => (v === 'unsorted' ? triage : !triage && !place.folder && place.view === v)
 
-  function dragOver(e: DragEvent, path: string) {
-    if (!e.dataTransfer?.types.includes(bookmarkDragType)) return
-    e.preventDefault()
-    e.dataTransfer.dropEffect = 'move'
-    dropOn = path
-    dragCount = bookmarkDrag.n
+  const rows = $derived(folderRows(tree, isFolded))
+
+  // On the empty space, a folder goes to the top level shown (under its own root).
+  const target = (d: TreeDrag, r: FolderRow | null) => folderMove(d, r ? r.path : topFolder(d.folder ?? ''))
+
+  function into(d: TreeDrag, r: FolderRow | null): string | null {
+    if (d.kind !== 'bookmark') return null
+    if (d.folder) return target(d, r) ? (r?.key ?? TOP) : null
+    return r?.key ?? null
   }
 
-  function drop(e: DragEvent, path: string) {
-    dropOn = null
-    const raw = e.dataTransfer?.getData(bookmarkDragType)
-    if (!raw) return
-    e.preventDefault()
-    try {
-      const ids = JSON.parse(raw) as string[]
-      if (ids.length) onmove(ids, path)
-    } catch {
-      // not ours
-    }
+  function dropped(d: TreeDrag, r: FolderRow | null) {
+    const m = target(d, r)
+    if (!m) return r ? onmove(d.ids, r.path) : undefined
+    if (r && isFolded(r.path)) fold(r.path) // to show it there
+    onmovefolder(m.from, m.to)
   }
 </script>
 
@@ -144,58 +136,36 @@
     </div>
   </div>
 
-  <div class="scroll">
-    {#snippet branch(nodes: (CategoryNode & { from?: string })[], depth: number)}
-      <ul class="tree">
-        {#each nodes as n (n.path)}
-          {@const kids = n.children ?? []}
-          {@const open = kids.length > 0 && !isFolded(n.path)}
-          <li
-            class="folder"
-            class:selected={!triage && place.folder.toLowerCase() === n.path.toLowerCase()}
-            class:drop={dropOn === n.path}
-            ondragover={(e) => dragOver(e, n.path)}
-            ondragleave={() => dropOn === n.path && (dropOn = null)}
-            ondrop={(e) => drop(e, n.path)}
-          >
-            <div class="row" style:--depth={depth}>
-              {#if kids.length}
-                <button class="twisty" onclick={() => fold(n.path)} aria-expanded={open} aria-label={n.name}>
-                  {#if open}<ChevronDown size={14} />{:else}<ChevronRight size={14} />{/if}
-                </button>
-              {:else}
-                <span class="twisty"></span>
-              {/if}
-              <a href={bookmarksHref({ folder: n.path, exact: isLiftedRoot(n.path) })} oncontextmenu={(e) => onfoldermenu(e, n.path)} title={n.from ? n.path : shownFolder(n.path)}>
-                <Folder size={16} /><span class="name">{n.name}</span>
-                {#if n.from}<span class="from">{n.from}</span>{/if}
-                {#if dropOn === n.path}
-                  <span class="move-here">{t('bookmarks.move_here', { n: dragCount })}</span>
-                {:else}
-                  <CountPill n={n.total} hideZero />
-                {/if}
-              </a>
-            </div>
-            {#if open}{@render branch(kids, depth + 1)}{/if}
-          </li>
-        {/each}
-      </ul>
+  <Tree
+    {rows}
+    label={t('bookmarks.folders')}
+    active={triage || !place.folder ? '' : treeKey(place.folder)}
+    hrefOf={(r) => bookmarksHref({ folder: r.path, exact: isLiftedRoot(r.path) })}
+    titleOf={(r) => (r.from ? r.path : shownFolder(r.path))}
+    onopen={(r) => fold(r.path)}
+    onmenu={(r, x, y) => r && onfoldermenu(x, y, r.path)}
+    drag={(r) => (isRoot(r.path) ? null : { kind: 'bookmark', ids: [], folder: r.path })}
+    {into}
+    ondropped={dropped}
+    dropLabel={(d) => (d.folder ? '' : t('bookmarks.move_here', { n: d.ids.length }))}
+  >
+    {#snippet icon()}<Folder size={16} />{/snippet}
+    {#snippet trail(r)}
+      {#if r.from}<span class="from">{r.from}</span>{/if}
+      <CountPill n={r.total} hideZero />
     {/snippet}
-    {#if tree.length}
-      {@render branch(tree, 0)}
-    {:else}
-      <p class="faint">{t('bookmarks.folders.none')}</p>
-    {/if}
-
-    {#if overview?.tags?.length}
-      <div class="label tags-label"><span>{t('bookmarks.top_tags')}</span></div>
-      <div class="tags">
-        {#each overview.tags as tag (tag.name)}
-          <a class="tag" class:on={place.tag === tag.name} href={bookmarksHref({ ...place, open: '', tag: place.tag === tag.name ? '' : tag.name })} title={String(tag.count)}>#{tag.name}</a>
-        {/each}
-      </div>
-    {/if}
-  </div>
+    {#snippet foot()}
+      {#if !rows.length}<p class="faint">{t('bookmarks.folders.none')}</p>{/if}
+      {#if overview?.tags?.length}
+        <div class="label tags-label"><span>{t('bookmarks.top_tags')}</span></div>
+        <div class="tags">
+          {#each overview.tags as tag (tag.name)}
+            <a class="tag" class:on={place.tag === tag.name} href={bookmarksHref({ ...place, open: '', tag: place.tag === tag.name ? '' : tag.name })} title={String(tag.count)}>#{tag.name}</a>
+          {/each}
+        </div>
+      {/if}
+    {/snippet}
+  </Tree>
 </nav>
 
 <style>
@@ -245,12 +215,6 @@
     flex: none;
     padding: 0.2rem 0.5rem 0;
   }
-  .scroll {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-    padding: 0 0.5rem 1rem;
-  }
   ul {
     list-style: none;
     margin: 0;
@@ -275,15 +239,13 @@
   a:hover {
     background: var(--bg-hover);
   }
-  li.selected > a,
-  li.selected > .row > a {
+  li.selected > a {
     background: var(--accent-soft);
     box-shadow: inset 3px 0 0 var(--accent);
     color: var(--accent);
     font-weight: 600;
   }
-  .views :global(svg),
-  .folder :global(svg) {
+  .views :global(svg) {
     flex: none;
     color: var(--fg-muted);
   }
@@ -313,39 +275,6 @@
     font-weight: 600;
     letter-spacing: 0.06em;
     text-transform: uppercase;
-  }
-  .row {
-    display: flex;
-    align-items: center;
-    min-width: 0;
-    padding-left: calc(var(--depth) * 1.1rem);
-  }
-  .twisty {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
-    justify-content: center;
-    width: 1.3rem;
-    height: 1.6rem;
-    padding: 0;
-    border: none;
-    background: none;
-    color: var(--fg-faint);
-    cursor: pointer;
-  }
-  .row a {
-    padding-left: 0.2rem;
-  }
-  .folder.drop > .row > a {
-    outline: 2px solid var(--accent);
-    outline-offset: -2px;
-    background: var(--accent-soft);
-  }
-  .move-here {
-    flex: none;
-    color: var(--accent);
-    font-size: var(--text-sm);
-    font-weight: 600;
   }
   .tags-label {
     margin-top: 0.6rem;

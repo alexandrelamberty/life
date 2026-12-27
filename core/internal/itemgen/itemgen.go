@@ -98,6 +98,17 @@ func optText() *rapid.Generator[string] {
 	return rapid.OneOf(rapid.Just(""), Text(20))
 }
 
+// plain generates a short line of text without control characters, or "".
+func plain() *rapid.Generator[string] {
+	return rapid.OneOf(rapid.Just(""), rapid.StringMatching(`[a-zA-Z0-9 .,&'é-]{1,20}`))
+}
+
+// summary generates a website item's summary: text with line breaks but
+// no other control characters.
+func summary() *rapid.Generator[string] {
+	return rapid.OneOf(rapid.Just(""), rapid.StringMatching(`[a-zA-Z0-9 .,:'"#é€-]{1,30}(\n[a-zA-Z0-9 .,:é-]{0,20}){0,2}`))
+}
+
 // Meta generates valid type-specific fields for t.
 func Meta(t model.ItemType) *rapid.Generator[model.Meta] {
 	return rapid.Custom(func(rt *rapid.T) model.Meta {
@@ -134,15 +145,47 @@ func Meta(t model.ItemType) *rapid.Generator[model.Meta] {
 				Kind:    rapid.SampledFrom([]model.FeedKind{"", model.FeedRSS, model.FeedAtom, model.FeedJSON, model.FeedYouTube}).Draw(rt, "kind"),
 				Refresh: refresh,
 			}
+		case model.TypeWork:
+			m := &model.WorkMeta{WebFields: webFields(rt), Role: plain().Draw(rt, "role"), Client: plain().Draw(rt, "client"),
+				URL: optURL().Draw(rt, "url"), Category: category().Draw(rt, "category")}
+			if rapid.Bool().Draw(rt, "has project") {
+				m.Project = ID().Draw(rt, "project")
+			}
+			if rapid.Bool().Draw(rt, "dated") {
+				m.Start, m.End = "2025-01-10", rapid.SampledFrom([]model.Date{"", "2025-01-10", "2026-06-30"}).Draw(rt, "end")
+			}
+			if u := optURL().Draw(rt, "source"); u != "" {
+				m.Sources = []string{u}
+			}
+			return m
+		case model.TypeGallery:
+			return &model.GalleryMeta{WebFields: webFields(rt)}
+		case model.TypeNews:
+			return &model.NewsMeta{WebFields: webFields(rt), URL: optURL().Draw(rt, "url")}
+		case model.TypePage:
+			return &model.PageMeta{
+				WebFields: webFields(rt),
+				Section:   rapid.SampledFrom([]string{"", "about", "home"}).Draw(rt, "section"),
+				Path:      rapid.SampledFrom([]string{"", "cv", "work/cv"}).Draw(rt, "path"),
+				Menu:      rapid.SampledFrom([]string{"", "true", "false"}).Draw(rt, "menu"),
+				Weight:    rapid.IntRange(-model.MaxPageWeight, model.MaxPageWeight).Draw(rt, "weight"),
+			}
 		default:
 			return &model.ArticleMeta{
-				URL: optURL().Draw(rt, "url"), Author: optText().Draw(rt, "author"), Site: optText().Draw(rt, "site"),
-				Published:  date().Draw(rt, "published"),
-				ReadStatus: rapid.SampledFrom([]model.ReadStatus{model.ReadUnread, model.ReadReading, model.ReadRead}).Draw(rt, "read_status"),
-				Rating:     rapid.IntRange(0, 5).Draw(rt, "rating"),
+				WebFields: webFields(rt),
+				URL:       optURL().Draw(rt, "url"), Author: optText().Draw(rt, "author"), Category: category().Draw(rt, "category"),
 			}
 		}
 	})
+}
+
+// webFields generates a website item's shared fields (decision 0127).
+func webFields(rt *rapid.T) model.WebFields {
+	return model.WebFields{
+		Status:    rapid.SampledFrom([]model.WebStatus{model.WebDraft, model.WebPublished}).Draw(rt, "status"),
+		Published: date().Draw(rt, "published"), Summary: summary().Draw(rt, "summary"),
+		Cover: rapid.SampledFrom([]string{"", ID().Draw(rt, "cover")}).Draw(rt, "has cover"),
+	}
 }
 
 // Value generates a JSON-compatible extra value in normalized form.

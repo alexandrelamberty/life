@@ -660,19 +660,21 @@ The grammar is `life <noun> <verb> [args] [flags]`. Run `life --help`, or
 
 #### Items
 
-There are seven item types: `memo`, `note`, `project`, `idea`, `article`,
-`bookmark` and `feed`. Every type has the same verbs, except that bookmarks and
-feeds have no `publish` (they are not put on the website).
+There are eleven item types: `memo`, `note`, `project`, `idea`, `article`,
+`page`, `news`, `work`, `gallery`, `bookmark` and `feed`. Every type has the same verbs, except
+that bookmarks and feeds have no `publish` (they are not put on the website).
+Articles, pages, news, work and galleries are written for the website: they are published by their
+status, not marked (see *Website* below).
 
 | Command | Does |
 | --- | --- |
 | `life <type> new [title] [--tag t]… [--collection c] [--no-edit]` | Create an item. Opens the editor, unless `--no-edit` is given or text is piped on stdin (it becomes the body) |
-| `life <type> list [--tag t]… [--status s] [--archived\|--all] [--sort order] [--pinned-first] [--limit n] [--collection c]` | List items, newest change first. `--sort` takes `updated` or `created` (newest first), `title` (A to Z), or `updated-asc`, `created-asc`, `title-desc` the other way round; `--pinned-first` lists pinned items before the others. Pinned items are marked `*`. Archived items are hidden unless `--archived` (only archived) or `--all`. For notes, `--category c` lists that category and those under it (case ignored), and the fourth column is the category. For bookmarks, `--view` lists one of the app's views: `unsorted` (no folder, or directly in `Other` or `Mobile`), `later`, `week` (added in the last 7 days), `duplicates`, `broken` (as checked on this computer) or `archived` |
-| `life note\|project\|article\|bookmark\|feed categories` | The categories of that type, with how many items each has |
-| `life note\|project\|article\|bookmark\|feed categories tree` | The same as a tree; each count includes the levels below |
-| `life note\|project\|article\|bookmark\|feed categories add <category>` | Make an empty category, to fill later. It is kept on this device only, until an item has it |
-| `life note\|project\|article\|bookmark\|feed categories mv <category> <new>` | Rename or move a category with everything below it. Into an existing category, the two merge |
-| `life note\|project\|article\|bookmark\|feed categories rm <category> [--to c\|--none]` | Remove a category. Its items go to the category above it, to `--to`, or to no category with `--none`; the levels below move up with them. No item is deleted |
+| `life <type> list [--tag t]… [--status s] [--archived\|--all] [--sort order] [--pinned-first] [--limit n] [--collection c]` | List items, newest change first. `--sort` takes `updated` or `created` (newest first), `title` (A to Z), or `updated-asc`, `created-asc`, `title-desc` the other way round; `--pinned-first` lists pinned items before the others. Pinned items are marked `*`. Archived items are hidden unless `--archived` (only archived) or `--all`. For notes, `--category c` lists that category and those under it (case ignored), and the fourth column is the category. For articles, `--status` takes `draft`, `scheduled` (published with a later date) or `published`. For bookmarks, `--view` lists one of the app's views: `unsorted` (no folder, or directly in `Other` or `Mobile`), `later`, `week` (added in the last 7 days), `duplicates`, `broken` (as checked on this computer) or `archived` |
+| `life note\|project\|article\|work\|bookmark\|feed categories` | The categories of that type, with how many items each has |
+| `life note\|project\|article\|work\|bookmark\|feed categories tree` | The same as a tree; each count includes the levels below |
+| `life note\|project\|article\|work\|bookmark\|feed categories add <category>` | Make an empty category, to fill later. It is kept on this device only, until an item has it |
+| `life note\|project\|article\|work\|bookmark\|feed categories mv <category> <new>` | Rename or move a category with everything below it. Into an existing category, the two merge |
+| `life note\|project\|article\|work\|bookmark\|feed categories rm <category> [--to c\|--none]` | Remove a category. Its items go to the category above it, to `--to`, or to no category with `--none`; the levels below move up with them. No item is deleted |
 | `life <type> show <ref> [--raw\|--render]` | Print the item as Life Markdown. `--raw` prints only the body; `--render` formats it for the terminal |
 | `life <type> edit <ref>` | Edit the item in your editor (see below) |
 | `life <type> set <ref> key=value…` | Change fields without the editor |
@@ -681,7 +683,10 @@ feeds have no `publish` (they are not put on the website).
 | `life <type> convert <ref> <new-type>` | Change the type. Fields the new type lacks move to extra fields, so converting back restores them |
 | `life memo "text"` | Capture a memo in one line |
 | `life idea promote <ref>` | Create a project from an idea; both are linked and the idea's `promoted_to` is set |
-| `life article\|bookmark\|feed add <url> [--title t] [--tag t]… [--collection c]` | Save an article, a bookmark or a feed by URL; the title is the URL unless `--title`. A bookmark or feed whose URL is already saved (`http`/`https`, `www.`, a trailing slash and tracking parameters do not count) is refused with exit code 5. A bookmark goes to the notebook `bookmarks`, a feed to `feeds` (made when missing) unless `--collection` names one. Fetching an article's content and a page's title are *later* |
+| `life project make-work <ref>` | Create a draft work item for the website from a project: its title, tags, notebook, category, start (and end, when the project is done), first website as `url` and sources; the work's `project` is set and links to it. The project is not changed |
+| `life bookmark\|feed add <url> [--title t] [--tag t]… [--collection c]` | Save a bookmark or a feed by URL; the title is the URL unless `--title`. A URL already saved (`http`/`https`, `www.`, a trailing slash and tracking parameters do not count) is refused with exit code 5. A bookmark goes to the notebook `bookmarks`, a feed to `feeds` (made when missing) unless `--collection` names one. Fetching a page's title is *later* |
+| `life bookmark add --later <url>` | The same, on the read-later list (`read_status: unread`). `life article add` is gone since v0.11: it says to use this (exit code 2) |
+| `life article publish <ref> [--on day]` / `unpublish <ref>` | Publish an article: today, or on `--on` (`YYYY-MM-DD` or words: `fri`, `+3d`); without `--on` it keeps the date it has. A later day schedules it: it goes on the site with the first build on that day. `unpublish` makes it a draft again and keeps the date |
 | `life feed add <url> [--no-fetch]` | For a feed, `<url>` may be the feed or its site (`https://` is added when missing): `life` finds the feed as `life feed discover` does, adds the first one with its title, kind and site, and lists the others it found. A page with no feed is refused (exit code 5); when the site cannot be reached, the URL is added as given with a warning. `--no-fetch` adds it as given without reading anything |
 | `life feed discover <url>` | List the feeds of a page or site, the best first, each read once to check it (URL, kind, entries, title): the page's feed links, a YouTube channel's or playlist's videos (an `@name` page too), or else the usual feed addresses (`/feed`, `/rss.xml`, `/atom.xml`…). Exit code 3 when there is none |
 | `life feed import <file.opml> [--notebook n] [--dry-run]` | Import the feeds of an OPML file, as feed readers export them: folders become categories, a URL a feed already has is skipped, new feeds go to the notebook `feeds` (made when missing). Nothing is fetched |
@@ -769,7 +774,11 @@ Fields per type:
 | note | `source` (URL); `category` (levels joined by ` / `) |
 | idea | `status`: seed, growing, ready, done, dropped; `promoted_to` (project ID) |
 | project | `status`: planned, active, paused, done, cancelled; `start`, `due` (dates); `area`; `category`; `sources`, `websites` (lists of `http(s)://` URLs: where its source code is, its sites; at most 20 each) |
-| article | `url`, `author`, `site`, `category`, `published` (date), `read_status`: unread, reading, read; `rating` (1–5) |
+| work | The website fields as an article's (`status`, `published`, `summary`, `cover`); `project` (a project's ID: the work links to it, and on the site the project's title and link when the project is published); `role`, `client` (at most 200 characters); `start`, `end` (dates; end not before start); `url` (`http(s)://`: the work online); `sources` (`http(s)://` URLs, at most 20); `category` |
+| gallery | The website fields as an article's (`status`, `published`, `summary`, `cover`). The body is the photo list: one line `![caption](attachment:<id>)` per photo, in the order shown; write a caption between the brackets, move a line to reorder. `life gallery attach <ref> <photo>…` adds each picture's line at the end |
+| news | The website fields as an article's (`status`, `published`, `summary`, `cover`); `url` (`http(s)://`: where to read more; on the site `params.url`) |
+| page | The website fields as an article's (`status`, `published`, `summary`, `cover`); `section` (the site section it belongs to; empty = the site's home); `path` (its place in that section: empty = the section's own page, else up to four levels such as `about` or `work/cv`, of lower-case letters, digits, `-` and `_`); `menu`: true, false (in the site's main menu); `weight` (its order there, −10000 to 10000) |
+| article | `status`: draft, published; `published` (the publish date); `summary` (at most 1000 characters); `cover` (the ID of one of its attachments); `url` (where it first appeared, when that is elsewhere); `author`; `category`. Articles saved before v0.11 read as drafts, without their old `read_status`, `rating` and `site`; `set` refuses those keys |
 | bookmark | `url` (any absolute URL: `https://…`, `file://…`, a `javascript:` bookmarklet); `site` (`http(s)://`); `category` (the folder); `read_status`: empty, or unread (on the read-later list), reading, read |
 | feed | `url` (the feed, `http(s)://`); `kind`: rss, atom, json, youtube; `site` (`http(s)://`); `category`; `refresh` (minutes between reads, 15 to 10080; empty = the server's default); `open`: reader, original (the view its entries open in, in the app); `muted`: true, false (left out of the unread lists and counts); `hide` (words: a new entry whose title contains one, case ignored, arrives read; `life feed set` splits on spaces, the app's Manage feeds keeps phrases whole) |
 
@@ -1052,7 +1061,7 @@ life attachment rm 01M96CZ5KY --yes
 
 | Command | Does |
 | --- | --- |
-| `life <type> attach <ref> <file>… [--insert]` | Attach files. Prints a reference per file, or with `--insert` adds them to the end of the body |
+| `life <type> attach <ref> <file>… [--insert]` | Attach files. Prints a reference per file, or with `--insert` adds them to the end of the body. A picture attached to a gallery always gets its photo line at the end of the list |
 | `life <type> attachments <ref>` | List the item's attachments. `HERE` says whether the file is on this device |
 | `life attachment get <id> [-o path] [--force]` | Save the file, under its own name unless `-o` says otherwise. Refuses to replace a file without `--force` |
 | `life attachment open <id>` | Open a copy (in `~/.local/state/life/open/`) in the desktop's default program |
@@ -1113,8 +1122,9 @@ attachment, so whatever another device lists, it can download.
 
 An attachment cannot be changed: attach the new file and delete the old one.
 Deleting an item keeps its attachments; `life doctor` lists those, and
-`life attachment rm` deletes them. Deleting an attachment leaves its shortcode
-or link in the text, where the note shows "Missing attachment"; `life doctor`
+`life attachment rm` deletes them. Deleting an attachment in the app takes its
+references out of its item's text; `life attachment rm` leaves its shortcode
+or link there, where the note shows "Missing attachment"; `life doctor`
 lists the items that name attachments that no longer exist.
 
 #### Notebooks, calendars and address books
@@ -1235,7 +1245,8 @@ Every `.md` file becomes a note, or an item of the `--type` given (`.git`,
   import again adds only files not imported before; it never changes a note.
 - **Other types** (`--type`, decision 0084). Frontmatter keys named as a field
   of the type fill it: a project's `status`, `start`, `due`, `area`; an
-  article's `url`, `author`, `site`, `published`, `read_status`, `rating`; an
+  article's `url`, `author`, `status`, `published`, `summary` (an old file's
+  `read_status`, `rating` and `site` become `imported_read_status` and so on); an
   idea's `status`; a memo's `due`; a bookmark's `url`, `site`, `read_status`; a
   feed's `url`, `kind`, `site`, `refresh`, `open`, `muted`, `hide`. A value the field refuses (`status: someday`
   on a project) stays a field of the item and the line says why, ending in
@@ -1496,12 +1507,21 @@ life site build ~/sites/garden                # content/ and then hugo → ~/sit
 life site serve ~/sites/garden                # preview on http://localhost:1313/ (Ctrl-C stops)
 ```
 
-- **What goes on the site.** An item is published when its frontmatter has
-  `publish: true`: `life <type> publish <ref>` adds it, `unpublish` removes it;
-  the globe button in the app's item view does the same, and `life <type> set
-  <ref> publish=true` or the editor work too. The mark
-  syncs like any other field. The site groups them by type: published notes
-  go to `/notes/`, projects to `/projects/`, articles to `/articles/`, whatever
+- **What goes on the site.** An article, a page, a news item, a work item or a gallery is on the
+  site when its status is `published` and its publish date is today or
+  earlier: `life article publish <ref> [--on day]` (or `life page|news|work|gallery
+  publish …`) publishes it, `unpublish` makes it a draft; a later date
+  schedules it, and the first build on that day puts it on the site (each
+  build lists what is scheduled). Its page has the publish date, the summary
+  as its description and the cover attachment as its cover; an article's
+  `url` is the canonical address, a news item's the link to read more, a work's the work online. Memos, notes, ideas, projects and whiteboards are
+  published when their frontmatter has `publish: true`: `life <type> publish
+  <ref>` adds it, `unpublish` removes it; the globe button in the app's item
+  view does the same, and `life <type> set <ref> publish=true` or the editor
+  work too. Tasks, events, journal entries, contacts, bookmarks and feeds
+  never go on the site. Both sync like any other field. The site groups them by type: published notes
+  go to `/notes/`, projects to `/projects/`, articles to `/articles/`,
+  news to `/news/`, work to `/work/`, galleries to `/galleries/`, whiteboards to `/whiteboards/`, whatever
   notebook they are in, and a type with nothing published has no section. To
   group by notebook instead, give `--notebook <slug>` (repeatable) to `init`;
   a section can also take only some types of some notebooks (see
@@ -1510,11 +1530,12 @@ life site serve ~/sites/garden                # preview on http://localhost:1313
   section sets `include_archived = true`.
 - **Pages.** Each item becomes `content/<section>/<slug>/index.md`, with the
   attachments its text uses next to it. The slug comes from the title (set the
-  field `slug` to choose it). Two more fields of your own go on the page:
-  `description` (`life article set <ref> "description=…"`), which themes show
-  as its summary, and `cover` (`true` for the first image the text uses, or
-  that image's file name), for themes that show a cover. No other field you
-  add is published. Links to other published items become links to
+  field `slug` to choose it). Three more fields of your own go on the page:
+  `description` (`life note set <ref> "description=…"`), which themes show
+  as its summary, `cover` (`true` for the first image the text uses, or
+  that image's file name), for themes that show a cover, and `announce`
+  (`true`), for themes whose feed then dates the item from its last change,
+  to announce a rewrite. No other field you add is published. Links to other published items become links to
   their pages; a link to an item that is not published shows only its label,
   never the item's title. Images, files and shortcodes (`{{< video … >}}`)
   work on the site as in the app, with the same shortcode names: image,
@@ -1533,6 +1554,24 @@ life site serve ~/sites/garden                # preview on http://localhost:1313
   a section with one gets `static/life/diagrams.js`, `mermaid.min.js` and
   `viz-global.js` (about 7 MB, served from the site itself); a page loads
   them only when it has a diagram, and shows the source without script.
+- **Galleries and whiteboards.** A gallery's photos are a grid of
+  thumbnails (Hugo makes them, turned upright as the camera says); a click
+  opens the photo in a lightbox with its caption, ‹ › and the arrow keys
+  go through them, a swipe on a phone too. Text between photos stays text
+  and splits the grid. A whiteboard's page shows the board in a frame you
+  drag to move and zoom with the wheel, a pinch, + and − or double-click,
+  with Fit, full screen and the SVG itself; without script it is the
+  picture. A gallery's first photo and a whiteboard's picture are their
+  cover unless you choose one. A section that takes only galleries and
+  whiteboards (as `galleries` and `whiteboards` on a new site) starts
+  its page with `{{< life-thumbs >}}`: its pages as thumbnails of their
+  covers, above the theme's own list (take the line out of
+  `content/<section>/_index.md` to keep only the theme's).
+- **Where a photo was taken stays private.** The copies of JPEG, PNG and
+  WebP pictures the build puts on the site have their GPS location
+  removed, on every page: the rest of the EXIF data (camera, date,
+  orientation) stays, an XMP packet that names GPS is left out. The
+  attachments in Life keep everything.
 - **Your files are safe.** The build records what it writes in
   `.life-site/generated.json`. It removes pages you unpublished, and never
   overwrites a file it did not write (nor one it wrote that you changed since): a page that would stops the build with an
@@ -1556,12 +1595,49 @@ life site serve ~/sites/garden                # preview on http://localhost:1313
   Themes that work only as Hugo modules are not supported.
 - **Menu.** Each build gives the theme a menu of the sections it builds, in
   `site.toml` order: `params.navigation` and `menus.main`. A menu you set in
-  your Hugo config replaces it.
+  your Hugo config replaces it. `menu = false` on a section (or Settings →
+  Website → Sections → edit → *In the site's menu*) leaves it out of the
+  menu; it is still built and published. With a site per section the build
+  also gives `params.mainURL`, the `home` section's address, so a theme
+  that links its title there (lunar) still leads home when `home` is out of
+  the menu.
 - **Page sections.** A section with `kind = "page"` takes no items: it is a
   page you write, such as a home or an about page, and the menu links to it.
   `init --page about` adds one, as does *Add page section* in the app. The
   first build writes `content/about/_index.md` with its title; then it is
-  yours to edit, and builds never touch it again.
+  yours to edit, and builds never touch it again, unless a page item takes
+  its place (below).
+- **Pages as items.** A page item (`life page new "About"`) is a page of the
+  site you write in Life, synced and searched like your other items. Its
+  `section` and `path` say where it goes: no section and no path is the
+  site's home page (`content/_index.md`; with a site per section the `home`
+  section's), a section and no path that section's own page
+  (`content/<section>/_index.md`), and a path a page under it
+  (`content/<section>/<path>/index.md`, at `/<section>/<path>/`). `menu=true`
+  puts it in the main menu at its `weight`. Publish it as an article (`life
+  page publish <ref>`). A page whose section is not in `site.toml`, or whose
+  place an older page has, is listed with the items no section takes. When a
+  page item would replace a section page you wrote or changed, the build
+  stops and says to move it in first:
+
+  ```sh
+  life site import-pages ~/sites/garden --dry-run   # what would move
+  life site import-pages ~/sites/garden             # move them: page items, files removed
+  ```
+
+  Every page you wrote (a page section's pages, an items section's
+  introduction, and with one site the pages in `content/` outside the
+  sections) becomes a published page item at its place, with its title,
+  description (as the summary), date, draft state, weight, menu and tags;
+  `layout` and `type`, the theme's template for the page (`layout: about`),
+  stay on the page; other frontmatter keys become extra keys, which the
+  site does not publish. The
+  files of its page bundle become attachments, and the links to them
+  (`](photo.jpg)`, `{{< image src="photo.jpg" >}}`) point at them. The file is
+  then removed; the next build writes the place from the item. Pages a build
+  wrote and nobody changed, names Life cannot hold (capitals, spaces) and
+  places a page item already has are left where they are. Settings → Website
+  → *Move pages into Life…* does the same.
 - **A site per (sub)domain.** `init --domains` makes every section a Hugo site
   of its own, for themes that serve each part of a site on its own domain
   (`notes.example.org`, `projects.example.org`): the page section `home` is
@@ -1644,7 +1720,7 @@ articles   article_get          read    Read an article
 articles   article_categories   read    List article categories
 articles   article_create       write   Create an article
 articles   article_update       write   Change an article
-articles   article_set_status   write   Mark an article read
+articles   article_set_status   write   Publish or unpublish an article
 articles   article_archive      write   Archive an article
 articles   notebooks_list       read    List notebooks
 articles   tags_list            read    List tags
@@ -1675,6 +1751,13 @@ feeds      feed_archive         write   Archive a feed
 feeds      feed_entries_list    read    List feed entries
 feeds      feed_entry_get       read    Read a feed entry
 feeds      feed_entries_mark    write   Mark feed entries
+galleries  galleries_list       read    List galleries
+galleries  galleries_search     read    Search galleries
+galleries  gallery_get          read    Read a gallery
+galleries  gallery_create       write   Create a gallery
+galleries  gallery_update       write   Change a gallery
+galleries  gallery_set_status   write   Publish or unpublish a gallery
+galleries  gallery_archive      write   Archive a gallery
 ideas      ideas_list           read    List ideas
 ideas      ideas_search         read    Search ideas
 ideas      idea_get             read    Read an idea
@@ -1692,6 +1775,13 @@ memos      memo_get             read    Read a memo
 memos      memo_create          write   Create a memo
 memos      memo_update          write   Change a memo
 memos      memo_archive         write   Archive a memo
+news       news_list            read    List news
+news       news_search          read    Search news
+news       news_get             read    Read a news
+news       news_create          write   Create a news
+news       news_update          write   Change a news
+news       news_set_status      write   Publish or unpublish a news
+news       news_archive         write   Archive a news
 notes      notes_list           read    List notes
 notes      notes_search         read    Search notes
 notes      note_get             read    Read a note
@@ -1699,6 +1789,13 @@ notes      note_categories      read    List note categories
 notes      note_create          write   Create a note
 notes      note_update          write   Change a note
 notes      note_archive         write   Archive a note
+pages      pages_list           read    List pages
+pages      pages_search         read    Search pages
+pages      page_get             read    Read a page
+pages      page_create          write   Create a page
+pages      page_update          write   Change a page
+pages      page_set_status      write   Publish or unpublish a page
+pages      page_archive         write   Archive a page
 projects   projects_list        read    List projects
 projects   projects_search      read    Search projects
 projects   project_get          read    Read a project
@@ -1711,6 +1808,15 @@ tasks      task_get             read    Read a task
 tasks      task_create          write   Create a task
 tasks      task_update          write   Change a task
 tasks      task_done            write   Complete a task
+work       work_list            read    List work
+work       work_search          read    Search work
+work       work_get             read    Read a work
+work       work_categories      read    List work categories
+work       work_create          write   Create a work
+work       work_update          write   Change a work
+work       work_set_status      write   Publish or unpublish a work
+work       work_from_project    write   Make a work item from a project
+work       work_archive         write   Archive a work
 ```
 
 | Tool | What it does |
@@ -1723,9 +1829,14 @@ tasks      task_done            write   Complete a task
 | `note_update` | Changes title, notebook, tags, pinned, `source`, `category` and the body (the whole body, exact replacements, or text appended). It takes the `updated` value the assistant read and is refused if the note changed since, so nothing written elsewhere is overwritten |
 | `note_archive` | Archives a note, or takes it out of the archive |
 | `notebooks_list`, `tags_list` | Notebooks (and the default one) and tags with counts; offered once, by every item toolset |
-| `articles_list`, `articles_search`, `article_get`, `article_categories`, `article_update`, `article_archive` | The same for articles; `articles_list` also filters by `read_status` (`unread`, `reading`, `read`) |
-| `article_create` | A new article: title, body (the content or your notes), notebook, tags, `url`, `author`, `site`, `category`, `published` (YYYY-MM-DD), `read_status` (default `unread`), `rating` (1–5). Refused when an article with the same URL is already saved (archived ones too; a trailing slash does not count): the message names it |
-| `article_set_status` | Sets `read_status` and optionally `rating` (0 takes it away) without an `updated` value |
+| `articles_list`, `articles_search`, `article_get`, `article_categories`, `article_update`, `article_archive` | The same for articles; `articles_list` also filters by `status` (`draft`, `scheduled`, `published`) |
+| `article_create` | A new article, a draft unless `status` says published: title, body, notebook, tags, `status`, `published` (YYYY-MM-DD), `summary`, `cover` (an attachment ID), `url`, `author`, `category`. Refused when an article with the same URL is already saved (archived ones too; a trailing slash does not count): the message names it |
+| `article_set_status` | Publishes an article (`published`, today or on the day given; a later day schedules it) or makes it a draft again, without an `updated` value |
+| `pages_list`, `pages_search`, `page_get`, `page_create`, `page_update`, `page_set_status`, `page_archive` | The same for pages (decision 0129); their fields add `section`, `path`, `menu` and `weight`, and `pages_list` filters by `status` |
+| `news_list`, `news_search`, `news_get`, `news_create`, `news_update`, `news_set_status`, `news_archive` | The same for news (decision 0130); their field `url` is where to read more |
+| `work_list`, `work_search`, `work_get`, `work_categories`, `work_create`, `work_update`, `work_set_status`, `work_archive` | The same for work (decision 0131); fields add `project`, `role`, `client`, `start`, `end`, `url`, `sources` and `category`, and `work_list` filters by `status` and `category`. A `project` must be a project's ID |
+| `work_from_project` | Makes a draft work item from a project, as `life project make-work` |
+| `galleries_list`, `galleries_search`, `gallery_get`, `gallery_create`, `gallery_update`, `gallery_set_status`, `gallery_archive` | The same for galleries (decision 0132); the body is the photo list, so captions and order change with `gallery_update`; photos are added in the app or with `life gallery attach` |
 | `memos_…`, `memo_…` | The same tools for memos: no title needed (the first line is the title), field `due` |
 | `ideas_…`, `idea_…` | The same for ideas; `ideas_list` filters by `status` (`seed`, `growing`, `ready`, `done`, `dropped`) |
 | `idea_promote` | Makes a project from an idea, linked both ways, as `life idea promote` |
@@ -2328,7 +2439,12 @@ at one for its name, as used below):
     that category), *Pin to sidebar* (a saved filter of that category in
     the menu) and *Delete…* (Del: its items go to the category above or to
     none; no item is deleted). Drag a category onto another to put it
-    inside, or onto the empty space to put it at the top. ↑ ↓ move, → opens
+    inside, or onto the empty space to put it at the top (where one of its name
+    is already, it asks before merging them). Drag an item onto
+    a category (or onto an item in it) to file it there, or onto *No
+    category* or the empty space to take it out of its own; with several
+    selected (Ctrl or Shift+click), all of them go. Resting on a closed
+    category opens it. ↑ ↓ move, → opens
     or goes in, ← closes or goes up, Enter opens an item or opens and closes
     a category, Home and End. The tree remembers what is open and whether
     empties are hidden, per type, on this device. On the phone, a tap opens
@@ -2336,20 +2452,27 @@ at one for its name, as used below):
 
   In the middle, the selected item; everything but its text stays at the top
   while the text scrolls:
-  - A breadcrumb: notebook › category › title, each part filtering the list.
+  - A breadcrumb: notebook › category (notes, projects, articles, bookmarks
+    and feeds have one). Both are menus: another notebook moves the item;
+    the category's lists those of its type, empty ones too, with a field to find one or
+    type a new one (`Home / Garden`), and "No category".
   - Read / Edit, pin, the globe (publish), the external editor, and ⋯.
-  - The title, with type, dates, word count and reading time under it.
+  - The title, with the type (a menu: another type converts the item; on the
+    phone, the notebook's and the category's menus are beside it), *Archived* if it is, dates (hover one for its time),
+    word count and reading time under it.
   - The tags as chips: click one to filter by it, × removes it, *+ Tag* adds
     some.
 
   On the right, the Details column (× or Ctrl+Alt+B hides it):
-  - **Properties**: type (changing it converts the item), notebook, the
-    type's fields, created and updated, and Pinned and Archived switches. A
-    category suggests the ones its type uses as you type. A project's
-    sources and websites are links, each with × to remove it, and a field to
-    add one.
+  - **Properties**: the type's fields. The type, notebook, category, dates,
+    pin and Archive are at the top of the item (a whiteboard's Details have
+    them here, its category suggesting the ones notes use as you type). A
+    project's sources and websites are links, each with × to remove it, and a
+    field to add one.
   - **Outline**: the text's headings. Click one to scroll to it; the one you
-    are reading is marked.
+    are reading is marked. While the item is edited, it follows what you
+    type, marks the heading the cursor is under, and a click goes there in
+    the text and the preview.
   - **Links**: links and backlinks in one list, with an arrow for the
     direction (↔ both ways, → to it, ← from it). "Add a link…" (or +)
     searches everything (items, events, tasks, journal entries, contacts) and
@@ -2359,10 +2482,15 @@ at one for its name, as used below):
     it into the text at the cursor, inside the line. Dragging a link onto
     the text puts it where it is dropped.
   - **Attachments**: the item's files. Drop files from the file manager on
-    the section, or browse.
+    the section, or browse. Photos dropped on a gallery join its photo
+    list, one line each at the end; the gallery shows them in rows, and
+    you caption and reorder them in its text.
 
   In ⋯, an idea has "Promote to project" (as `life idea promote`), then
-  "Open the project", and every item has Delete. The globe button publishes
+  "Open the project"; a project has "Make a work item for the website" (as
+  `life project make-work`); a work item's Project field picks one of your
+  projects and opens it. Every item has Archive (or
+  Unarchive) and Delete. The globe button publishes
   the item on the website and, pressed, takes it off (as
   `life <type> publish|unpublish`); a published item shows a globe in the
   list. Building the site stays `life site
@@ -2531,7 +2659,9 @@ at one for its name, as used below):
   events, tasks, journal entries and contacts take none. The item view's
   Attachments panel lists the files: click one to open it in its default
   program; per file, "Save a copy…" (download arrow) copies it elsewhere and
-  "Delete" (bin) removes it; the paper clip at the top adds files at the end of
+  "Delete" (bin) removes it and takes its references out of the item's text,
+  also out of the text being edited (a link inside a sentence leaves its words;
+  code is not touched); the paper clip at the top adds files at the end of
   the body. While the item is edited, the paper clip inserts the new files'
   references at the cursor instead, "Insert" (text cursor) puts a file's
   reference into the text at the cursor ("Insert all" at the top, every
@@ -2692,7 +2822,10 @@ at one for its name, as used below):
     - **Many at once**: Ctrl+click adds a row to the selection, Shift+click
       selects a range, Ctrl+A all. A bar then moves (M), tags (T), keeps to read
       later (L), opens (O), archives (A) or deletes (Del) them. Drag rows onto a
-      folder in the tree or onto a folder tile. J and K move, Space opens the
+      folder in the tree or onto a folder tile. Drag a folder (or a tile) onto
+      another to put it inside, or onto the tree's empty space to put it at the
+      top; it asks before merging into one of the same name. A browser's own
+      root folders stay where they are. J and K move, Space opens the
       details, X selects, E edits, / goes to the search, Escape clears.
     - **+** adds a bookmark: the URL (`go.dev/doc` gets `https://`), and if you
       like a title (else the page's own, fetched from it), a category and *Read
@@ -2725,9 +2858,13 @@ at one for its name, as used below):
     - On a phone: one pane at a time (the views and folders, then the library or
       triage) with a link back; triage's buttons stay at the bottom. A link shared
       from another app opens *Add bookmark* with it. Links are not checked there.
-- **Feeds** (decision 0117): three columns. On the left, *All feeds*, *Starred* and
-  the feeds by category, each with its unread entries (right-click a feed: *Mark all
-  read*, *Read now*, *Open the site*, *Edit feed*). In the middle, the entries of
+- **Feeds** (decision 0117): three columns. On the left, *Today*, *All unread*,
+  *Starred*, *Read later* and the feeds in their folders (their categories; one
+  inside another shows inside it), each with its unread entries, a folder's with
+  those of the folders below it. Right-click a feed or a folder for what it can
+  do. Drag a feed onto a folder, or a folder onto another, to put it inside; onto
+  *No folder* or the empty space to take it out. The keys are those of the tree
+  of notes (arrows, Enter). In the middle, the entries of
   what you picked, newest first, *Unread*, *All* or *Starred*, with the feed, the
   age, the start of the text and the picture; more load as you scroll. On the
   right, the entry: its title (a link to the page), the feed and author, the date,
@@ -2799,7 +2936,8 @@ at one for its name, as used below):
   make one, *Move here* to move. On the desktop, rows drag, the selection
   with them, onto a folder of the list, a folder
   of the tree (a closed one opens when you hold the files over it) or a
-  folder in the path above the list. A folder moves with all it holds; a name
+  folder in the path above the list; the tree's own folders drag the same way.
+  A folder moves with all it holds; a name
   the folder already has is not moved (nothing is replaced), and the notice
   says so. Moving to another share is *later*.
 - **The palette**, Ctrl+K (there is no search button): commands and search in one
@@ -2989,7 +3127,7 @@ The app uses a touch layout on Android (a tablet gets the same one):
 - **One pane at a time**: a list, then the item, task or contact full screen,
   with a link back to the list at the top. Android's Back button goes back too.
 - **Items**: *Details* opens a sheet with the properties, the outline, the
-  links and the attachments; Delete is in ⋯.
+  links and the attachments; Archive and Delete are in ⋯.
 - **Editor**: a plain text area with a toolbar above the keyboard: heading
   (each tap adds a level), bold, italic, list, task, link, `[[` (link to an
   item: a list of matching titles appears as you type) and code, plus 📎 to

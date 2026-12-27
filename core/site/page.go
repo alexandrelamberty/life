@@ -67,7 +67,10 @@ type front struct {
 	Description string         `yaml:"description,omitempty"`
 	Date        string         `yaml:"date"`
 	Lastmod     string         `yaml:"lastmod"`
-	Weight      int            `yaml:"weight,omitempty"` // pinned items first
+	Weight      int            `yaml:"weight,omitempty"` // pinned items first; a page's own
+	Type        string         `yaml:"type,omitempty"`   // a page item's theme template (decision 0133)
+	Layout      string         `yaml:"layout,omitempty"`
+	Menu        map[string]any `yaml:"menu,omitempty"` // a page in the main menu (decision 0129)
 	Tags        []string       `yaml:"tags,omitempty"`
 	Categories  []string       `yaml:"categories,omitempty"`
 	Params      map[string]any `yaml:"params"`
@@ -77,6 +80,13 @@ type front struct {
 // files the body uses, which go next to it. Pure: the same page and lookup
 // give the same bytes.
 func RenderPage(p Page, l Lookup) ([]byte, []File, error) {
+	b, fs, _, err := renderPage(p, l)
+	return b, fs, err
+}
+
+// renderPage is RenderPage that also returns the page's frontmatter, which
+// the build's feed of the whole site reads (feed.go).
+func renderPage(p Page, l Lookup) ([]byte, []File, front, error) {
 	it := p.Item
 	f := front{
 		Title:   it.DisplayTitle(),
@@ -93,6 +103,9 @@ func RenderPage(p Page, l Lookup) ([]byte, []File, error) {
 	if d, ok := it.Extra[DescriptionKey].(string); ok {
 		f.Description = strings.TrimSpace(d)
 	}
+	if a, ok := it.Extra[AnnounceKey].(bool); ok && a {
+		f.Params[AnnounceKey] = true
+	}
 	switch c := it.Extra[CoverKey].(type) {
 	case bool:
 		if c {
@@ -103,16 +116,54 @@ func RenderPage(p Page, l Lookup) ([]byte, []File, error) {
 			f.Params[CoverKey] = c
 		}
 	}
+	bf := bundleFiles{lookup: l}
+	web, isWeb := it.Meta.(model.WebMeta)
+	if isWeb {
+		// A website item (decision 0127): dated on its publish day, its
+		// summary the description and its cover one of its attachments.
+		w := web.Web()
+		if w.Published != "" {
+			f.Date = string(w.Published)
+		}
+		if s := strings.TrimSpace(w.Summary); s != "" {
+			f.Description = s
+		}
+		if w.Cover != "" {
+			if name, _, ok := bf.add(w.Cover); ok {
+				f.Params[CoverKey] = name
+			}
+		}
+	}
+	if pm, ok := it.Meta.(*model.PageMeta); ok {
+		f.Weight = pm.Weight
+		// The theme's template for the page, as a page file says it
+		// (layout: about): kept by the import as extra keys (decision 0133).
+		for key, dst := range map[string]*string{"layout": &f.Layout, "type": &f.Type} {
+			if v, ok := it.Extra[key].(string); ok && templateName.MatchString(strings.TrimSpace(v)) {
+				*dst = strings.TrimSpace(v)
+			}
+		}
+		if pm.InMenu() {
+			entry := map[string]any{"name": f.Title}
+			if pm.Weight != 0 {
+				entry["weight"] = pm.Weight
+			}
+			f.Menu = map[string]any{"main": entry}
+		}
+	}
 	if it.Meta != nil {
 		b, err := json.Marshal(it.Meta)
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, front{}, err
 		}
 		var m map[string]any
 		if err := json.Unmarshal(b, &m); err != nil {
-			return nil, nil, err
+			return nil, nil, front{}, err
 		}
 		for k, v := range m {
+			if isWeb && webOnly[k] || it.Type == model.TypePage && pageOnly[k] {
+				continue
+			}
 			if v != nil && v != "" {
 				f.Params[k] = v
 			}
@@ -120,13 +171,31 @@ func RenderPage(p Page, l Lookup) ([]byte, []File, error) {
 		if cat, _ := m["category"].(string); cat != "" {
 			f.Categories = []string{cat}
 		}
+		if wm, ok := it.Meta.(*model.WorkMeta); ok && wm.Project != "" {
+			// A work's project (decision 0131) is a link when the project is
+			// published, else nothing: its ID tells a visitor nothing.
+			delete(f.Params, "project")
+			if l.Page != nil {
+				if t, ok := l.Page(wm.Project); ok {
+					f.Params["project"] = map[string]any{"title": t.Item.DisplayTitle(), "url": relURL(p, t, l.Base)}
+				}
+			}
+		}
+		if u, _ := m["url"].(string); it.Type == model.TypeArticle && u != "" {
+			f.Params["canonical"] = u // where it first appeared; a news item's url stays params.url, where to read more
+		}
+	}
+	// A gallery's photos and a whiteboard's picture (decision 0132); the
+	// first is the cover when none is chosen.
+	src, pictures := pictureBody(it, &bf)
+	if _, set := f.Params[CoverKey]; !set && pictures.first != "" {
+		f.Params[CoverKey] = pictures.first
 	}
 	fm, err := yaml.Marshal(f)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, front{}, err
 	}
-	bf := bundleFiles{lookup: l}
-	body := transformBody(it.Body, p, l, &bf)
+	body := pictures.restore(transformBody(src, p, l, &bf))
 	var b bytes.Buffer
 	b.WriteString("---\n")
 	b.Write(fm)
@@ -135,8 +204,20 @@ func RenderPage(p Page, l Lookup) ([]byte, []File, error) {
 	if !strings.HasSuffix(body, "\n") {
 		b.WriteByte('\n')
 	}
-	return b.Bytes(), bf.files, nil
+	return b.Bytes(), bf.files, f, nil
 }
+
+// templateName is a Hugo layout or content type a page may name: a name
+// and path segments, nothing that leaves the layouts folder.
+var templateName = regexp.MustCompile(`^[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)*$`)
+
+// webOnly are the website fields that are the page's date, description
+// and cover rather than params; status is always published on the site.
+var webOnly = map[string]bool{"status": true, "published": true, "summary": true, "cover": true}
+
+// pageOnly are a page's fields that say where it goes and its menu entry,
+// not params (decision 0129).
+var pageOnly = map[string]bool{"section": true, "path": true, "menu": true, "weight": true}
 
 // bundleFiles names the attachments of one page, each once.
 type bundleFiles struct {
@@ -410,18 +491,39 @@ func transformInline(line string, p Page, l Lookup, bf *bundleFiles) string {
 }
 
 // relURL is the link from page p to page t, relative so the site works
-// under any base URL: every page is /<section>/<slug>/. Between sections
-// that are sites of their own (base set), the link is absolute.
+// under any base URL: from p's folder (Dir) up to where the two paths part,
+// then down to t's. Between sections that are sites of their own (base
+// set), the link is absolute.
 func relURL(p, t Page, base func(string) string) string {
-	if p.Section == t.Section {
-		return "../" + t.Slug + "/"
-	}
-	if base != nil {
+	if base != nil && p.Section != t.Section {
 		if b := base(t.Section); b != "" {
-			return strings.TrimSuffix(b, "/") + "/" + t.Section + "/" + t.Slug + "/"
+			return strings.TrimSuffix(b, "/") + t.URL()
 		}
 	}
-	return "../../" + t.Section + "/" + t.Slug + "/"
+	from, to := levels(p.dir()), levels(t.dir())
+	n := 0
+	for n < len(from) && n < len(to) && from[n] == to[n] {
+		n++
+	}
+	if n == len(from) && n == len(to) {
+		return "./"
+	}
+	if n == len(to) && n > 0 && len(from) > n { // t is above p: say its name
+		n--
+	}
+	rel := strings.Repeat("../", len(from)-n) + strings.Join(to[n:], "/")
+	if len(to) > n {
+		rel += "/"
+	}
+	return rel
+}
+
+// levels splits a page folder into its path levels ("" has none).
+func levels(dir string) []string {
+	if dir == "" {
+		return nil
+	}
+	return strings.Split(dir, "/")
 }
 
 func escapeLabel(s string) string {

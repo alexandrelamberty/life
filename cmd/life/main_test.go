@@ -321,6 +321,21 @@ func TestSetConvertPromote(t *testing.T) {
 	if !strings.Contains(c.ok("project", "show", p), "title: Read-later app") {
 		t.Error("project not created")
 	}
+	w := id(c.ok("project", "make-work", p))
+	if show := c.ok("work", "show", w); !strings.Contains(show, "project: "+p) || !strings.Contains(show, "status: draft") {
+		t.Errorf("work from the project:\n%s", show)
+	}
+	c.fails(exitInvalid, "work", "set", w, "project="+i)
+
+	g := id(c.ok("gallery", "new", "Summer", "--no-edit"))
+	pic := filepath.Join(t.TempDir(), "lake.png")
+	if err := os.WriteFile(pic, []byte("\x89PNG\r\n\x1a\n rest"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	c.ok("gallery", "attach", g, pic)
+	if body := c.ok("gallery", "show", g, "--raw"); !strings.HasPrefix(body, "![](attachment:") {
+		t.Errorf("gallery body %q", body)
+	}
 
 	n := id(c.ok("note", "new", "Convert me", "--no-edit"))
 	c.ok("note", "set", n, "source=https://example.com")
@@ -335,9 +350,54 @@ func TestSetConvertPromote(t *testing.T) {
 	}
 	c.fails(exitUsage, "note", "convert", n, "recipe")
 
-	a := id(c.ok("article", "add", "https://example.com/post", "--tag", "go"))
-	if !strings.Contains(c.ok("article", "show", a), "url: https://example.com/post") {
-		t.Error("article add")
+	// Articles are no longer saved by URL (decision 0127): the old command
+	// says where reading later went.
+	if msg := c.fails(exitUsage, "article", "add", "https://example.com/post", "--tag", "go"); !strings.Contains(msg, "life bookmark add --later") {
+		t.Errorf("article add: %s", msg)
+	}
+}
+
+// Website items are published by their status (decision 0127): publish
+// sets today or --on's day, a later day schedules, unpublish makes a draft.
+func TestArticlePublish(t *testing.T) {
+	c := newCLI(t)
+	a := id(c.ok("article", "new", "Runners", "--no-edit"))
+	if out := c.ok("article", "show", a); !strings.Contains(out, "status: draft") {
+		t.Errorf("a new article is a draft:\n%s", out)
+	}
+	if !strings.Contains(c.ok("article", "list", "--status", "draft"), "Runners") {
+		t.Error("list --status draft")
+	}
+	c.ok("article", "publish", a, "--on", "2099-01-05")
+	if out := c.ok("article", "show", a); !strings.Contains(out, "status: published") || !strings.Contains(out, "published: 2099-01-05") {
+		t.Errorf("published on a day:\n%s", out)
+	}
+	if !strings.Contains(c.ok("article", "list", "--status", "scheduled"), "Runners") || strings.Contains(c.ok("article", "list", "--status", "published"), "Runners") {
+		t.Error("a later day is scheduled, not published")
+	}
+	if !strings.Contains(c.ok("article", "list"), "scheduled") {
+		t.Error("the list's status column says scheduled")
+	}
+	c.ok("article", "unpublish", a)
+	if out := c.ok("article", "show", a); !strings.Contains(out, "status: draft") || !strings.Contains(out, "published: 2099-01-05") {
+		t.Errorf("unpublished keeps the planned day:\n%s", out)
+	}
+	if _, msg, code := c.runIn("", "article", "unpublish", a); code != exitOK || !strings.Contains(msg, "is already a draft") {
+		t.Errorf("unpublish twice: exit %d %s", code, msg)
+	}
+	c.fails(exitInvalid, "article", "set", a, "rating=4")
+	c.fails(exitInvalid, "article", "set", a, "status=unread")
+	c.ok("article", "set", a, "summary=Build everywhere.")
+	// A note still uses the globe.
+	n := id(c.ok("note", "new", "Garden", "--no-edit"))
+	c.ok("note", "publish", n)
+	if !strings.Contains(c.ok("note", "show", n), "publish: true") {
+		t.Error("note publish")
+	}
+	// Read later is a bookmark's.
+	b := id(c.ok("bookmark", "add", "https://go.dev/blog/", "--later"))
+	if !strings.Contains(c.ok("bookmark", "show", b), "read_status: unread") {
+		t.Error("bookmark add --later")
 	}
 }
 
