@@ -39,27 +39,6 @@ func (s *shell) showMain() {
 	s.main.Focus()
 }
 
-// workScreen is the screen of the focused window or the pointer; nil when
-// unknown (Wails then picks).
-func (s *shell) workScreen() *application.Screen {
-	x, y, ok := focusPoint()
-	if !ok {
-		return nil
-	}
-	return screenAt(s.app.Screen.GetAll(), x, y)
-}
-
-// screenAt is the screen whose physical bounds hold (x, y), or nil.
-func screenAt(screens []*application.Screen, x, y int) *application.Screen {
-	for _, sc := range screens {
-		b := sc.PhysicalBounds
-		if x >= b.X && x < b.X+b.Width && y >= b.Y && y < b.Y+b.Height {
-			return sc
-		}
-	}
-	return nil
-}
-
 func (s *shell) openURL(url string) error { return s.app.Browser.OpenURL(url) }
 
 func (s *shell) attachFiles(itemID string, insert bool) ([]services.Attachment, error) {

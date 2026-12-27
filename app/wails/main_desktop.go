@@ -191,9 +191,8 @@ func run(l launch) error {
 	})
 	ui.tray()
 	// Once the app runs: marking a window for the window manager needs
-	// GTK's main loop, and placing it the list of screens. The small windows
-	// are then made ahead of use (quick_desktop.go). The main window is
-	// placed by the system, like any other window.
+	// GTK's main loop. The small windows are then made ahead of use
+	// (quick_desktop.go).
 	app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
 		l.showQuick(ui)
 		ui.warmQuick()

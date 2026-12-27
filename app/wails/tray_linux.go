@@ -111,30 +111,14 @@ func (s *shell) toggleTrayMenu(t *xtray.Tray, x, y int) {
 	w.Focus()
 }
 
-// focusPoint is where the user works on an X11 display (xtray.FocusPoint).
-func focusPoint() (x, y int, ok bool) { return xtray.FocusPoint() }
-
 // floatWindow makes a small window float under a tiling window manager
 // (decision 0047): realized but not yet shown, it is marked a dialog. Call
-// it on a hidden window, then show it. It returns the window's X11 id (0
-// on another display), for placeWindow.
-func floatWindow(w *application.WebviewWindow) uint32 {
+// it on a hidden window, then show it. Off X11 it does nothing.
+func floatWindow(w *application.WebviewWindow) {
 	xid := xWindowID(w)
 	if xid != 0 {
 		if err := xtray.Dialog(xid); err != nil {
 			log.Printf("window %s: %v", w.Name(), err)
-		}
-	}
-	return xid
-}
-
-// placeWindow asks the window manager to put the X11 window xid at (x, y)
-// with the size w×h: GTK4 cannot move a window itself, and a hidden window
-// shown again does not keep its size.
-func placeWindow(xid uint32, x, y, w, h int) {
-	if xid != 0 {
-		if err := xtray.Place(xid, x, y, w, h); err != nil {
-			log.Printf("window place: %v", err)
 		}
 	}
 }

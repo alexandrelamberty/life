@@ -105,6 +105,9 @@ which came out only as pre-releases: see its section in
   beside the text while you edit (decision 0134).
 - Deleting an attachment also takes it out of the item's text.
 - Feeds opens faster with many feeds.
+- Quick capture, the quick list, the viewers, the palette and popped-out
+  files open where the system puts them: the app no longer looks up screens
+  to centre them (decision 0141).
 
 ### Upgrading
 

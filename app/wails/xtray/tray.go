@@ -327,38 +327,6 @@ func (t *Tray) MovePopup(xid uint32, x, y int) {
 	t.conn.Sync()
 }
 
-// FocusPoint is the centre of the focused window (_NET_ACTIVE_WINDOW), or
-// else the pointer, in root coordinates: where the user is working, for
-// placing a new window on that screen. ok is false without an X display.
-func FocusPoint() (x, y int, ok bool) {
-	conn, err := xgb.NewConn()
-	if err != nil {
-		return 0, 0, false
-	}
-	defer conn.Close()
-	root := xproto.Setup(conn).DefaultScreen(conn).Root
-	if a, err := xproto.InternAtom(conn, true, uint16(len("_NET_ACTIVE_WINDOW")), "_NET_ACTIVE_WINDOW").Reply(); err == nil && a.Atom != 0 {
-		p, err := xproto.GetProperty(conn, false, root, a.Atom, xproto.AtomWindow, 0, 1).Reply()
-		if err == nil && p.ValueLen == 1 && len(p.Value) >= 4 {
-			win := xproto.Window(uint32(p.Value[0]) | uint32(p.Value[1])<<8 | uint32(p.Value[2])<<16 | uint32(p.Value[3])<<24)
-			if win != 0 {
-				g, err := xproto.GetGeometry(conn, xproto.Drawable(win)).Reply()
-				if err == nil {
-					t, err := xproto.TranslateCoordinates(conn, win, root, 0, 0).Reply()
-					if err == nil {
-						return int(t.DstX) + int(g.Width)/2, int(t.DstY) + int(g.Height)/2, true
-					}
-				}
-			}
-		}
-	}
-	q, err := xproto.QueryPointer(conn, root).Reply()
-	if err != nil {
-		return 0, 0, false
-	}
-	return int(q.RootX), int(q.RootY), true
-}
-
 // Dialog marks the window xid as a dialog (_NET_WM_WINDOW_TYPE_DIALOG),
 // which tiling window managers such as i3 float, on a connection of its
 // own: for small windows of the app that are not the tray's. Call it
@@ -386,17 +354,4 @@ func Dialog(xid uint32) error {
 	}
 	return xproto.ChangePropertyChecked(conn, xproto.PropModeReplace, xproto.Window(xid), typ, xproto.AtomAtom, 32, 1,
 		le32(uint32(dialog))).Check()
-}
-
-// Place asks the window manager to put the window xid at (x, y) with the
-// size w×h, on a connection of its own.
-func Place(xid uint32, x, y, w, h int) error {
-	conn, err := xgb.NewConn()
-	if err != nil {
-		return err
-	}
-	defer conn.Close()
-	mask := uint16(xproto.ConfigWindowX | xproto.ConfigWindowY | xproto.ConfigWindowWidth | xproto.ConfigWindowHeight)
-	return xproto.ConfigureWindowChecked(conn, xproto.Window(xid), mask,
-		[]uint32{uint32(int32(x)), uint32(int32(y)), uint32(w), uint32(h)}).Check()
 }

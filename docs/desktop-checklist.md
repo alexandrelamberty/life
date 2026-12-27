@@ -42,8 +42,9 @@ Note the date, the commit (`life-desktop --version`) and anything that fails.
       saves and closes, Shift+Enter adds a line, Ctrl+Enter saves and opens
       the memo, Escape closes without saving. Palette → New → Task opens it
       on task with the focus in the text.
-- [x] With two screens, quick capture opens on the screen of the focused
-      window (X11), not on the first monitor.
+- [ ] Quick capture, the list, the viewer, the palette and a popped-out file
+      open whole and at their size, also after being closed and opened again,
+      with one screen and with two (where is up to the system, decision 0141).
 - [ ] The main window opens where the system places it, as any other
       window (it is no longer centred by the app); moved, then hidden and
       shown from the tray, it keeps its place.
