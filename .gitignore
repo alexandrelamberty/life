@@ -1,4 +1,6 @@
 /bin/
+/life
+/lifed
 /dist/
 *.db
 *.db-wal
