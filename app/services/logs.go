@@ -18,8 +18,8 @@ import (
 	"life/core/model"
 )
 
-// The app's log (decision 0067): what the app tells about itself (the tray,
-// windows, sync runs, errors) goes to app.log in the state directory, one
+// The app's log (decision 0067): what the app tells about itself (windows,
+// sync runs, errors) goes to app.log in the state directory, one
 // line per record, and Settings → Logs shows it. The file is capped:
 // past LogMaxBytes it becomes app.log.1 (the one before is dropped) and a
 // new app.log starts, so the log never takes more than twice that.

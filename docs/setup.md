@@ -2258,8 +2258,9 @@ life-desktop --db /path/to/life.db    # another database (as life --db)
 
 The app runs once per user: a second `life-desktop` hands its request to the
 running app and exits. The main window opens where the system places it, as
-any other window. Closing the main window hides it; the app keeps syncing
-from its tray icon (Search…, New memo…, Memos, Notes, Open Life, Sync now, Quit).
+any other window. Closing the main window hides it: the app keeps
+syncing and reminding, and starting `life-desktop` again shows it. *Quit Life* in
+the palette (Ctrl+K), or Ctrl+Q, ends it. There is no tray icon (decision 0142).
 
 **Notifications** (decisions 0091, 0092). While the app runs, it reminds
 you: an event's alarms, a task's alarms or due time, a memo's due date, each
@@ -2303,15 +2304,6 @@ package and the like) are found too. An item with `lang: fr` in its
 frontmatter is checked in French. See `[app.spell]` in
 [configuration](configuration.md).
 
-**The tray icon on i3, polybar, tint2…** Desktops with a StatusNotifierItem host
-(KDE, GNOME with the AppIndicator extension, waybar, xfce4-panel) show the
-app's icon and native menu. Panels with only the older XEmbed tray (polybar's
-`tray` module, i3bar, tint2, stalonetray) have no such host; there the app docks
-its own icon (decision 0046): a left click opens Life, a middle click quick
-capture, and a right click opens the menu in a small window under the pointer
-(Escape or a click elsewhere closes it). The app looks for a host when it
-starts: restart it after changing panels.
-
 **Quick capture from a key.** The app does not grab keys itself. Bind the command
 `life-desktop --capture` to a key in your desktop's keyboard shortcut settings
 (GNOME: Settings → Keyboard → Custom Shortcuts; KDE: Shortcuts → Custom
@@ -2324,7 +2316,7 @@ dialog, so tiling window managers such as i3 float it; on sway, make the window
 titled "Quick capture" float.
 
 **Quick list and quick viewer.** `life-desktop --list memo` (or `note`,
-`project`, `idea`, `article`; the tray has Memos and Notes) opens a small
+`project`, `idea`, `article`) opens a small
 window with the items of that type, most recently changed first, without the
 main window. Type to filter: every word must be in the title, the excerpt, a
 tag (`#go`) or the category; accents and case do not matter. ↑/↓ and
@@ -2353,7 +2345,7 @@ bindsym $mod+m exec life-desktop --list memo
 bindsym $mod+Shift+n exec life-desktop --list note
 ```
 
-**The command palette window.** `life-desktop --palette` (or tray → Search…)
+**The command palette window.** `life-desktop --palette`
 opens the palette of Ctrl+K in a window of its own, without the main window,
 like a launcher: a command runs and the window closes; it also closes when it
 loses the focus. Go to → Memos, Notes, Projects, Ideas or Articles opens the

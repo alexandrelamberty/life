@@ -11,7 +11,7 @@ import (
 )
 
 // shell is the platform around the services: windows, opening links and
-// files, and on the desktop the tray. Its methods are bound too (UIService
+// files, and quitting. Its methods are bound too (UIService
 // in the frontend). The bound methods are declared here only, so the
 // bindings are the same whichever platform generates them; the work is in
 // shell_desktop.go and shell_android.go.
@@ -32,7 +32,6 @@ type shell struct {
 	// reusable viewer shows.
 	viewerWins map[string]*application.WebviewWindow
 	viewerItem string
-	menu       *application.WebviewWindow // the XEmbed tray's menu (tray_linux.go)
 }
 
 // ServiceName names the service in the bindings.
@@ -69,11 +68,9 @@ func (s *shell) OpenFile(attID string) error { return s.openFile(attID) }
 // the viewer gives the focus back to the quick list when it is open.
 func (s *shell) CloseQuick(name string) { s.closeQuick(name) }
 
-// TrayMenu runs an entry of the tray menu window and hides the window:
-// palette, capture, memos, notes, open, sync or quit (decisions 0046 to
-// 0048). Not on Android:
-// ErrNotOnPlatform.
-func (s *shell) TrayMenu(action string) error { return s.trayMenu(action) }
+// Quit ends the desktop app: closing its window only hides it (decision
+// 0142). Nothing on Android.
+func (s *shell) Quit() { s.quitApp() }
 
 // OpenURL opens a web, mail or phone link in the program the system
 // chooses; the app's own window never navigates away.

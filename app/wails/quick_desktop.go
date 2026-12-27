@@ -20,7 +20,7 @@ import (
 
 // The small windows (decisions 0030, 0047, 0048): quick capture, the quick
 // list of one item type, the quick viewer of one item and the command
-// palette, which `--capture`, `--list`, `--view`, `--palette`, the tray and
+// palette, which `--capture`, `--list`, `--view`, `--palette` and
 // the palette open without the main window.
 //
 // A web view takes a while to start, so each is made once, hidden, soon

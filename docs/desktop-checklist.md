@@ -1,6 +1,6 @@
 # Desktop app checklist
 
-What the tests cannot check in `life-desktop`: windows, the tray, dialogs,
+What the tests cannot check in `life-desktop`: windows, dialogs,
 the clipboard, drag and drop, and the real webview. Go through this list on
 Linux before calling a desktop change done, and once at the start of the M5
 daily-use check. Behaviour behind these screens is tested in `app/services`
@@ -27,16 +27,10 @@ Note the date, the commit (`life-desktop --version`) and anything that fails.
 - [x] A second `life-desktop` brings the running window to the front and exits.
       `life-desktop --open calendar` and `--open item/<id>` open those pages
       in the running app.
-- [x] Closing the main window hides it; the tray icon stays. Tray → Open Life
-      shows it again; tray → Quit ends the process (`pgrep life-desktop` is
-      empty).
-- [x] On a panel with an XEmbed tray only (polybar, i3bar, tint2): the icon
-      shows in the tray at its size, over the bar's background. Left click
-      opens Life; middle click quick capture; right click opens the menu
-      window under the pointer, in the app's theme; arrows move, Enter runs
-      an entry, Escape or a click elsewhere closes it. Restarting the panel
-      brings the icon back.
-- [x] `life-desktop --capture` (and tray → New memo…) opens the small
+- [ ] Closing the main window hides it; `life-desktop` shows it again. Quit Life
+      in the palette, and Ctrl+Q, end the process (`pgrep life-desktop` is
+      empty). No tray icon (decision 0142).
+- [x] `life-desktop --capture` opens the small
       "Quick capture" window with the focus on the memo button; Tab or →
       moves to task, Enter takes it and goes to the text. In the text, Enter
       saves and closes, Shift+Enter adds a line, Ctrl+Enter saves and opens
@@ -47,11 +41,11 @@ Note the date, the commit (`life-desktop --version`) and anything that fails.
       with one screen and with two (where is up to the system, decision 0141).
 - [ ] The main window opens where the system places it, as any other
       window (it is no longer centred by the app); moved, then hidden and
-      shown from the tray, it keeps its place.
+      shown again, it keeps its place.
 - [x] On i3, quick capture, the quick list and the quick viewer float
       without a rule in the i3 config.
-- [x] `life-desktop --list memo` (and tray → Memos) opens the quick list of
-      memos only, without the main window; tray → Notes, or `--list note`
+- [x] `life-desktop --list memo` opens the quick list of
+      memos only, without the main window; `--list note`
       while it is open, shows the notes in the same window. Typing filters
       (words, `#tag`, accents ignored); ↑/↓ select; Enter or a click opens the
       quick viewer and closes the list; Escape clears the filter, then closes.
@@ -98,7 +92,7 @@ Note the date, the commit (`life-desktop --version`) and anything that fails.
       opens a new note in the editor; `>` hides the search results; a command
       used last comes first next time; Theme: dark changes the theme. 
       - There is no New item command ?
-- [] `life-desktop --palette` (and tray → Search…) opens "Search — Life"
+- [] `life-desktop --palette` opens "Search — Life"
       alone, floating, on the focused screen. A command runs and the window
       closes (Go to Tasks shows Life on Tasks; New → Task opens quick capture
       on Task; Go to Notes opens the quick list of notes, not Life). Enter on

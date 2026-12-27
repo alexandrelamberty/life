@@ -14,7 +14,7 @@ An **L with a dot**, "L.", in white on a tile of the app's accent green.
 | --- | --- |
 | `mark.svg` | The mark alone, in `currentColor` |
 | `icon.svg` | The app icon: white mark on green |
-| `icon-small.svg` | The same with a bigger mark, for 32 px and below (tray, favicon) |
+| `icon-small.svg` | The same with a bigger mark, for 32 px and below (favicon) |
 | `icon-light.svg`, `icon-dark.svg`, `icon-mint.svg` | Variants: on off-white, on dark grey, on mint |
 
 ## The pictures
@@ -85,7 +85,6 @@ Sans font; `run.sh` lists what it needs at its top.
 - `app/wails/build/appicon.png` (1024 px) and `appicon.svg`: window, Linux
   packages and AppImage, and the source of `windows/icon.ico` and
   `darwin/icons.icns`
-- `app/wails/build/trayicon.png` (64 px): the tray, embedded by `shell_desktop.go`
 - `app/wails/build/android/app/src/main/res/`: `mipmap-*/ic_launcher*.png`,
   `mipmap-anydpi-v26/ic_launcher*.xml`, `drawable/ic_launcher_foreground.xml`,
   `values/ic_launcher_background.xml`

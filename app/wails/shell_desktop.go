@@ -3,8 +3,6 @@
 package main
 
 import (
-	_ "embed"
-	"fmt"
 	"os"
 	"path"
 
@@ -149,65 +147,7 @@ func (s *shell) saveServerBackup(name string) (bool, error) {
 	return true, s.svc.Server.SaveBackup(name, dest)
 }
 
-// The tray's icon: the app icon with a bigger mark, legible at 16–24 px
-// (docs/brand, decision 0125).
-//
-//go:embed build/trayicon.png
-var trayIcon []byte
-
-// tray adds the system tray menu (section 12, "Desktop specifics"): Wails'
-// StatusNotifierItem, or on an X11 panel without a host for it the app's
-// own XEmbed icon (tray_linux.go, decision 0046).
-func (s *shell) tray() {
-	if !sniHost() && s.xembedTray() {
-		return
-	}
-	t := s.app.SystemTray.New()
-	t.SetIcon(trayIcon)
-	t.SetTooltip("Life")
-	m := application.NewMenu()
-	m.Add(s.svc.T("tray.search")).OnClick(func(*application.Context) { s.showPalette() })
-	m.Add(s.svc.T("tray.new_memo")).OnClick(func(*application.Context) { s.showCapture() })
-	m.Add(s.svc.T("types.memo")).OnClick(func(*application.Context) { s.showList("memo") })
-	m.Add(s.svc.T("types.note")).OnClick(func(*application.Context) { s.showList("note") })
-	m.Add(s.svc.T("tray.open")).OnClick(func(*application.Context) { s.showMain() })
-	m.Add(s.svc.T("sync.now")).OnClick(func(*application.Context) {
-		go s.svc.Sync.SyncNow(false)
-	})
-	m.AddSeparator()
-	m.Add(s.svc.T("tray.quit")).OnClick(func(*application.Context) { s.app.Quit() })
-	t.SetMenu(m)
-	t.OnClick(func() { s.showMain() })
-}
-
-// trayMenu runs an entry of the XEmbed tray's menu window.
-func (s *shell) trayMenu(action string) error {
-	s.mu.Lock()
-	menu := s.menu
-	s.mu.Unlock()
-	if menu != nil {
-		menu.Hide()
-	}
-	switch action {
-	case "palette":
-		s.showPalette()
-	case "capture":
-		s.showCapture()
-	case "memos":
-		s.showList("memo")
-	case "notes":
-		s.showList("note")
-	case "open":
-		s.showMain()
-	case "sync":
-		go s.svc.Sync.SyncNow(false)
-	case "quit":
-		s.app.Quit()
-	default:
-		return fmt.Errorf("unknown tray menu entry %q", action)
-	}
-	return nil
-}
+func (s *shell) quitApp() { s.app.Quit() }
 
 func (s *shell) safeArea() Insets { return Insets{} }
 

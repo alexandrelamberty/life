@@ -108,6 +108,9 @@ which came out only as pre-releases: see its section in
 - Quick capture, the quick list, the viewers, the palette and popped-out
   files open where the system puts them: the app no longer looks up screens
   to centre them (decision 0141).
+- No tray icon any more, nor the app's own one for i3 and polybar (decision
+  0142). Closing the window still leaves Life running: start it again to
+  see it, and quit with *Quit Life* in the palette or Ctrl+Q.
 
 ### Upgrading
 
@@ -235,7 +238,7 @@ in the desktop app, the Android app and the CLI.
 - Today's "n overdue" opens the Tasks screen on the Overdue tab with the
   task due longest ago selected (it opened the Open tab, nothing selected).
 - The task drawer's title wraps onto more lines instead of being cut off.
-- A logo of its own: the desktop app, its tray, the Linux packages, the
+- A logo of its own: the desktop app, the Linux packages, the
   Windows installer, the Android launcher (now an adaptive icon, themed on
   Android 13) and the browser extension show the green "L." tile instead
   of Wails' "W" (decision 0125).

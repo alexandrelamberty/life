@@ -18,9 +18,8 @@ on another computer.
   the standard Wails way; Wails and the window manager choose the place. Gone:
   `workScreen`, `screenAt`, `centre`, `placeWindow`, `xtray.FocusPoint`,
   `xtray.Place`, and the step between viewers of their own.
-- Two things about X11 stay, as they are not about screens: the small windows
-  are marked dialogs so that tiling window managers float them (0047), and the
-  menu of the XEmbed tray icon opens at the click, as any menu (0046).
+- One thing about X11 stays, as it is not about screens: the small windows are
+  marked dialogs so that tiling window managers float them (0047).
 - The app sets no graphics option either: WebKitGTK and the system's drivers
   choose how to draw.
 

@@ -1,6 +1,6 @@
 //go:build !android
 
-// The desktop program: the tray, quick capture and a second launch handing
+// The desktop program: quick capture and a second launch handing
 // its request to the running app.
 //
 // `life-desktop --capture` opens the quick-capture window. When the app is
@@ -131,7 +131,7 @@ func run(l launch) error {
 	if err != nil {
 		return err
 	}
-	// The tray's and the windows' log.Printf go to app.log too (decision 0067).
+	// The windows' log.Printf go to app.log too (decision 0067).
 	slog.SetDefault(svc.Logger())
 	ui := &shell{svc: svc}
 	bound := boundServices(svc, ui)
@@ -183,13 +183,13 @@ func run(l launch) error {
 	ui.main.OnWindowEvent(events.Common.WindowFilesDropped, func(e *application.WindowEvent) {
 		app.Event.Emit("files:dropped", filesDropped(e.Context().DroppedFiles(), e.Context().DropTargetDetails()))
 	})
-	// Closing the main window hides it: the app keeps syncing from the tray,
-	// whose Quit ends it (decision 0030).
+	// Closing the main window hides it: the app keeps syncing and reminding.
+	// Starting it again shows the window; Quit Life (the palette, Ctrl+Q)
+	// ends it (decision 0142).
 	ui.main.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {
 		e.Cancel()
 		ui.main.Hide()
 	})
-	ui.tray()
 	// Once the app runs: marking a window for the window manager needs
 	// GTK's main loop. The small windows are then made ahead of use
 	// (quick_desktop.go).
