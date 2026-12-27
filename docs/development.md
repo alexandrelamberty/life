@@ -260,6 +260,18 @@ Parts planned for later milestones are listed in spec section 4.
   iCalendar text. Test them through an in-memory MCP client
   (`connect` in `core/mcp/mcp_test.go`), and check that writes leave an outbox
   row.
+- Dragging: a screen sets only the data of a drag. `lib/dragimage.ts` gives
+  every drag its picture, at the pointer; in a wide row, mark the part to
+  show with `data-drag-image` (decision 0136). WebKitGTK sends a pointer move
+  with no button down just after every `dragstart`, and not always a
+  `dragend`: test a drag by its drop, in the real app. What
+  drops on a tree starts with `startDrag` (`lib/treedrag.ts`).
+- Trees: there is one, `components/Tree.svelte` (decision 0138). A screen turns
+  its data into rows (`lib/tree.ts`, flat and in order) and says what they
+  show and what a move does; folding, keys, the menu and dragging are the
+  component's. Never write another: add what is missing to it. Rows are many:
+  keep `svelte:element`, `:has()` and gradients out of them, and pass data
+  loaded again through `keepSame`.
 - The desktop frontend calls `app/services` only through the generated bindings
   (re-exported by `src/lib/api.ts`). Logic that can be a pure function (dates,
   calendar layout, routes, `[[` detection, the phone editor's toolbar, swipe

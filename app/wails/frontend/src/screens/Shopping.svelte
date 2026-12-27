@@ -13,7 +13,6 @@
   import EmptyState from '../components/ui/EmptyState.svelte'
   import { TaskService, message, type Collection, type Task } from '../lib/api'
   import { startOfWeek, type WeekStart } from '../lib/dates'
-  import { holdDragImage } from '../lib/dragimage'
   import { moveData, moveMessage, moveType, readMove } from '../lib/move'
   import { href } from '../lib/route'
   import { shoppingColumns } from '../lib/shopping'
@@ -89,7 +88,6 @@
 
   function dragStart(e: DragEvent, task: Task) {
     if (!e.dataTransfer) return
-    holdDragImage(e)
     e.dataTransfer.setData(moveType('task'), moveData('task', [task.id]))
     e.dataTransfer.effectAllowed = 'move'
     // Faded after the picture is taken, so the picture is the entry as it was.

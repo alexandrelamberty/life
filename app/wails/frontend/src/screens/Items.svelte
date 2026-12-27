@@ -42,6 +42,7 @@
   import ItemView from './ItemView.svelte'
   import { BookmarkService, ItemService, UI, message, type Category, type CategoryNode, type Collection, type ItemSummary, type Tag } from '../lib/api'
   import { categorized, categoryOptions, categoryProblem, normalizeCategory } from '../lib/categories'
+  import { mayMove } from '../lib/foldermerge'
   import { allPaths, joinPath, levelOf, mergeTargets, openTo, parentOf, renamed, treeKey, under } from '../lib/categorytree'
   import { kept, mods, none, select, selecting, type Mods, type Selection } from '../lib/move'
   import { showList } from '../lib/columns'
@@ -288,6 +289,12 @@
     app.notify(n === 0 ? t('items.nothing_to_change') : done(n))
   }
 
+  /** fileIn puts items in a category ('' takes them out of theirs) and opens it in the tree. */
+  function fileIn(ids: string[], c: string) {
+    if (treeView && c) open = openTo(open, joinPath(c, 'x'))
+    return setMany(ids, ['category=' + c], (n) => (c ? t('items.moved_to', { count: counted(n), to: c }) : t('items.without_category', { count: counted(n) })))
+  }
+
   /** act runs an action of the Actions menu on ids. */
   async function act(action: string, ids: string[]) {
     const which = ids.length === 1 ? tx(`this.${kind}`) : counted(ids.length)
@@ -304,12 +311,11 @@
           options: paths,
           category: true,
           answer: (c) => {
-            if (treeView) open = openTo(open, joinPath(c, 'x'))
-            setMany(ids, ['category=' + c], (n) => t('items.moved_to', { count: counted(n), to: c }))
+            fileIn(ids, c)
           },
         })
       case 'nocategory':
-        return setMany(ids, ['category='], (n) => t('items.without_category', { count: counted(n) }))
+        return fileIn(ids, '')
       case 'tag':
       case 'untag': {
         const add = action === 'tag'
@@ -674,6 +680,7 @@
     {#if error}<p class="error">{error}</p>{/if}
     {#if treeView}
     <CategoryTree
+      kind={type}
       nodes={tree}
       {items}
       bind:open
@@ -694,7 +701,8 @@
       onmerge={mergeCategory}
       onpin={pinCategory}
       ondelete={(path, count) => (removing = { path, count })}
-      ondropcategory={moveCategory}
+      ondropcategory={async (from, to) => (await mayMove(from, to, paths)) && moveCategory(from, to)}
+      ondropitems={fileIn}
     />
     {:else}
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->

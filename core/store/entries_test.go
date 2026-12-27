@@ -255,11 +255,14 @@ func TestEntryFilter(t *testing.T) {
 		}
 		return s
 	}
+	many := []string{f.ID, "1", "2", "3", "4", "5", "6", "7", "8", "9"}
 	cases := []struct {
 		name string
 		f    EntryFilter
 		want string
 	}{
+		{"unread of many feeds", EntryFilter{FeedIDs: many, Unread: true, Since: day}, "dcb"},
+		{"unread of many other feeds", EntryFilter{FeedIDs: many[1:], Unread: true}, ""},
 		{"newest first", EntryFilter{}, "dcba"},
 		{"oldest first", EntryFilter{Oldest: true}, "abcd"},
 		{"since", EntryFilter{Since: day}, "dcb"},

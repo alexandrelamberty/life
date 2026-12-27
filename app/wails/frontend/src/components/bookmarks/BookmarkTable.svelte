@@ -15,7 +15,7 @@
   import Pencil from '@lucide/svelte/icons/pencil'
   import Trash from '@lucide/svelte/icons/trash'
   import Favicon from '../ui/Favicon.svelte'
-  import { bookmarkDrag, bookmarkDragType } from './BookmarksSide.svelte'
+  import { startDrag } from '../../lib/treedrag'
   import type { BookmarkRow } from '../../lib/api'
   import type { BookmarkSort } from '../../lib/bookmarks'
   import { locale, t } from '../../lib/i18n.svelte'
@@ -67,14 +67,7 @@
   ]
   const date = (s: string) => new Date(s).toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' })
 
-  function dragStart(e: DragEvent, r: BookmarkRow) {
-    if (!e.dataTransfer) return
-    const ids = selected.includes(r.id) ? selected : [r.id]
-    e.dataTransfer.setData(bookmarkDragType, JSON.stringify(ids))
-    e.dataTransfer.effectAllowed = 'move'
-    bookmarkDrag.n = ids.length
-    bookmarkDrag.title = r.title
-  }
+  const dragStart = (e: DragEvent, r: BookmarkRow) => startDrag(e, { kind: 'bookmark', ids: selected.includes(r.id) ? [...selected] : [r.id] })
 
   let moveEls: Record<string, HTMLElement> = $state({})
 </script>
@@ -107,7 +100,7 @@
         <span class="c-sel">
           <input type="checkbox" checked={selected.includes(r.id)} onclick={(e) => (e.stopPropagation(), onclick(new MouseEvent('click', { ctrlKey: true }), r))} aria-label={r.title} />
         </span>
-        <span class="c-title">
+        <span class="c-title" data-drag-image>
           <Favicon url={r.url} size={20} />
           <span class="names">
             <strong>{r.title}</strong>

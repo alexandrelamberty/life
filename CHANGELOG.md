@@ -9,7 +9,9 @@ Android app. The section of a version is the text of its GitHub release
 
 Write for your website in Life: articles are now your own writing, with
 drafts, publish dates and scheduling, and the website has an area of its
-own in the app.
+own in the app. This release also holds v0.10.0 (bookmarks and feeds),
+which came out only as pre-releases: see its section in
+[CHANGELOG.md](https://github.com/alexandrelamberty/life/blob/master/CHANGELOG.md#v0100--bookmarks-and-feeds).
 
 ### Articles
 
@@ -92,11 +94,25 @@ own in the app.
 - The pictures a build copies to the site (JPEG, PNG, WebP) lose their GPS
   location; your attachments keep it.
 
+### Elsewhere in the desktop app
+
+- Categories, Feeds, Bookmarks and Files now share one tree: the same look,
+  arrow keys, menu and dragging (decision 0138). Feeds nests its folders.
+- Drag items onto a category in the tree, and folders onto each other in
+  every tree; what you drag sits at the pointer (decisions 0135–0137).
+- An item's notebook and category are menus in its breadcrumb, and its type
+  one under the title; Details no longer repeats them. The outline stays
+  beside the text while you edit (decision 0134).
+- Deleting an attachment also takes it out of the item's text.
+- Feeds opens faster with many feeds.
+
 ### Upgrading
 
 - **Update the server first, then every device.** An older app cannot read
-  an article saved by v0.11 and stops syncing until it is updated; nothing
-  is lost.
+  an article saved by v0.11, or a page, news, work or gallery item, and
+  stops syncing until it is updated; nothing is lost.
+- Coming from v0.9.0, read the *Upgrading* notes of v0.10.0 too: the same
+  order, and the server starts to read your feeds.
 - Your existing articles become drafts. Their old reading state, rating and
   site are no longer shown; they stay in the database until the article is
   next saved. Database migrations run by themselves at start and rebuild the
@@ -106,7 +122,7 @@ own in the app.
 - A build stops when a page item would replace a section page you wrote:
   move your pages in with `life site import-pages` first.
 
-## v0.10.0 — Bookmarks and feeds (unreleased)
+## v0.10.0 — Bookmarks and feeds
 
 Your browser's bookmarks and the feeds you follow now live in Life, next
 to your notes: two new item types, a Bookmarks library and a feed reader,

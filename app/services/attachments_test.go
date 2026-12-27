@@ -61,6 +61,12 @@ func TestAttachmentServices(t *testing.T) {
 	if err := a.Items.RemoveAttachment(picked.ID); err != nil {
 		t.Fatal(err)
 	}
+	if got := must[*Item](t)(a.Items.Get(it.ID)); got.Body != pdf.Reference {
+		t.Fatalf("after remove: body %q, want %q", got.Body, pdf.Reference)
+	}
+	if got := a.Items.WithoutAttachment("a\n\n"+picked.Reference+"\n\nb\n", picked.ID); got != "a\n\nb\n" {
+		t.Fatalf("WithoutAttachment: %q", got)
+	}
 	list := must[[]Attachment](t)(a.Items.Attachments(it.ID))
 	if len(list) != 2 || list[0].ID != pdf.ID {
 		t.Fatalf("list %+v", list)

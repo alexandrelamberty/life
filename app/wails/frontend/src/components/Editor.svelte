@@ -44,6 +44,7 @@
     spell,
     vim = false,
     onquit,
+    oncursor,
   }: {
     value: string
     onchange?: (text: string) => void
@@ -69,6 +70,8 @@
     vim?: boolean
     /** onquit is Vim's :q (force: :q!). */
     onquit?: (force: boolean) => void
+    /** oncursor is told where the cursor is when it moves. */
+    oncursor?: (pos: number) => void
   } = $props()
 
   let host: HTMLDivElement
@@ -283,6 +286,7 @@
           }),
           EditorView.updateListener.of((u) => {
             if (u.docChanged) onchange?.(u.state.doc.toString())
+            if (u.docChanged || u.selectionSet) oncursor?.(u.state.selection.main.head)
           }),
         ],
       }),
@@ -294,6 +298,14 @@
   /** edit replaces from–to with text (a box ticked in the preview), the cursor left where it is. */
   export function edit(from: number, to: number, text: string) {
     if (view && to <= view.state.doc.length) view.dispatch({ changes: { from, to, insert: text } })
+  }
+
+  /** reveal puts the cursor at pos and scrolls its line to the top (a heading of the outline). */
+  export function reveal(pos: number) {
+    if (!view) return
+    pos = Math.min(pos, view.state.doc.length)
+    view.dispatch({ selection: { anchor: pos }, effects: EditorView.scrollIntoView(pos, { y: 'start', yMargin: 8 }) })
+    view.focus()
   }
 
   /** replaceText replaces every from with to (an attachment ID, decision 0059), one undoable change. */

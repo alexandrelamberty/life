@@ -64,3 +64,16 @@ export function categoryProblem(s: string): string {
   if (new TextEncoder().encode(c).length > 200) return t('categories.too_long')
   return ''
 }
+
+/** categoryChoices are the categories that hold what is typed (case
+ *  ignored; all when nothing is), and the new one it would make: '' when
+ *  it exists already. */
+export function categoryChoices(options: CategoryOption[], typed: string): { shown: CategoryOption[]; create: string } {
+  const want = normalizeCategory(typed)
+  const q = want.toLowerCase()
+  if (!q) return { shown: options, create: '' }
+  return {
+    shown: options.filter((o) => o.name.toLowerCase().includes(q)),
+    create: options.some((o) => o.name.toLowerCase() === q) ? '' : want,
+  }
+}

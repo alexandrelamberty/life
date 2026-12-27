@@ -6,6 +6,7 @@ import {
   failingDays,
   feedsHref,
   feedsPlace,
+  feedRows,
   groupFeeds,
   healthOf,
   manageHref,
@@ -37,6 +38,19 @@ describe('groupFeeds', () => {
       ['News / World', ['d'], 3],
       ['', ['c'], 1],
     ])
+  })
+})
+
+describe('feedRows', () => {
+  const gs = groupFeeds([f('a', 'News'), f('b', 'Dev / Go', 2), f('c', ''), f('d', 'dev / Go / Web', 3), f('m', 'News', 5, false, true)], ['Fun'])
+  const show = (folded: string[]) => feedRows(gs, (p) => folded.includes(p), 'None').map((r) => `${'.'.repeat(r.depth)}${r.feed ? '-' : ''}${r.name} ${r.unread}${r.parent ? (r.open ? ' v' : ' >') : ''}`)
+  it('nests the folders, levels without feeds too, unread with those below, No folder last', () =>
+    expect(show([])).toEqual(['Dev 5 v', '.Go 5 v', '..Web 3 v', '...-d 3', '..-b 2', 'Fun 0', 'News 1 v', '.-a 1', '.-m 0', 'None 1 v', '.-c 1']))
+  it('a folded one keeps its count', () => expect(show(['Dev', 'News', ''])).toEqual(['Dev 5 >', 'Fun 0', 'News 1 >', 'None 1 >']))
+  it('a feed knows its folder, keys are unique', () => {
+    const rows = feedRows(gs, () => false, 'None')
+    expect(rows.find((r) => r.feed?.id === 'd')?.path.toLowerCase()).toBe('dev / go / web')
+    expect(new Set(rows.map((r) => r.key)).size).toBe(rows.length)
   })
 })
 

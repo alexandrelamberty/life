@@ -71,7 +71,10 @@
       danger: true,
     })
     if (!ok) return
-    await attempt(ItemService.RemoveAttachment(a.id), t('attachments.deleted'))
+    const target = ed
+    // The saved text loses its references with the file; the text being edited, here.
+    if ((await attempt(ItemService.RemoveAttachment(a.id), t('attachments.deleted'))) !== undefined)
+      await target?.unref(a.id).catch((e) => app.notify(message(e), true))
     app.changed()
   }
 

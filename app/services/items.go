@@ -558,6 +558,17 @@ func (s *ItemService) Preview(content string) (*Rendered, error) {
 	return &Rendered{HTML: html}, err
 }
 
+// HeadingOffsets says where the headings of an editor's body are, by their
+// id in the rendered HTML: the start of their line in UTF-16 code units, as
+// the editor counts. The outline goes there while an item is edited.
+func (s *ItemService) HeadingOffsets(body string) map[string]int {
+	at := s.a.render.HeadingOffsets(body)
+	for id, off := range at {
+		at[id] = utf16Len(body[:off])
+	}
+	return at
+}
+
 // ErrItemChanged says an item changed after the page that asked for a
 // change read it; the page reads it again.
 var ErrItemChanged = errors.New("the item changed since it was shown; it has been reloaded, tick the box again")

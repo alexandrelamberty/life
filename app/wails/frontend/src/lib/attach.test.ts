@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canPopOut, canPrint, fileBase64, humanSize, inFileWindow, MAX_ATTACHMENT, placeRefs, toBase64, tooLarge } from './attach'
+import { canPopOut, canPrint, changedSpan, fileBase64, humanSize, inFileWindow, MAX_ATTACHMENT, placeRefs, toBase64, tooLarge } from './attach'
 
 describe('placeRefs', () => {
   const r = '![a.png](attachment:01A)'
@@ -12,6 +12,20 @@ describe('placeRefs', () => {
     ['two refs', '', 0, [r, 'x'], { from: 0, insert: r + '\nx', cursor: r.length + 2 }],
   ])('%s', (_, doc, pos, refs, want) => {
     expect(placeRefs(doc, pos, refs)).toEqual(want)
+  })
+})
+
+describe('changedSpan', () => {
+  it.each([
+    ['a removed line', 'a\n\nref\n\nb', 'a\n\nb', { from: 3, to: 8, insert: '' }],
+    ['a replaced word', 'see [x](y) now', 'see x now', { from: 4, to: 10, insert: 'x' }],
+    ['a repeated end', 'aaa', 'aa', { from: 2, to: 3, insert: '' }],
+    ['all of it', 'ref', '', { from: 0, to: 3, insert: '' }],
+    ['nothing', 'a', 'a', { from: 1, to: 1, insert: '' }],
+  ])('%s', (_, a, b, want) => {
+    const s = changedSpan(a, b)
+    expect(s).toEqual(want)
+    expect(a.slice(0, s.from) + s.insert + a.slice(s.to)).toBe(b)
   })
 })
 

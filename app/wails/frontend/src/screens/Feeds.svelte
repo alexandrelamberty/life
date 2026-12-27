@@ -60,6 +60,10 @@
     type FeedsLayout,
     type FeedsPlace,
   } from '../lib/feeds'
+  import { under } from '../lib/categorytree'
+  import { keepSame } from '../lib/tree'
+  import { movedPath } from '../lib/treedrag'
+  import { mayMove } from '../lib/foldermerge'
   import { t, tx } from '../lib/i18n.svelte'
   import { bytesBase64 } from '../lib/pdf'
   import { app, attempt, confirmDialog, go, goReplace } from '../lib/state.svelte'
@@ -131,7 +135,9 @@
 
   async function loadFeeds() {
     try {
-      view = await FeedService.Feeds()
+      const next = await FeedService.Feeds()
+      // The feeds that did not change stay the same, so the tree draws only the others.
+      view = next && { ...next, feeds: keepSame(view?.feeds ?? [], next.feeds ?? []) }
       error = ''
     } catch (e) {
       error = message(e)
@@ -176,7 +182,7 @@
         const dir = place.sort === 'oldest' ? -1 : 1
         got = [...got, ...kept].sort((a, b) => dir * (b.published.localeCompare(a.published) || b.id.localeCompare(a.id)))
       }
-      rows = got
+      rows = keepSame(rows, got)
       next = page?.next ?? ''
       total = page?.total ?? 0
       loaded = true
@@ -211,7 +217,6 @@
     next = ''
     loaded = false
     void loadEntries(false)
-    void loadFeeds()
     listEl?.scrollTo({ top: 0 })
   })
 
@@ -404,6 +409,20 @@
     app.notify(category ? t('feeds.moved', { n: list.length, folder: category }) : t('feeds.moved_out', { n: list.length }))
   }
 
+  /** moveFolder renames or moves a folder with those below it. */
+  async function moveFolder(from: string, dest: string): Promise<boolean> {
+    if ((await attempt(ItemService.MoveCategory('feed', from, dest))) === undefined) return false
+    app.changed()
+    const category = movedPath(place.category, from, dest)
+    if (category !== place.category) go(to({ category, entry: '' }))
+    return true
+  }
+
+  async function dropFolder(from: string, dest: string) {
+    if (!(await mayMove(from, dest, folders)) || !(await moveFolder(from, dest))) return
+    app.notify(t('categories.moved', { from, to: dest }))
+  }
+
   function newFolder() {
     prompt = {
       title: t('feeds.folder.new'),
@@ -430,13 +449,12 @@
     }
   }
 
-  function feedMenu(e: MouseEvent, id: string) {
-    e.preventDefault()
+  function feedMenu(x: number, y: number, id: string) {
     const f = feedOf.get(id)
     if (!f) return
     menu = {
-      x: e.clientX,
-      y: e.clientY,
+      x,
+      y,
       entries: [
         { label: t('feeds.mark_all'), icon: CheckCheck, action: () => markAll({ feed: id }, f.unread, f.title), disabled: !f.unread },
         { label: t('feeds.refresh_one'), icon: RefreshCw, action: () => refresh([id]) },
@@ -447,14 +465,14 @@
     }
   }
 
-  function folderMenu(e: MouseEvent, category: string) {
-    e.preventDefault()
-    const g = groups.find((x) => x.category === category)
+  function folderMenu(x: number, y: number, category: string) {
+    const inside = groups.filter((g) => under(g.category, category))
+    const unread = inside.reduce((n, g) => n + g.unread, 0)
     menu = {
-      x: e.clientX,
-      y: e.clientY,
+      x,
+      y,
       entries: [
-        { label: t('feeds.mark_all'), icon: CheckCheck, action: () => markAll({ category }, g?.unread ?? 0, category), disabled: !g?.unread },
+        { label: t('feeds.mark_all'), icon: CheckCheck, action: () => markAll({ category }, unread, category), disabled: !unread },
         {
           label: t('feeds.folder.rename'),
           icon: Pencil,
@@ -465,15 +483,11 @@
               value: category,
               action: t('feeds.rename'),
               options: folders,
-              answer: async (name) => {
-                if ((await attempt(ItemService.MoveCategory('feed', category, name))) === undefined) return
-                app.changed()
-                if (place.category === category) go(to({ category: name, entry: '' }))
-              },
+              answer: (name) => void moveFolder(category, name),
             }),
         },
         null,
-        { label: t('feeds.folder.remove'), icon: Trash, action: () => (removing = { path: category, count: g?.feeds.length ?? 0 }), disabled: !category },
+        { label: t('feeds.folder.remove'), icon: Trash, action: () => (removing = { path: category, count: inside.reduce((n, g) => n + g.feeds.length, 0) }), disabled: !category },
       ],
     }
   }
@@ -621,6 +635,7 @@
       onfeedmenu={feedMenu}
       onfoldermenu={folderMenu}
       onmove={moveFeeds}
+      onmovefolder={dropFolder}
     />
   {/if}
 

@@ -9,6 +9,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"life/core/feeds"
@@ -28,6 +29,9 @@ import (
 type FeedService struct {
 	a      *App
 	player player.Launcher // the zero value plays for real; tests replace it
+
+	keysMu  sync.Mutex
+	urlKeys map[string]string // the items.URLKey of each entry's address, for later
 }
 
 // FeedsView is the feeds' list: every feed (archived ones too, marked), and
@@ -215,8 +219,33 @@ func (s *FeedService) later(ctx context.Context) (map[string]bool, error) {
 		return nil, err
 	}
 	out := map[string]bool{}
+	// Parsing thousands of addresses each time is slow: their keys are kept.
+	s.keysMu.Lock()
+	defer s.keysMu.Unlock()
+	known := make(map[string]string, len(urls))
 	for _, e := range urls {
-		if keys[items.URLKey(e.URL)] != "" {
+		k, ok := s.urlKeys[e.URL]
+		if !ok {
+			k = items.URLKey(e.URL)
+		}
+		known[e.URL] = k
+		if keys[k] != "" {
+			out[e.ID] = true
+		}
+	}
+	s.urlKeys = known
+	return out, nil
+}
+
+// laterOf is later for the entries given only, without reading the others.
+func (s *FeedService) laterOf(ctx context.Context, list ...*model.Entry) (map[string]bool, error) {
+	keys, err := s.laterKeys(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]bool{}
+	for _, e := range list {
+		if len(keys) > 0 && e.URL != "" && keys[items.URLKey(e.URL)] != "" {
 			out[e.ID] = true
 		}
 	}
@@ -225,7 +254,7 @@ func (s *FeedService) later(ctx context.Context) (map[string]bool, error) {
 
 // filter turns a query into the store's filter.
 func (s *FeedService) filter(ctx context.Context, q EntryQuery) (store.EntryFilter, map[string]feeds.Subscription, error) {
-	subs, err := feeds.Subscriptions(ctx, s.a.c.DB, true)
+	subs, err := feeds.List(ctx, s.a.c.DB, true)
 	if err != nil {
 		return store.EntryFilter{}, nil, err
 	}
@@ -326,7 +355,7 @@ func (s *FeedService) Entries(q EntryQuery) (*EntryPage, error) {
 	if err != nil {
 		return nil, err
 	}
-	later, err := s.later(ctx)
+	later, err := s.laterOf(ctx, list...)
 	if err != nil {
 		return nil, err
 	}
@@ -366,7 +395,7 @@ func (s *FeedService) Entry(id string) (*EntryView, error) {
 		src = e.Summary
 	}
 	html := render.FeedHTML(src, e.URL)
-	later, err := s.later(ctx)
+	later, err := s.laterOf(ctx, e)
 	if err != nil {
 		return nil, err
 	}

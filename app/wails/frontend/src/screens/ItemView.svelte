@@ -6,6 +6,7 @@
   // editor takes the text's place and the column stays (decision 0036).
   import { locale, t, typeName } from '../lib/i18n.svelte'
   import Attachments from '../components/Attachments.svelte'
+  import CategoryPick from '../components/CategoryPick.svelte'
   import Edit from './Edit.svelte'
   import Ellipsis from '@lucide/svelte/icons/ellipsis'
   import ExternalLink from '@lucide/svelte/icons/external-link'
@@ -26,13 +27,16 @@
   import Sheet from '../components/Sheet.svelte'
   import Splitter from '../components/Splitter.svelte'
   import Section from '../components/ui/Section.svelte'
+  import PickButton from '../components/ui/PickButton.svelte'
   import Segmented from '../components/ui/Segmented.svelte'
-  import TypeIcon from '../components/ui/TypeIcon.svelte'
+  import TypeIcon, { typeIcons } from '../components/ui/TypeIcon.svelte'
   import Favicon from '../components/ui/Favicon.svelte'
   import { siteLabel } from '../lib/bookmarks'
   import { ItemService, UI, message, type Collection, type Item } from '../lib/api'
-  import { crumbs, currentHeading, outlineOf, readMinutes, wordCount } from '../lib/itemview'
-  import { globeTypes, href, itemHref } from '../lib/route'
+  import { setExpr } from '../lib/fields'
+  import { categorized } from '../lib/categories'
+  import { currentHeading, outlineOf, readMinutes, wordCount, type Heading } from '../lib/itemview'
+  import { globeTypes, href, itemHref, itemTypes } from '../lib/route'
   import { dayShort } from '../lib/dates'
   import { app, attempt, confirmDialog, go, openDraft } from '../lib/state.svelte'
   import { openBoard } from '../lib/boards'
@@ -73,13 +77,16 @@
     ItemService.Notebooks().then((n) => (notebooks = n ?? []))
   })
 
-  let list = $derived(item ? href('items', item.type) : '')
   let notebookName = $derived(notebooks.find((n) => n.slug === item?.notebook)?.name || item?.notebook || '')
   let category = $derived(item?.fields?.find((f) => f.name === 'category')?.value ?? '')
   // A bookmark's or feed's address, shown under its title (decision 0114).
   let linkURL = $derived(item && (item.type === 'bookmark' || item.type === 'feed') ? (item.fields?.find((f) => f.name === 'url')?.value ?? '') : '')
   let words = $derived(wordCount(item?.body ?? ''))
-  let outline = $derived(outlineOf(html))
+  // While the item is edited, the headings are those of the text being typed.
+  let editor: { jump(hid: string): void } | undefined = $state()
+  let editOutline: Heading[] = $state([])
+  let editCurrent = $state(-1)
+  let outline = $derived(edit ? editOutline : outlineOf(html))
 
   /** when is a date of the meta line: day and month, the year when not this year's. */
   function when(iso: string): string {
@@ -92,6 +99,7 @@
   // third of the text's pane (it scrolls in the article).
   let article: HTMLElement | undefined = $state()
   let current = $state(-1)
+  let marked = $derived(edit ? editCurrent : current)
   /** The height of the part that stays on top, so headings scrolled to land below it. */
   let topHeight = $state(0)
 
@@ -108,6 +116,7 @@
 
   function jump(e: MouseEvent, hid: string) {
     e.preventDefault()
+    if (edit) return editor?.jump(hid)
     document.getElementById(hid)?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
   }
 
@@ -178,6 +187,13 @@
     if (it) item = it
   }
 
+  async function toggleArchive() {
+    if (!item) return
+    const on = !item.archived
+    const it = await attempt(ItemService.Set(item.id, [`archived=${on}`]), on ? t('item.archived') : t('item.unarchived'))
+    if (it) item = it
+  }
+
   async function remove() {
     if (!item) return
     if (!(await confirmDialog({ title: t('item.delete.title', { title: item.title }), message: t('item.delete.message'), confirm: t('common.delete'), danger: true }))) return
@@ -189,6 +205,36 @@
   // The ⋯ menu opens under its button.
   let moreAt: HTMLElement | undefined = $state()
   let menu: { x: number; y: number; entries: MenuEntry[] } | null = $state(null)
+  /** openMenu opens a menu under the button clicked. */
+  function openMenu(e: MouseEvent, entries: MenuEntry[]) {
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
+    menu = { x: r.left, y: r.bottom + 4, entries }
+  }
+
+  const notebookMenu = (e: MouseEvent) =>
+    openMenu(
+      e,
+      notebooks.map((n) => ({ label: n.name || n.slug, action: () => set('collection', n.slug), disabled: n.slug === item?.notebook })),
+    )
+
+  async function set(field: string, value: string) {
+    if (!item) return
+    const it = await attempt(ItemService.Set(item.id, [setExpr(field, value)]))
+    if (it) item = it
+  }
+
+  const typeMenu = (e: MouseEvent) =>
+    openMenu(
+      e,
+      itemTypes.map((ty) => ({ label: typeName(ty), icon: typeIcons[ty], action: () => convert(ty), disabled: ty === item?.type })),
+    )
+
+  async function convert(to: string) {
+    if (!item) return
+    const it = await attempt(ItemService.Convert(item.id, to), t('props.converted', { type: typeName(to) }))
+    if (it) item = it
+  }
+
   function more() {
     if (!item || !moreAt) return
     const r = moreAt.getBoundingClientRect()
@@ -201,21 +247,32 @@
       )
     if (item.type === 'project') entries.push({ label: t('item.menu.make_work'), action: makeWork })
     if (entries.length) entries.push(null)
+    entries.push({ label: item.archived ? t('items.menu.unarchive') : t('items.menu.archive'), action: toggleArchive })
     entries.push({ label: t('common.delete'), action: remove, danger: true })
     menu = { x: r.left, y: r.bottom + 4, entries }
   }
 </script>
 
+{#snippet notebookPick()}
+  <PickButton label={t('props.notebook')} value={notebookName} onclick={notebookMenu}>{notebookName}</PickButton>
+{/snippet}
+
+{#snippet categoryPick(it: Item)}
+  <CategoryPick type={it.type} value={category} onpick={(c) => set('category', c)} />
+{/snippet}
+
 {#snippet panel(it: Item)}
-  <Section title={t('item.details.properties')}>
-    <Properties item={it} onchange={(x) => (item = x)} />
-  </Section>
-  {#if outline.length && !edit}
+  {#if it.fields?.some((f) => f.name !== 'category')}
+    <Section title={t('item.details.properties')}>
+      <Properties item={it} onchange={(x) => (item = x)} />
+    </Section>
+  {/if}
+  {#if outline.length}
     <Section title={t('item.details.outline')} count={outline.length}>
       <ol class="outline">
         {#each outline as h, i (h.id)}
           <li style:--lvl={h.level - Math.min(...outline.map((o) => o.level))}>
-            <a href={`#${h.id}`} class:current={i === current} aria-current={i === current ? 'location' : undefined} onclick={(e) => jump(e, h.id)}>{h.text}</a>
+            <a href={`#${h.id}`} class:current={i === marked} aria-current={i === marked ? 'location' : undefined} onclick={(e) => jump(e, h.id)}>{h.text}</a>
           </li>
         {/each}
       </ol>
@@ -230,20 +287,18 @@
 {:else if item}
   <div class="view" class:nodetails={!detailsShown} style:--details-w={detailsWidth ? `${detailsWidth}px` : null}>
     {#if edit}
-      {#key edit}<Edit id={edit} embedded panels={['list', 'details']} />{/key}
+      {#key edit}<Edit bind:this={editor} bind:outline={editOutline} bind:current={editCurrent} id={edit} embedded panels={['list', 'details']} />{/key}
     {:else}
     <article class="screen" bind:this={article} onscroll={spy} style:scroll-padding-top="{topHeight + 12}px">
       <!-- The toolbar, title, meta line and tags stay on top; the text scrolls under them. -->
       <div class="top" bind:clientHeight={topHeight}>
       <div class="toolbar">
         <nav class="crumbs" aria-label={t('item.breadcrumb')}>
-          <a href={`${list}?notebook=${encodeURIComponent(item.notebook)}`}>{notebookName}</a>
-          {#each crumbs(category) as c (c.path)}
+          {@render notebookPick()}
+          {#if categorized(item.type)}
             <span class="sep" aria-hidden="true">›</span>
-            <a href={`${list}?category=${encodeURIComponent(c.path)}`}>{c.label}</a>
-          {/each}
-          <span class="sep" aria-hidden="true">›</span>
-          <span class="here" aria-current="page">{item.title || t('items.untitled')}</span>
+            {@render categoryPick(item)}
+          {/if}
           {#if item.editing}<span class="state" title={t('item.edit_in_progress')}>{t('item.state.editing')}</span>{/if}
         </nav>
         <span class="spacer"></span>
@@ -296,10 +351,18 @@
       <header class="head">
         <h1>{item.title || t('items.untitled')}</h1>
         <p class="meta">
-          <span class="type"><TypeIcon type={item.type} size={13} />{typeName(item.type)}</span>
+          <span>
+            <PickButton label={t('props.type')} value={typeName(item.type)} onclick={typeMenu}>
+              <TypeIcon type={item.type} size={13} />{typeName(item.type)}
+            </PickButton>
+          </span>
+          {#if app.mobile}
+            <span>{@render notebookPick()}</span>
+            {#if categorized(item.type)}<span>{@render categoryPick(item)}</span>{/if}
+          {/if}
           {#if item.archived}<span>{t('item.archived')}</span>{/if}
-          <span>{t('props.updated', { when: when(item.updated) })}</span>
-          <span>{t('props.created', { when: when(item.created) })}</span>
+          <span title={new Date(item.updated).toLocaleString(locale())}>{t('props.updated', { when: when(item.updated) })}</span>
+          <span title={new Date(item.created).toLocaleString(locale())}>{t('props.created', { when: when(item.created) })}</span>
           {#if words}
             <span>{t('item.meta.words', { n: words })}</span>
             <span>{t('item.meta.read', { n: readMinutes(words) })}</span>
@@ -400,28 +463,14 @@
   .crumbs {
     display: flex;
     align-items: center;
-    gap: 0.4rem;
+    gap: 0.6rem;
     min-width: 0;
     font-size: var(--text-sm);
     color: var(--fg-muted);
     white-space: nowrap;
   }
-  .crumbs a {
-    color: var(--fg-muted);
-    text-decoration: none;
-  }
-  .crumbs a:hover {
-    color: var(--fg);
-    text-decoration: underline;
-  }
   .crumbs .sep {
     color: var(--fg-faint);
-  }
-  .crumbs .here {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    color: var(--fg);
   }
   .crumbs .state {
     margin-left: 0.4rem;
@@ -460,11 +509,6 @@
     content: '·';
     margin: 0 0.5rem;
     color: var(--fg-faint);
-  }
-  .meta .type {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.3rem;
   }
   .outline {
     list-style: none;

@@ -9,6 +9,10 @@ The decisions D1–D11 in section 2 are fixed: ask before deviating from them.
 
 ## Current milestone
 
+Versions follow the roadmap in the Life project "Life Suite" (decision 0069). Current: v0.11.0 Website, on
+`v0.11-website`, which also ships v0.10.0 Bookmarks and feeds; its section is in `CHANGELOG.md`. The milestones
+of the spec below wait for their long checks, which v1.0.0 needs.
+
 M6 — Android app (sections 8, 12): phases A–G are built (2026-12-07, decision 0034); M6 is done when the week
 offline on the phone (flight mode) syncs back cleanly and its conflicts resolve in the UI
 (`docs/android-checklist.md`, last section).

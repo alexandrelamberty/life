@@ -1122,8 +1122,9 @@ attachment, so whatever another device lists, it can download.
 
 An attachment cannot be changed: attach the new file and delete the old one.
 Deleting an item keeps its attachments; `life doctor` lists those, and
-`life attachment rm` deletes them. Deleting an attachment leaves its shortcode
-or link in the text, where the note shows "Missing attachment"; `life doctor`
+`life attachment rm` deletes them. Deleting an attachment in the app takes its
+references out of its item's text; `life attachment rm` leaves its shortcode
+or link there, where the note shows "Missing attachment"; `life doctor`
 lists the items that name attachments that no longer exist.
 
 #### Notebooks, calendars and address books
@@ -2438,7 +2439,12 @@ at one for its name, as used below):
     that category), *Pin to sidebar* (a saved filter of that category in
     the menu) and *Delete…* (Del: its items go to the category above or to
     none; no item is deleted). Drag a category onto another to put it
-    inside, or onto the empty space to put it at the top. ↑ ↓ move, → opens
+    inside, or onto the empty space to put it at the top (where one of its name
+    is already, it asks before merging them). Drag an item onto
+    a category (or onto an item in it) to file it there, or onto *No
+    category* or the empty space to take it out of its own; with several
+    selected (Ctrl or Shift+click), all of them go. Resting on a closed
+    category opens it. ↑ ↓ move, → opens
     or goes in, ← closes or goes up, Enter opens an item or opens and closes
     a category, Home and End. The tree remembers what is open and whether
     empties are hidden, per type, on this device. On the phone, a tap opens
@@ -2446,20 +2452,27 @@ at one for its name, as used below):
 
   In the middle, the selected item; everything but its text stays at the top
   while the text scrolls:
-  - A breadcrumb: notebook › category › title, each part filtering the list.
+  - A breadcrumb: notebook › category (notes, projects, articles, bookmarks
+    and feeds have one). Both are menus: another notebook moves the item;
+    the category's lists those of its type, empty ones too, with a field to find one or
+    type a new one (`Home / Garden`), and "No category".
   - Read / Edit, pin, the globe (publish), the external editor, and ⋯.
-  - The title, with type, dates, word count and reading time under it.
+  - The title, with the type (a menu: another type converts the item; on the
+    phone, the notebook's and the category's menus are beside it), *Archived* if it is, dates (hover one for its time),
+    word count and reading time under it.
   - The tags as chips: click one to filter by it, × removes it, *+ Tag* adds
     some.
 
   On the right, the Details column (× or Ctrl+Alt+B hides it):
-  - **Properties**: type (changing it converts the item), notebook, the
-    type's fields, created and updated, and Pinned and Archived switches. A
-    category suggests the ones its type uses as you type. A project's
-    sources and websites are links, each with × to remove it, and a field to
-    add one.
+  - **Properties**: the type's fields. The type, notebook, category, dates,
+    pin and Archive are at the top of the item (a whiteboard's Details have
+    them here, its category suggesting the ones notes use as you type). A
+    project's sources and websites are links, each with × to remove it, and a
+    field to add one.
   - **Outline**: the text's headings. Click one to scroll to it; the one you
-    are reading is marked.
+    are reading is marked. While the item is edited, it follows what you
+    type, marks the heading the cursor is under, and a click goes there in
+    the text and the preview.
   - **Links**: links and backlinks in one list, with an arrow for the
     direction (↔ both ways, → to it, ← from it). "Add a link…" (or +)
     searches everything (items, events, tasks, journal entries, contacts) and
@@ -2476,7 +2489,8 @@ at one for its name, as used below):
   In ⋯, an idea has "Promote to project" (as `life idea promote`), then
   "Open the project"; a project has "Make a work item for the website" (as
   `life project make-work`); a work item's Project field picks one of your
-  projects and opens it. Every item has Delete. The globe button publishes
+  projects and opens it. Every item has Archive (or
+  Unarchive) and Delete. The globe button publishes
   the item on the website and, pressed, takes it off (as
   `life <type> publish|unpublish`); a published item shows a globe in the
   list. Building the site stays `life site
@@ -2645,7 +2659,9 @@ at one for its name, as used below):
   events, tasks, journal entries and contacts take none. The item view's
   Attachments panel lists the files: click one to open it in its default
   program; per file, "Save a copy…" (download arrow) copies it elsewhere and
-  "Delete" (bin) removes it; the paper clip at the top adds files at the end of
+  "Delete" (bin) removes it and takes its references out of the item's text,
+  also out of the text being edited (a link inside a sentence leaves its words;
+  code is not touched); the paper clip at the top adds files at the end of
   the body. While the item is edited, the paper clip inserts the new files'
   references at the cursor instead, "Insert" (text cursor) puts a file's
   reference into the text at the cursor ("Insert all" at the top, every
@@ -2806,7 +2822,10 @@ at one for its name, as used below):
     - **Many at once**: Ctrl+click adds a row to the selection, Shift+click
       selects a range, Ctrl+A all. A bar then moves (M), tags (T), keeps to read
       later (L), opens (O), archives (A) or deletes (Del) them. Drag rows onto a
-      folder in the tree or onto a folder tile. J and K move, Space opens the
+      folder in the tree or onto a folder tile. Drag a folder (or a tile) onto
+      another to put it inside, or onto the tree's empty space to put it at the
+      top; it asks before merging into one of the same name. A browser's own
+      root folders stay where they are. J and K move, Space opens the
       details, X selects, E edits, / goes to the search, Escape clears.
     - **+** adds a bookmark: the URL (`go.dev/doc` gets `https://`), and if you
       like a title (else the page's own, fetched from it), a category and *Read
@@ -2839,9 +2858,13 @@ at one for its name, as used below):
     - On a phone: one pane at a time (the views and folders, then the library or
       triage) with a link back; triage's buttons stay at the bottom. A link shared
       from another app opens *Add bookmark* with it. Links are not checked there.
-- **Feeds** (decision 0117): three columns. On the left, *All feeds*, *Starred* and
-  the feeds by category, each with its unread entries (right-click a feed: *Mark all
-  read*, *Read now*, *Open the site*, *Edit feed*). In the middle, the entries of
+- **Feeds** (decision 0117): three columns. On the left, *Today*, *All unread*,
+  *Starred*, *Read later* and the feeds in their folders (their categories; one
+  inside another shows inside it), each with its unread entries, a folder's with
+  those of the folders below it. Right-click a feed or a folder for what it can
+  do. Drag a feed onto a folder, or a folder onto another, to put it inside; onto
+  *No folder* or the empty space to take it out. The keys are those of the tree
+  of notes (arrows, Enter). In the middle, the entries of
   what you picked, newest first, *Unread*, *All* or *Starred*, with the feed, the
   age, the start of the text and the picture; more load as you scroll. On the
   right, the entry: its title (a link to the page), the feed and author, the date,
@@ -2913,7 +2936,8 @@ at one for its name, as used below):
   make one, *Move here* to move. On the desktop, rows drag, the selection
   with them, onto a folder of the list, a folder
   of the tree (a closed one opens when you hold the files over it) or a
-  folder in the path above the list. A folder moves with all it holds; a name
+  folder in the path above the list; the tree's own folders drag the same way.
+  A folder moves with all it holds; a name
   the folder already has is not moved (nothing is replaced), and the notice
   says so. Moving to another share is *later*.
 - **The palette**, Ctrl+K (there is no search button): commands and search in one
@@ -3103,7 +3127,7 @@ The app uses a touch layout on Android (a tablet gets the same one):
 - **One pane at a time**: a list, then the item, task or contact full screen,
   with a link back to the list at the top. Android's Back button goes back too.
 - **Items**: *Details* opens a sheet with the properties, the outline, the
-  links and the attachments; Delete is in ⋯.
+  links and the attachments; Archive and Delete are in ⋯.
 - **Editor**: a plain text area with a toolbar above the keyboard: heading
   (each tap adds a level), bold, italic, list, task, link, `[[` (link to an
   item: a list of matching titles appears as you type) and code, plus 📎 to

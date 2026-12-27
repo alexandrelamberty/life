@@ -61,7 +61,7 @@
     "other": "Attached {n} files"
   },
   "attachments.browse": "browse",
-  "attachments.delete.message": "References to it in the text will show it as missing.",
+  "attachments.delete.message": "Its references in the text are removed too.",
   "attachments.delete.title": "Delete the attachment “{name}”?",
   "attachments.deleted": "Attachment deleted",
   "attachments.drag": "Drag onto the text to insert it there",
@@ -574,6 +574,7 @@
   "categories.actions": "Actions for {name}",
   "categories.collapse": "Collapse all",
   "categories.control": "A category without control characters.",
+  "categories.drop_merge": "Merge “{from}” into “{to}”? Everything in it joins what is there.",
   "categories.empty_n.n": {
     "one": "{n} empty category",
     "other": "{n} empty categories"
@@ -582,7 +583,7 @@
   "categories.expand": "Expand all",
   "categories.hide": "Hide",
   "categories.hide_empty": "Hide empty categories",
-  "categories.hint": "↑↓ move · ← → fold · Enter opens · F2 rename · drag to nest",
+  "categories.hint": "↑↓ move · ← → fold · Enter opens · F2 rename · drag to move",
   "categories.kept": "It is kept on this device until a {type} has it.",
   "categories.menu.delete": "Delete…",
   "categories.menu.merge": "Merge into…",
@@ -1714,6 +1715,8 @@
   "import.type.project": "Projects",
   "item.archived": "Archived",
   "item.breadcrumb": "Where the item is",
+  "item.category.find": "Find, or type a new one (Home / Garden)",
+  "item.category.new": "New category: {name}",
   "item.continue_editing": "Continue editing",
   "item.delete.message": "It is deleted on every device at the next sync.",
   "item.delete.title": "Delete “{title}”?",
@@ -1754,6 +1757,7 @@
   "item.state.editing": "Editing",
   "item.tag.add": "Tag",
   "item.tag.filter": "Show the items tagged #{tag}",
+  "item.unarchived": "Unarchived",
   "item.unpin": "Pinned: click to unpin",
   "item.unpublished": "Taken off the website",
   "item.web.drafted": "Back to draft: off the website at the next build",

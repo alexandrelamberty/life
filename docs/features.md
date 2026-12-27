@@ -66,7 +66,7 @@ What Life Suite does today, part by part. Planned features are in the
   note, links, *Fix URL* for a moved page, *Merge* for copies of one address.
   Ctrl- or Shift-click to select, then move, tag, keep to read later, open,
   archive or delete them all at once, with keys (M, T, L, O, A, Del); drag rows
-  onto a folder. Each site's icon is shown (`app.favicons`). Add bookmark fetches
+  onto a folder, or a folder onto another. Each site's icon is shown (`app.favicons`). Add bookmark fetches
   the page's title and points out a URL saved already. On the desktop, the ⋯ menu
   imports from a browser profile or a file, exports an HTML file and sets up
   browser sync.
@@ -106,7 +106,8 @@ What Life Suite does today, part by part. Planned features are in the
   feeds get no entries.
 - The app's Feeds screen (decisions 0117, 0118, in the menu between Bookmarks and
   Files with the unread count) has Today, All unread, Starred and Read later, then the
-  feeds by folder (drag feeds onto a folder to move them; a folder's right-click menu
+  feeds by folder, folders inside folders (drag feeds onto a folder to move them, a folder onto another to nest it or onto
+  *No folder* for the top; a folder's right-click menu
   renames or removes it, its feeds going to no folder). Entries are grouped by day,
   newest or oldest first, and can be searched; the entry shows with its reading time
   and progress, its HTML cleaned of scripts and styles, a YouTube video as its
@@ -332,8 +333,9 @@ What Life Suite does today, part by part. Planned features are in the
   the titles they point to), the category, status and tags.
 - An item reads like a page: a breadcrumb, Read / Edit, the word count and
   reading time, tags you add and remove under the title, and a Details
-  column with the properties, an outline that follows your reading, links
-  and backlinks in one list, and attachments you drop on it.
+  column with the properties, an outline that follows your reading and your
+  editing, links and backlinks in one list, and attachments you drop on it;
+  deleting one takes it out of the text too.
 - The menu counts what each entry holds (today's tasks, open tasks,
   contacts, each type). Under a line, the item types: Ideas, Memos, Notes,
   Projects, Whiteboards. At the bottom, above sync and settings, Website:
@@ -406,7 +408,7 @@ What Life Suite does today, part by part. Planned features are in the
   their categories, with the same header, filters and order: the items under
   their categories, counts that include the categories below, empties greyed
   or folded into one line, + and ⋯ on hover, drag a category onto another
-  to nest it, and a menu (new subcategory, rename, move, merge, show its
+  to nest it or items onto a category to file them there, and a menu (new subcategory, rename, move, merge, show its
   items, pin to the sidebar, delete) with keyboard shortcuts. In both
   views, Ctrl+click and Shift+click select items for *Actions…*: move to a
   category or notebook, add or remove a tag, pin, archive, delete. The phone
