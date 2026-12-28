@@ -37,7 +37,7 @@ built into public/<name>/ to publish at a (sub)domain.`,
 		Args: noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
 	}
-	cmd.AddCommand(e.siteInitCmd(), e.siteThemeCmd(), e.siteBuildCmd(), e.siteServeCmd(), e.siteLayoutCmd(), e.siteImportPagesCmd())
+	cmd.AddCommand(e.siteInitCmd(), e.siteThemeCmd(), e.siteBuildCmd(), e.siteServeCmd(), e.siteLayoutCmd(), e.siteImportPagesCmd(), e.siteGitHubCmd(), e.sitePushCmd())
 	return cmd
 }
 
@@ -604,4 +604,117 @@ moves. --dry-run lists what would move. Build the site afterwards.`,
 	}
 	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "list what would move and change nothing")
 	return cmd
+}
+
+func (e *env) siteGitHubCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "github <dir> [<owner>/<repo>]",
+		Short: "Set the site up to be published from a GitHub repository, as Docker images",
+		Long: `Make the site folder a Git repository pushed to the GitHub repository
+<owner>/<repo> (or its URL; without it, the one the remote origin names), and
+write what publishes it:
+
+  .github/workflows/site.yml    builds the site and its image on every push
+  deploy/Dockerfile, nginx.conf the image: the content of public/, on port 8080
+  deploy/compose.yaml           for the server: a container per site
+  deploy/<repo>-update.*        for the server: a systemd timer that pulls new images
+
+A site in one piece gives the image ghcr.io/<owner>/<repo>; a site per section
+gives one per public/<section>, ghcr.io/<owner>/<repo>-<section>.
+
+Nothing is created on GitHub: make the repository there first, empty and
+private. Files you changed are left alone; run it again to restore one you
+removed. life site push publishes.`,
+		Args: func(cmd *cobra.Command, args []string) error {
+			if len(args) != 1 && len(args) != 2 {
+				return usagef("want <dir> [<owner>/<repo>]")
+			}
+			return nil
+		},
+		RunE: func(cmd *cobra.Command, args []string) error {
+			dir, repo := args[0], ""
+			if len(args) == 2 {
+				repo = args[1]
+				if _, _, err := site.ParseRepo(repo); err != nil {
+					return usagef("%v", err)
+				}
+			}
+			c, err := site.LoadConfig(dir)
+			if err != nil {
+				return err
+			}
+			written, kept, err := site.SetupGitHub(cmd.Context(), dir, c, repo)
+			if err != nil {
+				return err
+			}
+			for _, p := range written {
+				fmt.Fprintln(e.stdout, p)
+			}
+			e.reportKept(kept)
+			fmt.Fprintf(e.stderr, "%s publishes to github.com/%s; publish with: life site push %s\n", dir, site.GitHubRepo(dir), dir)
+			return nil
+		},
+	}
+}
+
+func (e *env) reportKept(kept []string) {
+	for _, p := range kept {
+		fmt.Fprintf(e.stderr, "note: %s is yours (changed since Life wrote it): left as it is\n", p)
+	}
+}
+
+func (e *env) sitePushCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "push <dir>",
+		Short: "Build the site, commit it and push it to GitHub, which builds its images",
+		Long: `Build the site (life site build), commit the site folder and push it to the
+repository set with life site github. GitHub then builds the image, or one per
+section with layout domains; public/ itself is not pushed.
+
+Everything in the site folder that .gitignore does not name is committed. When
+only the build's number changed there is no commit.`,
+		Args: exactArgs(1, "<dir>"),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			ctx, dir := cmd.Context(), args[0]
+			if site.GitHubRepo(dir) == "" {
+				if _, err := site.LoadConfig(dir); err != nil {
+					return err
+				}
+				return site.ErrNoGitHub
+			}
+			c, res, err := e.generate(ctx, dir, false)
+			if err != nil {
+				return err
+			}
+			e.reportBuild(res, false)
+			ts, err := site.Targets(dir, c, res, "", false)
+			if err != nil {
+				return err
+			}
+			e.reportNotes(res)
+			if err := site.CheckPush(dir, c, ts); err != nil {
+				return err
+			}
+			if err := site.BuildTargets(ctx, c, ts, e.stderr); err != nil {
+				return site.ExplainFailure(ctx, c, dir, err)
+			}
+			r, err := site.Push(ctx, dir, c, ts)
+			if err != nil {
+				return err
+			}
+			e.reportKept(r.Kept)
+			if e.format == "json" {
+				return writeJSON(e.stdout, map[string]any{"repo": r.Repo, "commit": r.Commit, "files": r.Files, "images": r.Images})
+			}
+			if r.Commit == "" {
+				fmt.Fprintln(e.stderr, "nothing changed since the last push")
+				return nil
+			}
+			fmt.Fprintf(e.stderr, "pushed %s (%d files); GitHub builds the images: %s\n", r.Commit, r.Files, r.ActionsURL())
+			for _, i := range r.Images {
+				fmt.Fprintln(e.stdout, i)
+			}
+			return nil
+		},
+	}
 }

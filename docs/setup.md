@@ -1690,9 +1690,75 @@ life site serve ~/sites/garden                # preview on http://localhost:1313
 - **Publishing.** `public/` is a static site: copy it anywhere (`--dest <dir>`
   writes it elsewhere). Set `baseURL` in `hugo.toml` to the address it will be
   served from. `build --no-hugo` writes `content/` only; run it while `life
-  site serve` runs to see changed items.
+  site serve` runs to see changed items. Or publish it from GitHub, as below.
 
-The exit code is 1 when Hugo fails (its messages are shown), 5 when `site.toml`
+##### Publish from GitHub, as Docker images
+
+`life site push` sends the site folder to a GitHub repository of its own.
+GitHub Actions then builds the site with the Hugo version of your computer and
+puts the result in Docker images on GitHub's registry, which your server pulls
+(decision 0143):
+
+- one site (`layout = "single"`): one image with the content of `public/`,
+  `ghcr.io/<owner>/<repo>`;
+- a site per section: one image per folder of `public/`,
+  `ghcr.io/<owner>/<repo>-home`, `ghcr.io/<owner>/<repo>-notes`, …
+
+On your computer, once:
+
+1. Create an empty repository on GitHub. Make it private: it holds the text
+   of your pages, and a page you unpublish stays in its history.
+2. Set the real address as `baseURL`: in the Hugo config, or in each
+   `sections/<name>/config.yaml` with a site per section. A push refuses a
+   site whose address is still `localhost`.
+3. Set the folder up and publish. `git` must be able to push without asking:
+   an SSH key in your agent, or the repository's `https://` URL and a stored
+   login.
+
+```sh
+life site github ~/sites/me alexandre/me     # git init, remote origin, and the files below
+# .github/workflows/site.yml
+# deploy/Dockerfile
+# deploy/compose.yaml
+# deploy/me-update.service
+# deploy/me-update.timer
+# deploy/nginx.conf
+life site push ~/sites/me                    # build, commit, push
+# pushed 1e99605 (46 files); GitHub builds the images: https://github.com/alexandre/me/actions
+# ghcr.io/alexandre/me
+```
+
+Then `life site push`, or *Publish* in the app's Website area, publishes what
+changed. It commits everything in the site folder that `.gitignore` does not
+name; `public/` is never pushed. When only the build's number changed, it makes
+no commit. A scheduled item goes online with the first push on or after its
+day: GitHub cannot read your items.
+
+On the server (Docker with Compose, and systemd), once, after the first images
+are built:
+
+```sh
+sudo mkdir -p /opt/me                        # the repository's name, in lower case
+sudo cp compose.yaml /opt/me/                # from the site folder's deploy/
+sudo cp me-update.service me-update.timer /etc/systemd/system/
+sudo docker login ghcr.io -u alexandre       # password: a personal access token (classic) with read:packages
+sudo systemctl daemon-reload
+sudo systemctl enable --now me-update.timer
+```
+
+The timer looks for new images every five minutes and restarts what changed.
+Each site listens on its own port of `127.0.0.1` (`compose.yaml` lists them,
+from 8081); your reverse proxy sends each domain there and has the
+certificates. When a section gets its first page or loses its last one,
+`compose.yaml` changes: copy it to the server again. The other sites keep
+their ports. The image of a section that is gone stays on GitHub until you
+delete it.
+
+The files are yours to change: once you do, Life leaves them alone and says
+so. A theme that needs more than Hugo and Dart Sass (such as Node packages)
+needs a step for it in `site.yml`.
+
+The exit code is 1 when Hugo or a push fails (their messages are shown), 5 when `site.toml`
 is invalid, 3 when `--notebook` names no notebook.
 
 #### MCP server for AI assistants
@@ -2484,8 +2550,7 @@ at one for its name, as used below):
   Unarchive) and Delete. The globe button publishes
   the item on the website and, pressed, takes it off (as
   `life <type> publish|unpublish`); a published item shows a globe in the
-  list. Building the site stays `life site
-  build`. Every way of opening an item (links,
+  list. Building and publishing the site are in the Website area. Every way of opening an item (links,
   search, Today, `--open /item/<id>`, saving or discarding an edit) lands here,
   in the list of its type; after an edit the list keeps its filters.
 - **Editing**: Edit opens the item in its list: the editor takes the place of

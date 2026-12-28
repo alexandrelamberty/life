@@ -416,7 +416,8 @@ type Target struct {
 }
 
 // Targets writes the generated menu and lists the Hugo sites to run for
-// the build res describes. public is where built sites go (dir/public
+// the build res describes; not for a preview, it records them in
+// .life-site/sites.json too (writeSites). public is where built sites go (dir/public
 // when ""): the site itself, or public/<section> per section. preview: the
 // menu links to the preview servers.
 func Targets(dir string, c *Config, res *Result, public string, preview bool) ([]Target, error) {
@@ -450,7 +451,11 @@ func Targets(dir string, c *Config, res *Result, public string, preview bool) ([
 	}
 	themes := filepath.Join(abs, "themes")
 	if !c.Domains() {
-		return []Target{{Title: "site", Source: abs, Configs: []string{nav, HugoConfigPath(abs, c)}, ThemesDir: themes, Public: public}}, nil
+		one := []Target{{Title: "site", Source: abs, Configs: []string{nav, HugoConfigPath(abs, c)}, ThemesDir: themes, Public: public}}
+		if preview {
+			return one, nil
+		}
+		return one, writeSites(abs, c, one)
 	}
 	index := map[string]int{}
 	for i, s := range c.Sections {
@@ -463,7 +468,10 @@ func Targets(dir string, c *Config, res *Result, public string, preview bool) ([
 			Configs:   []string{nav, HugoConfigPath(abs, c), filepath.Join(src, SectionConfigName)},
 			ThemesDir: themes, Public: filepath.Join(public, s.Name), Port: c.PreviewPort(index[s.Name])})
 	}
-	return out, nil
+	if preview {
+		return out, nil
+	}
+	return out, writeSites(abs, c, out)
 }
 
 // args are hugo's arguments for the target, before the caller's.

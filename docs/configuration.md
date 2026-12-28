@@ -386,6 +386,9 @@ yours replaces it.
 | `content/<section>/<slug>/<file>.json` | A sheet's table, read from the CSV or XLSX next to it for the `sheet` shortcode. Rewritten by each build |
 | `.life-site/generated.json` | Every file the last build wrote, with its SHA-256. Delete it and the next build treats those files as yours |
 | `public/` | Hugo's output (`life site build`) |
+| `.life-site/sites.json` | The Hugo sites of the last build (source, configs, output folder) and the versions of Hugo and Dart Sass that built them, for the build on GitHub. Rewritten by each build |
+| `.life-site/github.json` | Written by `life site github`: the GitHub repository, each site's port in `compose.yaml`, and the SHA-256 of the files below as Life wrote them |
+| `.github/workflows/site.yml`, `deploy/` | The workflow, the image and the server's files (`life site github`, see [setup](setup.md#publish-from-github-as-docker-images)). `life site push` keeps them up to date until you change them |
 | `.life-site/build-number` | How many builds the site has had (`params.build.number`) |
 | `.life-site/hugo.yaml` | The generated Hugo config: build and menu (`hugo-preview.yaml` for `life site serve` and the app's preview). Rewritten by each build |
 

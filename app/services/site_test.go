@@ -387,3 +387,42 @@ func TestSiteSectionMenu(t *testing.T) {
 		t.Errorf("site.toml:\n%s", b)
 	}
 }
+
+// TestSitePush: Publish builds, commits and pushes; without life site github
+// or a public address it refuses.
+func TestSitePush(t *testing.T) {
+	for _, bin := range []string{"hugo", "git"} {
+		if _, err := exec.LookPath(bin); err != nil {
+			t.Skip(bin + " not installed")
+		}
+	}
+	a, _ := siteApp(t, nil)
+	dir, remote := filepath.Join(t.TempDir(), "site"), t.TempDir()
+	must[*SiteState](t)(a.Site.SetDir(dir))
+	must[*SiteState](t)(a.Site.Create("Garden", "https://garden.example.org/", []string{"garden"}, ""))
+	must[*SiteState](t)(a.Site.InstallTheme(minimalTheme(t)))
+	if _, err := a.Site.Push(); !errors.Is(err, site.ErrNoGitHub) {
+		t.Errorf("push without GitHub: %v", err)
+	}
+
+	cfg := filepath.Join(remote, "gitconfig")
+	os.WriteFile(cfg, []byte("[user]\nname = T\nemail = t@example.org\n[url \""+filepath.ToSlash(remote)+"/r.git\"]\npushInsteadOf = git@github.com:me/garden.git\n"), 0o644)
+	t.Setenv("GIT_CONFIG_GLOBAL", cfg)
+	if out, err := exec.Command("git", "init", "--bare", filepath.Join(remote, "r.git")).CombinedOutput(); err != nil {
+		t.Fatalf("%v %s", err, out)
+	}
+	c := must[*site.Config](t)(site.LoadConfig(dir))
+	if _, _, err := site.SetupGitHub(t.Context(), dir, c, "me/garden"); err != nil {
+		t.Fatal(err)
+	}
+	if st := must[*SiteState](t)(a.Site.State()); st.GitHub != "me/garden" {
+		t.Errorf("state: github %q", st.GitHub)
+	}
+	b := must[*SiteBuild](t)(a.Site.Push())
+	if b.Commit == "" || b.Actions != "https://github.com/me/garden/actions" || b.Pages != 1 {
+		t.Errorf("push %+v", b)
+	}
+	if b := must[*SiteBuild](t)(a.Site.Push()); b.Commit != "" {
+		t.Errorf("second push made a commit: %+v", b)
+	}
+}

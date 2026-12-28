@@ -52,6 +52,15 @@
     }
   }
 
+  async function push() {
+    const b = await act('push', () => SiteService.Push())
+    if (b) {
+      build = b
+      app.notify(b.commit ? t('site.pushed', { commit: b.commit }) : t('site.push_nothing'), b.missing > 0)
+      load()
+    }
+  }
+
   async function preview() {
     const url = await act('serve', () => SiteService.Serve(1313))
     if (url) {
@@ -89,6 +98,10 @@
     <dl>
       <dt>{t('site.folder')}</dt>
       <dd><code title={st.dir}>{st.dir}</code></dd>
+      {#if st.github}
+        <dt>GitHub</dt>
+        <dd>{st.github}</dd>
+      {/if}
       <dt>{t('site.theme')}</dt>
       <dd>{st.theme || t('site.none')}</dd>
       <dt>{t('site.preview')}</dt>
@@ -105,6 +118,9 @@
     {#if st.error}<p class="error small">{st.error}</p>{/if}
     <div class="row actions">
       <button class="primary" onclick={runBuild} disabled={!!busy || !ready}>{busy === 'build' ? t('site.building') : t('site.build')}</button>
+      {#if st.github}
+        <button onclick={push} disabled={!!busy || !ready} title={t('site.push.title', { repo: st.github })}>{busy === 'push' ? t('site.pushing') : t('site.push')}</button>
+      {/if}
       {#if st.serving}
         <button onclick={refresh} disabled={!!busy} title={t('site.refresh.title')}>{busy === 'refresh' ? t('site.updating') : t('site.update_preview')}</button>
         <button onclick={stop} disabled={!!busy}>{t('site.stop_preview')}</button>
@@ -117,6 +133,10 @@
       <p class="muted small">
         {t(build.missing ? 'site.last_build_missing' : 'site.last_build', { pages: build.pages, written: build.written, removed: build.removed, missing: build.missing })}
       </p>
+      {#if build.commit}
+        {@const url = build.actions}
+        <p class="muted small"><a href={url} onclick={(e) => (e.preventDefault(), UI.OpenURL(url))}>{t('site.push_follow')}</a></p>
+      {/if}
       {#each build.notes ?? [] as n (n)}<p class="muted small">{n}</p>{/each}
       {#if build.output.trim()}
         <details><summary>{t('site.hugo_output')}</summary><pre>{build.output}</pre></details>

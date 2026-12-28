@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -162,5 +163,29 @@ func TestSiteLayoutCLI(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(filepath.Join(dir, "content", "about", "_index.md")); string(b) != "about me" {
 		t.Errorf("about page back: %q", b)
+	}
+}
+
+func TestSiteGitHubCLI(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("no git")
+	}
+	c := newCLI(t)
+	dir := filepath.Join(c.home, "site")
+	c.ok("site", "init", dir)
+	c.fails(exitError, "site", "push", dir) // not set up
+	c.fails(exitUsage, "site", "github", dir, "not a repo")
+	c.fails(exitError, "site", "github", dir) // no remote origin to read it from
+	out := c.ok("site", "github", dir, "me/garden")
+	for _, p := range []string{".github/workflows/site.yml", "deploy/Dockerfile", "deploy/compose.yaml", "deploy/garden-update.timer"} {
+		if !strings.Contains(out, p+"\n") {
+			t.Errorf("%s not listed:\n%s", p, out)
+		}
+		if _, err := os.Stat(filepath.Join(dir, p)); err != nil {
+			t.Error(err)
+		}
+	}
+	if out := c.ok("site", "github", dir); out != "" {
+		t.Errorf("second run wrote:\n%s", out)
 	}
 }

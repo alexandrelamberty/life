@@ -87,7 +87,9 @@ core/            shared library for every client and the server (no HTTP, no UI)
                  manifests and registry keys per browser (install.go), the synced
                  browser profiles (targets.go)
   site/          Hugo website from published items: site.toml, page bundles, body
-                 rewriting, theme install, running hugo (decision 0042)
+                 rewriting, theme install, running hugo (decision 0042); github.go and
+                 githubfiles/: pushing it to GitHub, the workflow and server files
+                 (decision 0143)
   render/        Markdown → sanitised HTML for the apps: wikilinks, attachment URLs,
                  shortcode placeholders (embed.go, decision 0037), highlighting, the
                  sanitiser policy; feed.go: feed entries' HTML as sanitised HTML, text

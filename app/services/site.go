@@ -81,6 +81,7 @@ type SiteState struct {
 	Scheduled   []SitePage    `json:"scheduled"` // website items published on a later day, soonest first (decision 0127)
 	Serving     string        `json:"serving"`   // the first preview server's URL, "" = stopped
 	Previews    []SitePreview `json:"previews"`  // every preview server
+	GitHub      string        `json:"github"`    // owner/name it is pushed to (life site github), "" = not set up
 }
 
 // SiteBuild is the result of a build.
@@ -94,6 +95,10 @@ type SiteBuild struct {
 	// Notes are changes the build made to your files, such as the title
 	// moved from site.toml into the Hugo config.
 	Notes []string `json:"notes"`
+	// Commit and Actions are Push's: the commit pushed ("" = nothing
+	// changed) and the page where GitHub builds the images.
+	Commit  string `json:"commit"`
+	Actions string `json:"actions"`
 }
 
 // ErrSiteBusy: another site action runs.
@@ -162,6 +167,7 @@ func (s *SiteService) State() (*SiteState, error) {
 	if err != nil {
 		st.Error = err.Error()
 	}
+	st.GitHub = site.GitHubRepo(dir)
 	st.ThemeSource = c.ThemeSource
 	st.Theme = site.CurrentTheme(dir)
 	if c.Domains() {
@@ -456,7 +462,13 @@ func (s *SiteService) InstallTheme(src string) (*SiteState, error) {
 }
 
 // Build writes the content and runs hugo into public/ (life site build).
-func (s *SiteService) Build() (*SiteBuild, error) {
+func (s *SiteService) Build() (*SiteBuild, error) { return s.build(false) }
+
+// Push builds, then commits the site folder and pushes it to GitHub, which
+// builds the site's images (life site push).
+func (s *SiteService) Push() (*SiteBuild, error) { return s.build(true) }
+
+func (s *SiteService) build(push bool) (*SiteBuild, error) {
 	end, err := s.begin()
 	if err != nil {
 		return nil, err
@@ -486,6 +498,11 @@ func (s *SiteService) Build() (*SiteBuild, error) {
 	if len(ts) == 0 {
 		return nil, s.a.fail(nil, "site.err.nothing_build")
 	}
+	if push {
+		if err := site.CheckPush(dir, c, ts); err != nil {
+			return nil, err
+		}
+	}
 	var log bytes.Buffer
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
 	defer cancel()
@@ -494,6 +511,13 @@ func (s *SiteService) Build() (*SiteBuild, error) {
 	out.Output = tail(log.String(), 8000)
 	if err != nil {
 		return nil, fmt.Errorf("%w\n%s", site.ExplainFailure(ctx, c, dir, err), out.Output)
+	}
+	if push {
+		r, err := site.Push(ctx, dir, c, ts)
+		if err != nil {
+			return nil, err
+		}
+		out.Commit, out.Actions = r.Commit, r.ActionsURL()
 	}
 	return out, nil
 }

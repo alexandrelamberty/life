@@ -100,6 +100,14 @@ export function PlanLayout(to: string): $CancellablePromise<$models.SiteLayoutPl
 }
 
 /**
+ * Push builds, then commits the site folder and pushes it to GitHub, which
+ * builds the site's images (life site push).
+ */
+export function Push(): $CancellablePromise<$models.SiteBuild | null> {
+    return $Call.ByID(3673481710);
+}
+
+/**
  * ReadPageFile reads a page section's text file; content/_index.md before
  * you write it is the starter a build would write.
  */

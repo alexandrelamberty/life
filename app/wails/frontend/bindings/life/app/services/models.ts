@@ -2224,6 +2224,13 @@ export interface SiteBuild {
      * moved from site.toml into the Hugo config.
      */
     "notes": string[] | null;
+
+    /**
+     * Commit and Actions are Push's: the commit pushed ("" = nothing
+     * changed) and the page where GitHub builds the images.
+     */
+    "commit": string;
+    "actions": string;
 }
 
 /**
@@ -2415,6 +2422,11 @@ export interface SiteState {
      * every preview server
      */
     "previews": SitePreview[] | null;
+
+    /**
+     * owner/name it is pushed to (life site github), "" = not set up
+     */
+    "github": string;
 }
 
 /**
