@@ -1728,6 +1728,11 @@ life site push ~/sites/me                    # build, commit, push
 # ghcr.io/alexandre/me
 ```
 
+In the app: Settings → Website → *Publish with GitHub* connects the repository
+(`life site github`) and lists the images with their addresses and server
+ports; *Show server files* opens `deploy/`; the addresses are in the Advanced
+tab.
+
 Then `life site push`, or *Publish* in the app's Website area, publishes what
 changed. It commits everything in the site folder that `.gitignore` does not
 name; `public/` is never pushed. When only the build's number changed, it makes

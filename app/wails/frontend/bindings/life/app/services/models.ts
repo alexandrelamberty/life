@@ -2246,6 +2246,32 @@ export interface SiteConfigFile {
 }
 
 /**
+ * SiteImage is a Docker image GitHub builds of the site (decision 0143).
+ */
+export interface SiteImage {
+    /**
+     * "" = the whole site
+     */
+    "section": string;
+    "name": string;
+
+    /**
+     * the site's baseURL
+     */
+    "address": string;
+
+    /**
+     * Address is still a preview one: Push refuses it
+     */
+    "local": boolean;
+
+    /**
+     * on the server
+     */
+    "port": number;
+}
+
+/**
  * SiteLayoutPlan is what changing the site's layout moves (site.PlanLayout).
  */
 export interface SiteLayoutPlan {
@@ -2427,6 +2453,11 @@ export interface SiteState {
      * owner/name it is pushed to (life site github), "" = not set up
      */
     "github": string;
+
+    /**
+     * what GitHub builds of the last build's sites
+     */
+    "images": SiteImage[] | null;
 }
 
 /**

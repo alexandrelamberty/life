@@ -85,6 +85,13 @@ export function OpenFolder(): $CancellablePromise<void> {
 }
 
 /**
+ * OpenServerFiles shows the folder with the files for the server.
+ */
+export function OpenServerFiles(): $CancellablePromise<void> {
+    return $Call.ByID(228432284);
+}
+
+/**
  * PageFiles lists a page section's files.
  */
 export function PageFiles(section: string): $CancellablePromise<$models.SitePageFile[] | null> {
@@ -189,6 +196,15 @@ export function Serve(port: number): $CancellablePromise<string> {
  */
 export function SetDir(dir: string): $CancellablePromise<$models.SiteState | null> {
     return $Call.ByID(2588333077, dir);
+}
+
+/**
+ * SetupGitHub makes the site folder a Git repository pushed to the GitHub
+ * repository repo (owner/name or URL) and writes the workflow and the
+ * server's files into it (life site github). "" = its remote origin's.
+ */
+export function SetupGitHub(repo: string): $CancellablePromise<$models.SiteState | null> {
+    return $Call.ByID(575608744, repo);
 }
 
 /**

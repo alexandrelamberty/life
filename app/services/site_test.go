@@ -396,7 +396,8 @@ func TestSitePush(t *testing.T) {
 			t.Skip(bin + " not installed")
 		}
 	}
-	a, _ := siteApp(t, nil)
+	var opened []string
+	a, _ := siteApp(t, func(o *Options) { o.OpenFile = func(p string) error { opened = append(opened, p); return nil } })
 	dir, remote := filepath.Join(t.TempDir(), "site"), t.TempDir()
 	must[*SiteState](t)(a.Site.SetDir(dir))
 	must[*SiteState](t)(a.Site.Create("Garden", "https://garden.example.org/", []string{"garden"}, ""))
@@ -411,12 +412,17 @@ func TestSitePush(t *testing.T) {
 	if out, err := exec.Command("git", "init", "--bare", filepath.Join(remote, "r.git")).CombinedOutput(); err != nil {
 		t.Fatalf("%v %s", err, out)
 	}
-	c := must[*site.Config](t)(site.LoadConfig(dir))
-	if _, _, err := site.SetupGitHub(t.Context(), dir, c, "me/garden"); err != nil {
-		t.Fatal(err)
+	if _, err := a.Site.SetupGitHub("garden"); err == nil {
+		t.Error("a repository without its owner was accepted")
 	}
-	if st := must[*SiteState](t)(a.Site.State()); st.GitHub != "me/garden" {
-		t.Errorf("state: github %q", st.GitHub)
+	st := must[*SiteState](t)(a.Site.SetupGitHub(" me/garden "))
+	if st.GitHub != "me/garden" || len(st.Images) != 1 ||
+		st.Images[0] != (SiteImage{Name: "ghcr.io/me/garden", Address: "https://garden.example.org/", Port: 8081}) {
+		t.Errorf("state: github %q images %+v", st.GitHub, st.Images)
+	}
+	must[struct{}](t)(struct{}{}, a.Site.OpenServerFiles())
+	if len(opened) != 1 || opened[0] != filepath.Join(dir, "deploy") {
+		t.Errorf("opened %v", opened)
 	}
 	b := must[*SiteBuild](t)(a.Site.Push())
 	if b.Commit == "" || b.Actions != "https://github.com/me/garden/actions" || b.Pages != 1 {

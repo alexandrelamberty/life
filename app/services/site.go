@@ -65,6 +65,15 @@ type SitePage struct {
 	Published string `json:"published,omitempty"`
 }
 
+// SiteImage is a Docker image GitHub builds of the site (decision 0143).
+type SiteImage struct {
+	Section string `json:"section"` // "" = the whole site
+	Name    string `json:"name"`
+	Address string `json:"address"` // the site's baseURL
+	Local   bool   `json:"local"`   // Address is still a preview one: Push refuses it
+	Port    int    `json:"port"`    // on the server
+}
+
 // SiteState is what the Website page shows.
 type SiteState struct {
 	Dir         string        `json:"dir"`    // "" = no site chosen yet
@@ -82,6 +91,7 @@ type SiteState struct {
 	Serving     string        `json:"serving"`   // the first preview server's URL, "" = stopped
 	Previews    []SitePreview `json:"previews"`  // every preview server
 	GitHub      string        `json:"github"`    // owner/name it is pushed to (life site github), "" = not set up
+	Images      []SiteImage   `json:"images"`    // what GitHub builds of the last build's sites
 }
 
 // SiteBuild is the result of a build.
@@ -144,7 +154,7 @@ func (s *SiteService) State() (*SiteState, error) {
 		return nil, err
 	}
 	st := &SiteState{Dir: dir, Layout: site.LayoutSingle, Sections: []SiteSection{}, Pages: []SitePage{}, Elsewhere: []SitePage{}, Scheduled: []SitePage{},
-		Warnings: []string{}, Previews: []SitePreview{}}
+		Warnings: []string{}, Previews: []SitePreview{}, Images: []SiteImage{}}
 	s.mu.Lock()
 	st.Previews = append(st.Previews, s.previews...)
 	s.mu.Unlock()
@@ -168,6 +178,9 @@ func (s *SiteService) State() (*SiteState, error) {
 		st.Error = err.Error()
 	}
 	st.GitHub = site.GitHubRepo(dir)
+	for _, i := range site.Images(dir, c) {
+		st.Images = append(st.Images, SiteImage{Section: i.Section, Name: i.Name, Address: i.Address, Local: i.Local, Port: i.Port})
+	}
 	st.ThemeSource = c.ThemeSource
 	st.Theme = site.CurrentTheme(dir)
 	if c.Domains() {
@@ -461,6 +474,34 @@ func (s *SiteService) InstallTheme(src string) (*SiteState, error) {
 	return s.State()
 }
 
+// SetupGitHub makes the site folder a Git repository pushed to the GitHub
+// repository repo (owner/name or URL) and writes the workflow and the
+// server's files into it (life site github). "" = its remote origin's.
+func (s *SiteService) SetupGitHub(repo string) (*SiteState, error) {
+	end, err := s.begin()
+	if err != nil {
+		return nil, err
+	}
+	dir, c, err := s.config()
+	if err == nil {
+		_, _, err = site.SetupGitHub(context.Background(), dir, c, strings.TrimSpace(repo))
+	}
+	end()
+	if err != nil {
+		return nil, err
+	}
+	return s.State()
+}
+
+// OpenServerFiles shows the folder with the files for the server.
+func (s *SiteService) OpenServerFiles() error {
+	dir, _, err := s.config()
+	if err != nil {
+		return err
+	}
+	return s.a.openFile(filepath.Join(dir, "deploy"))
+}
+
 // Build writes the content and runs hugo into public/ (life site build).
 func (s *SiteService) Build() (*SiteBuild, error) { return s.build(false) }
 
@@ -518,6 +559,9 @@ func (s *SiteService) build(push bool) (*SiteBuild, error) {
 			return nil, err
 		}
 		out.Commit, out.Actions = r.Commit, r.ActionsURL()
+		for _, p := range r.Kept {
+			out.Notes = append(out.Notes, p+" is yours (changed since Life wrote it): left as it is")
+		}
 	}
 	return out, nil
 }

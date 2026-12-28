@@ -2,6 +2,7 @@ package site
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"embed"
@@ -308,9 +309,27 @@ func sum(b []byte) string {
 	return hex.EncodeToString(h[:])
 }
 
-// compose is the server's compose.yaml: a service per site of the last
-// build. It gives new sites a port in st.
-func compose(dir string, c *Config, st *githubState) string {
+// Image is one image GitHub builds of a site.
+type Image struct {
+	Section string // "" = the whole site
+	Name    string // ghcr.io/…
+	Address string // the site's baseURL
+	Local   bool   // Address is not a public one: Push refuses it
+	Port    int    // on the server, in compose.yaml
+}
+
+// Images lists the images of the last build's sites; nil when the site is
+// not set up for GitHub.
+func Images(dir string, c *Config) []Image {
+	st, err := readGitHub(dir)
+	if err != nil {
+		return nil
+	}
+	return images(dir, c, st)
+}
+
+// images gives new sites a port in st.
+func images(dir string, c *Config, st *githubState) []Image {
 	var f sitesFile
 	if b, err := os.ReadFile(filepath.Join(dir, stateDir, sitesName)); err == nil {
 		_ = json.Unmarshal(b, &f) // a broken one is written again by the next build
@@ -325,26 +344,48 @@ func compose(dir string, c *Config, st *githubState) string {
 	for _, p := range st.Ports {
 		next = max(next, p+1)
 	}
-	var b strings.Builder
-	b.WriteString("# Written by life site github, for the server: one container per site. Your\n" +
-		"# reverse proxy sends each domain to its port.\n")
-	if len(f.Sites) == 0 {
-		b.WriteString("services: {} # filled in by the first life site push\n")
-		return b.String()
-	}
-	b.WriteString("services:\n")
+	var out []Image
 	for _, s := range f.Sites {
-		service, image := "site", "ghcr.io/"+strings.ToLower(st.Repo)
-		base := siteBaseURL(dir, c, s.Name)
-		if s.Name != "" {
-			service, image = s.Name, image+"-"+s.Name
-		}
 		if st.Ports[s.Name] == 0 {
 			st.Ports[s.Name] = next
 			next++
 		}
+		addr := siteBaseURL(dir, c, s.Name)
+		out = append(out, Image{Section: s.Name, Name: imageName(st.Repo, s.Name), Address: addr, Local: !publicAddress(addr), Port: st.Ports[s.Name]})
+	}
+	return out
+}
+
+// imageName is the image of a section's site, or of the whole site ("").
+func imageName(repo, section string) string {
+	name := "ghcr.io/" + strings.ToLower(repo)
+	if section != "" {
+		name += "-" + section
+	}
+	return name
+}
+
+// publicAddress reports whether a baseURL is more than this computer's.
+func publicAddress(s string) bool {
+	u, err := url.Parse(s)
+	return err == nil && u.Host != "" && u.Hostname() != "localhost" && u.Hostname() != "127.0.0.1"
+}
+
+// compose is the server's compose.yaml: a service per image.
+func compose(dir string, c *Config, st *githubState) string {
+	imgs := images(dir, c, st)
+	var b strings.Builder
+	b.WriteString("# Written by life site github, for the server: one container per site. Your\n" +
+		"# reverse proxy sends each domain to its port.\n")
+	if len(imgs) == 0 {
+		b.WriteString("services: {} # filled in by the first life site push\n")
+		return b.String()
+	}
+	b.WriteString("services:\n")
+	for _, i := range imgs {
+		service := cmp.Or(i.Section, "site")
 		fmt.Fprintf(&b, "  %s: # %s\n    image: %s:latest\n    restart: unless-stopped\n    ports:\n      - \"127.0.0.1:%d:8080\"\n",
-			service, base, image, st.Ports[s.Name])
+			service, i.Address, i.Name, i.Port)
 	}
 	return b.String()
 }
@@ -391,8 +432,7 @@ func CheckPush(dir string, c *Config, ts []Target) error {
 		return err
 	}
 	for _, t := range ts {
-		u, err := url.Parse(siteBaseURL(dir, c, t.Section))
-		if err == nil && u.Host != "" && u.Hostname() != "localhost" && u.Hostname() != "127.0.0.1" {
+		if publicAddress(siteBaseURL(dir, c, t.Section)) {
 			continue
 		}
 		p := HugoConfigPath(dir, c)
@@ -417,11 +457,7 @@ func Push(ctx context.Context, dir string, c *Config, ts []Target) (*PushResult,
 	}
 	res := &PushResult{Repo: st.Repo}
 	for _, t := range ts {
-		image := "ghcr.io/" + strings.ToLower(st.Repo)
-		if t.Section != "" {
-			image += "-" + t.Section
-		}
-		res.Images = append(res.Images, image)
+		res.Images = append(res.Images, imageName(st.Repo, t.Section))
 	}
 	if _, res.Kept, err = writeGitHubFiles(ctx, dir, c, st); err != nil {
 		return nil, err

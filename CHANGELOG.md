@@ -10,7 +10,7 @@ Android app. The section of a version is the text of its GitHub release
 ### Website
 
 - Publish a site from its own GitHub repository (decision 0143): `life site
-  github <dir> <owner>/<repo>` sets it up, `life site push <dir>` or
+  github <dir> <owner>/<repo>` or Settings → Website sets it up, `life site push <dir>` or
   *Publish* in the Website area builds, commits and pushes it. GitHub Actions
   makes one Docker image of a site in one piece, or one per section with a
   site per section, and a timer on your server pulls the new images.
