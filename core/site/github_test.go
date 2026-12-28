@@ -92,7 +92,7 @@ func TestPushSingle(t *testing.T) {
 	c := &Config{Sections: []Section{{Name: "about", Kind: KindPage}}}
 	dir, bare := gitSite(t, c, map[string]string{"hugo.toml": "baseURL = 'http://localhost:1313/'\n", ".gitignore": "/public/\n*.bak"})
 
-	if s := readFile(t, dir, ".gitignore"); !strings.HasPrefix(s, "/public/\n*.bak\n/resources/\n") || strings.Count(s, "/public/") != 1 {
+	if s := readFile(t, dir, ".gitignore"); !strings.HasPrefix(s, "/public/\n*.bak\n/resources/\n") || strings.Count("\n"+s, "\n/public/\n") != 1 || !strings.Contains(s, "\n/sections/*/public/\n") {
 		t.Errorf(".gitignore:\n%s", s)
 	}
 	if s := readFile(t, dir, workflowPath); !strings.Contains(s, `branches: ["main"]`) || strings.Contains(s, "@@") {
