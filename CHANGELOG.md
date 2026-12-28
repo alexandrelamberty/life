@@ -112,6 +112,13 @@ which came out only as pre-releases: see its section in
   0142). Closing the window still leaves Life running: start it again to
   see it, and quit with *Quit Life* in the palette or Ctrl+Q.
 
+### Sync
+
+- A notebook created and deleted on one device while its first sync failed
+  no longer blocks sync when another device made one with the same name.
+  Changes to entries that had been in it stayed on that device, and a
+  deleted entry could stay on the others.
+
 ### Upgrading
 
 - **Update the server first, then every device.** An older app cannot read
