@@ -61,7 +61,7 @@
     "other": "Attached {n} files"
   },
   "attachments.browse": "browse",
-  "attachments.delete.message": "Its references in the text are removed too.",
+  "attachments.delete.message": "The file is deleted for good: only a backup brings it back. Its references in the text are removed too.",
   "attachments.delete.title": "Delete the attachment “{name}”?",
   "attachments.deleted": "Attachment deleted",
   "attachments.drag": "Drag onto the text to insert it there",
@@ -1701,6 +1701,8 @@
   "import.preview_first": "Preview first",
   "import.progress": "{done} of {total}",
   "import.reading": "Reading…",
+  "import.skipped": "Files left out ({n})",
+  "import.skipped.help": "No Markdown file links to them. Link a file from a note to import it with the note.",
   "import.status.add": "add",
   "import.status.exists": "exists",
   "import.status.failed": "failed",

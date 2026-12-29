@@ -2,6 +2,7 @@ package mdimport
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -12,11 +13,13 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"life/core/blobs"
 	"life/core/items"
 	"life/core/model"
 	"life/core/render"
+	"life/core/secrets"
 	"life/core/store"
 )
 
@@ -88,7 +91,8 @@ type Report struct {
 	AttachmentBytes int64             `json:"attachment_bytes"`
 	Links           int               `json:"links"`
 	Categories      []CategoryCount   `json:"categories"`
-	Merged          map[string]string `json:"merged"` // category spellings made one: old -> new
+	Merged          map[string]string `json:"merged"`  // category spellings made one: old -> new
+	Skipped         []string          `json:"skipped"` // files left out: no note links to them (decision 0144)
 }
 
 // Problems reports whether a note failed or has problems worth a look.
@@ -133,12 +137,13 @@ func Import(ctx context.Context, db *store.DB, bs *blobs.Store, opts Options) (*
 	}
 	dates, _ := gitDates(dir) // no git, or not a repository: file times instead
 
-	notes, err := scan(dir, loc, dates)
+	notes, loose, err := scan(dir, loc, dates)
 	if err != nil {
 		return nil, err
 	}
 	rep := &Report{Dir: dir, Notebook: opts.Notebook, Type: typ, DryRun: opts.DryRun, Notes: []Note{}, Categories: []CategoryCount{},
-		Merged: mergeSpellings(notes)}
+		Skipped: append([]string{}, loose...),
+		Merged:  mergeSpellings(notes)}
 
 	before, err := db.ItemsByExtra(ctx, ExtraImportedFrom)
 	if err != nil {
@@ -193,6 +198,7 @@ func Import(ctx context.Context, db *store.DB, bs *blobs.Store, opts Options) (*
 		}
 		body, links := linkNotes(n, ids, titles)
 		nr.Links = links
+		rep.Skipped = append(rep.Skipped, n.skipped...)
 		var sizes int64
 		for _, f := range n.files {
 			st, err := os.Stat(filepath.Join(dir, filepath.FromSlash(f)))
@@ -204,6 +210,9 @@ func Import(ctx context.Context, db *store.DB, bs *blobs.Store, opts Options) (*
 			default:
 				nr.Attachments = append(nr.Attachments, f)
 				sizes += st.Size()
+				if why := suspect(filepath.Join(dir, filepath.FromSlash(f)), st.Size()); len(why) > 0 {
+					nr.Problems = append(nr.Problems, fmt.Sprintf("%s may hold credentials (%s)", f, strings.Join(why, ", ")))
+				}
 			}
 		}
 		if !opts.DryRun {
@@ -234,6 +243,7 @@ func Import(ctx context.Context, db *store.DB, bs *blobs.Store, opts Options) (*
 	for c, k := range cats {
 		rep.Categories = append(rep.Categories, CategoryCount{c, k})
 	}
+	sort.Strings(rep.Skipped)
 	sort.Slice(rep.Categories, func(i, j int) bool {
 		return strings.ToLower(rep.Categories[i].Category) < strings.ToLower(rep.Categories[j].Category)
 	})
@@ -310,8 +320,8 @@ func write(ctx context.Context, db *store.DB, bs *blobs.Store, dir, collID strin
 		atts = append(atts, a)
 		byRel[f] = a
 	}
-	// Links to attached files point at the attachments; files nothing
-	// links to are listed at the end.
+	// Links to attached files point at the attachments. A file linked in
+	// a way the rewriting does not reach is listed at the end.
 	linked := map[string]bool{}
 	body = eachLine(body, func(l string) string {
 		return mdLink.ReplaceAllStringFunc(l, func(m string) string {
@@ -349,12 +359,32 @@ func write(ctx context.Context, db *store.DB, bs *blobs.Store, dir, collID strin
 			return err
 		}
 		for _, a := range atts {
+			// Removing files happens in a write transaction too (decision 0144).
+			if ok, err := bs.Has(a.SHA256); err != nil {
+				return err
+			} else if !ok {
+				return items.ErrFileRemoved
+			}
 			if err := tx.PutAttachment(a); err != nil {
 				return err
 			}
 		}
 		return nil
 	})
+}
+
+// maxSuspect is the largest file read for credentials.
+const maxSuspect = 1 << 20
+
+// suspect says why a file about to be attached may hold credentials.
+func suspect(abs string, size int64) []string {
+	text := ""
+	if size <= maxSuspect {
+		if b, err := os.ReadFile(abs); err == nil && utf8.Valid(b) && bytes.IndexByte(b, 0) < 0 {
+			text = string(b)
+		}
+	}
+	return secrets.Suspect(filepath.Base(abs), text)
 }
 
 func putFile(bs *blobs.Store, abs, owner string, created model.Timestamp) (*model.Attachment, error) {

@@ -153,7 +153,7 @@ func TestNotesSearch(t *testing.T) {
 
 func TestNoteGet(t *testing.T) {
 	f := newNotesFixture(t)
-	for _, ref := range []string{f.go1.ID, strings.ToLower(f.go1.ID[:12]), "go tips"} {
+	for _, ref := range []string{f.go1.ID, strings.ToLower(f.go1.ID[:25]), "go tips"} {
 		var out itemFull
 		decode(t, f.cs, "note_get", map[string]any{"ref": ref}, &out)
 		if out.ID != f.go1.ID || out.Body != f.go1.Body || out.Type != "note" || out.Notebook != "work" ||

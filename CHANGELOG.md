@@ -15,6 +15,26 @@ Android app. The section of a version is the text of its GitHub release
   makes one Docker image of a site in one piece, or one per section with a
   site per section, and a timer on your server pulls the new images.
 
+### Attachments and AI assistants
+
+- An assistant using `life mcp` sees the files attached to an item and can
+  read, search, add, change, rename and delete them (decision 0144): a new
+  `attachments` toolset, and an `attachments` list on every item it reads.
+- Passwords, tokens and keys in those files are hidden from the assistant
+  unless you ask to see them. It can replace one without seeing it.
+- Deleting or replacing an attachment now deletes its file: on this device at
+  once, on your other devices when they sync, on the server within a day. **A
+  file deleted by mistake comes back only from a backup.** The first cleanup
+  after the update also removes the files of attachments you deleted before.
+  Update `lifed` and every device for it to work everywhere.
+- Replacing a file also updates links to it in other items, and cover pictures.
+
+### Import
+
+- Importing a folder of Markdown attaches only the files your notes link to.
+  The others are listed, and a linked file that may hold a password is pointed
+  out; preview first to see both.
+
 ## v0.11.0 — Website (2026-12-29)
 
 Write for your website in Life: articles are now your own writing, with

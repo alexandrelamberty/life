@@ -64,4 +64,9 @@ export interface Report {
      * category spellings made one: old -> new
      */
     "merged": { [_ in string]?: string } | null;
+
+    /**
+     * files left out: no note links to them (decision 0144)
+     */
+    "skipped": string[] | null;
 }

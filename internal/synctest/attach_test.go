@@ -7,7 +7,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
+	"life/core/attachfiles"
 	"life/core/blobs"
 	"life/core/model"
 	"life/core/store"
@@ -197,5 +199,91 @@ func TestFetchUnknownFile(t *testing.T) {
 	a.Engine.T.(*lsync.HTTP).Client.Transport.(*roundTripper).faults = a.Faults
 	if err := a.Engine.Fetch(ctx, blobs.Sum([]byte("x"))); !errors.Is(err, ErrNetwork) {
 		t.Fatalf("offline Fetch = %v, want a network error", err)
+	}
+}
+
+// Deleting or replacing an attachment removes its bytes everywhere
+// (decision 0144): at once where it is done, on the other devices with
+// their next sync, on the server with its daily cleanup.
+func TestAttachmentDeleteRemovesTheBytes(t *testing.T) {
+	s := NewServer(t)
+	a, b := s.NewClient(t, "a", nil), s.NewClient(t, "b", nil)
+	b.Engine.DownloadAll = true
+	b.Engine.OpenDir = t.TempDir()
+	it := a.NewItem(t, model.TypeNote, "Vault", "")
+	secret := a.Attach(t, it.ID, "db.json", []byte("hunter2"))
+	drop := a.Attach(t, it.ID, "drop.txt", []byte("drop"))
+	syncAll(t, a, b)
+	opened := filepath.Join(b.Engine.OpenDir, secret.ID)
+	os.MkdirAll(opened, 0o700)
+
+	a.Items.Blobs = a.Blobs
+	if _, err := a.Items.ReplaceAttachment(ctx, secret.ID, "db.json", strings.NewReader("dummy")); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.Items.RemoveAttachment(ctx, drop.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	for _, sum := range []string{secret.SHA256, drop.SHA256} {
+		if ok, _ := a.Blobs.Has(sum); ok {
+			t.Error("a kept the bytes")
+		}
+		if ok, _ := b.Blobs.Has(sum); !ok {
+			t.Error("b had no copy to begin with")
+		}
+	}
+	syncAll(t, a, b)
+	requireConverged(t, s, a, b)
+	old := time.Now().Add(-48 * time.Hour)
+	for _, sum := range []string{secret.SHA256, drop.SHA256} {
+		if ok, _ := b.Blobs.Has(sum); ok {
+			t.Error("b kept the bytes after its sync")
+		}
+		os.Chtimes(s.Blobs.Path(sum), old, old)
+	}
+	if _, err := os.Stat(opened); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("b kept the opened copy: %v", err)
+	}
+	n, err := attachfiles.Files{DB: s.DB, Blobs: s.Blobs}.Sweep(ctx, 24*time.Hour, time.Now())
+	if err != nil || n != 2 {
+		t.Fatalf("server cleanup removed %d, %v; want 2", n, err)
+	}
+}
+
+// The answer to a put is lost, then the attachment is deleted: the put goes
+// again with its file, the delete after it, and the file goes at the end.
+func TestAttachmentDeletedWhileItsPutIsInFlight(t *testing.T) {
+	s := NewServer(t)
+	f := NewFaults(1)
+	a := s.NewClient(t, "a", f)
+	a.Items.Blobs = a.Blobs
+	it := a.NewItem(t, model.TypeNote, "Trip", "")
+	a.Sync(t)
+	att := a.Attach(t, it.ID, "map.png", []byte("PNG map"))
+	f.DropResponse = 1
+	if _, err := a.Engine.Sync(ctx, false); err == nil {
+		t.Fatal("no fault")
+	}
+	ob, _ := a.DB.Outbox(ctx)
+	ids := []string{}
+	for _, o := range ob {
+		ids = append(ids, o.OpID)
+	}
+	if err := a.DB.MarkAttempt(ctx, ids); err != nil {
+		t.Fatal(err)
+	}
+	f.DropResponse = 0
+	if err := a.Items.RemoveAttachment(ctx, att.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	if ok, _ := a.Blobs.Has(att.SHA256); !ok {
+		t.Fatal("the file of an unsent put went")
+	}
+	if r := a.Sync(t); r.Pending != 0 || len(r.Notices) != 0 {
+		t.Fatalf("report %+v", r)
+	}
+	requireConverged(t, s, a)
+	if ok, _ := a.Blobs.Has(att.SHA256); ok {
+		t.Fatal("the file stayed after the delete was sent")
 	}
 }

@@ -14,6 +14,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"life/core/attachfiles"
 	"life/core/blobs"
 	"life/core/store"
 	"life/internal/buildinfo"
@@ -169,12 +170,8 @@ func purge(ctx context.Context, db *store.DB, bs *blobs.Store, days int, log *sl
 	}
 }
 
-// removeUnusedBlobs deletes attachment files that no attachment row names
-// and that are older than blobGrace.
+// removeUnusedBlobs deletes attachment files that no live attachment has
+// and that are older than blobGrace (decision 0144).
 func removeUnusedBlobs(ctx context.Context, db *store.DB, bs *blobs.Store) (int, error) {
-	refs, err := db.BlobRefs(ctx)
-	if err != nil {
-		return 0, err
-	}
-	return bs.RemoveUnused(refs, blobGrace, time.Now())
+	return attachfiles.Files{DB: db, Blobs: bs}.Sweep(ctx, blobGrace, time.Now())
 }

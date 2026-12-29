@@ -213,7 +213,7 @@ A file that is not on this device yet is downloaded from the server first.`,
 				return err
 			}
 			// A copy under its own name, so the program knows the file type.
-			named := filepath.Join(a.cfg.Paths.StateDir, "open", att.ID, att.Filename)
+			named := filepath.Join(a.c.OpenDir(), att.ID, att.Filename)
 			if _, err := os.Stat(named); errors.Is(err, fs.ErrNotExist) {
 				if err := copyFileTo(path, named); err != nil {
 					return err
@@ -226,7 +226,7 @@ A file that is not on this device yet is downloaded from the server first.`,
 	var yes bool
 	rm := &cobra.Command{
 		Use:   "rm <id>",
-		Short: "Delete an attachment (references in bodies then show it as missing)",
+		Short: "Delete an attachment and its file (references in bodies then show it as missing)",
 		Args:  exactArgs(1, "<id>"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := cmd.Context()

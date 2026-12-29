@@ -152,13 +152,17 @@ What Life Suite does today, part by part. Planned features are in the
 - Attachments: `life <type> attach` adds files (up to 50 MB) to an item,
   `life attachment get|open|rm` uses them. Files sync through the server and are
   downloaded when first needed (or all of them, with `sync.attachments = "all"`);
-  exports include them; `lifed check --blobs` verifies them.
+  exports include them; `lifed check --blobs` verifies them. Deleting one deletes
+  its file on this device, on the others when they sync, and on the server within
+  a day; only backups keep it.
 - `life export` writes everything as Markdown files (optionally committed to git);
   `life import` reads them back without overwriting anything.
 - `life import --markdown <dir>` brings a folder of Markdown files in as notes,
   or with `--type` as memos, projects, ideas, articles, bookmarks or feeds: frontmatter fields
   (a project's status, an article's or bookmark's url), a category from the folders (a tag on
-  memos and ideas), attachments and links between them; the desktop app does it
+  memos and ideas), the files they link to and links between them. Files nothing
+  links to are listed and left out, and files that may hold credentials are pointed
+  out; the desktop app does it
   from Settings → Import, with an "Import as" picker.
 - `life doctor`, `life config`, shell completion, `--json` output.
 
@@ -475,8 +479,12 @@ What Life Suite does today, part by part. Planned features are in the
   agenda, entries by day, contacts by name or phone), read, created and changed
   field by field, keeping the rest of the iCalendar or vCard as it was (complete
   a task, add to the day's journal entry).
-- An update is refused when the item changed since the assistant read it. There
-  is no delete tool.
+- Attached files are listed with their item, and text files are read, searched,
+  created, changed and deleted. Passwords, tokens and keys are hidden unless you
+  ask to see them, and the assistant can replace one without seeing it.
+- An update is refused when the item changed since the assistant read it. Only
+  attachments can be deleted; that tool is marked destructive, so the assistant's
+  app can ask you first.
 
 ## Releases
 

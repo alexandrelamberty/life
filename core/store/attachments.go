@@ -91,10 +91,20 @@ func (db *DB) OrphanAttachments(ctx context.Context) ([]*model.Attachment, error
 	return listAttachments(ctx, db, `deleted = 0 AND owner_id NOT IN (SELECT id FROM items WHERE deleted = 0)`)
 }
 
-// BlobRefs returns the digest of every attachment row, tombstones included:
-// a tombstone can be revived, so its file must stay until it is purged.
+// blobRefs are the digests in use: those of live attachments and, on a
+// client, those an unsent put still has to upload. A tombstone does not keep
+// its file (decision 0144): a put that revives it uploads the bytes first.
+func (db *DB) blobRefs() string {
+	q := `SELECT sha256 FROM attachments WHERE deleted = 0`
+	if db.role == RoleClient {
+		q += ` UNION SELECT json_extract(payload, '$.sha256') FROM outbox WHERE entity = 'attachment' AND op = 'put'`
+	}
+	return q
+}
+
+// BlobRefs returns the digest of every attachment file in use.
 func (db *DB) BlobRefs(ctx context.Context) (map[string]bool, error) {
-	rows, err := db.QueryContext(ctx, `SELECT DISTINCT sha256 FROM attachments`)
+	rows, err := db.QueryContext(ctx, db.blobRefs())
 	if err != nil {
 		return nil, err
 	}
@@ -108,6 +118,64 @@ func (db *DB) BlobRefs(ctx context.Context) (map[string]bool, error) {
 		out[s] = true
 	}
 	return out, rows.Err()
+}
+
+// WhileBlobUnused runs fn, which removes the file with digest sum, unless
+// the file is in use; it reports whether fn ran. No row can be written while
+// it runs: the check and fn share one write transaction.
+func (db *DB) WhileBlobUnused(ctx context.Context, sum string, fn func() error) (bool, error) {
+	ran := false
+	err := db.WithTx(ctx, func(tx *sql.Tx) error {
+		var used bool
+		if err := tx.QueryRowContext(ctx, `SELECT ? IN (`+db.blobRefs()+`)`, sum).Scan(&used); err != nil || used {
+			return err
+		}
+		ran = true
+		return fn()
+	})
+	return ran && err == nil, err
+}
+
+// AttachmentsWithContent lists the live attachments whose file has digest sum.
+func (db *DB) AttachmentsWithContent(ctx context.Context, sum string) ([]*model.Attachment, error) {
+	return listAttachments(ctx, db, `sha256 = ? AND deleted = 0`, sum)
+}
+
+// ItemsNaming lists the live items whose body or fields contain text: an
+// attachment's ID, for the items that link to it or have it as their cover.
+func (db *DB) ItemsNaming(ctx context.Context, text string) ([]*model.Item, error) {
+	return itemsNaming(ctx, db, text)
+}
+
+// ItemsNaming is DB.ItemsNaming inside the transaction.
+func (t *Tx) ItemsNaming(text string) ([]*model.Item, error) { return itemsNaming(t.ctx, t.q(), text) }
+
+func itemsNaming(ctx context.Context, q querier, text string) ([]*model.Item, error) {
+	rows, err := q.QueryContext(ctx, `SELECT id FROM items WHERE deleted = 0 AND (instr(body, ?1) > 0 OR instr(meta, ?1) > 0) ORDER BY id`, text)
+	if err != nil {
+		return nil, err
+	}
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return nil, err
+	}
+	var out []*model.Item
+	for _, id := range ids {
+		it, err := getItem(ctx, q, id)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, it)
+	}
+	return out, nil
 }
 
 // PutAttachment validates and writes an attachment row, then logs it (an
@@ -153,8 +221,7 @@ func (t *Tx) writeAttachment(a *model.Attachment) error {
 }
 
 // DeleteAttachment turns a live attachment into a tombstone and logs it.
-// The bytes stay: the server removes unused files later, clients keep their
-// cache.
+// Its file is removed apart, by core/attachfiles (decision 0144).
 func (t *Tx) DeleteAttachment(id string) error {
 	a, err := t.Attachment(id)
 	if err != nil {

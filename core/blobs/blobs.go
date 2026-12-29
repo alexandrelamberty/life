@@ -249,7 +249,7 @@ func Sum(b []byte) string {
 	return hex.EncodeToString(h[:])
 }
 
-// Touch marks a stored file as just written, so RemoveUnused gives it a
+// Touch marks a stored file as just written, so the cleanup of unused files gives it a
 // full grace period again: a client that uploads bytes the store already
 // has is about to push a row that names them.
 func (s *Store) Touch(sum string, now time.Time) error {
@@ -263,11 +263,10 @@ func (s *Store) Touch(sum string, now time.Time) error {
 	return err
 }
 
-// RemoveUnused deletes stored files that no row names (inUse) and that were
-// written more than grace ago; the grace covers an upload whose row has not
-// been pushed yet. Temporary files older than grace go too. It returns how
-// many files it removed.
-func (s *Store) RemoveUnused(inUse map[string]bool, grace time.Duration, now time.Time) (int, error) {
+// Unused lists the stored files that no row names (inUse) and that were
+// written more than grace ago; the grace covers a file whose row has not
+// been written yet.
+func (s *Store) Unused(inUse map[string]bool, grace time.Duration, now time.Time) ([]string, error) {
 	var stale []string
 	err := s.Walk(func(i Info) error {
 		if !inUse[i.SHA256] && now.Sub(i.ModTime) > grace {
@@ -275,6 +274,15 @@ func (s *Store) RemoveUnused(inUse map[string]bool, grace time.Duration, now tim
 		}
 		return nil
 	})
+	return stale, err
+}
+
+// RemoveUnused deletes the files Unused lists, and temporary files older
+// than grace, and returns how many it removed. It is for a store whose rows
+// nobody writes meanwhile (backups); a live database's files go through
+// core/attachfiles.
+func (s *Store) RemoveUnused(inUse map[string]bool, grace time.Duration, now time.Time) (int, error) {
+	stale, err := s.Unused(inUse, grace, now)
 	if err != nil {
 		return 0, err
 	}

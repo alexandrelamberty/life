@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
+	"life/core/attachfiles"
 	"life/core/blobs"
 	"life/core/model"
 	"life/core/store"
@@ -49,6 +51,40 @@ func (e *Engine) reconcileAttachment(tx *store.Tx, id string, remoteDeleted bool
 		return err
 	}
 	return tx.ApplyAttachment(&remote)
+}
+
+// sweepEvery is how often a sync looks for files no attachment needs, and
+// how old such a file must be: long enough for its row to be written.
+const sweepEvery = 24 * time.Hour
+
+// dropFiles removes the files of the attachments whose delete this sync
+// brought or sent (decision 0144), and once a day (sweep) every other file
+// nothing needs. The deletes are committed by then; a file that cannot be
+// removed now is found by a later sweep.
+func (e *Engine) dropFiles(ctx context.Context, r *Report, sweep bool) {
+	f := attachfiles.Files{DB: e.DB, Blobs: e.Blobs, OpenDir: e.OpenDir}
+	done := map[string]bool{}
+	for _, a := range r.deleted {
+		if !done[a.ID] {
+			done[a.ID] = true
+			_ = f.Drop(ctx, a)
+		}
+	}
+	if !sweep || e.Blobs == nil {
+		return
+	}
+	last, err := e.DB.SyncState(ctx, store.StateFilesSwept)
+	if err != nil {
+		return
+	}
+	now := time.Now() // not e.Now: compared with file times
+	if t, err := time.Parse(time.RFC3339, last); err == nil && now.Sub(t) < sweepEvery && !t.After(now) {
+		return
+	}
+	if _, err := f.Sweep(ctx, sweepEvery, now); err != nil {
+		return
+	}
+	e.DB.SetSyncState(ctx, store.StateFilesSwept, now.UTC().Format(time.RFC3339))
 }
 
 // uploadFor sends the bytes of the attachment puts among the rows about to

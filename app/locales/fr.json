@@ -61,7 +61,7 @@
     "other": "{n} fichiers joints"
   },
   "attachments.browse": "parcourir",
-  "attachments.delete.message": "Ses références dans le texte sont retirées aussi.",
+  "attachments.delete.message": "Le fichier est supprimé pour de bon : seule une sauvegarde peut le ramener. Ses références dans le texte sont retirées aussi.",
   "attachments.delete.title": "Supprimer la pièce jointe « {name} » ?",
   "attachments.deleted": "Pièce jointe supprimée",
   "attachments.drag": "Glisser sur le texte pour l’y insérer",
@@ -1701,6 +1701,8 @@
   "import.preview_first": "Faites d’abord un aperçu",
   "import.progress": "{done} sur {total}",
   "import.reading": "Lecture…",
+  "import.skipped": "Fichiers laissés de côté ({n})",
+  "import.skipped.help": "Aucun fichier Markdown n’y mène. Ajoutez un lien vers un fichier dans une note pour l’importer avec elle.",
   "import.status.add": "ajout",
   "import.status.exists": "existe",
   "import.status.failed": "échec",

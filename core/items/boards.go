@@ -119,7 +119,7 @@ func (s *Service) SaveBoard(ctx context.Context, id string, svg []byte, text str
 		Size: size, SHA256: sum, Created: s.now()}
 	text = clipText(strings.TrimSpace(text), MaxBoardText)
 	err = s.DB.Update(ctx, func(tx *store.Tx) error {
-		if err := tx.PutAttachment(a); err != nil {
+		if err := s.putAttachment(tx, a); err != nil {
 			return err
 		}
 		it, err := tx.Item(id)
@@ -158,6 +158,9 @@ func (s *Service) SaveBoard(ctx context.Context, id string, svg []byte, text str
 	})
 	if err != nil {
 		return nil, err
+	}
+	if old != nil {
+		s.dropFile(ctx, old)
 	}
 	return a, nil
 }

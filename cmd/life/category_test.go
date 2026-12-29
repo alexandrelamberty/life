@@ -125,7 +125,8 @@ func TestImportMarkdown(t *testing.T) {
 	dir := t.TempDir()
 	os.MkdirAll(filepath.Join(dir, "linux", "fonts"), 0o755)
 	os.WriteFile(filepath.Join(dir, "linux", "fonts", "README.md"),
-		[]byte("---\ntitle: Linux Fonts\ndescription: | Fonts\ncategory: Linux\ntags: [\"\"]\n---\n# Linux Fonts\n\nfc-list\n"), 0o644)
+		[]byte("---\ntitle: Linux Fonts\ndescription: | Fonts\ncategory: Linux\ntags: [\"\"]\n---\n# Linux Fonts\n\nfc-list ![g](glyphs.png)\n"), 0o644)
+	os.WriteFile(filepath.Join(dir, "linux", "fonts", "loose.pdf"), []byte("%PDF-1.4\n"), 0o644)
 	os.WriteFile(filepath.Join(dir, "linux", "fonts", "glyphs.png"), []byte("\x89PNG\r\n\x1a\n0"), 0o644)
 
 	out := c.ok("import", "--markdown", dir, "--dry-run", "--format", "plain")
@@ -143,6 +144,11 @@ func TestImportMarkdown(t *testing.T) {
 		Added, Existing int
 	}
 	json.Unmarshal([]byte(c.ok("import", "--markdown", dir, "--notebook", "kb", "--json")), &rep)
+	var dry struct{ Skipped []string }
+	json.Unmarshal([]byte(c.ok("import", "--markdown", dir, "--notebook", "kb", "--dry-run", "--json")), &dry)
+	if len(dry.Skipped) != 0 { // the note was imported before: its folder is not read again
+		t.Errorf("skipped again: %+v", dry)
+	}
 	if rep.Added != 0 || rep.Existing != 1 {
 		t.Errorf("again: %+v", rep)
 	}

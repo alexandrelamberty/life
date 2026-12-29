@@ -17,6 +17,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"life/core/attachfiles"
 	"life/core/blobs"
 	"life/core/collections"
 	"life/core/config"
@@ -87,6 +88,7 @@ func Open(ctx context.Context, cfg *config.Loaded, o Options) (*Client, error) {
 	c.Items.Collections = c.Collections
 	c.Items.Now = o.Now
 	c.Items.Blobs = c.Blobs
+	c.Items.OpenDir = c.OpenDir()
 	c.cur.Store(cfg)
 	c.deviceZone = o.Zone
 	c.Local, c.zoneFixed = openZone(cfg.Config.Timezone, o.Zone)
@@ -112,6 +114,11 @@ func Open(ctx context.Context, cfg *config.Loaded, o Options) (*Client, error) {
 // BlobDir is where the attachment files of the database at dbPath live:
 // next to it (section 13), so --db and $LIFE_DB keep them apart too.
 func BlobDir(dbPath string) string { return filepath.Join(filepath.Dir(dbPath), "blobs") }
+
+// OpenDir is where attachments are copied to be opened in other programs.
+func (c *Client) OpenDir() string {
+	return filepath.Join(c.Cfg.Paths.StateDir, attachfiles.OpenDirName)
+}
 
 // NewItem returns a new item of type t filled from the user's template
 // (templates/<type>.md, section 10) when there is one, and the notebook the

@@ -196,6 +196,12 @@ func (e *env) importMarkdown(ctx context.Context, a *app, dir, notebook string, 
 			tb.row(n.Status, n.Path, n.Title, n.Category, strings.Join(detail, "; "))
 		}
 		tb.flush()
+		if n := len(rep.Skipped); n > 0 {
+			fmt.Fprintf(e.stderr, "not attached, no file links to them (%d):\n", n)
+			for _, f := range rep.Skipped {
+				fmt.Fprintf(e.stderr, "  %s\n", f)
+			}
+		}
 		verb := "imported"
 		if dryRun {
 			verb = "would import"
