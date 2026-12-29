@@ -19,7 +19,7 @@ one piece, one per folder of `public/` with a site per section.
   used. The folder alone does not say which sections are built, and another
   Hugo version may break the theme.
 - **`life site github`** makes the folder a Git repository and writes the
-  workflow, the image (nginx without root, port 8080), and for the server a
+  workflow, the image (nginx on port 80, as the images the user ran before), and for the server a
   `compose.yaml` and a systemd timer. It creates nothing on GitHub. Life
   updates these files until the user changes them (their SHA-256 is in
   `.life-site/github.json`).

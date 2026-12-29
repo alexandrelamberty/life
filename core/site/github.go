@@ -384,7 +384,7 @@ func compose(dir string, c *Config, st *githubState) string {
 	b.WriteString("services:\n")
 	for _, i := range imgs {
 		service := cmp.Or(i.Section, "site")
-		fmt.Fprintf(&b, "  %s: # %s\n    image: %s:latest\n    restart: unless-stopped\n    ports:\n      - \"127.0.0.1:%d:8080\"\n",
+		fmt.Fprintf(&b, "  %s: # %s\n    image: %s:latest\n    restart: unless-stopped\n    ports:\n      - \"127.0.0.1:%d:80\"\n",
 			service, i.Address, i.Name, i.Port)
 	}
 	return b.String()

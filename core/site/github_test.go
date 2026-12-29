@@ -207,7 +207,7 @@ func TestPushDomains(t *testing.T) {
 	if strings.Join(r.Images, " ") != "ghcr.io/me/site-home ghcr.io/me/site-notes ghcr.io/me/site-about" {
 		t.Errorf("images %v", r.Images)
 	}
-	if f.Services["about"].Ports[0] != about || f.Services["notes"].Ports[0] != "127.0.0.1:8083:8080" ||
+	if f.Services["about"].Ports[0] != about || f.Services["notes"].Ports[0] != "127.0.0.1:8083:80" ||
 		f.Services["notes"].Image != "ghcr.io/me/site-notes:latest" {
 		t.Errorf("compose %+v", f)
 	}

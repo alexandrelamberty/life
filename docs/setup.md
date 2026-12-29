@@ -1752,7 +1752,7 @@ sudo systemctl enable --now me-update.timer
 ```
 
 The timer looks for new images every five minutes and restarts what changed.
-Each site listens on its own port of `127.0.0.1` (`compose.yaml` lists them,
+In the container a site is on port 80. Each has its own port of `127.0.0.1` (`compose.yaml` lists them,
 from 8081); your reverse proxy sends each domain there and has the
 certificates. When a section gets its first page or loses its last one,
 `compose.yaml` changes: copy it to the server again. The other sites keep

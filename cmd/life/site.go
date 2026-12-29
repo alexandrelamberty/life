@@ -615,7 +615,7 @@ func (e *env) siteGitHubCmd() *cobra.Command {
 write what publishes it:
 
   .github/workflows/site.yml    builds the site and its image on every push
-  deploy/Dockerfile, nginx.conf the image: the content of public/, on port 8080
+  deploy/Dockerfile, nginx.conf the image: the content of public/, on port 80
   deploy/compose.yaml           for the server: a container per site
   deploy/<repo>-update.*        for the server: a systemd timer that pulls new images
 
