@@ -15,6 +15,10 @@ updates:
     groups:
       go:
         patterns: ["*"]
+    ignore:
+      # Wails moves by hand: the module, the wails3 CLI (CI, release.yml, the
+      # docs) and @wailsio/runtime go together, tried on every platform.
+      - dependency-name: github.com/wailsapp/wails/v3
   - package-ecosystem: npm
     directory: /app/wails/frontend
     schedule:
@@ -26,6 +30,15 @@ updates:
       # A TypeScript major waits for svelte-check to accept it (4.7.9 does not
       # take TypeScript 7: npm ci fails); update it by hand.
       - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@wailsio/runtime" # with Wails, see above
+      # Svelte 5.62 deprecates class: directives, which svelte-check then
+      # refuses: rewrite ours as class attributes first.
+      - dependency-name: svelte
+        update-types: ["version-update:semver-minor"]
+      # Mermaid 13 is a rewrite: try the app's and the website's diagrams
+      # (scripts/vendor-site-js.sh) by hand.
+      - dependency-name: mermaid
         update-types: ["version-update:semver-major"]
   - package-ecosystem: npm
     directory: /website
