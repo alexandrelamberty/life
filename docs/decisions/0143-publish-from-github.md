@@ -19,13 +19,18 @@ one piece, one per folder of `public/` with a site per section.
   used. The folder alone does not say which sections are built, and another
   Hugo version may break the theme.
 - **`life site github`** makes the folder a Git repository and writes the
-  workflow, the image (nginx without root, port 8080), and for the server a
+  workflow, the image (nginx on port 80, `/healthz`), and for the server a
   `compose.yaml` and a systemd timer. It creates nothing on GitHub. Life
   updates these files until the user changes them (their SHA-256 is in
   `.life-site/github.json`).
 - **`life site push`** builds first, so a site that does not build is not
   pushed; refuses a `localhost` address and files over GitHub's 100 MB; and
   makes no commit when only the build's number changed.
+- **Image names and tags** follow the images the user ran before: one name per
+  section under the site's (`…/main`, `…/notes`), the publish's version as tag,
+  from a Git tag that `push` makes, and `latest`. The registry is GitHub's or,
+  with `--image`, the user's own (Forgejo). A first version named them
+  `<repo>-home` on port 8080 and broke a stack written for the old ones.
 - **The server pulls** every five minutes. GitHub holds no key to the server
   and needs no way in. The user chose this over a deployment by SSH.
 - **A site keeps its port** in `compose.yaml` when sections come and go, as

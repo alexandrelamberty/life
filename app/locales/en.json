@@ -2511,7 +2511,7 @@
   "site.push.title": "Build the site and push it to {repo}: GitHub then builds its images",
   "site.push_follow": "Follow the image build on GitHub",
   "site.push_nothing": "Nothing changed since the last push",
-  "site.pushed": "Pushed {commit}: GitHub is building the images",
+  "site.pushed": "Pushed {version}: GitHub is building the images",
   "site.pushing": "Publishing…",
   "site.quoted": "“{name}”",
   "site.refresh.title": "Write the content again so the preview shows changed items",

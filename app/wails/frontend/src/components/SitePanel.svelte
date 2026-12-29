@@ -56,7 +56,7 @@
     const b = await act('push', () => SiteService.Push())
     if (b) {
       build = b
-      app.notify(b.commit ? t('site.pushed', { commit: b.commit }) : t('site.push_nothing'), b.missing > 0)
+      app.notify(b.commit ? t('site.pushed', { version: b.version }) : t('site.push_nothing'), b.missing > 0)
       load()
     }
   }

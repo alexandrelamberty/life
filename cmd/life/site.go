@@ -607,7 +607,8 @@ moves. --dry-run lists what would move. Build the site afterwards.`,
 }
 
 func (e *env) siteGitHubCmd() *cobra.Command {
-	return &cobra.Command{
+	var image string
+	cmd := &cobra.Command{
 		Use:   "github <dir> [<owner>/<repo>]",
 		Short: "Set the site up to be published from a GitHub repository, as Docker images",
 		Long: `Make the site folder a Git repository pushed to the GitHub repository
@@ -615,12 +616,14 @@ func (e *env) siteGitHubCmd() *cobra.Command {
 write what publishes it:
 
   .github/workflows/site.yml    builds the site and its image on every push
-  deploy/Dockerfile, nginx.conf the image: the content of public/, on port 8080
+  deploy/Dockerfile, nginx.conf the image: the content of public/, on port 80
   deploy/compose.yaml           for the server: a container per site
   deploy/<repo>-update.*        for the server: a systemd timer that pulls new images
 
 A site in one piece gives the image ghcr.io/<owner>/<repo>; a site per section
-gives one per public/<section>, ghcr.io/<owner>/<repo>-<section>.
+gives one per public/<section>, ghcr.io/<owner>/<repo>/<section>, the main
+domain's being …/main. --image names them otherwise, in your own registry too:
+then add the secrets REGISTRY_USER and REGISTRY_TOKEN to the GitHub repository.
 
 Nothing is created on GitHub: make the repository there first, empty and
 private. Files you changed are left alone; run it again to restore one you
@@ -639,11 +642,16 @@ removed. life site push publishes.`,
 					return usagef("%v", err)
 				}
 			}
+			if image != "" {
+				if err := site.CheckImage(image); err != nil {
+					return usagef("%v", err)
+				}
+			}
 			c, err := site.LoadConfig(dir)
 			if err != nil {
 				return err
 			}
-			written, kept, err := site.SetupGitHub(cmd.Context(), dir, c, repo)
+			written, kept, err := site.SetupGitHub(cmd.Context(), dir, c, repo, image)
 			if err != nil {
 				return err
 			}
@@ -655,6 +663,8 @@ removed. life site push publishes.`,
 			return nil
 		},
 	}
+	cmd.Flags().StringVar(&image, "image", "", "the images' name with its registry, such as git.example.org/me/site (default ghcr.io/<owner>/<repo>)")
+	return cmd
 }
 
 func (e *env) reportKept(kept []string) {
@@ -664,7 +674,8 @@ func (e *env) reportKept(kept []string) {
 }
 
 func (e *env) sitePushCmd() *cobra.Command {
-	return &cobra.Command{
+	var version string
+	cmd := &cobra.Command{
 		Use:   "push <dir>",
 		Short: "Build the site, commit it and push it to GitHub, which builds its images",
 		Long: `Build the site (life site build), commit the site folder and push it to the
@@ -672,10 +683,17 @@ repository set with life site github. GitHub then builds the image, or one per
 section with layout domains; public/ itself is not pushed.
 
 Everything in the site folder that .gitignore does not name is committed. When
-only the build's number changed there is no commit.`,
+only the build's number changed there is no commit. Each commit gets the next
+version as its Git tag (v0.0.1, v0.0.2, …; --version chooses it), and so do
+its images, besides latest.`,
 		Args: exactArgs(1, "<dir>"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx, dir := cmd.Context(), args[0]
+			if version != "" {
+				if err := site.CheckVersion(version); err != nil {
+					return usagef("%v", err)
+				}
+			}
 			if site.GitHubRepo(dir) == "" {
 				if _, err := site.LoadConfig(dir); err != nil {
 					return err
@@ -698,23 +716,25 @@ only the build's number changed there is no commit.`,
 			if err := site.BuildTargets(ctx, c, ts, e.stderr); err != nil {
 				return site.ExplainFailure(ctx, c, dir, err)
 			}
-			r, err := site.Push(ctx, dir, c, ts)
+			r, err := site.Push(ctx, dir, c, ts, version)
 			if err != nil {
 				return err
 			}
 			e.reportKept(r.Kept)
 			if e.format == "json" {
-				return writeJSON(e.stdout, map[string]any{"repo": r.Repo, "commit": r.Commit, "files": r.Files, "images": r.Images})
+				return writeJSON(e.stdout, map[string]any{"repo": r.Repo, "commit": r.Commit, "version": r.Version, "files": r.Files, "images": r.Images})
 			}
 			if r.Commit == "" {
 				fmt.Fprintln(e.stderr, "nothing changed since the last push")
 				return nil
 			}
-			fmt.Fprintf(e.stderr, "pushed %s (%d files); GitHub builds the images: %s\n", r.Commit, r.Files, r.ActionsURL())
+			fmt.Fprintf(e.stderr, "pushed %s (%s, %d files); GitHub builds the images: %s\n", r.Version, r.Commit, r.Files, r.ActionsURL())
 			for _, i := range r.Images {
-				fmt.Fprintln(e.stdout, i)
+				fmt.Fprintln(e.stdout, i+":"+r.Version)
 			}
 			return nil
 		},
 	}
+	cmd.Flags().StringVar(&version, "version", "", "the version of this publish, such as v0.1.0 (default: the one after the last)")
+	return cmd
 }

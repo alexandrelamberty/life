@@ -54,7 +54,7 @@ func gitSite(t *testing.T, c *Config, configs map[string]string) (dir, bare stri
 	if err := SaveConfig(dir, c); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := SetupGitHub(context.Background(), dir, c, "me/Site"); err != nil {
+	if _, _, err := SetupGitHub(context.Background(), dir, c, "me/Site", ""); err != nil {
 		t.Fatal(err)
 	}
 	return dir, bare
@@ -118,7 +118,7 @@ func TestPushSingle(t *testing.T) {
 
 	os.MkdirAll(filepath.Join(dir, "public"), 0o755)
 	os.WriteFile(filepath.Join(dir, "public", "index.html"), []byte("x"), 0o644)
-	r, err := Push(ctx, dir, c, ts)
+	r, err := Push(ctx, dir, c, ts, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -135,22 +135,39 @@ func TestPushSingle(t *testing.T) {
 		t.Errorf("public/ pushed:\n%s", pushed)
 	}
 
+	if r.Version != "v0.0.1" || run(t, filepath.Join(bare, "r.git"), "tag") != "v0.0.1" {
+		t.Errorf("version %q", r.Version)
+	}
+
 	// Another build with the same content: only its number changed.
 	ts = targets(t, dir, c, &Result{})
 	if _, err := Targets(dir, c, &Result{}, "", true); err != nil {
 		t.Fatal(err)
 	}
-	if r, err := Push(ctx, dir, c, ts); err != nil || r.Commit != "" || r.Files != 0 {
+	if r, err := Push(ctx, dir, c, ts, ""); err != nil || r.Commit != "" || r.Files != 0 {
 		t.Errorf("unchanged: %+v %v", r, err)
 	}
 
 	// A file you changed stays yours.
 	os.WriteFile(filepath.Join(dir, "deploy", "nginx.conf"), []byte("mine"), 0o644)
-	if r, err = Push(ctx, dir, c, ts); err != nil || strings.Join(r.Kept, " ") != "deploy/nginx.conf" || r.Commit == "" {
+	if r, err = Push(ctx, dir, c, ts, ""); err != nil || strings.Join(r.Kept, " ") != "deploy/nginx.conf" || r.Version != "v0.0.2" {
 		t.Errorf("kept: %+v %v", r, err)
 	}
 	if s := readFile(t, dir, "deploy/nginx.conf"); s != "mine" {
 		t.Errorf("nginx.conf overwritten: %q", s)
+	}
+
+	// A version of your choice, once; the next one follows it.
+	os.WriteFile(filepath.Join(dir, "a.txt"), []byte("a"), 0o644)
+	if _, err := Push(ctx, dir, c, ts, "v0.0.2"); err == nil {
+		t.Error("a published version was taken again")
+	}
+	if r, err = Push(ctx, dir, c, ts, "v1.9.9"); err != nil || r.Version != "v1.9.9" {
+		t.Errorf("version chosen: %+v %v", r, err)
+	}
+	os.WriteFile(filepath.Join(dir, "a.txt"), []byte("b"), 0o644)
+	if r, err = Push(ctx, dir, c, ts, ""); err != nil || r.Version != "v1.9.10" {
+		t.Errorf("version after it: %+v %v", r, err)
 	}
 
 	// Too big for GitHub: said before a commit holds it.
@@ -161,7 +178,7 @@ func TestPushSingle(t *testing.T) {
 	big.Truncate(maxGitFile + 1)
 	big.Close()
 	before := run(t, dir, "rev-parse", "HEAD")
-	if _, err := Push(ctx, dir, c, ts); err == nil || !strings.Contains(err.Error(), "film.mp4") {
+	if _, err := Push(ctx, dir, c, ts, ""); err == nil || !strings.Contains(err.Error(), "film.mp4") {
 		t.Errorf("big file: %v", err)
 	}
 	if run(t, dir, "rev-parse", "HEAD") != before {
@@ -186,7 +203,7 @@ func TestPushDomains(t *testing.T) {
 	}
 	push := func(res *Result) (r *PushResult, f file) {
 		t.Helper()
-		r, err := Push(context.Background(), dir, c, targets(t, dir, c, res))
+		r, err := Push(context.Background(), dir, c, targets(t, dir, c, res), "")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -197,18 +214,18 @@ func TestPushDomains(t *testing.T) {
 	}
 	// No note is published yet: no image for notes.
 	r, f := push(&Result{})
-	if strings.Join(r.Images, " ") != "ghcr.io/me/site-home ghcr.io/me/site-about" || len(f.Services) != 2 {
+	if strings.Join(r.Images, " ") != "ghcr.io/me/site/main ghcr.io/me/site/about" || len(f.Services) != 2 {
 		t.Fatalf("images %v, compose %+v", r.Images, f)
 	}
 	about := f.Services["about"].Ports[0]
 
 	// notes appears between the two: the others keep their ports.
 	r, f = push(&Result{Pages: []Page{{Section: "notes"}}})
-	if strings.Join(r.Images, " ") != "ghcr.io/me/site-home ghcr.io/me/site-notes ghcr.io/me/site-about" {
+	if strings.Join(r.Images, " ") != "ghcr.io/me/site/main ghcr.io/me/site/notes ghcr.io/me/site/about" {
 		t.Errorf("images %v", r.Images)
 	}
-	if f.Services["about"].Ports[0] != about || f.Services["notes"].Ports[0] != "127.0.0.1:8083:8080" ||
-		f.Services["notes"].Image != "ghcr.io/me/site-notes:latest" {
+	if f.Services["about"].Ports[0] != about || f.Services["notes"].Ports[0] != "127.0.0.1:8083:80" ||
+		f.Services["notes"].Image != "ghcr.io/me/site/notes:latest" {
 		t.Errorf("compose %+v", f)
 	}
 }
@@ -217,20 +234,42 @@ func TestSetupGitHubRemote(t *testing.T) {
 	c := &Config{Sections: []Section{{Name: "about", Kind: KindPage}}}
 	dir, _ := gitSite(t, c, map[string]string{"hugo.toml": ""})
 	ctx := context.Background()
-	if _, _, err := SetupGitHub(ctx, dir, c, "me/other"); err == nil {
+	if _, _, err := SetupGitHub(ctx, dir, c, "me/other", ""); err == nil {
 		t.Error("another repository than origin accepted")
 	}
-	if _, _, err := SetupGitHub(ctx, dir, c, ""); err != nil {
+	if _, _, err := SetupGitHub(ctx, dir, c, "", ""); err != nil {
 		t.Errorf("repository from origin: %v", err)
 	}
 	if GitHubRepo(dir) != "me/Site" {
 		t.Errorf("repo %q", GitHubRepo(dir))
 	}
 	plain := t.TempDir()
-	if _, _, err := SetupGitHub(ctx, plain, c, ""); err == nil {
+	if _, _, err := SetupGitHub(ctx, plain, c, "", ""); err == nil {
 		t.Error("no repository named, none refused")
 	}
 	if err := CheckPush(plain, c, nil); !errors.Is(err, ErrNoGitHub) {
 		t.Errorf("not set up: %v", err)
+	}
+}
+
+func TestImageName(t *testing.T) {
+	for name, ok := range map[string]bool{
+		"ghcr.io/me/site": true, "git.example.org/me/example.org": true, "localhost:5000/x": false, "git.example.org:3000/me/site": true,
+		"me/site": false, "ghcr.io/me/site:v1": false, "ghcr.io/Me/site": false, "ghcr.io/me/$(x)": false, "ghcr.io": false, "": false,
+	} {
+		if err := CheckImage(name); (err == nil) != ok {
+			t.Errorf("%q: %v", name, err)
+		}
+	}
+	c := &Config{Sections: []Section{{Name: "about", Kind: KindPage}}}
+	dir, _ := gitSite(t, c, map[string]string{"hugo.toml": ""})
+	if _, _, err := SetupGitHub(context.Background(), dir, c, "", "git.example.org/me/example.org"); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := SetupGitHub(context.Background(), dir, c, "", ""); err != nil { // keeps it
+		t.Fatal(err)
+	}
+	if i := Images(dir, c); len(i) != 1 || i[0].Name != "git.example.org/me/example.org" {
+		t.Errorf("images %+v", i)
 	}
 }

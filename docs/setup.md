@@ -1696,13 +1696,25 @@ life site serve ~/sites/garden                # preview on http://localhost:1313
 
 `life site push` sends the site folder to a GitHub repository of its own.
 GitHub Actions then builds the site with the Hugo version of your computer and
-puts the result in Docker images on GitHub's registry, which your server pulls
+puts the result in Docker images, on GitHub's registry or your own, which your server pulls
 (decision 0143):
 
 - one site (`layout = "single"`): one image with the content of `public/`,
   `ghcr.io/<owner>/<repo>`;
 - a site per section: one image per folder of `public/`,
-  `ghcr.io/<owner>/<repo>-home`, `ghcr.io/<owner>/<repo>-notes`, …
+  `ghcr.io/<owner>/<repo>/main` (the main domain's, section `home`),
+  `ghcr.io/<owner>/<repo>/notes`, …
+
+Each publish has a version: `v0.0.1`, then `v0.0.2`, … (`life site push
+--version v0.1.0` chooses it). It is the commit's Git tag and the images' tag;
+`latest` is the newest. An image serves its site with nginx on port 80, and
+answers `ok` at `/healthz`.
+
+For another registry, such as Forgejo's, name the images when you set the
+folder up: `life site github <dir> <owner>/<repo> --image
+git.example.org/me/example.org`. Then add two secrets to the GitHub repository
+(Settings → Secrets and variables → Actions): `REGISTRY_USER`, and
+`REGISTRY_TOKEN`, a token of that registry that may write packages.
 
 On your computer, once:
 
@@ -1724,8 +1736,8 @@ life site github ~/sites/me alexandre/me     # git init, remote origin, and the 
 # deploy/me-update.timer
 # deploy/nginx.conf
 life site push ~/sites/me                    # build, commit, push
-# pushed 1e99605 (46 files); GitHub builds the images: https://github.com/alexandre/me/actions
-# ghcr.io/alexandre/me
+# pushed v0.0.1 (1e99605, 46 files); GitHub builds the images: https://github.com/alexandre/me/actions
+# ghcr.io/alexandre/me:v0.0.1
 ```
 
 In the app: Settings → Website → *Publish with GitHub* connects the repository

@@ -13,7 +13,8 @@ Android app. The section of a version is the text of its GitHub release
   github <dir> <owner>/<repo>` or Settings → Website sets it up, `life site push <dir>` or
   *Publish* in the Website area builds, commits and pushes it. GitHub Actions
   makes one Docker image of a site in one piece, or one per section with a
-  site per section, and a timer on your server pulls the new images.
+  site per section, tagged with a version (`v0.0.1`, …) and `latest`, on
+  GitHub's registry or your own (`--image`). Your server pulls them.
 
 ## v0.11.0 — Website (unreleased)
 
