@@ -111,6 +111,9 @@ which came out only as pre-releases: see its section in
 - No tray icon any more, nor the app's own one for i3 and polybar (decision
   0142). Closing the window still leaves Life running: start it again to
   see it, and quit with *Quit Life* in the palette or Ctrl+Q.
+- On a Linux with a GTK older than 4.14 (Debian 12) the packages no longer
+  install, and the app says what it needs instead of ending with
+  "undefined symbol".
 
 ### Upgrading
 

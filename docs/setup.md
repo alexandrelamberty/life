@@ -33,7 +33,7 @@ curl -fsSL https://github.com/alexandrelamberty/life/releases/latest/download/in
 
 - `life` goes into `/usr/local/bin` when run as root, else `~/.local/bin`.
 - `desktop` installs the `.deb` with apt or the `.rpm` with dnf (they pull in
-  GTK 4 and WebKitGTK 6: Debian 13, Ubuntu 24.04, Fedora 40 or newer), else the
+  GTK 4.14 or newer and WebKitGTK 6: Debian 13, Ubuntu 24.04, Fedora 40 or newer), else the
   `.tar.gz` into `~/.local`. Releases have no macOS app: there it stops with a
   message.
 - `lifed` installs the `.deb` or `.rpm`, else the binary, the `lifed` user and
