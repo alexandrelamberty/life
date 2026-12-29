@@ -1,7 +1,7 @@
 # Release: a vX.Y.Z tag builds every part of the suite into one GitHub release
 # (decision 0050, docs/development.md "Releases").
 #
-#   git tag -a v0.1.0 -m "Life Suite v0.1.0" && git push github v0.1.0
+#   scripts/release/release.sh v0.12.0-rc.1
 #
 # A tag with a suffix (v0.1.0-rc.1) makes a pre-release; :latest and
 # releases/latest stay on the last real release. Three modes:
@@ -61,6 +61,11 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      # A tag made by hand gets the same check as release.sh: every build job
+      # needs this one, so a wrong tag builds and publishes nothing.
+      - name: the tag is coherent
+        if: env.MODE == 'release'
+        run: scripts/release/check.sh --ci "$TAG"
       - id: v
         run: scripts/release/version.sh "$TAG" | tee -a "$GITHUB_OUTPUT"
 

@@ -705,6 +705,11 @@ func (e *Engine) rejected(tx *store.Tx, r *Report, o store.OutboxEntry, res sync
 		if err != nil {
 			return false, err
 		}
+		if c.Rev == 0 && c.Deleted {
+			// Created and deleted here before the server ever had it: there
+			// is nothing left to merge, and the slug stays taken.
+			return false, tx.DropUnsyncedCollection(c.ID)
+		}
 		if c.Rev == 0 {
 			// Created here and elsewhere with the same slug: the next pull
 			// merges this one into the server's (decision 0015).

@@ -28,11 +28,29 @@ static void life_dialog(void *w) {
 import "C"
 
 import (
+	"fmt"
 	"unsafe"
 
 	"github.com/godbus/dbus/v5"
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
+
+// gtkMinor is the GTK 4 release Wails needs: it calls gdk_monitor_get_scale,
+// which came with 4.14.
+const gtkMinor = 14
+
+// checkSystem says why the app cannot run here. Without it an older GTK ends
+// the app at the first call it lacks ("undefined symbol").
+func checkSystem() error {
+	return checkGTK(int(C.gtk_get_major_version()), int(C.gtk_get_minor_version()))
+}
+
+func checkGTK(major, minor int) error {
+	if major > 4 || major == 4 && minor >= gtkMinor {
+		return nil
+	}
+	return fmt.Errorf("life-desktop needs GTK 4.%d or newer, this system has %d.%d: use Debian 13, Ubuntu 24.04, Fedora 40 or newer", gtkMinor, major, minor)
+}
 
 // floatWindow makes a small window float under a tiling window manager such
 // as i3 (decision 0047): GTK4 cannot say that a window is a dialog. Call it

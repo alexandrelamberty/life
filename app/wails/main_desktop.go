@@ -45,6 +45,10 @@ func main() {
 	if handOff(os.Args) {
 		return
 	}
+	if err := checkSystem(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
 	if err := run(l); err != nil {
 		log.Fatal(err)
 	}

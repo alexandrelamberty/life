@@ -57,3 +57,8 @@ longer used for tags; edge builds keep their short fixed text.
 - The v0.1.0 checks of the roadmap (cut-over from Radicale, the restore
   drill, the week offline on the phone, the desktop checklist) move to
   v1.0.0: they check daily use, which v1 promises.
+
+## Update 2026-12-27
+
+The steps are now checked and run by `scripts/release/release.sh`
+([decision 0140](0140-one-way-to-release.md)).

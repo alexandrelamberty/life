@@ -157,6 +157,8 @@ release:
   footer: |
     ## Install
 
+    Update the server first, then every device.
+
     ```sh
     curl -fsSL https://github.com/alexandrelamberty/life/releases/download/{{ .Tag }}/install.sh | sh                  # life (CLI)
     curl -fsSL https://github.com/alexandrelamberty/life/releases/download/{{ .Tag }}/install.sh | sh -s -- desktop     # life-desktop
