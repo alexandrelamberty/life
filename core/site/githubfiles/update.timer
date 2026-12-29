@@ -1,0 +1,12 @@
+# Written by life site github. On the server: looks for new images of the
+# website every five minutes.
+[Unit]
+Description=Look for new images of the website @@NAME@@
+
+[Timer]
+OnBootSec=1min
+OnUnitInactiveSec=5min
+RandomizedDelaySec=30s
+
+[Install]
+WantedBy=timers.target

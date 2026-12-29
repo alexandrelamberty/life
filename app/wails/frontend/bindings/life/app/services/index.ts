@@ -142,6 +142,7 @@ export type {
     ShareView,
     SiteBuild,
     SiteConfigFile,
+    SiteImage,
     SiteLayoutPlan,
     SitePage,
     SitePageFile,

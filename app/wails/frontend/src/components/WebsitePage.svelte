@@ -60,6 +60,17 @@
 
   let themeSrc = $state('')
 
+  let repo = $state('')
+
+  async function setupGitHub(e: SubmitEvent) {
+    e.preventDefault()
+    const s = await act('github', () => SiteService.SetupGitHub(repo))
+    if (s) {
+      st = s
+      app.notify(t('site.github.done', { repo: s.github }))
+    }
+  }
+
   // The section dialog: the list with the edited section at index.
   let editing = $state<{ list: SiteSection[]; index: number; isNew: boolean } | null>(null)
 
@@ -453,6 +464,46 @@
           </div>
           <span class="muted small">{t('site.theme.hint')}</span>
         </form>
+      </section>
+
+      <section>
+        <h3>{t('site.github')}</h3>
+        {#if st.github}
+          {@const url = `https://github.com/${st.github}`}
+          <p class="muted small">{t('site.github.ready')}</p>
+          <dl>
+            <dt>{t('site.github.repo')}</dt>
+            <dd><a href={url} onclick={(e) => (e.preventDefault(), UI.OpenURL(url))}>{st.github}</a></dd>
+          </dl>
+          {#if st.images?.length}
+            <table class="sections">
+              <thead><tr><th>{t('site.github.image')}</th><th>{t('site.address')}</th><th>{t('site.github.port')}</th></tr></thead>
+              <tbody>
+                {#each st.images as i (i.name)}
+                  <tr>
+                    <td><code>{i.name}</code></td>
+                    <td class:warn={i.local}>{i.address || t('site.none')}</td>
+                    <td>{i.port}</td>
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
+            {#if st.images.some((i) => i.local)}<p class="warn small">{t('site.github.local')}</p>{/if}
+          {:else}
+            <p class="muted small">{t('site.github.no_images')}</p>
+          {/if}
+          <div class="row">
+            <button onclick={() => act('', () => SiteService.OpenServerFiles())} disabled={!!busy}><FolderOpen size={14} /> {t('site.github.files')}</button>
+          </div>
+        {:else}
+          <form class="form" onsubmit={setupGitHub}>
+            <div class="row">
+              <input bind:value={repo} placeholder={t('site.github.ph')} aria-label={t('site.github.repo')} />
+              <button type="submit" disabled={!!busy || !repo.trim()}>{busy === 'github' ? t('site.github.busy') : t('site.github.connect')}</button>
+            </div>
+            <span class="muted small">{t('site.github.hint')}</span>
+          </form>
+        {/if}
       </section>
     {/if}
   {:else if tab === 'sections'}

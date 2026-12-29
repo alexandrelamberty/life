@@ -449,9 +449,14 @@ What Life Suite does today, part by part. Planned features are in the
   section for (sub)domains (`init --domains`, or `life site layout` to switch
   an existing site). Each build lists what is scheduled. With a site per
   section, the home site's feed can list the items of all of them.
+- `life site github` and `life site push` publish a site from its own GitHub
+  repository: GitHub Actions builds one Docker image for a site in one piece,
+  or one per section, and a timer on the server pulls them (decision 0143).
+  The app does both: Settings → Website connects the repository, *Publish* in
+  the Website area pushes.
 - The app's Website area: an overview with drafts, scheduled and published
   counts per type, what is scheduled, the latest drafts and, on the desktop,
-  the site panel (build, preview in the browser, update, stop, the pages a
+  the site panel (build, publish to GitHub, preview in the browser, update, stop, the pages a
   build publishes). Settings → Website sets the site up in three tabs: Site
   (folder, new site, Hugo, theme, *Move pages into Life…*), Sections (a table: move, edit, remove, the
   introduction or a page section's files) and Advanced (Hugo configs, the

@@ -96,7 +96,7 @@ func Init(dir string, o InitOptions) error {
 	return SaveConfig(dir, c)
 }
 
-const gitignore = "/public/\n/resources/\n.hugo_build.lock\n/sections/*/resources/\n/sections/*/.hugo_build.lock\n"
+const gitignore = "/public/\n/resources/\n.hugo_build.lock\n/sections/*/public/\n/sections/*/resources/\n/sections/*/.hugo_build.lock\n/.life-site/hugo-preview.yaml\n"
 
 func initDomains(dir string, c *Config, id Identity) error {
 	cfg := sharedHead + `languageCode: en

@@ -1,0 +1,13 @@
+# Written by life site github. On the server: pulls the website's new images
+# and restarts what changed. Started by @@NAME@@-update.timer.
+[Unit]
+Description=Update the website @@NAME@@
+Wants=network-online.target
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/@@NAME@@
+ExecStart=docker compose pull --quiet
+ExecStart=docker compose up --detach --remove-orphans
+ExecStart=docker image prune --force --filter label=org.opencontainers.image.source=https://github.com/@@REPO@@
