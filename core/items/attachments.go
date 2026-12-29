@@ -9,8 +9,10 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
+	"life/core/attachfiles"
 	"life/core/blobs"
 	"life/core/model"
 	"life/core/render"
@@ -44,6 +46,30 @@ func (e *TooLargeError) Error() string {
 	return fmt.Sprintf("%s: larger than %d MB, the attachment limit", e.Name, e.Limit>>20)
 }
 
+// ErrFileRemoved: another program deleted the last attachment with this same
+// content between storing the file and writing its row.
+var ErrFileRemoved = errors.New("the file was removed while it was being attached; attach it again")
+
+// putAttachment writes the row of a file just stored. The file is checked
+// again inside the transaction: removing files happens in one too
+// (core/attachfiles), so the row never names a file that is gone.
+func (s *Service) putAttachment(tx *store.Tx, a *model.Attachment) error {
+	if ok, err := s.Blobs.Has(a.SHA256); err != nil {
+		return err
+	} else if !ok {
+		return ErrFileRemoved
+	}
+	return tx.PutAttachment(a)
+}
+
+// dropFile removes the file of a deleted attachment, unless something else
+// needs it (decision 0144). The delete itself is done by then: a file that
+// cannot be removed now (open in another program on Windows) is left to the
+// daily sweep of the sync.
+func (s *Service) dropFile(ctx context.Context, a *model.Attachment) {
+	_ = attachfiles.Files{DB: s.DB, Blobs: s.Blobs, OpenDir: s.OpenDir}.Drop(ctx, a)
+}
+
 // Attach stores the bytes read from r as a new attachment of the live item
 // itemID, named name. With insert, a reference to it (![name](attachment:<id>)
 // for images, [name](attachment:<id>) otherwise) is added at the end of the
@@ -74,7 +100,7 @@ func (s *Service) Attach(ctx context.Context, itemID, name string, r io.Reader, 
 	// A photo added to a gallery joins its photo list (decision 0132).
 	photo := owner.Type == model.TypeGallery && IsPhoto(a)
 	err = s.DB.Update(ctx, func(tx *store.Tx) error {
-		if err := tx.PutAttachment(a); err != nil {
+		if err := s.putAttachment(tx, a); err != nil {
 			return err
 		}
 		if !insert && !photo {
@@ -99,10 +125,11 @@ func (s *Service) Attach(ctx context.Context, itemID, name string, r io.Reader, 
 
 // ReplaceAttachment stores the bytes read from r as a new attachment of the
 // item that owns attachment oldID, named name, and in the same transaction
-// puts its ID in place of oldID in the item's body and deletes the old
-// attachment: attachments never change (their files are addressed by
-// content), so an edited sketch (decision 0059) is a new one in the old
-// one's place. An edit buffer of the item still holds oldID; it is merged
+// puts its ID in place of oldID wherever an item names it (the body, a
+// cover picture; decision 0144) and deletes the old attachment: attachments
+// never change (their files are addressed by content), so an edited sketch
+// (decision 0059) is a new one in the old one's place. The old file goes
+// once nothing else needs it. An edit buffer of the item still holds oldID; it is merged
 // on save as any change made meanwhile is.
 func (s *Service) ReplaceAttachment(ctx context.Context, oldID, name string, r io.Reader) (*model.Attachment, error) {
 	if s.Blobs == nil {
@@ -127,25 +154,75 @@ func (s *Service) ReplaceAttachment(ctx context.Context, oldID, name string, r i
 	a := &model.Attachment{ID: model.NewID(), OwnerID: old.OwnerID, Filename: name, MIME: DetectMIME(name, head.Bytes()),
 		Size: size, SHA256: sum, Created: s.now()}
 	err = s.DB.Update(ctx, func(tx *store.Tx) error {
-		if err := tx.PutAttachment(a); err != nil {
+		if err := s.putAttachment(tx, a); err != nil {
 			return err
 		}
-		it, err := tx.Item(old.OwnerID)
-		if err != nil {
+		if _, err := tx.Item(old.OwnerID); err != nil {
 			return err
 		}
-		if body := strings.ReplaceAll(it.Body, old.ID, a.ID); body != it.Body {
-			it.Body = body
-			if err := s.save(tx, it, ""); err != nil {
-				return err
-			}
+		if err := s.renameRefs(tx, old.ID, a.ID); err != nil {
+			return err
 		}
 		return tx.DeleteAttachment(old.ID)
 	})
 	if err != nil {
 		return nil, err
 	}
+	s.dropFile(ctx, old)
 	return a, nil
+}
+
+// renameRefs puts attachment to in place of from in every item that names
+// it, in its body or as its cover picture.
+func (s *Service) renameRefs(tx *store.Tx, from, to string) error {
+	its, err := tx.ItemsNaming(from)
+	if err != nil {
+		return err
+	}
+	for _, it := range its {
+		body := strings.ReplaceAll(it.Body, from, to)
+		changed := body != it.Body
+		it.Body = body
+		if w, ok := it.Meta.(model.WebMeta); ok && w.Web().Cover == from {
+			w.Web().Cover, changed = to, true
+		}
+		if !changed {
+			continue
+		}
+		if err := s.save(tx, it, ""); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Referenced reports for each attachment whether a live item links to it or
+// has it as its cover picture. A reference in code is text and does not
+// count, as when rendering.
+func (s *Service) Referenced(ctx context.Context, list []*model.Attachment) (map[string]bool, error) {
+	out := make(map[string]bool, len(list))
+	r := render.New()
+	refs := map[string][]string{} // by item
+	for _, a := range list {
+		its, err := s.DB.ItemsNaming(ctx, a.ID)
+		if err != nil {
+			return nil, err
+		}
+		for _, it := range its {
+			if w, ok := it.Meta.(model.WebMeta); ok && w.Web().Cover == a.ID {
+				out[a.ID] = true
+				break
+			}
+			if _, ok := refs[it.ID]; !ok {
+				refs[it.ID] = r.AttachmentRefs(it.Body)
+			}
+			if slices.Contains(refs[it.ID], a.ID) {
+				out[a.ID] = true
+				break
+			}
+		}
+	}
+	return out, nil
 }
 
 // AttachFile attaches the file at path, under its base name.
@@ -196,24 +273,33 @@ func (s *Service) ResolveAttachment(ctx context.Context, ref string) (*model.Att
 	return nil, &AmbiguousAttachmentError{Ref: ref, Matches: ms}
 }
 
-// RemoveAttachment deletes an attachment; the file stays in this device's
-// cache. With unref, its references are taken out of its item's body in the
-// same transaction (decision 0134); otherwise they stay and render as
-// missing, as references in other items' bodies always do.
+// RemoveAttachment deletes an attachment and its file, unless another
+// attachment has the same content (decision 0144). With unref, its
+// references are taken out of its item's body, and its item's cover picture
+// is cleared when it was that, in the same transaction (decision 0134);
+// otherwise they stay and render as missing, as references in other items'
+// bodies always do.
 func (s *Service) RemoveAttachment(ctx context.Context, id string, unref bool) error {
-	return s.DB.Update(ctx, func(tx *store.Tx) error {
+	var gone *model.Attachment
+	err := s.DB.Update(ctx, func(tx *store.Tx) error {
+		a, err := tx.Attachment(id)
+		if err != nil {
+			return err
+		}
+		gone = a
 		if unref {
-			a, err := tx.Attachment(id)
-			if err != nil {
-				return err
-			}
 			it, err := tx.Item(a.OwnerID)
 			if err != nil && !errors.Is(err, store.ErrNotFound) { // a deleted item has no text to change
 				return err
 			}
-			if err == nil && strings.Contains(it.Body, id) {
-				if body := render.New().RemoveAttachmentRefs(it.Body, id); body != it.Body {
-					it.Body = body
+			if err == nil {
+				body := render.New().RemoveAttachmentRefs(it.Body, id)
+				changed := body != it.Body
+				it.Body = body
+				if w, ok := it.Meta.(model.WebMeta); ok && w.Web().Cover == id {
+					w.Web().Cover, changed = "", true
+				}
+				if changed {
 					if err := s.save(tx, it, ""); err != nil {
 						return err
 					}
@@ -222,6 +308,11 @@ func (s *Service) RemoveAttachment(ctx context.Context, id string, unref bool) e
 		}
 		return tx.DeleteAttachment(id)
 	})
+	if err != nil {
+		return err
+	}
+	s.dropFile(ctx, gone)
+	return nil
 }
 
 // Reference is the Markdown that shows an attachment in a body: an image

@@ -31,6 +31,7 @@ const report = (over: Partial<ImportReport>): ImportReport => ({
   links: 0,
   categories: null,
   merged: null,
+  skipped: null,
   ...over,
 })
 

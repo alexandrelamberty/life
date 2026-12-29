@@ -82,6 +82,8 @@ type itemFull struct {
 	Truncated  bool      `json:"truncated" jsonschema:"the body goes on after the returned part"`
 	NextOffset int       `json:"next_offset,omitempty" jsonschema:"when truncated: the offset that reads on"`
 	Outline    []heading `json:"outline" jsonschema:"the headings of the whole body, with their sections' offsets and lengths"`
+
+	Attachments []attachmentInfo `json:"attachments" jsonschema:"the files attached to it, oldest first; attachment_get reads one"`
 }
 
 // notebooks maps notebook IDs to slugs.
@@ -323,7 +325,7 @@ func readBody(out *itemFull, in getInput) error {
 
 func getTool(k itemKind) Tool {
 	return NewTool(Tool{Name: k.One + "_get", Title: "Read " + k.a(), Access: Read,
-		Description: "Read one " + k.One + " with every field and its Markdown body, with the outline of the body's headings. " +
+		Description: "Read one " + k.One + " with every field and its Markdown body, with the outline of the body's headings and the files attached to it. " +
 			"A long body comes in parts of at most max_chars (10000) characters: truncated says more follows, next_offset where. " +
 			"Read one section by its heading with section, or any part with offset."},
 		func(ctx context.Context, env *Env, in getInput) (itemFull, error) {
@@ -337,6 +339,9 @@ func getTool(k itemKind) Tool {
 			}
 			out := full(it, nb)
 			if err := readBody(&out, in); err != nil {
+				return itemFull{}, err
+			}
+			if out.Attachments, err = itemAttachments(ctx, env, it.ID); err != nil {
 				return itemFull{}, err
 			}
 			return out, nil

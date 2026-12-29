@@ -193,8 +193,8 @@ func TestPurgeAttachmentTombstonesAndBlobRefs(t *testing.T) {
 		t.Fatal(err)
 	}
 	refs, err := db.BlobRefs(ctx)
-	if err != nil || !refs[hash("a")] || !refs[hash("b")] {
-		t.Fatalf("before purge: a tombstone keeps its file: %v, %v", refs, err)
+	if err != nil || !refs[hash("a")] || refs[hash("b")] {
+		t.Fatalf("a tombstone does not keep its file: %v, %v", refs, err)
 	}
 	s, err := db.Purge(ctx, time.Now().Add(time.Hour))
 	if err != nil {

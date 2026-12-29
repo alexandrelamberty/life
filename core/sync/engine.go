@@ -31,6 +31,9 @@ type Engine struct {
 	// DownloadAll fetches every attachment's bytes after each sync
 	// (sync.attachments = "all"); otherwise they come when opened.
 	DownloadAll bool
+	// OpenDir holds the copies of attachments opened in other programs; the
+	// copy goes with the attachment. "" = none.
+	OpenDir string
 }
 
 // Report says what a sync did.
@@ -47,6 +50,8 @@ type Report struct {
 	Resync         string   `json:"resync,omitempty"`     // why a snapshot resync ran: first, full, gone, epoch
 	Cursor         int64    `json:"cursor"`
 	Notices        []string `json:"notices,omitempty"`
+
+	deleted []*model.Attachment // attachments whose delete this sync settled
 }
 
 func (r *Report) notice(format string, args ...any) {
@@ -108,6 +113,7 @@ func (e *Engine) Sync(ctx context.Context, full bool) (*Report, error) {
 		e.DB.SetSyncState(ctx, store.StateLastError, "")
 		e.DB.SetSyncState(ctx, store.StateLastErrorAt, "")
 	}
+	e.dropFiles(ctx, r, err == nil)
 	if st, serr := e.DB.OutboxStats(ctx); serr == nil {
 		r.Pending = st.Pending
 	}
@@ -307,6 +313,13 @@ func (e *Engine) handle(tx *store.Tx, r *Report, entity model.Entity, id string,
 	case model.EntityItem, model.EntityCollection, model.EntityDav, model.EntityAttachment, model.EntityEntry:
 	default:
 		return nil // not stored by this client version
+	}
+	if entity == model.EntityAttachment && op == model.OpDelete {
+		if a, err := tx.AttachmentAny(id); err == nil {
+			r.deleted = append(r.deleted, a)
+		} else if !errors.Is(err, store.ErrNotFound) {
+			return err
+		}
 	}
 	ob, err := tx.OutboxFor(entity, id)
 	if err != nil {

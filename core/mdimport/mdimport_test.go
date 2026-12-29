@@ -130,6 +130,8 @@ func notesFolder(t *testing.T) string {
 		"inbox/tools/git/.readme/shot.png":    png,
 		"inbox/tools/git/README.html":         "<h1>Git</h1>",
 		"inbox/tools/vim/README.md":           "---\ncategory: softwares\ntags: []\nsource: the manual\n---\nNo heading here.\n",
+		"inbox/tools/vim/page.html":           "<p>Not a copy of a note</p>",
+		"loose.txt":                           "no note above",
 		"inbox/tools/vim/docs/manual.pdf":     "%PDF-1.4\n",
 		"inbox/web-services/my_api/README.md": "# My API\n\nNo frontmatter.\n",
 		"inbox/web-services/my_api/notes.md":  "Second note in the folder.\n",
@@ -154,8 +156,11 @@ func TestImport(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rep.Added != 5 || rep.Attachments != 3 || rep.Links != 1 || rep.Lenient != 1 {
+	if rep.Added != 5 || rep.Attachments != 2 || rep.Links != 1 || rep.Lenient != 1 {
 		t.Fatalf("dry run: %+v", rep)
+	}
+	if want := []string{"inbox/tools/vim/docs/manual.pdf", "inbox/tools/vim/page.html", "loose.txt"}; !reflect.DeepEqual(rep.Skipped, want) {
+		t.Fatalf("skipped %q, want %q", rep.Skipped, want)
 	}
 	if n, _ := db.Items(ctx, store.ItemFilter{}); len(n) != 0 {
 		t.Fatal("a dry run wrote items")
@@ -228,7 +233,7 @@ func TestImport(t *testing.T) {
 
 	vim = get("inbox/tools/vim/README.md")
 	if vim.Title != "Vim" || vim.Meta.(*model.NoteMeta).Category != "Tools" || vim.Extra[ExtraFrontmatterCategory] != "softwares" ||
-		!strings.Contains(vim.Body, "{{< attachment ") {
+		strings.Contains(vim.Body, "{{< attachment ") {
 		t.Errorf("vim: %q %+v\n%s", vim.Title, vim.Meta, vim.Body)
 	}
 	// The folders win; a note with no folder of its own keeps its category.
@@ -255,7 +260,7 @@ func TestImport(t *testing.T) {
 	}
 	var outbox int
 	db.QueryRowContext(ctx, `SELECT count(*) FROM outbox`).Scan(&outbox)
-	if outbox < 5+3+1 { // notes, attachments, the notebook
+	if outbox < 5+2+1 { // notes, attachments, the notebook
 		t.Errorf("outbox rows: %d", outbox)
 	}
 
@@ -264,7 +269,7 @@ func TestImport(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if again.Added != 0 || again.Existing != 5 {
+	if again.Added != 0 || again.Existing != 5 || !reflect.DeepEqual(again.Skipped, []string{"loose.txt"}) {
 		t.Errorf("second import: %+v", again)
 	}
 	// A new file in the folder is added and links to the notes there.
@@ -411,5 +416,36 @@ func TestImportTypes(t *testing.T) {
 	}
 	if got := categoryTag("Software / Go Tools"); got != "software/go-tools" {
 		t.Errorf("categoryTag = %q", got)
+	}
+}
+
+// Only linked files come along, and one that may hold credentials is named
+// without its values (decision 0144). The values are made up.
+func TestImportCredentials(t *testing.T) {
+	dir := files(t, map[string]string{
+		"openbao/README.md":     "# OpenBao\n\n[config](postgres.json) and [key](deploy.key) and [plan](plan.txt)\n",
+		"openbao/postgres.json": `{"password": "hunter2", "url": "pg://a:hunter2@db/x"}`,
+		"openbao/deploy.key":    "\x00\x01",
+		"openbao/plan.txt":      "nothing here",
+		"openbao/unlinked.env":  "TOKEN=hunter2",
+	})
+	for _, dry := range []bool{true, false} {
+		db, bs := testDB(t)
+		rep, err := Import(ctx, db, bs, Options{Dir: dir, Notebook: "notes", DryRun: dry})
+		if err != nil {
+			t.Fatal(err)
+		}
+		n := rep.Notes[0]
+		want := []string{"openbao/postgres.json may hold credentials (password, token or key, password in a URL)",
+			"openbao/deploy.key may hold credentials (its name)"}
+		if !reflect.DeepEqual(n.Problems, want) {
+			t.Errorf("dry %v: problems %q", dry, n.Problems)
+		}
+		if len(n.Attachments) != 3 || !reflect.DeepEqual(rep.Skipped, []string{"openbao/unlinked.env"}) {
+			t.Errorf("dry %v: attachments %q, skipped %q", dry, n.Attachments, rep.Skipped)
+		}
+		if s := fmt.Sprintf("%+v", rep); strings.Contains(s, "hunter2") {
+			t.Errorf("the report holds a value: %s", s)
+		}
 	}
 }

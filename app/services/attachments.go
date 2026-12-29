@@ -194,7 +194,7 @@ func (s *ItemService) OpenAttachment(attID string) error {
 		return err
 	}
 	// A copy under its own name, so the program knows the file type.
-	named := filepath.Join(s.a.c.Cfg.Paths.StateDir, "open", m.ID, m.Filename)
+	named := filepath.Join(s.a.c.OpenDir(), m.ID, m.Filename)
 	if _, err := os.Stat(named); errors.Is(err, fs.ErrNotExist) {
 		if err := copyFile(path, named, 0o600); err != nil {
 			return err

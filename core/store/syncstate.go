@@ -24,6 +24,9 @@ const (
 	// StateServerVersion is the server's version when this device last had
 	// rejected changes: a newer server may accept them (decision 0121).
 	StateServerVersion = "server_version"
+	// StateFilesSwept is when this device last removed the attachment files
+	// nothing needs (decision 0144).
+	StateFilesSwept = "files_swept_at"
 )
 
 // SyncState returns a sync_state value ("" when unset).

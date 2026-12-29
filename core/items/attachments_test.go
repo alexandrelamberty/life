@@ -294,3 +294,82 @@ func TestRemoveAttachmentUnref(t *testing.T) {
 		t.Fatalf("body %q", got.Body)
 	}
 }
+
+// Replacing an attachment changes every place that names it: links in other
+// items, code, and cover pictures (decision 0144).
+func TestReplaceAttachmentEverywhere(t *testing.T) {
+	s := withBlobs(t, newService(t), 0)
+	owner := create(t, s, model.TypeArticle, "Owner")
+	a, err := s.Attach(ctx, owner.ID, "a.png", strings.NewReader("\x89PNG\r\n\x1a\n1"), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	owner, _ = s.Get(ctx, owner.ID)
+	owner.Meta.(model.WebMeta).Web().Cover = a.ID
+	if err := s.Save(ctx, owner, ""); err != nil {
+		t.Fatal(err)
+	}
+	other := create(t, s, model.TypeNote, "Other")
+	other.Body = "[a](attachment:" + a.ID + ")\n\n{{< image " + a.ID + " >}}\n\n`" + a.ID + "`\n"
+	if err := s.Save(ctx, other, ""); err != nil {
+		t.Fatal(err)
+	}
+	plain := create(t, s, model.TypeNote, "Plain")
+
+	n, err := s.ReplaceAttachment(ctx, a.ID, "a.png", strings.NewReader("\x89PNG\r\n\x1a\n2"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	owner, _ = s.Get(ctx, owner.ID)
+	got, _ := s.Get(ctx, other.ID)
+	if c := owner.Meta.(model.WebMeta).Web().Cover; c != n.ID {
+		t.Errorf("cover %s, want %s", c, n.ID)
+	}
+	if strings.Contains(owner.Body, a.ID) || strings.Count(got.Body, n.ID) != 3 || strings.Contains(got.Body, a.ID) {
+		t.Errorf("bodies %q, %q", owner.Body, got.Body)
+	}
+	if p, _ := s.Get(ctx, plain.ID); !p.Updated.Equal(plain.Updated.Time) {
+		t.Error("changed an item that does not name it")
+	}
+
+	// Deleting it with its references clears the owner's cover too.
+	if err := s.RemoveAttachment(ctx, n.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	owner, _ = s.Get(ctx, owner.ID)
+	if owner.Meta.(model.WebMeta).Web().Cover != "" || strings.Contains(owner.Body, n.ID) {
+		t.Errorf("after delete: %+v %q", owner.Meta, owner.Body)
+	}
+}
+
+func TestReferenced(t *testing.T) {
+	s := withBlobs(t, newService(t), 0)
+	it := create(t, s, model.TypeArticle, "One")
+	other := create(t, s, model.TypeNote, "Two")
+	var list []*model.Attachment
+	for _, name := range []string{"linked", "cover", "other", "code", "loose"} {
+		a, err := s.Attach(ctx, it.ID, name+".txt", strings.NewReader(name), false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		list = append(list, a)
+	}
+	it, _ = s.Get(ctx, it.ID)
+	it.Body = "{{< attachment " + list[0].ID + " >}}\n\n`attachment:" + list[3].ID + "`\n"
+	it.Meta.(model.WebMeta).Web().Cover = list[1].ID
+	other.Body = "[x](attachment:" + list[2].ID + ")"
+	for _, x := range []*model.Item{it, other} {
+		if err := s.Save(ctx, x, ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := s.Referenced(ctx, list)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, want := range []bool{true, true, true, false, false} {
+		if got[list[i].ID] != want {
+			t.Errorf("%s referenced = %v, want %v", list[i].Filename, got[list[i].ID], want)
+		}
+	}
+}

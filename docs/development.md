@@ -99,6 +99,8 @@ core/            shared library for every client and the server (no HTTP, no UI)
                  (decision 0057); sanitised by render.SanitizeDocument
   blobs/         content-addressed file store for attachments (blobs/ab/cd/<sha256>), used
                  by clients and the server (decision 0032)
+  attachfiles/   removes attachment files nothing needs any more, inside a write
+                 transaction: after a delete, and a daily sweep (decision 0144)
   backups/       backup folders shared by lifed and the clients: make, list, prune,
                  look up, stage and check a backup, copy attachment files back; remote.go
                  copies them to and from a network share (decisions 0072, 0074, 0075)
@@ -125,6 +127,8 @@ core/            shared library for every client and the server (no HTTP, no UI)
                  shares (shares.go, decision 0075)
   mcp/           MCP tools for `life mcp`: toolset registry, access levels and
                  annotations, error messages; one file per toolset (decisions 0044, 0049)
+  secrets/       finds what looks like a credential in a text and hides it behind
+                 placeholders that can be put back (decision 0144): MCP, the importer
   internal/itemgen/  random valid items for property tests (rapid)
   arch_test.go   enforces the import rules below
 server/          lifed only
@@ -422,7 +426,8 @@ To inspect a database, use any SQLite shell, for example
   transport that can lose requests or answers. `core/` may not import `server/`,
   so these tests live outside `core/`. Scenario tests (`scenario_test.go`) cover
   each rule of spec sections 8 and 9, `attach_test.go` the attachment rules
-  (upload before push, the `blob` reject, download, re-upload after a restore),
+  (upload before push, the `blob` reject, download, re-upload after a restore,
+  a delete that removes the bytes everywhere),
   and `offline_test.go` M6's week offline (`TestLongOffline`: a phone offline
   for seven days of changes on both sides, failed syncs that leave its outbox
   alone, one reconnect, then the conflicts resolved as the Conflicts screen

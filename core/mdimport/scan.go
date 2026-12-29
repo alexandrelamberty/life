@@ -27,7 +27,8 @@ type source struct {
 	extra    map[string]any
 	body     string
 	lenient  bool     // the frontmatter was not valid YAML
-	files    []string // rel paths of files it owns (attachments)
+	files    []string // rel paths of the files it links to (attachments)
+	skipped  []string // rel paths of files beside it that no note links to
 	problems []string
 }
 
@@ -45,10 +46,6 @@ func skipDir(name string) bool {
 	return name == ".git" || name == ".github" || name == "node_modules" || name == ".obsidian"
 }
 
-// skipFile: files that are not attached unless linked: rendered copies of
-// notes (never attached) and dot files.
-func skipFile(name string) bool { return isHTML(name) || strings.HasPrefix(name, ".") }
-
 func isHTML(name string) bool {
 	ext := strings.ToLower(path.Ext(name))
 	return ext == ".html" || ext == ".htm"
@@ -60,12 +57,12 @@ func isNote(name string) bool {
 }
 
 // scan reads every note under dir. Times missing from the frontmatter come
-// from dates (git history), else the file's modified time.
-func scan(dir string, loc *time.Location, dates map[string][2]time.Time) ([]*source, error) {
-	var notes []*source
+// from dates (git history), else the file's modified time. loose are the
+// files no note links to that have no note in their folder or above.
+func scan(dir string, loc *time.Location, dates map[string][2]time.Time) (notes []*source, loose []string, err error) {
 	var files []string // other files, rel
 	noteDirs := map[string][]*source{}
-	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+	err = filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -93,7 +90,7 @@ func scan(dir string, loc *time.Location, dates map[string][2]time.Time) ([]*sou
 		return nil
 	})
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	sort.Slice(notes, func(i, j int) bool { return notes[i].rel < notes[j].rel })
 	byRel := map[string]*source{}
@@ -102,8 +99,9 @@ func scan(dir string, loc *time.Location, dates map[string][2]time.Time) ([]*sou
 	}
 	categoryFromFolders(notes)
 
-	// A file belongs to the note that links to it, else to the note of its
-	// folder or the nearest folder above with one (README.md first).
+	// A file belongs to the note that links to it. One no note links to is
+	// left out (decision 0144) and reported with the note of its folder or
+	// the nearest folder above with one (README.md first).
 	owned := map[string]bool{}
 	for _, n := range notes {
 		for _, ref := range fileRefs(n.body) {
@@ -115,36 +113,28 @@ func scan(dir string, loc *time.Location, dates map[string][2]time.Time) ([]*sou
 		}
 	}
 	for _, f := range files {
-		if owned[f] || hidden(f) {
+		// A rendered copy of a note is no file of its own.
+		if owned[f] || (isHTML(f) && byRel[strings.TrimSuffix(f, path.Ext(f))+".md"] != nil) {
 			continue
 		}
+		var owner *source
 		for d := path.Dir(f); ; d = path.Dir(d) {
-			if ns := noteDirs[d]; len(ns) > 0 {
-				owner := ns[0]
-				for _, n := range ns {
-					if strings.EqualFold(path.Base(n.rel), "README.md") {
-						owner = n
-					}
+			for i, n := range noteDirs[d] {
+				if i == 0 || strings.EqualFold(path.Base(n.rel), "README.md") {
+					owner = n
 				}
-				owner.files = append(owner.files, f)
-				break
 			}
-			if d == "." || d == "/" {
+			if owner != nil || d == "." || d == "/" {
 				break
 			}
 		}
-	}
-	return notes, nil
-}
-
-// hidden: in a dot folder or a dot file, which only count when linked.
-func hidden(rel string) bool {
-	for _, seg := range strings.Split(rel, "/") {
-		if strings.HasPrefix(seg, ".") {
-			return true
+		if owner == nil {
+			loose = append(loose, f)
+			continue
 		}
+		owner.skipped = append(owner.skipped, f)
 	}
-	return skipFile(path.Base(rel))
+	return notes, loose, nil
 }
 
 func exists(dir, rel string) bool {

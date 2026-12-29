@@ -37,6 +37,7 @@ type Service struct {
 	Collections     *collections.Service   // the default notebook (decision 0033); nil = DefaultNotebook
 	Now             func() model.Timestamp // nil = model.Now
 	Blobs           *blobs.Store           // attachment files; nil = no attachments
+	OpenDir         string                 // copies of attachments opened in other programs; "" = none
 }
 
 // New returns a service. defaultNotebook is the `defaults.notebook` slug.

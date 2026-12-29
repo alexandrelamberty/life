@@ -187,6 +187,16 @@
       </section>
     {/if}
 
+    {#if report.skipped?.length}
+      <details>
+        <summary>{t('import.skipped', { n: report.skipped.length })}</summary>
+        <p class="muted small">{t('import.skipped.help')}</p>
+        <ul class="notes">
+          {#each report.skipped as f (f)}<li><code>{f}</code></li>{/each}
+        </ul>
+      </details>
+    {/if}
+
     {#if lenient.length}
       <details>
         <summary>{t('import.lenient_title', { n: lenient.length })}</summary>

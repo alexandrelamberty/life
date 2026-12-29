@@ -247,7 +247,7 @@ The data directory then holds:
 | --- | --- |
 | `lifed.db` (+ `-wal`, `-shm`) | The SQLite database, in WAL mode |
 | `lifed.lock` | Held by `lifed serve` while it runs, so `lifed restore` cannot replace the database under it |
-| `blobs/` | Attachment files, named by SHA-256; files no attachment names are deleted after 24 hours |
+| `blobs/` | Attachment files, named by SHA-256; files no attachment has any more are deleted after 24 hours |
 | `import-rejects/` | Files `lifed import radicale` could not import, with their reasons |
 | `lifed.db.before-restore-<time>` | The database a restore replaced; delete it once the restore is confirmed |
 
@@ -435,8 +435,9 @@ sudo -u lifed lifed export --git /var/backups/lifed/export
 It checks that the file of every attachment is in `blobs/` with the right size;
 `--blobs` also reads each file and checks its SHA-256 (slow), and `--no-files`
 leaves the files out, for a database copy away from its `blobs/` folder. Once a
-day `lifed serve` deletes files in `blobs/` that no attachment names any more and
-that are older than 24 hours.
+day `lifed serve` deletes files in `blobs/` that no attachment has any more and
+that are older than 24 hours. A deleted attachment does not keep its file: after
+that, only a backup has it.
 
 **Restore from an admin device** while the server runs: in the app,
 Settings → Server → Restore… and type the backup's name (the app syncs when
@@ -1065,7 +1066,7 @@ life attachment rm 01M96CZ5KY --yes
 | `life <type> attachments <ref>` | List the item's attachments. `HERE` says whether the file is on this device |
 | `life attachment get <id> [-o path] [--force]` | Save the file, under its own name unless `-o` says otherwise. Refuses to replace a file without `--force` |
 | `life attachment open <id>` | Open a copy (in `~/.local/state/life/open/`) in the desktop's default program |
-| `life attachment rm <id> [--yes]` | Delete the attachment. References to it in bodies stay and show it as missing |
+| `life attachment rm <id> [--yes]` | Delete the attachment and its file. References to it in bodies stay and show it as missing |
 
 #### Shortcodes
 
@@ -1126,6 +1127,13 @@ Deleting an item keeps its attachments; `life doctor` lists those, and
 references out of its item's text; `life attachment rm` leaves its shortcode
 or link there, where the note shows "Missing attachment"; `life doctor`
 lists the items that name attachments that no longer exist.
+
+Deleting or replacing an attachment deletes its file (decision 0144), unless
+another attachment has the same content: at once on this device, with the copy
+made by `open`; on your other devices when they sync; on the server with its
+daily cleanup, once the file is a day old. Backups and exports made before keep
+it, and nothing else does: a file deleted by mistake comes back only from a
+backup. If a file held a real password, change the password too.
 
 #### Notebooks, calendars and address books
 
@@ -1239,8 +1247,11 @@ Every `.md` file becomes a note, or an item of the `--type` given (`.git`,
   zone), else the file's first and last git commit,
   else the file's modification time.
 - **Files.** Images and files a note links to become its attachments and the
-  links point at them; other files go to the note of their folder. Links from
-  one note to another become `[[…]]` links.
+  links point at them. Files no note links to are left out and listed after the
+  table (`skipped` with `--json`): link one from a note to import it. A linked file that
+  looks like it holds a password, token or key is imported, and its note's line
+  says `may hold credentials`, without the value: check it before you go on, best
+  with `--dry-run` first. Links from one note to another become `[[…]]` links.
 - **Again.** Each note keeps its path in the field `imported_from`. Running the
   import again adds only files not imported before; it never changes a note.
 - **Other types** (`--type`, decision 0084). Frontmatter keys named as a field
@@ -1257,7 +1268,7 @@ Every `.md` file becomes a note, or an item of the `--type` given (`.git`,
   before is skipped whatever the type it was imported as.
 
 The table shows each file's action (`add`, `exists`, `failed`), title,
-category and anything to look at; the summary goes to stderr. The exit code is
+category and anything to look at; the files left out and the summary go to stderr. The exit code is
 1 if a file could not be imported, 2 for an unknown `--type`.
 
 All your devices and the server need a build with categories (decision 0041)
@@ -1713,110 +1724,116 @@ life mcp --toolsets notes --read-only    # override [mcp] in config.toml
 `life mcp tools` prints:
 
 ```text
-TOOLSET    TOOL                 ACCESS  TITLE
-articles   articles_list        read    List articles
-articles   articles_search      read    Search articles
-articles   article_get          read    Read an article
-articles   article_categories   read    List article categories
-articles   article_create       write   Create an article
-articles   article_update       write   Change an article
-articles   article_set_status   write   Publish or unpublish an article
-articles   article_archive      write   Archive an article
-articles   notebooks_list       read    List notebooks
-articles   tags_list            read    List tags
-bookmarks  bookmarks_list       read    List bookmarks
-bookmarks  bookmarks_search     read    Search bookmarks
-bookmarks  bookmark_get         read    Read a bookmark
-bookmarks  bookmark_categories  read    List bookmark categories
-bookmarks  bookmark_create      write   Create a bookmark
-bookmarks  bookmark_update      write   Change a bookmark
-bookmarks  bookmark_archive     write   Archive a bookmark
-calendar   events_agenda        read    Show the agenda
-calendar   event_get            read    Read an event
-calendar   event_create         write   Create an event
-calendar   event_update         write   Change an event
-calendar   calendars_list       read    List calendars
-contacts   contacts_search      read    Find contacts
-contacts   contact_get          read    Read a contact
-contacts   contact_create       write   Create a contact
-contacts   contact_update       write   Change a contact
-contacts   addressbooks_list    read    List address books
-feeds      feeds_list           read    List feeds
-feeds      feeds_search         read    Search feeds
-feeds      feed_get             read    Read a feed
-feeds      feed_categories      read    List feed categories
-feeds      feed_create          write   Create a feed
-feeds      feed_update          write   Change a feed
-feeds      feed_archive         write   Archive a feed
-feeds      feed_entries_list    read    List feed entries
-feeds      feed_entry_get       read    Read a feed entry
-feeds      feed_entries_mark    write   Mark feed entries
-galleries  galleries_list       read    List galleries
-galleries  galleries_search     read    Search galleries
-galleries  gallery_get          read    Read a gallery
-galleries  gallery_create       write   Create a gallery
-galleries  gallery_update       write   Change a gallery
-galleries  gallery_set_status   write   Publish or unpublish a gallery
-galleries  gallery_archive      write   Archive a gallery
-ideas      ideas_list           read    List ideas
-ideas      ideas_search         read    Search ideas
-ideas      idea_get             read    Read an idea
-ideas      idea_create          write   Create an idea
-ideas      idea_update          write   Change an idea
-ideas      idea_promote         write   Turn an idea into a project
-ideas      idea_archive         write   Archive an idea
-journal    journal_list         read    List journal entries
-journal    journal_get          read    Read a journal entry
-journal    journal_write        write   Write in the journal
-journal    journal_update       write   Change a journal entry
-memos      memos_list           read    List memos
-memos      memos_search         read    Search memos
-memos      memo_get             read    Read a memo
-memos      memo_create          write   Create a memo
-memos      memo_update          write   Change a memo
-memos      memo_archive         write   Archive a memo
-news       news_list            read    List news
-news       news_search          read    Search news
-news       news_get             read    Read a news
-news       news_create          write   Create a news
-news       news_update          write   Change a news
-news       news_set_status      write   Publish or unpublish a news
-news       news_archive         write   Archive a news
-notes      notes_list           read    List notes
-notes      notes_search         read    Search notes
-notes      note_get             read    Read a note
-notes      note_categories      read    List note categories
-notes      note_create          write   Create a note
-notes      note_update          write   Change a note
-notes      note_archive         write   Archive a note
-pages      pages_list           read    List pages
-pages      pages_search         read    Search pages
-pages      page_get             read    Read a page
-pages      page_create          write   Create a page
-pages      page_update          write   Change a page
-pages      page_set_status      write   Publish or unpublish a page
-pages      page_archive         write   Archive a page
-projects   projects_list        read    List projects
-projects   projects_search      read    Search projects
-projects   project_get          read    Read a project
-projects   project_categories   read    List project categories
-projects   project_create       write   Create a project
-projects   project_update       write   Change a project
-projects   project_archive      write   Archive a project
-tasks      tasks_list           read    List tasks
-tasks      task_get             read    Read a task
-tasks      task_create          write   Create a task
-tasks      task_update          write   Change a task
-tasks      task_done            write   Complete a task
-work       work_list            read    List work
-work       work_search          read    Search work
-work       work_get             read    Read a work
-work       work_categories      read    List work categories
-work       work_create          write   Create a work
-work       work_update          write   Change a work
-work       work_set_status      write   Publish or unpublish a work
-work       work_from_project    write   Make a work item from a project
-work       work_archive         write   Archive a work
+TOOLSET      TOOL                 ACCESS       TITLE
+articles     articles_list        read         List articles
+articles     articles_search      read         Search articles
+articles     article_get          read         Read an article
+articles     article_categories   read         List article categories
+articles     article_create       write        Create an article
+articles     article_update       write        Change an article
+articles     article_set_status   write        Publish or unpublish an article
+articles     article_archive      write        Archive an article
+articles     notebooks_list       read         List notebooks
+articles     tags_list            read         List tags
+attachments  attachments_list     read         List attachments
+attachments  attachments_search   read         Search attachments
+attachments  attachment_get       read         Read an attachment
+attachments  attachment_create    write        Attach a text file
+attachments  attachment_update    destructive  Change an attachment
+attachments  attachment_delete    destructive  Delete an attachment
+bookmarks    bookmarks_list       read         List bookmarks
+bookmarks    bookmarks_search     read         Search bookmarks
+bookmarks    bookmark_get         read         Read a bookmark
+bookmarks    bookmark_categories  read         List bookmark categories
+bookmarks    bookmark_create      write        Create a bookmark
+bookmarks    bookmark_update      write        Change a bookmark
+bookmarks    bookmark_archive     write        Archive a bookmark
+calendar     events_agenda        read         Show the agenda
+calendar     event_get            read         Read an event
+calendar     event_create         write        Create an event
+calendar     event_update         write        Change an event
+calendar     calendars_list       read         List calendars
+contacts     contacts_search      read         Find contacts
+contacts     contact_get          read         Read a contact
+contacts     contact_create       write        Create a contact
+contacts     contact_update       write        Change a contact
+contacts     addressbooks_list    read         List address books
+feeds        feeds_list           read         List feeds
+feeds        feeds_search         read         Search feeds
+feeds        feed_get             read         Read a feed
+feeds        feed_categories      read         List feed categories
+feeds        feed_create          write        Create a feed
+feeds        feed_update          write        Change a feed
+feeds        feed_archive         write        Archive a feed
+feeds        feed_entries_list    read         List feed entries
+feeds        feed_entry_get       read         Read a feed entry
+feeds        feed_entries_mark    write        Mark feed entries
+galleries    galleries_list       read         List galleries
+galleries    galleries_search     read         Search galleries
+galleries    gallery_get          read         Read a gallery
+galleries    gallery_create       write        Create a gallery
+galleries    gallery_update       write        Change a gallery
+galleries    gallery_set_status   write        Publish or unpublish a gallery
+galleries    gallery_archive      write        Archive a gallery
+ideas        ideas_list           read         List ideas
+ideas        ideas_search         read         Search ideas
+ideas        idea_get             read         Read an idea
+ideas        idea_create          write        Create an idea
+ideas        idea_update          write        Change an idea
+ideas        idea_promote         write        Turn an idea into a project
+ideas        idea_archive         write        Archive an idea
+journal      journal_list         read         List journal entries
+journal      journal_get          read         Read a journal entry
+journal      journal_write        write        Write in the journal
+journal      journal_update       write        Change a journal entry
+memos        memos_list           read         List memos
+memos        memos_search         read         Search memos
+memos        memo_get             read         Read a memo
+memos        memo_create          write        Create a memo
+memos        memo_update          write        Change a memo
+memos        memo_archive         write        Archive a memo
+news         news_list            read         List news
+news         news_search          read         Search news
+news         news_get             read         Read a news
+news         news_create          write        Create a news
+news         news_update          write        Change a news
+news         news_set_status      write        Publish or unpublish a news
+news         news_archive         write        Archive a news
+notes        notes_list           read         List notes
+notes        notes_search         read         Search notes
+notes        note_get             read         Read a note
+notes        note_categories      read         List note categories
+notes        note_create          write        Create a note
+notes        note_update          write        Change a note
+notes        note_archive         write        Archive a note
+pages        pages_list           read         List pages
+pages        pages_search         read         Search pages
+pages        page_get             read         Read a page
+pages        page_create          write        Create a page
+pages        page_update          write        Change a page
+pages        page_set_status      write        Publish or unpublish a page
+pages        page_archive         write        Archive a page
+projects     projects_list        read         List projects
+projects     projects_search      read         Search projects
+projects     project_get          read         Read a project
+projects     project_categories   read         List project categories
+projects     project_create       write        Create a project
+projects     project_update       write        Change a project
+projects     project_archive      write        Archive a project
+tasks        tasks_list           read         List tasks
+tasks        task_get             read         Read a task
+tasks        task_create          write        Create a task
+tasks        task_update          write        Change a task
+tasks        task_done            write        Complete a task
+work         work_list            read         List work
+work         work_search          read         Search work
+work         work_get             read         Read a work
+work         work_categories      read         List work categories
+work         work_create          write        Create a work
+work         work_update          write        Change a work
+work         work_set_status      write        Publish or unpublish a work
+work         work_from_project    write        Make a work item from a project
+work         work_archive         write        Archive a work
 ```
 
 | Tool | What it does |
@@ -1858,9 +1875,34 @@ work       work_archive         write   Archive a work
 
 Dates take the document form (`2026-12-01`, `2026-12-01 14:00`, with an
 optional zone) or words (`tomorrow 9:00`, `fri`, `+3d`), in your time zone.
-There is no delete tool: archive an item, cancel a task or an event with its
-status. `--read-only` leaves out every tool whose access is `write`. An
-unknown toolset name exits with code 2.
+Items, tasks, events, entries and contacts have no delete tool: archive an item,
+cancel a task or an event with its status. `--read-only` leaves out every tool
+whose access is `write` or `destructive`. An unknown toolset name exits with
+code 2.
+
+**Attached files** (decision 0144). Every item type's `_get` tool lists the
+item's `attachments`: ID, name, type, size, `created`, and `referenced`, false for
+a file no item links to.
+
+| Tool | What it does |
+| --- | --- |
+| `attachments_list` | The files of one item (`ref`), or of all items, newest first; `unreferenced` lists the leftovers |
+| `attachments_search` | Files by name, then by the text in them, with the line that matches. Only files on this device up to 1 MB have their text searched; `not_here` and `too_large` count the others |
+| `attachment_get` | A file's details and, for text up to 5 MB, its text in parts, as `note_get` does. For a file that is not on this device it names the command that downloads it |
+| `attachment_create` | Attaches a new text file; `link` also adds it to the end of the body |
+| `attachment_update` | Changes a text file (whole `content`, or exact `edits`) or renames any file. The result is a new attachment with a new ID, and the links and covers that had the old one get it. An ID read before the change no longer works, so nothing is overwritten unseen |
+| `attachment_delete` | Deletes a file for good, with the links to it in its item's text |
+
+Values that look like passwords, tokens or keys are shown as `⟦secret 1⟧`,
+`⟦secret 2⟧`, …; `reveal` shows them, and they then enter the conversation. The
+assistant can use a placeholder as the text to replace, so you can ask it to put
+a dummy password in a file without showing it the real one. The detection goes
+by pattern and can miss a secret with an unusual name.
+
+`attachment_update` and `attachment_delete` have the access `destructive`, which
+lets the assistant's app ask you first. They answer with `file_removed` (gone
+from this device) and `may_remain_in`: the server and other devices until they
+sync, and backups made before.
 
 #### Checks and settings
 
