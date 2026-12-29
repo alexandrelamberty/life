@@ -26,7 +26,7 @@ yourself.
 | **Yours** | One server you run: one Go binary and one SQLite file. No account anywhere else. |
 | **Offline first** | Every device keeps all your data. Changes wait on the device and sync when the network is back; edits from two devices merge field by field and line by line. |
 | **Open standards** | Calendars and contacts over CalDAV and CardDAV (DAVx⁵, Thunderbird…), notes as Markdown, feeds as OPML, an export to plain files and git. |
-| **All in one place** | Links, backlinks, tags and one search across everything; a command palette, quick capture and a tray icon on the desktop. |
+| **All in one place** | Links, backlinks, tags and one search across everything; a command palette and quick capture on the desktop. |
 
 | Part | What it is |
 | --- | --- |

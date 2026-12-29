@@ -1,6 +1,6 @@
 <script lang="ts">
   // The quick-capture window (decision 0030): opened by `life-desktop
-  // --capture` (bound to a desktop shortcut) or the tray. It opens on the
+  // --capture` (bound to a desktop shortcut) or the palette. It opens on the
   // kind buttons: Tab or ←/→ move among them, Enter takes one and goes to
   // the text (opened on a kind, ?kind=task, it opens on the text). In the
   // text, Enter saves and closes; Escape closes.

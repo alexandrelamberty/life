@@ -67,3 +67,7 @@ there), so the app hides the menu on `WindowLostFocus` itself.
   Manual -v ./xtray`, and `docs/desktop-checklist.md`).
 - The app's icon (`build/appicon.png`) is still Wails' placeholder, opaque;
   a real icon with transparency is *later*.
+
+## Update 2026-12-27
+
+Removed: the app has no tray (decision 0142).

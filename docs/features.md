@@ -349,8 +349,7 @@ What Life Suite does today, part by part. Planned features are in the
   to rename, move or delete it. Saved filters stay on the device.
 - Settings → Collections offers the palette's colours for a notebook,
   calendar or address book; one without a colour shows a palette colour.
-- A tray icon (also in XEmbed trays: polybar, i3bar, tint2), a quick-capture
-  window (`life-desktop --capture`), a quick list of one item type with a quick
+- A quick-capture window (`life-desktop --capture`), a quick list of one item type with a quick
   viewer (`life-desktop --list memo`, `--view <id>`), and the palette in a
   window of its own (`life-desktop --palette`).
 - In English or French: the system's language, or the one chosen in

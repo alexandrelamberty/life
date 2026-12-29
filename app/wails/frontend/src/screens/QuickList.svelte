@@ -1,6 +1,6 @@
 <script lang="ts">
   // The quick list window (decision 0047): the items of one type, opened by
-  // `life-desktop --list <type>` or the tray, without the main window. Type
+  // `life-desktop --list <type>` or the palette, without the main window. Type
   // to filter; ↑/↓ select; Enter or a click opens the item in the quick
   // viewer, and Go closes the list then unless Settings keeps it
   // (keep_quick_list); Escape clears the filter, then closes.

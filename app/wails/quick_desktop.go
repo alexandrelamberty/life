@@ -20,14 +20,15 @@ import (
 
 // The small windows (decisions 0030, 0047, 0048): quick capture, the quick
 // list of one item type, the quick viewer of one item and the command
-// palette, which `--capture`, `--list`, `--view`, `--palette`, the tray and
+// palette, which `--capture`, `--list`, `--view`, `--palette` and
 // the palette open without the main window.
 //
 // A web view takes a while to start, so each is made once, hidden, soon
 // after the app starts (warmQuick), and then only hidden and shown: showing
 // one changes its route in place and tells its page (the event life:shown,
-// on which it starts afresh), marks it for the window manager and centres
-// it on the screen the user works on.
+// on which it starts afresh) and marks it a dialog for the window manager.
+// Where a window opens is left to Wails and the system: the app knows
+// nothing of screens (decision 0141).
 
 // quickSpec describes a small window.
 type quickSpec struct {
@@ -118,32 +119,11 @@ func (s *shell) showQuick(key, route, title string) {
 		return
 	}
 	// GTK gives a hidden window a new X window each time it shows: mark it
-	// again (a dialog, which i3 floats) and place it.
-	xid := floatWindow(w)
+	// again (a dialog, which i3 floats).
+	floatWindow(w)
 	w.SetSize(sp.width, sp.height)
-	x, y, ok := s.centre(sp.width, sp.height)
-	if ok {
-		w.SetPosition(x, y)
-	}
 	w.Show()
-	if ok {
-		placeWindow(xid, x, y, sp.width, sp.height)
-	}
 	w.Focus()
-}
-
-// centre is where a window of w×h is centred on the screen the user works
-// on; ok is false when that screen is unknown.
-func (s *shell) centre(w, h int) (x, y int, ok bool) {
-	sc := s.workScreen()
-	if sc == nil {
-		return 0, 0, false
-	}
-	a := sc.PhysicalWorkArea
-	if a.Width == 0 {
-		a = sc.PhysicalBounds
-	}
-	return a.X + (a.Width-w)/2, a.Y + (a.Height-h)/2, true
 }
 
 // hideQuick hides a small window. Hiding the viewer gives the focus back to
@@ -241,9 +221,8 @@ func chooseViewer(keep, mainVisible bool, mainItem, id string, ownOpen bool) vie
 	return inNewViewer
 }
 
-// viewerWidth and viewerHeight are a quick viewer's size; viewerStep moves
-// each new viewer of its own down and right, so they do not cover each other.
-const viewerWidth, viewerHeight, viewerStep = 600, 680, 32
+// viewerWidth and viewerHeight are a quick viewer's size.
+const viewerWidth, viewerHeight = 600, 680
 
 func (s *shell) openViewer(id string) error {
 	if strings.TrimSpace(id) == "" {
@@ -335,15 +314,8 @@ func (s *shell) popFile(key, name, filename, route string) error {
 	}
 	s.fileWins[key] = w
 	s.mu.Unlock()
-	xid := floatWindow(w)
-	x, y, ok := s.centre(fileWinWidth, fileWinHeight)
-	if ok {
-		w.SetPosition(x, y)
-	}
+	floatWindow(w)
 	w.Show()
-	if ok {
-		placeWindow(xid, x, y, fileWinWidth, fileWinHeight)
-	}
 	w.Focus()
 	return nil
 }
@@ -358,9 +330,8 @@ func fileWindowTitle(name string) string {
 }
 
 // newViewer opens a quick viewer of its own on item id (decision 0068):
-// made when asked, floating like the reusable one, a step below and right
-// of the last, and closed for good. Its page knows it by ?own=1 and closes
-// its own window on Escape.
+// made when asked, floating like the reusable one, and closed for good. Its
+// page knows it by ?own=1 and closes its own window on Escape.
 func (s *shell) newViewer(id string) {
 	w := s.app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Name:             "view-" + id,
@@ -381,17 +352,8 @@ func (s *shell) newViewer(id string) {
 		s.viewerWins = map[string]*application.WebviewWindow{}
 	}
 	s.viewerWins[id] = w
-	n := len(s.viewerWins)
 	s.mu.Unlock()
-	xid := floatWindow(w)
-	x, y, ok := s.centre(viewerWidth, viewerHeight)
-	if ok {
-		x, y = x+n*viewerStep, y+n*viewerStep
-		w.SetPosition(x, y)
-	}
+	floatWindow(w)
 	w.Show()
-	if ok {
-		placeWindow(xid, x, y, viewerWidth, viewerHeight)
-	}
 	w.Focus()
 }

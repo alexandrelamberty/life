@@ -28,6 +28,12 @@ describe('commands', () => {
     expect(offered(ctx({ quick: true })).some((c) => c.id === 'view.fold')).toBe(false)
     expect(offered(ctx({ quick: true })).some((c) => c.id === 'view.theme.dark')).toBe(false)
   })
+  it('offer Quit in both windows of the desktop', () => {
+    const has = (o: Parameters<typeof ctx>[0]) => offered(ctx(o)).some((c) => c.id === 'win.quit')
+    expect(has({})).toBe(true)
+    expect(has({ quick: true })).toBe(true)
+    expect(has({ desktop: false })).toBe(false)
+  })
   it('offer the side columns in the desktop main window only', () => {
     const has = (o: Parameters<typeof ctx>[0]) => offered(ctx(o)).filter((c) => c.id.startsWith('view.panel.')).length
     expect(has({})).toBe(2)

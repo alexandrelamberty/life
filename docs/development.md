@@ -157,16 +157,13 @@ app/wails/       Wails v3 program (own Go module), desktop and Android: main.go 
                  bound services), main_desktop.go (flags, windows, single instance),
                  main_android.go (storage, Keystore, zone, lifecycle; services once per
                  process), shell.go (UIService, declared once so both platforms
-                 generate the same bindings) with shell_desktop.go (tray, file
+                 generate the same bindings) with shell_desktop.go (file
                  dialogs, window colours) and shell_android.go, quick_desktop.go (the small windows:
                  capture, quick list and viewer, palette; made hidden at start and
                  reused, decision 0047), handoff_linux.go (a second launch handed
-                 over on D-Bus before anything starts), tray_linux.go (the XEmbed
-                 tray and its menu window where no StatusNotifierItem host runs;
-                 floating the small windows), xid_linux.go (cgo: a GTK window's
-                 X11 id, to mark it for the window manager),
-                 xtray/ (XEmbed system tray protocol in pure Go, xgb; decision
-                 0046), assets.go (/attachment/, /sharefile/, /favicon/,
+                 over on D-Bus before anything starts), desktop_linux.go (cgo: the
+                 small windows marked dialogs, for tiling window managers),
+                 assets.go (/attachment/, /sharefile/, /favicon/,
                  /preview/); build/android
                  (Gradle project, app id org.lifesuite.android)
   frontend/      Svelte 5 + TypeScript (decision 0028): src/App.svelte (routes; the
@@ -403,7 +400,7 @@ To inspect a database, use any SQLite shell, for example
   calendar layout is tested across DST changes. Components have no unit tests:
   `svelte-check` types them against the bindings, and behaviour lives in
   `app/services` (Go tests) and `src/lib` (Vitest). What only a person can check
-  in the running app (windows, tray, dialogs, paste and drop) is in
+  in the running app (windows, dialogs, paste and drop) is in
   [desktop-checklist.md](desktop-checklist.md); on Android (the lifecycle, the
   background job, gestures, the file picker, the week offline) in
   [android-checklist.md](android-checklist.md).

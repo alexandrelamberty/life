@@ -15,7 +15,8 @@ import (
 func (s *shell) showMain()     {}
 func (s *shell) closeCapture() {}
 
-func (s *shell) trayMenu(string) error { return services.ErrNotOnPlatform }
+// Android ends apps itself.
+func (s *shell) quitApp() {}
 
 func (s *shell) openViewer(string) error    { return services.ErrNotOnPlatform }
 func (s *shell) openFile(string) error      { return services.ErrNotOnPlatform }

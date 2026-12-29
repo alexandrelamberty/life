@@ -3,7 +3,7 @@
 
 /**
  * shell is the platform around the services: windows, opening links and
- * files, and on the desktop the tray. Its methods are bound too (UIService
+ * files, and quitting. Its methods are bound too (UIService
  * in the frontend). The bound methods are declared here only, so the
  * bindings are the same whichever platform generates them; the work is in
  * shell_desktop.go and shell_android.go.
@@ -123,6 +123,14 @@ export function Quick(window: string, arg: string): $CancellablePromise<void> {
 }
 
 /**
+ * Quit ends the desktop app: closing its window only hides it (decision
+ * 0142). Nothing on Android.
+ */
+export function Quit(): $CancellablePromise<void> {
+    return $Call.ByID(1145208341);
+}
+
+/**
  * SafeArea is the room the phone's status and navigation bars take over the
  * app, which Android 15 draws edge to edge; zero on the desktop.
  */
@@ -175,14 +183,4 @@ export function SaveShareFile(share: string, path: string): $CancellablePromise<
  */
 export function SaveVCard(id: string, filename: string): $CancellablePromise<boolean> {
     return $Call.ByID(2053509393, id, filename);
-}
-
-/**
- * TrayMenu runs an entry of the tray menu window and hides the window:
- * palette, capture, memos, notes, open, sync or quit (decisions 0046 to
- * 0048). Not on Android:
- * ErrNotOnPlatform.
- */
-export function TrayMenu(action: string): $CancellablePromise<void> {
-    return $Call.ByID(3841762933, action);
 }

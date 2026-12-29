@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Builds Life Suite's identity (decision 0125) from one geometry: the "L."
 monogram. It writes the SVG sources under docs/brand/ and every derived
-picture the builds use (app icon, tray, Android launcher and adaptive icon,
+picture the builds use (app icon, Android launcher and adaptive icon,
 browser extension, favicon). compose.py draws the banners, diagrams and the
 social preview from these and the screenshots.
 
@@ -93,10 +93,9 @@ def main():
 
     icon, small = f"{BRAND}/icon.svg", f"{BRAND}/icon-small.svg"
     # Desktop: the app icon (Linux packages, AppImage; .ico/.icns from it),
-    # a scalable one for the hicolor theme, and the tray's (a bigger mark).
+    # a scalable one for the hicolor theme.
     png(icon, f"{BUILD}/appicon.png", 1024)
     write(f"{BUILD}/appicon.svg", open(icon).read())
-    png(small, f"{BUILD}/trayicon.png", 64)
     # The frontend's favicon (a browser tab in `wails3 task dev`).
     write(f"{ROOT}/app/wails/frontend/public/favicon.svg", open(small).read())
     # Browser extension.

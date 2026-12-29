@@ -13,7 +13,7 @@ import { applyTheme } from './theme'
 export interface Ctx {
   /** in the command palette window, not the main window's Ctrl+K */
   quick: boolean
-  /** the desktop app (quick windows, tray); false on the phone */
+  /** the desktop app (quick windows); false on the phone */
   desktop: boolean
   settings: Settings | null
   /** show a page (a hash route) */
@@ -164,6 +164,8 @@ export function commands(): Command[] {
       }),
     ),
     { id: 'win.main', title: t('commands.open_life'), group: win, keywords: t('commands.open_life.keywords'), when: (c) => c.quick, run: (c) => c.open('') },
+    // Closing the window leaves Life running (decision 0142).
+    { id: 'win.quit', title: t('commands.quit'), group: win, keywords: t('commands.quit.keywords'), when: desktop, run: () => UI.Quit() },
 
     ...['system', 'light', 'dark'].map(
       // The main window's only: it applies the theme to the window it runs in.
