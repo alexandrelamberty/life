@@ -74,11 +74,8 @@ func (t *Tx) adopt(localID, remoteID string) error {
 	if err != nil {
 		return err
 	}
-	// Rows already sent that still name the local collection can never have
-	// been applied (the server never had it): drop them, the new rows below
-	// carry the items' latest content.
-	if err := t.exec(`DELETE FROM outbox WHERE entity = ? AND json_extract(payload, '$.collection_id') = ?`,
-		model.EntityItem, localID); err != nil {
+	// The new rows below carry the latest content of what was in it.
+	if err := t.DropUnsyncedCollection(localID); err != nil {
 		return err
 	}
 	for _, it := range its {
@@ -92,10 +89,6 @@ func (t *Tx) adopt(localID, remoteID string) error {
 		if err := t.PutItem(it); err != nil {
 			return fmt.Errorf("store: move item %s to collection %s: %w", it.ID, remoteID, err)
 		}
-	}
-	if err := t.exec(`DELETE FROM outbox WHERE entity = ? AND json_extract(payload, '$.collection_id') = ?`,
-		model.EntityDav, localID); err != nil {
-		return err
 	}
 	objs, err := listDav(t.ctx, t.tx, `collection_id = ?`, localID)
 	if err != nil {
@@ -113,13 +106,22 @@ func (t *Tx) adopt(localID, remoteID string) error {
 			return fmt.Errorf("store: move %s to collection %s: %w", o.Href, remoteID, err)
 		}
 	}
-	if err := t.DropOutboxFor(model.EntityCollection, localID); err != nil {
-		return err
-	}
 	if err := t.exec(`DELETE FROM bases WHERE entity = ? AND entity_id = ?`, model.EntityCollection, localID); err != nil {
 		return err
 	}
 	return t.exec(`DELETE FROM collections WHERE id = ?`, localID)
+}
+
+// DropUnsyncedCollection drops the outbox rows of a collection the server
+// never had, and the rows that put an item or DAV object into it: the server
+// cannot have applied those, and would refuse them for ever. Deletes stay:
+// what was deleted in it may be on the server, in its former collection.
+func (t *Tx) DropUnsyncedCollection(id string) error {
+	if err := t.exec(`DELETE FROM outbox WHERE entity IN (?, ?) AND op = ? AND json_extract(payload, '$.collection_id') = ?`,
+		model.EntityItem, model.EntityDav, model.OpPut, id); err != nil {
+		return err
+	}
+	return t.DropOutboxFor(model.EntityCollection, id)
 }
 
 // SetBase stores the last server version seen of an object.

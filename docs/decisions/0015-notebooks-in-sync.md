@@ -12,7 +12,8 @@ chosen by clients. So:
   items move to the remote notebook (with new outbox rows) and it is deleted
   outright. Two devices that each created the default `inbox` offline end up
   with one. Outbox rows already sent that still name the local notebook are
-  dropped: the server cannot have applied them.
+  dropped: the server cannot have applied them. Deletes are kept
+  (2026-12-28): the entry may be on the server, in its former notebook.
 - **Tombstones give up their slug.** On the server, and when a client applies
   server state, a deleted collection holding the slug is renamed to
   `<slug>~<id>`; the new collection keeps its own ID. A client still revives a
@@ -28,6 +29,8 @@ chosen by clients. So:
 - **Repairable rejects.** `collection`: the client pulls (bringing the
   notebook's tombstone, which the item then keeps alive) and pushes again.
   `slug_taken` for a notebook the server never had: the next pull adopts it.
+  If it was deleted here meanwhile there is nothing to adopt: its outbox rows
+  and those that put entries into it are dropped (2026-12-28).
   `slug_taken` for a known notebook renamed here: it is renamed to
   `<slug>-2` (or the next free number) and the user is told.
 - Calendars and address books are rejected (`entity`) until M3/M4.

@@ -115,6 +115,13 @@ which came out only as pre-releases: see its section in
   install, and the app says what it needs instead of ending with
   "undefined symbol".
 
+### Sync
+
+- A notebook created and deleted on one device while its first sync failed
+  no longer blocks sync when another device made one with the same name.
+  Changes to entries that had been in it stayed on that device, and a
+  deleted entry could stay on the others.
+
 ### Upgrading
 
 - **Update the server first, then every device.** An older app cannot read
