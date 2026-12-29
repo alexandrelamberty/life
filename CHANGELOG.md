@@ -5,7 +5,7 @@ version covers the whole suite: `lifed`, `life`, the desktop app and the
 Android app. The section of a version is the text of its GitHub release
 (decision 0069); its pre-releases (`-rc.1`, …) use the same section.
 
-## v0.11.0 — Website (unreleased)
+## v0.11.0 — Website (2026-12-29)
 
 Write for your website in Life: articles are now your own writing, with
 drafts, publish dates and scheduling, and the website has an area of its
