@@ -24,7 +24,7 @@ import (
 // Deploying a site through GitHub (decision 0143): the site folder is a Git
 // repository of its own. Each push starts a GitHub Actions workflow that runs
 // Hugo, without Life or its database, on what the last build wrote, and pushes
-// an image per Hugo site to a registry (GitHub's, or yours); the server pulls them.
+// an image per Hugo site to GitHub's registry; the server pulls them.
 
 //go:embed githubfiles
 var githubFiles embed.FS
@@ -123,9 +123,6 @@ func writeJSONFile(p string, v any) error {
 // githubState is .life-site/github.json.
 type githubState struct {
 	Repo string `json:"repo"` // owner/name
-	// Image is the images' name: the whole site's, or the part before
-	// /<section>. Its first part is the registry.
-	Image string `json:"image"`
 	// Ports are the sites' ports in compose.yaml. A site keeps its port when
 	// sections come and go: the server's proxy points at it.
 	Ports map[string]int    `json:"ports"`
@@ -147,7 +144,6 @@ func readGitHub(dir string) (*githubState, error) {
 	if err := json.Unmarshal(b, &st); err != nil {
 		return nil, fmt.Errorf("%s: %w", path.Join(stateDir, githubName), err)
 	}
-	st.Image = cmp.Or(st.Image, "ghcr.io/"+strings.ToLower(st.Repo))
 	return &st, nil
 }
 
@@ -187,23 +183,12 @@ func ParseRepo(s string) (repo, remote string, err error) {
 	return repo, remote, nil
 }
 
-var imageRE = regexp.MustCompile(`^[a-z0-9][a-z0-9.-]*\.[a-z0-9.-]+(:[0-9]+)?(/[a-z0-9]+([._-]+[a-z0-9]+)*)+$`)
-
-// CheckImage refuses what is not an image name with its registry.
-func CheckImage(name string) error {
-	if !imageRE.MatchString(name) {
-		return fmt.Errorf("%q is not an image name: want registry/owner/name, in lower case and without a tag", name)
-	}
-	return nil
-}
-
 // SetupGitHub makes the site folder a Git repository pushed to the GitHub
 // repository repo (owner/name or URL; "" = the one its remote origin names)
 // and writes the workflow and the server's files. It creates nothing on
 // GitHub. It returns the files written and the ones left alone because you
-// changed them. image is the images' name (githubState.Image), "" = the one it
-// has, or ghcr.io/owner/name.
-func SetupGitHub(ctx context.Context, dir string, c *Config, repo, image string) (written, kept []string, err error) {
+// changed them.
+func SetupGitHub(ctx context.Context, dir string, c *Config, repo string) (written, kept []string, err error) {
 	if _, err := os.Stat(filepath.Join(dir, ".git")); errors.Is(err, fs.ErrNotExist) {
 		if _, err := git(ctx, dir, "init", "--quiet", "--initial-branch", "main"); err != nil {
 			return nil, nil, err
@@ -236,11 +221,6 @@ func SetupGitHub(ctx context.Context, dir string, c *Config, repo, image string)
 		return nil, nil, err
 	}
 	st.Repo = name
-	st.Image = cmp.Or(image, st.Image)
-	st.Image = cmp.Or(st.Image, "ghcr.io/"+strings.ToLower(name))
-	if err := CheckImage(st.Image); err != nil {
-		return nil, nil, err
-	}
 	if err := ignoreBuilds(dir); err != nil {
 		return nil, nil, err
 	}
@@ -371,21 +351,18 @@ func images(dir string, c *Config, st *githubState) []Image {
 			next++
 		}
 		addr := siteBaseURL(dir, c, s.Name)
-		out = append(out, Image{Section: s.Name, Name: imageName(st, s.Name), Address: addr, Local: !publicAddress(addr), Port: st.Ports[s.Name]})
+		out = append(out, Image{Section: s.Name, Name: imageName(st.Repo, s.Name), Address: addr, Local: !publicAddress(addr), Port: st.Ports[s.Name]})
 	}
 	return out
 }
 
-// imageName is the image of a section's site, or of the whole site (""). The
-// main domain's is called main.
-func imageName(st *githubState, section string) string {
-	switch section {
-	case "":
-		return st.Image
-	case HomeSection:
-		section = "main"
+// imageName is the image of a section's site, or of the whole site ("").
+func imageName(repo, section string) string {
+	name := "ghcr.io/" + strings.ToLower(repo)
+	if section != "" {
+		name += "-" + section
 	}
-	return st.Image + "/" + section
+	return name
 }
 
 // publicAddress reports whether a baseURL is more than this computer's.
@@ -406,11 +383,8 @@ func compose(dir string, c *Config, st *githubState) string {
 	}
 	b.WriteString("services:\n")
 	for _, i := range imgs {
-		service := "site"
-		if i.Section != "" {
-			service = path.Base(i.Name)
-		}
-		fmt.Fprintf(&b, "  %s: # %s\n    image: %s:latest\n    restart: unless-stopped\n    ports:\n      - \"127.0.0.1:%d:80\"\n",
+		service := cmp.Or(i.Section, "site")
+		fmt.Fprintf(&b, "  %s: # %s\n    image: %s:latest\n    restart: unless-stopped\n    ports:\n      - \"127.0.0.1:%d:8080\"\n",
 			service, i.Address, i.Name, i.Port)
 	}
 	return b.String()
@@ -441,12 +415,11 @@ var ErrLocalAddress = errors.New("set its baseURL to the address it is published
 
 // PushResult is what Push did.
 type PushResult struct {
-	Repo    string
-	Version string   // the images' tag, v0.0.2; "" = nothing to publish
-	Commit  string   // "" = nothing changed since the last push
-	Files   int      // files in the commit
-	Kept    []string // deployment files you changed, left as they are
-	Images  []string
+	Repo   string
+	Commit string   // "" = nothing changed since the last push
+	Files  int      // files in the commit
+	Kept   []string // deployment files you changed, left as they are
+	Images []string
 }
 
 // ActionsURL is where GitHub shows the image builds.
@@ -459,9 +432,6 @@ func CheckPush(dir string, c *Config, ts []Target) error {
 		return err
 	}
 	for _, t := range ts {
-		if t.Section == "main" {
-			return errors.New(`rename the section "main": the main domain's image has that name`)
-		}
 		if publicAddress(siteBaseURL(dir, c, t.Section)) {
 			continue
 		}
@@ -477,9 +447,7 @@ func CheckPush(dir string, c *Config, ts []Target) error {
 // Push commits the site folder, as Targets and BuildTargets left it for the
 // sites ts, and pushes it to its remote origin. A build that changed only its
 // own number makes no commit. Commits of an earlier push that failed go too.
-// The commit gets the Git tag version, "" = the one after the last, and the
-// images that tag.
-func Push(ctx context.Context, dir string, c *Config, ts []Target, version string) (*PushResult, error) {
+func Push(ctx context.Context, dir string, c *Config, ts []Target) (*PushResult, error) {
 	if err := CheckPush(dir, c, ts); err != nil {
 		return nil, err
 	}
@@ -487,12 +455,9 @@ func Push(ctx context.Context, dir string, c *Config, ts []Target, version strin
 	if err != nil {
 		return nil, err
 	}
-	if version, err = nextVersion(ctx, dir, version); err != nil {
-		return nil, err
-	}
 	res := &PushResult{Repo: st.Repo}
 	for _, t := range ts {
-		res.Images = append(res.Images, imageName(st, t.Section))
+		res.Images = append(res.Images, imageName(st.Repo, t.Section))
 	}
 	if _, res.Kept, err = writeGitHubFiles(ctx, dir, c, st); err != nil {
 		return nil, err
@@ -525,68 +490,16 @@ func Push(ctx context.Context, dir string, c *Config, ts []Target, version strin
 		if res.Commit, err = git(ctx, dir, "rev-parse", "--short", "HEAD"); err != nil {
 			return nil, err
 		}
-		if _, err := git(ctx, dir, "tag", version); err != nil {
-			return nil, err
-		}
 	} else {
 		res.Files = 0
 		if _, err := git(ctx, dir, "reset", "--quiet"); err != nil {
 			return nil, err
 		}
 	}
-	push := []string{"push", "--quiet", "--atomic", "--set-upstream", "origin", "HEAD"}
-	if tags, err := versionTags(ctx, dir, "--points-at", "HEAD"); err != nil {
-		return nil, err
-	} else if len(tags) > 0 {
-		res.Version = tags[len(tags)-1]
-		push = append(push, "refs/tags/"+res.Version)
-	}
-	if _, err := git(ctx, dir, push...); err != nil {
+	if _, err := git(ctx, dir, "push", "--quiet", "--set-upstream", "origin", "HEAD"); err != nil {
 		return nil, err
 	}
 	return res, nil
-}
-
-var versionRE = regexp.MustCompile(`^v\d+\.\d+\.\d+$`)
-
-// CheckVersion refuses what is not a version such as v0.0.2.
-func CheckVersion(v string) error {
-	if !versionRE.MatchString(v) {
-		return fmt.Errorf("version %q: want one such as v0.0.2", v)
-	}
-	return nil
-}
-
-// versionTags lists the site's version tags, lowest first.
-func versionTags(ctx context.Context, dir string, args ...string) ([]string, error) {
-	out, err := git(ctx, dir, append([]string{"tag", "--list", "--sort=version:refname"}, args...)...)
-	if err != nil {
-		return nil, err
-	}
-	return slices.DeleteFunc(strings.Fields(out), func(t string) bool { return !versionRE.MatchString(t) }), nil
-}
-
-// nextVersion is the version asked for, when it is free, or the one after
-// the last: v0.0.1 for a first.
-func nextVersion(ctx context.Context, dir, asked string) (string, error) {
-	tags, err := versionTags(ctx, dir)
-	if err != nil {
-		return "", err
-	}
-	if asked != "" {
-		if slices.Contains(tags, asked) {
-			return "", fmt.Errorf("version %s is published already", asked)
-		}
-		return asked, CheckVersion(asked)
-	}
-	if len(tags) == 0 {
-		return "v0.0.1", nil
-	}
-	var a, b, c int
-	if _, err := fmt.Sscanf(tags[len(tags)-1], "v%d.%d.%d", &a, &b, &c); err != nil {
-		return "", err
-	}
-	return fmt.Sprintf("v%d.%d.%d", a, b, c+1), nil
 }
 
 // git runs git in the site folder and returns its output. It never asks for a

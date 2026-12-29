@@ -2511,7 +2511,7 @@
   "site.push.title": "Compiler le site et l’envoyer vers {repo} : GitHub construit ensuite ses images",
   "site.push_follow": "Suivre la construction des images sur GitHub",
   "site.push_nothing": "Rien n’a changé depuis le dernier envoi",
-  "site.pushed": "{version} envoyé : GitHub construit les images",
+  "site.pushed": "{commit} envoyé : GitHub construit les images",
   "site.pushing": "Publication…",
   "site.quoted": "« {name} »",
   "site.refresh.title": "Réécrire le contenu pour que l’aperçu montre les éléments changés",

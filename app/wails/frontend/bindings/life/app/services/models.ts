@@ -2227,14 +2227,9 @@ export interface SiteBuild {
 
     /**
      * Commit and Actions are Push's: the commit pushed ("" = nothing
-     * changed), its version and the page where GitHub builds the images.
+     * changed) and the page where GitHub builds the images.
      */
     "commit": string;
-
-    /**
-     * the images' tag
-     */
-    "version": string;
     "actions": string;
 }
 

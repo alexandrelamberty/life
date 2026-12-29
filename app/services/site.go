@@ -106,9 +106,8 @@ type SiteBuild struct {
 	// moved from site.toml into the Hugo config.
 	Notes []string `json:"notes"`
 	// Commit and Actions are Push's: the commit pushed ("" = nothing
-	// changed), its version and the page where GitHub builds the images.
+	// changed) and the page where GitHub builds the images.
 	Commit  string `json:"commit"`
-	Version string `json:"version"` // the images' tag
 	Actions string `json:"actions"`
 }
 
@@ -485,7 +484,7 @@ func (s *SiteService) SetupGitHub(repo string) (*SiteState, error) {
 	}
 	dir, c, err := s.config()
 	if err == nil {
-		_, _, err = site.SetupGitHub(context.Background(), dir, c, strings.TrimSpace(repo), "")
+		_, _, err = site.SetupGitHub(context.Background(), dir, c, strings.TrimSpace(repo))
 	}
 	end()
 	if err != nil {
@@ -555,11 +554,11 @@ func (s *SiteService) build(push bool) (*SiteBuild, error) {
 		return nil, fmt.Errorf("%w\n%s", site.ExplainFailure(ctx, c, dir, err), out.Output)
 	}
 	if push {
-		r, err := site.Push(ctx, dir, c, ts, "")
+		r, err := site.Push(ctx, dir, c, ts)
 		if err != nil {
 			return nil, err
 		}
-		out.Commit, out.Version, out.Actions = r.Commit, r.Version, r.ActionsURL()
+		out.Commit, out.Actions = r.Commit, r.ActionsURL()
 		for _, p := range r.Kept {
 			out.Notes = append(out.Notes, p+" is yours (changed since Life wrote it): left as it is")
 		}
